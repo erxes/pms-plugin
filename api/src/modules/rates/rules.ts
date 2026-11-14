@@ -1,0 +1,121 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { asc, eq } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { recordAudit } from '#/db/outbox.ts';
+import { rates } from '#/db/schema/rates.ts';
+import { reads, writes } from '#/orpc.ts';
+import { loadRoomType } from '../properties/roomTypes.ts';
+import { conflict, Day, found, Id, invalid, Money } from '../shared.ts';
+import { loadRatePlan, type RatePlanRow, rateRuleColumns } from './quote.ts';
+
+const Rate = createSelectSchema(rates).omit({ orgId: true });
+
+const Weekdays = z
+  .array(z.int().min(0).max(6))
+  .min(1)
+  .max(7)
+  .transform((days) => [...new Set(days)].toSorted((a, b) => a - b));
+
+const Fields = z.object({
+  roomTypeId: Id,
+  amount: Money,
+  extraAdult: Money.default(0),
+  extraChild: Money.default(0),
+  dateFrom: Day.nullable().default(null),
+  dateTo: Day.nullable().default(null),
+  daysOfWeek: Weekdays.nullable().default(null),
+});
+
+type Fields = z.infer<typeof Fields>;
+
+const assertRule = async (tx: Tx, plan: RatePlanRow, rule: Fields) => {
+  if (plan.parentId) throw conflict(`${plan.name} takes its prices from the plan it derives from`);
+
+  if (rule.dateFrom && rule.dateTo && rule.dateTo < rule.dateFrom) {
+    throw invalid('The season must end on or after the day it starts');
+  }
+
+  const type = await loadRoomType(tx, rule.roomTypeId);
+
+  if (type.propertyId !== plan.propertyId) throw invalid('That room type is in another property');
+};
+
+const audit = (tx: Tx, member: PluginMember, plan: RatePlanRow, changes: Record<string, unknown>) =>
+  recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: 'pms.rate.changed',
+    targetType: 'rate_plan',
+    targetId: plan.id,
+    targetLabel: plan.name,
+    changes,
+  });
+
+const loadRate = async (tx: Tx, id: string) =>
+  found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'No such price');
+
+const list = reads(PERMISSIONS.view)
+  .input(z.object({ ratePlanId: Id }))
+  .output(z.object({ items: z.array(Rate) }))
+  .handler(async ({ input, context: { tx } }) => ({
+    items: await tx
+      .select(rateRuleColumns)
+      .from(rates)
+      .where(eq(rates.ratePlanId, input.ratePlanId))
+      .orderBy(asc(rates.roomTypeId), asc(rates.dateFrom), asc(rates.createdAt)),
+  }));
+
+const create = writes(PERMISSIONS.rateManage)
+  .input(Fields.extend({ ratePlanId: Id }))
+  .output(Rate)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const plan = await loadRatePlan(tx, input.ratePlanId);
+
+    await assertRule(tx, plan, input);
+
+    const [saved] = await tx
+      .insert(rates)
+      .values({ ...input, orgId: member.orgId })
+      .returning(rateRuleColumns);
+
+    await audit(tx, member, plan, { added: input });
+
+    return found(saved, 'The price was not saved');
+  });
+
+const update = writes(PERMISSIONS.rateManage)
+  .input(Fields.extend({ id: Id }))
+  .output(Rate)
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await loadRate(tx, id);
+    const plan = await loadRatePlan(tx, before.ratePlanId);
+
+    await assertRule(tx, plan, fields);
+
+    const [saved] = await tx
+      .update(rates)
+      .set(fields)
+      .where(eq(rates.id, id))
+      .returning(rateRuleColumns);
+
+    await audit(tx, member, plan, { before, after: fields });
+
+    return found(saved, 'No such price');
+  });
+
+const remove = writes(PERMISSIONS.rateManage)
+  .input(z.object({ id: Id }))
+  .output(z.object({ id: z.string() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const before = await loadRate(tx, input.id);
+
+    await tx.delete(rates).where(eq(rates.id, before.id));
+    await audit(tx, member, await loadRatePlan(tx, before.ratePlanId), { removed: before });
+
+    return { id: before.id };
+  });
+
+export const rateProcedures = { list, create, update, remove };

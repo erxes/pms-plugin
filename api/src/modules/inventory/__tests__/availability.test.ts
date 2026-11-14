@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+  clientAs,
+  type Client,
+  daysFromNow,
+  eventsOf,
+  type Hotel,
+  hotel,
+  letHoldsRunOut,
+  newOrg,
+  NIGHT,
+  stayOf,
+} from '#/test/helpers.ts';
+
+const full = { code: 'CONFLICT', data: { code: 'NO_AVAILABILITY' } };
+
+const freeOn = async (client: Client, place: Hotel, checkIn: number, checkOut: number) => {
+  const { items } = await client.availability.search(stayOf(place, checkIn, checkOut));
+
+  return items[0]?.available;
+};
+
+describe('availability', () => {
+  it('counts a stay on its nights, not on the day the guest leaves', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    await client.reservation.create({ ...stayOf(place, 10, 12), confirm: true });
+
+    expect(await freeOn(client, place, 9, 10)).toBe(1);
+    expect(await freeOn(client, place, 10, 11)).toBe(0);
+    expect(await freeOn(client, place, 11, 12)).toBe(0);
+    expect(await freeOn(client, place, 12, 14)).toBe(1);
+    expect(await freeOn(client, place, 8, 11)).toBe(0);
+
+    await expect(
+      client.reservation.create({ ...stayOf(place, 12, 13), confirm: true }),
+    ).resolves.toMatchObject({ status: 'confirmed' });
+  });
+
+  it('prices each night from the rate plan', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    await client.rate.create({
+      ratePlanId: place.plan.id,
+      roomTypeId: place.roomType.id,
+      amount: 150_000,
+      dateFrom: daysFromNow(21),
+      dateTo: daysFromNow(21),
+    });
+
+    const { price, available } = await client.accommodation.quote(stayOf(place, 20, 23));
+
+    expect(available).toBe(1);
+    expect(price.nights.map((night) => night.price)).toEqual([NIGHT, 150_000, NIGHT]);
+    expect(price.total).toBe(350_000);
+  });
+
+  it('sells a room type without naming the room, and never more than it has', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const stay = { ...stayOf(place, 5, 7), confirm: true };
+
+    const first = await client.reservation.create(stay);
+
+    expect(first.roomId).toBeNull();
+    await client.reservation.create(stay);
+    await expect(client.reservation.create(stay)).rejects.toMatchObject(full);
+  });
+
+  it('gives the last room to one of two bookings made at the same moment', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const stay = { ...stayOf(place, 5, 7), confirm: true };
+
+    const results = await Promise.allSettled([
+      client.reservation.create(stay),
+      client.reservation.create(stay),
+      client.reservation.create(stay),
+    ]);
+
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+
+    for (const result of results.filter((entry) => entry.status === 'rejected')) {
+      expect(result.reason).toMatchObject(full);
+    }
+
+    expect(await freeOn(client, place, 5, 7)).toBe(0);
+  });
+
+  it('never puts two overlapping stays in one room', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const results = await Promise.allSettled([
+      client.reservation.create({ ...stayOf(place, 5, 8), roomId, confirm: true }),
+      client.reservation.create({ ...stayOf(place, 7, 9), roomId, confirm: true }),
+    ]);
+
+    expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
+    expect(results.find((result) => result.status === 'rejected')?.reason).toMatchObject({
+      data: { code: 'ROOM_TAKEN' },
+    });
+  });
+
+  it('keeps a held room until the hold runs out', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const { ratePlanId, ...dates } = stayOf(place, 5, 7);
+
+    const hold = await client.inventoryHold.create({ ...dates, idempotencyKey: 'cart-0001' });
+    const again = await client.inventoryHold.create({ ...dates, idempotencyKey: 'cart-0001' });
+
+    expect(again.id).toBe(hold.id);
+    expect(await freeOn(client, place, 5, 7)).toBe(0);
+    await expect(client.inventoryHold.create(dates)).rejects.toMatchObject(full);
+
+    await letHoldsRunOut(org);
+
+    expect(await freeOn(client, place, 5, 7)).toBe(1);
+    await expect(
+      client.reservation.create({ ...dates, ratePlanId, holdId: hold.id }),
+    ).rejects.toMatchObject({ data: { code: 'HOLD_GONE' } });
+  });
+
+  it('turns a hold into a reservation without taking a second room', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const { ratePlanId, ...dates } = stayOf(place, 5, 7);
+    const hold = await client.inventoryHold.create(dates);
+
+    const reservation = await client.inventoryHold.confirm({ id: hold.id, ratePlanId });
+
+    expect(reservation).toMatchObject({ status: 'confirmed', checkIn: dates.checkIn });
+    expect(await freeOn(client, place, 5, 7)).toBe(0);
+    await expect(client.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({
+      status: 'confirmed',
+      reservationId: reservation.id,
+    });
+    expect((await eventsOf(org)).map((event) => event.type)).toEqual(
+      expect.arrayContaining([
+        'pms.inventory_hold.created',
+        'pms.inventory_hold.confirmed',
+        'pms.reservation.created',
+        'pms.reservation.confirmed',
+      ]),
+    );
+  });
+
+  it('frees the room of an unconfirmed reservation whose hold ran out', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const pending = await client.reservation.create(stayOf(place, 5, 7));
+
+    expect(pending.status).toBe('pending');
+    expect(await freeOn(client, place, 5, 7)).toBe(0);
+
+    await letHoldsRunOut(org);
+
+    expect(await freeOn(client, place, 5, 7)).toBe(1);
+    await client.reservation.create({ ...stayOf(place, 5, 7), confirm: true });
+    await expect(client.reservation.confirm({ id: pending.id })).rejects.toMatchObject(full);
+  });
+
+  it('takes an out-of-order room off sale, but not a dirty one', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const [first, second] = place.rooms;
+
+    await client.room.setStatus({ id: first?.id ?? '', status: 'vacant_dirty' });
+
+    expect(await freeOn(client, place, 5, 7)).toBe(2);
+
+    await client.room.block({
+      roomId: second?.id ?? '',
+      fromDate: daysFromNow(5),
+      toDate: daysFromNow(6),
+      reason: 'Broken shower',
+    });
+
+    expect(await freeOn(client, place, 5, 6)).toBe(1);
+    expect(await freeOn(client, place, 6, 7)).toBe(2);
+    await expect(
+      client.reservation.create({ ...stayOf(place, 5, 6), roomId: second?.id, confirm: true }),
+    ).rejects.toMatchObject({ data: { code: 'ROOM_BLOCKED' } });
+  });
+});

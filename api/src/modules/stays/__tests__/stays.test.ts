@@ -1,0 +1,231 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
+import {
+  ALL,
+  clientAs,
+  type Client,
+  daysFromNow,
+  eventsOf,
+  guest,
+  type Hotel,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+} from '#/test/helpers.ts';
+
+const arriving = (client: Client, place: Hotel, nights = 2, roomIndex = 0) =>
+  client.reservation.create({
+    ...stayOf(place, 0, nights),
+    roomId: place.rooms[roomIndex]?.id,
+    guests: [guest],
+    customerId: 'customer-1',
+    confirm: true,
+  });
+
+describe('stays', () => {
+  it('checks a guest in: a stay starts, the room is occupied, the nights are charged', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const reservation = await arriving(client, place);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id, idVerified: true });
+
+    expect(stay).toMatchObject({ status: 'in_house', roomId: place.rooms[0]?.id });
+
+    const detail = await client.reservation.get({ id: reservation.id });
+
+    expect(detail.status).toBe('checked_in');
+    expect(detail.stay?.id).toBe(stay.id);
+    expect(detail.folio.totals).toMatchObject({ charges: 2 * NIGHT, balance: 2 * NIGHT });
+    await expect(client.room.get({ id: place.rooms[0]?.id ?? '' })).resolves.toMatchObject({
+      state: 'occupied',
+    });
+
+    const checkedIn = (await eventsOf(org)).find((event) => event.type === 'pms.stay.checked_in');
+
+    expect(checkedIn?.subject_id).toBe('customer-1');
+    expect(checkedIn?.payload).toMatchObject({ stayId: stay.id, reservationId: reservation.id });
+  });
+
+  it('refuses a check-in without a room, a guest or a clean room', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const reservation = await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
+    const checkIn = () => client.stay.checkIn({ reservationId: reservation.id });
+
+    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'ROOM_REQUIRED' } });
+
+    const roomId = place.rooms[0]?.id ?? '';
+
+    await client.reservation.assignRoom({ id: reservation.id, roomId });
+    await client.room.setStatus({ id: roomId, status: 'vacant_dirty' });
+    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'ROOM_NOT_READY' } });
+
+    await client.room.setStatus({ id: roomId, status: 'vacant_clean' });
+    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'GUEST_REQUIRED' } });
+
+    await client.reservation.addGuest({ reservationId: reservation.id, guest });
+    await expect(checkIn()).resolves.toMatchObject({ status: 'in_house' });
+
+    const later = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      roomId: place.rooms[1]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await expect(client.stay.checkIn({ reservationId: later.id })).rejects.toMatchObject({
+      data: { code: 'TOO_EARLY' },
+    });
+  });
+
+  it('keeps the history of a room move and frees the first room', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const [first, second] = place.rooms;
+    const reservation = await arriving(client, place);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    const moved = await client.stay.move({
+      id: stay.id,
+      roomId: second?.id ?? '',
+      reason: 'Noisy neighbours',
+    });
+
+    expect(moved.roomId).toBe(second?.id);
+
+    const { rooms } = await client.stay.get({ id: stay.id });
+
+    expect(rooms.map((room) => [room.roomId, room.toAt === null, room.reason])).toEqual([
+      [first?.id, false, 'Check-in'],
+      [second?.id, true, 'Noisy neighbours'],
+    ]);
+    await expect(client.room.get({ id: first?.id ?? '' })).resolves.toMatchObject({
+      state: 'vacant_dirty',
+    });
+    await expect(client.room.get({ id: second?.id ?? '' })).resolves.toMatchObject({
+      state: 'occupied',
+    });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      roomId: second?.id,
+    });
+    expect((await eventsOf(org)).map((event) => event.type)).toContain('pms.stay.room_moved');
+  });
+
+  it('will not move a guest into a room someone else has', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+
+    const stay = await client.stay.checkIn({
+      reservationId: (await arriving(client, place, 2, 0)).id,
+    });
+
+    await arriving(client, place, 2, 1);
+
+    await expect(
+      client.stay.move({ id: stay.id, roomId: place.rooms[1]?.id ?? '' }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('checks a guest out only when the folio is paid, then asks for cleaning', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const reservation = await arriving(client, place, 1);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+    const { folio } = await client.reservation.get({ id: reservation.id });
+
+    await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({
+      data: { code: 'BALANCE_DUE', balance: NIGHT },
+    });
+
+    await client.payment.record({
+      folioId: folio.id,
+      method: 'cash',
+      amount: NIGHT,
+      reference: 'RCPT-77',
+    });
+
+    await expect(client.stay.checkOut({ id: stay.id })).resolves.toMatchObject({
+      status: 'checked_out',
+    });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      status: 'checked_out',
+      folio: { status: 'closed', totals: { balance: 0 } },
+    });
+    await expect(client.room.get({ id: place.rooms[0]?.id ?? '' })).resolves.toMatchObject({
+      state: 'vacant_dirty',
+    });
+
+    const { items } = await client.housekeeping.list({ propertyId: place.property.id });
+
+    expect(items).toMatchObject([
+      { type: 'checkout', status: 'open', roomId: place.rooms[0]?.id, stayId: stay.id },
+    ]);
+    expect((await eventsOf(org)).map((event) => event.type)).toEqual(
+      expect.arrayContaining(['pms.stay.checked_out', 'pms.housekeeping.task_created']),
+    );
+    await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('charges only the nights stayed when a guest leaves early', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const reservation = await arriving(client, place, 4);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    const after = await client.reservation.get({ id: reservation.id });
+
+    expect(after.checkOut).toBe(daysFromNow(1));
+    expect(after.folio.totals.charges).toBe(NIGHT);
+    await expect(
+      client.availability.search(stayOf(place, 1, 4)).then(({ items }) => items[0]?.available),
+    ).resolves.toBe(1);
+  });
+
+  it('extends a stay only while the room stays free', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const reservation = await arriving(client, place, 2);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    await client.reservation.create({ ...stayOf(place, 4, 6), confirm: true });
+
+    await client.stay.extend({ id: stay.id, checkOut: daysFromNow(4) });
+
+    const extended = await client.reservation.get({ id: reservation.id });
+
+    expect(extended.checkOut).toBe(daysFromNow(4));
+    expect(extended.folio.totals.charges).toBe(4 * NIGHT);
+    await expect(
+      client.stay.extend({ id: stay.id, checkOut: daysFromNow(5) }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('lets only a member with the folio close permission check out with a balance', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const reservation = await arriving(client, place, 1);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    const frontDesk = clientAs(
+      org,
+      ALL.filter((action) => action !== PERMISSIONS.folioClose),
+    );
+
+    await expect(
+      frontDesk.stay.checkOut({ id: stay.id, leaveBalance: true }),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(client.stay.checkOut({ id: stay.id, leaveBalance: true })).resolves.toMatchObject({
+      status: 'checked_out',
+    });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      folio: { status: 'open', totals: { balance: NIGHT } },
+    });
+  });
+});

@@ -17,6 +17,16 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   no org filter; only an insert sets `orgId`, from `context.member`.
 - Call core (`core.forOrg(orgId)...`) outside `context.tx`; a failed core call
   must not roll back the plugin's own change.
-- Tests: `vite-plus/test`, run with `call(procedure, input, { context: { member } })`.
-  `src/test/setup.ts` gives each file its own database, owned by a role without
-  BYPASSRLS, so row-level security is real in tests.
+- `src/events.ts` takes the events core delivers (`POST /api/events`, verified
+  with `verifyCoreEvent`): a paid, refunded or expired core invoice updates its
+  folio payment.
+- Tables are in `src/db/schema/` by area. `src/db/outbox.ts` publishes events
+  and audit entries in the transaction of the change, and keeps each record's
+  timeline in `pms_history`.
+- Anything that sells, moves or frees a room first calls `lockRoomTypes`
+  (`src/modules/inventory/availability.ts`), then checks, then writes. That
+  lock is what refuses a double booking.
+- Tests: `vite-plus/test`, through the typed client of `clientAs(orgId)` in
+  `src/test/helpers.ts`; `hotel(client)` there makes a property with rooms and
+  a price. `src/test/setup.ts` gives each file its own database, owned by a
+  role without BYPASSRLS, so row-level security is real in tests.

@@ -1,0 +1,199 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent } from '#/db/outbox.ts';
+import { holds } from '#/db/schema/reservations.ts';
+import { reads, writes } from '#/orpc.ts';
+import { openProperty, rulesFor } from '../properties/properties.ts';
+import { assertDates } from '../reservations/model.ts';
+import { conflict, Day, found, Id, IdempotencyKey, invalid, Short } from '../shared.ts';
+import { assertAvailable, lockRoomType } from './availability.ts';
+
+const { orgId, idempotencyKey, ...columns } = getTableColumns(holds);
+
+const Hold = createSelectSchema(holds)
+  .omit({ orgId: true, idempotencyKey: true })
+  .extend({ live: z.boolean() });
+
+export type HoldRow = Omit<typeof holds.$inferSelect, 'orgId' | 'idempotencyKey'>;
+
+export const isLive = (hold: Pick<HoldRow, 'status' | 'expiresAt'>) =>
+  hold.status === 'active' && hold.expiresAt.getTime() > Date.now();
+
+const shown = (hold: HoldRow) => ({ ...hold, live: isLive(hold) });
+
+export const loadHold = async (tx: Tx, id: string) =>
+  found((await tx.select(columns).from(holds).where(eq(holds.id, id)))[0], 'No such hold');
+
+export interface HoldRequest {
+  propertyId: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+  minutes?: number;
+  externalReference?: string | null;
+  idempotencyKey?: string;
+}
+
+const payloadOf = (hold: HoldRow) => ({
+  holdId: hold.id,
+  propertyId: hold.propertyId,
+  roomTypeId: hold.roomTypeId,
+  checkIn: hold.checkIn,
+  checkOut: hold.checkOut,
+  expiresAt: hold.expiresAt.toISOString(),
+  externalReference: hold.externalReference,
+});
+
+export const placeHold = async (tx: Tx, member: PluginMember, request: HoldRequest) => {
+  const property = await openProperty(tx, request.propertyId);
+  const roomType = await lockRoomType(tx, request.roomTypeId);
+
+  if (request.idempotencyKey) {
+    const [same] = await tx
+      .select(columns)
+      .from(holds)
+      .where(eq(holds.idempotencyKey, request.idempotencyKey));
+
+    if (same) return same;
+  }
+
+  if (roomType.propertyId !== property.id) throw invalid('That room type is in another property');
+
+  const rules = await rulesFor(tx, member, property);
+
+  assertDates(request, rules.today);
+  await assertAvailable(tx, { ...request, roomType });
+
+  const [saved] = await tx
+    .insert(holds)
+    .values({
+      ...request,
+      orgId: member.orgId,
+      expiresAt: sql`now() + make_interval(mins => ${request.minutes ?? rules.holdMinutes})`,
+      createdBy: member.userId,
+    })
+    .returning(columns);
+
+  const hold = found(saved, 'The hold was not saved');
+
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.inventory_hold.created',
+    entityType: 'hold',
+    entityId: hold.id,
+    payload: payloadOf(hold),
+    summary: `Held a ${roomType.name} room, ${hold.checkIn} to ${hold.checkOut}`,
+    actorUserId: member.userId,
+  });
+
+  return hold;
+};
+
+export const releaseHold = async (tx: Tx, member: PluginMember, id: string) => {
+  const [released] = await tx
+    .update(holds)
+    .set({ status: 'released' })
+    .where(and(eq(holds.id, id), eq(holds.status, 'active')))
+    .returning(columns);
+
+  if (released) {
+    await publishEvent(tx, {
+      orgId: member.orgId,
+      type: 'pms.inventory_hold.released',
+      entityType: 'hold',
+      entityId: released.id,
+      payload: payloadOf(released),
+      summary: `Released the held room, ${released.checkIn} to ${released.checkOut}`,
+      actorUserId: member.userId,
+    });
+  }
+
+  return released ?? loadHold(tx, id);
+};
+
+export interface HoldUse {
+  propertyId: string;
+  roomTypeId: string;
+  checkIn: string;
+  checkOut: string;
+}
+
+export const holdToUse = async (tx: Tx, id: string, use: HoldUse) => {
+  const hold = await loadHold(tx, id);
+
+  const matches =
+    hold.propertyId === use.propertyId &&
+    hold.roomTypeId === use.roomTypeId &&
+    hold.checkIn === use.checkIn &&
+    hold.checkOut === use.checkOut;
+
+  if (!isLive(hold) || !matches) {
+    throw conflict('That hold has expired, was released or is for another room or dates', {
+      code: 'HOLD_GONE',
+    });
+  }
+
+  return hold;
+};
+
+export const convertHold = async (
+  tx: Tx,
+  member: PluginMember,
+  conversion: { hold: HoldRow; reservationId: string; number: string },
+) => {
+  const { hold, reservationId, number } = conversion;
+
+  await tx.update(holds).set({ status: 'confirmed', reservationId }).where(eq(holds.id, hold.id));
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.inventory_hold.confirmed',
+    entityType: 'hold',
+    entityId: hold.id,
+    payload: { ...payloadOf(hold), reservationId },
+    summary: `The held room became reservation ${number}`,
+    actorUserId: member.userId,
+  });
+};
+
+const create = writes(PERMISSIONS.reservationManage)
+  .input(
+    z.object({
+      propertyId: Id,
+      roomTypeId: Id,
+      checkIn: Day,
+      checkOut: Day,
+      minutes: z
+        .int()
+        .min(1)
+        .max(60 * 24 * 14)
+        .optional(),
+      externalReference: Short.nullable().default(null),
+      idempotencyKey: IdempotencyKey.optional(),
+    }),
+  )
+  .output(Hold)
+  .handler(async ({ input, context: { tx, member } }) => shown(await placeHold(tx, member, input)));
+
+const get = reads(PERMISSIONS.reservationView)
+  .input(z.object({ id: Id }))
+  .output(Hold)
+  .handler(async ({ input, context: { tx } }) => shown(await loadHold(tx, input.id)));
+
+const release = writes(PERMISSIONS.reservationManage)
+  .input(z.object({ id: Id }))
+  .output(Hold)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const hold = await loadHold(tx, input.id);
+
+    if (hold.status === 'confirmed') {
+      throw conflict('This hold became a reservation: cancel the reservation');
+    }
+
+    return shown(await releaseHold(tx, member, hold.id));
+  });
+
+export const holdProcedures = { create, get, release };

@@ -1,0 +1,87 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { eq, getTableColumns, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent, recordAudit } from '#/db/outbox.ts';
+import { ROOM_STATES, type ROOM_STATUSES, rooms } from '#/db/schema/property.ts';
+import { found } from '../shared.ts';
+
+const { orgId, ...columns } = getTableColumns(rooms);
+
+export const roomColumns = columns;
+
+export type RoomRow = Omit<typeof rooms.$inferSelect, 'orgId'>;
+
+export type RoomStatus = (typeof ROOM_STATUSES)[number];
+
+export type RoomState = (typeof ROOM_STATES)[number];
+
+export const Room = createSelectSchema(rooms)
+  .omit({ orgId: true })
+  .extend({ state: z.enum(ROOM_STATES) });
+
+export const stateOn = (today: string) => sql<RoomState>`coalesce((
+  select b.kind from pms_room_blocks b
+  where b.room_id = "pms_rooms"."id" and b.released_at is null and b.from_date <= ${today}
+    and (b.to_date is null or b.to_date > ${today})
+  order by b.created_at desc limit 1), "pms_rooms"."status")`;
+
+export const loadRoom = async (tx: Tx, id: string) =>
+  found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)))[0], 'No such room');
+
+export const roomWithState = async (tx: Tx, id: string, today: string) =>
+  found(
+    (
+      await tx
+        .select({ ...columns, state: stateOn(today) })
+        .from(rooms)
+        .where(eq(rooms.id, id))
+    )[0],
+    'No such room',
+  );
+
+export const changeRoomStatus = async (
+  tx: Tx,
+  member: PluginMember,
+  room: RoomRow,
+  change: { status: RoomStatus; reason: string },
+) => {
+  if (room.status === change.status) return room;
+
+  const [saved] = await tx
+    .update(rooms)
+    .set({ status: change.status })
+    .where(eq(rooms.id, room.id))
+    .returning(columns);
+
+  const payload = {
+    roomId: room.id,
+    number: room.number,
+    propertyId: room.propertyId,
+    from: room.status,
+    to: change.status,
+    reason: change.reason,
+  };
+
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.room.status_changed',
+    entityType: 'room',
+    entityId: room.id,
+    payload,
+    summary: `Room ${room.number}: ${room.status} to ${change.status} (${change.reason})`,
+    actorUserId: member.userId,
+  });
+  await recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: 'pms.room.status_changed',
+    targetType: 'room',
+    targetId: room.id,
+    targetLabel: room.number,
+    changes: payload,
+  });
+
+  return found(saved, 'No such room');
+};
