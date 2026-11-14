@@ -4,8 +4,10 @@ Properties, rooms, rates, reservations, stays, housekeeping, maintenance and fol
 
 An erxes plugin for the new core (Postgres). `api/` is the API: Express 5,
 oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
-`AGENTS.md` in the folder you edit. `api/src/modules/items` and `ui/src/items`
-are the reference feature: copy their shape for a new one.
+`AGENTS.md` in the folder you edit. `docs/architecture.md` has the domain rules
+(a reservation is not a stay, room status is not availability, how double
+booking is refused) and what is not built. `api/src/modules/properties` and
+`ui/src/properties` are the plainest feature: copy their shape for a new one.
 
 <!-- quality:start -->
 
