@@ -20,6 +20,11 @@ const freeOn = async (client: Client, place: Hotel, checkIn: number, checkOut: n
   return items[0]?.available;
 };
 
+const alreadyTrading = async (client: Client, place: Hotel) => {
+  await client.reservation.create({ ...stayOf(place, 20, 21), confirm: true });
+  await Promise.all([1, 2, 3].map(() => freeOn(client, place, 5, 7)));
+};
+
 describe('availability', () => {
   it('counts a stay on its nights, not on the day the guest leaves', async () => {
     const client = clientAs(newOrg());
@@ -72,12 +77,16 @@ describe('availability', () => {
   it('gives the last room to one of two bookings made at the same moment', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
-    const stay = { ...stayOf(place, 5, 7), confirm: true };
+    const stay = stayOf(place, 5, 7);
+    const { ratePlanId, ...dates } = stay;
+
+    await alreadyTrading(client, place);
 
     const results = await Promise.allSettled([
       client.reservation.create(stay),
+      client.inventoryHold.create(dates),
       client.reservation.create(stay),
-      client.reservation.create(stay),
+      client.inventoryHold.create(dates),
     ]);
 
     expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
@@ -94,9 +103,11 @@ describe('availability', () => {
     const place = await hotel(client, 2);
     const roomId = place.rooms[0]?.id ?? '';
 
+    await alreadyTrading(client, place);
+
     const results = await Promise.allSettled([
-      client.reservation.create({ ...stayOf(place, 5, 8), roomId, confirm: true }),
-      client.reservation.create({ ...stayOf(place, 7, 9), roomId, confirm: true }),
+      client.reservation.create({ ...stayOf(place, 5, 8), roomId }),
+      client.reservation.create({ ...stayOf(place, 7, 9), roomId }),
     ]);
 
     expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);

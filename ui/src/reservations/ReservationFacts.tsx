@@ -34,14 +34,8 @@ export const ReservationFacts = ({ reservation }: { reservation: ReservationDeta
     [t('Nights'), nightsBetween(reservation.checkIn, reservation.checkOut)],
     [t('Room type'), reservation.roomTypeName],
     [t('Room'), reservation.roomNumber ?? t('Not assigned')],
-    [
-      t('Party'),
-      t('party', {
-        defaultValue: '{{adults}} adults, {{children}} children',
-        adults: reservation.adults,
-        children: reservation.children,
-      }),
-    ],
+    [t('Adults'), reservation.adults],
+    [t('Children'), reservation.children],
     [t('Guest'), reservation.guestName],
     [t('Channel'), t(label(reservation.channel))],
     [t('Contact'), contactOf(reservation)],
