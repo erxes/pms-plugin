@@ -15,9 +15,18 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   classes web's stylesheet lacks. erxes-ui's design rules hold here too (its
   `AGENTS.md`, enforced by `vp run check`): no inline styles or raw colours.
 - The plugin's API goes through `src/orpc.ts`:
-  `useQuery(orpc.items.list.queryOptions(...))`,
-  `useMutation(orpc.items.create.mutationOptions(...))`. Types come from
-  `api/src/router.ts`; after a mutation, invalidate `orpc.<group>.key()`.
+  `useQuery(orpc.property.list.queryOptions(...))`,
+  `useMutation(orpc.property.create.mutationOptions(useAfterChange(onClose)))`.
+  Types come from `api/src/router.ts`; `useAfterChange` (`src/lib/mutate.ts`)
+  refetches the plugin's queries and shows the API's refusal.
+- `src/Pms.tsx` has the routes and the sidebar. A page is `Page` or, for the
+  chosen property, `ScopedPage` (`src/components/Page.tsx`); lists are
+  `DataList`, forms are native forms in a `FormSheet` (`src/components/Forms.tsx`).
+- Money is an integer in the currency's smallest unit: show it with `Money`
+  (`src/components/Cells.tsx`), read a typed amount with `toMinor`
+  (`src/lib/format.ts`). Dates and numbers go through erxes-ui's `useFormat`.
+- `useAccess().can('pms.<record>.<verb>')` (`src/lib/access.tsx`) hides what the
+  member may not do; the API checks again.
 - Core's API goes through `orpc` from `@erxes/core-contract/client`, the client
   web uses, with the member's own session; import it as `core` beside the
   plugin's `orpc`: `useQuery(core.users.get.queryOptions({ input: { id } }))`.
@@ -25,8 +34,8 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   procedure asks for (`team.view` for team members).
 - Members: `SelectMember.Field`, `SelectMember.InlineCell`, `MemberInline` and
   `useMembersById` from erxes-ui, given `members={memberQueries}` from
-  `@erxes/core-contract/client`. `src/items/ItemsPage.tsx` has a member filter
-  and a "Created by" column. erxes-ui's `EntityPicker` is the searchable list
+  `@erxes/core-contract/client`. `src/housekeeping/MemberField.tsx` is the
+  member picker in a form. erxes-ui's `EntityPicker` is the searchable list
   under them, for a picker of the plugin's own records.
 - Text uses `t(key, 'English default')` from `react-i18next`.
 - Development: `pnpm dev:ui` serves `http://localhost:3099/remoteEntry.js`;
