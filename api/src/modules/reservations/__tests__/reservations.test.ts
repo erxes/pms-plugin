@@ -227,6 +227,30 @@ describe('reservations', () => {
     });
   });
 
+  it('shows no guest on a booking made without one, as check-in does', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      contactName: 'Ana Testova',
+    });
+
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      contactName: 'Ana Testova',
+      guestName: null,
+    });
+    await expect(client.reservation.list({ propertyId: place.property.id })).resolves.toMatchObject(
+      { items: [{ id: reservation.id, guestName: null }] },
+    );
+
+    await client.reservation.addGuest({ reservationId: reservation.id, guest });
+
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      guestName: 'Bat Bold',
+    });
+  });
+
   it('hides passport details from a member without the permission', async () => {
     const org = newOrg();
     const client = clientAs(org);
