@@ -7,8 +7,20 @@ import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { guests } from '#/db/schema/reservations.ts';
+import { todayIn } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
-import { Day, Email, escapeLike, found, Id, Page, pageOf, Short, Text } from '../shared.ts';
+import {
+  Day,
+  Email,
+  escapeLike,
+  found,
+  Id,
+  invalid,
+  Page,
+  pageOf,
+  Short,
+  Text,
+} from '../shared.ts';
 
 const { orgId, ...columns } = getTableColumns(guests);
 
@@ -59,11 +71,20 @@ export const assertPersonalAllowed = (
   }
 };
 
+const todayAnywhereOnEarth = () => todayIn('Etc/GMT-14');
+
+const assertBorn = (birthDate: string | null | undefined) => {
+  if (birthDate && birthDate > todayAnywhereOnEarth()) {
+    throw invalid("Birth date can't be in the future");
+  }
+};
+
 export const loadGuest = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(guests).where(eq(guests.id, id)))[0], 'No such guest');
 
 export const createGuest = async (tx: Tx, member: PluginMember, input: GuestInput) => {
   assertPersonalAllowed(member, input);
+  assertBorn(input.birthDate);
 
   const [saved] = await tx
     .insert(guests)
@@ -124,6 +145,7 @@ const update = writes(PERMISSIONS.guestManage)
   .output(Guest)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     assertPersonalAllowed(member, fields);
+    assertBorn(fields.birthDate);
 
     const [saved] = await tx.update(guests).set(fields).where(eq(guests.id, id)).returning(columns);
     const guest = found(saved, 'No such guest');
