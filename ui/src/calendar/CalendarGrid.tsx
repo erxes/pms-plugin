@@ -24,8 +24,8 @@ const reservationBars = (grid: Grid, range: Range, roomId: string | null, typeId
         ? [
             {
               id: row.id,
-              label: row.guestName || row.number,
-              title: `${row.number} · ${row.guestName}`,
+              label: row.guestName ?? row.number,
+              title: row.guestName ? `${row.number} · ${row.guestName}` : row.number,
               tone: row.status,
               to: `/pms/reservations/${row.id}`,
               ...span,

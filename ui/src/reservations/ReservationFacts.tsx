@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, DayText, Money, Stay } from '../components/Cells.tsx';
+import { DateTimeText, DayText, GuestName, Money, Stay } from '../components/Cells.tsx';
 import { type Column, DataList } from '../components/DataList.tsx';
 import { Facts, Section } from '../components/Page.tsx';
 import { StatusBadge } from '../components/StatusBadge.tsx';
@@ -36,7 +36,7 @@ export const ReservationFacts = ({ reservation }: { reservation: ReservationDeta
     [t('Room'), reservation.roomNumber ?? t('Not assigned')],
     [t('Adults'), reservation.adults],
     [t('Children'), reservation.children],
-    [t('Guest'), reservation.guestName],
+    [t('Guest'), <GuestName key="guest" name={reservation.guestName} />],
     [t('Channel'), t(label(reservation.channel))],
     [t('Contact'), contactOf(reservation)],
     [t('Rate plan'), reservation.price.ratePlanName],

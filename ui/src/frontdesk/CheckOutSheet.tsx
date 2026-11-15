@@ -3,7 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { Money, RowLink, Stay } from '../components/Cells.tsx';
+import { GuestName, Money, RowLink, Stay } from '../components/Cells.tsx';
 import { FormSheet } from '../components/Forms.tsx';
 import { ErrorText, Facts } from '../components/Page.tsx';
 import { useAccess } from '../lib/access.tsx';
@@ -31,7 +31,7 @@ const CheckOutForm = ({ guest, onClose }: { guest: Guest; onClose: () => void })
     <div className="flex flex-col gap-4">
       <Facts
         rows={[
-          [t('Guest'), guest.guestName],
+          [t('Guest'), <GuestName key="guest" name={guest.guestName} />],
           [t('Reservation'), guest.number],
           [t('Room'), guest.roomNumber ?? ''],
           [t('Dates'), <Stay key="dates" checkIn={guest.checkIn} checkOut={guest.checkOut} />],
