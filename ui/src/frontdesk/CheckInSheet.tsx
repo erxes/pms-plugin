@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Stay } from '../components/Cells.tsx';
+import { GuestName, Stay } from '../components/Cells.tsx';
 import { FormSheet, FormSwitch, FormTextarea, SaveForm } from '../components/Forms.tsx';
 import { Facts } from '../components/Page.tsx';
 import { checked, text } from '../lib/form.ts';
@@ -33,7 +33,7 @@ const CheckInForm = ({
     <SaveForm save={save} error={checkIn.error} pending={checkIn.isPending} submit={t('Check in')}>
       <Facts
         rows={[
-          [t('Guest'), reservation.guestName],
+          [t('Guest'), <GuestName key="guest" name={reservation.guestName} />],
           [t('Reservation'), reservation.number],
           [t('Room type'), reservation.roomTypeName],
           [

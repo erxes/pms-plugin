@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { RowLink, Stay } from '../components/Cells.tsx';
+import { GuestName, RowLink, Stay } from '../components/Cells.tsx';
 import { type Column, DataList } from '../components/DataList.tsx';
 import { ErrorText, Section } from '../components/Page.tsx';
 import { StatusBadge } from '../components/StatusBadge.tsx';
@@ -12,7 +12,7 @@ const COLUMNS: Column<ReservationListed>[] = [
     header: 'Number',
     cell: (row) => <RowLink to={`/pms/reservations/${row.id}`}>{row.number}</RowLink>,
   },
-  { header: 'Guest', cell: (row) => row.guestName },
+  { header: 'Guest', cell: (row) => <GuestName name={row.guestName} /> },
   { header: 'Room type', cell: (row) => row.roomTypeName },
   { header: 'Room', cell: (row) => row.roomNumber ?? '' },
   { header: 'Stay', cell: (row) => <Stay checkIn={row.checkIn} checkOut={row.checkOut} /> },

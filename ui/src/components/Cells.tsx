@@ -21,6 +21,12 @@ export const YesNo = ({ value }: { value: boolean }) => {
   return value ? t('Yes') : t('No');
 };
 
+export const GuestName = ({ name }: { name: string | null }) => {
+  const { t } = useTranslation('pms');
+
+  return name ?? t('No guest yet');
+};
+
 export const Money = ({ amount, currency }: { amount: number; currency: string }) =>
   useMoney()(amount, currency);
 

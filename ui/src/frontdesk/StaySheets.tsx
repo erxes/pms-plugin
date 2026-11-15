@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { GuestName } from '../components/Cells.tsx';
 import { FormInput, FormSheet, SaveForm } from '../components/Forms.tsx';
 import { text } from '../lib/form.ts';
 import { addDays } from '../lib/format.ts';
@@ -25,7 +26,10 @@ const MoveForm = ({
 
   return (
     <SaveForm save={save} error={move.error} pending={move.isPending} submit={t('Move')}>
-      <p className="text-sm">{`${guest.guestName} · ${t('Room')} ${guest.roomNumber ?? ''}`}</p>
+      <p className="text-sm">
+        <GuestName name={guest.guestName} />
+        {` · ${t('Room')} ${guest.roomNumber ?? ''}`}
+      </p>
       <RoomPicker
         label={t('New room')}
         propertyId={propertyId}
@@ -67,7 +71,10 @@ const ExtendForm = ({ guest, onClose }: { guest: Guest; onClose: () => void }) =
       pending={extend.isPending}
       submit={t('Extend')}
     >
-      <p className="text-sm">{`${guest.guestName} · ${guest.number}`}</p>
+      <p className="text-sm">
+        <GuestName name={guest.guestName} />
+        {` · ${guest.number}`}
+      </p>
       <FormInput
         label={t('New check-out date')}
         name="checkOut"

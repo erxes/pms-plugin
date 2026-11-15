@@ -2,7 +2,7 @@ import { IconDoor } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RowLink, Stay } from '../components/Cells.tsx';
+import { GuestName, RowLink, Stay } from '../components/Cells.tsx';
 import { type Column, DataList } from '../components/DataList.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Section } from '../components/Page.tsx';
 import { useAccess } from '../lib/access.tsx';
@@ -24,7 +24,7 @@ const RoomText = ({ row }: { row: Arrival }) => {
 };
 
 const COMMON: Column<Arrival>[] = [
-  { header: 'Guest', cell: (row) => row.guestName },
+  { header: 'Guest', cell: (row) => <GuestName name={row.guestName} /> },
   {
     header: 'Reservation',
     cell: (row) => <RowLink to={`/pms/reservations/${row.id}`}>{row.number}</RowLink>,
