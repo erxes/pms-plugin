@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { type Column, DataList } from '../components/DataList.tsx';
 import { FormInput, FormSheet, SaveForm } from '../components/Forms.tsx';
 import { Section } from '../components/Page.tsx';
+import { GuestField, type GuestPick, NewGuestName } from '../guests/GuestField.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { ReservationDetail } from '../lib/api.ts';
 import { text } from '../lib/form.ts';
@@ -73,31 +74,50 @@ const AddGuestSheet = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const add = useMutation(orpc.reservation.addGuest.mutationOptions(useAfterChange(onClose)));
+  const [guest, setGuest] = useState<GuestPick>(null);
 
-  const save = (form: FormData) =>
+  const close = () => {
+    setGuest(null);
+    onClose();
+  };
+
+  const add = useMutation(orpc.reservation.addGuest.mutationOptions(useAfterChange(close)));
+
+  const save = (form: FormData) => {
+    if (!guest) return;
+
     add.mutate({
       reservationId,
-      guest: {
-        firstName: text(form, 'firstName'),
-        lastName: text(form, 'lastName'),
-        email: text(form, 'email'),
-        phone: text(form, 'phone'),
-        nationality: text(form, 'nationality'),
-      },
+      guest:
+        guest.kind === 'existing'
+          ? { guestId: guest.id }
+          : {
+              firstName: text(form, 'firstName'),
+              lastName: text(form, 'lastName'),
+              email: text(form, 'email'),
+              phone: text(form, 'phone'),
+              nationality: text(form, 'nationality'),
+            },
     });
+  };
 
   return (
-    <FormSheet open={open} onClose={onClose} title={t('Add guest')}>
-      <SaveForm save={save} error={add.error} pending={add.isPending}>
-        <div className="grid grid-cols-2 gap-4">
-          <FormInput label={t('First name')} name="firstName" required />
-          <FormInput label={t('Last name')} name="lastName" />
-          <FormInput label={t('Email')} name="email" type="email" />
-          <FormInput label={t('Phone')} name="phone" type="tel" />
-          <FormInput label={t('Nationality')} name="nationality" />
-        </div>
-      </SaveForm>
+    <FormSheet open={open} onClose={close} title={t('Add guest')}>
+      <div className="flex flex-col gap-4">
+        <GuestField label={t('Guest')} value={guest} onChange={setGuest} />
+        {guest && (
+          <SaveForm save={save} error={add.error} pending={add.isPending} submit={t('Add guest')}>
+            {guest.kind === 'new' && (
+              <div className="grid grid-cols-2 gap-4">
+                <NewGuestName name={guest.name} />
+                <FormInput label={t('Email')} name="email" type="email" />
+                <FormInput label={t('Phone')} name="phone" type="tel" />
+                <FormInput label={t('Nationality')} name="nationality" />
+              </div>
+            )}
+          </SaveForm>
+        )}
+      </div>
     </FormSheet>
   );
 };

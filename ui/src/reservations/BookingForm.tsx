@@ -1,8 +1,10 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { FormInput, FormSelect, FormTextarea, SaveForm } from '../components/Forms.tsx';
 import type { ActiveProperty } from '../components/Page.tsx';
+import { GuestField, type GuestPick, NewGuestName } from '../guests/GuestField.tsx';
 import { useAccess } from '../lib/access.tsx';
 import { text } from '../lib/form.ts';
 import { label } from '../lib/format.ts';
@@ -13,10 +15,14 @@ import { ANY_ROOM, CHANNELS, channelOf, roomOf } from './options.ts';
 
 const MODES = ['hold', 'confirm'] as const;
 
-const guestsOf = (form: FormData) => {
-  const firstName = text(form, 'firstName');
+const guestsOf = (form: FormData, pick: GuestPick) => {
+  if (pick?.kind === 'existing') return [{ guestId: pick.id }];
 
-  return firstName ? [{ firstName, lastName: text(form, 'lastName') }] : [];
+  if (pick?.kind === 'new') {
+    return [{ firstName: text(form, 'firstName'), lastName: text(form, 'lastName') }];
+  }
+
+  return [];
 };
 
 const RoomSelect = ({ propertyId, roomTypeId }: { propertyId: string; roomTypeId: string }) => {
@@ -40,13 +46,20 @@ const RoomSelect = ({ propertyId, roomTypeId }: { propertyId: string; roomTypeId
   );
 };
 
-const Contact = () => {
+const Contact = ({ guest, onGuest }: { guest: GuestPick; onGuest: (pick: GuestPick) => void }) => {
   const { t } = useTranslation('pms');
 
   return (
     <div className="grid grid-cols-2 gap-4">
-      <FormInput label={t('Guest first name')} name="firstName" />
-      <FormInput label={t('Guest last name')} name="lastName" />
+      <div className="col-span-2">
+        <GuestField
+          label={t('Guest')}
+          value={guest}
+          onChange={onGuest}
+          noneLabel={t('No guest yet')}
+        />
+      </div>
+      {guest?.kind === 'new' && <NewGuestName name={guest.name} />}
       <FormInput label={t('Contact name')} name="contactName" />
       <FormInput label={t('Contact phone')} name="contactPhone" type="tel" />
       <FormInput label={t('Contact email')} name="contactEmail" type="email" />
@@ -71,6 +84,7 @@ export const BookingForm = ({
   const navigate = useNavigate();
   const after = useAfterChange(onClose);
   const canConfirm = can('pms.reservation.confirm');
+  const [guest, setGuest] = useState<GuestPick>(null);
 
   const create = useMutation(
     orpc.reservation.create.mutationOptions({
@@ -92,7 +106,7 @@ export const BookingForm = ({
       contactName: text(form, 'contactName'),
       contactPhone: text(form, 'contactPhone'),
       contactEmail: text(form, 'contactEmail'),
-      guests: guestsOf(form),
+      guests: guestsOf(form, guest),
       specialRequests: text(form, 'specialRequests'),
       notes: text(form, 'notes'),
       hold: true,
@@ -107,7 +121,7 @@ export const BookingForm = ({
       submit={t('Create reservation')}
     >
       <RoomSelect propertyId={property.id} roomTypeId={choice.roomTypeId} />
-      <Contact />
+      <Contact guest={guest} onGuest={setGuest} />
       <FormTextarea label={t('Special requests')} name="specialRequests" rows={2} />
       <FormTextarea label={t('Notes')} name="notes" rows={2} />
       {canConfirm && (
