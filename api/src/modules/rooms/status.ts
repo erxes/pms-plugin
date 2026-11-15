@@ -27,6 +27,15 @@ export const stateOn = (today: string) => sql<RoomState>`coalesce((
     and (b.to_date is null or b.to_date > ${today})
   order by b.created_at desc limit 1), "pms_rooms"."status")`;
 
+const wordsOf = (state: RoomState) => {
+  const words = state.replaceAll('_', ' ');
+
+  return `${words.charAt(0).toUpperCase()}${words.slice(1)}`;
+};
+
+export const statusSummary = (number: string, from: RoomState, to: RoomState, reason: string) =>
+  `Room ${number}: ${wordsOf(from)} to ${wordsOf(to)} (${reason})`;
+
 export const loadRoom = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)))[0], 'No such room');
 
@@ -70,7 +79,7 @@ export const changeRoomStatus = async (
     entityType: 'room',
     entityId: room.id,
     payload,
-    summary: `Room ${room.number}: ${room.status} to ${change.status} (${change.reason})`,
+    summary: statusSummary(room.number, room.status, change.status, change.reason),
     actorUserId: member.userId,
   });
   await recordAudit(tx, {

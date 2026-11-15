@@ -12,7 +12,7 @@ import { reads, writes } from '#/orpc.ts';
 import { lockRoomType, reservationsInRoom } from '../inventory/availability.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { conflict, Day, found, Id, invalid, Short } from '../shared.ts';
-import { loadRoom, type RoomRow } from './status.ts';
+import { loadRoom, type RoomRow, type RoomState, statusSummary } from './status.ts';
 
 const { orgId, ...columns } = getTableColumns(roomBlocks);
 
@@ -37,7 +37,7 @@ const coversToday = (block: Pick<BlockRow, 'fromDate' | 'toDate'>, today: string
 const announce = async (
   tx: Tx,
   member: PluginMember,
-  change: { room: RoomRow; from: string; to: string; reason: string },
+  change: { room: RoomRow; from: RoomState; to: RoomState; reason: string },
 ) => {
   const { room, from, to, reason } = change;
 
@@ -54,7 +54,7 @@ const announce = async (
       to,
       reason,
     },
-    summary: `Room ${room.number}: ${from} to ${to} (${reason})`,
+    summary: statusSummary(room.number, from, to, reason),
     actorUserId: member.userId,
   });
 };
