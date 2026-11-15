@@ -11,6 +11,7 @@ import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { RoomType } from '../properties/roomTypes.ts';
 import { PriceSnapshot, quote, type RatePlanRow, ratePlanColumns } from '../rates/quote.ts';
+import { assertDates } from '../reservations/model.ts';
 import { Day, found, Id, invalid, Money } from '../shared.ts';
 import { type Night, nightsOfProperty, roomTypeColumns, type RoomTypeRow } from './availability.ts';
 
@@ -107,6 +108,8 @@ const search = reads(PERMISSIONS.view)
     const property = await loadProperty(tx, input.propertyId);
     const rules = await rulesFor(tx, member, property);
 
+    assertDates(input, rules.today);
+
     const types = await tx
       .select(roomTypeColumns)
       .from(roomTypes)
@@ -161,6 +164,8 @@ const quoteStay = reads(PERMISSIONS.view)
 
     const property = await loadProperty(tx, input.propertyId);
     const rules = await rulesFor(tx, member, property);
+
+    assertDates(input, rules.today);
 
     const [roomType] = await tx
       .select(roomTypeColumns)

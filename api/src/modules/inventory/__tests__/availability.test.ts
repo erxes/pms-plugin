@@ -200,4 +200,89 @@ describe('availability', () => {
       client.reservation.create({ ...stayOf(place, 5, 6), roomId: second?.id, confirm: true }),
     ).rejects.toMatchObject({ data: { code: 'ROOM_BLOCKED' } });
   });
+
+  it('will not take off sale a room that bookings without a room still need', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+    const needed = { ...full, data: { ...full.data, nights: [daysFromNow(6)] } };
+
+    await client.reservation.create({ ...stayOf(place, 5, 7), confirm: true });
+
+    await expect(
+      client.room.block({
+        roomId,
+        fromDate: daysFromNow(6),
+        toDate: daysFromNow(9),
+        reason: 'Paint',
+      }),
+    ).rejects.toMatchObject(needed);
+    await expect(client.room.block({ roomId, fromDate: daysFromNow(3) })).rejects.toMatchObject(
+      full,
+    );
+    await expect(
+      client.maintenance.create({
+        propertyId: place.property.id,
+        roomId,
+        description: 'The shower leaks',
+        plannedStart: daysFromNow(6),
+        outOfOrder: true,
+      }),
+    ).rejects.toMatchObject(full);
+    await expect(client.room.update({ id: roomId, sellable: false })).rejects.toMatchObject(full);
+
+    const deluxe = await client.roomType.create({
+      propertyId: place.property.id,
+      code: 'DLX',
+      name: 'Deluxe',
+    });
+
+    await expect(client.room.update({ id: roomId, roomTypeId: deluxe.id })).rejects.toMatchObject(
+      full,
+    );
+
+    const { items } = await client.availability.search(stayOf(place, 5, 7));
+
+    expect(items[0]?.nights.map((night) => night.available)).toEqual([0, 0]);
+    await expect(
+      client.room.block({ roomId, fromDate: daysFromNow(7), toDate: daysFromNow(9) }),
+    ).resolves.toMatchObject({ roomId });
+  });
+
+  it('takes a spare room off sale while another room covers the bookings', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const [first, second] = place.rooms;
+
+    await client.reservation.create({ ...stayOf(place, 5, 7), confirm: true });
+    await client.room.block({ roomId: first?.id ?? '', fromDate: daysFromNow(5) });
+
+    expect(await freeOn(client, place, 5, 7)).toBe(0);
+    await expect(
+      client.room.block({ roomId: second?.id ?? '', fromDate: daysFromNow(5) }),
+    ).rejects.toMatchObject(full);
+    await expect(
+      client.room.block({
+        roomId: first?.id ?? '',
+        fromDate: daysFromNow(6),
+        toDate: daysFromNow(7),
+      }),
+    ).resolves.toMatchObject({ roomId: first?.id });
+  });
+
+  it('offers no rooms for a check-in before today', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    const past = {
+      code: 'BAD_REQUEST',
+      message: `Check-in can't be before today (${daysFromNow(0)})`,
+    };
+
+    await expect(client.availability.search(stayOf(place, -1, 1))).rejects.toMatchObject(past);
+    await expect(client.accommodation.quote(stayOf(place, -2, -1))).rejects.toMatchObject(past);
+    await expect(client.availability.search(stayOf(place, 0, 1))).resolves.toMatchObject({
+      items: [{ available: 1 }],
+    });
+  });
 });
