@@ -105,7 +105,13 @@ export const SaveForm = ({
   const { t } = useTranslation('pms');
 
   return (
-    <form action={save} className="flex flex-col gap-4">
+    <form
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(new FormData(event.currentTarget));
+      }}
+      className="flex flex-col gap-4"
+    >
       {children}
       <ErrorText error={error} />
       <div>
