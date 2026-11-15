@@ -37,7 +37,18 @@ export const useMoney = () => {
   return (amount: number, currency: string) => format.currency(toMajor(amount, currency), currency);
 };
 
+const WRITTEN: Record<string, string> = {
+  api: 'API',
+  hvac: 'HVAC',
+  ota: 'OTA',
+  walk_in: 'Walk-in',
+};
+
 export const label = (value: string) => {
+  const written = WRITTEN[value];
+
+  if (written) return written;
+
   const text = value.replaceAll('_', ' ');
 
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
