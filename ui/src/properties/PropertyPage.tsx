@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { YesNo } from '../components/Cells.tsx';
-import { ErrorText, Facts, Page } from '../components/Page.tsx';
+import { ErrorText, Facts, Page, Section } from '../components/Page.tsx';
 import { StatusBadge } from '../components/StatusBadge.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { Property } from '../lib/api.ts';
@@ -102,6 +102,11 @@ export const PropertyPage = () => {
             <PropertyFacts property={property.data} />
             {property.data.description && (
               <p className="text-sm text-muted-foreground">{property.data.description}</p>
+            )}
+            {property.data.policies && (
+              <Section title={t('Policies')}>
+                <p className="text-sm whitespace-pre-line">{property.data.policies}</p>
+              </Section>
             )}
             <RoomTypes propertyId={property.data.id} />
             <PropertySheet
