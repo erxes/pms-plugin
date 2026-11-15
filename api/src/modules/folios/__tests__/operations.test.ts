@@ -255,15 +255,15 @@ describe('reports', () => {
       inHouse: 1,
       arrivalsDue: 0,
       unassigned: 1,
-      outstandingFolios: 1,
-      outstandingBalance: 2 * NIGHT,
-      day: { rooms: 4, sold: 1, occupancy: 25, adr: NIGHT, revPar: 25_000 },
+      outstanding: { folios: 1, balance: 2 * NIGHT },
+      day: { rooms: 4, sold: 1, occupancy: 25 },
+      rates: { adr: NIGHT, revPar: 25_000 },
     });
 
     const summary = await client.report.summary({
       propertyId: place.property.id,
       from: daysFromNow(0),
-      to: daysFromNow(2),
+      to: daysFromNow(1),
     });
 
     expect(summary.days.map((day) => day.sold)).toEqual([1, 2]);

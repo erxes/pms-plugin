@@ -75,12 +75,12 @@ const Work = ({ summary }: { summary: Summary }) => {
 const Report = ({ property }: { property: ActiveProperty }) => {
   const { t } = useTranslation('pms');
   const [from, setFrom] = useState(() => isoDay(-30));
-  const [to, setTo] = useState(() => isoDay(1));
+  const [to, setTo] = useState(() => isoDay());
 
   const summary = useQuery(
     orpc.report.summary.queryOptions({
       input: { propertyId: property.id, from, to },
-      enabled: Boolean(from && to && from < to),
+      enabled: Boolean(from && to && from <= to),
     }),
   );
 

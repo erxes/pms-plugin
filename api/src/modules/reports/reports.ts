@@ -11,7 +11,7 @@ import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { stateOn } from '../rooms/status.ts';
 import { Day as DayInput, Id, invalid } from '../shared.ts';
-import { dailyOf, Day, figuresOf, outstandingOf } from './daily.ts';
+import { dailyOf, Day, figuresOf, outstandingOf, type Period } from './daily.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -55,7 +55,8 @@ const overview = reads(PERMISSIONS.view)
     z.object({
       today: z.string(),
       currency: z.string(),
-      day: Day,
+      day: Day.omit({ roomRevenue: true, adr: true, revPar: true }),
+      rates: Day.pick({ roomRevenue: true, adr: true, revPar: true }).nullable(),
       arrivalsDue: z.int(),
       departuresDue: z.int(),
       inHouse: z.int(),
@@ -64,8 +65,7 @@ const overview = reads(PERMISSIONS.view)
       roomStates: z.array(Counted),
       housekeepingOpen: z.int(),
       maintenanceOpen: z.int(),
-      outstandingFolios: z.int(),
-      outstandingBalance: z.number(),
+      outstanding: z.object({ folios: z.int(), balance: z.number() }).nullable(),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -84,21 +84,23 @@ const overview = reads(PERMISSIONS.view)
       base: occupancyBase,
     });
 
-    const outstanding = await outstandingOf(tx, property.id);
+    const { roomRevenue, adr, revPar, ...counts } = day ?? {
+      day: today,
+      rooms: 0,
+      outOfOrder: 0,
+      sold: 0,
+      roomRevenue: 0,
+      occupancy: 0,
+      adr: 0,
+      revPar: 0,
+    };
 
     return {
       today,
       currency: property.currency,
-      day: day ?? {
-        day: today,
-        rooms: 0,
-        outOfOrder: 0,
-        sold: 0,
-        roomRevenue: 0,
-        occupancy: 0,
-        adr: 0,
-        revPar: 0,
-      },
+      day: counts,
+      rates: member.can(PERMISSIONS.reportView) ? { roomRevenue, adr, revPar } : null,
+      outstanding: member.can(PERMISSIONS.folioView) ? await outstandingOf(tx, property.id) : null,
       arrivalsDue: await reservationsWhere(
         tx,
         property.id,
@@ -129,8 +131,6 @@ const overview = reads(PERMISSIONS.view)
         count: states.filter((room) => room.state === key).length,
       })),
       ...(await openWork(tx, property.id)),
-      outstandingFolios: outstanding.folios,
-      outstandingBalance: outstanding.balance,
     };
   });
 
@@ -171,7 +171,16 @@ const bookingsOf = async (tx: Tx, propertyId: string, from: string, to: string) 
   };
 };
 
-const workOf = async (tx: Tx, propertyId: string, from: Date, to: Date) => {
+const workOf = async (
+  tx: Tx,
+  period: Pick<Period, 'propertyId' | 'from' | 'to'>,
+  timezone: string,
+) => {
+  const startOf = (day: string) => sql`(${day}::timestamp at time zone ${timezone})`;
+  const { propertyId } = period;
+  const from = startOf(period.from);
+  const to = startOf(period.to);
+
   const [cleaning] = await tx
     .select({
       done: count(),
@@ -233,13 +242,14 @@ const summary = reads(PERMISSIONS.reportView)
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
-    const length = daysBetween(input.from, input.to);
+    const end = addDays(input.to, 1);
+    const length = daysBetween(input.from, end);
 
     if (length < 1 || length > 366) throw invalid('A report covers 1 to 366 days');
 
     const property = await loadProperty(tx, input.propertyId);
     const { occupancyBase } = await rulesFor(tx, member, property);
-    const period = { propertyId: property.id, from: input.from, to: input.to };
+    const period = { propertyId: property.id, from: input.from, to: end };
     const days = await dailyOf(tx, { ...period, base: occupancyBase });
 
     const sums = days.reduce(
@@ -258,7 +268,7 @@ const summary = reads(PERMISSIONS.reportView)
       currency: property.currency,
       days,
       total: { ...sums, ...figuresOf(sums, occupancyBase) },
-      ...(await bookingsOf(tx, property.id, input.from, input.to)),
+      ...(await bookingsOf(tx, property.id, input.from, end)),
       revenue: await tx
         .select({ kind: folioItems.kind, amount: amount(folioItems.amount) })
         .from(folioItems)
@@ -268,16 +278,11 @@ const summary = reads(PERMISSIONS.reportView)
             eq(folios.propertyId, property.id),
             isNull(folioItems.voidedAt),
             gte(folioItems.serviceDate, input.from),
-            lt(folioItems.serviceDate, input.to),
+            lt(folioItems.serviceDate, end),
           ),
         )
         .groupBy(folioItems.kind),
-      ...(await workOf(
-        tx,
-        property.id,
-        new Date(`${input.from}T00:00:00Z`),
-        new Date(`${input.to}T00:00:00Z`),
-      )),
+      ...(await workOf(tx, period, property.timezone)),
       outstandingFolios: outstanding.folios,
       outstandingBalance: outstanding.balance,
     };
