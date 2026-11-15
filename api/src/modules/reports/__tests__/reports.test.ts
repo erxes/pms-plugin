@@ -1,7 +1,49 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
 describe('report summary', () => {
+  it('puts work on the day it was done in the property time zone', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    await client.property.update({ id: place.property.id, timezone: 'Asia/Ulaanbaatar' });
+    await client.room.setStatus({ id: roomId, status: 'vacant_dirty' });
+
+    const task = await client.housekeeping.create({ roomId, type: 'deep_clean' });
+
+    await client.housekeeping.start({ id: task.id });
+    await client.housekeeping.complete({ id: task.id });
+    await client.maintenance.create({
+      propertyId: place.property.id,
+      roomId,
+      category: 'plumbing',
+      description: 'The shower leaks',
+    });
+
+    await withOrg(org, async (tx) => {
+      await tx.execute(
+        sql`update pms_housekeeping_tasks set started_at = '2026-11-15T16:00:00Z', completed_at = '2026-11-15T16:30:00Z'`,
+      );
+      await tx.execute(sql`update pms_maintenance_orders set created_at = '2026-11-15T16:30:00Z'`);
+    });
+
+    const on = (day: string) =>
+      client.report.summary({ propertyId: place.property.id, from: day, to: day });
+
+    await expect(on('2026-11-16')).resolves.toMatchObject({
+      housekeeping: { done: 1, averageMinutes: 30 },
+      maintenance: { opened: 1 },
+    });
+    await expect(on('2026-11-15')).resolves.toMatchObject({
+      housekeeping: { done: 0 },
+      maintenance: { opened: 0 },
+    });
+  });
+
   it('counts the "To" day in the rows and in every figure', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
