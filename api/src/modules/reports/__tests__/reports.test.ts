@@ -47,6 +47,7 @@ describe('report summary', () => {
   it('counts the "To" day in the rows and in every figure', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
+
     const reservation = await client.reservation.create({
       ...stayOf(place, 0, 2),
       roomId: place.rooms[0]?.id,

@@ -11,7 +11,7 @@ import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { stateOn } from '../rooms/status.ts';
 import { Day as DayInput, Id, invalid } from '../shared.ts';
-import { dailyOf, Day, figuresOf, outstandingOf } from './daily.ts';
+import { dailyOf, Day, figuresOf, outstandingOf, type Period } from './daily.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -171,7 +171,16 @@ const bookingsOf = async (tx: Tx, propertyId: string, from: string, to: string) 
   };
 };
 
-const workOf = async (tx: Tx, propertyId: string, from: Date, to: Date) => {
+const workOf = async (
+  tx: Tx,
+  period: Pick<Period, 'propertyId' | 'from' | 'to'>,
+  timezone: string,
+) => {
+  const startOf = (day: string) => sql`(${day}::timestamp at time zone ${timezone})`;
+  const { propertyId } = period;
+  const from = startOf(period.from);
+  const to = startOf(period.to);
+
   const [cleaning] = await tx
     .select({
       done: count(),
@@ -273,12 +282,7 @@ const summary = reads(PERMISSIONS.reportView)
           ),
         )
         .groupBy(folioItems.kind),
-      ...(await workOf(
-        tx,
-        property.id,
-        new Date(`${input.from}T00:00:00Z`),
-        new Date(`${end}T00:00:00Z`),
-      )),
+      ...(await workOf(tx, period, property.timezone)),
       outstandingFolios: outstanding.folios,
       outstandingBalance: outstanding.balance,
     };
