@@ -80,9 +80,16 @@ const imageOf = (qr: string) =>
 
 const PaymentLink = ({ requested }: { requested: Requested }) => {
   const { t } = useTranslation('pms');
+  const nothingToShow = !requested.qrImage && !requested.shortUrl && !requested.links.length;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-4 text-sm">
+      <p>{t('The payment request was made. It is pending under Payments.')}</p>
+      {nothingToShow && (
+        <p className="text-muted-foreground">
+          {t('No payment link is available yet. The payment gateway sent no link or QR code.')}
+        </p>
+      )}
       {requested.qrImage && (
         <img src={imageOf(requested.qrImage)} alt={t('Payment QR code')} className="size-48" />
       )}
