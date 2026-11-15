@@ -4,7 +4,7 @@ import { FormInput, FormSheet, FormTextarea, SaveForm } from '../components/Form
 import { useAccess } from '../lib/access.tsx';
 import type { Guest } from '../lib/api.ts';
 import { optional, text } from '../lib/form.ts';
-import { fullName } from '../lib/format.ts';
+import { fullName, isoDay } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
 import { GuestReservations } from './GuestReservations.tsx';
@@ -63,6 +63,7 @@ const Personal = ({ guest }: { guest?: Guest }) => {
         label={t('Birth date')}
         name="birthDate"
         type="date"
+        max={isoDay()}
         defaultValue={guest?.birthDate ?? ''}
       />
     </div>
