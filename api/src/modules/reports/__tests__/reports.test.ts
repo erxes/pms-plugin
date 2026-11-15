@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { manifest } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
@@ -81,5 +82,65 @@ describe('report summary', () => {
 
     expect(summary.days.map((day) => day.day)).toEqual([daysFromNow(0)]);
     expect(summary.total).toMatchObject({ rooms: 2 });
+  });
+});
+
+describe('overview', () => {
+  const roleOf = (key: string) =>
+    manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+
+  const busyHotel = async (org: string) => {
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    return place;
+  };
+
+  it('shows a housekeeper the rooms and the work, and no money', async () => {
+    const org = newOrg();
+    const place = await busyHotel(org);
+    const overview = await clientAs(org, roleOf('housekeeper')).report.overview({
+      propertyId: place.property.id,
+    });
+
+    expect(overview).toMatchObject({
+      inHouse: 1,
+      day: { rooms: 2, sold: 1, occupancy: 50 },
+      rates: null,
+      outstanding: null,
+    });
+    expect(overview.day).not.toHaveProperty('adr');
+    expect(overview).not.toHaveProperty('outstandingBalance');
+  });
+
+  it('shows the front desk what is owed and not the room rates', async () => {
+    const org = newOrg();
+    const place = await busyHotel(org);
+    const overview = await clientAs(org, roleOf('front_desk')).report.overview({
+      propertyId: place.property.id,
+    });
+
+    expect(overview).toMatchObject({ rates: null, outstanding: { folios: 1, balance: 2 * NIGHT } });
+  });
+
+  it('shows a revenue manager the rates and what is owed', async () => {
+    const org = newOrg();
+    const place = await busyHotel(org);
+    const overview = await clientAs(org, roleOf('revenue_manager')).report.overview({
+      propertyId: place.property.id,
+    });
+
+    expect(overview).toMatchObject({
+      rates: { roomRevenue: NIGHT, adr: NIGHT, revPar: NIGHT / 2 },
+      outstanding: { folios: 1, balance: 2 * NIGHT },
+    });
   });
 });
