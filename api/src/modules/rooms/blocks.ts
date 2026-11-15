@@ -9,7 +9,7 @@ import { BLOCK_KINDS, roomBlocks, rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reads, writes } from '#/orpc.ts';
-import { lockRoomType, reservationsInRoom } from '../inventory/availability.ts';
+import { assertNotOversold, lockRoomType, reservationsInRoom } from '../inventory/availability.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { conflict, Day, found, Id, invalid, Short } from '../shared.ts';
 import { loadRoom, type RoomRow } from './status.ts';
@@ -68,7 +68,7 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
 
   if (toDate !== null && toDate <= fromDate) throw invalid('The block must end after it starts');
 
-  await lockRoomType(tx, room.roomTypeId);
+  const roomType = await lockRoomType(tx, room.roomTypeId);
 
   const [taken] = await reservationsInRoom(tx, {
     room,
@@ -98,6 +98,13 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
     .returning(columns);
 
   const block = found(saved, 'The block was not saved');
+
+  await assertNotOversold(tx, {
+    propertyId: room.propertyId,
+    roomType,
+    from: fromDate,
+    to: toDate,
+  });
 
   if (coversToday(block, today)) {
     await announce(tx, member, {

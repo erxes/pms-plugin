@@ -28,7 +28,9 @@ standard is kept, where the build differs, and what is not built yet.
 - **No double booking, on the server.** Every change to inventory first locks the room type rows
   `FOR UPDATE` in id order, then counts, then writes. Two requests for the last room queue on that
   lock and the second one is refused with `NO_AVAILABILITY`. A named room is checked for overlap
-  under the same lock (`ROOM_TAKEN`, `ROOM_BLOCKED`).
+  under the same lock (`ROOM_TAKEN`, `ROOM_BLOCKED`). Taking a room off sale (a block, a repair,
+  not sellable, another room type) is refused with `NO_AVAILABILITY` when bookings without a room
+  would need more rooms than are left.
 - **Every hold ends.** A hold has `expires_at`; a pending reservation keeps its room only until
   `held_until`. Both stop counting the moment they pass, with no clean-up job.
 - **A reservation needs no room number.** It books a room type; the room is assigned any time up

@@ -128,6 +128,9 @@ export interface RoomTypeWanted {
   exceptHoldId?: string | null;
 }
 
+const onNights = (nights: string[]) =>
+  `${nights[0]}${nights.length > 1 ? ` and ${nights.length - 1} more nights` : ''}`;
+
 export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
   const nights = await nightsOfProperty(tx, {
     propertyId: wanted.propertyId,
@@ -141,10 +144,52 @@ export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
   const full = nights.filter((night) => night.available < 1).map((night) => night.night);
 
   if (full.length) {
-    throw conflict(
-      `No ${wanted.roomType.name} room is free on ${full[0]}${full.length > 1 ? ` and ${full.length - 1} more nights` : ''}`,
-      { code: 'NO_AVAILABILITY', nights: full },
-    );
+    throw conflict(`No ${wanted.roomType.name} room is free on ${onNights(full)}`, {
+      code: 'NO_AVAILABILITY',
+      nights: full,
+    });
+  }
+};
+
+export interface RoomsLeft {
+  propertyId: string;
+  roomType: Pick<RoomTypeRow, 'id' | 'name'>;
+  from: string;
+  to: string | null;
+}
+
+const lastCheckOut = async (tx: Tx, propertyId: string) => {
+  const { rows } = await tx.execute<{ last: string | null }>(sql`
+    select to_char(max(check_out), 'YYYY-MM-DD') as last from (
+      select check_out from pms_reservations where property_id = ${propertyId}
+      union all
+      select check_out from pms_holds where property_id = ${propertyId}
+    ) booked
+  `);
+
+  return rows[0]?.last ?? null;
+};
+
+export const assertNotOversold = async (tx: Tx, left: RoomsLeft) => {
+  const last = await lastCheckOut(tx, left.propertyId);
+  const to = left.to === null || (last !== null && last < left.to) ? last : left.to;
+
+  if (to === null || to <= left.from) return;
+
+  const nights = await nightsOfProperty(tx, {
+    propertyId: left.propertyId,
+    from: left.from,
+    to,
+    roomTypeIds: [left.roomType.id],
+  });
+
+  const short = nights.filter((night) => night.available < 0).map((night) => night.night);
+
+  if (short.length) {
+    throw conflict(`Bookings need every ${left.roomType.name} room on ${onNights(short)}`, {
+      code: 'NO_AVAILABILITY',
+      nights: short,
+    });
   }
 };
 

@@ -5,7 +5,7 @@ import { type Tx, uniqueViolation } from '#/db/client.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
-import { lockRoomTypes, reservationsInRoom } from '../inventory/availability.ts';
+import { assertNotOversold, lockRoomTypes, reservationsInRoom } from '../inventory/availability.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
 import { conflict, found, Id, invalid, Short, Text } from '../shared.ts';
@@ -127,6 +127,15 @@ const update = writes(PERMISSIONS.roomManage)
       .set(fields)
       .where(eq(rooms.id, id))
       .catch(numberTaken(fields.number ?? ''));
+
+    if (moves || leaves) {
+      await assertNotOversold(tx, {
+        propertyId: property.id,
+        roomType: await loadRoomType(tx, room.roomTypeId),
+        from: today,
+        to: null,
+      });
+    }
 
     return roomWithState(tx, id, today);
   });
