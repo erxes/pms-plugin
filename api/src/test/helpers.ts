@@ -1,0 +1,116 @@
+import { randomUUID } from 'node:crypto';
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { createRouterClient } from '@orpc/server';
+import { sql } from 'drizzle-orm';
+import { PERMISSIONS } from '#/core.ts';
+import { db, withOrg } from '#/db/client.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { router } from '#/router.ts';
+
+export const ALL: string[] = Object.values(PERMISSIONS);
+
+export const clientAs = (orgId: string, permissions: string[] = ALL, userId = `user-${orgId}`) => {
+  const member: PluginMember = {
+    userId,
+    orgId,
+    role: 'member',
+    permissions,
+    can: (action) => permissions.includes(action),
+    tier: 'pro',
+    access: 'full',
+    canChange: () => true,
+  };
+
+  return createRouterClient(router, { context: { member } });
+};
+
+export type Client = ReturnType<typeof clientAs>;
+
+export const newOrg = () => `org-${randomUUID().slice(0, 8)}`;
+
+export const eventsOf = async (orgId: string) => {
+  const { rows } = await db.execute<{
+    org_id: string;
+    type: string;
+    payload: Record<string, unknown>;
+    subject_id: string | null;
+  }>(sql`select org_id, type, payload, subject_id from test_core_events order by id`);
+
+  return rows.filter((row) => row.org_id === orgId);
+};
+
+export const auditOf = async (orgId: string) => {
+  const { rows } = await db.execute<{ org_id: string; action: string; target_id: string }>(
+    sql`select org_id, action, target_id from test_core_audit order by id`,
+  );
+
+  return rows.filter((row) => row.org_id === orgId);
+};
+
+export const daysFromNow = (days: number) => {
+  const date = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
+
+  date.setUTCDate(date.getUTCDate() + days);
+
+  return date.toISOString().slice(0, 10);
+};
+
+export const letHoldsRunOut = (orgId: string) =>
+  withOrg(orgId, async (tx) => {
+    await tx.execute(sql`update pms_holds set expires_at = now() - interval '1 minute'`);
+    await tx.execute(
+      sql`update pms_reservations set held_until = now() - interval '1 minute' where held_until is not null`,
+    );
+  });
+
+export const NIGHT = 100_000;
+
+export const hotel = async (client: Client, roomCount = 2) => {
+  const property = await client.property.create({
+    code: `H${randomUUID().slice(0, 6)}`,
+    name: 'Test Hotel',
+    timezone: 'UTC',
+    currency: 'MNT',
+  });
+
+  const roomType = await client.roomType.create({
+    propertyId: property.id,
+    code: 'STD',
+    name: 'Standard',
+  });
+
+  const rooms: Awaited<ReturnType<Client['room']['create']>>[] = [];
+
+  await inOrder(Array.from({ length: roomCount }), async (_, index) => {
+    rooms.push(
+      await client.room.create({
+        propertyId: property.id,
+        roomTypeId: roomType.id,
+        number: `${101 + index}`,
+      }),
+    );
+  });
+
+  const plan = await client.ratePlan.create({
+    propertyId: property.id,
+    code: 'BAR',
+    name: 'Best available',
+  });
+
+  await client.rate.create({ ratePlanId: plan.id, roomTypeId: roomType.id, amount: NIGHT });
+  await client.ratePlan.setStatus({ id: plan.id, status: 'active' });
+
+  return { property, roomType, rooms, plan };
+};
+
+export type Hotel = Awaited<ReturnType<typeof hotel>>;
+
+export const stayOf = (place: Hotel, checkIn: number, checkOut: number) => ({
+  propertyId: place.property.id,
+  roomTypeId: place.roomType.id,
+  ratePlanId: place.plan.id,
+  checkIn: daysFromNow(checkIn),
+  checkOut: daysFromNow(checkOut),
+});
+
+export const guest = { firstName: 'Bat', lastName: 'Bold' };

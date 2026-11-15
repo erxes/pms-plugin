@@ -1,0 +1,94 @@
+# PMS architecture
+
+The plugin follows the erxes PMS Architecture Standard. This page says how each rule of the
+standard is kept, where the build differs, and what is not built yet.
+
+## What it owns
+
+| Area         | Tables                                                             | API group                                                    |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------ |
+| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                               |
+| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                           |
+| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold` |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_guests`         | `reservation`, `guest`                                       |
+| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
+| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
+| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
+| Other        | `pms_settings`, `pms_history`                                      | `settings`, `history`, `report`                              |
+
+## Rules the code keeps
+
+- **A reservation is not a stay.** `pms_reservations` is the promise, `pms_stays` is the guest in
+  the house. Check-in creates the stay; check-out ends it.
+- **Room status is not availability.** A dirty room still sells. Only a room block (out of order
+  or out of service), a reservation that keeps its room, or a live hold takes a night off sale.
+- **Availability is computed, per room type and night, over `[checkIn, checkOut)`:**
+  sellable rooms − blocked rooms − reservations that keep a room − live holds
+  (`api/src/modules/inventory/availability.ts`). The check-out day is free for the next guest.
+- **No double booking, on the server.** Every change to inventory first locks the room type rows
+  `FOR UPDATE` in id order, then counts, then writes. Two requests for the last room queue on that
+  lock and the second one is refused with `NO_AVAILABILITY`. A named room is checked for overlap
+  under the same lock (`ROOM_TAKEN`, `ROOM_BLOCKED`).
+- **Every hold ends.** A hold has `expires_at`; a pending reservation keeps its room only until
+  `held_until`. Both stop counting the moment they pass, with no clean-up job.
+- **A reservation needs no room number.** It books a room type; the room is assigned any time up
+  to check-in.
+- **Guests are PMS records.** `customerId` optionally points at a core customer; it is never
+  required.
+- **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
+  core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
+  Cash and card are recorded with the outside reference.
+- **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
+  PMS through its events.
+- **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
+  organisation filter.
+- **It runs alone.** Nothing needs TMS or a booking engine.
+
+## Lifecycles
+
+- Reservation: `pending` → `confirmed` → `checked_in` → `checked_out`, or `cancelled`, `no_show`.
+  The standard's `draft` is a pending reservation created with `hold: false`: it keeps no room.
+- Hold: `active` → `confirmed` (became a reservation) or `released`; expired by time.
+- Room: stored status `vacant_clean`, `vacant_dirty`, `occupied`, `inspected`. The state a member
+  sees adds `out_of_order` and `out_of_service` from the block that covers today.
+- Housekeeping task: `open` → `in_progress` → (`awaiting_inspection`) → `done`, or `cancelled`.
+- Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
+  returns an out-of-order room, dirty, to be cleaned.
+- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance.
+
+## Money
+
+Amounts are integers in the currency's smallest unit. The price of a reservation is a snapshot
+(`price`, one line per night) taken from the rate plan when it is made; a change of dates keeps the
+nights already quoted. Room nights are posted to the folio at check-in, once each. A charge sent by
+another system with `sourceType` and `sourceId` is posted once however often it is sent.
+
+## Events
+
+All sixteen events of the standard are published through `core_publish_event` in the transaction
+of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
+`pms.inventory_hold.created/confirmed/released`, `pms.stay.checked_in/checked_out/room_moved`,
+`pms.room.status_changed`, `pms.housekeeping.task_created/task_completed`,
+`pms.maintenance.order_completed`, `pms.folio.balance_changed`. Reservation and stay events carry
+the core customer as their subject when the reservation has one.
+
+## Where it differs from the standard
+
+- One reservation is one room. A group booking is several reservations with one `groupId`
+  (`reservation.duplicate` adds a room).
+- `inventoryHold.confirm` makes a confirmed reservation from the hold; `reservation.create` with
+  `holdId` does the same and can leave it pending.
+- Property rules (hold minutes, check-in and check-out time, tax, inspection) default to the
+  organisation's settings; a property overrides the ones it sets.
+
+## Not built yet
+
+- A public route for a booking engine or channel manager. Core cannot yet tell which organisation
+  a public request belongs to, so every procedure needs a signed-in member.
+- Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
+  events.
+- Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
+- Split folios, city ledger and tax invoices.
+- Drag and drop on the calendar; a checklist editor for housekeeping; merging duplicate guests.
+- Deleting a room type or a rate plan (they are made inactive).
+- Mongolian translations: the UI text is English, through `t()`.

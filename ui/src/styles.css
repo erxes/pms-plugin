@@ -6,3 +6,23 @@
 @import 'erxes-ui/theme.css' theme(inline);
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '.';
+
+@utility pms-calendar {
+  display: grid;
+  grid-template-columns: 8rem repeat(var(--days), minmax(3rem, 1fr));
+}
+
+@utility pms-label {
+  grid-column: 1;
+  grid-row: 1 / span var(--lanes);
+}
+
+@utility pms-cell {
+  grid-column: var(--start);
+  grid-row: 1 / span var(--lanes);
+}
+
+@utility pms-bar {
+  grid-column: var(--start) / span var(--span);
+  grid-row: var(--lane);
+}

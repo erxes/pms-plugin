@@ -1,0 +1,211 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent, recordAudit } from '#/db/outbox.ts';
+import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
+import { needs, writes } from '#/orpc.ts';
+import { assertRoomFree } from '../inventory/availability.ts';
+import { loadProperty, rulesFor } from '../properties/properties.ts';
+import { loadRatePlan, quote } from '../rates/quote.ts';
+import { conflict, Day, Email, found, Id, invalid, Money, Short, Text } from '../shared.ts';
+import {
+  assertBefore,
+  assertDates,
+  keepsItsRoom,
+  lockReservation,
+  Reservation,
+  reservationColumns,
+  type ReservationRow,
+} from './model.ts';
+import { assertPlaceFree, payloadOf, placeOf } from './place.ts';
+
+const ModifyInput = z.object({
+  id: Id,
+  checkIn: Day.optional(),
+  checkOut: Day.optional(),
+  adults: z.int().min(1).max(50).optional(),
+  children: z.int().min(0).max(50).optional(),
+  roomTypeId: Id.optional(),
+  ratePlanId: Id.optional(),
+  discount: Money.optional(),
+  channel: z.enum(CHANNELS).optional(),
+  customerId: Id.nullable().optional(),
+  contactName: Short.optional(),
+  contactEmail: Email.optional(),
+  contactPhone: Short.optional(),
+  groupName: Short.optional(),
+  specialRequests: Text.optional(),
+  notes: Text.optional(),
+  externalReference: Short.nullable().optional(),
+});
+
+type Changes = Omit<z.infer<typeof ModifyInput>, 'id'>;
+
+const STAY_FIELDS = [
+  'checkIn',
+  'checkOut',
+  'adults',
+  'children',
+  'roomTypeId',
+  'ratePlanId',
+] as const;
+
+const announce = async (
+  tx: Tx,
+  member: PluginMember,
+  change: { before: ReservationRow; after: ReservationRow; what: string },
+) => {
+  const { before, after, what } = change;
+
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.reservation.updated',
+    entityType: 'reservation',
+    entityId: after.id,
+    customerId: after.customerId,
+    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what },
+    summary: `Reservation ${after.number}: ${what}`,
+    actorUserId: member.userId,
+  });
+
+  if (after.totalAmount !== before.totalAmount) {
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.reservation.repriced',
+      targetType: 'reservation',
+      targetId: after.id,
+      targetLabel: after.number,
+      changes: { from: before.totalAmount, to: after.totalAmount, change: what },
+    });
+  }
+};
+
+const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, changes: Changes) => {
+  const next = { ...before, ...changes };
+  const property = await loadProperty(tx, before.propertyId);
+  const rules = await rulesFor(tx, member, property);
+  const sameType = next.roomTypeId === before.roomTypeId;
+  const place = await placeOf(tx, { ...next, roomId: sameType ? before.roomId : null });
+  const plan = await loadRatePlan(tx, next.ratePlanId);
+  const discount = changes.discount ?? before.price.discount;
+
+  if (next.checkOut <= next.checkIn) throw invalid('Check-out must be after check-in');
+
+  if (next.checkIn !== before.checkIn) assertDates(next, rules.today);
+
+  if (plan.propertyId !== property.id) throw invalid('That rate plan is in another property');
+
+  if (plan.id !== before.ratePlanId && plan.status !== 'active') {
+    throw conflict(`${plan.name} is not active`, { code: 'RATE_PLAN_INACTIVE' });
+  }
+
+  if (discount !== before.price.discount) {
+    needs(member, PERMISSIONS.priceOverride, 'change the discount');
+  }
+
+  if (keepsItsRoom(before)) await assertPlaceFree(tx, next, place);
+
+  const samePricing =
+    sameType &&
+    plan.id === before.ratePlanId &&
+    next.adults === before.adults &&
+    next.children === before.children;
+
+  const price = await quote(tx, {
+    ...next,
+    plan,
+    roomType: place.booked,
+    discount,
+    taxPercent: samePricing ? before.price.taxPercent : rules.taxPercent,
+    taxIncluded: samePricing ? before.price.taxIncluded : rules.taxIncluded,
+    keep: samePricing ? before.price : null,
+  });
+
+  const { discount: _discount, ...fields } = changes;
+
+  const [saved] = await tx
+    .update(reservations)
+    .set({
+      ...fields,
+      roomId: place.room?.id ?? null,
+      price,
+      totalAmount: price.total,
+      depositAmount: Math.round((price.total * plan.depositPercent) / 100),
+    })
+    .where(eq(reservations.id, before.id))
+    .returning(reservationColumns);
+
+  return found(saved, 'No such reservation');
+};
+
+const modify = writes(PERMISSIONS.reservationManage)
+  .input(ModifyInput)
+  .output(Reservation)
+  .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
+    const before = await lockReservation(tx, id);
+
+    assertBefore(before, ['pending', 'confirmed']);
+
+    const restayed =
+      STAY_FIELDS.some(
+        (field) => changes[field] !== undefined && changes[field] !== before[field],
+      ) ||
+      (changes.discount !== undefined && changes.discount !== before.price.discount);
+
+    if (restayed) {
+      const after = await restay(tx, member, before, changes);
+
+      await announce(tx, member, { before, after, what: 'stay changed' });
+
+      return after;
+    }
+
+    const { discount: _discount, ...fields } = changes;
+
+    const [saved] = await tx
+      .update(reservations)
+      .set(fields)
+      .where(eq(reservations.id, id))
+      .returning(reservationColumns);
+
+    const after = found(saved, 'No such reservation');
+
+    await announce(tx, member, { before, after, what: 'details changed' });
+
+    return after;
+  });
+
+const assignRoom = writes(PERMISSIONS.reservationManage)
+  .input(z.object({ id: Id, roomId: Id.nullable() }))
+  .output(Reservation)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const before = await lockReservation(tx, input.id);
+
+    assertBefore(before, ['pending', 'confirmed']);
+
+    const place = await placeOf(tx, { ...before, roomId: input.roomId });
+
+    if (place.room && keepsItsRoom(before)) await assertPlaceFree(tx, before, place);
+    else if (place.room) await assertRoomFree(tx, { ...before, room: place.room });
+
+    const [saved] = await tx
+      .update(reservations)
+      .set({ roomId: input.roomId })
+      .where(eq(reservations.id, before.id))
+      .returning(reservationColumns);
+
+    const after = found(saved, 'No such reservation');
+
+    await announce(tx, member, {
+      before,
+      after,
+      what: place.room ? `room ${place.room.number} assigned` : 'room unassigned',
+    });
+
+    return after;
+  });
+
+export const modifyProcedures = { modify, assignRoom };

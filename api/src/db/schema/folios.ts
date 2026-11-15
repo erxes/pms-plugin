@@ -1,0 +1,110 @@
+import { sql } from 'drizzle-orm';
+import { date, foreignKey, index, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import { base, money, quantity, table } from '../table.ts';
+import { properties } from './property.ts';
+import { reservations } from './reservations.ts';
+
+export const FOLIO_STATUSES = ['open', 'closed'] as const;
+export const ITEM_KINDS = ['room', 'service', 'fee', 'adjustment', 'discount'] as const;
+export const PAYMENT_METHODS = ['invoice', 'cash', 'card', 'bank_transfer', 'other'] as const;
+
+export const PAYMENT_STATUSES = [
+  'pending',
+  'paid',
+  'refunded',
+  'cancelled',
+  'expired',
+  'failed',
+] as const;
+
+export const folios = table(
+  'folios',
+  {
+    ...base(),
+    number: text().notNull(),
+    propertyId: text().notNull(),
+    reservationId: text().notNull(),
+    currency: text().notNull(),
+    status: text({ enum: FOLIO_STATUSES }).notNull().default('open'),
+    closedAt: timestamp({ withTimezone: true }),
+    closedBy: text(),
+  },
+  (t) => [
+    uniqueIndex('pms_folios_org_number_key').on(t.orgId, t.number),
+    uniqueIndex('pms_folios_org_reservation_key').on(t.orgId, t.reservationId),
+    index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
+    unique('pms_folios_org_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'pms_folios_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }),
+    foreignKey({
+      name: 'pms_folios_reservation_fk',
+      columns: [t.orgId, t.reservationId],
+      foreignColumns: [reservations.orgId, reservations.id],
+    }),
+  ],
+);
+
+export const folioItems = table(
+  'folio_items',
+  {
+    ...base(),
+    folioId: text().notNull(),
+    kind: text({ enum: ITEM_KINDS }).notNull().default('service'),
+    description: text().notNull(),
+    serviceDate: date({ mode: 'string' }).notNull(),
+    quantity: quantity().notNull().default(1),
+    unitPrice: money().notNull(),
+    taxAmount: money().notNull().default(0),
+    amount: money().notNull(),
+    productId: text(),
+    sourceType: text(),
+    sourceId: text(),
+    voidedAt: timestamp({ withTimezone: true }),
+    voidedBy: text(),
+    voidReason: text(),
+    createdBy: text().notNull(),
+  },
+  (t) => [
+    index('pms_folio_items_org_folio_idx').on(t.orgId, t.folioId, t.serviceDate),
+    uniqueIndex('pms_folio_items_org_source_key')
+      .on(t.orgId, t.sourceType, t.sourceId)
+      .where(
+        sql`${t.sourceType} is not null and ${t.sourceId} is not null and ${t.voidedAt} is null`,
+      ),
+    foreignKey({
+      name: 'pms_folio_items_folio_fk',
+      columns: [t.orgId, t.folioId],
+      foreignColumns: [folios.orgId, folios.id],
+    }),
+  ],
+);
+
+export const folioPayments = table(
+  'folio_payments',
+  {
+    ...base(),
+    folioId: text().notNull(),
+    method: text({ enum: PAYMENT_METHODS }).notNull().default('invoice'),
+    invoiceId: text(),
+    reference: text().notNull().default(''),
+    amount: money().notNull(),
+    paidAmount: money().notNull().default(0),
+    refundedAmount: money().notNull().default(0),
+    status: text({ enum: PAYMENT_STATUSES }).notNull().default('pending'),
+    createdBy: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('pms_folio_payments_org_invoice_key')
+      .on(t.orgId, t.invoiceId)
+      .where(sql`${t.invoiceId} is not null`),
+    index('pms_folio_payments_org_folio_idx').on(t.orgId, t.folioId),
+    foreignKey({
+      name: 'pms_folio_payments_folio_fk',
+      columns: [t.orgId, t.folioId],
+      foreignColumns: [folios.orgId, folios.id],
+    }),
+  ],
+);

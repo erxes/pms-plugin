@@ -1,0 +1,89 @@
+import { sql } from 'drizzle-orm';
+import {
+  date,
+  foreignKey,
+  index,
+  integer,
+  jsonb,
+  text,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { base, money, percent, table } from '../table.ts';
+import { type CancellationTier, properties, roomTypes } from './property.ts';
+
+export const MEAL_PLANS = [
+  'room_only',
+  'breakfast',
+  'half_board',
+  'full_board',
+  'all_inclusive',
+] as const;
+
+export const RATE_PLAN_STATUSES = ['draft', 'active', 'inactive'] as const;
+
+export const ratePlans = table(
+  'rate_plans',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    code: text().notNull(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    mealPlan: text({ enum: MEAL_PLANS }).notNull().default('room_only'),
+    minStay: integer().notNull().default(1),
+    maxStay: integer(),
+    depositPercent: integer().notNull().default(0),
+    cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
+    parentId: text(),
+    adjustPercent: percent().notNull().default(0),
+    status: text({ enum: RATE_PLAN_STATUSES }).notNull().default('draft'),
+    createdBy: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('pms_rate_plans_org_property_code_key').on(
+      t.orgId,
+      t.propertyId,
+      sql`lower(${t.code})`,
+    ),
+    unique('pms_rate_plans_org_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'pms_rate_plans_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }),
+    foreignKey({
+      name: 'pms_rate_plans_parent_fk',
+      columns: [t.orgId, t.parentId],
+      foreignColumns: [t.orgId, t.id],
+    }),
+  ],
+);
+
+export const rates = table(
+  'rates',
+  {
+    ...base(),
+    ratePlanId: text().notNull(),
+    roomTypeId: text().notNull(),
+    amount: money().notNull(),
+    extraAdult: money().notNull().default(0),
+    extraChild: money().notNull().default(0),
+    dateFrom: date({ mode: 'string' }),
+    dateTo: date({ mode: 'string' }),
+    daysOfWeek: integer().array(),
+  },
+  (t) => [
+    index('pms_rates_org_plan_type_idx').on(t.orgId, t.ratePlanId, t.roomTypeId),
+    foreignKey({
+      name: 'pms_rates_rate_plan_fk',
+      columns: [t.orgId, t.ratePlanId],
+      foreignColumns: [ratePlans.orgId, ratePlans.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'pms_rates_room_type_fk',
+      columns: [t.orgId, t.roomTypeId],
+      foreignColumns: [roomTypes.orgId, roomTypes.id],
+    }),
+  ],
+);

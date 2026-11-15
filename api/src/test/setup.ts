@@ -19,6 +19,11 @@ const database = `pms_test_${randomBytes(4).toString('hex')}`;
 // Core's tenant functions, which plugin migrations call.
 const CORE_FUNCTIONS = readFileSync(new URL('./core-functions.sql', import.meta.url), 'utf8');
 
+const CORE_STAND_INS = readFileSync(
+  new URL('./core-stand-ins.sql', import.meta.url),
+  'utf8',
+).replace('TO ROLE;', `TO ${ROLE};`);
+
 const urlOf = (name: string, role?: string) => {
   const url = new URL(adminUrl);
 
@@ -53,6 +58,8 @@ await run(
 await run(adminUrl, `CREATE DATABASE ${database} OWNER ${ROLE}`);
 
 await run(urlOf(database), CORE_FUNCTIONS);
+
+await run(urlOf(database), CORE_STAND_INS);
 
 process.env.DATA_URL = urlOf(database, ROLE);
 

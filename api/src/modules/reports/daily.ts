@@ -1,0 +1,115 @@
+import { sql } from 'drizzle-orm';
+import { z } from 'zod';
+import type { Tx } from '#/db/client.ts';
+import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
+
+export const Day = z.object({
+  day: z.string(),
+  rooms: z.int(),
+  outOfOrder: z.int(),
+  sold: z.int(),
+  roomRevenue: z.number(),
+  occupancy: z.number(),
+  adr: z.number(),
+  revPar: z.number(),
+});
+
+export type Day = z.infer<typeof Day>;
+
+export interface Period {
+  propertyId: string;
+  from: string;
+  to: string;
+  base: (typeof OCCUPANCY_BASES)[number];
+}
+
+const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+
+export const figuresOf = (
+  day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'roomRevenue'>,
+  base: Period['base'],
+) => {
+  const sellable = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
+
+  return {
+    occupancy: Math.round(ratio(day.sold, sellable) * 1000) / 10,
+    adr: Math.round(ratio(day.roomRevenue, day.sold)),
+    revPar: Math.round(ratio(day.roomRevenue, sellable)),
+  };
+};
+
+export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
+  const { rows } = await tx.execute<{
+    day: string;
+    rooms: number;
+    out_of_order: number;
+    sold: number;
+    room_revenue: number;
+  }>(sql`
+    with nights as (
+      select d::date as night
+      from generate_series(${period.from}::date, ${period.to}::date - 1, interval '1 day') d
+    ),
+    stock as (
+      select n.night, count(*)::int as rooms,
+        (count(*) filter (where exists (
+          select 1 from pms_room_blocks b
+          where b.room_id = r.id and b.from_date <= n.night
+            and (b.to_date is null or n.night < b.to_date)
+        )))::int as out_of_order
+      from pms_rooms r cross join nights n
+      where r.property_id = ${period.propertyId} and r.sellable
+      group by n.night
+    ),
+    sold as (
+      select n.night, count(*)::int as sold, coalesce(sum(p.price), 0)::float8 as room_revenue
+      from pms_reservations s
+      join nights n on s.check_in <= n.night and n.night < s.check_out
+      left join lateral (
+        select (e->>'price')::bigint as price
+        from jsonb_array_elements(s.price->'nights') e
+        where e->>'date' = to_char(n.night, 'YYYY-MM-DD')
+      ) p on true
+      where s.property_id = ${period.propertyId}
+        and s.status in ('confirmed', 'checked_in', 'checked_out')
+      group by n.night
+    )
+    select to_char(n.night, 'YYYY-MM-DD') as day, coalesce(k.rooms, 0) as rooms,
+      coalesce(k.out_of_order, 0) as out_of_order, coalesce(s.sold, 0) as sold,
+      coalesce(s.room_revenue, 0)::float8 as room_revenue
+    from nights n
+    left join stock k on k.night = n.night
+    left join sold s on s.night = n.night
+    order by n.night
+  `);
+
+  return rows.map((row) => {
+    const day = {
+      day: row.day,
+      rooms: row.rooms,
+      outOfOrder: row.out_of_order,
+      sold: row.sold,
+      roomRevenue: row.room_revenue,
+    };
+
+    return { ...day, ...figuresOf(day, period.base) };
+  });
+};
+
+export const outstandingOf = async (tx: Tx, propertyId: string) => {
+  const { rows } = await tx.execute<{ folios: number; balance: number }>(sql`
+    select count(*)::int as folios, coalesce(sum(b.balance), 0)::float8 as balance
+    from (
+      select f.id,
+        coalesce((select sum(i.amount) from pms_folio_items i
+          where i.folio_id = f.id and i.voided_at is null), 0)
+        - coalesce((select sum(p.paid_amount - p.refunded_amount) from pms_folio_payments p
+          where p.folio_id = f.id), 0) as balance
+      from pms_folios f
+      where f.property_id = ${propertyId} and f.status = 'open'
+    ) b
+    where b.balance > 0
+  `);
+
+  return rows[0] ?? { folios: 0, balance: 0 };
+};

@@ -1,14 +1,210 @@
-import { addPluginStyles } from 'erxes-ui';
-import { Route, Routes } from 'react-router-dom';
-import { ItemsPage } from './items/ItemsPage.tsx';
+import {
+  IconBed,
+  IconBuilding,
+  IconCalendar,
+  IconCalendarEvent,
+  IconChartBar,
+  IconDoor,
+  IconLayoutDashboard,
+  IconReceipt,
+  IconSettings,
+  IconSparkles,
+  IconTag,
+  IconTool,
+  IconUsers,
+} from '@tabler/icons-react';
+import {
+  addPluginStyles,
+  AppLayout,
+  AppLayoutFooterLink,
+  NavigationMenuLinkItem,
+  Sidebar,
+  Spinner,
+} from 'erxes-ui';
+import { type ComponentType, lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { type Action, AccessGuard, useAccess } from './lib/access.tsx';
 import { PLUGIN } from './orpc.ts';
 import css from './styles.css?inline';
 
 addPluginStyles(PLUGIN, css);
 
-/** The page module web renders under `/pms/*` (loaded as `pms_ui/pms`). */
-export const Pms = () => (
-  <Routes>
-    <Route index element={<ItemsPage />} />
-  </Routes>
+const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(async () => ({ default: (await loader())[name] }));
+
+const NAV = [
+  { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
+  { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: 'pms.reservation.view' },
+  {
+    name: 'Reservations',
+    path: 'reservations',
+    icon: IconCalendarEvent,
+    action: 'pms.reservation.view',
+  },
+  { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: 'pms.reservation.view' },
+  { name: 'Properties', path: 'properties', icon: IconBuilding, action: 'pms.property.view' },
+  { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
+  { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
+  {
+    name: 'Housekeeping',
+    path: 'housekeeping',
+    icon: IconSparkles,
+    action: 'pms.housekeeping.view',
+  },
+  { name: 'Maintenance', path: 'maintenance', icon: IconTool, action: 'pms.maintenance.view' },
+  { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
+  { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
+  { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
+] as const satisfies { name: string; path: string; icon: ComponentType; action: Action }[];
+
+const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
+  {
+    path: 'overview',
+    action: 'pms.property.view',
+    Component: page(() => import('./overview/OverviewPage.tsx'), 'OverviewPage'),
+  },
+  {
+    path: 'calendar',
+    action: 'pms.reservation.view',
+    Component: page(() => import('./calendar/CalendarPage.tsx'), 'CalendarPage'),
+  },
+  {
+    path: 'reservations',
+    action: 'pms.reservation.view',
+    Component: page(() => import('./reservations/ReservationsPage.tsx'), 'ReservationsPage'),
+  },
+  {
+    path: 'reservations/:id',
+    action: 'pms.reservation.view',
+    Component: page(() => import('./reservations/ReservationPage.tsx'), 'ReservationPage'),
+  },
+  {
+    path: 'front-desk',
+    action: 'pms.reservation.view',
+    Component: page(() => import('./frontdesk/FrontDeskPage.tsx'), 'FrontDeskPage'),
+  },
+  {
+    path: 'properties',
+    action: 'pms.property.view',
+    Component: page(() => import('./properties/PropertiesPage.tsx'), 'PropertiesPage'),
+  },
+  {
+    path: 'properties/:id',
+    action: 'pms.property.view',
+    Component: page(() => import('./properties/PropertyPage.tsx'), 'PropertyPage'),
+  },
+  {
+    path: 'rooms',
+    action: 'pms.property.view',
+    Component: page(() => import('./rooms/RoomsPage.tsx'), 'RoomsPage'),
+  },
+  {
+    path: 'guests',
+    action: 'pms.guest.view',
+    Component: page(() => import('./guests/GuestsPage.tsx'), 'GuestsPage'),
+  },
+  {
+    path: 'housekeeping',
+    action: 'pms.housekeeping.view',
+    Component: page(() => import('./housekeeping/HousekeepingPage.tsx'), 'HousekeepingPage'),
+  },
+  {
+    path: 'maintenance',
+    action: 'pms.maintenance.view',
+    Component: page(() => import('./maintenance/MaintenancePage.tsx'), 'MaintenancePage'),
+  },
+  {
+    path: 'folios',
+    action: 'pms.folio.view',
+    Component: page(() => import('./folios/FoliosPage.tsx'), 'FoliosPage'),
+  },
+  {
+    path: 'folios/:id',
+    action: 'pms.folio.view',
+    Component: page(() => import('./folios/FolioPage.tsx'), 'FolioPage'),
+  },
+  {
+    path: 'rates',
+    action: 'pms.property.view',
+    Component: page(() => import('./rates/RatesPage.tsx'), 'RatesPage'),
+  },
+  {
+    path: 'rates/:id',
+    action: 'pms.property.view',
+    Component: page(() => import('./rates/RatePlanPage.tsx'), 'RatePlanPage'),
+  },
+  {
+    path: 'reports',
+    action: 'pms.report.view',
+    Component: page(() => import('./reports/ReportsPage.tsx'), 'ReportsPage'),
+  },
+  {
+    path: 'settings',
+    action: 'pms.settings.manage',
+    Component: page(() => import('./settings/SettingsPage.tsx'), 'SettingsPage'),
+  },
+];
+
+const Loading = () => (
+  <div className="flex h-full items-center justify-center">
+    <Spinner />
+  </div>
 );
+
+const PmsSidebar = () => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+
+  return (
+    <Sidebar.Group>
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {NAV.filter((item) => can(item.action)).map(({ path, name, icon }) => (
+            <NavigationMenuLinkItem key={path} to={`/pms/${path}`} icon={icon} name={t(name)} />
+          ))}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};
+
+export const Pms = () => {
+  const { t } = useTranslation('pms');
+  const { can, loading } = useAccess();
+  const home = NAV.find((item) => can(item.action))?.path ?? 'overview';
+
+  return (
+    <AppLayout
+      id="pms"
+      title={t('Property management')}
+      sidebar={<PmsSidebar />}
+      footer={
+        can('pms.settings.manage') && (
+          <AppLayoutFooterLink to="/pms/settings" name={t('Settings')} icon={IconSettings} />
+        )
+      }
+    >
+      {loading ? (
+        <Loading />
+      ) : (
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            {ROUTES.map(({ path, action, Component }) => (
+              <Route
+                key={path}
+                path={path}
+                element={
+                  <AccessGuard action={action}>
+                    <Component />
+                  </AccessGuard>
+                }
+              />
+            ))}
+            <Route path="*" element={<Navigate to={`/pms/${home}`} replace />} />
+          </Routes>
+        </Suspense>
+      )}
+    </AppLayout>
+  );
+};

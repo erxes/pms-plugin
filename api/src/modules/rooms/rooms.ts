@@ -1,0 +1,159 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { type Tx, uniqueViolation } from '#/db/client.ts';
+import { rooms } from '#/db/schema/property.ts';
+import { todayIn } from '#/lib/dates.ts';
+import { reads, writes } from '#/orpc.ts';
+import { lockRoomTypes, reservationsInRoom } from '../inventory/availability.ts';
+import { loadProperty } from '../properties/properties.ts';
+import { loadRoomType } from '../properties/roomTypes.ts';
+import { conflict, found, Id, invalid, Short, Text } from '../shared.ts';
+import {
+  changeRoomStatus,
+  loadRoom,
+  Room,
+  roomColumns,
+  type RoomRow,
+  roomWithState,
+  stateOn,
+} from './status.ts';
+
+const FOREVER = '9999-12-31';
+
+const Fields = z.object({
+  roomTypeId: Id,
+  number: z.string().trim().min(1).max(30),
+  building: Short.default(''),
+  floor: Short.default(''),
+  sellable: z.boolean().default(true),
+  notes: Text.default(''),
+});
+
+const numberTaken = (number: string) => (error: unknown) => {
+  if (uniqueViolation(error) === 'pms_rooms_org_property_number_key') {
+    throw conflict(`Another room has the number ${number}`, { code: 'NUMBER_TAKEN' });
+  }
+
+  throw error;
+};
+
+const typeIn = async (tx: Tx, roomTypeId: string, propertyId: string) => {
+  const type = await loadRoomType(tx, roomTypeId);
+
+  if (type.propertyId !== propertyId) throw invalid('That room type is in another property');
+
+  return type;
+};
+
+const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
+  const [taken] = await reservationsInRoom(tx, { room, checkIn: today, checkOut: FOREVER });
+
+  if (taken) {
+    throw conflict(`Move ${taken.number} out of room ${room.number} first`, {
+      code: 'ROOM_TAKEN',
+      reservationId: taken.id,
+    });
+  }
+};
+
+const list = reads(PERMISSIONS.view)
+  .input(z.object({ propertyId: Id, roomTypeId: Id.optional() }))
+  .output(z.object({ items: z.array(Room) }))
+  .handler(async ({ input, context: { tx } }) => {
+    const property = await loadProperty(tx, input.propertyId);
+
+    return {
+      items: await tx
+        .select({ ...roomColumns, state: stateOn(todayIn(property.timezone)) })
+        .from(rooms)
+        .where(
+          and(
+            eq(rooms.propertyId, property.id),
+            input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
+          ),
+        )
+        .orderBy(asc(rooms.building), asc(rooms.floor), asc(rooms.number))
+        .limit(2000),
+    };
+  });
+
+const get = reads(PERMISSIONS.view)
+  .input(z.object({ id: Id }))
+  .output(Room)
+  .handler(async ({ input, context: { tx } }) => {
+    const room = await loadRoom(tx, input.id);
+    const property = await loadProperty(tx, room.propertyId);
+
+    return roomWithState(tx, room.id, todayIn(property.timezone));
+  });
+
+const create = writes(PERMISSIONS.roomManage)
+  .input(Fields.extend({ propertyId: Id }))
+  .output(Room)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const property = await loadProperty(tx, input.propertyId);
+
+    await typeIn(tx, input.roomTypeId, property.id);
+
+    const [saved] = await tx
+      .insert(rooms)
+      .values({ ...input, orgId: member.orgId })
+      .returning({ id: rooms.id })
+      .catch(numberTaken(input.number));
+
+    return roomWithState(tx, found(saved, 'The room was not saved').id, todayIn(property.timezone));
+  });
+
+const update = writes(PERMISSIONS.roomManage)
+  .input(Fields.partial().extend({ id: Id }))
+  .output(Room)
+  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+    const room = await loadRoom(tx, id);
+    const property = await loadProperty(tx, room.propertyId);
+    const today = todayIn(property.timezone);
+    const moves = fields.roomTypeId !== undefined && fields.roomTypeId !== room.roomTypeId;
+    const leaves = fields.sellable === false && room.sellable;
+
+    if (fields.roomTypeId) await typeIn(tx, fields.roomTypeId, property.id);
+
+    if (moves || leaves) {
+      await lockRoomTypes(tx, [room.roomTypeId, fields.roomTypeId]);
+      await assertNotReserved(tx, room, today);
+    }
+
+    await tx
+      .update(rooms)
+      .set(fields)
+      .where(eq(rooms.id, id))
+      .catch(numberTaken(fields.number ?? ''));
+
+    return roomWithState(tx, id, today);
+  });
+
+const setStatus = writes(PERMISSIONS.roomStatus)
+  .input(
+    z.object({
+      id: Id,
+      status: z.enum(['vacant_clean', 'vacant_dirty', 'inspected']),
+      reason: Short.default(''),
+    }),
+  )
+  .output(Room)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const room = await loadRoom(tx, input.id);
+    const property = await loadProperty(tx, room.propertyId);
+
+    if (room.status === 'occupied') {
+      throw conflict(`Room ${room.number} is occupied: check the guest out or move them`);
+    }
+
+    await changeRoomStatus(tx, member, room, {
+      status: input.status,
+      reason: input.reason || 'Set by hand',
+    });
+
+    return roomWithState(tx, room.id, todayIn(property.timezone));
+  });
+
+export const roomProcedures = { list, get, create, update, setStatus };

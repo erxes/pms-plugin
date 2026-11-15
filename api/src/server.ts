@@ -5,6 +5,7 @@ import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
 import { config, PLUGIN } from '#/config.ts';
+import { eventsRouter } from '#/events.ts';
 import { logger } from '#/logger.ts';
 import { router } from '#/router.ts';
 
@@ -36,6 +37,8 @@ export const createApp = () => {
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
   });
+
+  app.use('/api', eventsRouter());
 
   // erxes-ui's pluginFetch adds a 5-minute session token core issued for this member and plugin.
   app.use('/api/rpc', async (req, res, next) => {

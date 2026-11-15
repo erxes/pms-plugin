@@ -1,0 +1,157 @@
+import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { recordAudit } from '#/db/outbox.ts';
+import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
+import { reservations } from '#/db/schema/reservations.ts';
+import { reads, writes } from '#/orpc.ts';
+import { conflict, escapeLike, found, Id, Page, pageOf, Short } from '../shared.ts';
+import { chargeProcedures } from './charges.ts';
+import {
+  Folio,
+  folioColumns,
+  FolioItem,
+  FolioPayment,
+  itemColumns,
+  lockFolio,
+  paymentColumns,
+  Totals,
+  totalOf,
+  totalsOf,
+} from './model.ts';
+
+const Listed = Folio.extend({
+  reservationNumber: z.string(),
+  contactName: z.string(),
+  totals: Totals,
+});
+
+const BALANCE = sql`(
+  (select coalesce(sum(i.amount), 0) from pms_folio_items i
+    where i.folio_id = ${folios.id} and i.voided_at is null)
+  - (select coalesce(sum(p.paid_amount - p.refunded_amount), 0) from pms_folio_payments p
+    where p.folio_id = ${folios.id}))`;
+
+const listed = {
+  ...folioColumns,
+  reservationNumber: reservations.number,
+  contactName: reservations.contactName,
+};
+
+const list = reads(PERMISSIONS.folioView)
+  .input(
+    Page.extend({
+      propertyId: Id.optional(),
+      status: z.enum(FOLIO_STATUSES).optional(),
+      unsettled: z.boolean().optional(),
+      search: Short.optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx } }) => {
+    const text = input.search ? `%${escapeLike(input.search)}%` : null;
+
+    const rows = await tx
+      .select(listed)
+      .from(folios)
+      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .where(
+        and(
+          input.propertyId ? eq(folios.propertyId, input.propertyId) : undefined,
+          input.status ? eq(folios.status, input.status) : undefined,
+          input.unsettled ? sql`${BALANCE} <> 0` : undefined,
+          text
+            ? or(
+                ilike(folios.number, text),
+                ilike(reservations.number, text),
+                ilike(reservations.contactName, text),
+              )
+            : undefined,
+          input.cursor
+            ? sql`(${folios.createdAt}, ${folios.id}) < (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(folios.createdAt), desc(folios.id))
+      .limit(input.limit + 1);
+
+    const page = pageOf(rows, input.limit);
+
+    const totals = await totalsOf(
+      tx,
+      page.items.map((folio) => folio.id),
+    );
+
+    return {
+      items: page.items.map((folio) => ({
+        ...folio,
+        totals: totals.get(folio.id) ?? { charges: 0, paid: 0, refunded: 0, balance: 0 },
+      })),
+      nextCursor: page.nextCursor,
+    };
+  });
+
+const get = reads(PERMISSIONS.folioView)
+  .input(z.object({ id: Id }))
+  .output(Listed.extend({ items: z.array(FolioItem), payments: z.array(FolioPayment) }))
+  .handler(async ({ input, context: { tx } }) => {
+    const [folio] = await tx
+      .select(listed)
+      .from(folios)
+      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .where(eq(folios.id, input.id));
+
+    return {
+      ...found(folio, 'No such folio'),
+      totals: await totalOf(tx, input.id),
+      items: await tx
+        .select(itemColumns)
+        .from(folioItems)
+        .where(eq(folioItems.folioId, input.id))
+        .orderBy(asc(folioItems.serviceDate), asc(folioItems.createdAt), asc(folioItems.id)),
+      payments: await tx
+        .select(paymentColumns)
+        .from(folioPayments)
+        .where(eq(folioPayments.folioId, input.id))
+        .orderBy(asc(folioPayments.createdAt), asc(folioPayments.id)),
+    };
+  });
+
+const setClosed = writes(PERMISSIONS.folioClose)
+  .input(z.object({ id: Id, closed: z.boolean() }))
+  .output(Folio)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const folio = await lockFolio(tx, input.id);
+    const { balance } = await totalOf(tx, folio.id);
+
+    if (input.closed && balance !== 0) {
+      throw conflict(`Folio ${folio.number} is not settled: its balance must be zero`, {
+        code: 'BALANCE_DUE',
+        balance,
+      });
+    }
+
+    const [saved] = await tx
+      .update(folios)
+      .set({
+        status: input.closed ? 'closed' : 'open',
+        closedAt: input.closed ? new Date() : null,
+        closedBy: input.closed ? member.userId : null,
+      })
+      .where(eq(folios.id, folio.id))
+      .returning(folioColumns);
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: input.closed ? 'pms.folio.closed' : 'pms.folio.reopened',
+      targetType: 'folio',
+      targetId: folio.id,
+      targetLabel: folio.number,
+      changes: { balance },
+    });
+
+    return found(saved, 'No such folio');
+  });
+
+export const folioProcedures = { list, get, setClosed, ...chargeProcedures };

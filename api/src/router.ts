@@ -1,10 +1,53 @@
 import type { RouterClient } from '@orpc/server';
-import { itemProcedures } from '#/modules/items/items.ts';
+import { folioProcedures } from '#/modules/folios/folios.ts';
+import { paymentProcedures } from '#/modules/folios/payments.ts';
+import { guestProcedures } from '#/modules/guests/guests.ts';
+import { historyProcedures } from '#/modules/history/history.ts';
+import { housekeepingProcedures } from '#/modules/housekeeping/tasks.ts';
+import { calendarProcedures } from '#/modules/inventory/calendar.ts';
+import { holdProcedures } from '#/modules/inventory/holds.ts';
+import { accommodationProcedures, availabilityProcedures } from '#/modules/inventory/search.ts';
+import { maintenanceProcedures } from '#/modules/maintenance/orders.ts';
+import { propertyProcedures } from '#/modules/properties/properties.ts';
+import { roomTypeProcedures } from '#/modules/properties/roomTypes.ts';
+import { ratePlanProcedures } from '#/modules/rates/plans.ts';
+import { rateProcedures } from '#/modules/rates/rules.ts';
+import { reportProcedures } from '#/modules/reports/reports.ts';
+import { createProcedures, holdConfirmProcedures } from '#/modules/reservations/create.ts';
+import { lifecycleProcedures } from '#/modules/reservations/lifecycle.ts';
+import { modifyProcedures } from '#/modules/reservations/modify.ts';
+import { reservationProcedures } from '#/modules/reservations/reservations.ts';
+import { blockProcedures } from '#/modules/rooms/blocks.ts';
+import { roomProcedures } from '#/modules/rooms/rooms.ts';
+import { settingsProcedures } from '#/modules/settings/settings.ts';
+import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
+import { stayProcedures } from '#/modules/stays/stays.ts';
 
-/** Every procedure, served at `/api/rpc/<group>/<name>`. */
 export const router = {
-  items: itemProcedures,
+  settings: settingsProcedures,
+  property: propertyProcedures,
+  roomType: roomTypeProcedures,
+  room: { ...roomProcedures, ...blockProcedures },
+  ratePlan: ratePlanProcedures,
+  rate: rateProcedures,
+  availability: availabilityProcedures,
+  accommodation: accommodationProcedures,
+  calendar: calendarProcedures,
+  inventoryHold: { ...holdProcedures, ...holdConfirmProcedures },
+  guest: guestProcedures,
+  reservation: {
+    ...reservationProcedures,
+    ...createProcedures,
+    ...lifecycleProcedures,
+    ...modifyProcedures,
+  },
+  stay: { ...stayProcedures, ...frontDeskProcedures },
+  housekeeping: housekeepingProcedures,
+  maintenance: maintenanceProcedures,
+  folio: folioProcedures,
+  payment: paymentProcedures,
+  report: reportProcedures,
+  history: historyProcedures,
 };
 
-/** The typed client the UI builds (`ui/src/orpc.ts`). */
 export type Client = RouterClient<typeof router>;
