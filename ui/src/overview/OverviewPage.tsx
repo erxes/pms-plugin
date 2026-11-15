@@ -15,16 +15,23 @@ type Overview = Outputs['report']['overview'];
 const Figures = ({ overview }: { overview: Overview }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { day, currency } = overview;
+  const { day, rates, outstanding, currency } = overview;
 
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
       <Stat label={t('Occupancy')} value={`${format.number(day.occupancy)}%`} />
-      <Stat label={t('ADR')} value={<Money amount={Math.round(day.adr)} currency={currency} />} />
-      <Stat
-        label={t('RevPAR')}
-        value={<Money amount={Math.round(day.revPar)} currency={currency} />}
-      />
+      {rates && (
+        <>
+          <Stat
+            label={t('ADR')}
+            value={<Money amount={Math.round(rates.adr)} currency={currency} />}
+          />
+          <Stat
+            label={t('RevPAR')}
+            value={<Money amount={Math.round(rates.revPar)} currency={currency} />}
+          />
+        </>
+      )}
       <Stat
         label={t('Rooms sold')}
         value={`${format.number(day.sold)} / ${format.number(day.rooms)}`}
@@ -40,14 +47,13 @@ const Figures = ({ overview }: { overview: Overview }) => {
       <Stat label={t('Without a room')} value={format.number(overview.unassigned)} />
       <Stat label={t('Housekeeping open')} value={format.number(overview.housekeepingOpen)} />
       <Stat label={t('Maintenance open')} value={format.number(overview.maintenanceOpen)} />
-      <Stat
-        label={t('Outstanding balance')}
-        value={<Money amount={Math.round(overview.outstandingBalance)} currency={currency} />}
-        hint={t('open-folios', {
-          defaultValue: '{{count}} folios',
-          count: overview.outstandingFolios,
-        })}
-      />
+      {outstanding && (
+        <Stat
+          label={t('Outstanding balance')}
+          value={<Money amount={Math.round(outstanding.balance)} currency={currency} />}
+          hint={t('open-folios', { defaultValue: '{{count}} folios', count: outstanding.folios })}
+        />
+      )}
     </div>
   );
 };

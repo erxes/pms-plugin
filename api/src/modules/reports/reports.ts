@@ -55,7 +55,8 @@ const overview = reads(PERMISSIONS.view)
     z.object({
       today: z.string(),
       currency: z.string(),
-      day: Day,
+      day: Day.omit({ roomRevenue: true, adr: true, revPar: true }),
+      rates: Day.pick({ roomRevenue: true, adr: true, revPar: true }).nullable(),
       arrivalsDue: z.int(),
       departuresDue: z.int(),
       inHouse: z.int(),
@@ -64,8 +65,7 @@ const overview = reads(PERMISSIONS.view)
       roomStates: z.array(Counted),
       housekeepingOpen: z.int(),
       maintenanceOpen: z.int(),
-      outstandingFolios: z.int(),
-      outstandingBalance: z.number(),
+      outstanding: z.object({ folios: z.int(), balance: z.number() }).nullable(),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -84,21 +84,23 @@ const overview = reads(PERMISSIONS.view)
       base: occupancyBase,
     });
 
-    const outstanding = await outstandingOf(tx, property.id);
+    const { roomRevenue, adr, revPar, ...counts } = day ?? {
+      day: today,
+      rooms: 0,
+      outOfOrder: 0,
+      sold: 0,
+      roomRevenue: 0,
+      occupancy: 0,
+      adr: 0,
+      revPar: 0,
+    };
 
     return {
       today,
       currency: property.currency,
-      day: day ?? {
-        day: today,
-        rooms: 0,
-        outOfOrder: 0,
-        sold: 0,
-        roomRevenue: 0,
-        occupancy: 0,
-        adr: 0,
-        revPar: 0,
-      },
+      day: counts,
+      rates: member.can(PERMISSIONS.reportView) ? { roomRevenue, adr, revPar } : null,
+      outstanding: member.can(PERMISSIONS.folioView) ? await outstandingOf(tx, property.id) : null,
       arrivalsDue: await reservationsWhere(
         tx,
         property.id,
@@ -129,8 +131,6 @@ const overview = reads(PERMISSIONS.view)
         count: states.filter((room) => room.state === key).length,
       })),
       ...(await openWork(tx, property.id)),
-      outstandingFolios: outstanding.folios,
-      outstandingBalance: outstanding.balance,
     };
   });
 

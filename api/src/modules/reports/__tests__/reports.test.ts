@@ -85,28 +85,30 @@ describe('report summary', () => {
   });
 });
 
+const roleOf = (key: string) =>
+  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+
+const busyHotel = async (org: string) => {
+  const client = clientAs(org);
+  const place = await hotel(client, 2);
+
+  const reservation = await client.reservation.create({
+    ...stayOf(place, 0, 2),
+    roomId: place.rooms[0]?.id,
+    guests: [guest],
+    confirm: true,
+  });
+
+  await client.stay.checkIn({ reservationId: reservation.id });
+
+  return place;
+};
+
 describe('overview', () => {
-  const roleOf = (key: string) =>
-    manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
-
-  const busyHotel = async (org: string) => {
-    const client = clientAs(org);
-    const place = await hotel(client, 2);
-    const reservation = await client.reservation.create({
-      ...stayOf(place, 0, 2),
-      roomId: place.rooms[0]?.id,
-      guests: [guest],
-      confirm: true,
-    });
-
-    await client.stay.checkIn({ reservationId: reservation.id });
-
-    return place;
-  };
-
   it('shows a housekeeper the rooms and the work, and no money', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
+
     const overview = await clientAs(org, roleOf('housekeeper')).report.overview({
       propertyId: place.property.id,
     });
@@ -124,6 +126,7 @@ describe('overview', () => {
   it('shows the front desk what is owed and not the room rates', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
+
     const overview = await clientAs(org, roleOf('front_desk')).report.overview({
       propertyId: place.property.id,
     });
@@ -134,6 +137,7 @@ describe('overview', () => {
   it('shows a revenue manager the rates and what is owed', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
+
     const overview = await clientAs(org, roleOf('revenue_manager')).report.overview({
       propertyId: place.property.id,
     });
