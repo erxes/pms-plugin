@@ -19,14 +19,14 @@ export const Reservation = createSelectSchema(reservations, {
 }).omit({ orgId: true, idempotencyKey: true });
 
 export const ReservationListed = Reservation.extend({
-  guestName: z.string(),
+  guestName: z.string().nullable(),
   roomNumber: z.string().nullable(),
   roomTypeName: z.string(),
 });
 
 const listedColumns = {
   ...columns,
-  guestName: sql<string>`coalesce(nullif(trim(${guests.firstName} || ' ' || ${guests.lastName}), ''), ${reservations.contactName})`,
+  guestName: sql<string | null>`trim(${guests.firstName} || ' ' || ${guests.lastName})`,
   roomNumber: rooms.number,
   roomTypeName: roomTypes.name,
 };
