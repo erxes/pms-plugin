@@ -233,13 +233,14 @@ const summary = reads(PERMISSIONS.reportView)
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
-    const length = daysBetween(input.from, input.to);
+    const end = addDays(input.to, 1);
+    const length = daysBetween(input.from, end);
 
     if (length < 1 || length > 366) throw invalid('A report covers 1 to 366 days');
 
     const property = await loadProperty(tx, input.propertyId);
     const { occupancyBase } = await rulesFor(tx, member, property);
-    const period = { propertyId: property.id, from: input.from, to: input.to };
+    const period = { propertyId: property.id, from: input.from, to: end };
     const days = await dailyOf(tx, { ...period, base: occupancyBase });
 
     const sums = days.reduce(
@@ -258,7 +259,7 @@ const summary = reads(PERMISSIONS.reportView)
       currency: property.currency,
       days,
       total: { ...sums, ...figuresOf(sums, occupancyBase) },
-      ...(await bookingsOf(tx, property.id, input.from, input.to)),
+      ...(await bookingsOf(tx, property.id, input.from, end)),
       revenue: await tx
         .select({ kind: folioItems.kind, amount: amount(folioItems.amount) })
         .from(folioItems)
@@ -268,7 +269,7 @@ const summary = reads(PERMISSIONS.reportView)
             eq(folios.propertyId, property.id),
             isNull(folioItems.voidedAt),
             gte(folioItems.serviceDate, input.from),
-            lt(folioItems.serviceDate, input.to),
+            lt(folioItems.serviceDate, end),
           ),
         )
         .groupBy(folioItems.kind),
@@ -276,7 +277,7 @@ const summary = reads(PERMISSIONS.reportView)
         tx,
         property.id,
         new Date(`${input.from}T00:00:00Z`),
-        new Date(`${input.to}T00:00:00Z`),
+        new Date(`${end}T00:00:00Z`),
       )),
       outstandingFolios: outstanding.folios,
       outstandingBalance: outstanding.balance,

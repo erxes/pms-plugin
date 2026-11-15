@@ -263,7 +263,7 @@ describe('reports', () => {
     const summary = await client.report.summary({
       propertyId: place.property.id,
       from: daysFromNow(0),
-      to: daysFromNow(2),
+      to: daysFromNow(1),
     });
 
     expect(summary.days.map((day) => day.sold)).toEqual([1, 2]);
