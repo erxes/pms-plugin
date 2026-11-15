@@ -26,6 +26,7 @@ const SearchForm = ({ search, onSearch }: { search: Search; onSearch: (next: Sea
           name="checkIn"
           type="date"
           required
+          min={isoDay()}
           defaultValue={search.checkIn}
         />
         <FormInput
@@ -33,6 +34,7 @@ const SearchForm = ({ search, onSearch }: { search: Search; onSearch: (next: Sea
           name="checkOut"
           type="date"
           required
+          min={isoDay(1)}
           defaultValue={search.checkOut}
         />
         <FormInput
