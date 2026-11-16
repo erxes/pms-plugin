@@ -8,8 +8,7 @@ import { PanelForm, RowInput, RowTextarea } from '../components/Panel.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { Guest } from '../lib/api.ts';
 import { FIELD_ICONS } from '../lib/fieldIcons.ts';
-import { optional, text } from '../lib/form.ts';
-import { isoDay } from '../lib/format.ts';
+import { text } from '../lib/form.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
 import { addPmsStyles } from '../lib/pluginStyles.ts';
@@ -27,7 +26,6 @@ const ownOf = (form: FormData) => ({
 const personalOf = (form: FormData) => ({
   documentType: text(form, 'documentType'),
   documentNumber: text(form, 'documentNumber'),
-  birthDate: optional(form, 'birthDate'),
 });
 
 const Personal = ({ guest }: { guest: Guest }) => {
@@ -46,14 +44,6 @@ const Personal = ({ guest }: { guest: Guest }) => {
         icon={FIELD_ICONS.document}
         name="documentNumber"
         defaultValue={guest.documentNumber}
-      />
-      <RowInput
-        label={t('Birth date')}
-        icon={FIELD_ICONS.date}
-        name="birthDate"
-        type="date"
-        max={isoDay()}
-        defaultValue={guest.birthDate ?? ''}
       />
     </>
   );

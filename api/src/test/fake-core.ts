@@ -69,6 +69,26 @@ const assertUp = (data: OrgData) => {
 
 const missing = () => new ORPCError('NOT_FOUND', { status: 404 });
 
+const changed = <Row extends { updatedAt: string }>(
+  rows: Map<string, Row>,
+  id: string,
+  input: Partial<Row>,
+) => {
+  const row = rows.get(id);
+
+  if (!row) throw missing();
+
+  const defined = Object.fromEntries(
+    Object.entries(input).filter(([, value]) => value !== undefined),
+  );
+
+  const updated = { ...row, ...defined, updatedAt: later() };
+
+  rows.set(id, updated);
+
+  return updated;
+};
+
 interface Person {
   primaryPhone?: string | null;
   primaryEmail?: string | null;
@@ -122,6 +142,11 @@ const customers = (data: OrgData) => ({
 
     return customer;
   },
+  update: async ({ id, ...input }: Partial<Customer> & { id: string }) => {
+    assertUp(data);
+
+    return changed(data.customers, id, input);
+  },
 });
 
 type ProductFields = Partial<Omit<Product, 'id' | 'createdAt' | 'updatedAt'>>;
@@ -170,19 +195,7 @@ const products = (data: OrgData) => ({
   update: async ({ id, ...input }: ProductFields & { id: string }) => {
     assertUp(data);
 
-    const product = data.products.get(id);
-
-    if (!product) throw missing();
-
-    const defined = Object.fromEntries(
-      Object.entries(input).filter(([, value]) => value !== undefined),
-    );
-
-    const updated = { ...product, ...defined, updatedAt: later() };
-
-    data.products.set(id, updated);
-
-    return updated;
+    return changed(data.products, id, input);
   },
   use: async ({ ids, used }: { ids: string[]; used: boolean }) => {
     for (const id of ids) {
@@ -220,18 +233,8 @@ export const coreCustomer = (org: string, id: string) => dataOf(org).customers.g
 
 export const coreCustomers = (org: string) => [...dataOf(org).customers.values()];
 
-export const editCustomer = (org: string, id: string, fields: Partial<Customer>) => {
-  const data = dataOf(org);
-  const customer = data.customers.get(id);
-
-  if (!customer) throw new Error(`no customer ${id}`);
-
-  const updated = { ...customer, ...fields, updatedAt: later() };
-
-  data.customers.set(id, updated);
-
-  return updated;
-};
+export const editCustomer = (org: string, id: string, fields: Partial<Customer>) =>
+  changed(dataOf(org).customers, id, fields);
 
 export const mergeInCore = (org: string, keepId: string, mergedIds: string[]) => {
   const data = dataOf(org);
