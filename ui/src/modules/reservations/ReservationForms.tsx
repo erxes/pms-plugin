@@ -48,6 +48,7 @@ const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
     <>
       <RowRange
         label={t('Dates')}
+        nights
         icon={FIELD_ICONS.date}
         names={['checkIn', 'checkOut']}
         required

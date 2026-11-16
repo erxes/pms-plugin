@@ -38,6 +38,7 @@ const SearchRows = ({
       <PropertyRow value={propertyId} onChange={onProperty} />
       <RowRange
         label={t('Dates')}
+        nights
         icon={FIELD_ICONS.date}
         names={['checkIn', 'checkOut']}
         required

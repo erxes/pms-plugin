@@ -82,14 +82,21 @@ export const RowRange = ({
   defaultValue = { from: '', to: '' },
   onChange,
   min,
+  nights,
 }: Row & {
   names: [string, string];
   value?: DayRange;
   defaultValue?: DayRange;
   onChange?: (range: DayRange) => void;
   min?: string;
+  nights?: boolean;
 }) => {
   const [range, setRange] = useValue(value, defaultValue, onChange);
+
+  const pick = (picked: unknown) => {
+    const next = rangeOf(picked);
+    setRange(nights && next.to === next.from ? { from: next.from, to: '' } : next);
+  };
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
@@ -100,7 +107,7 @@ export const RowRange = ({
         placeholder={label}
         minDate={dateOf(min)}
         clearable={!required}
-        onChange={(picked) => setRange(rangeOf(picked))}
+        onChange={pick}
       />
       <input type="hidden" name={names[0]} value={range.from} />
       <input type="hidden" name={names[1]} value={range.to} />

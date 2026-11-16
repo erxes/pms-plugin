@@ -84,6 +84,7 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
       />
       <RowRange
         label={t('Dates')}
+        nights
         icon={FIELD_ICONS.date}
         names={['fromDate', 'toDate']}
         required
