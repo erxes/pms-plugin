@@ -46,7 +46,8 @@ standard is kept, where the build differs, and what is not built yet.
 - **Old guests move on first use.** Guests, bookers and room types from before this rule become
   core customers and products the first time their organisation is served
   (`api/src/modules/sync/move.ts`). `pms_guests` and the `contact_*` columns are read only by
-  that move.
+  that move. A birth date PMS held is handed to the core customer once, unless core has one; the
+  birth date is core's from then on.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
   Cash and card are recorded with the outside reference.
@@ -106,7 +107,7 @@ Activity tab. A stay's events sit on its reservation.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
-- Dropping `pms_guests`, `guest_id`, the `contact_*` columns and `pms_history` (no longer read or
-  written), once every organisation has moved.
+- Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and
+  `pms_history` (no longer read or written), once every organisation has moved.
 - Deleting a room type or a rate plan (they are made inactive).
 - Mongolian translations: the UI text is English, through `t()`.

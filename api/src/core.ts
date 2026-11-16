@@ -162,11 +162,7 @@ export const manifest = {
     permission(P.stayManage, 'Check guests in and out, move rooms and extend stays'),
     permission(P.guestView, 'View guests'),
     permission(P.guestManage, 'Create and change guests'),
-    permission(
-      P.guestPersonal,
-      'See guest documents and birth dates',
-      'Document type and number, and the date of birth',
-    ),
+    permission(P.guestPersonal, 'See guest documents', 'Document type and number'),
     permission(P.housekeepingView, 'View housekeeping tasks'),
     permission(P.housekeepingManage, 'Create and assign housekeeping tasks'),
     permission(P.housekeepingWork, 'Start and complete housekeeping tasks'),

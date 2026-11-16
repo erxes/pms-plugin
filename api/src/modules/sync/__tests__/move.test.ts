@@ -1,7 +1,15 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { pool, withOrg } from '#/db/client.ts';
-import { coreCustomers, coreProduct, coreProducts } from '#/test/fake-core.ts';
+import {
+  addCustomer,
+  coreCustomer,
+  coreCustomers,
+  coreProduct,
+  coreProducts,
+  editCustomer,
+  setCoreDown,
+} from '#/test/fake-core.ts';
 import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const replica = async (org: string) => {
@@ -14,6 +22,16 @@ const replica = async (org: string) => {
 };
 
 let running = pool;
+
+const served = async (org: string) => {
+  const next = await replica(org);
+
+  const guests = await next.client.guest.list({});
+
+  await next.pool.end();
+
+  return guests;
+};
 
 const restarted = async (org: string) => {
   await running.end();
@@ -52,6 +70,51 @@ describe('guests and room types from before core owned people and products', () 
       place.roomType.productId,
       types.items[0]?.productId,
     ]);
+  });
+
+  it('hand each birth date to the erxes customer once, and erxes keeps a date it already had', async () => {
+    const org = newOrg();
+    const before = clientAs(org);
+    const linked = await before.guest.create({ firstName: 'Bat', phone: '99003344' });
+
+    addCustomer(org, { primaryPhone: '99001122', birthDate: '1970-01-01' });
+    await before.guest.create({ firstName: 'Nomin', phone: '99001122' });
+    await withOrg(org, async (tx) => {
+      await tx.execute(sql`update pms_customers set birth_date = '1985-02-03'`);
+      await tx.execute(sql`
+        insert into pms_guests (id, org_id, first_name, phone, birth_date, created_by)
+        values ('born-1', ${org}, 'Saraa', '99110000', '1990-05-01', 'someone')
+      `);
+    });
+    await served(org);
+
+    expect(
+      Object.fromEntries(
+        coreCustomers(org).map((customer) => [customer.primaryPhone, customer.birthDate]),
+      ),
+    ).toEqual({ 99001122: '1970-01-01', 99003344: '1985-02-03', 99110000: '1990-05-01' });
+
+    editCustomer(org, linked.customerId, { birthDate: null });
+    await served(org);
+
+    expect(coreCustomer(org, linked.customerId)).toMatchObject({ birthDate: null });
+  });
+
+  it('keep the organisation served while a birth date cannot be copied, and copy it once erxes answers', async () => {
+    const org = newOrg();
+    const saved = await clientAs(org).guest.create({ firstName: 'Bat', phone: '99005566' });
+
+    await withOrg(org, (tx) => tx.execute(sql`update pms_customers set birth_date = '1985-02-03'`));
+    setCoreDown(org, true);
+
+    await expect(served(org)).resolves.toMatchObject({
+      items: [{ customerId: saved.customerId }],
+    });
+
+    setCoreDown(org, false);
+    await served(org);
+
+    expect(coreCustomer(org, saved.customerId)).toMatchObject({ birthDate: '1985-02-03' });
   });
 
   it('become erxes customers and products the first time the organisation is served', async () => {
