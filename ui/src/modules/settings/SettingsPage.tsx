@@ -1,14 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import {
-  IconAlertTriangle,
-  IconCalendarX,
-  IconChartBar,
-  IconClock,
-  IconHash,
-  IconReceiptTax,
-  IconSettings,
-  IconSparkles,
-} from '@tabler/icons-react';
+import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Empty, Form, Skeleton, toast } from 'erxes-ui';
 import { useMemo, useState } from 'react';
@@ -21,6 +12,7 @@ import { orpc } from '~/orpc.ts';
 import { type SectionLink, SettingsNav } from './SettingsNav.tsx';
 import {
   Arrivals,
+  SECTIONS,
   Cancellations,
   Housekeeping,
   Numbering,
@@ -99,12 +91,12 @@ export const SettingsPage = () => {
 
   const sections = useMemo<SectionLink[]>(
     () => [
-      { id: 'numbering', title: t('Numbering'), icon: IconHash },
-      { id: 'arrivals', title: t('Arrivals and departures'), icon: IconClock },
-      { id: 'tax', title: t('Tax'), icon: IconReceiptTax },
-      { id: 'cancellations', title: t('Cancellations'), icon: IconCalendarX },
-      { id: 'housekeeping', title: t('Housekeeping'), icon: IconSparkles },
-      { id: 'reports', title: t('Reports'), icon: IconChartBar },
+      { id: 'numbering', title: t('Numbering'), icon: SECTIONS.numbering },
+      { id: 'arrivals', title: t('Arrivals and departures'), icon: SECTIONS.arrivals },
+      { id: 'tax', title: t('Tax'), icon: SECTIONS.tax },
+      { id: 'cancellations', title: t('Cancellations'), icon: SECTIONS.cancellations },
+      { id: 'housekeeping', title: t('Housekeeping'), icon: SECTIONS.housekeeping },
+      { id: 'reports', title: t('Reports'), icon: SECTIONS.reports },
     ],
     [t],
   );
@@ -132,18 +124,15 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-8 px-4 py-6 sm:px-6 lg:grid-cols-4">
+      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-4 pb-6 sm:px-6 lg:grid-cols-4 lg:gap-8 lg:pt-6">
         <SettingsNav sections={sections} />
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
-          <div className="flex flex-col gap-1">
-            <h1 className="text-xl font-semibold">{t('Property management settings')}</h1>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'settings-intro',
-                'How every property works. A property can set its own times, tax and inspection on its page.',
-              )}
-            </p>
-          </div>
+          <p className="text-sm text-muted-foreground">
+            {t(
+              'settings-intro',
+              'How every property works. A property can set its own times, tax and inspection on its page.',
+            )}
+          </p>
           {settings.data ? (
             <SettingsForm settings={settings.data} usage={usage.data} />
           ) : (

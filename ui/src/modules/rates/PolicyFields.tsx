@@ -169,6 +169,28 @@ export const PolicyFields = ({
     onChange?.(next.map(({ withinDays, penaltyPercent }) => ({ withinDays, penaltyPercent })));
   };
 
+  const add = (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      disabled={disabled}
+      onClick={() => change([...rows, rowOf(nextTier(rows))])}
+    >
+      <IconPlus />
+      {t('Add tier')}
+    </Button>
+  );
+
+  if (rows.length === 0) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4">
+        <PolicySummary tiers={rows} whenEmpty={whenEmpty} />
+        {add}
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-3">
       {rows.map((row) => (
@@ -182,18 +204,7 @@ export const PolicyFields = ({
           onRemove={() => change(rows.filter((item) => item.key !== row.key))}
         />
       ))}
-      <div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          onClick={() => change([...rows, rowOf(nextTier(rows))])}
-        >
-          <IconPlus />
-          {t('Add tier')}
-        </Button>
-      </div>
+      <div>{add}</div>
       <PolicySummary tiers={rows} whenEmpty={whenEmpty} />
     </div>
   );

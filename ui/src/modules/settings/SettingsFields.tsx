@@ -1,4 +1,3 @@
-import { IconBuilding } from '@tabler/icons-react';
 import { Form, Input, InputGroup, Select, Switch } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
@@ -6,36 +5,6 @@ import { useTranslation } from 'react-i18next';
 import { TimeSelect } from '~/components/DateRows.tsx';
 import { label as labelOf } from '~/lib/format.ts';
 import type { SettingsValues } from './settingsValues.ts';
-
-const OwnValues = ({ places }: { places: string[] | undefined }) => {
-  const { t } = useTranslation('pms');
-
-  if (!places?.length) return null;
-
-  const shown = places.slice(0, 3).join(', ');
-  const more = places.length - 3;
-
-  return (
-    <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-      <IconBuilding className="mt-px size-3.5 shrink-0" />
-      <span>
-        {more > 0
-          ? t('own-values-more', 'Own value at {{shown}} and {{count}} more.', {
-              shown,
-              count: more,
-            })
-          : t('own-values', 'Own value at {{shown}}.', { shown, count: places.length })}
-      </span>
-    </p>
-  );
-};
-
-const Hint = ({ hint, own }: { hint?: string; own?: string[] }) => (
-  <>
-    {hint && <Form.Description>{hint}</Form.Description>}
-    <OwnValues places={own} />
-  </>
-);
 
 export const PrefixRow = ({
   name,
@@ -56,7 +25,7 @@ export const PrefixRow = ({
       name={name}
       render={({ field }) => (
         <Form.Item>
-          <Form.Label required>{label}</Form.Label>
+          <Form.Label>{label}</Form.Label>
           <Form.Control>
             <Input
               {...field}
@@ -82,12 +51,10 @@ export const TimeRow = ({
   name,
   label,
   hint,
-  own,
 }: {
   name: 'checkInTime' | 'checkOutTime';
   label: string;
   hint: string;
-  own?: string[];
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -97,11 +64,11 @@ export const TimeRow = ({
       name={name}
       render={({ field }) => (
         <Form.Item>
-          <Form.Label required>{label}</Form.Label>
+          <Form.Label>{label}</Form.Label>
           <Form.Control>
             <TimeSelect value={field.value} onChange={field.onChange} />
           </Form.Control>
-          <Hint hint={hint} own={own} />
+          {hint && <Form.Description>{hint}</Form.Description>}
           <Form.Message />
         </Form.Item>
       )}
@@ -114,14 +81,12 @@ export const NumberRow = ({
   label,
   unit,
   hint,
-  own,
   step,
 }: {
   name: 'holdMinutes' | 'taxPercent';
   label: string;
   unit: string;
   hint?: string;
-  own?: string[];
   step?: string;
 }) => {
   const { control } = useFormContext<SettingsValues>();
@@ -132,7 +97,7 @@ export const NumberRow = ({
       name={name}
       render={({ field }) => (
         <Form.Item>
-          <Form.Label required>{label}</Form.Label>
+          <Form.Label>{label}</Form.Label>
           <InputGroup>
             <Form.Control>
               <InputGroup.Input
@@ -147,7 +112,7 @@ export const NumberRow = ({
             </Form.Control>
             <InputGroup.Addon align="end">{unit}</InputGroup.Addon>
           </InputGroup>
-          <Hint hint={hint} own={own} />
+          {hint && <Form.Description>{hint}</Form.Description>}
           <Form.Message />
         </Form.Item>
       )}
@@ -159,12 +124,10 @@ export const SwitchRow = ({
   name,
   label,
   hint,
-  own,
 }: {
   name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut';
   label: string;
   hint: ReactNode;
-  own?: string[];
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -178,7 +141,6 @@ export const SwitchRow = ({
             <div className="flex min-w-0 flex-col gap-1">
               <Form.Label>{label}</Form.Label>
               <Form.Description>{hint}</Form.Description>
-              <OwnValues places={own} />
             </div>
             <Form.Control>
               <Switch

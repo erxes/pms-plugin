@@ -1,5 +1,14 @@
+import {
+  IconBuilding,
+  IconCalendarX,
+  IconChartBar,
+  IconClock,
+  IconHash,
+  IconReceiptTax,
+  IconSparkles,
+} from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import type { ComponentType, ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
@@ -9,23 +18,76 @@ import type { SettingsValues } from './settingsValues.ts';
 
 export type Usage = Outputs['settings']['usage'];
 
+type Own = { label: string; places: string[] | undefined }[];
+
+const OwnValues = ({ own }: { own: Own }) => {
+  const { t } = useTranslation('pms');
+  const byPlace = new Map<string, string[]>();
+
+  for (const { label, places } of own) {
+    for (const place of places ?? []) byPlace.set(place, [...(byPlace.get(place) ?? []), label]);
+  }
+
+  if (byPlace.size === 0) return null;
+
+  return (
+    <ul className="flex flex-col gap-1 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
+      {[...byPlace].map(([place, labels]) => (
+        <li key={place} className="flex items-start gap-1.5">
+          <IconBuilding className="mt-px size-3.5 shrink-0" />
+          <span>
+            {t('own-values', '{{place}} uses its own {{fields}}.', {
+              place,
+              fields: labels.join(', '),
+            })}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+};
+
+export const SECTIONS = {
+  numbering: IconHash,
+  arrivals: IconClock,
+  tax: IconReceiptTax,
+  cancellations: IconCalendarX,
+  housekeeping: IconSparkles,
+  reports: IconChartBar,
+} satisfies Record<string, ComponentType<{ className?: string }>>;
+
 const Section = ({
   id,
   title,
   description,
+  own = [],
   children,
 }: {
-  id: string;
+  id: keyof typeof SECTIONS;
   title: string;
   description: string;
+  own?: Own;
   children: ReactNode;
-}) => (
-  <div id={id} className="scroll-mt-6">
-    <Form.Section title={title} description={description}>
-      {children}
-    </Form.Section>
-  </div>
-);
+}) => {
+  const Icon = SECTIONS[id];
+
+  return (
+    <div id={id} className="scroll-mt-16 lg:scroll-mt-6">
+      <Form.Section
+        title={
+          <span className="flex items-center gap-2">
+            <Icon className="size-4 text-muted-foreground" />
+            {title}
+          </span>
+        }
+        description={description}
+      >
+        <OwnValues own={own} />
+        {children}
+      </Form.Section>
+    </div>
+  );
+};
 
 export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
   const { t } = useTranslation('pms');
@@ -67,31 +129,28 @@ export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
         'arrivals-hint',
         'Used by every property that doesn’t set its own on the property page.',
       )}
+      own={[
+        { label: t('check-in time'), places: usage?.overrides.checkInTime },
+        { label: t('check-out time'), places: usage?.overrides.checkOutTime },
+        { label: t('hold time'), places: usage?.overrides.holdMinutes },
+      ]}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <TimeRow
           name="checkInTime"
           label={t('Check-in from')}
-          hint={t('check-in-hint', 'Front desk marks a guest arriving earlier as early.')}
-          own={usage?.overrides.checkInTime}
+          hint={t('check-in-hint', 'Earlier arrivals show as early at the front desk.')}
         />
         <TimeRow
           name="checkOutTime"
           label={t('Check-out by')}
-          hint={t('check-out-hint', 'Front desk marks a guest leaving later as late.')}
-          own={usage?.overrides.checkOutTime}
+          hint={t('check-out-hint', 'Later departures show as late at the front desk.')}
         />
-      </div>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <NumberRow
           name="holdMinutes"
-          label={t('Hold a pending booking for')}
+          label={t('Hold pending bookings')}
           unit={t('minutes')}
-          hint={t(
-            'hold-hint',
-            'A pending booking keeps its room this long. Then the room is free to sell again.',
-          )}
-          own={usage?.overrides.holdMinutes}
+          hint={t('hold-hint', 'Then the room is free to sell again.')}
         />
       </div>
       <SwitchRow
@@ -106,43 +165,42 @@ export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
   );
 };
 
-export const Tax = ({ usage }: { usage: Usage | undefined }) => {
+const useTaxExample = () => {
   const { t } = useTranslation('pms');
   const { watch } = useFormContext<SettingsValues>();
   const percent = watch('taxPercent');
   const included = watch('taxIncluded');
-  const example = Number.isFinite(percent) ? percent : 0;
-  const tax = included ? (100 * example) / (100 + example) : example;
+
+  if (!Number.isFinite(percent) || percent <= 0) {
+    return t('tax-none', 'The tax rate is 0, so prices carry no tax.');
+  }
+
+  return included
+    ? t('tax-included-example', 'A 100 price has {{tax}} tax in it.', {
+        tax: ((100 * percent) / (100 + percent)).toFixed(2),
+      })
+    : t('tax-added-example', 'A 100 price costs the guest {{total}}.', {
+        total: (100 + percent).toFixed(2),
+      });
+};
+
+export const Tax = ({ usage }: { usage: Usage | undefined }) => {
+  const { t } = useTranslation('pms');
 
   return (
     <Section
       id="tax"
       title={t('Tax')}
       description={t('tax-section-hint', 'Added to room nights and charges on the folio.')}
+      own={[
+        { label: t('tax rate'), places: usage?.overrides.taxPercent },
+        { label: t('tax pricing'), places: usage?.overrides.taxIncluded },
+      ]}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <NumberRow
-          name="taxPercent"
-          label={t('Tax rate')}
-          unit="%"
-          step="0.01"
-          own={usage?.overrides.taxPercent}
-        />
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <NumberRow name="taxPercent" label={t('Tax rate')} unit="%" step="0.01" />
       </div>
-      <SwitchRow
-        name="taxIncluded"
-        label={t('Prices include tax')}
-        hint={
-          included
-            ? t('tax-included-example', 'A 100 price has {{tax}} tax in it.', {
-                tax: tax.toFixed(2),
-              })
-            : t('tax-added-example', 'A 100 price costs the guest {{total}}.', {
-                total: (100 + tax).toFixed(2),
-              })
-        }
-        own={usage?.overrides.taxIncluded}
-      />
+      <SwitchRow name="taxIncluded" label={t('Prices include tax')} hint={useTaxExample()} />
     </Section>
   );
 };
@@ -206,6 +264,7 @@ export const Housekeeping = ({ usage }: { usage: Usage | undefined }) => {
       id="housekeeping"
       title={t('Housekeeping')}
       description={t('housekeeping-hint', 'How a room gets ready after cleaning.')}
+      own={[{ label: t('inspection rule'), places: usage?.overrides.requireInspection }]}
     >
       <SwitchRow
         name="requireInspection"
@@ -214,7 +273,6 @@ export const Housekeeping = ({ usage }: { usage: Usage | undefined }) => {
           'inspection-hint',
           'On: a cleaned room waits for a supervisor to inspect it before it’s ready. Off: it’s ready once cleaned.',
         )}
-        own={usage?.overrides.requireInspection}
       />
     </Section>
   );
