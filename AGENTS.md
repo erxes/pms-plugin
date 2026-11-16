@@ -53,8 +53,11 @@ without line-by-line review.
   through `@erxes/core-contract/client` with the member's session. Neither reads
   `core_*` tables or imports core's app code.
 - Members are signed in by core: the UI sends a session token, the API checks it
-  with `verifyPluginSession`. There is no public route yet, because core can't
-  tell a public request's organisation.
+  with `verifyPluginSession`. The same procedures are REST at `/api/v1` for
+  scripts, which get the token from core with an API key; `/api/openapi/member.json`
+  documents them (the manifest's `api.docs`) and core's Settings › Developer › API
+  reference shows it. Renaming a procedure breaks those scripts. There is no
+  public route yet, because core can't tell a public request's organisation.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `verify` before calling a change done.
 - What core promises plugins, and what counts as a breaking change, is core's

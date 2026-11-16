@@ -8,7 +8,8 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - `src/core.ts` holds the core client and the manifest. Every permission, event
   and kind in the manifest starts with `pms.`. A new scope waits for the
   owner's approval, so ask for one only when a procedure needs it.
-- `src/server.ts` verifies the session token on `/api/rpc/*` and hands
+- `src/server.ts` verifies the session token on `/api/rpc/*` and `/api/v1/*`
+  (the same procedures as REST, documented at `/api/openapi/member.json`) and hands
   procedures `context.member` (`PluginMember`: `orgId`, `userId`, `can()`,
   `canChange()`).
 - `src/orpc.ts`: build every procedure on `reads(action)` or `writes(action)`.
