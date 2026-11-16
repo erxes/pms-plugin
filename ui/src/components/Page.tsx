@@ -1,18 +1,64 @@
 import { IconBuilding } from '@tabler/icons-react';
-import { Breadcrumb, Button, buttonVariants, Empty, PageContainer, PageHeader } from 'erxes-ui';
+import {
+  Breadcrumb,
+  Button,
+  buttonVariants,
+  Empty,
+  InfoCard,
+  PageContainer,
+  PageHeader,
+} from 'erxes-ui';
 import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Outputs } from '../lib/api.ts';
-import { PropertySelect, useProperty } from '../lib/property.tsx';
+import type { Outputs } from '~/lib/api.ts';
+import { PropertySelect, useProperty } from '~/lib/property.tsx';
 
 export interface Crumb {
   label: string;
   to?: string;
 }
 
-export const Page = ({
+export const Header = ({
   icon: Icon,
+  crumbs,
+  actions,
+}: {
+  icon: ElementType;
+  crumbs: Crumb[];
+  actions?: ReactNode;
+}) => (
+  <PageHeader>
+    <PageHeader.Start>
+      <Breadcrumb>
+        <Breadcrumb.List>
+          {crumbs.map((crumb, index) => (
+            <Fragment key={`${crumb.label}|${crumb.to ?? ''}`}>
+              <Breadcrumb.Item>
+                {crumb.to ? (
+                  <Link to={crumb.to} className={buttonVariants({ variant: 'ghost' })}>
+                    {index === 0 && <Icon />}
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <Button variant="ghost" tabIndex={-1}>
+                    {index === 0 && <Icon />}
+                    {crumb.label}
+                  </Button>
+                )}
+              </Breadcrumb.Item>
+              {index < crumbs.length - 1 && <Breadcrumb.Separator />}
+            </Fragment>
+          ))}
+        </Breadcrumb.List>
+      </Breadcrumb>
+    </PageHeader.Start>
+    {actions && <PageHeader.End>{actions}</PageHeader.End>}
+  </PageHeader>
+);
+
+export const Page = ({
+  icon,
   crumbs,
   actions,
   children,
@@ -23,33 +69,7 @@ export const Page = ({
   children: ReactNode;
 }) => (
   <PageContainer>
-    <PageHeader>
-      <PageHeader.Start>
-        <Breadcrumb>
-          <Breadcrumb.List>
-            {crumbs.map((crumb, index) => (
-              <Fragment key={`${crumb.label}|${crumb.to ?? ''}`}>
-                <Breadcrumb.Item>
-                  {crumb.to ? (
-                    <Link to={crumb.to} className={buttonVariants({ variant: 'ghost' })}>
-                      {index === 0 && <Icon />}
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <Button variant="ghost" tabIndex={-1}>
-                      {index === 0 && <Icon />}
-                      {crumb.label}
-                    </Button>
-                  )}
-                </Breadcrumb.Item>
-                {index < crumbs.length - 1 && <Breadcrumb.Separator />}
-              </Fragment>
-            ))}
-          </Breadcrumb.List>
-        </Breadcrumb>
-      </PageHeader.Start>
-      {actions && <PageHeader.End>{actions}</PageHeader.End>}
-    </PageHeader>
+    <Header icon={icon} crumbs={crumbs} actions={actions} />
     <div className="min-h-0 flex-1 overflow-auto">{children}</div>
   </PageContainer>
 );
@@ -130,23 +150,6 @@ export const ErrorText = ({ error }: { error: { message: string } | null | undef
     </p>
   ) : null;
 
-export const Field = ({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) => (
-  <div className="flex flex-col gap-2">
-    <label htmlFor={htmlFor} className="text-sm font-medium">
-      {label}
-    </label>
-    {children}
-  </div>
-);
-
 export const Stat = ({
   label,
   value,
@@ -156,20 +159,12 @@ export const Stat = ({
   value: ReactNode;
   hint?: ReactNode;
 }) => (
-  <div className="flex flex-col gap-1 rounded-lg border p-4">
-    <span className="text-xs text-muted-foreground">{label}</span>
-    <span className="text-xl font-semibold">{value}</span>
-    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-  </div>
-);
-
-export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-    {rows.map(([name, value]) => (
-      <div key={name} className="flex flex-col gap-1">
-        <dt className="text-xs text-muted-foreground">{name}</dt>
-        <dd className="text-sm">{value}</dd>
+  <InfoCard title={label}>
+    <InfoCard.Content>
+      <div className="flex flex-col gap-1">
+        <span className="text-xl font-semibold">{value}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
       </div>
-    ))}
-  </dl>
+    </InfoCard.Content>
+  </InfoCard>
 );

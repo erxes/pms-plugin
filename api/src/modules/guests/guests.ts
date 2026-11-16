@@ -1,153 +1,114 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
-import { and, desc, eq, getTableColumns, ilike, or, sql } from 'drizzle-orm';
-import { createSelectSchema } from 'drizzle-zod';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { guests } from '#/db/schema/reservations.ts';
-import { todayIn } from '#/lib/dates.ts';
-import { reads, writes } from '#/orpc.ts';
+import { customers } from '#/db/schema/customers.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
+import { found, Id, Page, pageBy } from '../shared.ts';
 import {
-  Day,
-  Email,
-  escapeLike,
-  found,
-  Id,
-  invalid,
-  Page,
-  pageOf,
-  Short,
-  Text,
-} from '../shared.ts';
+  assertProfileAllowed,
+  customerOf,
+  getCustomer,
+  Guest,
+  guestColumns,
+  knownGuests,
+  linkCustomer,
+  NewGuest,
+  Profile,
+  shownTo,
+} from './link.ts';
 
-const { orgId, ...columns } = getTableColumns(guests);
+export const loadGuest = async (tx: Tx, customerId: string) =>
+  found(
+    (await tx.select(guestColumns).from(customers).where(eq(customers.customerId, customerId)))[0],
+    'No such guest',
+  );
 
-export const guestColumns = columns;
-
-export type GuestRow = Omit<typeof guests.$inferSelect, 'orgId'>;
-
-export const Guest = createSelectSchema(guests)
-  .omit({ orgId: true })
-  .extend({ personalHidden: z.boolean() });
-
-export const GuestInput = z.object({
-  customerId: Id.nullable().default(null),
-  firstName: z.string().trim().min(1).max(100),
-  lastName: Short.default(''),
-  email: Email.default(''),
-  phone: Short.default(''),
-  nationality: Short.default(''),
-  documentType: Short.default(''),
-  documentNumber: Short.default(''),
-  birthDate: Day.nullable().default(null),
-  preferences: Text.default(''),
-  notes: Text.default(''),
-});
-
-export type GuestInput = z.infer<typeof GuestInput>;
-
-const PERSONAL = ['documentType', 'documentNumber', 'birthDate'] as const;
-
-export const shownTo = (member: PluginMember) => (guest: GuestRow) => {
-  if (member.can(PERMISSIONS.guestPersonal)) return { ...guest, personalHidden: false };
-
-  return { ...guest, documentType: '', documentNumber: '', birthDate: null, personalHidden: true };
-};
-
-export const assertPersonalAllowed = (
-  member: PluginMember,
-  input: Partial<Record<(typeof PERSONAL)[number], string | null>>,
-) => {
-  if (member.can(PERMISSIONS.guestPersonal)) return;
-
-  const sent = PERSONAL.filter((field) => Boolean(input[field]));
-
-  if (sent.length) {
-    throw new ORPCError('FORBIDDEN', {
-      message: `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
-    });
-  }
-};
-
-const todayAnywhereOnEarth = () => todayIn('Etc/GMT-14');
-
-const assertBorn = (birthDate: string | null | undefined) => {
-  if (birthDate && birthDate > todayAnywhereOnEarth()) {
-    throw invalid("Birth date can't be in the future");
-  }
-};
-
-export const loadGuest = async (tx: Tx, id: string) =>
-  found((await tx.select(columns).from(guests).where(eq(guests.id, id)))[0], 'No such guest');
-
-export const createGuest = async (tx: Tx, member: PluginMember, input: GuestInput) => {
-  assertPersonalAllowed(member, input);
-  assertBorn(input.birthDate);
-
-  const [saved] = await tx
-    .insert(guests)
-    .values({ ...input, orgId: member.orgId, createdBy: member.userId })
-    .returning(columns);
-
-  return found(saved, 'The guest was not saved');
+const FILTER: FilterFields = {
+  'subject.name': { expr: customers.name, type: 'text' },
+  'subject.phone': { expr: customers.phone, type: 'text' },
+  'subject.email': { expr: customers.email, type: 'text' },
+  'subject.nationality': { expr: customers.nationality, type: 'text' },
+  'subject.createdAt': { expr: customers.createdAt, type: 'date' },
 };
 
 const list = reads(PERMISSIONS.guestView)
-  .input(Page.extend({ search: Short.optional(), customerId: Id.optional() }))
+  .input(Page.extend(Narrow.shape))
   .output(z.object({ items: z.array(Guest), nextCursor: z.string().nullable() }))
   .handler(async ({ input, context: { tx, member } }) => {
-    const text = input.search ? `%${escapeLike(input.search)}%` : null;
-
     const rows = await tx
-      .select(columns)
-      .from(guests)
+      .select(guestColumns)
+      .from(customers)
       .where(
         and(
-          text
-            ? or(
-                ilike(sql`${guests.firstName} || ' ' || ${guests.lastName}`, text),
-                ilike(guests.email, text),
-                ilike(guests.phone, text),
-              )
-            : undefined,
-          input.customerId ? eq(guests.customerId, input.customerId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [customers.name, customers.email, customers.phone],
+            userId: member.userId,
+          }),
           input.cursor
-            ? sql`(${guests.createdAt}, ${guests.id}) < (select g.created_at, g.id from pms_guests g where g.id = ${input.cursor})`
+            ? sql`(${customers.createdAt}, ${customers.customerId}) < (select c.created_at, c.customer_id from pms_customers c where c.customer_id = ${input.cursor})`
             : undefined,
         ),
       )
-      .orderBy(desc(guests.createdAt), desc(guests.id))
+      .orderBy(desc(customers.createdAt), desc(customers.customerId))
       .limit(input.limit + 1);
 
-    const page = pageOf(rows, input.limit);
+    const page = pageBy(rows, input.limit, (guest) => guest.customerId);
 
     return { items: page.items.map(shownTo(member)), nextCursor: page.nextCursor };
   });
 
 const get = reads(PERMISSIONS.guestView)
-  .input(z.object({ id: Id }))
+  .input(z.object({ customerId: Id }))
   .output(Guest)
   .handler(async ({ input, context: { tx, member } }) =>
-    shownTo(member)(await loadGuest(tx, input.id)),
+    shownTo(member)(await loadGuest(tx, input.customerId)),
   );
 
-const create = writes(PERMISSIONS.guestManage)
-  .input(GuestInput)
+const create = callsCore(PERMISSIONS.guestManage)
+  .input(z.union([z.object({ customerId: Id }), NewGuest]))
   .output(Guest)
-  .handler(async ({ input, context: { tx, member } }) =>
-    shownTo(member)(await createGuest(tx, member, input)),
-  );
+  .handler(async ({ input, context: { member } }) => {
+    if ('customerId' in input) {
+      const known = await knownGuests(member.orgId, [input.customerId]);
+
+      if (known.has(input.customerId)) {
+        return shownTo(member)(
+          await withOrg(member.orgId, (tx) => loadGuest(tx, input.customerId)),
+        );
+      }
+
+      const customer = await getCustomer(member.orgId, input.customerId);
+
+      return shownTo(member)(
+        await withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer)),
+      );
+    }
+
+    assertProfileAllowed(member, input);
+
+    const customer = await customerOf(member.orgId, input);
+
+    return shownTo(member)(
+      await withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer, input)),
+    );
+  });
 
 const update = writes(PERMISSIONS.guestManage)
-  .input(GuestInput.partial().extend({ id: Id }))
+  .input(Profile.partial().extend({ customerId: Id }))
   .output(Guest)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
-    assertPersonalAllowed(member, fields);
-    assertBorn(fields.birthDate);
+  .handler(async ({ input: { customerId, ...fields }, context: { tx, member } }) => {
+    assertProfileAllowed(member, fields);
 
-    const [saved] = await tx.update(guests).set(fields).where(eq(guests.id, id)).returning(columns);
+    const [saved] = await tx
+      .update(customers)
+      .set(fields)
+      .where(eq(customers.customerId, customerId))
+      .returning(guestColumns);
+
     const guest = found(saved, 'No such guest');
 
     await recordAudit(tx, {
@@ -155,8 +116,8 @@ const update = writes(PERMISSIONS.guestManage)
       userId: member.userId,
       action: 'pms.guest.updated',
       targetType: 'guest',
-      targetId: guest.id,
-      targetLabel: `${guest.firstName} ${guest.lastName}`.trim(),
+      targetId: guest.customerId,
+      targetLabel: guest.name,
       changes: { fields: Object.keys(fields) },
     });
 

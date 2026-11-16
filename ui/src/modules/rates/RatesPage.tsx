@@ -1,0 +1,147 @@
+import { IconTag } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  type RecordTableColumnDef,
+  type TListFilterField,
+  useListFilterParams,
+  useOpenRecord,
+} from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import {
+  column,
+  CursorTable,
+  moreColumn,
+  NameCell,
+  StatusCell,
+  TextCell,
+} from '~/components/RecordList.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import type { RatePlan } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { label, useOptions } from '~/lib/format.ts';
+import { usePropertyField } from '~/lib/property.tsx';
+import { RECORDS } from '~/lib/records.ts';
+import { orpc } from '~/orpc.ts';
+import { MEAL_PLANS, RATE_PLAN_STATUSES } from './RatePlanForm.tsx';
+
+const TYPE = RECORDS.ratePlan.type;
+
+const useFields = (): TListFilterField[] => {
+  const { t } = useTranslation('pms');
+
+  const options = useOptions();
+
+  return [
+    { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
+    { path: 'subject.code', label: t('Code'), type: 'text', icon: FIELD_ICONS.code },
+    usePropertyField(),
+    {
+      path: 'subject.status',
+      label: t('Status'),
+      type: 'select',
+      icon: FIELD_ICONS.status,
+      options: options(RATE_PLAN_STATUSES),
+    },
+    {
+      path: 'subject.mealPlan',
+      label: t('Meals'),
+      type: 'select',
+      icon: FIELD_ICONS.mealPlan,
+      options: options(MEAL_PLANS),
+    },
+    {
+      path: 'subject.minStay',
+      label: t('Min stay'),
+      type: 'number',
+      icon: FIELD_ICONS.nights,
+    },
+    {
+      path: 'subject.depositPercent',
+      label: t('Deposit'),
+      type: 'number',
+      icon: FIELD_ICONS.percent,
+    },
+  ];
+};
+
+const ParentText = ({ plan, names }: { plan: RatePlan; names: Map<string, string> }) => {
+  const { t } = useTranslation('pms');
+
+  if (!plan.parentId) return t('Own prices');
+
+  return t('derived-from', 'From {{parent}}, {{adjust}}%', {
+    parent: names.get(plan.parentId) ?? '',
+    adjust: plan.adjustPercent > 0 ? `+${plan.adjustPercent}` : plan.adjustPercent,
+  });
+};
+
+const useColumns = (
+  onOpen: (id: string) => void,
+  names: Map<string, string>,
+): RecordTableColumnDef<RatePlan>[] => {
+  const { t } = useTranslation('pms');
+
+  return [
+    moreColumn<RatePlan>(onOpen),
+    column<RatePlan>('name', t('Rate plan'), FIELD_ICONS.name, 220, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
+    )),
+    column<RatePlan>('code', t('Code'), FIELD_ICONS.code, 110, (row) => (
+      <TextCell>{row.code}</TextCell>
+    )),
+    column<RatePlan>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
+      <TextCell>{row.propertyName}</TextCell>
+    )),
+    column<RatePlan>('mealPlan', t('Meals'), FIELD_ICONS.mealPlan, 140, (row) => (
+      <TextCell>{t(label(row.mealPlan))}</TextCell>
+    )),
+    column<RatePlan>('prices', t('Prices'), FIELD_ICONS.ratePlan, 200, (row) => (
+      <TextCell>
+        <ParentText plan={row} names={names} />
+      </TextCell>
+    )),
+    column<RatePlan>('rates', t('Price rules'), FIELD_ICONS.amount, 110, (row) => (
+      <TextCell align="end">{row.parentId ? '' : row.rates}</TextCell>
+    )),
+    column<RatePlan>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
+      <StatusCell status={row.status} />
+    )),
+  ];
+};
+
+export const RatesPage = () => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const { open } = useOpenRecord();
+  const filters = useListFilterParams();
+  const plans = useQuery(orpc.ratePlan.list.queryOptions({ input: filters }));
+  const rows = plans.data?.items ?? [];
+  const all = useQuery(orpc.ratePlan.list.queryOptions({ input: {} }));
+  const names = new Map((all.data?.items ?? []).map((plan) => [plan.id, plan.name]));
+
+  return (
+    <ListPage
+      icon={IconTag}
+      title={t('Rates')}
+      allLabel={t('All rate plans')}
+      recordType={TYPE}
+      id="pms-rates"
+      fields={useFields()}
+      count={plans.data ? rows.length : undefined}
+      action={
+        can('pms.rate.manage') && <AddButton recordType={TYPE}>{t('New rate plan')}</AddButton>
+      }
+    >
+      <CursorTable
+        tableId="pms_rates"
+        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }), names)}
+        rows={rows}
+        loading={plans.isPending}
+        error={plans.error}
+        records={t('records-rate-plans', 'rate plans')}
+        empty={t('no-rate-plans', 'No rate plans yet. A rate plan holds the prices guests pay.')}
+      />
+    </ListPage>
+  );
+};

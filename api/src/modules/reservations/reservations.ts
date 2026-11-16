@@ -1,27 +1,42 @@
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
-import {
-  guests,
-  RESERVATION_STATUSES,
-  reservationGuests,
-  reservations,
-} from '#/db/schema/reservations.ts';
-import { reads, writes } from '#/orpc.ts';
-import { Folio, folioColumns, Totals, totalOf } from '../folios/model.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { publishEvent } from '#/db/outbox.ts';
+import { customers } from '#/db/schema/customers.ts';
 import { folios } from '#/db/schema/folios.ts';
-import { Guest, guestColumns, GuestInput, shownTo } from '../guests/guests.ts';
-import { Day, escapeLike, found, Id, Page, pageOf, Short } from '../shared.ts';
+import { rooms } from '#/db/schema/property.ts';
+import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
+import { Folio, folioColumns, Totals, totalOf } from '../folios/model.ts';
+import {
+  Guest,
+  guestColumns,
+  GuestRef,
+  resolveGuests,
+  saveLinks,
+  shownTo,
+} from '../guests/link.ts';
+import { Day, found, Id, Page, pageOf } from '../shared.ts';
 import { Stay, stayOfReservation } from '../stays/model.ts';
 import { linkGuests } from './create.ts';
-import { listedReservation, lockReservation, ReservationListed, selectListed } from './model.ts';
+import {
+  booker,
+  listedReservation,
+  lockReservation,
+  Reservation,
+  reservationColumns,
+  ReservationListed,
+  selectListed,
+} from './model.ts';
+import { payloadOf } from './place.ts';
 
 const guestsOf = (tx: Tx, reservationId: string) =>
   tx
     .select({ ...guestColumns, isPrimary: reservationGuests.isPrimary })
     .from(reservationGuests)
-    .innerJoin(guests, eq(guests.id, reservationGuests.guestId))
+    .innerJoin(customers, eq(customers.customerId, reservationGuests.customerId))
     .where(eq(reservationGuests.reservationId, reservationId))
     .orderBy(desc(reservationGuests.isPrimary), asc(reservationGuests.createdAt));
 
@@ -31,48 +46,64 @@ const Detail = ReservationListed.extend({
   stay: Stay.nullable(),
 });
 
+const FILTER: FilterFields = {
+  'subject.number': { expr: reservations.number, type: 'text' },
+  'subject.guestName': { expr: customers.name, type: 'text' },
+  'subject.customerName': { expr: booker.name, type: 'text' },
+  'subject.propertyId': { expr: reservations.propertyId, type: 'select' },
+  'subject.roomTypeId': { expr: reservations.roomTypeId, type: 'select' },
+  'subject.status': { expr: reservations.status, type: 'select' },
+  'subject.channel': { expr: reservations.channel, type: 'select' },
+  'subject.checkIn': { expr: reservations.checkIn, type: 'date' },
+  'subject.checkOut': { expr: reservations.checkOut, type: 'date' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.groupName': { expr: reservations.groupName, type: 'text' },
+  'subject.externalReference': { expr: reservations.externalReference, type: 'text' },
+  'subject.createdAt': { expr: reservations.createdAt, type: 'date' },
+};
+
 const list = reads(PERMISSIONS.reservationView)
   .input(
-    Page.extend({
+    Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
       statuses: z.array(z.enum(RESERVATION_STATUSES)).max(6).optional(),
-      search: Short.optional(),
       from: Day.optional(),
       to: Day.optional(),
       arrivingOn: Day.optional(),
       departingOn: Day.optional(),
-      guestId: Id.optional(),
       customerId: Id.optional(),
       groupId: Id.optional(),
       unassigned: z.boolean().optional(),
     }),
   )
   .output(z.object({ items: z.array(ReservationListed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx } }) => {
-    const text = input.search ? `%${escapeLike(input.search)}%` : null;
-
+  .handler(async ({ input, context: { tx, member } }) => {
     const rows = await selectListed(tx)
       .where(
         and(
           input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
           input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
-          text
-            ? or(
-                ilike(reservations.number, text),
-                ilike(reservations.contactName, text),
-                ilike(reservations.externalReference, text),
-                ilike(sql`${guests.firstName} || ' ' || ${guests.lastName}`, text),
-              )
-            : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [
+              reservations.number,
+              reservations.externalReference,
+              booker.name,
+              customers.name,
+            ],
+            userId: member.userId,
+          }),
           input.from ? gt(reservations.checkOut, input.from) : undefined,
           input.to ? lt(reservations.checkIn, input.to) : undefined,
           input.arrivingOn ? eq(reservations.checkIn, input.arrivingOn) : undefined,
           input.departingOn ? eq(reservations.checkOut, input.departingOn) : undefined,
-          input.customerId ? eq(reservations.customerId, input.customerId) : undefined,
           input.groupId ? eq(reservations.groupId, input.groupId) : undefined,
           input.unassigned ? isNull(reservations.roomId) : undefined,
-          input.guestId
-            ? sql`exists (select 1 from pms_reservation_guests rg where rg.reservation_id = ${reservations.id} and rg.guest_id = ${input.guestId})`
+          input.customerId
+            ? or(
+                eq(reservations.customerId, input.customerId),
+                sql`exists (select 1 from pms_reservation_guests rg where rg.reservation_id = ${reservations.id} and rg.customer_id = ${input.customerId})`,
+              )
             : undefined,
           input.cursor
             ? sql`(${reservations.createdAt}, ${reservations.id}) < (select r.created_at, r.id from pms_reservations r where r.id = ${input.cursor})`
@@ -118,32 +149,36 @@ const get = reads(PERMISSIONS.reservationView)
 
 const GuestList = z.object({ items: z.array(Guest.extend({ isPrimary: z.boolean() })) });
 
-const addGuest = writes(PERMISSIONS.reservationManage)
-  .input(z.object({ reservationId: Id, guest: z.union([z.object({ guestId: Id }), GuestInput]) }))
+const addGuest = callsCore(PERMISSIONS.reservationManage)
+  .input(z.object({ reservationId: Id, guest: GuestRef }))
   .output(GuestList)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const reservation = await lockReservation(tx, input.reservationId);
-    const current = await guestsOf(tx, reservation.id);
+  .handler(async ({ input, context: { member } }) => {
+    const guests = await resolveGuests(member, [input.guest]);
 
-    await linkGuests(tx, member, {
-      reservationId: reservation.id,
-      guests: [input.guest],
-      hasPrimary: current.some((guest) => guest.isPrimary),
+    return withOrg(member.orgId, async (tx) => {
+      const reservation = await lockReservation(tx, input.reservationId);
+      const current = await guestsOf(tx, reservation.id);
+
+      await linkGuests(tx, member, {
+        reservationId: reservation.id,
+        guests,
+        hasPrimary: current.some((guest) => guest.isPrimary),
+      });
+
+      const shown = shownTo(member);
+
+      return {
+        items: (await guestsOf(tx, reservation.id)).map(({ isPrimary, ...guest }) => ({
+          ...shown(guest),
+          isPrimary,
+        })),
+      };
     });
-
-    const shown = shownTo(member);
-
-    return {
-      items: (await guestsOf(tx, reservation.id)).map(({ isPrimary, ...guest }) => ({
-        ...shown(guest),
-        isPrimary,
-      })),
-    };
   });
 
 const removeGuest = writes(PERMISSIONS.reservationManage)
-  .input(z.object({ reservationId: Id, guestId: Id }))
-  .output(z.object({ guestId: z.string() }))
+  .input(z.object({ reservationId: Id, customerId: Id }))
+  .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     await lockReservation(tx, input.reservationId);
     await tx
@@ -151,16 +186,16 @@ const removeGuest = writes(PERMISSIONS.reservationManage)
       .where(
         and(
           eq(reservationGuests.reservationId, input.reservationId),
-          eq(reservationGuests.guestId, input.guestId),
+          eq(reservationGuests.customerId, input.customerId),
         ),
       );
 
-    return { guestId: input.guestId };
+    return { customerId: input.customerId };
   });
 
 const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
-  .input(z.object({ reservationId: Id, guestId: Id }))
-  .output(z.object({ guestId: z.string() }))
+  .input(z.object({ reservationId: Id, customerId: Id }))
+  .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     await lockReservation(tx, input.reservationId);
     await tx
@@ -174,12 +209,63 @@ const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
       .where(
         and(
           eq(reservationGuests.reservationId, input.reservationId),
-          eq(reservationGuests.guestId, input.guestId),
+          eq(reservationGuests.customerId, input.customerId),
         ),
       )
-      .returning({ guestId: reservationGuests.guestId });
+      .returning({ id: reservationGuests.id });
 
-    return found(linked, 'That guest is not on this reservation');
+    found(linked, 'That guest is not on this reservation');
+
+    return { customerId: input.customerId };
   });
 
-export const reservationProcedures = { list, get, addGuest, removeGuest, setPrimaryGuest };
+const setCustomer = callsCore(PERMISSIONS.reservationManage)
+  .input(z.object({ id: Id, customerId: Id.nullable() }))
+  .output(Reservation)
+  .handler(async ({ input, context: { member } }) => {
+    const [booking] = input.customerId
+      ? await resolveGuests(member, [{ customerId: input.customerId }])
+      : [];
+
+    return withOrg(member.orgId, async (tx) => {
+      const before = await lockReservation(tx, input.id);
+
+      if (booking) await saveLinks(tx, member.orgId, [booking]);
+
+      const [saved] = await tx
+        .update(reservations)
+        .set({ customerId: booking?.customerId ?? null })
+        .where(eq(reservations.id, before.id))
+        .returning(reservationColumns);
+
+      const after = found(saved, 'No such reservation');
+
+      if (after.customerId !== before.customerId) {
+        await publishEvent(tx, {
+          orgId: member.orgId,
+          type: 'pms.reservation.updated',
+          entityType: 'reservation',
+          entityId: after.id,
+          customerId: after.customerId,
+          payload: {
+            ...payloadOf(after),
+            previousTotal: before.totalAmount,
+            change: 'customer changed',
+          },
+          summary: `Reservation ${after.number}: customer changed`,
+          actorUserId: member.userId,
+        });
+      }
+
+      return after;
+    });
+  });
+
+export const reservationProcedures = {
+  list,
+  get,
+  addGuest,
+  removeGuest,
+  setPrimaryGuest,
+  setCustomer,
+};

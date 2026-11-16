@@ -1,0 +1,118 @@
+import { IconArchive, IconRestore } from '@tabler/icons-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { type TRecordDraftProps, type TRecordSlotProps, useConfirm } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { ActionsMenu, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
+import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { RECORDS } from '~/lib/records.ts';
+import { orpc } from '~/orpc.ts';
+import { PropertyForm } from './PropertyForm.tsx';
+
+const useOne = (id: string) => useQuery(orpc.property.get.queryOptions({ input: { id } }));
+
+export const PropertyTitle = ({ contentId }: TRecordSlotProps) => {
+  const property = useOne(contentId);
+
+  return (
+    <PanelTitle
+      loading={property.isPending}
+      error={property.error}
+      status={property.data?.status === 'archived' ? 'archived' : undefined}
+    >
+      {property.data?.name}
+    </PanelTitle>
+  );
+};
+
+export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const { confirm } = useConfirm();
+  const property = useOne(contentId);
+  const archive = useMutation(orpc.property.setArchived.mutationOptions(useAfterChange()));
+  const name = property.data?.name ?? '';
+  const archived = property.data?.status === 'archived';
+
+  if (!property.data || !can('pms.property.manage')) return null;
+
+  return (
+    <ActionsMenu
+      label={t('Property actions')}
+      actions={[
+        {
+          label: t('Archive'),
+          icon: IconArchive,
+          hidden: archived,
+          destructive: true,
+          onClick: () =>
+            void confirm({
+              message: t('archive-property', 'Archive {{name}}? It takes no new reservations.', {
+                name,
+              }),
+            }).then(() => archive.mutate({ id: contentId, archived: true })),
+        },
+        {
+          label: t('Restore'),
+          icon: IconRestore,
+          hidden: !archived,
+          onClick: () => archive.mutate({ id: contentId, archived: false }),
+        },
+      ]}
+    />
+  );
+};
+
+export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+
+  return (
+    <Loaded query={useOne(contentId)}>
+      {(property) => (
+        <PropertyForm
+          key={property.updatedAt.toString()}
+          property={property}
+          readOnly={!can('pms.property.manage')}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+export const PropertyNew = ({ onCreated, onCancel }: TRecordDraftProps) => (
+  <PropertyForm onSaved={(property) => onCreated(property.id)} onCancel={onCancel} />
+);
+
+export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+
+  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId: contentId } }));
+
+  const items = roomTypes.data?.items ?? [];
+
+  return (
+    <div className="flex flex-col gap-1 p-1">
+      <RecordRows loading={roomTypes.isPending} error={roomTypes.error} empty={!items.length}>
+        {items.map((roomType) => (
+          <RecordRow
+            key={roomType.id}
+            contentType={RECORDS.roomType.type}
+            contentId={roomType.id}
+            name={roomType.name}
+            amount={t('sellable-rooms', '{{count}} rooms', { count: roomType.rooms })}
+            status={<StatusBadge status={roomType.status} />}
+            date={roomType.bedConfiguration}
+          />
+        ))}
+      </RecordRows>
+      {can('pms.property.manage') && (
+        <AddRow recordType={RECORDS.roomType.type} defaults={{ propertyId: contentId }}>
+          {t('New room type')}
+        </AddRow>
+      )}
+    </div>
+  );
+};

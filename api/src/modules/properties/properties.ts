@@ -4,10 +4,11 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
-import { recordAudit } from '#/db/outbox.ts';
+import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties, PROPERTY_TYPES } from '#/db/schema/property.ts';
 import { isTimezone, todayIn } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { settingsOf } from '../settings/settings.ts';
 import {
   Code,
@@ -104,13 +105,25 @@ const codeTaken = (code: string) => (error: unknown) => {
   throw error;
 };
 
+const FILTER: FilterFields = {
+  'subject.name': { expr: properties.name, type: 'text' },
+  'subject.code': { expr: properties.code, type: 'text' },
+  'subject.type': { expr: properties.type, type: 'select' },
+  'subject.status': { expr: properties.status, type: 'select' },
+  'subject.city': { expr: properties.city, type: 'text' },
+  'subject.country': { expr: properties.country, type: 'text' },
+  'subject.currency': { expr: properties.currency, type: 'text' },
+  'subject.createdAt': { expr: properties.createdAt, type: 'date' },
+};
+
 const list = reads(PERMISSIONS.view)
+  .input(Narrow.default({}))
   .output(
     z.object({
       items: z.array(Property.extend({ rooms: z.int(), sellableRooms: z.int() })),
     }),
   )
-  .handler(async ({ context: { tx } }) => ({
+  .handler(async ({ input, context: { tx, member } }) => ({
     items: await tx
       .select({
         ...columns,
@@ -118,6 +131,13 @@ const list = reads(PERMISSIONS.view)
         sellableRooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id" and r.sellable)`,
       })
       .from(properties)
+      .where(
+        narrowed(input, {
+          fields: FILTER,
+          search: [properties.name, properties.code, properties.city],
+          userId: member.userId,
+        }),
+      )
       .orderBy(asc(properties.status), asc(properties.name)),
   }));
 
@@ -136,13 +156,21 @@ const create = writes(PERMISSIONS.propertyManage)
       .returning(columns)
       .catch(codeTaken(input.code));
 
-    return found(saved, 'The property was not saved');
+    const property = found(saved, 'The property was not saved');
+
+    await publishChange(tx, member, {
+      entityType: 'property',
+      entityId: property.id,
+      summary: `${property.name} was added`,
+    });
+
+    return property;
   });
 
 const update = writes(PERMISSIONS.propertyManage)
   .input(Fields.partial().extend({ id: Id }))
   .output(Property)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const [saved] = await tx
       .update(properties)
       .set(fields)
@@ -150,7 +178,16 @@ const update = writes(PERMISSIONS.propertyManage)
       .returning(columns)
       .catch(codeTaken(fields.code ?? ''));
 
-    return found(saved, 'No such property');
+    const property = found(saved, 'No such property');
+
+    await publishChange(tx, member, {
+      entityType: 'property',
+      entityId: property.id,
+      summary: `${property.name} was changed`,
+      changes: fields,
+    });
+
+    return property;
   });
 
 const setArchived = writes(PERMISSIONS.propertyManage)
@@ -175,6 +212,13 @@ const setArchived = writes(PERMISSIONS.propertyManage)
       targetType: 'property',
       targetId: property.id,
       targetLabel: property.name,
+    });
+
+    await publishChange(tx, member, {
+      entityType: 'property',
+      entityId: property.id,
+      summary: `${property.name} was ${input.archived ? 'archived' : 'restored'}`,
+      changes: { status: property.status },
     });
 
     return property;

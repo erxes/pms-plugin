@@ -2,6 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import {
@@ -11,7 +12,7 @@ import {
   TASK_STATUSES,
   TASK_TYPES,
 } from '#/db/schema/operations.ts';
-import { rooms } from '#/db/schema/property.ts';
+import { properties, rooms } from '#/db/schema/property.ts';
 import { reads, writes } from '#/orpc.ts';
 import { createOrder, Order } from '../maintenance/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
@@ -19,7 +20,7 @@ import { changeRoomStatus, loadRoom, type RoomStatus } from '../rooms/status.ts'
 import { conflict, found, Id, Page, pageOf, Text } from '../shared.ts';
 import { Checklist, createTask, lockTask, Task, taskColumns, type TaskRow } from './model.ts';
 
-const Listed = Task.extend({ roomNumber: z.string() });
+const Listed = Task.extend({ roomNumber: z.string(), propertyName: z.string() });
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof housekeepingTasks.$inferInsert>) =>
   found(
@@ -52,24 +53,51 @@ const setVacantRoom = async (
   if (room.status !== 'occupied') await changeRoomStatus(tx, member, room, change);
 };
 
+const FILTER: FilterFields = {
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.propertyId': { expr: housekeepingTasks.propertyId, type: 'select' },
+  'subject.type': { expr: housekeepingTasks.type, type: 'select' },
+  'subject.status': { expr: housekeepingTasks.status, type: 'select' },
+  'subject.priority': { expr: housekeepingTasks.priority, type: 'select' },
+  'subject.assigneeId': { expr: housekeepingTasks.assigneeId, type: 'member' },
+  'subject.dueAt': { expr: housekeepingTasks.dueAt, type: 'date' },
+  'subject.createdAt': { expr: housekeepingTasks.createdAt, type: 'date' },
+};
+
+const selectListed = (tx: Tx) =>
+  tx
+    .select({ ...taskColumns, roomNumber: rooms.number, propertyName: properties.name })
+    .from(housekeepingTasks)
+    .innerJoin(rooms, eq(rooms.id, housekeepingTasks.roomId))
+    .innerJoin(properties, eq(properties.id, housekeepingTasks.propertyId));
+
+const get = reads(PERMISSIONS.housekeepingView)
+  .input(z.object({ id: Id }))
+  .output(Listed)
+  .handler(async ({ input, context: { tx } }) =>
+    found((await selectListed(tx).where(eq(housekeepingTasks.id, input.id)))[0], 'No such task'),
+  );
+
 const list = reads(PERMISSIONS.housekeepingView)
   .input(
-    Page.extend({
-      propertyId: Id,
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id.optional(),
       statuses: z.array(z.enum(TASK_STATUSES)).max(5).optional(),
       assigneeId: Id.optional(),
       roomId: Id.optional(),
     }),
   )
   .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx } }) => {
-    const rows = await tx
-      .select({ ...taskColumns, roomNumber: rooms.number })
-      .from(housekeepingTasks)
-      .innerJoin(rooms, eq(rooms.id, housekeepingTasks.roomId))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rows = await selectListed(tx)
       .where(
         and(
-          eq(housekeepingTasks.propertyId, input.propertyId),
+          input.propertyId ? eq(housekeepingTasks.propertyId, input.propertyId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [rooms.number, housekeepingTasks.notes],
+            userId: member.userId,
+          }),
           input.statuses?.length ? inArray(housekeepingTasks.status, input.statuses) : undefined,
           input.assigneeId ? eq(housekeepingTasks.assigneeId, input.assigneeId) : undefined,
           input.roomId ? eq(housekeepingTasks.roomId, input.roomId) : undefined,
@@ -170,7 +198,6 @@ const complete = writes(PERMISSIONS.housekeepingWork)
       type: 'pms.housekeeping.task_completed',
       entityType: 'housekeeping_task',
       entityId: done.id,
-      alsoAbout: [{ entityType: 'room', entityId: done.roomId }],
       payload: {
         taskId: done.id,
         propertyId: done.propertyId,
@@ -277,6 +304,7 @@ const reportIssue = writes(PERMISSIONS.housekeepingWork)
   });
 
 export const housekeepingProcedures = {
+  get,
   list,
   create,
   assign,

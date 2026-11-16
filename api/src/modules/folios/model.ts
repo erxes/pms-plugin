@@ -208,10 +208,17 @@ export interface NightsToPost {
   reservationId: string;
   price: PriceSnapshot;
   from?: string;
+  productId: string | null;
   withDiscount: boolean;
 }
 
-export const roomCharges = ({ reservationId, price, from, withDiscount }: NightsToPost) => {
+export const roomCharges = ({
+  reservationId,
+  price,
+  from,
+  productId,
+  withDiscount,
+}: NightsToPost) => {
   const gross = (amount: number, tax: number) => (price.taxIncluded ? amount : amount + tax);
 
   const nights: Charge[] = price.nights
@@ -223,6 +230,7 @@ export const roomCharges = ({ reservationId, price, from, withDiscount }: Nights
       unitPrice: night.price,
       taxAmount: night.tax,
       amount: gross(night.price, night.tax),
+      productId,
       sourceType: ROOM_NIGHT,
       sourceId: `${reservationId}:${night.date}`,
     }));

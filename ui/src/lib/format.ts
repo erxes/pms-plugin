@@ -1,41 +1,5 @@
-import { toIsoDay, useFormat } from 'erxes-ui';
-
-const NO_MINOR = new Set([
-  'BIF',
-  'CLP',
-  'DJF',
-  'GNF',
-  'JPY',
-  'KMF',
-  'KRW',
-  'PYG',
-  'RWF',
-  'UGX',
-  'VND',
-  'VUV',
-  'XAF',
-  'XOF',
-  'XPF',
-]);
-
-const THREE_MINOR = new Set(['BHD', 'IQD', 'JOD', 'KWD', 'LYD', 'OMR', 'TND']);
-
-const unitOf = (currency: string) => {
-  if (NO_MINOR.has(currency)) return 1;
-
-  return THREE_MINOR.has(currency) ? 1000 : 100;
-};
-
-export const toMinor = (value: string, currency: string) =>
-  Math.round(Number(value || 0) * unitOf(currency));
-
-export const toMajor = (amount: number, currency: string) => amount / unitOf(currency);
-
-export const useMoney = () => {
-  const format = useFormat();
-
-  return (amount: number, currency: string) => format.currency(toMajor(amount, currency), currency);
-};
+import { toIsoDay } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 
 const WRITTEN: Record<string, string> = {
   api: 'API',
@@ -52,6 +16,12 @@ export const label = (value: string) => {
   const text = value.replaceAll('_', ' ');
 
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+};
+
+export const useOptions = () => {
+  const { t } = useTranslation('pms');
+
+  return (values: readonly string[]) => values.map((value) => ({ value, label: t(label(value)) }));
 };
 
 export const addDays = (day: string, days: number) => {
@@ -77,6 +47,3 @@ export const nightsBetween = (checkIn: string, checkOut: string) =>
     (new Date(`${checkOut}T00:00:00Z`).getTime() - new Date(`${checkIn}T00:00:00Z`).getTime()) /
       86_400_000,
   );
-
-export const fullName = (person: { firstName: string; lastName: string }) =>
-  [person.firstName, person.lastName].filter(Boolean).join(' ');

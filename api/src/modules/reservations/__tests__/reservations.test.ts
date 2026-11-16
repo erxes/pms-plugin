@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { addCustomer } from '#/test/fake-core.ts';
 import {
   auditOf,
   clientAs,
@@ -18,12 +19,13 @@ describe('reservations', () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
+    const agent = addCustomer(org, { firstName: 'Tour', lastName: 'Agent' });
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 3, 6),
       adults: 2,
       guests: [guest],
-      customerId: 'customer-9',
+      customerId: agent.id,
     });
 
     expect(reservation).toMatchObject({
@@ -43,17 +45,17 @@ describe('reservations', () => {
     const detail = await client.reservation.get({ id: reservation.id });
 
     expect(detail.guestName).toBe('Bat Bold');
-    expect(detail.guests).toMatchObject([{ firstName: 'Bat', isPrimary: true }]);
+    expect(detail.guests).toMatchObject([{ name: 'Bat Bold', isPrimary: true }]);
     expect(detail.folio).toMatchObject({ status: 'open', totals: { charges: 0, balance: 0 } });
     expect(detail.stay).toBeNull();
 
-    const events = await eventsOf(org);
+    const events = (await eventsOf(org)).filter((event) => event.entity_type === 'pms.reservation');
 
     expect(events.map((event) => event.type)).toEqual([
       'pms.reservation.created',
       'pms.reservation.confirmed',
     ]);
-    expect(events[1]?.subject_id).toBe('customer-9');
+    expect(events[1]?.subject_id).toBe(agent.id);
     expect(events[1]?.payload).toMatchObject({
       reservationId: reservation.id,
       checkIn: daysFromNow(3),
@@ -228,16 +230,19 @@ describe('reservations', () => {
   });
 
   it('shows no guest on a booking made without one, as check-in does', async () => {
-    const client = clientAs(newOrg());
+    const org = newOrg();
+    const client = clientAs(org);
     const place = await hotel(client);
+    const ana = addCustomer(org, { firstName: 'Ana', lastName: 'Testova' });
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 3, 4),
-      contactName: 'Ana Testova',
+      customerId: ana.id,
     });
 
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
-      contactName: 'Ana Testova',
+      customerId: ana.id,
+      customerName: 'Ana Testova',
       guestName: null,
     });
     await expect(client.reservation.list({ propertyId: place.property.id })).resolves.toMatchObject(
@@ -251,26 +256,33 @@ describe('reservations', () => {
     });
   });
 
-  it('hides passport details from a member without the permission', async () => {
+  it('finds a reservation by the customer who booked it or stays on it', async () => {
     const org = newOrg();
     const client = clientAs(org);
+    const place = await hotel(client);
+    const agent = addCustomer(org, { firstName: 'Tour', lastName: 'Agent' });
+    const other = addCustomer(org, { firstName: 'Someone', lastName: 'Else' });
 
-    const created = await client.guest.create({
-      ...guest,
-      documentType: 'passport',
-      documentNumber: 'E1234567',
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      customerId: agent.id,
+      guests: [guest],
     });
 
-    const reader = clientAs(org, [PERMISSIONS.guestView]);
+    const { guests } = await client.reservation.get({ id: reservation.id });
+    const of = (customerId: string) => client.reservation.list({ customerId });
 
-    await expect(client.guest.get({ id: created.id })).resolves.toMatchObject({
-      documentNumber: 'E1234567',
-      personalHidden: false,
+    await expect(of(agent.id)).resolves.toMatchObject({ items: [{ id: reservation.id }] });
+    await expect(of(guests[0]?.customerId ?? '')).resolves.toMatchObject({
+      items: [{ id: reservation.id }],
     });
-    await expect(reader.guest.get({ id: created.id })).resolves.toMatchObject({
-      firstName: 'Bat',
-      documentNumber: '',
-      personalHidden: true,
+    await expect(of(other.id)).resolves.toMatchObject({ items: [] });
+
+    await client.reservation.setCustomer({ id: reservation.id, customerId: other.id });
+
+    await expect(of(agent.id)).resolves.toMatchObject({ items: [] });
+    await expect(of(other.id)).resolves.toMatchObject({
+      items: [{ id: reservation.id, customerName: 'Someone Else' }],
     });
   });
 });

@@ -19,7 +19,6 @@ const arriving = (client: Client, place: Hotel, nights = 2, roomIndex = 0) =>
     ...stayOf(place, 0, nights),
     roomId: place.rooms[roomIndex]?.id,
     guests: [guest],
-    customerId: 'customer-1',
     confirm: true,
   });
 
@@ -44,7 +43,8 @@ describe('stays', () => {
 
     const checkedIn = (await eventsOf(org)).find((event) => event.type === 'pms.stay.checked_in');
 
-    expect(checkedIn?.subject_id).toBe('customer-1');
+    expect(detail.guests[0]?.customerId).toBeTruthy();
+    expect(checkedIn?.subject_id).toBe(detail.guests[0]?.customerId);
     expect(checkedIn?.payload).toMatchObject({ stayId: stay.id, reservationId: reservation.id });
   });
 
@@ -80,7 +80,7 @@ describe('stays', () => {
     });
   });
 
-  it('keeps the history of a room move and frees the first room', async () => {
+  it('keeps a room move on the reservation and frees the first room', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
@@ -111,7 +111,14 @@ describe('stays', () => {
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       roomId: second?.id,
     });
-    expect((await eventsOf(org)).map((event) => event.type)).toContain('pms.stay.room_moved');
+    expect(
+      (await eventsOf(org))
+        .filter((event) => event.type.startsWith('pms.stay.'))
+        .map((event) => [event.type, event.entity_type, event.entity_id]),
+    ).toEqual([
+      ['pms.stay.checked_in', 'pms.reservation', reservation.id],
+      ['pms.stay.room_moved', 'pms.reservation', reservation.id],
+    ]);
   });
 
   it('will not move a guest into a room someone else has', async () => {

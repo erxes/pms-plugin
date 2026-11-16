@@ -2,7 +2,6 @@ import type { RouterClient } from '@orpc/server';
 import { folioProcedures } from '#/modules/folios/folios.ts';
 import { paymentProcedures } from '#/modules/folios/payments.ts';
 import { guestProcedures } from '#/modules/guests/guests.ts';
-import { historyProcedures } from '#/modules/history/history.ts';
 import { housekeepingProcedures } from '#/modules/housekeeping/tasks.ts';
 import { calendarProcedures } from '#/modules/inventory/calendar.ts';
 import { holdProcedures } from '#/modules/inventory/holds.ts';
@@ -47,7 +46,6 @@ export const router = {
   folio: folioProcedures,
   payment: paymentProcedures,
   report: reportProcedures,
-  history: historyProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

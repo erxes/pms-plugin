@@ -1,14 +1,16 @@
+import type { Product } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioItems } from '#/db/schema/folios.ts';
-import { writes } from '#/orpc.ts';
+import { callsCore, writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { taxOn } from '../rates/quote.ts';
-import { conflict, Day, found, Id, Money, Short } from '../shared.ts';
+import { conflict, Day, found, Id, invalid, Money, Short } from '../shared.ts';
+import { getProduct, markUsed } from '../sync/core-products.ts';
 import {
   assertOpen,
   balanceChanged,
@@ -44,55 +46,91 @@ const audit = (
 const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
   balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 
-const addCharge = writes(PERMISSIONS.folioCharge)
-  .input(
-    z.object({
-      folioId: Id,
-      kind: z.enum(['service', 'fee']).default('service'),
-      description: Short.min(1),
-      quantity: Quantity.default(1),
-      unitPrice: Money,
-      serviceDate: Day.optional(),
-      productId: Id.nullable().default(null),
-      sourceType: Short.min(1).nullable().default(null),
-      sourceId: Short.min(1).nullable().default(null),
-    }),
-  )
+const ChargeInput = z.object({
+  folioId: Id,
+  kind: z.enum(['service', 'fee']).default('service'),
+  productId: Id.nullable().default(null),
+  description: Short.min(1).optional(),
+  unitPrice: Money.optional(),
+  quantity: Quantity.default(1),
+  serviceDate: Day.optional(),
+  sourceType: Short.min(1).nullable().default(null),
+  sourceId: Short.min(1).nullable().default(null),
+});
+
+type ChargeInput = z.infer<typeof ChargeInput>;
+
+const catalogPrice = (folio: FolioRow, product: Product) => {
+  if (product.currency && product.currency !== folio.currency) {
+    throw invalid(`Enter a price in ${folio.currency}: ${product.name} is in ${product.currency}`);
+  }
+
+  return product.price;
+};
+
+const lineOf = (input: ChargeInput, product: Product | null) => {
+  const { unitPrice, description = product?.name, ...line } = input;
+
+  if (line.kind === 'service' && !product && !(line.sourceType && line.sourceId)) {
+    throw invalid('Pick the product this charge is for');
+  }
+
+  if (!description) throw invalid('Describe the charge');
+
+  if (unitPrice !== undefined) return { ...line, description, priceIn: () => unitPrice };
+
+  if (!product) throw invalid('Enter a price');
+
+  return { ...line, description, priceIn: (folio: FolioRow) => catalogPrice(folio, product) };
+};
+
+const post = async (tx: Tx, member: PluginMember, line: ReturnType<typeof lineOf>) => {
+  const { folioId, quantity, priceIn, ...charge } = line;
+  const folio = await lockFolio(tx, folioId);
+
+  if (charge.sourceType && charge.sourceId) {
+    const [posted] = await tx
+      .select(itemColumns)
+      .from(folioItems)
+      .where(
+        and(eq(folioItems.sourceType, charge.sourceType), eq(folioItems.sourceId, charge.sourceId)),
+      );
+
+    if (posted) return posted;
+  }
+
+  const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
+  const unitPrice = priceIn(folio);
+  const net = Math.round(quantity * unitPrice);
+  const tax = taxOn(net, rules.taxPercent, rules.taxIncluded);
+
+  const [item] = await postItems(tx, member, folio, [
+    {
+      ...charge,
+      quantity,
+      unitPrice,
+      serviceDate: charge.serviceDate ?? rules.today,
+      taxAmount: tax,
+      amount: rules.taxIncluded ? net : net + tax,
+    },
+  ]);
+
+  await changed(tx, member, folio, `${charge.description} added`);
+
+  return found(item, 'The charge was not saved');
+};
+
+const addCharge = callsCore(PERMISSIONS.folioCharge)
+  .input(ChargeInput)
   .output(FolioItem)
-  .handler(async ({ input: { folioId, quantity, ...charge }, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, folioId);
+  .handler(async ({ input, context: { member } }) => {
+    const product = input.productId ? await getProduct(member.orgId, input.productId) : null;
+    const line = lineOf(input, product);
+    const item = await withOrg(member.orgId, (tx) => post(tx, member, line));
 
-    if (charge.sourceType && charge.sourceId) {
-      const [posted] = await tx
-        .select(itemColumns)
-        .from(folioItems)
-        .where(
-          and(
-            eq(folioItems.sourceType, charge.sourceType),
-            eq(folioItems.sourceId, charge.sourceId),
-          ),
-        );
+    if (product) await markUsed(member.orgId, product);
 
-      if (posted) return posted;
-    }
-
-    const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
-    const net = Math.round(quantity * charge.unitPrice);
-    const tax = taxOn(net, rules.taxPercent, rules.taxIncluded);
-
-    const [item] = await postItems(tx, member, folio, [
-      {
-        ...charge,
-        quantity,
-        serviceDate: charge.serviceDate ?? rules.today,
-        taxAmount: tax,
-        amount: rules.taxIncluded ? net : net + tax,
-      },
-    ]);
-
-    await changed(tx, member, folio, `${charge.description} added`);
-
-    return found(item, 'The charge was not saved');
+    return item;
   });
 
 const adjust = writes(PERMISSIONS.folioAdjust)

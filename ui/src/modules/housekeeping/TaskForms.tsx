@@ -1,0 +1,209 @@
+import { useMutation } from '@tanstack/react-query';
+import { useFormat } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { RowDateTime } from '~/components/DateRows.tsx';
+import { PanelForm, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
+import type { Outputs } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { checked, optional, text } from '~/lib/form.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import { MemberField } from '~/components/MemberField.tsx';
+import { CATEGORIES, LOCAL_TIME, pick, PRIORITIES, whenOf } from './options.ts';
+
+export type TaskRecord = Outputs['housekeeping']['get'];
+
+interface FormProps {
+  task: TaskRecord;
+  done: () => void;
+}
+
+export const AssignForm = ({ task, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const assign = useMutation(orpc.housekeeping.assign.mutationOptions(useAfterChange(done)));
+
+  const save = (form: FormData) =>
+    assign.mutate({
+      id: task.id,
+      assigneeId: optional(form, 'assigneeId'),
+      priority: pick(PRIORITIES, text(form, 'priority'), task.priority),
+      dueAt: whenOf(form, 'dueAt'),
+    });
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={assign.isPending}
+      error={assign.error}
+      submit={t('Assign')}
+    >
+      <MemberField label={t('Assignee')} name="assigneeId" defaultValue={task.assigneeId} />
+      <RowSelect
+        label={t('Priority')}
+        icon={FIELD_ICONS.priority}
+        name="priority"
+        options={PRIORITIES}
+        defaultValue={task.priority}
+      />
+      <RowDateTime
+        label={t('Due')}
+        icon={FIELD_ICONS.date}
+        name="dueAt"
+        defaultValue={task.dueAt ? format.date(task.dueAt, LOCAL_TIME) : ''}
+      />
+    </PanelForm>
+  );
+};
+
+export const CompleteForm = ({ task, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const complete = useMutation(orpc.housekeeping.complete.mutationOptions(useAfterChange(done)));
+
+  const save = (form: FormData) =>
+    complete.mutate({
+      id: task.id,
+      checklist: task.checklist.map((line, index) => ({
+        label: line.label,
+        done: checked(form, `line-${index}`),
+      })),
+      notes: text(form, 'notes'),
+    });
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={complete.isPending}
+      error={complete.error}
+      submit={t('Complete')}
+    >
+      {task.checklist.map((line, index) => (
+        <RowSwitch
+          key={line.label}
+          label={line.label}
+          icon={FIELD_ICONS.status}
+          name={`line-${index}`}
+          defaultChecked={line.done}
+        />
+      ))}
+      <RowTextarea
+        label={t('Notes')}
+        icon={FIELD_ICONS.note}
+        name="notes"
+        rows={3}
+        defaultValue={task.notes}
+      />
+    </PanelForm>
+  );
+};
+
+const RESULTS = ['pass', 'fail'] as const;
+
+export const InspectForm = ({ task, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const inspect = useMutation(orpc.housekeeping.inspect.mutationOptions(useAfterChange(done)));
+
+  const save = (form: FormData) =>
+    inspect.mutate({
+      id: task.id,
+      passed: text(form, 'result') === 'pass',
+      notes: text(form, 'notes'),
+    });
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={inspect.isPending}
+      error={inspect.error}
+      submit={t('Inspect')}
+    >
+      <RowSelect
+        label={t('Result')}
+        icon={FIELD_ICONS.status}
+        name="result"
+        options={RESULTS}
+        names={{ pass: t('Passed'), fail: t('Failed: clean again') }}
+        defaultValue="pass"
+      />
+      <RowTextarea
+        label={t('Notes')}
+        icon={FIELD_ICONS.note}
+        name="notes"
+        rows={3}
+        defaultValue={task.notes}
+      />
+    </PanelForm>
+  );
+};
+
+export const ReopenForm = ({ task, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const reopen = useMutation(orpc.housekeeping.reopen.mutationOptions(useAfterChange(done)));
+
+  return (
+    <PanelForm
+      save={(form) => reopen.mutate({ id: task.id, notes: text(form, 'reason') })}
+      onCancel={done}
+      pending={reopen.isPending}
+      error={reopen.error}
+      submit={t('Reopen')}
+    >
+      <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
+    </PanelForm>
+  );
+};
+
+export const IssueForm = ({ task, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const report = useMutation(orpc.housekeeping.reportIssue.mutationOptions(useAfterChange(done)));
+
+  const save = (form: FormData) =>
+    report.mutate({
+      id: task.id,
+      description: text(form, 'description'),
+      category: pick(CATEGORIES, text(form, 'category'), 'other'),
+      priority: pick(PRIORITIES, text(form, 'priority'), 'normal'),
+      outOfOrder: checked(form, 'outOfOrder'),
+    });
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={report.isPending}
+      error={report.error}
+      submit={t('Send to maintenance')}
+    >
+      <RowTextarea
+        label={t('What is wrong')}
+        icon={FIELD_ICONS.description}
+        name="description"
+        required
+        rows={3}
+      />
+      <RowSelect
+        label={t('Category')}
+        icon={FIELD_ICONS.category}
+        name="category"
+        options={CATEGORIES}
+        defaultValue="other"
+      />
+      <RowSelect
+        label={t('Priority')}
+        icon={FIELD_ICONS.priority}
+        name="priority"
+        options={PRIORITIES}
+        defaultValue="normal"
+      />
+      <RowSwitch
+        label={t('Out of order')}
+        hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
+        icon={FIELD_ICONS.room}
+        name="outOfOrder"
+      />
+    </PanelForm>
+  );
+};

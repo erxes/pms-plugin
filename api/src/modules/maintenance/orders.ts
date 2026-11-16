@@ -2,10 +2,11 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { maintenanceOrders, ORDER_STATUSES } from '#/db/schema/operations.ts';
-import { rooms } from '#/db/schema/property.ts';
+import { properties, rooms } from '#/db/schema/property.ts';
 import { reads, writes } from '#/orpc.ts';
 import { releaseBlocksOf } from '../rooms/blocks.ts';
 import { conflict, found, Id, Money, Page, pageOf, Short, Text } from '../shared.ts';
@@ -19,7 +20,7 @@ import {
   type OrderRow,
 } from './model.ts';
 
-const Listed = Order.extend({ roomNumber: z.string().nullable() });
+const Listed = Order.extend({ roomNumber: z.string().nullable(), propertyName: z.string() });
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders.$inferInsert>) =>
   found(
@@ -61,24 +62,57 @@ const audit = (
     changes: entry.changes,
   });
 
+const FILTER: FilterFields = {
+  'subject.number': { expr: maintenanceOrders.number, type: 'text' },
+  'subject.description': { expr: maintenanceOrders.description, type: 'text' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.propertyId': { expr: maintenanceOrders.propertyId, type: 'select' },
+  'subject.category': { expr: maintenanceOrders.category, type: 'select' },
+  'subject.status': { expr: maintenanceOrders.status, type: 'select' },
+  'subject.priority': { expr: maintenanceOrders.priority, type: 'select' },
+  'subject.assigneeId': { expr: maintenanceOrders.assigneeId, type: 'member' },
+  'subject.outOfOrder': { expr: maintenanceOrders.outOfOrder, type: 'boolean' },
+  'subject.plannedStart': { expr: maintenanceOrders.plannedStart, type: 'date' },
+  'subject.createdAt': { expr: maintenanceOrders.createdAt, type: 'date' },
+};
+
+const selectListed = (tx: Tx) =>
+  tx
+    .select({ ...orderColumns, roomNumber: rooms.number, propertyName: properties.name })
+    .from(maintenanceOrders)
+    .innerJoin(properties, eq(properties.id, maintenanceOrders.propertyId))
+    .leftJoin(rooms, eq(rooms.id, maintenanceOrders.roomId));
+
+const get = reads(PERMISSIONS.maintenanceView)
+  .input(z.object({ id: Id }))
+  .output(Listed)
+  .handler(async ({ input, context: { tx } }) =>
+    found(
+      (await selectListed(tx).where(eq(maintenanceOrders.id, input.id)))[0],
+      'No such maintenance order',
+    ),
+  );
+
 const list = reads(PERMISSIONS.maintenanceView)
   .input(
-    Page.extend({
-      propertyId: Id,
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id.optional(),
       statuses: z.array(z.enum(ORDER_STATUSES)).max(5).optional(),
       roomId: Id.optional(),
       assigneeId: Id.optional(),
     }),
   )
   .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx } }) => {
-    const rows = await tx
-      .select({ ...orderColumns, roomNumber: rooms.number })
-      .from(maintenanceOrders)
-      .leftJoin(rooms, eq(rooms.id, maintenanceOrders.roomId))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rows = await selectListed(tx)
       .where(
         and(
-          eq(maintenanceOrders.propertyId, input.propertyId),
+          input.propertyId ? eq(maintenanceOrders.propertyId, input.propertyId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [maintenanceOrders.number, maintenanceOrders.description, rooms.number],
+            userId: member.userId,
+          }),
           input.statuses?.length ? inArray(maintenanceOrders.status, input.statuses) : undefined,
           input.roomId ? eq(maintenanceOrders.roomId, input.roomId) : undefined,
           input.assigneeId ? eq(maintenanceOrders.assigneeId, input.assigneeId) : undefined,
@@ -164,7 +198,6 @@ const complete = writes(PERMISSIONS.maintenanceWork)
       type: 'pms.maintenance.order_completed',
       entityType: 'maintenance_order',
       entityId: done.id,
-      alsoAbout: done.roomId ? [{ entityType: 'room', entityId: done.roomId }] : [],
       payload: {
         orderId: done.id,
         number: done.number,
@@ -214,6 +247,7 @@ const cancel = writes(PERMISSIONS.maintenanceManage)
   });
 
 export const maintenanceProcedures = {
+  get,
   list,
   create,
   update,

@@ -3,13 +3,12 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { CHANNELS, reservationGuests, reservations } from '#/db/schema/reservations.ts';
-import { inOrder } from '#/lib/sequence.ts';
-import { needs, writes } from '#/orpc.ts';
+import { callsCore, needs, writes } from '#/orpc.ts';
 import { openFolio } from '../folios/model.ts';
-import { createGuest, GuestInput, loadGuest } from '../guests/guests.ts';
+import { GuestRef, type Linked, resolveGuests, saveLinks } from '../guests/link.ts';
 import { convertHold, holdToUse, loadHold } from '../inventory/holds.ts';
 import { openProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote, type RatePlanRow } from '../rates/quote.ts';
@@ -17,7 +16,6 @@ import { nextNumber } from '../settings/settings.ts';
 import {
   conflict,
   Day,
-  Email,
   found,
   Id,
   IdempotencyKey,
@@ -35,11 +33,7 @@ import {
 } from './model.ts';
 import { assertPlaceFree, confirmReservation, payloadOf, type Place, placeOf } from './place.ts';
 
-const GuestRef = z.union([z.object({ guestId: Id }), GuestInput]);
-
-type GuestRef = z.infer<typeof GuestRef>;
-
-export const CreateInput = z.object({
+const Booking = z.object({
   propertyId: Id,
   roomTypeId: Id,
   ratePlanId: Id,
@@ -49,11 +43,6 @@ export const CreateInput = z.object({
   adults: z.int().min(1).max(50).default(1),
   children: z.int().min(0).max(50).default(0),
   channel: z.enum(CHANNELS).default('direct'),
-  customerId: Id.nullable().default(null),
-  contactName: Short.default(''),
-  contactEmail: Email.default(''),
-  contactPhone: Short.default(''),
-  guests: z.array(GuestRef).max(20).default([]),
   discount: Money.default(0),
   groupId: Id.nullable().default(null),
   groupName: Short.default(''),
@@ -66,31 +55,48 @@ export const CreateInput = z.object({
   idempotencyKey: IdempotencyKey.optional(),
 });
 
-export type CreateInput = z.infer<typeof CreateInput>;
+type Booking = z.infer<typeof Booking>;
+
+const People = z.object({
+  customerId: Id.nullable().default(null),
+  guests: z.array(GuestRef).max(20).default([]),
+});
+
+const CreateInput = Booking.extend(People.shape);
+
+export interface Party {
+  booker: Linked | null;
+  guests: Linked[];
+}
+
+export const resolveParty = async (
+  member: PluginMember,
+  people: z.infer<typeof People>,
+): Promise<Party> => {
+  const guests = await resolveGuests(member, people.guests);
+
+  const [named] = people.customerId
+    ? await resolveGuests(member, [{ customerId: people.customerId }])
+    : [];
+
+  return { booker: named ?? guests[0] ?? null, guests };
+};
 
 export const linkGuests = async (
   tx: Tx,
   member: PluginMember,
-  party: { reservationId: string; guests: GuestRef[]; hasPrimary: boolean },
+  party: { reservationId: string; guests: Linked[]; hasPrimary: boolean },
 ) => {
-  const ids: string[] = [];
+  if (!party.guests.length) return;
 
-  await inOrder(party.guests, async (ref) => {
-    const guest =
-      'guestId' in ref ? await loadGuest(tx, ref.guestId) : await createGuest(tx, member, ref);
-
-    if (!ids.includes(guest.id)) ids.push(guest.id);
-  });
-
-  if (!ids.length) return;
-
+  await saveLinks(tx, member.orgId, party.guests);
   await tx
     .insert(reservationGuests)
     .values(
-      ids.map((guestId, index) => ({
+      party.guests.map(({ customerId }, index) => ({
         orgId: member.orgId,
         reservationId: party.reservationId,
-        guestId,
+        customerId,
         isPrimary: !party.hasPrimary && index === 0,
       })),
     )
@@ -122,7 +128,12 @@ const announce = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
     actorUserId: member.userId,
   });
 
-export const createReservation = async (tx: Tx, member: PluginMember, input: CreateInput) => {
+export const createReservation = async (
+  tx: Tx,
+  member: PluginMember,
+  input: Booking,
+  party: Party,
+) => {
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);
 
@@ -151,12 +162,14 @@ export const createReservation = async (tx: Tx, member: PluginMember, input: Cre
   if (keeps) await assertPlaceFree(tx, { ...input, exceptHoldId: hold?.id }, place);
 
   const price = await quote(tx, { ...input, plan, roomType: place.booked, ...rules });
-  const { guests, ...fields } = input;
+
+  if (party.booker) await saveLinks(tx, member.orgId, [party.booker]);
 
   const [saved] = await tx
     .insert(reservations)
     .values({
-      ...fields,
+      ...input,
+      customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
       number: await nextNumber(tx, member.orgId, 'reservation'),
       heldUntil: keeps ? sql`now() + make_interval(mins => ${rules.holdMinutes})` : null,
@@ -173,7 +186,11 @@ export const createReservation = async (tx: Tx, member: PluginMember, input: Cre
 
   const reservation = found(saved, 'The reservation was not saved');
 
-  await linkGuests(tx, member, { reservationId: reservation.id, guests, hasPrimary: false });
+  await linkGuests(tx, member, {
+    reservationId: reservation.id,
+    guests: party.guests,
+    hasPrimary: false,
+  });
   await openFolio(tx, member, reservation);
 
   if (hold) {
@@ -189,10 +206,14 @@ export const createReservation = async (tx: Tx, member: PluginMember, input: Cre
   return input.confirm ? confirmReservation(tx, member, { reservation, place }) : reservation;
 };
 
-const create = writes(PERMISSIONS.reservationManage)
+const create = callsCore(PERMISSIONS.reservationManage)
   .input(CreateInput)
   .output(Reservation)
-  .handler(async ({ input, context: { tx, member } }) => createReservation(tx, member, input));
+  .handler(async ({ input: { customerId, guests, ...booking }, context: { member } }) => {
+    const party = await resolveParty(member, { customerId, guests });
+
+    return withOrg(member.orgId, (tx) => createReservation(tx, member, booking, party));
+  });
 
 const duplicate = writes(PERMISSIONS.reservationManage)
   .input(z.object({ id: Id, groupName: Short.optional() }))
@@ -210,7 +231,7 @@ const duplicate = writes(PERMISSIONS.reservationManage)
     return createReservation(
       tx,
       member,
-      CreateInput.parse({
+      Booking.parse({
         propertyId: original.propertyId,
         roomTypeId: original.roomTypeId,
         ratePlanId: original.ratePlanId,
@@ -219,17 +240,19 @@ const duplicate = writes(PERMISSIONS.reservationManage)
         adults: original.adults,
         children: original.children,
         channel: original.channel,
-        customerId: original.customerId,
-        contactName: original.contactName,
-        contactEmail: original.contactEmail,
-        contactPhone: original.contactPhone,
         groupId,
         groupName,
       }),
+      {
+        booker: original.customerId
+          ? { customerId: original.customerId, customer: null, own: {} }
+          : null,
+        guests: [],
+      },
     );
   });
 
-const confirmHold = writes(PERMISSIONS.reservationConfirm)
+const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
   .input(
     CreateInput.omit({
       propertyId: true,
@@ -242,20 +265,29 @@ const confirmHold = writes(PERMISSIONS.reservationConfirm)
     }).extend({ id: Id }),
   )
   .output(Reservation)
-  .handler(async ({ input: { id, ...booking }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, customerId, guests, ...booking }, context: { member } }) => {
     needs(member, PERMISSIONS.reservationManage, 'make a reservation');
 
-    const hold = await loadHold(tx, id);
+    const party = await resolveParty(member, { customerId, guests });
 
-    return createReservation(tx, member, {
-      ...booking,
-      propertyId: hold.propertyId,
-      roomTypeId: hold.roomTypeId,
-      checkIn: hold.checkIn,
-      checkOut: hold.checkOut,
-      holdId: hold.id,
-      hold: true,
-      confirm: true,
+    return withOrg(member.orgId, async (tx) => {
+      const hold = await loadHold(tx, id);
+
+      return createReservation(
+        tx,
+        member,
+        {
+          ...booking,
+          propertyId: hold.propertyId,
+          roomTypeId: hold.roomTypeId,
+          checkIn: hold.checkIn,
+          checkOut: hold.checkOut,
+          holdId: hold.id,
+          hold: true,
+          confirm: true,
+        },
+        party,
+      );
     });
   });
 

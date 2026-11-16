@@ -34,7 +34,12 @@ export const eventsOf = async (orgId: string) => {
     type: string;
     payload: Record<string, unknown>;
     subject_id: string | null;
-  }>(sql`select org_id, type, payload, subject_id from test_core_events order by id`);
+    summary: string | null;
+    entity_type: string | null;
+    entity_id: string | null;
+  }>(
+    sql`select org_id, type, payload, subject_id, summary, entity_type, entity_id from test_core_events order by id`,
+  );
 
   return rows.filter((row) => row.org_id === orgId);
 };

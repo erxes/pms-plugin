@@ -1,9 +1,11 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
-import { recordAudit } from '#/db/outbox.ts';
+import { publishChange, recordAudit } from '#/db/outbox.ts';
+import { properties } from '#/db/schema/property.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadProperty } from '../properties/properties.ts';
@@ -57,18 +59,41 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
   }
 };
 
+const FILTER: FilterFields = {
+  'subject.name': { expr: ratePlans.name, type: 'text' },
+  'subject.code': { expr: ratePlans.code, type: 'text' },
+  'subject.propertyId': { expr: ratePlans.propertyId, type: 'select' },
+  'subject.status': { expr: ratePlans.status, type: 'select' },
+  'subject.mealPlan': { expr: ratePlans.mealPlan, type: 'select' },
+  'subject.minStay': { expr: ratePlans.minStay, type: 'number' },
+  'subject.depositPercent': { expr: ratePlans.depositPercent, type: 'number' },
+};
+
 const list = reads(PERMISSIONS.view)
-  .input(z.object({ propertyId: Id }))
-  .output(z.object({ items: z.array(RatePlan.extend({ rates: z.int() })) }))
-  .handler(async ({ input, context: { tx } }) => ({
+  .input(Narrow.extend({ propertyId: Id.optional() }).default({}))
+  .output(
+    z.object({ items: z.array(RatePlan.extend({ rates: z.int(), propertyName: z.string() })) }),
+  )
+  .handler(async ({ input, context: { tx, member } }) => ({
     items: await tx
       .select({
         ...ratePlanColumns,
+        propertyName: properties.name,
         rates: sql<number>`(select count(*)::int from pms_rates r where r.rate_plan_id = "pms_rate_plans"."id")`,
       })
       .from(ratePlans)
-      .where(eq(ratePlans.propertyId, input.propertyId))
-      .orderBy(asc(ratePlans.name)),
+      .innerJoin(properties, eq(properties.id, ratePlans.propertyId))
+      .where(
+        and(
+          input.propertyId ? eq(ratePlans.propertyId, input.propertyId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [ratePlans.name, ratePlans.code],
+            userId: member.userId,
+          }),
+        ),
+      )
+      .orderBy(asc(properties.name), asc(ratePlans.name)),
   }));
 
 const get = reads(PERMISSIONS.view)
@@ -89,7 +114,15 @@ const create = writes(PERMISSIONS.rateManage)
       .returning(ratePlanColumns)
       .catch(codeTaken(input.code));
 
-    return found(saved, 'The rate plan was not saved');
+    const plan = found(saved, 'The rate plan was not saved');
+
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: plan.id,
+      summary: `${plan.name} was added`,
+    });
+
+    return plan;
   });
 
 const update = writes(PERMISSIONS.rateManage)
@@ -117,6 +150,13 @@ const update = writes(PERMISSIONS.rateManage)
       changes: fields,
     });
 
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: id,
+      summary: `${before.name} was changed`,
+      changes: fields,
+    });
+
     return found(saved, 'No such rate plan');
   });
 
@@ -140,6 +180,13 @@ const setStatus = writes(PERMISSIONS.ratePublish)
       targetId: before.id,
       targetLabel: before.name,
       changes: { from: before.status, to: input.status },
+    });
+
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: before.id,
+      summary: `${before.name} is now ${input.status}`,
+      changes: { status: input.status },
     });
 
     return found(saved, 'No such rate plan');

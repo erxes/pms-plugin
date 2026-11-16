@@ -10,11 +10,11 @@ standard is kept, where the build differs, and what is not built yet.
 | Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                               |
 | Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                           |
 | Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold` |
-| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_guests`         | `reservation`, `guest`                                       |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                       |
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
-| Other        | `pms_settings`, `pms_history`                                      | `settings`, `history`, `report`                              |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                         |
 
 ## Rules the code keeps
 
@@ -35,8 +35,19 @@ standard is kept, where the build differs, and what is not built yet.
   `held_until`. Both stop counting the moment they pass, with no clean-up job.
 - **A reservation needs no room number.** It books a room type; the room is assigned any time up
   to check-in.
-- **Guests are PMS records.** `customerId` optionally points at a core customer; it is never
-  required.
+- **A guest is a core customer.** The booker and every guest on a reservation are core customers,
+  found or made with `customers.findOrCreate`. `pms_customers` keeps one row per customer PMS has
+  seen: a copy of name, phone and email, and PMS's own fields (document, nationality, preferences).
+  `core.customer.updated` refreshes the copy; `core.customer.merged` moves reservations and guest
+  details to the customer core kept.
+- **What PMS sells is a core product.** A room type is linked to one core product, and both sides
+  keep one name (`core.product.updated`). A service charge on a folio names a core product; a fee
+  needs none. Rate plans still price the nights.
+- **Old guests move on first use.** Guests, bookers and room types from before this rule become
+  core customers and products the first time their organisation is served
+  (`api/src/modules/sync/move.ts`). `pms_guests` and the `contact_*` columns are read only by
+  that move. A birth date PMS held is handed to the core customer once, unless core has one; the
+  birth date is core's from then on.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
   Cash and card are recorded with the outside reference.
@@ -72,7 +83,11 @@ of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
 `pms.inventory_hold.created/confirmed/released`, `pms.stay.checked_in/checked_out/room_moved`,
 `pms.room.status_changed`, `pms.housekeeping.task_created/task_completed`,
 `pms.maintenance.order_completed`, `pms.folio.balance_changed`. Reservation and stay events carry
-the core customer as their subject when the reservation has one.
+the customer who booked as their subject. Four more feed the Activity tab:
+`pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`.
+
+Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
+Activity tab. A stay's events sit on its reservation.
 
 ## Where it differs from the standard
 
@@ -91,6 +106,8 @@ the core customer as their subject when the reservation has one.
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
 - Split folios, city ledger and tax invoices.
-- Drag and drop on the calendar; a checklist editor for housekeeping; merging duplicate guests.
+- Drag and drop on the calendar; a checklist editor for housekeeping.
+- Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and
+  `pms_history` (no longer read or written), once every organisation has moved.
 - Deleting a room type or a rate plan (they are made inactive).
 - Mongolian translations: the UI text is English, through `t()`.

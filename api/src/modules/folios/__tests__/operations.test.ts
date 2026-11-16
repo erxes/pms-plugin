@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { addProduct, coreProduct } from '#/test/fake-core.ts';
 import {
   clientAs,
   type Client,
@@ -32,13 +33,9 @@ describe('folios', () => {
     const client = clientAs(org);
     const place = await hotel(client);
     const { folioId } = await inHouse(client, place, 2);
+    const minibar = await addProduct(org, { name: 'Minibar', price: 5000 });
 
-    await client.folio.addCharge({
-      folioId,
-      description: 'Minibar',
-      quantity: 2,
-      unitPrice: 5000,
-    });
+    await client.folio.addCharge({ folioId, productId: minibar.id, quantity: 2 });
 
     const payment = await client.payment.record({
       folioId,
@@ -100,7 +97,8 @@ describe('folios', () => {
 
     const extra = await client.folio.addCharge({
       folioId,
-      description: 'Laundry',
+      kind: 'fee',
+      description: 'Late check-out',
       unitPrice: 8000,
     });
 
@@ -115,8 +113,40 @@ describe('folios', () => {
       status: 'closed',
     });
     await expect(
-      client.folio.addCharge({ folioId, description: 'Late bar', unitPrice: 1000 }),
+      client.folio.addCharge({ folioId, kind: 'fee', description: 'Damage', unitPrice: 1000 }),
     ).rejects.toMatchObject({ data: { code: 'FOLIO_CLOSED' } });
+  });
+
+  it('charges an erxes product at its price, and a service only as a product', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const { folioId } = await inHouse(client, place);
+    const laundry = await addProduct(org, { name: 'Laundry', price: 8000 });
+    const spa = await addProduct(org, { name: 'Spa', price: 30, currency: 'USD' });
+
+    await expect(
+      client.folio.addCharge({ folioId, description: 'Something', unitPrice: 100 }),
+    ).rejects.toMatchObject({ message: 'Pick the product this charge is for' });
+    await expect(client.folio.addCharge({ folioId, productId: 'nothing' })).rejects.toMatchObject({
+      message: 'No such product in erxes',
+    });
+    await expect(client.folio.addCharge({ folioId, productId: spa.id })).rejects.toMatchObject({
+      message: 'Enter a price in MNT: Spa is in USD',
+    });
+
+    await client.folio.addCharge({ folioId, productId: laundry.id });
+    await client.folio.addCharge({ folioId, productId: spa.id, unitPrice: 90_000 });
+
+    const { items } = await client.folio.get({ id: folioId });
+
+    expect(items.map((item) => [item.description, item.productId, item.amount])).toEqual([
+      ['Room night, Best available', place.roomType.productId, NIGHT],
+      ['Laundry', laundry.id, 8000],
+      ['Spa', spa.id, 90_000],
+    ]);
+    expect(place.roomType.productId).toBeTruthy();
+    expect(coreProduct(org, laundry.id)?.plugins).toContain('pms');
   });
 
   it('adds tax on top when prices are quoted without it', async () => {

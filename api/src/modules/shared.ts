@@ -48,8 +48,6 @@ export const Page = z.object({
   limit: z.int().min(1).max(200).default(50),
 });
 
-export const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, '\\$&');
-
 export const found = <T>(row: T | undefined, message: string): T => {
   if (row === undefined) throw new ORPCError('NOT_FOUND', { message });
 
@@ -61,8 +59,12 @@ export const conflict = (message: string, data?: Record<string, unknown>) =>
 
 export const invalid = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
-export const pageOf = <T extends { id: string }>(rows: T[], limit: number) => {
+export const pageBy = <T>(rows: T[], limit: number, idOf: (row: T) => string) => {
   const page = rows.slice(0, limit);
+  const last = page.at(-1);
 
-  return { items: page, nextCursor: rows.length > limit ? (page.at(-1)?.id ?? null) : null };
+  return { items: page, nextCursor: rows.length > limit && last ? idOf(last) : null };
 };
+
+export const pageOf = <T extends { id: string }>(rows: T[], limit: number) =>
+  pageBy(rows, limit, (row) => row.id);

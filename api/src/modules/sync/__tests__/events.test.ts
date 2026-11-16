@@ -1,0 +1,208 @@
+import type * as Sdk from '@erxes/plugin-sdk';
+import { DeliveredEvent } from '@erxes/plugin-sdk';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { createApp } from '#/server.ts';
+import {
+  addCustomer,
+  coreProduct,
+  editCustomer,
+  editProduct,
+  mergeInCore,
+} from '#/test/fake-core.ts';
+import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+
+  return {
+    ...sdk,
+    verifyCoreEvent: (authorization: string | undefined, body: string) =>
+      authorization === 'Bearer event'
+        ? Promise.resolve(sdk.DeliveredEvent.parse(JSON.parse(body)))
+        : Promise.reject(new Error('invalid signature')),
+  };
+});
+
+let base = '';
+let server: ReturnType<ReturnType<typeof createApp>['listen']>;
+
+beforeAll(async () => {
+  await new Promise<void>((resolve) => {
+    server = createApp().listen(0, () => resolve());
+  });
+
+  const address = server.address();
+
+  if (!address || typeof address === 'string') throw new Error('not listening on a port');
+
+  base = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(() => {
+  server.close();
+});
+
+let serial = 0;
+
+interface About {
+  subjectId?: string;
+  entityId?: string;
+  payload?: Record<string, unknown>;
+  token?: string;
+}
+
+const deliver = async (org: string, type: string, about: About) => {
+  serial += 1;
+
+  const at = new Date().toISOString();
+  const id = `event-${serial}`;
+
+  const event = DeliveredEvent.parse({
+    id,
+    type,
+    organizationId: org,
+    createdAt: at,
+    data: {
+      id,
+      source: 'core',
+      type,
+      version: 1,
+      payload: about.payload ?? {},
+      summary: null,
+      link: null,
+      subjectType: about.subjectId ? 'customer' : null,
+      subjectId: about.subjectId ?? null,
+      entityType: about.entityId ? 'product' : null,
+      entityId: about.entityId ?? null,
+      actorType: 'user',
+      actorId: 'someone',
+      occurredAt: at,
+      createdAt: at,
+    },
+  });
+
+  const response = await fetch(`${base}/api/events`, {
+    method: 'POST',
+    headers: {
+      authorization: `Bearer ${about.token ?? 'event'}`,
+      'content-type': 'application/json',
+    },
+    body: JSON.stringify(event),
+  });
+
+  return response.status;
+};
+
+describe('events from core', () => {
+  it("shows a customer's new name and phone after erxes changes them", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [{ firstName: 'Bat', lastName: 'Bold', phone: '99110011', preferences: 'Quiet' }],
+    });
+
+    const { customerId } = await client.reservation.get({ id: reservation.id });
+
+    editCustomer(org, customerId ?? '', { firstName: 'Battulga', primaryPhone: '99119999' });
+
+    await expect(
+      deliver(org, 'core.customer.updated', { subjectId: customerId ?? '', token: 'forged' }),
+    ).resolves.toBe(401);
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      guestName: 'Bat Bold',
+    });
+
+    await expect(
+      deliver(org, 'core.customer.updated', { subjectId: customerId ?? '' }),
+    ).resolves.toBe(204);
+
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      customerName: 'Battulga Bold',
+      guestName: 'Battulga Bold',
+      guests: [{ name: 'Battulga Bold', phone: '99119999', preferences: 'Quiet' }],
+    });
+    await expect(client.folio.list({})).resolves.toMatchObject({
+      items: [{ customerName: 'Battulga Bold' }],
+    });
+  });
+
+  it("moves a merged customer's reservations and guest details to the one erxes kept", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+    const kept = addCustomer(org, { firstName: 'Bat', lastName: 'Bold', primaryPhone: '99110011' });
+
+    const twin = await client.guest.create({
+      firstName: 'Bat',
+      lastName: 'B.',
+      email: 'bat@example.com',
+      documentType: 'passport',
+      documentNumber: 'E7654321',
+    });
+
+    const alone = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [{ customerId: twin.customerId }],
+    });
+
+    const together = await client.reservation.create({
+      ...stayOf(place, 5, 6),
+      guests: [{ customerId: twin.customerId }, { customerId: kept.id }],
+    });
+
+    mergeInCore(org, kept.id, [twin.customerId]);
+
+    await expect(
+      deliver(org, 'core.customer.merged', {
+        subjectId: kept.id,
+        payload: { mergedIds: [twin.customerId] },
+      }),
+    ).resolves.toBe(204);
+
+    const mine = await client.reservation.list({ customerId: kept.id });
+
+    expect(mine.items.map((item) => item.id).toSorted()).toEqual(
+      [alone.id, together.id].toSorted(),
+    );
+    expect(mine.items.map((item) => item.customerId)).toEqual([kept.id, kept.id]);
+    await expect(client.reservation.list({ customerId: twin.customerId })).resolves.toMatchObject({
+      items: [],
+    });
+    await expect(client.reservation.get({ id: together.id })).resolves.toMatchObject({
+      guests: [{ customerId: kept.id, isPrimary: true, documentNumber: 'E7654321' }],
+    });
+    await expect(client.guest.get({ customerId: twin.customerId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(client.guest.list({})).resolves.toMatchObject({
+      items: [{ customerId: kept.id, name: 'Bat Bold', documentType: 'passport' }],
+    });
+  });
+
+  it('keeps a room type and its erxes product under one name, whichever side renames it', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const productId = place.roomType.productId ?? '';
+
+    expect(coreProduct(org, productId)).toMatchObject({
+      name: 'Standard',
+      kind: 'service',
+      currency: 'MNT',
+    });
+
+    await client.roomType.update({ id: place.roomType.id, name: 'Standard double' });
+
+    expect(coreProduct(org, productId)?.name).toBe('Standard double');
+
+    await editProduct(org, productId, { name: 'Classic double' });
+
+    await expect(deliver(org, 'core.product.updated', { entityId: productId })).resolves.toBe(204);
+    await expect(client.roomType.list({ propertyId: place.property.id })).resolves.toMatchObject({
+      items: [{ id: place.roomType.id, name: 'Classic double' }],
+    });
+  });
+});
