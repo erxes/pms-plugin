@@ -27,11 +27,11 @@ export const loadGuest = async (tx: Tx, customerId: string) =>
   );
 
 const FILTER: FilterFields = {
-  'subject.name': { column: customers.name, type: 'text' },
-  'subject.phone': { column: customers.phone, type: 'text' },
-  'subject.email': { column: customers.email, type: 'text' },
-  'subject.nationality': { column: customers.nationality, type: 'text' },
-  'subject.createdAt': { column: customers.createdAt, type: 'date' },
+  'subject.name': { expr: customers.name, type: 'text' },
+  'subject.phone': { expr: customers.phone, type: 'text' },
+  'subject.email': { expr: customers.email, type: 'text' },
+  'subject.nationality': { expr: customers.nationality, type: 'text' },
+  'subject.createdAt': { expr: customers.createdAt, type: 'date' },
 };
 
 const list = reads(PERMISSIONS.guestView)

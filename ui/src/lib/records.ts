@@ -1,4 +1,4 @@
-import { PLUGIN } from '../orpc.ts';
+import { PLUGIN } from '~/orpc.ts';
 
 const record = (name: string, page: string) => ({
   type: `${PLUGIN}:${name}` as const,

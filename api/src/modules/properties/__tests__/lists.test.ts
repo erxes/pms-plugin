@@ -57,12 +57,12 @@ describe('lists the filter bar narrows', () => {
       client.property.list({
         filter: filter([{ path: 'subject.orgId', op: 'eq', value: 'x' }]),
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER', status: 400 });
     await expect(
       client.property.list({
         filter: filter([{ path: 'subject.name', op: 'gt', value: 'a' }]),
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER', status: 400 });
     await expect(client.property.list({ filter: '{not json' })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });

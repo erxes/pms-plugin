@@ -15,25 +15,25 @@ import {
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
-import { folioContacts } from './folios/folioRecord.ts';
-import { CUSTOMER_TYPE, RECORDS } from './lib/records.ts';
+import { folioContacts } from '@/folios/folioRecord.ts';
+import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { PLUGIN } from './orpc.ts';
-import { reservationContacts } from './reservations/reservation.ts';
+import { reservationContacts } from '@/reservations/reservation.ts';
 
 const slot = <M, P>(
   load: () => Promise<M>,
   pick: (loaded: M) => ComponentType<P>,
 ): LazyExoticComponent<ComponentType<P>> => lazy(async () => ({ default: pick(await load()) }));
 
-const property = () => import('./properties/PropertyPanel.tsx');
-const roomType = () => import('./properties/RoomTypePanel.tsx');
-const room = () => import('./rooms/RoomPanel.tsx');
-const task = () => import('./housekeeping/TaskPanel.tsx');
-const order = () => import('./maintenance/OrderPanel.tsx');
-const reservation = () => import('./reservations/ReservationPanel.tsx');
-const reservationTabs = () => import('./reservations/ReservationTabs.tsx');
-const folio = () => import('./folios/FolioPanel.tsx');
-const ratePlan = () => import('./rates/RatePlanPanel.tsx');
+const property = () => import('@/properties/PropertyPanel.tsx');
+const roomType = () => import('@/properties/RoomTypePanel.tsx');
+const room = () => import('@/rooms/RoomPanel.tsx');
+const task = () => import('@/housekeeping/TaskPanel.tsx');
+const order = () => import('@/maintenance/OrderPanel.tsx');
+const reservation = () => import('@/reservations/ReservationPanel.tsx');
+const reservationTabs = () => import('@/reservations/ReservationTabs.tsx');
+const folio = () => import('@/folios/FolioPanel.tsx');
+const ratePlan = () => import('@/rates/RatePlanPanel.tsx');
 
 export const CONFIG: IUIConfig = {
   name: PLUGIN,
@@ -50,7 +50,7 @@ export const CONFIG: IUIConfig = {
       Actions: slot(reservation, (loaded) => loaded.ReservationActions),
       Detail: slot(reservation, (loaded) => loaded.ReservationDetail),
       New: slot(
-        () => import('./reservations/ReservationNew.tsx'),
+        () => import('@/reservations/ReservationNew.tsx'),
         (loaded) => loaded.ReservationNew,
       ),
       tabs: [
@@ -84,7 +84,7 @@ export const CONFIG: IUIConfig = {
           label: 'Charges',
           icon: IconReceipt,
           component: slot(
-            () => import('./folios/FolioCharges.tsx'),
+            () => import('@/folios/FolioCharges.tsx'),
             (loaded) => loaded.FolioCharges,
           ),
         },
@@ -93,7 +93,7 @@ export const CONFIG: IUIConfig = {
           label: 'Payments',
           icon: IconCash,
           component: slot(
-            () => import('./folios/FolioPayments.tsx'),
+            () => import('@/folios/FolioPayments.tsx'),
             (loaded) => loaded.FolioPayments,
           ),
         },
@@ -129,7 +129,7 @@ export const CONFIG: IUIConfig = {
       Actions: slot(task, (loaded) => loaded.TaskActions),
       Detail: slot(task, (loaded) => loaded.TaskDetail),
       New: slot(
-        () => import('./housekeeping/TaskNew.tsx'),
+        () => import('@/housekeeping/TaskNew.tsx'),
         (loaded) => loaded.TaskNew,
       ),
       activity: RECORDS.housekeepingTask.timeline,
@@ -143,7 +143,7 @@ export const CONFIG: IUIConfig = {
       Actions: slot(order, (loaded) => loaded.OrderActions),
       Detail: slot(order, (loaded) => loaded.OrderDetail),
       New: slot(
-        () => import('./maintenance/OrderForm.tsx'),
+        () => import('@/maintenance/OrderForm.tsx'),
         (loaded) => loaded.OrderNew,
       ),
       activity: RECORDS.maintenanceOrder.timeline,
@@ -163,7 +163,7 @@ export const CONFIG: IUIConfig = {
           label: 'Prices',
           icon: IconTags,
           component: slot(
-            () => import('./rates/RatePrices.tsx'),
+            () => import('@/rates/RatePrices.tsx'),
             (loaded) => loaded.RatePlanPrices,
           ),
         },
@@ -206,7 +206,7 @@ export const CONFIG: IUIConfig = {
       title: 'Guest',
       icon: IconUsers,
       component: slot(
-        () => import('./guests/GuestSection.tsx'),
+        () => import('@/guests/GuestSection.tsx'),
         (loaded) => loaded.GuestSection,
       ),
     },
@@ -217,7 +217,7 @@ export const CONFIG: IUIConfig = {
       title: 'Reservations',
       icon: IconCalendarEvent,
       component: slot(
-        () => import('./reservations/ReservationsTab.tsx'),
+        () => import('@/reservations/ReservationsTab.tsx'),
         (loaded) => loaded.ReservationsTab,
       ),
     },

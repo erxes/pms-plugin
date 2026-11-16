@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
-import { orpc } from '../orpc.ts';
+import { orpc } from '~/orpc.ts';
 
 export const useAfterChange = <T = unknown>(onDone?: (saved: T) => void) => {
   const queryClient = useQueryClient();

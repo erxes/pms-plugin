@@ -1,7 +1,6 @@
-import { useFormat } from 'erxes-ui';
+import { useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useMoney } from '../lib/format.ts';
 
 export const RowLink = ({ to, children }: { to: string; children: string }) => (
   <Link className="font-medium hover:underline" to={to}>

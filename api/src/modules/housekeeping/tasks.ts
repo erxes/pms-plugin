@@ -54,14 +54,14 @@ const setVacantRoom = async (
 };
 
 const FILTER: FilterFields = {
-  'subject.roomNumber': { column: rooms.number, type: 'text' },
-  'subject.propertyId': { column: housekeepingTasks.propertyId, type: 'select' },
-  'subject.type': { column: housekeepingTasks.type, type: 'select' },
-  'subject.status': { column: housekeepingTasks.status, type: 'select' },
-  'subject.priority': { column: housekeepingTasks.priority, type: 'select' },
-  'subject.assigneeId': { column: housekeepingTasks.assigneeId, type: 'member' },
-  'subject.dueAt': { column: housekeepingTasks.dueAt, type: 'date' },
-  'subject.createdAt': { column: housekeepingTasks.createdAt, type: 'date' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.propertyId': { expr: housekeepingTasks.propertyId, type: 'select' },
+  'subject.type': { expr: housekeepingTasks.type, type: 'select' },
+  'subject.status': { expr: housekeepingTasks.status, type: 'select' },
+  'subject.priority': { expr: housekeepingTasks.priority, type: 'select' },
+  'subject.assigneeId': { expr: housekeepingTasks.assigneeId, type: 'member' },
+  'subject.dueAt': { expr: housekeepingTasks.dueAt, type: 'date' },
+  'subject.createdAt': { expr: housekeepingTasks.createdAt, type: 'date' },
 };
 
 const selectListed = (tx: Tx) =>
