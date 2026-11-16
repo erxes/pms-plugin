@@ -88,18 +88,3 @@ export const PolicyFields = ({ tiers }: { tiers: Tier[] }) => {
     </div>
   );
 };
-
-export const PolicyText = ({ tiers }: { tiers: Tier[] }) => {
-  const { t } = useTranslation('pms');
-
-  if (!tiers.length) return t('Free cancellation');
-
-  return tiers
-    .map((tier) =>
-      t('policy-tier', '{{penalty}}% within {{days}} days', {
-        penalty: tier.penaltyPercent,
-        days: tier.withinDays,
-      }),
-    )
-    .join(', ');
-};

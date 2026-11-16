@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { eq, getTableColumns, sql } from 'drizzle-orm';
+import { eq, getTableColumns, type SQL, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -21,7 +21,7 @@ export const Room = createSelectSchema(rooms)
   .omit({ orgId: true })
   .extend({ state: z.enum(ROOM_STATES) });
 
-export const stateOn = (today: string) => sql<RoomState>`coalesce((
+export const stateOn = (today: string | SQL) => sql<RoomState>`coalesce((
   select b.kind from pms_room_blocks b
   where b.room_id = "pms_rooms"."id" and b.released_at is null and b.from_date <= ${today}
     and (b.to_date is null or b.to_date > ${today})

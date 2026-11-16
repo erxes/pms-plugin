@@ -11,8 +11,46 @@ export interface Crumb {
   to?: string;
 }
 
-export const Page = ({
+export const Header = ({
   icon: Icon,
+  crumbs,
+  actions,
+}: {
+  icon: ElementType;
+  crumbs: Crumb[];
+  actions?: ReactNode;
+}) => (
+  <PageHeader>
+    <PageHeader.Start>
+      <Breadcrumb>
+        <Breadcrumb.List>
+          {crumbs.map((crumb, index) => (
+            <Fragment key={`${crumb.label}|${crumb.to ?? ''}`}>
+              <Breadcrumb.Item>
+                {crumb.to ? (
+                  <Link to={crumb.to} className={buttonVariants({ variant: 'ghost' })}>
+                    {index === 0 && <Icon />}
+                    {crumb.label}
+                  </Link>
+                ) : (
+                  <Button variant="ghost" tabIndex={-1}>
+                    {index === 0 && <Icon />}
+                    {crumb.label}
+                  </Button>
+                )}
+              </Breadcrumb.Item>
+              {index < crumbs.length - 1 && <Breadcrumb.Separator />}
+            </Fragment>
+          ))}
+        </Breadcrumb.List>
+      </Breadcrumb>
+    </PageHeader.Start>
+    {actions && <PageHeader.End>{actions}</PageHeader.End>}
+  </PageHeader>
+);
+
+export const Page = ({
+  icon,
   crumbs,
   actions,
   children,
@@ -23,33 +61,7 @@ export const Page = ({
   children: ReactNode;
 }) => (
   <PageContainer>
-    <PageHeader>
-      <PageHeader.Start>
-        <Breadcrumb>
-          <Breadcrumb.List>
-            {crumbs.map((crumb, index) => (
-              <Fragment key={`${crumb.label}|${crumb.to ?? ''}`}>
-                <Breadcrumb.Item>
-                  {crumb.to ? (
-                    <Link to={crumb.to} className={buttonVariants({ variant: 'ghost' })}>
-                      {index === 0 && <Icon />}
-                      {crumb.label}
-                    </Link>
-                  ) : (
-                    <Button variant="ghost" tabIndex={-1}>
-                      {index === 0 && <Icon />}
-                      {crumb.label}
-                    </Button>
-                  )}
-                </Breadcrumb.Item>
-                {index < crumbs.length - 1 && <Breadcrumb.Separator />}
-              </Fragment>
-            ))}
-          </Breadcrumb.List>
-        </Breadcrumb>
-      </PageHeader.Start>
-      {actions && <PageHeader.End>{actions}</PageHeader.End>}
-    </PageHeader>
+    <Header icon={icon} crumbs={crumbs} actions={actions} />
     <div className="min-h-0 flex-1 overflow-auto">{children}</div>
   </PageContainer>
 );
@@ -161,15 +173,4 @@ export const Stat = ({
     <span className="text-xl font-semibold">{value}</span>
     {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
   </div>
-);
-
-export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-    {rows.map(([name, value]) => (
-      <div key={name} className="flex flex-col gap-1">
-        <dt className="text-xs text-muted-foreground">{name}</dt>
-        <dd className="text-sm">{value}</dd>
-      </div>
-    ))}
-  </dl>
 );

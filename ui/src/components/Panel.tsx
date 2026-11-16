@@ -1,0 +1,295 @@
+import { type Icon, IconDots } from '@tabler/icons-react';
+import {
+  Button,
+  DropdownMenu,
+  Input,
+  PanelField,
+  PanelFormLayout,
+  PanelFormRow,
+  PanelSection,
+  Select,
+  Skeleton,
+  Spinner,
+  Switch,
+  Textarea,
+} from 'erxes-ui';
+import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { label as labelOf } from '../lib/format.ts';
+import { ErrorText } from './Page.tsx';
+import { StatusBadge } from './StatusBadge.tsx';
+
+interface Failure {
+  message: string;
+}
+
+export const DetailRow = ({
+  label,
+  icon,
+  children,
+}: {
+  label: string;
+  icon: Icon;
+  children: ReactNode;
+}) => (
+  <PanelField label={label} icon={icon} cell={false}>
+    <span className="flex min-h-7 items-center px-2 text-xs wrap-break-word">
+      {children || '—'}
+    </span>
+  </PanelField>
+);
+
+export const PanelTitle = ({
+  loading,
+  error,
+  status,
+  children,
+}: {
+  loading: boolean;
+  error: Failure | null;
+  status?: string;
+  children: ReactNode;
+}) => {
+  if (loading) return <Skeleton className="h-4 w-32" />;
+
+  return (
+    <span className="flex min-w-0 items-center gap-2">
+      <span className="truncate">{error ? error.message : children}</span>
+      {status && <StatusBadge status={status} />}
+    </span>
+  );
+};
+
+export const Loaded = <T,>({
+  query,
+  children,
+}: {
+  query: { data: T | undefined; error: Failure | null };
+  children: (data: T) => ReactNode;
+}) => {
+  if (query.data !== undefined) return children(query.data);
+
+  return query.error ? <ErrorText error={query.error} /> : <Spinner area="lg" />;
+};
+
+export interface PanelAction {
+  label: string;
+  icon: Icon;
+  onClick: () => void;
+  destructive?: boolean;
+  hidden?: boolean;
+}
+
+export const ActionsMenu = ({ label, actions }: { label: string; actions: PanelAction[] }) => {
+  const shown = actions.filter((action) => !action.hidden);
+
+  if (!shown.length) return null;
+
+  return (
+    <DropdownMenu>
+      <DropdownMenu.Trigger render={<Button variant="ghost" size="icon" aria-label={label} />}>
+        <IconDots className="size-4" />
+      </DropdownMenu.Trigger>
+      <DropdownMenu.Content align="end">
+        {shown.map(({ label: name, icon: ActionIcon, onClick, destructive }) => (
+          <DropdownMenu.Item
+            key={name}
+            variant={destructive ? 'destructive' : undefined}
+            onClick={onClick}
+          >
+            <ActionIcon />
+            {name}
+          </DropdownMenu.Item>
+        ))}
+      </DropdownMenu.Content>
+    </DropdownMenu>
+  );
+};
+
+export type DetailAction = {
+  key: string;
+  label: string;
+  icon: Icon;
+  hidden?: boolean;
+} & ({ form: (done: () => void) => ReactNode } | { run: () => void });
+
+export const WithActions = ({
+  actions,
+  children,
+}: {
+  actions: DetailAction[];
+  children: ReactNode;
+}) => {
+  const [active, setActive] = useState<string | null>(null);
+  const shown = actions.filter((action) => !action.hidden);
+  const current = shown.find((action) => action.key === active);
+
+  if (current && 'form' in current) {
+    return (
+      <PanelSection title={current.label} icon={current.icon}>
+        {current.form(() => setActive(null))}
+      </PanelSection>
+    );
+  }
+
+  return (
+    <>
+      {shown.length > 0 && (
+        <div className="flex flex-wrap gap-1 border-b p-3">
+          {shown.map((action) => (
+            <Button
+              key={action.key}
+              variant="outline"
+              size="sm"
+              onClick={() => ('run' in action ? action.run() : setActive(action.key))}
+            >
+              <action.icon />
+              {action.label}
+            </Button>
+          ))}
+        </div>
+      )}
+      {children}
+    </>
+  );
+};
+
+export const PanelForm = ({
+  save,
+  onCancel,
+  pending,
+  error,
+  submit,
+  readOnly,
+  children,
+}: {
+  save: (form: FormData) => void;
+  onCancel?: () => void;
+  pending: boolean;
+  error: Failure | null;
+  submit?: string;
+  readOnly?: boolean;
+  children: ReactNode;
+}) => {
+  const formRef = useRef<HTMLFormElement>(null);
+
+  if (readOnly) {
+    return (
+      <fieldset disabled className="flex flex-col gap-1 p-3">
+        {children}
+      </fieldset>
+    );
+  }
+
+  return (
+    <form
+      ref={formRef}
+      className="flex min-h-0 flex-1 flex-col"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(new FormData(event.currentTarget));
+      }}
+    >
+      <PanelFormLayout
+        onCancel={onCancel ?? (() => formRef.current?.reset())}
+        saving={pending}
+        saveLabel={submit}
+      >
+        {children}
+        <ErrorText error={error} />
+      </PanelFormLayout>
+    </form>
+  );
+};
+
+interface Row {
+  label: string;
+  icon: Icon;
+  name: string;
+  hint?: string;
+}
+
+export const RowInput = ({ label, icon, hint, ...props }: Row & ComponentProps<typeof Input>) => {
+  const id = useId();
+
+  return (
+    <PanelFormRow label={label} icon={icon} hint={hint} required={props.required} htmlFor={id}>
+      <Input id={id} variant="bordered" text="sm" placeholder={label} {...props} />
+    </PanelFormRow>
+  );
+};
+
+export const RowTextarea = ({
+  label,
+  icon,
+  hint,
+  ...props
+}: Row & ComponentProps<typeof Textarea>) => {
+  const id = useId();
+
+  return (
+    <PanelFormRow label={label} icon={icon} hint={hint} required={props.required} htmlFor={id}>
+      <Textarea id={id} {...props} />
+    </PanelFormRow>
+  );
+};
+
+export const RowSwitch = ({
+  label,
+  icon,
+  hint,
+  name,
+  defaultChecked,
+}: Row & { defaultChecked?: boolean }) => {
+  const id = useId();
+
+  return (
+    <PanelFormRow label={label} icon={icon} hint={hint} htmlFor={id}>
+      <Switch id={id} name={name} defaultChecked={defaultChecked} />
+    </PanelFormRow>
+  );
+};
+
+export const RowSelect = ({
+  label,
+  icon,
+  hint,
+  name,
+  options,
+  names,
+  defaultValue,
+  required,
+  onChange,
+}: Row & {
+  options: readonly string[];
+  names?: Record<string, string>;
+  defaultValue?: string;
+  required?: boolean;
+  onChange?: (value: string) => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const id = useId();
+  const nameOf = (option: string) => names?.[option] ?? t(labelOf(option));
+
+  return (
+    <PanelFormRow label={label} icon={icon} hint={hint} required={required} htmlFor={id}>
+      <Select
+        name={name}
+        defaultValue={defaultValue ?? ''}
+        required={required}
+        onValueChange={(value) => onChange?.(value ?? '')}
+      >
+        <Select.Trigger id={id}>
+          <Select.Value>{(value: string) => (value ? nameOf(value) : '')}</Select.Value>
+        </Select.Trigger>
+        <Select.Content>
+          {options.map((option) => (
+            <Select.Item key={option} value={option}>
+              {nameOf(option)}
+            </Select.Item>
+          ))}
+        </Select.Content>
+      </Select>
+    </PanelFormRow>
+  );
+};

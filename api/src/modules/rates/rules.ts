@@ -4,7 +4,7 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { recordAudit } from '#/db/outbox.ts';
+import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { rates } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
@@ -43,8 +43,13 @@ const assertRule = async (tx: Tx, plan: RatePlanRow, rule: Fields) => {
   if (type.propertyId !== plan.propertyId) throw invalid('That room type is in another property');
 };
 
-const audit = (tx: Tx, member: PluginMember, plan: RatePlanRow, changes: Record<string, unknown>) =>
-  recordAudit(tx, {
+const audit = async (
+  tx: Tx,
+  member: PluginMember,
+  plan: RatePlanRow,
+  changes: Record<string, unknown>,
+) => {
+  await recordAudit(tx, {
     orgId: member.orgId,
     userId: member.userId,
     action: 'pms.rate.changed',
@@ -53,6 +58,14 @@ const audit = (tx: Tx, member: PluginMember, plan: RatePlanRow, changes: Record<
     targetLabel: plan.name,
     changes,
   });
+
+  await publishChange(tx, member, {
+    entityType: 'rate_plan',
+    entityId: plan.id,
+    summary: `Prices of ${plan.name} were changed`,
+    changes,
+  });
+};
 
 const loadRate = async (tx: Tx, id: string) =>
   found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'No such price');

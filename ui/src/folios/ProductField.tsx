@@ -1,5 +1,6 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
+import type { Icon } from '@tabler/icons-react';
 import { EntityPicker } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -55,11 +56,13 @@ const ProductList = ({
 
 export const ProductField = ({
   label,
+  icon,
   value,
   hidden,
   onChange,
 }: {
   label: string;
+  icon: Icon;
   value: ProductPick | null;
   hidden: string[];
   onChange: (pick: ProductPick | null) => void;
@@ -67,7 +70,12 @@ export const ProductField = ({
   const { t } = useTranslation('pms');
 
   return (
-    <PickerField label={label} shown={value?.name ?? ''} placeholder={t('Pick a product')}>
+    <PickerField
+      label={label}
+      icon={icon}
+      shown={value?.name ?? ''}
+      placeholder={t('Pick a product')}
+    >
       {(close) => (
         <ProductList
           value={value}

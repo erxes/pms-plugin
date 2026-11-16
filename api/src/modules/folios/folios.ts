@@ -1,12 +1,13 @@
-import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
-import { conflict, escapeLike, found, Id, Page, pageOf, Short } from '../shared.ts';
+import { conflict, found, Id, Page, pageOf } from '../shared.ts';
 import { chargeProcedures } from './charges.ts';
 import {
   Folio,
@@ -41,19 +42,28 @@ const listed = {
   customerName: customers.name,
 };
 
+const FILTER: FilterFields = {
+  'subject.number': { column: folios.number, type: 'text' },
+  'subject.reservationNumber': { column: reservations.number, type: 'text' },
+  'subject.customerName': { column: customers.name, type: 'text' },
+  'subject.propertyId': { column: folios.propertyId, type: 'select' },
+  'subject.status': { column: folios.status, type: 'select' },
+  'subject.balance': { column: BALANCE, type: 'number' },
+  'subject.unsettled': { column: sql`(${BALANCE} <> 0)`, type: 'boolean' },
+  'subject.createdAt': { column: folios.createdAt, type: 'date' },
+  'subject.closedAt': { column: folios.closedAt, type: 'date' },
+};
+
 const list = reads(PERMISSIONS.folioView)
   .input(
-    Page.extend({
+    Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
       status: z.enum(FOLIO_STATUSES).optional(),
       unsettled: z.boolean().optional(),
-      search: Short.optional(),
     }),
   )
   .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx } }) => {
-    const text = input.search ? `%${escapeLike(input.search)}%` : null;
-
+  .handler(async ({ input, context: { tx, member } }) => {
     const rows = await tx
       .select(listed)
       .from(folios)
@@ -64,13 +74,11 @@ const list = reads(PERMISSIONS.folioView)
           input.propertyId ? eq(folios.propertyId, input.propertyId) : undefined,
           input.status ? eq(folios.status, input.status) : undefined,
           input.unsettled ? sql`${BALANCE} <> 0` : undefined,
-          text
-            ? or(
-                ilike(folios.number, text),
-                ilike(reservations.number, text),
-                ilike(customers.name, text),
-              )
-            : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [folios.number, reservations.number, customers.name],
+            userId: member.userId,
+          }),
           input.cursor
             ? sql`(${folios.createdAt}, ${folios.id}) < (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
             : undefined,

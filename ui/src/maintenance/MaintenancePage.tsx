@@ -1,32 +1,77 @@
-import { memberQueries } from '@erxes/core-contract/client';
-import { IconPlus, IconTool } from '@tabler/icons-react';
+import { IconTool } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Button, MemberInline } from 'erxes-ui';
-import { useState } from 'react';
+import {
+  type RecordTableColumnDef,
+  RecordTableInlineCell,
+  type TListFilterField,
+  useListFilterParams,
+  useOpenRecord,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText, YesNo } from '../components/Cells.tsx';
-import { type Column, DataList } from '../components/DataList.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '../components/Page.tsx';
-import { StatusBadge } from '../components/StatusBadge.tsx';
-import { LoadMore, StatusFilter } from '../housekeeping/StatusFilter.tsx';
+import { AddButton, ListPage } from '../components/ListPage.tsx';
+import {
+  column,
+  CursorTable,
+  moreColumn,
+  NameCell,
+  StatusCell,
+  TextCell,
+} from '../components/RecordList.tsx';
+import { CATEGORIES, PRIORITIES } from '../housekeeping/options.ts';
 import { useAccess } from '../lib/access.tsx';
-import type { Inputs, Order } from '../lib/api.ts';
-import { label } from '../lib/format.ts';
+import type { Order } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
+import { label, useOptions } from '../lib/format.ts';
+import { usePropertyField } from '../lib/property.tsx';
+import { RECORDS } from '../lib/records.ts';
+import { MemberName } from '../components/MemberField.tsx';
 import { orpc } from '../orpc.ts';
-import { type Open, OrderActions } from './OrderActions.tsx';
-import { CancelOrderSheet, CompleteSheet, OrderSheet } from './OrderSheets.tsx';
+import { ORDER_STATUSES } from './OrderForm.tsx';
 
-const STATUSES = [
-  'open',
-  'in_progress',
-  'completed',
-  'closed',
-  'cancelled',
-] as const satisfies NonNullable<Inputs['maintenance']['list']['statuses']>;
+const TYPE = RECORDS.maintenanceOrder.type;
 
-type Status = (typeof STATUSES)[number];
+const useFields = (): TListFilterField[] => {
+  const { t } = useTranslation('pms');
 
-const ACTIVE: Status[] = ['open', 'in_progress', 'completed'];
+  const options = useOptions();
+
+  const select = (path: `subject.${string}`, name: string, values: readonly string[]) => ({
+    path,
+    label: name,
+    type: 'select' as const,
+    options: options(values),
+  });
+
+  return [
+    { path: 'subject.number', label: t('Number'), type: 'text', icon: FIELD_ICONS.number },
+    {
+      path: 'subject.description',
+      label: t('Description'),
+      type: 'text',
+      icon: FIELD_ICONS.description,
+    },
+    { path: 'subject.roomNumber', label: t('Room'), type: 'text', icon: FIELD_ICONS.room },
+    usePropertyField(),
+    { ...select('subject.category', t('Category'), CATEGORIES), icon: FIELD_ICONS.category },
+    { ...select('subject.status', t('Status'), ORDER_STATUSES), icon: FIELD_ICONS.status },
+    { ...select('subject.priority', t('Priority'), PRIORITIES), icon: FIELD_ICONS.priority },
+    { path: 'subject.assigneeId', label: t('Assignee'), type: 'member', icon: FIELD_ICONS.member },
+    {
+      path: 'subject.outOfOrder',
+      label: t('Out of order'),
+      type: 'boolean',
+      icon: FIELD_ICONS.status,
+    },
+    {
+      path: 'subject.plannedStart',
+      label: t('Planned start'),
+      type: 'date',
+      icon: FIELD_ICONS.date,
+    },
+    { path: 'subject.createdAt', label: t('Created'), type: 'date', icon: FIELD_ICONS.date },
+  ];
+};
 
 const Planned = ({ order }: { order: Order }) =>
   order.plannedStart || order.plannedEnd ? (
@@ -37,92 +82,91 @@ const Planned = ({ order }: { order: Order }) =>
     </>
   ) : null;
 
-const columnsOf = (onOpen: (open: Open) => void): Column<Order>[] => [
-  { header: 'Number', cell: (row) => row.number },
-  { header: 'Room', cell: (row) => row.roomNumber ?? '' },
-  { header: 'Category', cell: (row) => label(row.category) },
-  { header: 'Description', cell: (row) => row.description },
-  { header: 'Priority', cell: (row) => <StatusBadge status={row.priority} /> },
-  { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
-  {
-    header: 'Assignee',
-    cell: (row) => <MemberInline memberId={row.assigneeId} members={memberQueries} />,
-  },
-  { header: 'Planned', cell: (row) => <Planned order={row} /> },
-  { header: 'Out of order', cell: (row) => <YesNo value={row.outOfOrder} /> },
-  { header: 'Actions', cell: (row) => <OrderActions row={row} onOpen={onOpen} /> },
-];
-
-const Orders = ({
-  property,
-  open,
-  onOpen,
-}: {
-  property: ActiveProperty;
-  open: Open | null;
-  onOpen: (open: Open | null) => void;
-}) => {
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[] => {
   const { t } = useTranslation('pms');
-  const [statuses, setStatuses] = useState<Status[]>(ACTIVE);
+
+  return [
+    moreColumn<Order>(onOpen),
+    column<Order>('name', t('Number'), FIELD_ICONS.number, 130, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
+    )),
+    column<Order>('description', t('Description'), FIELD_ICONS.description, 240, (row) => (
+      <TextCell>{row.description}</TextCell>
+    )),
+    column<Order>('room', t('Room'), FIELD_ICONS.room, 100, (row) => (
+      <TextCell>{row.roomNumber}</TextCell>
+    )),
+    column<Order>('property', t('Property'), FIELD_ICONS.property, 180, (row) => (
+      <TextCell>{row.propertyName}</TextCell>
+    )),
+    column<Order>('category', t('Category'), FIELD_ICONS.category, 130, (row) => (
+      <TextCell>{t(label(row.category))}</TextCell>
+    )),
+    column<Order>('priority', t('Priority'), FIELD_ICONS.priority, 110, (row) => (
+      <StatusCell status={row.priority} />
+    )),
+    column<Order>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
+      <StatusCell status={row.status} />
+    )),
+    column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 170, (row) => (
+      <RecordTableInlineCell>
+        <MemberName id={row.assigneeId} />
+      </RecordTableInlineCell>
+    )),
+    column<Order>('planned', t('Planned'), FIELD_ICONS.date, 190, (row) => (
+      <TextCell>
+        <Planned order={row} />
+      </TextCell>
+    )),
+    column<Order>('outOfOrder', t('Out of order'), FIELD_ICONS.status, 120, (row) => (
+      <TextCell>
+        <YesNo value={row.outOfOrder} />
+      </TextCell>
+    )),
+  ];
+};
+
+export const MaintenancePage = () => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const { open } = useOpenRecord();
+  const filters = useListFilterParams();
 
   const orders = useInfiniteQuery(
     orpc.maintenance.list.infiniteOptions({
-      input: (cursor: string | undefined) => ({ propertyId: property.id, statuses, cursor }),
+      input: (cursor: string | undefined) => ({ ...filters, cursor }),
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
 
   const rows = orders.data?.pages.flatMap((page) => page.items) ?? [];
-  const close = () => onOpen(null);
-  const editing = open?.kind === 'edit' ? open.row : undefined;
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <StatusFilter options={STATUSES} value={statuses} onChange={setStatuses} />
-      <ErrorText error={orders.error} />
-      <DataList
+    <ListPage
+      icon={IconTool}
+      title={t('Maintenance')}
+      allLabel={t('All orders')}
+      recordType={TYPE}
+      id="pms-maintenance"
+      fields={useFields()}
+      count={orders.data ? rows.length : undefined}
+      capped={orders.hasNextPage}
+      action={
+        can('pms.maintenance.manage') && <AddButton recordType={TYPE}>{t('New order')}</AddButton>
+      }
+    >
+      <CursorTable
+        tableId="pms_maintenance"
+        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
-        rowKey={(row) => row.id}
-        columns={columnsOf(onOpen)}
-        empty={orders.isPending ? t('Loading…') : t('No maintenance orders')}
+        loading={orders.isPending}
+        error={orders.error}
+        hasNextPage={orders.hasNextPage}
+        fetchNextPage={() => void orders.fetchNextPage()}
+        filtered={Boolean(filters.filter || filters.search)}
+        empty={t('no-maintenance', 'No maintenance orders yet.')}
       />
-      <LoadMore
-        more={orders.hasNextPage}
-        loading={orders.isFetchingNextPage}
-        onMore={() => void orders.fetchNextPage()}
-      />
-      <OrderSheet
-        propertyId={property.id}
-        order={editing}
-        open={open?.kind === 'new' || editing !== undefined}
-        onClose={close}
-      />
-      <CompleteSheet
-        currency={property.currency}
-        order={open?.kind === 'complete' ? open.row : null}
-        onClose={close}
-      />
-      <CancelOrderSheet order={open?.kind === 'cancel' ? open.row : null} onClose={close} />
-    </div>
-  );
-};
-
-export const MaintenancePage = () => {
-  const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const [open, setOpen] = useState<Open | null>(null);
-
-  const newOrder = can('pms.maintenance.manage') && (
-    <Button onClick={() => setOpen({ kind: 'new' })}>
-      <IconPlus />
-      {t('New order')}
-    </Button>
-  );
-
-  return (
-    <ScopedPage icon={IconTool} crumbs={[{ label: t('Maintenance') }]} actions={() => newOrder}>
-      {(property) => <Orders property={property} open={open} onOpen={setOpen} />}
-    </ScopedPage>
+    </ListPage>
   );
 };

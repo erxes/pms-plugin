@@ -26,8 +26,11 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   folio payment, a changed or merged customer and a changed product update
   PMS's copy (`src/modules/sync/copies.ts`).
 - Tables are in `src/db/schema/` by area. `src/db/outbox.ts` publishes events
-  and audit entries in the transaction of the change, and keeps each record's
-  timeline in `pms_history`.
+  and audit entries in the transaction of the change. An event names the record
+  whose Activity tab shows it (`timelineOf`); the manifest in `src/core.ts` lists
+  the timelines and activity types.
+- A list takes `Narrow` (`search`, `filter`) and builds its `where` with
+  `narrowed` (`src/modules/listFilter.ts`) from the paths in its `FILTER` map.
 - Anything that sells, moves or frees a room first calls `lockRoomTypes`
   (`src/modules/inventory/availability.ts`), then checks, then writes. That
   lock is what refuses a double booking.

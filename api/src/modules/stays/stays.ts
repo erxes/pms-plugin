@@ -85,13 +85,8 @@ const move = writes(PERMISSIONS.stayManage)
     await publishEvent(tx, {
       orgId: member.orgId,
       type: 'pms.stay.room_moved',
-      entityType: 'stay',
-      entityId: stay.id,
-      alsoAbout: [
-        { entityType: 'reservation', entityId: reservation.id },
-        { entityType: 'room', entityId: previous.id },
-        { entityType: 'room', entityId: room.id },
-      ],
+      entityType: 'reservation',
+      entityId: reservation.id,
       customerId: reservation.customerId,
       payload: {
         stayId: stay.id,

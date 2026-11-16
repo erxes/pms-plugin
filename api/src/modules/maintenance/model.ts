@@ -3,7 +3,7 @@ import { eq, getTableColumns } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
-import { recordHistory } from '#/db/outbox.ts';
+import { publishEvent } from '#/db/outbox.ts';
 import { maintenanceOrders, ORDER_CATEGORIES, PRIORITIES } from '#/db/schema/operations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { blockRoom } from '../rooms/blocks.ts';
@@ -88,28 +88,24 @@ export const createOrder = async (
 
   if (order.outOfOrder) await blockFor(tx, member, order);
 
-  await recordHistory(tx, [
-    {
-      orgId: member.orgId,
-      entityType: 'maintenance_order',
-      entityId: order.id,
-      type: 'pms.maintenance.order_created',
-      summary: `Maintenance ${order.number} opened`,
-      createdBy: member.userId,
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.maintenance.order_created',
+    entityType: 'maintenance_order',
+    entityId: order.id,
+    payload: {
+      orderId: order.id,
+      number: order.number,
+      propertyId: order.propertyId,
+      roomId: order.roomId,
+      roomNumber: room?.number ?? null,
+      category: order.category,
+      priority: order.priority,
+      outOfOrder: order.outOfOrder,
     },
-    ...(room
-      ? [
-          {
-            orgId: member.orgId,
-            entityType: 'room' as const,
-            entityId: room.id,
-            type: 'pms.maintenance.order_created',
-            summary: `Maintenance ${order.number}: ${order.description.slice(0, 150)}`,
-            createdBy: member.userId,
-          },
-        ]
-      : []),
-  ]);
+    summary: `Maintenance ${order.number}: ${order.description.slice(0, 150)}`,
+    actorUserId: member.userId,
+  });
 
   return order;
 };

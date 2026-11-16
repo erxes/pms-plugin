@@ -1,11 +1,12 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
-import { rooms } from '#/db/schema/property.ts';
+import { properties, rooms, roomTypes } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNotOversold, lockRoomTypes, reservationsInRoom } from '../inventory/availability.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
 import { conflict, found, Id, invalid, Short, Text } from '../shared.ts';
@@ -57,26 +58,48 @@ const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
   }
 };
 
-const list = reads(PERMISSIONS.view)
-  .input(z.object({ propertyId: Id, roomTypeId: Id.optional() }))
-  .output(z.object({ items: z.array(Room) }))
-  .handler(async ({ input, context: { tx } }) => {
-    const property = await loadProperty(tx, input.propertyId);
+const TODAY = sql<string>`(now() at time zone ${properties.timezone})::date`;
 
-    return {
-      items: await tx
-        .select({ ...roomColumns, state: stateOn(todayIn(property.timezone)) })
-        .from(rooms)
-        .where(
-          and(
-            eq(rooms.propertyId, property.id),
-            input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
-          ),
-        )
-        .orderBy(asc(rooms.building), asc(rooms.floor), asc(rooms.number))
-        .limit(2000),
-    };
-  });
+const FILTER: FilterFields = {
+  'subject.number': { column: rooms.number, type: 'text' },
+  'subject.propertyId': { column: rooms.propertyId, type: 'select' },
+  'subject.roomTypeId': { column: rooms.roomTypeId, type: 'select' },
+  'subject.state': { column: stateOn(TODAY), type: 'select' },
+  'subject.building': { column: rooms.building, type: 'text' },
+  'subject.floor': { column: rooms.floor, type: 'text' },
+  'subject.sellable': { column: rooms.sellable, type: 'boolean' },
+};
+
+const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() });
+
+const list = reads(PERMISSIONS.view)
+  .input(Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() }).default({}))
+  .output(z.object({ items: z.array(Listed) }))
+  .handler(async ({ input, context: { tx, member } }) => ({
+    items: await tx
+      .select({
+        ...roomColumns,
+        state: stateOn(TODAY),
+        propertyName: properties.name,
+        roomTypeName: roomTypes.name,
+      })
+      .from(rooms)
+      .innerJoin(properties, eq(properties.id, rooms.propertyId))
+      .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
+      .where(
+        and(
+          input.propertyId ? eq(rooms.propertyId, input.propertyId) : undefined,
+          input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [rooms.number, rooms.building, rooms.floor],
+            userId: member.userId,
+          }),
+        ),
+      )
+      .orderBy(asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number))
+      .limit(2000),
+  }));
 
 const get = reads(PERMISSIONS.view)
   .input(z.object({ id: Id }))

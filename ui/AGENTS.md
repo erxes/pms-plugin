@@ -11,8 +11,9 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   erxes-ui's components.
 - Any Tailwind class works, on erxes-ui's tokens (`bg-muted`, `text-sm`,
   `md:grid-cols-2`). `src/styles.css` builds the plugin's own utilities, and
-  `src/Pms.tsx` passes them to `addPluginStyles`, which adds only the
-  classes web's stylesheet lacks. erxes-ui's design rules hold here too (its
+  `addPmsStyles` (`src/lib/pluginStyles.ts`) adds the classes web's stylesheet
+  lacks. Call it in every file core loads by itself (`src/Pms.tsx`, a record
+  section). erxes-ui's design rules hold here too (its
   `AGENTS.md`, enforced by `vp run check`): no inline styles or raw colours.
 - The plugin's API goes through `src/orpc.ts`:
   `useQuery(orpc.property.list.queryOptions(...))`,
@@ -20,8 +21,28 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   Types come from `api/src/router.ts`; `useAfterChange` (`src/lib/mutate.ts`)
   refetches the plugin's queries and shows the API's refusal.
 - `src/Pms.tsx` has the routes and the sidebar. A page is `Page` or, for the
-  chosen property, `ScopedPage` (`src/components/Page.tsx`); lists are
-  `DataList`, forms are native forms in a `FormSheet` (`src/components/Forms.tsx`).
+  chosen property, `ScopedPage` (`src/components/Page.tsx`).
+- A list is `ListPage` (`src/components/ListPage.tsx`: core's `ViewBar` and
+  `ListFilter`) around `CursorTable` (`src/components/RecordList.tsx`). It sends
+  `useListFilterParams()` to the API, which does the filtering. No search box,
+  status tabs or property picker above a table: each is a filter field.
+- A record opens in core's side panel: `useOpenRecord().open` and `openNew`.
+  `src/config.tsx` gives each record type its `Title`, `Actions`, `Detail`,
+  `New`, tabs, `contacts` and `activity` timeline; `src/lib/records.ts` has the
+  names. `/pms/<page>/:id` is the same record as a full page (`RecordPage`).
+- A panel is built from `src/components/Panel.tsx`: `DetailRow` to show a
+  value, `PanelForm` with `RowInput`, `RowSelect`, `RowSwitch`, `RowTextarea`
+  for a native form, `WithActions` for the buttons that swap the detail for a
+  form. `RecordRows` (`src/components/RecordRows.tsx`) lists child records in a
+  tab. No sheet and no form in a dialog.
+- A customer is core's record: show one with `ContactLink`, pick one with
+  `GuestField` (`src/guests/GuestField.tsx`). `recordSections` and
+  `relationTabs` in `src/config.tsx` add the Guest section and the Reservations
+  tab to core's customer panel. A product is picked with `ProductField`
+  (`src/folios/ProductField.tsx`).
+- `PropertyRow` and `RoomSelect` (`src/rooms/Pickers.tsx`) are the property and
+  room rows of a form; `FIELD_ICONS` (`src/lib/fieldIcons.ts`) has one icon per
+  kind of field.
 - Money is an integer in the currency's smallest unit: show it with `Money`
   (`src/components/Cells.tsx`), read a typed amount with `toMinor`
   (`src/lib/format.ts`). Dates and numbers go through erxes-ui's `useFormat`.
@@ -34,8 +55,8 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   procedure asks for (`team.view` for team members).
 - Members: `SelectMember.Field`, `SelectMember.InlineCell`, `MemberInline` and
   `useMembersById` from erxes-ui, given `members={memberQueries}` from
-  `@erxes/core-contract/client`. `src/housekeeping/MemberField.tsx` is the
-  member picker in a form. erxes-ui's `EntityPicker` is the searchable list
+  `@erxes/core-contract/client`. `src/components/MemberField.tsx` has the
+  member picker of a form and `MemberName` to show one. erxes-ui's `EntityPicker` is the searchable list
   under them, for a picker of the plugin's own records.
 - Text uses `t(key, 'English default')` from `react-i18next`.
 - Development: `pnpm dev:ui` serves `http://localhost:3099/remoteEntry.js`;

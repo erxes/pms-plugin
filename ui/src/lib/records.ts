@@ -1,0 +1,20 @@
+import { PLUGIN } from '../orpc.ts';
+
+const record = (name: string, page: string) => ({
+  type: `${PLUGIN}:${name}` as const,
+  timeline: `${PLUGIN}.${name}`,
+  path: (id: string) => `/${PLUGIN}/${page}/${encodeURIComponent(id)}`,
+});
+
+export const RECORDS = {
+  reservation: record('reservation', 'reservations'),
+  folio: record('folio', 'folios'),
+  room: record('room', 'rooms'),
+  housekeepingTask: record('housekeeping_task', 'housekeeping'),
+  maintenanceOrder: record('maintenance_order', 'maintenance'),
+  ratePlan: record('rate_plan', 'rates'),
+  property: record('property', 'properties'),
+  roomType: record('room_type', 'room-types'),
+};
+
+export const CUSTOMER_TYPE = 'core:customer';

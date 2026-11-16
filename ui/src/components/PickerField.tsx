@@ -1,14 +1,16 @@
-import { Combobox, Popover } from 'erxes-ui';
+import type { Icon } from '@tabler/icons-react';
+import { Combobox, PanelFormRow, Popover } from 'erxes-ui';
 import { type ReactNode, useId, useState } from 'react';
-import { Field } from './Page.tsx';
 
 export const PickerField = ({
   label,
+  icon,
   shown,
   placeholder,
   children,
 }: {
   label: string;
+  icon: Icon;
   shown: string;
   placeholder: string;
   children: (close: () => void) => ReactNode;
@@ -17,13 +19,13 @@ export const PickerField = ({
   const [open, setOpen] = useState(false);
 
   return (
-    <Field label={label} htmlFor={id}>
+    <PanelFormRow label={label} icon={icon} htmlFor={id}>
       <Popover open={open} onOpenChange={setOpen}>
         <Combobox.Trigger id={id} className="w-full">
           <Combobox.Value value={shown} placeholder={placeholder} />
         </Combobox.Trigger>
         <Combobox.Content>{children(() => setOpen(false))}</Combobox.Content>
       </Popover>
-    </Field>
+    </PanelFormRow>
   );
 };

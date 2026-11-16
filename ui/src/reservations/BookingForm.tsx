@@ -1,17 +1,12 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
+import { PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
-import { FormSelect, FormTextarea, SaveForm } from '../components/Forms.tsx';
-import type { ActiveProperty } from '../components/Page.tsx';
+import { RowSelect, RowTextarea } from '../components/Panel.tsx';
+import { RoomSelect, roomOf } from '../rooms/Pickers.tsx';
 import { GuestField, type GuestPick, NewGuestFields, newGuestOf } from '../guests/GuestField.tsx';
 import { useAccess } from '../lib/access.tsx';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
 import { text } from '../lib/form.ts';
-import { label } from '../lib/format.ts';
-import { useAfterChange } from '../lib/mutate.ts';
-import { orpc } from '../orpc.ts';
-import type { Choice, Search } from './Offers.tsx';
-import { ANY_ROOM, CHANNELS, channelOf, roomOf } from './options.ts';
+import { CHANNELS, channelOf } from './options.ts';
 
 const MODES = ['hold', 'confirm'] as const;
 
@@ -23,108 +18,78 @@ const guestsOf = (form: FormData, pick: GuestPick) => {
   return [];
 };
 
-const RoomSelect = ({ propertyId, roomTypeId }: { propertyId: string; roomTypeId: string }) => {
-  const { t } = useTranslation('pms');
-  const rooms = useQuery(orpc.room.list.queryOptions({ input: { propertyId, roomTypeId } }));
-  const items = rooms.data?.items ?? [];
+export const useBookingOf = () => {
+  const { can } = useAccess();
+  const canConfirm = can('pms.reservation.confirm');
 
-  const names: Record<string, string> = { [ANY_ROOM]: t('Assign later') };
-
-  for (const room of items) names[room.id] = `${room.number} · ${t(label(room.state))}`;
-
-  return (
-    <FormSelect
-      key={items.length}
-      label={t('Room')}
-      name="roomId"
-      options={[ANY_ROOM, ...items.map((room) => room.id)]}
-      names={names}
-      defaultValue={ANY_ROOM}
-    />
-  );
+  return (form: FormData, guest: GuestPick) => ({
+    roomId: roomOf(form),
+    channel: channelOf(form),
+    guests: guestsOf(form, guest),
+    specialRequests: text(form, 'specialRequests'),
+    notes: text(form, 'notes'),
+    hold: true,
+    confirm: canConfirm && text(form, 'mode') === 'confirm',
+  });
 };
 
-const Contact = ({ guest, onGuest }: { guest: GuestPick; onGuest: (pick: GuestPick) => void }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="grid grid-cols-2 gap-4">
-      <div className="col-span-2">
-        <GuestField
-          label={t('Guest')}
-          value={guest}
-          onChange={onGuest}
-          noneLabel={t('No guest yet')}
-        />
-      </div>
-      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
-      <FormSelect label={t('Channel')} name="channel" options={CHANNELS} defaultValue="direct" />
-    </div>
-  );
-};
-
-export const BookingForm = ({
-  property,
-  search,
-  choice,
-  onClose,
+export const BookingRows = ({
+  propertyId,
+  roomTypeId,
+  roomId,
+  guest,
+  onGuest,
 }: {
-  property: ActiveProperty;
-  search: Search;
-  choice: Choice;
-  onClose: () => void;
+  propertyId: string;
+  roomTypeId: string;
+  roomId?: string;
+  guest: GuestPick;
+  onGuest: (pick: GuestPick) => void;
 }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const navigate = useNavigate();
-  const after = useAfterChange(onClose);
-  const canConfirm = can('pms.reservation.confirm');
-  const [guest, setGuest] = useState<GuestPick>(null);
-
-  const create = useMutation(
-    orpc.reservation.create.mutationOptions({
-      ...after,
-      onSuccess: (reservation) => {
-        after.onSuccess();
-        void navigate(`/pms/reservations/${reservation.id}`);
-      },
-    }),
-  );
-
-  const save = (form: FormData) =>
-    create.mutate({
-      propertyId: property.id,
-      ...choice,
-      ...search,
-      roomId: roomOf(form),
-      channel: channelOf(form),
-      guests: guestsOf(form, guest),
-      specialRequests: text(form, 'specialRequests'),
-      notes: text(form, 'notes'),
-      hold: true,
-      confirm: canConfirm && text(form, 'mode') === 'confirm',
-    });
 
   return (
-    <SaveForm
-      save={save}
-      error={create.error}
-      pending={create.isPending}
-      submit={t('Create reservation')}
-    >
-      <RoomSelect propertyId={property.id} roomTypeId={choice.roomTypeId} />
-      <Contact guest={guest} onGuest={setGuest} />
-      <FormTextarea label={t('Special requests')} name="specialRequests" rows={2} />
-      <FormTextarea label={t('Notes')} name="notes" rows={2} />
-      {canConfirm && (
-        <FormSelect
+    <PanelSection title={t('Booking')} icon={FIELD_ICONS.reservation}>
+      <RoomSelect
+        key={roomTypeId}
+        label={t('Room')}
+        propertyId={propertyId}
+        roomTypeId={roomTypeId}
+        noneLabel={t('Assign later')}
+        defaultValue={roomId}
+      />
+      <GuestField
+        label={t('Guest')}
+        value={guest}
+        onChange={onGuest}
+        noneLabel={t('No guest yet')}
+      />
+      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
+      <RowSelect
+        label={t('Channel')}
+        icon={FIELD_ICONS.type}
+        name="channel"
+        options={CHANNELS}
+        defaultValue="direct"
+      />
+      <RowTextarea
+        label={t('Special requests')}
+        icon={FIELD_ICONS.description}
+        name="specialRequests"
+        rows={2}
+      />
+      <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
+      {can('pms.reservation.confirm') && (
+        <RowSelect
           label={t('Save as')}
+          icon={FIELD_ICONS.status}
           name="mode"
           options={MODES}
           names={{ hold: t('Pending, room held'), confirm: t('Confirmed') }}
           defaultValue="hold"
         />
       )}
-    </SaveForm>
+    </PanelSection>
   );
 };

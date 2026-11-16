@@ -174,12 +174,8 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   await publishEvent(tx, {
     orgId: member.orgId,
     type: 'pms.stay.checked_in',
-    entityType: 'stay',
-    entityId: stay.id,
-    alsoAbout: [
-      { entityType: 'reservation', entityId: reservation.id },
-      { entityType: 'room', entityId: room.id },
-    ],
+    entityType: 'reservation',
+    entityId: reservation.id,
     customerId: reservation.customerId,
     payload: {
       stayId: stay.id,
@@ -302,12 +298,8 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
   await publishEvent(tx, {
     orgId: member.orgId,
     type: 'pms.stay.checked_out',
-    entityType: 'stay',
-    entityId: stay.id,
-    alsoAbout: [
-      { entityType: 'reservation', entityId: reservation.id },
-      { entityType: 'room', entityId: room.id },
-    ],
+    entityType: 'reservation',
+    entityId: reservation.id,
     customerId: reservation.customerId,
     payload: {
       stayId: stay.id,

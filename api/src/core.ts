@@ -53,26 +53,47 @@ const permission = (action: Permission, label: string, description?: string) => 
   group: GROUP,
 });
 
+const BLUE = '#2563eb';
+const GREEN = '#16a34a';
+const RED = '#dc2626';
+const GREY = '#64748b';
+const YELLOW = '#ca8a04';
+
 const EVENTS = [
-  ['pms.reservation.created', 'Reservation created'],
-  ['pms.reservation.updated', 'Reservation updated'],
-  ['pms.reservation.confirmed', 'Reservation confirmed'],
-  ['pms.reservation.cancelled', 'Reservation cancelled'],
-  ['pms.reservation.no_show', 'Guest did not arrive'],
-  ['pms.inventory_hold.created', 'Room held'],
-  ['pms.inventory_hold.confirmed', 'Held room became a reservation'],
-  ['pms.inventory_hold.released', 'Held room released'],
-  ['pms.stay.checked_in', 'Guest checked in'],
-  ['pms.stay.checked_out', 'Guest checked out'],
-  ['pms.stay.room_moved', 'Guest moved to another room'],
-  ['pms.room.status_changed', 'Room status changed'],
-  ['pms.housekeeping.task_created', 'Housekeeping task created'],
-  ['pms.housekeeping.task_completed', 'Housekeeping task completed'],
-  ['pms.maintenance.order_completed', 'Maintenance order completed'],
-  ['pms.folio.balance_changed', 'Folio balance changed'],
+  ['pms.reservation.created', 'Reservation created', 'IconCalendarEvent', BLUE],
+  ['pms.reservation.updated', 'Reservation updated', 'IconCalendarEvent', GREY],
+  ['pms.reservation.confirmed', 'Reservation confirmed', 'IconCalendarEvent', GREEN],
+  ['pms.reservation.cancelled', 'Reservation cancelled', 'IconCalendarEvent', RED],
+  ['pms.reservation.no_show', 'Guest did not arrive', 'IconCalendarEvent', RED],
+  ['pms.inventory_hold.created', 'Room held', 'IconLock', GREY],
+  ['pms.inventory_hold.confirmed', 'Held room became a reservation', 'IconLock', GREEN],
+  ['pms.inventory_hold.released', 'Held room released', 'IconLock', GREY],
+  ['pms.stay.checked_in', 'Guest checked in', 'IconUserCheck', GREEN],
+  ['pms.stay.checked_out', 'Guest checked out', 'IconUserCheck', GREY],
+  ['pms.stay.room_moved', 'Guest moved to another room', 'IconBed', YELLOW],
+  ['pms.room.status_changed', 'Room status changed', 'IconBed', BLUE],
+  ['pms.housekeeping.task_created', 'Housekeeping task created', 'IconSparkles', BLUE],
+  ['pms.housekeeping.task_completed', 'Housekeeping task completed', 'IconSparkles', GREEN],
+  ['pms.maintenance.order_created', 'Maintenance order opened', 'IconTool', YELLOW],
+  ['pms.maintenance.order_completed', 'Maintenance order completed', 'IconTool', GREEN],
+  ['pms.folio.balance_changed', 'Folio balance changed', 'IconReceipt', BLUE],
+  ['pms.property.changed', 'Property changed', 'IconBuilding', GREY],
+  ['pms.room_type.changed', 'Room type changed', 'IconBed', GREY],
+  ['pms.rate_plan.changed', 'Rate plan changed', 'IconTag', GREY],
 ] as const;
 
 export type EventType = (typeof EVENTS)[number][0];
+
+const TIMELINES = [
+  ['reservation', 'Reservation', P.reservationView],
+  ['folio', 'Folio', P.folioView],
+  ['room', 'Room', P.view],
+  ['housekeeping_task', 'Housekeeping task', P.housekeepingView],
+  ['maintenance_order', 'Maintenance order', P.maintenanceView],
+  ['rate_plan', 'Rate plan', P.view],
+  ['property', 'Property', P.view],
+  ['room_type', 'Room type', P.view],
+] as const;
 
 const CUSTOMER_EVENTS = ['pms.reservation.', 'pms.stay.'];
 
@@ -120,34 +141,12 @@ export const manifest = {
       ? ('customer' as const)
       : undefined,
   })),
-  activityTypes: [
-    {
-      type: 'pms.reservation.created',
-      label: 'Reserved a room',
-      icon: 'IconCalendarEvent',
-      color: '#2563eb',
-    },
-    {
-      type: 'pms.reservation.confirmed',
-      label: 'Reservation confirmed',
-      icon: 'IconCalendarEvent',
-      color: '#16a34a',
-    },
-    {
-      type: 'pms.reservation.cancelled',
-      label: 'Reservation cancelled',
-      icon: 'IconCalendarEvent',
-      color: '#dc2626',
-    },
-    {
-      type: 'pms.reservation.no_show',
-      label: 'Did not arrive',
-      icon: 'IconCalendarEvent',
-      color: '#dc2626',
-    },
-    { type: 'pms.stay.checked_in', label: 'Checked in', icon: 'IconUserCheck', color: '#16a34a' },
-    { type: 'pms.stay.checked_out', label: 'Checked out', icon: 'IconUserCheck', color: '#64748b' },
-  ],
+  timelines: TIMELINES.map(([type, label, view]) => ({
+    type: `${PLUGIN}.${type}`,
+    label,
+    permission: view,
+  })),
+  activityTypes: EVENTS.map(([type, label, icon, color]) => ({ type, label, icon, color })),
   permissions: [
     permission(P.view, 'View properties, rooms, rates and the calendar'),
     permission(P.propertyManage, 'Create, change and archive properties and room types'),
