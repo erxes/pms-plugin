@@ -117,6 +117,8 @@ services:
       PUBLIC_URL: ${PMS_PUBLIC_URL:-http://pms:3399}
       # web's origin, which calls the plugin's API from the browser.
       CORE_UI_URL: ${APP_URL:-http://localhost:8080}
+      # Origins of the hotel apps guests sign in from, comma separated.
+      CUSTOMER_APP_ORIGINS: ${PMS_CUSTOMER_APP_ORIGINS:-}
     ports:
       - '${PMS_PORT:-3399}:3399'
     depends_on:

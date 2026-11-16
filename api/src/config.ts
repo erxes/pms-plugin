@@ -20,6 +20,8 @@ const Env = z.object({
   UI_DIR: z.string().optional(),
   /** web's origin, which calls this API from the browser. Defaults to CORE_URL's origin. */
   CORE_UI_URL: z.url().optional(),
+  /** Origins guests sign in from (comma separated), e.g. `https://{subdomain}.hotel.example.com`. */
+  CUSTOMER_APP_ORIGINS: z.string().default(''),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   VERSION: z.string().default('0.1.0'),
   /** Traces go to this OTLP collector; the SDK reads the other OTEL_* variables itself. */
@@ -37,6 +39,9 @@ export const config = {
   uiEntryUrl: env.UI_ENTRY_URL ?? `${env.PUBLIC_URL.replace(/\/+$/, '')}/ui/remoteEntry.js`,
   uiDir: env.UI_DIR,
   coreUiOrigin: new URL(env.CORE_UI_URL ?? env.CORE_URL).origin,
+  customerAppOrigins: env.CUSTOMER_APP_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   logLevel: env.LOG_LEVEL,
   version: env.VERSION,
   tracing: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),

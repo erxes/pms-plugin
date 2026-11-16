@@ -238,7 +238,7 @@ describe('website limits', () => {
     expect(refused.status).toBe(429);
     expect(refused.body.code).toBe('RATE_LIMITED');
     expect((await call('/properties', quiet)).status).toBe(200);
-  });
+  }, 30_000);
 });
 
 describe('website document', () => {

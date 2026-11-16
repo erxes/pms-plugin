@@ -126,6 +126,7 @@ export const manifest = {
     docs: [
       { audience: 'member', path: '/openapi/member.json' },
       { audience: 'website', path: '/openapi/website.json' },
+      { audience: 'customer', path: '/openapi/customer.json' },
     ],
   },
   scopes: [
