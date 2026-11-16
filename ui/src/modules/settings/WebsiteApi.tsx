@@ -173,7 +173,7 @@ const AccessRows = ({ access }: { access: Access }) => {
       name: t('Booking'),
       hint: t(
         'website-booking-hint',
-        'Hold rooms, book, pay a deposit online, and look up or cancel by number and email.',
+        'Hold rooms, book, pay a deposit online, and look up or cancel by booking code and email.',
       ),
     },
   };

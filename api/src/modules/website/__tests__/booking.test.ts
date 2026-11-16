@@ -1,19 +1,10 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { DeliveredEvent } from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { z } from 'zod';
 import { payInvoice } from '#/test/fake-payments.ts';
-import {
-  type Client,
-  clientAs,
-  daysFromNow,
-  type Hotel,
-  hotel,
-  letHoldsRunOut,
-  newOrg,
-  NIGHT,
-} from '#/test/helpers.ts';
+import { clientAs, daysFromNow, hotel, letHoldsRunOut, newOrg, NIGHT } from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
+import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof Sdk>();
@@ -69,45 +60,7 @@ const paidInCore = async (org: string, invoiceId: string) => {
   expect(response.status).toBeLessThan(300);
 };
 
-const guest = { firstName: 'Saraa', lastName: 'Bat', email: 'saraa@example.com' };
-
-const holdFor = (place: Hotel, idempotencyKey: string, from = 10, to = 12) => ({
-  propertyId: place.property.id,
-  roomTypeId: place.roomType.id,
-  checkIn: daysFromNow(from),
-  checkOut: daysFromNow(to),
-  idempotencyKey,
-});
-
-const depositPlan = async (client: Client, place: Hotel, depositPercent: number) => {
-  const plan = await client.ratePlan.create({
-    propertyId: place.property.id,
-    code: 'DEP',
-    name: 'Pay a deposit',
-    depositPercent,
-    cancellationPolicy: [{ withinDays: 365, penaltyPercent: 50 }],
-  });
-
-  await client.rate.create({ ratePlanId: plan.id, roomTypeId: place.roomType.id, amount: NIGHT });
-  await client.ratePlan.setStatus({ id: plan.id, status: 'active' });
-
-  return plan;
-};
-
-const Hold = z.object({ id: z.string() });
-const Booked = z.object({ number: z.string(), status: z.string() });
-
-const book = async (key: string, place: Hotel, ratePlanId: string, tag: string) => {
-  const hold = Hold.parse((await call('/holds', key, holdFor(place, `hold-${tag}`))).body);
-
-  return call('/reservations', key, {
-    holdId: hold.id,
-    ratePlanId,
-    adults: 2,
-    guest,
-    idempotencyKey: `reserve-${tag}`,
-  });
-};
+const book = booker(call);
 
 describe('website booking', () => {
   it('holds the last room once when five websites ask at the same moment', async () => {
@@ -188,8 +141,8 @@ describe('website booking', () => {
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
     const key = await websiteKey(client);
-    const { number } = Booked.parse((await book(key, place, plan.id, 'deposit')).body);
-    const lookup = { number, email: guest.email };
+    const { code } = Booked.parse((await book(key, place, plan.id, 'deposit')).body);
+    const lookup = { code, email: guest.email };
 
     expect((await call('/reservations/lookup', key, lookup)).body).toMatchObject({
       status: 'pending',
@@ -222,11 +175,11 @@ describe('website booking', () => {
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
     const key = await websiteKey(client);
-    const { number } = Booked.parse((await book(key, place, plan.id, 'late-pay')).body);
+    const { code } = Booked.parse((await book(key, place, plan.id, 'late-pay')).body);
 
     await letHoldsRunOut(org);
 
-    const refused = await call('/reservations/pay', key, { number, email: guest.email });
+    const refused = await call('/reservations/pay', key, { code, email: guest.email });
 
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ data: { code: 'HOLD_GONE' } });
@@ -234,21 +187,21 @@ describe('website booking', () => {
 });
 
 describe('website lookup and cancel', () => {
-  it('finds a reservation only with its number and the booker email, and shows nothing internal', async () => {
+  it('finds a booking only with its code and the email typed when booking, and shows nothing internal', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
     const key = await websiteKey(client);
     const otherKey = await websiteKey(clientAs(newOrg()));
-    const { number } = Booked.parse((await book(key, place, place.plan.id, 'find')).body);
+    const { code } = Booked.parse((await book(key, place, place.plan.id, 'find')).body);
 
+    expect((await call('/reservations/lookup', key, { code, email: 'x@example.com' })).status).toBe(
+      404,
+    );
     expect(
-      (await call('/reservations/lookup', key, { number, email: 'x@example.com' })).status,
-    ).toBe(404);
-    expect(
-      (await call('/reservations/lookup', otherKey, { number, email: guest.email })).status,
+      (await call('/reservations/lookup', otherKey, { code, email: guest.email })).status,
     ).toBe(404);
 
-    const found = await call('/reservations/lookup', key, { number, email: 'SARAA@example.com' });
+    const found = await call('/reservations/lookup', key, { code, email: 'SARAA@example.com' });
 
     expect(found.status).toBe(200);
 
@@ -267,13 +220,13 @@ describe('website lookup and cancel', () => {
     }
   });
 
-  it('cancels by number and email, charging what the rate plan says', async () => {
+  it('cancels by code and email, charging what the rate plan says', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 0);
     const key = await websiteKey(client);
-    const { number } = Booked.parse((await book(key, place, plan.id, 'cancel')).body);
-    const lookup = { number, email: guest.email };
+    const { code } = Booked.parse((await book(key, place, plan.id, 'cancel')).body);
+    const lookup = { code, email: guest.email };
 
     expect((await call('/reservations/lookup', key, lookup)).body).toMatchObject({
       status: 'confirmed',

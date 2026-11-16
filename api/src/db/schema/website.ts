@@ -20,3 +20,21 @@ export const websiteAccess = table(
   },
   (t) => [uniqueIndex('pms_website_access_org_key').on(t.orgId)],
 );
+
+/**
+ * A reservation a website made. The guest finds it again with the booking code (kept
+ * only as a hash) and the email typed when booking, never with the counting number alone.
+ */
+export const websiteBookings = table(
+  'website_bookings',
+  {
+    ...base(),
+    reservationId: text().notNull(),
+    codeHash: text().notNull(),
+    email: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('pms_website_bookings_org_reservation_key').on(t.orgId, t.reservationId),
+    uniqueIndex('pms_website_bookings_org_code_key').on(t.orgId, t.codeHash),
+  ],
+);

@@ -98,6 +98,7 @@ export const requestInvoice = async (
   member: { orgId: string; userId: string },
   folio: Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>,
   asked: InvoiceAsked,
+  inTx?: Tx,
 ) => {
   const invoice = await core.forOrg(member.orgId).payments.createInvoice({
     amount: asked.amount,
@@ -111,7 +112,7 @@ export const requestInvoice = async (
     taxReceipt: asked.taxReceipt,
   });
 
-  const payment = await withOrg(member.orgId, async (tx) => {
+  const save = async (tx: Tx) => {
     const [saved] = await tx
       .insert(folioPayments)
       .values({
@@ -125,7 +126,9 @@ export const requestInvoice = async (
       .returning(paymentColumns);
 
     return found(saved, 'The payment was not saved');
-  });
+  };
+
+  const payment = await (inTx ? save(inTx) : withOrg(member.orgId, save));
 
   return {
     ...payment,

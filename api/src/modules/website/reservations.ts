@@ -3,9 +3,9 @@ import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { customers } from '#/db/schema/customers.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
+import { websiteBookings } from '#/db/schema/website.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { folioOfReservation, totalOf } from '../folios/model.ts';
 import { assertMethodOn, requestInvoice } from '../folios/payments.ts';
@@ -14,6 +14,7 @@ import { cancelReservation } from '../reservations/lifecycle.ts';
 import { penaltyOf, reservationColumns, type ReservationRow } from '../reservations/model.ts';
 import { conflict, Short } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
+import { BookingCode, hashOf } from './codes.ts';
 import { site, siteCallsCore, type Site } from './site.ts';
 
 export const PublicReservation = z.object({
@@ -67,23 +68,23 @@ export const shownReservation = async (tx: Tx, orgId: string, reservation: Reser
 });
 
 const Lookup = z.object({
-  number: Short.min(1),
+  code: BookingCode,
   email: z.email().max(254),
 });
 
 const notFound = () =>
-  new ORPCError('NOT_FOUND', { message: 'No reservation with that number and email' });
+  new ORPCError('NOT_FOUND', { message: 'No booking with that code and email' });
 
-/** The guest's reservation, found only with its number and the booker's email together. */
+/** A website booking, found only with its code and the email typed when booking. */
 const reservationOf = async (tx: Tx, current: Site, lookup: z.infer<typeof Lookup>) => {
   const [row] = await tx
     .select(reservationColumns)
     .from(reservations)
-    .innerJoin(customers, eq(customers.customerId, reservations.customerId))
+    .innerJoin(websiteBookings, eq(websiteBookings.reservationId, reservations.id))
     .where(
       and(
-        eq(reservations.number, lookup.number),
-        eq(sql`lower(${customers.email})`, lookup.email.toLowerCase()),
+        eq(websiteBookings.codeHash, hashOf(lookup.code)),
+        eq(websiteBookings.email, lookup.email.trim().toLowerCase()),
       ),
     )
     .for('update', { of: reservations });
@@ -125,31 +126,28 @@ const cancel = siteCallsCore('booking')
 
 const Payment = z.object({
   amount: z.int(),
-  status: z.string(),
-  expiresAt: z.string().nullable(),
+  expiresAt: z.string(),
   qrImage: z.string().nullable(),
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
 });
 
-const OPEN_INVOICE_MINUTES = 30;
+const INVOICE_MINUTES = 30;
 
-const openInvoiceOf = async (orgId: string, folioId: string, amount: number) => {
-  const [open] = await withOrg(orgId, (tx) =>
-    tx
-      .select({ invoiceId: folioPayments.invoiceId })
-      .from(folioPayments)
-      .where(
-        and(
-          eq(folioPayments.folioId, folioId),
-          eq(folioPayments.status, 'pending'),
-          eq(folioPayments.amount, amount),
-          sql`${folioPayments.createdAt} > now() - make_interval(mins => ${OPEN_INVOICE_MINUTES})`,
-        ),
-      )
-      .orderBy(desc(folioPayments.createdAt))
-      .limit(1),
-  );
+const openInvoiceOf = async (tx: Tx, orgId: string, folioId: string, amount: number) => {
+  const [open] = await tx
+    .select({ invoiceId: folioPayments.invoiceId })
+    .from(folioPayments)
+    .where(
+      and(
+        eq(folioPayments.folioId, folioId),
+        eq(folioPayments.status, 'pending'),
+        eq(folioPayments.amount, amount),
+        sql`${folioPayments.createdAt} > now() - make_interval(mins => ${INVOICE_MINUTES})`,
+      ),
+    )
+    .orderBy(desc(folioPayments.createdAt))
+    .limit(1);
 
   if (!open?.invoiceId) return null;
 
@@ -158,55 +156,57 @@ const openInvoiceOf = async (orgId: string, folioId: string, amount: number) => 
   return invoice.status === 'pending' ? invoice : null;
 };
 
+/** How long an invoice may stay payable: never past the time the room is kept. */
+const minutesToPay = (reservation: ReservationRow) => {
+  if (reservation.status !== 'pending') return INVOICE_MINUTES;
+
+  const left = reservation.heldUntil
+    ? Math.floor((reservation.heldUntil.getTime() - Date.now()) / 60_000)
+    : 0;
+
+  if (left < 1) {
+    throw conflict('The room is no longer kept for this booking: book again', {
+      code: 'HOLD_GONE',
+    });
+  }
+
+  return Math.min(left, INVOICE_MINUTES);
+};
+
 const pay = siteCallsCore('booking')
   .route({ method: 'POST', path: '/reservations/pay', tags: ['Booking'] })
   .input(Lookup)
   .output(Payment)
-  .handler(async ({ input, context: { site: current, member } }) => {
-    const { folio, amount } = await withOrg(current.orgId, async (tx) => {
+  .handler(({ input, context: { site: current, member } }) =>
+    withOrg(current.orgId, async (tx) => {
       const reservation = await reservationOf(tx, current, input);
+
+      if (reservation.status !== 'pending' && reservation.status !== 'confirmed') {
+        throw conflict(`This booking is ${reservation.status}`);
+      }
 
       await assertMethodOn(tx, current.orgId, 'invoice');
 
-      if (
-        reservation.status === 'pending' &&
-        !(reservation.heldUntil && reservation.heldUntil > new Date())
-      ) {
-        throw conflict('The room is no longer kept for this reservation: book again', {
-          code: 'HOLD_GONE',
-        });
-      }
+      const expiresInMinutes = minutesToPay(reservation);
+      const folio = await folioOfReservation(tx, reservation.id);
 
-      if (reservation.status !== 'pending' && reservation.status !== 'confirmed') {
-        throw conflict(`This reservation is ${reservation.status}`);
-      }
+      if (!folio) throw conflict('This booking has no folio');
 
-      const owner = await folioOfReservation(tx, reservation.id);
-
-      if (!owner) throw conflict('This reservation has no folio');
-
-      const paid = (await totalOf(tx, owner.id)).paid;
+      const paid = (await totalOf(tx, folio.id)).paid;
 
       const target =
         reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
 
-      if (target - paid < 1) throw conflict('Nothing is due', { code: 'NOTHING_DUE' });
+      const amount = target - paid;
 
-      return { folio: owner, amount: target - paid };
-    });
+      if (amount < 1) throw conflict('Nothing is due', { code: 'NOTHING_DUE' });
 
-    const open = await openInvoiceOf(current.orgId, folio.id, amount);
+      const open = await openInvoiceOf(tx, current.orgId, folio.id, amount);
 
-    if (open) {
-      return { amount, status: 'pending', expiresAt: open.expiresAt, ...open.payment };
-    }
+      if (open) return { amount, expiresAt: open.expiresAt, ...open.payment };
 
-    const asked = await requestInvoice(member, folio, {
-      amount,
-      expiresInMinutes: OPEN_INVOICE_MINUTES,
-    });
-
-    return asked;
-  });
+      return requestInvoice(member, folio, { amount, expiresInMinutes }, tx);
+    }),
+  );
 
 export const websiteReservations = { lookup: lookUp, cancel, pay };

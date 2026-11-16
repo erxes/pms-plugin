@@ -29,6 +29,13 @@
       "when": 1794858285039,
       "tag": "0003_website_access",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1794860419263,
+      "tag": "0004_website_bookings",
+      "breakpoints": true
     }
   ]
 }

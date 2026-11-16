@@ -6,6 +6,7 @@ import { NewGuest } from '../guests/link.ts';
 import { loadRatePlan } from '../rates/quote.ts';
 import { conflict, Day, Id, IdempotencyKey, Text } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
+import { codeOf, rememberBooking } from './codes.ts';
 import { PublicReservation, shownReservation } from './reservations.ts';
 import { site, siteCallsCore } from './site.ts';
 
@@ -104,8 +105,16 @@ const reserve = siteCallsCore('booking')
       idempotencyKey: IdempotencyKey,
     }),
   )
-  .output(PublicReservation)
+  .output(PublicReservation.extend({ code: z.string() }))
   .handler(async ({ input, context: { site: current, member } }) => {
+    await withOrg(current.orgId, async (tx) => {
+      const hold = await holdOfSite(tx, current, input.holdId);
+
+      if (hold.status !== 'confirmed' && !isLive(hold)) {
+        throw conflict('That hold has expired or was released', { code: 'HOLD_GONE' });
+      }
+    });
+
     const party = await resolveParty(member, {
       customerId: null,
       guests: [NewGuest.parse(input.guest)],
@@ -136,7 +145,29 @@ const reserve = siteCallsCore('booking')
         party,
       );
 
-      return shownReservation(tx, current.orgId, reservation);
+      const same =
+        reservation.propertyId === hold.propertyId &&
+        reservation.roomTypeId === hold.roomTypeId &&
+        reservation.checkIn === hold.checkIn &&
+        reservation.checkOut === hold.checkOut &&
+        reservation.ratePlanId === input.ratePlanId;
+
+      if (!same) {
+        throw conflict('That idempotencyKey was used for another booking', {
+          code: 'IDEMPOTENCY_KEY_REUSED',
+        });
+      }
+
+      await rememberBooking(tx, {
+        orgId: current.orgId,
+        reservationId: reservation.id,
+        email: input.guest.email,
+      });
+
+      return {
+        ...(await shownReservation(tx, current.orgId, reservation)),
+        code: codeOf(current.orgId, reservation.id),
+      };
     });
   });
 

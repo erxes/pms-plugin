@@ -11,6 +11,7 @@ interface FakeInvoice {
   taxBuyer: TaxBuyer | null;
   taxReceipt: boolean;
   paid?: boolean;
+  expiresInMinutes: number | null;
 }
 
 type FakeReceipt = Pick<
@@ -73,13 +74,17 @@ export const fakePayments = (org: string) => {
       referenceId: string;
       taxBuyer?: TaxBuyer;
       taxReceipt?: boolean;
+      expiresInMinutes?: number;
     }) => {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+
       const invoice = {
         id: randomUUID(),
         amount: input.amount,
         referenceId: input.referenceId,
         taxBuyer: input.taxBuyer ?? null,
         taxReceipt: input.taxReceipt ?? true,
+        expiresInMinutes: input.expiresInMinutes ?? null,
       };
 
       data.invoices.set(invoice.id, invoice);
