@@ -166,12 +166,12 @@ export const ToggleList = ({
   name,
   label,
   options,
-  keepOne = false,
+  keepOne,
 }: {
   name: 'paymentMethods' | 'requiredGuestDetails';
   label: string;
   options: Record<string, Choice>;
-  keepOne?: boolean;
+  keepOne?: string;
 }) => {
   const { control } = useFormContext<SettingsValues>();
   const entries = Object.entries(options);
@@ -195,7 +195,7 @@ export const ToggleList = ({
             <ul className="flex flex-col divide-y rounded-md border">
               {entries.map(([option, { name: title, hint, icon: Icon }]) => {
                 const on = chosen.has(option);
-                const last = keepOne && on && chosen.size === 1;
+                const last = Boolean(keepOne) && on && chosen.size === 1;
                 const switchId = `${id}-${option}`;
 
                 return (
@@ -207,7 +207,9 @@ export const ToggleList = ({
                       <Icon className="size-4 shrink-0 text-muted-foreground" />
                       <span className="flex min-w-0 flex-col gap-0.5">
                         <span className="text-sm font-medium">{title}</span>
-                        <span className="text-xs text-muted-foreground">{hint}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {last ? `${hint} ${keepOne}` : hint}
+                        </span>
                       </span>
                     </label>
                     <Switch

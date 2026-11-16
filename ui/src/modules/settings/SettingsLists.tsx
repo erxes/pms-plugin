@@ -23,13 +23,13 @@ export const Payments = () => {
       title={t('Payments')}
       description={t(
         'payments-hint',
-        'How the desk can take money on a folio. A method that is off can’t be recorded or requested. Past payments stay as they are.',
+        'How the desk can take money on a folio. A method that is off can’t be recorded or requested.',
       )}
     >
       <ToggleList
         name="paymentMethods"
         label={t('Payment methods')}
-        keepOne
+        keepOne={t('pay-keep-one', 'At least one method stays on.')}
         options={
           {
             cash: {
@@ -76,7 +76,7 @@ export const Guests = () => {
       title={t('Guests')}
       description={t(
         'guests-section-hint',
-        'What the guest who stays must have on file. Check-in is refused until each detail that’s on is filled in.',
+        'Turn on what the desk must collect. Check-in waits until each one is filled in.',
       )}
     >
       <ToggleList

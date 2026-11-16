@@ -49,6 +49,7 @@ const useMissingDetails = (guest: Guest | undefined) => {
 export const CheckInForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const checkIn = useMutation(orpc.stay.checkIn.mutationOptions(useAfterChange(done)));
+  const panel = useRecordPanel();
   const guest = reservation.guests.find((linked) => linked.isPrimary);
   const missing = useMissingDetails(guest);
 
@@ -69,18 +70,21 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
       submit={t('Check in')}
     >
       {missing.length > 0 && guest && (
-        <div className="mx-2 my-1 flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
-          <IconAlertTriangle className="mt-px size-3.5 shrink-0 text-warning" />
-          <span>
+        <div className="flex flex-col items-start gap-1 px-2 py-1 text-xs">
+          <span className="flex items-start gap-1.5">
+            <IconAlertTriangle className="mt-px size-3.5 shrink-0 text-warning" />
             {t(
               'guest-details-missing',
-              'Add {{name}}’s {{details}} first. PMS settings need it before check-in.',
+              'Add {{name}}’s {{details}} first. PMS settings require it before check-in.',
               {
                 name: guest.name || t('the guest'),
                 details: missing.join(', '),
               },
             )}
           </span>
+          <Button type="button" variant="ghost" size="sm" onClick={() => panel?.setTab('guests')}>
+            {t('Open guests')}
+          </Button>
         </div>
       )}
       {!reservation.roomId && (
