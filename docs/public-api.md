@@ -8,9 +8,9 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 **What a key sees:** only its own organisation, only active properties, and only the properties staff chose (all when none are chosen). Another property answers 404, as if it did not exist. Each group of calls is turned on in Settings; a group that is off answers 403.
 
-**Errors** are `{ "code", "status", "message" }`: 400 bad input, 401 no key, a wrong key or the API is off, 403 group off, 404 not found, 429 too many calls.
+**Errors** carry `code`, `status` and `message`; a 400 adds `data.issues` naming each bad field. 400 bad input, 401 no key, a wrong key or the API is off, 403 group off, 404 not found, 429 too many calls.
 
-**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when.
+**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
 
 | Group        | Route                                                                            | Purpose                                                                                |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |

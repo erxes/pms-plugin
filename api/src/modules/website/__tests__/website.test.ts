@@ -70,7 +70,9 @@ describe('website API key', () => {
     const key = await website(client);
 
     expect((await call('/properties')).status).toBe(401);
-    expect((await call('/properties', `${key.slice(0, -1)}0`)).status).toBe(401);
+    expect(
+      (await call('/properties', `${key.slice(0, -1)}${key.endsWith('0') ? '1' : '0'}`)).status,
+    ).toBe(401);
     expect((await call('/properties', old)).status).toBe(401);
     expect((await call('/properties', key)).status).toBe(200);
 
