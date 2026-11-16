@@ -145,12 +145,10 @@ const reserve = siteCallsCore('booking')
         party,
       );
 
+      const used = await loadHold(tx, hold.id);
+
       const same =
-        reservation.propertyId === hold.propertyId &&
-        reservation.roomTypeId === hold.roomTypeId &&
-        reservation.checkIn === hold.checkIn &&
-        reservation.checkOut === hold.checkOut &&
-        reservation.ratePlanId === input.ratePlanId;
+        used.reservationId === reservation.id && reservation.ratePlanId === input.ratePlanId;
 
       if (!same) {
         throw conflict('That idempotencyKey was used for another booking', {

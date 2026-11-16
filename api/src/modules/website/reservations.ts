@@ -76,8 +76,13 @@ const notFound = () =>
   new ORPCError('NOT_FOUND', { message: 'No booking with that code and email' });
 
 /** A website booking, found only with its code and the email typed when booking. */
-const reservationOf = async (tx: Tx, current: Site, lookup: z.infer<typeof Lookup>) => {
-  const [row] = await tx
+const reservationOf = async (
+  tx: Tx,
+  current: Site,
+  lookup: z.infer<typeof Lookup>,
+  lock = true,
+) => {
+  const query = tx
     .select(reservationColumns)
     .from(reservations)
     .innerJoin(websiteBookings, eq(websiteBookings.reservationId, reservations.id))
@@ -86,8 +91,9 @@ const reservationOf = async (tx: Tx, current: Site, lookup: z.infer<typeof Looku
         eq(websiteBookings.codeHash, hashOf(lookup.code)),
         eq(websiteBookings.email, lookup.email.trim().toLowerCase()),
       ),
-    )
-    .for('update', { of: reservations });
+    );
+
+  const [row] = await (lock ? query.for('update', { of: reservations }) : query);
 
   if (!row) throw notFound();
 
@@ -103,7 +109,7 @@ const lookUp = site('booking')
   .input(Lookup)
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, site: current } }) =>
-    shownReservation(tx, current.orgId, await reservationOf(tx, current, input)),
+    shownReservation(tx, current.orgId, await reservationOf(tx, current, input, false)),
   );
 
 const cancel = siteCallsCore('booking')

@@ -115,8 +115,10 @@ describe('website booking', () => {
 
     const answers = await Promise.all([1, 2, 3].map(() => call('/reservations', key, body)));
     const numbers = answers.map((answer) => Booked.parse(answer.body).number);
+    const codes = answers.map((answer) => Booked.parse(answer.body).code);
 
     expect(new Set(numbers).size).toBe(1);
+    expect(new Set(codes).size).toBe(1);
     expect((await client.reservation.list({})).items).toHaveLength(1);
   });
 
