@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { RowInput } from './Panel.tsx';
 
-export const codeOf = (name: string) => {
+const codeOf = (name: string) => {
   const words = name
     .normalize('NFKD')
     .replaceAll(/[^A-Za-z0-9\s]/g, '')
