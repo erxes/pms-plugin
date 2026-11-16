@@ -13,6 +13,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { base, money, table } from '../table.ts';
+import { customers } from './customers.ts';
 import { type CancellationTier, properties, rooms, roomTypes } from './property.ts';
 import { ratePlans } from './rates.ts';
 
@@ -184,10 +185,22 @@ export const reservationGuests = table(
   {
     ...base(),
     reservationId: text().notNull(),
-    guestId: text().notNull(),
+    customerId: text(),
+    guestId: text(),
     isPrimary: boolean().notNull().default(false),
   },
   (t) => [
+    uniqueIndex('pms_reservation_guests_org_customer_key').on(
+      t.orgId,
+      t.reservationId,
+      t.customerId,
+    ),
+    index('pms_reservation_guests_org_customer_idx').on(t.orgId, t.customerId),
+    foreignKey({
+      name: 'pms_reservation_guests_customer_fk',
+      columns: [t.orgId, t.customerId],
+      foreignColumns: [customers.orgId, customers.customerId],
+    }).onUpdate('cascade'),
     uniqueIndex('pms_reservation_guests_org_pair_key').on(t.orgId, t.reservationId, t.guestId),
     uniqueIndex('pms_reservation_guests_org_primary_key')
       .on(t.orgId, t.reservationId)

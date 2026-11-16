@@ -99,8 +99,20 @@ export const manifest = {
   version: config.version,
   ui: { remote: 'pms_ui', entry: config.uiEntryUrl },
   api: { url: `${config.publicUrl}/api` },
-  scopes: ['customers:read', 'payments:read', 'payments:write'],
-  subscriptions: ['core.payment.*'],
+  scopes: [
+    'customers:read',
+    'customers:write',
+    'products:read',
+    'products:write',
+    'payments:read',
+    'payments:write',
+  ],
+  subscriptions: [
+    'core.payment.*',
+    'core.customer.updated',
+    'core.customer.merged',
+    'core.product.updated',
+  ],
   events: EVENTS.map(([type, label]) => ({
     type,
     label,

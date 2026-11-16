@@ -4,9 +4,9 @@ import { roomBlocks, roomTypes } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { conflict, found } from '../shared.ts';
 
-const { orgId, ...typeColumns } = getTableColumns(roomTypes);
+const { orgId, syncedAt, ...typeColumns } = getTableColumns(roomTypes);
 
-export type RoomTypeRow = Omit<typeof roomTypes.$inferSelect, 'orgId'>;
+export type RoomTypeRow = Omit<typeof roomTypes.$inferSelect, 'orgId' | 'syncedAt'>;
 
 export const roomTypeColumns = typeColumns;
 

@@ -158,6 +158,7 @@ const extend = writes(PERMISSIONS.stayManage)
         reservationId: extended.id,
         price,
         from: reservation.checkOut,
+        productId: place.booked.productId,
         withDiscount: false,
       }),
     );

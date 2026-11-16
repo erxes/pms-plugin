@@ -9,7 +9,7 @@ import { needs, writes } from '#/orpc.ts';
 import { assertRoomFree } from '../inventory/availability.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote } from '../rates/quote.ts';
-import { conflict, Day, Email, found, Id, invalid, Money, Short, Text } from '../shared.ts';
+import { conflict, Day, found, Id, invalid, Money, Short, Text } from '../shared.ts';
 import {
   assertBefore,
   assertDates,
@@ -31,10 +31,6 @@ const ModifyInput = z.object({
   ratePlanId: Id.optional(),
   discount: Money.optional(),
   channel: z.enum(CHANNELS).optional(),
-  customerId: Id.nullable().optional(),
-  contactName: Short.optional(),
-  contactEmail: Email.optional(),
-  contactPhone: Short.optional(),
   groupName: Short.optional(),
   specialRequests: Text.optional(),
   notes: Text.optional(),

@@ -1,19 +1,17 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { FormInput, FormSheet, FormTextarea, SaveForm } from '../components/Forms.tsx';
+import { Facts } from '../components/Page.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { Guest } from '../lib/api.ts';
 import { optional, text } from '../lib/form.ts';
-import { fullName, isoDay } from '../lib/format.ts';
+import { isoDay } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
+import { NewGuestFields, newGuestOf } from './GuestField.tsx';
 import { GuestReservations } from './GuestReservations.tsx';
 
-const contactOf = (form: FormData) => ({
-  firstName: text(form, 'firstName'),
-  lastName: text(form, 'lastName'),
-  email: text(form, 'email'),
-  phone: text(form, 'phone'),
+const ownOf = (form: FormData) => ({
   nationality: text(form, 'nationality'),
   preferences: text(form, 'preferences'),
   notes: text(form, 'notes'),
@@ -25,21 +23,21 @@ const personalOf = (form: FormData) => ({
   birthDate: optional(form, 'birthDate'),
 });
 
-const Contact = ({ guest }: { guest?: Guest }) => {
+const Contact = ({ guest }: { guest: Guest }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="grid grid-cols-2 gap-4">
-      <FormInput
-        label={t('First name')}
-        name="firstName"
-        required
-        defaultValue={guest?.firstName}
+    <div className="flex flex-col gap-2">
+      <Facts
+        rows={[
+          [t('Name'), guest.name],
+          [t('Phone'), guest.phone],
+          [t('Email'), guest.email],
+        ]}
       />
-      <FormInput label={t('Last name')} name="lastName" defaultValue={guest?.lastName} />
-      <FormInput label={t('Email')} name="email" type="email" defaultValue={guest?.email} />
-      <FormInput label={t('Phone')} name="phone" type="tel" defaultValue={guest?.phone} />
-      <FormInput label={t('Nationality')} name="nationality" defaultValue={guest?.nationality} />
+      <p className="text-xs text-muted-foreground">
+        {t('guest-contact-hint', 'Name, phone and email are changed in erxes contacts.')}
+      </p>
     </div>
   );
 };
@@ -75,6 +73,7 @@ const Notes = ({ guest }: { guest?: Guest }) => {
 
   return (
     <>
+      <FormInput label={t('Nationality')} name="nationality" defaultValue={guest?.nationality} />
       <FormTextarea
         label={t('Preferences')}
         name="preferences"
@@ -104,21 +103,29 @@ export const GuestSheet = ({
   const personal = can('pms.guest.personal') && !guest?.personalHidden;
 
   const save = (form: FormData) => {
-    const fields = { ...contactOf(form), ...(personal ? personalOf(form) : {}) };
+    const own = { ...ownOf(form), ...(personal ? personalOf(form) : {}) };
 
-    if (guest) update.mutate({ id: guest.id, ...fields });
-    else create.mutate(fields);
+    if (guest) update.mutate({ customerId: guest.customerId, ...own });
+    else create.mutate({ ...newGuestOf(form), ...own });
   };
 
   return (
-    <FormSheet open={open} onClose={onClose} title={guest ? fullName(guest) : t('New guest')}>
+    <FormSheet open={open} onClose={onClose} title={guest ? guest.name : t('New guest')}>
       <div className="flex flex-col gap-6">
         <SaveForm save={save} error={error} pending={isPending}>
-          <Contact guest={guest} />
+          {guest ? (
+            <Contact guest={guest} />
+          ) : (
+            <div className="grid grid-cols-2 gap-4">
+              <NewGuestFields name="" />
+            </div>
+          )}
           {personal && <Personal guest={guest} />}
           <Notes guest={guest} />
         </SaveForm>
-        {guest && can('pms.reservation.view') && <GuestReservations guestId={guest.id} />}
+        {guest && can('pms.reservation.view') && (
+          <GuestReservations customerId={guest.customerId} />
+        )}
       </div>
     </FormSheet>
   );

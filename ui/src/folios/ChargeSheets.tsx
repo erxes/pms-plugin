@@ -1,12 +1,14 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormInput, FormSelect, FormSheet, ReasonSheet, SaveForm } from '../components/Forms.tsx';
 import { pick } from '../housekeeping/options.ts';
 import type { FolioDetail } from '../lib/api.ts';
 import { optional, text } from '../lib/form.ts';
-import { toMinor } from '../lib/format.ts';
+import { toMajor, toMinor } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
+import { ProductField, type ProductPick } from './ProductField.tsx';
 import type { Item } from './types.ts';
 
 const CHARGE_KINDS = ['service', 'fee'] as const;
@@ -22,23 +24,45 @@ interface SheetProps {
 const ChargeForm = ({ folio, onClose }: Omit<SheetProps, 'open'>) => {
   const { t } = useTranslation('pms');
   const add = useMutation(orpc.folio.addCharge.mutationOptions(useAfterChange(onClose)));
+  const [kind, setKind] = useState<(typeof CHARGE_KINDS)[number]>('service');
+  const [product, setProduct] = useState<ProductPick | null>(null);
+  const listed = product?.currency === folio.currency ? product.price : null;
 
-  const save = (form: FormData) =>
+  const roomTypes = useQuery(
+    orpc.roomType.list.queryOptions({ input: { propertyId: folio.propertyId } }),
+  );
+
+  const rooms = (roomTypes.data?.items ?? []).flatMap((type) => type.productId ?? []);
+
+  const save = (form: FormData) => {
+    const price = text(form, 'unitPrice');
+
     add.mutate({
       folioId: folio.id,
-      kind: pick(CHARGE_KINDS, text(form, 'kind'), 'service'),
-      description: text(form, 'description'),
+      kind,
+      productId: kind === 'service' ? (product?.id ?? null) : null,
+      description: kind === 'fee' ? text(form, 'description') : undefined,
       quantity: Number(text(form, 'quantity') || '1'),
-      unitPrice: toMinor(text(form, 'unitPrice'), folio.currency),
+      unitPrice: price ? toMinor(price, folio.currency) : undefined,
       serviceDate: optional(form, 'serviceDate') ?? undefined,
     });
+  };
 
   return (
     <SaveForm save={save} error={add.error} pending={add.isPending} submit={t('Add charge')}>
-      <FormInput label={t('Description')} name="description" required />
+      <FormSelect
+        label={t('Kind')}
+        name="kind"
+        options={CHARGE_KINDS}
+        defaultValue="service"
+        onChange={(value) => setKind(pick(CHARGE_KINDS, value, 'service'))}
+      />
+      {kind === 'service' ? (
+        <ProductField label={t('Product')} value={product} hidden={rooms} onChange={setProduct} />
+      ) : (
+        <FormInput label={t('Description')} name="description" required />
+      )}
       <div className="grid grid-cols-2 gap-4">
-        <FormSelect label={t('Kind')} name="kind" options={CHARGE_KINDS} defaultValue="service" />
-        <FormInput label={t('Service date')} name="serviceDate" type="date" />
         <FormInput
           label={t('Quantity')}
           name="quantity"
@@ -49,13 +73,16 @@ const ChargeForm = ({ folio, onClose }: Omit<SheetProps, 'open'>) => {
           required
         />
         <FormInput
+          key={`${kind}-${product?.id ?? ''}`}
           label={`${t('Unit price')} (${folio.currency})`}
           name="unitPrice"
           type="number"
           min={0}
           step="0.01"
-          required
+          defaultValue={listed === null ? undefined : toMajor(listed, folio.currency)}
+          required={kind === 'fee' || listed === null}
         />
+        <FormInput label={t('Service date')} name="serviceDate" type="date" />
       </div>
     </SaveForm>
   );
@@ -150,7 +177,7 @@ const TransferForm = ({
   );
 
   const names = Object.fromEntries(
-    targets.map((other) => [other.id, `${other.number} · ${other.contactName}`]),
+    targets.map((other) => [other.id, `${other.number} · ${other.customerName ?? ''}`]),
   );
 
   return (

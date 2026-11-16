@@ -20,11 +20,6 @@ const NIGHT_COLUMNS: Column<Night>[] = [
   { header: 'Tax', cell: (row) => <Money amount={row.tax} currency={row.currency} /> },
 ];
 
-const contactOf = (reservation: ReservationDetail) =>
-  [reservation.contactName, reservation.contactPhone, reservation.contactEmail]
-    .filter(Boolean)
-    .join(' · ');
-
 export const ReservationFacts = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
 
@@ -38,7 +33,7 @@ export const ReservationFacts = ({ reservation }: { reservation: ReservationDeta
     [t('Children'), reservation.children],
     [t('Guest'), <GuestName key="guest" name={reservation.guestName} />],
     [t('Channel'), t(label(reservation.channel))],
-    [t('Contact'), contactOf(reservation)],
+    [t('Booked by'), reservation.customerName ?? ''],
     [t('Rate plan'), reservation.price.ratePlanName],
   ];
 

@@ -148,28 +148,11 @@ export const StaySheet = ({ reservation, open, onClose }: SheetProps) => {
   );
 };
 
-const ContactFields = ({ reservation }: { reservation: ReservationDetail }) => {
+const SourceFields = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
 
   return (
     <div className="grid grid-cols-2 gap-4">
-      <FormInput
-        label={t('Contact name')}
-        name="contactName"
-        defaultValue={reservation.contactName}
-      />
-      <FormInput
-        label={t('Contact phone')}
-        name="contactPhone"
-        type="tel"
-        defaultValue={reservation.contactPhone}
-      />
-      <FormInput
-        label={t('Contact email')}
-        name="contactEmail"
-        type="email"
-        defaultValue={reservation.contactEmail}
-      />
       <FormSelect
         label={t('Channel')}
         name="channel"
@@ -194,9 +177,6 @@ export const DetailsSheet = ({ reservation, open, onClose }: SheetProps) => {
     modify.mutate({
       id: reservation.id,
       channel: channelOf(form),
-      contactName: text(form, 'contactName'),
-      contactPhone: text(form, 'contactPhone'),
-      contactEmail: text(form, 'contactEmail'),
       groupName: text(form, 'groupName'),
       externalReference: text(form, 'externalReference') || null,
       specialRequests: text(form, 'specialRequests'),
@@ -206,7 +186,7 @@ export const DetailsSheet = ({ reservation, open, onClose }: SheetProps) => {
   return (
     <FormSheet open={open} onClose={onClose} title={t('Edit details')}>
       <SaveForm save={save} error={modify.error} pending={modify.isPending}>
-        <ContactFields reservation={reservation} />
+        <SourceFields reservation={reservation} />
         <FormTextarea
           label={t('Special requests')}
           name="specialRequests"

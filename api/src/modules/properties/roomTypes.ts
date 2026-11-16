@@ -1,15 +1,17 @@
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type Tx, uniqueViolation } from '#/db/client.ts';
+import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { ROOM_TYPE_STATUSES, roomTypes } from '#/db/schema/property.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads } from '#/orpc.ts';
 import { roomTypeColumns } from '../inventory/availability.ts';
 import { Code, conflict, found, Id, invalid, Labels, Name, Short, Text } from '../shared.ts';
+import { productCopy } from '../sync/copies.ts';
+import { createRoomProduct, updateRoomProduct } from '../sync/core-products.ts';
 import { loadProperty } from './properties.ts';
 
-export const RoomType = createSelectSchema(roomTypes).omit({ orgId: true });
+export const RoomType = createSelectSchema(roomTypes).omit({ orgId: true, syncedAt: true });
 
 const Fields = z.object({
   code: Code,
@@ -62,36 +64,76 @@ const list = reads(PERMISSIONS.view)
       .orderBy(asc(roomTypes.name)),
   }));
 
-const create = writes(PERMISSIONS.propertyManage)
+const assertCodeFree = async (tx: Tx, propertyId: string, code: string) => {
+  const [taken] = await tx
+    .select({ id: roomTypes.id })
+    .from(roomTypes)
+    .where(
+      and(eq(roomTypes.propertyId, propertyId), sql`lower(${roomTypes.code}) = lower(${code})`),
+    );
+
+  if (taken) throw conflict(`Another room type has the code ${code}`, { code: 'CODE_TAKEN' });
+};
+
+const create = callsCore(PERMISSIONS.propertyManage)
   .input(Fields.extend({ propertyId: Id }))
   .output(RoomType)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { member } }) => {
     assertOccupancy(input);
-    await loadProperty(tx, input.propertyId);
 
-    const [saved] = await tx
-      .insert(roomTypes)
-      .values({ ...input, orgId: member.orgId })
-      .returning(roomTypeColumns)
-      .catch(codeTaken(input.code));
+    const property = await withOrg(member.orgId, async (tx) => {
+      await assertCodeFree(tx, input.propertyId, input.code);
 
-    return found(saved, 'The room type was not saved');
+      return loadProperty(tx, input.propertyId);
+    });
+
+    const product = await createRoomProduct(member.orgId, {
+      name: input.name,
+      description: input.description,
+      currency: property.currency,
+    });
+
+    return withOrg(member.orgId, async (tx) => {
+      const [saved] = await tx
+        .insert(roomTypes)
+        .values({ ...input, ...productCopy(product), productId: product.id, orgId: member.orgId })
+        .returning(roomTypeColumns)
+        .catch(codeTaken(input.code));
+
+      return found(saved, 'The room type was not saved');
+    });
   });
 
-const update = writes(PERMISSIONS.propertyManage)
+const update = callsCore(PERMISSIONS.propertyManage)
   .input(Fields.partial().extend({ id: Id }))
   .output(RoomType)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
-    assertOccupancy({ ...(await loadRoomType(tx, id)), ...fields });
+  .handler(async ({ input: { id, ...fields }, context: { member } }) => {
+    const before = await withOrg(member.orgId, (tx) => loadRoomType(tx, id));
 
-    const [saved] = await tx
-      .update(roomTypes)
-      .set(fields)
-      .where(eq(roomTypes.id, id))
-      .returning(roomTypeColumns)
-      .catch(codeTaken(fields.code ?? ''));
+    assertOccupancy({ ...before, ...fields });
 
-    return found(saved, 'No such room type');
+    const renamed =
+      (fields.name !== undefined && fields.name !== before.name) ||
+      (fields.description !== undefined && fields.description !== before.description);
+
+    const product =
+      renamed && before.productId
+        ? await updateRoomProduct(member.orgId, before.productId, {
+            name: fields.name,
+            description: fields.description,
+          })
+        : null;
+
+    return withOrg(member.orgId, async (tx) => {
+      const [saved] = await tx
+        .update(roomTypes)
+        .set({ ...fields, ...(product && productCopy(product)) })
+        .where(eq(roomTypes.id, id))
+        .returning(roomTypeColumns)
+        .catch(codeTaken(fields.code ?? ''));
+
+      return found(saved, 'No such room type');
+    });
   });
 
 export const roomTypeProcedures = { list, create, update };

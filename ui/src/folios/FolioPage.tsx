@@ -60,7 +60,7 @@ const FolioBody = ({ folio }: { folio: FolioDetail }) => {
               {folio.reservationNumber}
             </RowLink>,
           ],
-          [t('Contact'), folio.contactName],
+          [t('Customer'), folio.customerName ?? ''],
           [t('Status'), <StatusBadge key="status" status={folio.status} />],
           [t('Currency'), folio.currency],
         ]}

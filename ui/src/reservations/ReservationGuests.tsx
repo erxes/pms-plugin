@@ -6,11 +6,10 @@ import { useTranslation } from 'react-i18next';
 import { type Column, DataList } from '../components/DataList.tsx';
 import { FormInput, FormSheet, SaveForm } from '../components/Forms.tsx';
 import { Section } from '../components/Page.tsx';
-import { GuestField, type GuestPick, NewGuestName } from '../guests/GuestField.tsx';
+import { GuestField, type GuestPick, NewGuestFields, newGuestOf } from '../guests/GuestField.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { ReservationDetail } from '../lib/api.ts';
 import { text } from '../lib/form.ts';
-import { fullName } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
 
@@ -21,7 +20,7 @@ const GuestActions = ({ guest }: { guest: Linked }) => {
   const after = useAfterChange();
   const primary = useMutation(orpc.reservation.setPrimaryGuest.mutationOptions(after));
   const remove = useMutation(orpc.reservation.removeGuest.mutationOptions(after));
-  const ids = { reservationId: guest.reservationId, guestId: guest.id };
+  const ids = { reservationId: guest.reservationId, customerId: guest.customerId };
 
   if (!guest.manage) return null;
 
@@ -56,7 +55,7 @@ const PrimaryBadge = ({ primary }: { primary: boolean }) => {
 };
 
 const COLUMNS: Column<Linked>[] = [
-  { header: 'Name', cell: (row) => fullName(row) },
+  { header: 'Name', cell: (row) => row.name },
   { header: 'Email', cell: (row) => row.email },
   { header: 'Phone', cell: (row) => row.phone },
   { header: 'Nationality', cell: (row) => row.nationality },
@@ -90,14 +89,8 @@ const AddGuestSheet = ({
       reservationId,
       guest:
         guest.kind === 'existing'
-          ? { guestId: guest.id }
-          : {
-              firstName: text(form, 'firstName'),
-              lastName: text(form, 'lastName'),
-              email: text(form, 'email'),
-              phone: text(form, 'phone'),
-              nationality: text(form, 'nationality'),
-            },
+          ? { customerId: guest.id }
+          : { ...newGuestOf(form), nationality: text(form, 'nationality') },
     });
   };
 
@@ -109,9 +102,7 @@ const AddGuestSheet = ({
           <SaveForm save={save} error={add.error} pending={add.isPending} submit={t('Add guest')}>
             {guest.kind === 'new' && (
               <div className="grid grid-cols-2 gap-4">
-                <NewGuestName name={guest.name} />
-                <FormInput label={t('Email')} name="email" type="email" />
-                <FormInput label={t('Phone')} name="phone" type="tel" />
+                <NewGuestFields name={guest.name} />
                 <FormInput label={t('Nationality')} name="nationality" />
               </div>
             )}
@@ -148,7 +139,7 @@ export const ReservationGuests = ({ reservation }: { reservation: ReservationDet
     >
       <DataList
         rows={rows}
-        rowKey={(row) => row.id}
+        rowKey={(row) => row.customerId}
         columns={COLUMNS}
         empty={t('No guests on this reservation')}
       />

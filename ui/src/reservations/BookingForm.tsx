@@ -2,9 +2,9 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
-import { FormInput, FormSelect, FormTextarea, SaveForm } from '../components/Forms.tsx';
+import { FormSelect, FormTextarea, SaveForm } from '../components/Forms.tsx';
 import type { ActiveProperty } from '../components/Page.tsx';
-import { GuestField, type GuestPick, NewGuestName } from '../guests/GuestField.tsx';
+import { GuestField, type GuestPick, NewGuestFields, newGuestOf } from '../guests/GuestField.tsx';
 import { useAccess } from '../lib/access.tsx';
 import { text } from '../lib/form.ts';
 import { label } from '../lib/format.ts';
@@ -16,11 +16,9 @@ import { ANY_ROOM, CHANNELS, channelOf, roomOf } from './options.ts';
 const MODES = ['hold', 'confirm'] as const;
 
 const guestsOf = (form: FormData, pick: GuestPick) => {
-  if (pick?.kind === 'existing') return [{ guestId: pick.id }];
+  if (pick?.kind === 'existing') return [{ customerId: pick.id }];
 
-  if (pick?.kind === 'new') {
-    return [{ firstName: text(form, 'firstName'), lastName: text(form, 'lastName') }];
-  }
+  if (pick?.kind === 'new') return [newGuestOf(form)];
 
   return [];
 };
@@ -59,10 +57,7 @@ const Contact = ({ guest, onGuest }: { guest: GuestPick; onGuest: (pick: GuestPi
           noneLabel={t('No guest yet')}
         />
       </div>
-      {guest?.kind === 'new' && <NewGuestName name={guest.name} />}
-      <FormInput label={t('Contact name')} name="contactName" />
-      <FormInput label={t('Contact phone')} name="contactPhone" type="tel" />
-      <FormInput label={t('Contact email')} name="contactEmail" type="email" />
+      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
       <FormSelect label={t('Channel')} name="channel" options={CHANNELS} defaultValue="direct" />
     </div>
   );
@@ -103,9 +98,6 @@ export const BookingForm = ({
       ...search,
       roomId: roomOf(form),
       channel: channelOf(form),
-      contactName: text(form, 'contactName'),
-      contactPhone: text(form, 'contactPhone'),
-      contactEmail: text(form, 'contactEmail'),
       guests: guestsOf(form, guest),
       specialRequests: text(form, 'specialRequests'),
       notes: text(form, 'notes'),

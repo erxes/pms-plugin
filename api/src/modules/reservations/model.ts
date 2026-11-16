@@ -1,32 +1,49 @@
-import { and, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
+import { customers } from '#/db/schema/customers.ts';
 import { type CancellationTier, rooms, roomTypes } from '#/db/schema/property.ts';
-import { guests, reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { PriceSnapshot } from '../rates/quote.ts';
 import { CancellationPolicy, conflict, found, invalid } from '../shared.ts';
 
-const { orgId, idempotencyKey, ...columns } = getTableColumns(reservations);
+const { orgId, idempotencyKey, contactName, contactEmail, contactPhone, ...columns } =
+  getTableColumns(reservations);
 
 export const reservationColumns = columns;
 
-export type ReservationRow = Omit<typeof reservations.$inferSelect, 'orgId' | 'idempotencyKey'>;
+type Hidden = 'orgId' | 'idempotencyKey' | 'contactName' | 'contactEmail' | 'contactPhone';
+
+export type ReservationRow = Omit<typeof reservations.$inferSelect, Hidden>;
 
 export const Reservation = createSelectSchema(reservations, {
   price: PriceSnapshot,
   cancellationPolicy: CancellationPolicy,
-}).omit({ orgId: true, idempotencyKey: true });
+}).omit({
+  orgId: true,
+  idempotencyKey: true,
+  contactName: true,
+  contactEmail: true,
+  contactPhone: true,
+});
 
 export const ReservationListed = Reservation.extend({
+  customerName: z.string().nullable(),
+  guestId: z.string().nullable(),
   guestName: z.string().nullable(),
   roomNumber: z.string().nullable(),
   roomTypeName: z.string(),
 });
 
+export const booker = alias(customers, 'booker');
+
 const listedColumns = {
   ...columns,
-  guestName: sql<string | null>`trim(${guests.firstName} || ' ' || ${guests.lastName})`,
+  customerName: booker.name,
+  guestId: reservationGuests.customerId,
+  guestName: customers.name,
   roomNumber: rooms.number,
   roomTypeName: roomTypes.name,
 };
@@ -37,6 +54,7 @@ export const selectListed = (tx: Tx) =>
     .from(reservations)
     .innerJoin(roomTypes, eq(roomTypes.id, reservations.roomTypeId))
     .leftJoin(rooms, eq(rooms.id, reservations.roomId))
+    .leftJoin(booker, eq(booker.customerId, reservations.customerId))
     .leftJoin(
       reservationGuests,
       and(
@@ -44,7 +62,7 @@ export const selectListed = (tx: Tx) =>
         eq(reservationGuests.isPrimary, true),
       ),
     )
-    .leftJoin(guests, eq(guests.id, reservationGuests.guestId));
+    .leftJoin(customers, eq(customers.customerId, reservationGuests.customerId));
 
 export const listedReservation = async (tx: Tx, id: string) =>
   found((await selectListed(tx).where(eq(reservations.id, id)))[0], 'No such reservation');

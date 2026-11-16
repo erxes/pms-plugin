@@ -15,11 +15,16 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   Both check the permission and run the handler in `withOrg(member.orgId)`, so
   row-level security shows `context.tx` one organisation's rows. Queries carry
   no org filter; only an insert sets `orgId`, from `context.member`.
-- Call core (`core.forOrg(orgId)...`) outside `context.tx`; a failed core call
-  must not roll back the plugin's own change.
+- Call core (`core.forOrg(orgId)...`) outside a transaction. A procedure that
+  needs core is built on `callsCore(action)`: it calls core first, then writes
+  in `withOrg(member.orgId, ...)`.
+- People and products are core's. Get a customer with `resolveGuests` or
+  `customerOf` (`src/modules/guests/link.ts`) and a product with `getProduct`
+  (`src/modules/sync/core-products.ts`); store core's id.
 - `src/events.ts` takes the events core delivers (`POST /api/events`, verified
   with `verifyCoreEvent`): a paid, refunded or expired core invoice updates its
-  folio payment.
+  folio payment, a changed or merged customer and a changed product update
+  PMS's copy (`src/modules/sync/copies.ts`).
 - Tables are in `src/db/schema/` by area. `src/db/outbox.ts` publishes events
   and audit entries in the transaction of the change, and keeps each record's
   timeline in `pms_history`.

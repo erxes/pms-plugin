@@ -1,28 +1,75 @@
 import { type DeliveredEvent, verifyCoreEvent } from '@erxes/plugin-sdk';
+import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { roomTypes } from '#/db/schema/property.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
+import { mergeCustomers, refreshCustomer, refreshRoomTypes } from '#/modules/sync/copies.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),
   referenceType: z.string().nullable(),
 });
 
+const MergePayload = z.object({ mergedIds: z.array(z.string()) });
+
+const applyPayment = async (org: string, payload: unknown) => {
+  const parsed = PaymentPayload.safeParse(payload);
+
+  if (!parsed.success || parsed.data.referenceType !== INVOICE_REFERENCE) return;
+
+  const invoice = await core.forOrg(org).payments.getInvoice({ id: parsed.data.invoiceId });
+
+  await syncInvoice(org, invoice);
+};
+
+const applyProduct = async (org: string, id: string) => {
+  const [sold] = await withOrg(org, (tx) =>
+    tx.select({ id: roomTypes.id }).from(roomTypes).where(eq(roomTypes.productId, id)),
+  );
+
+  if (!sold) return;
+
+  const product = await core.forOrg(org).products.get({ id });
+
+  await withOrg(org, (tx) => refreshRoomTypes(tx, product));
+};
+
 export const applyEvent = async (event: DeliveredEvent) => {
-  if (!event.data.type.startsWith('core.payment.')) return;
+  const org = event.organizationId;
+  const { type, payload, subjectType, subjectId, entityId } = event.data;
 
-  const payload = PaymentPayload.safeParse(event.data.payload);
+  if (type.startsWith('core.payment.')) {
+    await applyPayment(org, payload);
 
-  if (!payload.success || payload.data.referenceType !== INVOICE_REFERENCE) return;
+    return;
+  }
 
-  const invoice = await core
-    .forOrg(event.organizationId)
-    .payments.getInvoice({ id: payload.data.invoiceId });
+  if (type.startsWith('core.product.')) {
+    if (entityId) await applyProduct(org, entityId);
 
-  await syncInvoice(event.organizationId, invoice);
+    return;
+  }
+
+  if (subjectType !== 'customer' || !subjectId) return;
+
+  if (type === 'core.customer.merged') {
+    const { mergedIds } = MergePayload.parse(payload);
+
+    await withOrg(org, (tx) => mergeCustomers(tx, subjectId, mergedIds));
+
+    return;
+  }
+
+  if (type === 'core.customer.updated') {
+    const customer = await core.forOrg(org).customers.get({ id: subjectId });
+
+    await withOrg(org, (tx) => refreshCustomer(tx, customer));
+  }
 };
 
 export const eventsRouter = (): Router => {

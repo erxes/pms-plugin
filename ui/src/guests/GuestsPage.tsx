@@ -8,7 +8,6 @@ import { type Column, DataList } from '../components/DataList.tsx';
 import { ErrorText, Page } from '../components/Page.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { Guest } from '../lib/api.ts';
-import { fullName } from '../lib/format.ts';
 import { orpc } from '../orpc.ts';
 import { GuestSheet } from './GuestSheet.tsx';
 
@@ -18,7 +17,7 @@ const documentOf = (guest: Guest) =>
 const columnsOf = (open: (guest: Guest) => void, personal: boolean): Column<Guest>[] => [
   {
     header: 'Guest',
-    cell: (row) => <RowButton onClick={() => open(row)}>{fullName(row)}</RowButton>,
+    cell: (row) => <RowButton onClick={() => open(row)}>{row.name}</RowButton>,
   },
   { header: 'Email', cell: (row) => row.email },
   { header: 'Phone', cell: (row) => row.phone },
@@ -71,7 +70,7 @@ export const GuestsPage = () => {
         <ErrorText error={guests.error} />
         <DataList
           rows={rows}
-          rowKey={(row) => row.id}
+          rowKey={(row) => row.customerId}
           columns={columnsOf(setOpened, can('pms.guest.personal'))}
           empty={guests.isPending ? t('Loading…') : t('No guests found')}
         />
