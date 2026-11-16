@@ -174,14 +174,3 @@ export const Stat = ({
     {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
   </div>
 );
-
-export const Facts = ({ rows }: { rows: [string, ReactNode][] }) => (
-  <dl className="grid grid-cols-2 gap-x-6 gap-y-3 md:grid-cols-4">
-    {rows.map(([name, value]) => (
-      <div key={name} className="flex flex-col gap-1">
-        <dt className="text-xs text-muted-foreground">{name}</dt>
-        <dd className="text-sm">{value}</dd>
-      </div>
-    ))}
-  </dl>
-);

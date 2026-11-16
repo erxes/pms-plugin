@@ -14,7 +14,7 @@ standard is kept, where the build differs, and what is not built yet.
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
-| Other        | `pms_settings`, `pms_history`                                      | `settings`, `history`, `report`                              |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                         |
 
 ## Rules the code keeps
 
@@ -82,7 +82,11 @@ of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
 `pms.inventory_hold.created/confirmed/released`, `pms.stay.checked_in/checked_out/room_moved`,
 `pms.room.status_changed`, `pms.housekeeping.task_created/task_completed`,
 `pms.maintenance.order_completed`, `pms.folio.balance_changed`. Reservation and stay events carry
-the customer who booked as their subject.
+the customer who booked as their subject. Four more feed the Activity tab:
+`pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`.
+
+Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
+Activity tab. A stay's events sit on its reservation.
 
 ## Where it differs from the standard
 
@@ -102,6 +106,7 @@ the customer who booked as their subject.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
-- Dropping `pms_guests`, `guest_id` and the `contact_*` columns, once every organisation has moved.
+- Dropping `pms_guests`, `guest_id`, the `contact_*` columns and `pms_history` (no longer read or
+  written), once every organisation has moved.
 - Deleting a room type or a rate plan (they are made inactive).
 - Mongolian translations: the UI text is English, through `t()`.

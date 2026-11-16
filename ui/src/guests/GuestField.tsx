@@ -3,9 +3,10 @@ import { useQuery } from '@tanstack/react-query';
 import { Command, EntityPicker } from 'erxes-ui';
 import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FormInput } from '../components/Forms.tsx';
+import { RowInput } from '../components/Panel.tsx';
 import { PickerField } from '../components/PickerField.tsx';
 import type { Guest } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
 import { text } from '../lib/form.ts';
 import { orpc } from '../orpc.ts';
 
@@ -93,6 +94,7 @@ export const GuestField = ({
   return (
     <PickerField
       label={label}
+      icon={FIELD_ICONS.guests}
       shown={shownOf(value, t('New guest'))}
       placeholder={noneLabel ?? t('Pick a guest')}
     >
@@ -122,21 +124,30 @@ export const NewGuestFields = ({ name }: { name: string }) => {
 
   return (
     <>
-      <FormInput
+      <RowInput
         key={`first-${name}`}
         label={t('First name')}
+        icon={FIELD_ICONS.name}
         name="firstName"
         required
         defaultValue={seed.firstName}
       />
-      <FormInput
+      <RowInput
         key={`last-${name}`}
         label={t('Last name')}
+        icon={FIELD_ICONS.name}
         name="lastName"
         defaultValue={seed.lastName}
       />
-      <FormInput label={t('Phone')} name="phone" type="tel" minLength={3} maxLength={40} />
-      <FormInput label={t('Email')} name="email" type="email" />
+      <RowInput
+        label={t('Phone')}
+        icon={FIELD_ICONS.phone}
+        name="phone"
+        type="tel"
+        minLength={3}
+        maxLength={40}
+      />
+      <RowInput label={t('Email')} icon={FIELD_ICONS.email} name="email" type="email" />
     </>
   );
 };

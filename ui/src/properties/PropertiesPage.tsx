@@ -19,7 +19,7 @@ import {
 import { useAccess } from '../lib/access.tsx';
 import type { Outputs } from '../lib/api.ts';
 import { FIELD_ICONS } from '../lib/fieldIcons.ts';
-import { label } from '../lib/format.ts';
+import { label, useOptions } from '../lib/format.ts';
 import { RECORDS } from '../lib/records.ts';
 import { orpc } from '../orpc.ts';
 import { PROPERTY_STATUSES, PROPERTY_TYPES } from './PropertyForm.tsx';
@@ -31,8 +31,7 @@ const TYPE = RECORDS.property.type;
 const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
 
-  const options = (values: readonly string[]) =>
-    values.map((value) => ({ value, label: t(label(value)) }));
+  const options = useOptions();
 
   return [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },

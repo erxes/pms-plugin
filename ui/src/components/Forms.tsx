@@ -1,7 +1,6 @@
-import { Button, Input, Select, Sheet, Switch, Textarea } from 'erxes-ui';
+import { Button, Input, Select, Switch } from 'erxes-ui';
 import { type ComponentProps, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { text } from '../lib/form.ts';
 import { label as labelOf } from '../lib/format.ts';
 import { ErrorText, Field } from './Page.tsx';
 
@@ -16,16 +15,6 @@ export const FormInput = ({ label, ...props }: Named & ComponentProps<typeof Inp
   return (
     <Field label={label} htmlFor={id}>
       <Input id={id} {...props} />
-    </Field>
-  );
-};
-
-export const FormTextarea = ({ label, ...props }: Named & ComponentProps<typeof Textarea>) => {
-  const id = useId();
-
-  return (
-    <Field label={label} htmlFor={id}>
-      <Textarea id={id} {...props} />
     </Field>
   );
 };
@@ -120,62 +109,5 @@ export const SaveForm = ({
         </Button>
       </div>
     </form>
-  );
-};
-
-export const FormSheet = ({
-  open,
-  onClose,
-  title,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  children: ReactNode;
-}) => (
-  <Sheet open={open} onOpenChange={(next) => !next && onClose()}>
-    <Sheet.View className="sm:max-w-lg">
-      <Sheet.Header>
-        <Sheet.Title>{title}</Sheet.Title>
-        <Sheet.Description className="sr-only">{title}</Sheet.Description>
-        <Sheet.Close />
-      </Sheet.Header>
-      <Sheet.Content className="overflow-y-auto">{open && children}</Sheet.Content>
-    </Sheet.View>
-  </Sheet>
-);
-
-export const ReasonSheet = ({
-  open,
-  onClose,
-  title,
-  submit,
-  mutation,
-  onSubmit,
-  children,
-}: {
-  open: boolean;
-  onClose: () => void;
-  title: string;
-  submit: string;
-  mutation: { error: { message: string } | null; isPending: boolean };
-  onSubmit: (reason: string, form: FormData) => void;
-  children?: ReactNode;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <FormSheet open={open} onClose={onClose} title={title}>
-      <SaveForm
-        save={(form) => onSubmit(text(form, 'reason'), form)}
-        error={mutation.error}
-        pending={mutation.isPending}
-        submit={submit}
-      >
-        {children}
-        <FormTextarea label={t('Reason')} name="reason" required rows={3} />
-      </SaveForm>
-    </FormSheet>
   );
 };

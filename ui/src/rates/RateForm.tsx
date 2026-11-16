@@ -1,8 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { useFormat } from 'erxes-ui';
+import { Checkbox, PanelFormRow, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { FormInput, FormSelect, FormSheet, SaveForm } from '../components/Forms.tsx';
+import { PanelForm, RowInput, RowSelect } from '../components/Panel.tsx';
 import type { Rate, RoomType } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
 import { optional, text } from '../lib/form.ts';
 import { toMajor, toMinor } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
@@ -40,101 +41,48 @@ const Weekdays = ({ rate }: { rate?: Rate }) => {
   const nameOf = useWeekdayName();
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="text-sm font-medium">{t('Days of the week (none: every day)')}</legend>
-      <div className="flex flex-wrap gap-3">
+    <PanelFormRow
+      label={t('Days of the week')}
+      icon={FIELD_ICONS.date}
+      hint={t('weekdays-hint', 'None: every day')}
+    >
+      <span className="flex flex-wrap gap-3 text-xs">
         {WEEKDAYS.map((day) => (
-          <label key={day} className="flex items-center gap-1 text-sm">
-            <input
-              type="checkbox"
+          <label key={day} className="flex items-center gap-1">
+            <Checkbox
               name="daysOfWeek"
-              value={day}
+              value={String(day)}
               defaultChecked={rate?.daysOfWeek?.includes(day) ?? false}
             />
             {nameOf(day)}
           </label>
         ))}
-      </div>
-    </fieldset>
+      </span>
+    </PanelFormRow>
   );
 };
 
-const Fields = ({
-  rate,
-  roomTypes,
-  currency,
-}: {
-  rate?: Rate;
-  roomTypes: RoomType[];
-  currency: string;
-}) => {
-  const { t } = useTranslation('pms');
-  const major = (amount = 0) => toMajor(amount, currency);
+const money = { icon: FIELD_ICONS.amount, type: 'number', min: 0, step: 'any' };
 
-  return (
-    <div className="grid grid-cols-2 gap-4">
-      <FormSelect
-        label={t('Room type')}
-        name="roomTypeId"
-        required
-        options={roomTypes.map((type) => type.id)}
-        names={Object.fromEntries(roomTypes.map((type) => [type.id, type.name]))}
-        defaultValue={rate?.roomTypeId ?? roomTypes[0]?.id}
-      />
-      <MoneyInput
-        label={t('Price per night ({{currency}})', { currency })}
-        name="amount"
-        required
-        defaultValue={rate ? major(rate.amount) : ''}
-      />
-      <MoneyInput
-        label={t('Extra adult')}
-        name="extraAdult"
-        defaultValue={major(rate?.extraAdult)}
-      />
-      <MoneyInput
-        label={t('Extra child')}
-        name="extraChild"
-        defaultValue={major(rate?.extraChild)}
-      />
-      <FormInput
-        label={t('From')}
-        name="dateFrom"
-        type="date"
-        defaultValue={rate?.dateFrom ?? ''}
-      />
-      <FormInput label={t('Until')} name="dateTo" type="date" defaultValue={rate?.dateTo ?? ''} />
-    </div>
-  );
-};
-
-const MoneyInput = (props: {
-  label: string;
-  name: string;
-  required?: boolean;
-  defaultValue: number | string;
-}) => <FormInput type="number" min={0} step="any" {...props} />;
-
-export const RateSheet = ({
+export const RateForm = ({
   ratePlanId,
   rate,
   roomTypes,
   currency,
-  open,
-  onClose,
+  done,
 }: {
   ratePlanId: string;
   rate?: Rate;
   roomTypes: RoomType[];
   currency: string;
-  open: boolean;
-  onClose: () => void;
+  done: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const after = useAfterChange(onClose);
+  const after = useAfterChange(done);
   const create = useMutation(orpc.rate.create.mutationOptions(after));
   const update = useMutation(orpc.rate.update.mutationOptions(after));
   const { error, isPending } = rate ? update : create;
+  const major = (amount = 0) => toMajor(amount, currency);
 
   const save = (form: FormData) => {
     if (rate) update.mutate({ id: rate.id, ...fieldsOf(form, currency) });
@@ -142,11 +90,56 @@ export const RateSheet = ({
   };
 
   return (
-    <FormSheet open={open} onClose={onClose} title={rate ? t('Edit price') : t('New price')}>
-      <SaveForm save={save} error={error} pending={isPending}>
-        <Fields rate={rate} roomTypes={roomTypes} currency={currency} />
-        <Weekdays rate={rate} />
-      </SaveForm>
-    </FormSheet>
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={isPending}
+      error={error}
+      submit={rate ? undefined : t('Add price')}
+    >
+      <RowSelect
+        label={t('Room type')}
+        icon={FIELD_ICONS.roomType}
+        name="roomTypeId"
+        required
+        options={roomTypes.map((type) => type.id)}
+        names={Object.fromEntries(roomTypes.map((type) => [type.id, type.name]))}
+        defaultValue={rate?.roomTypeId ?? roomTypes[0]?.id}
+      />
+      <RowInput
+        {...money}
+        label={t('Price per night ({{currency}})', { currency })}
+        name="amount"
+        required
+        defaultValue={rate ? major(rate.amount) : ''}
+      />
+      <RowInput
+        {...money}
+        label={t('Extra adult')}
+        name="extraAdult"
+        defaultValue={major(rate?.extraAdult)}
+      />
+      <RowInput
+        {...money}
+        label={t('Extra child')}
+        name="extraChild"
+        defaultValue={major(rate?.extraChild)}
+      />
+      <RowInput
+        label={t('From')}
+        icon={FIELD_ICONS.date}
+        name="dateFrom"
+        type="date"
+        defaultValue={rate?.dateFrom ?? ''}
+      />
+      <RowInput
+        label={t('Until')}
+        icon={FIELD_ICONS.date}
+        name="dateTo"
+        type="date"
+        defaultValue={rate?.dateTo ?? ''}
+      />
+      <Weekdays rate={rate} />
+    </PanelForm>
   );
 };

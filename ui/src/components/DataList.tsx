@@ -34,7 +34,9 @@ export const DataList = <T,>({
           {rows.map((row) => (
             <Table.Row key={rowKey(row)}>
               {columns.map((column) => (
-                <Table.Cell key={column.header}>{column.cell(row)}</Table.Cell>
+                <Table.Cell key={column.header}>
+                  <div className="px-2">{column.cell(row)}</div>
+                </Table.Cell>
               ))}
             </Table.Row>
           ))}

@@ -16,6 +16,7 @@ import { int, list, text } from '../lib/form.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { useProperty } from '../lib/property.tsx';
 import { orpc } from '../orpc.ts';
+import { PropertyRow } from '../rooms/Pickers.tsx';
 
 type RoomType = Outputs['roomType']['get'];
 
@@ -33,24 +34,6 @@ const fieldsOf = (form: FormData) => ({
   amenities: list(form, 'amenities'),
   status: ROOM_TYPE_STATUSES.find((status) => status === text(form, 'status')) ?? 'active',
 });
-
-const PropertyRow = ({ chosen }: { chosen?: string }) => {
-  const { t } = useTranslation('pms');
-  const { property, properties } = useProperty();
-
-  return (
-    <RowSelect
-      key={property?.id}
-      label={t('Property')}
-      icon={FIELD_ICONS.property}
-      name="propertyId"
-      required
-      options={properties.map((candidate) => candidate.id)}
-      names={Object.fromEntries(properties.map((candidate) => [candidate.id, candidate.name]))}
-      defaultValue={chosen ?? property?.id}
-    />
-  );
-};
 
 const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
   const { t } = useTranslation('pms');
@@ -92,6 +75,7 @@ const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
 
 const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: string }) => {
   const { t } = useTranslation('pms');
+  const { property } = useProperty();
 
   return (
     <PanelSection title={t('Room type')} nested>
@@ -109,7 +93,7 @@ const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: s
         required
         defaultValue={roomType?.code}
       />
-      {!roomType && <PropertyRow chosen={propertyId} />}
+      {!roomType && <PropertyRow value={propertyId ?? property?.id} />}
       <RowInput
         label={t('Beds')}
         icon={FIELD_ICONS.room}

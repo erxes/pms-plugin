@@ -1,21 +1,46 @@
+import { IconReceiptRefund, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { PanelSection, type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '../components/Cells.tsx';
-import { type Column, DataList } from '../components/DataList.tsx';
-import { Section } from '../components/Page.tsx';
+import { ActionsMenu, Loaded } from '../components/Panel.tsx';
+import { RecordRows } from '../components/RecordRows.tsx';
 import { StatusBadge } from '../components/StatusBadge.tsx';
-import { Act, RowActions } from '../frontdesk/RowActions.tsx';
 import { useAccess } from '../lib/access.tsx';
 import type { FolioDetail } from '../lib/api.ts';
 import { label } from '../lib/format.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
-import { RecordSheet, RefundSheet, RemoveSheet, RequestSheet } from './PaymentSheets.tsx';
+import { useFolio } from './folioRecord.ts';
+import { LineRow } from '../components/LineRow.tsx';
+import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from './types.ts';
 
-type Open = { kind: 'record' | 'request' } | { kind: 'remove' | 'refund'; payment: Payment };
+type Active = { kind: 'remove' | 'refund'; payment: Payment };
+
+const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: string }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <span className="flex min-w-0 items-center gap-1.5">
+      <StatusBadge status={payment.status} />
+      {payment.paidAmount !== payment.amount && (
+        <>
+          <span>{t('Paid')}</span>
+          <Money amount={payment.paidAmount} currency={currency} />
+        </>
+      )}
+      {payment.refundedAmount > 0 && (
+        <>
+          <span>{t('Refunded')}</span>
+          <Money amount={payment.refundedAmount} currency={currency} />
+        </>
+      )}
+      {payment.reference && <span className="truncate">{payment.reference}</span>}
+    </span>
+  );
+};
 
 const PaymentActions = ({
   payment,
@@ -24,7 +49,7 @@ const PaymentActions = ({
 }: {
   payment: Payment;
   editable: boolean;
-  onOpen: (open: Open) => void;
+  onOpen: (active: Active) => void;
 }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
@@ -34,78 +59,89 @@ const PaymentActions = ({
   const paid = payment.status === 'paid';
 
   return (
-    <RowActions>
-      {manage && editable && !invoice && paid && (
-        <Act onClick={() => onOpen({ kind: 'remove', payment })}>{t('Remove')}</Act>
-      )}
-      {manage && invoice && paid && (
-        <Act onClick={() => onOpen({ kind: 'refund', payment })}>{t('Refund')}</Act>
-      )}
-      {invoice && payment.status === 'pending' && (
-        <Act disabled={refresh.isPending} onClick={() => refresh.mutate({ paymentId: payment.id })}>
-          {t('Refresh')}
-        </Act>
-      )}
-    </RowActions>
+    <ActionsMenu
+      label={t('Payment actions')}
+      actions={[
+        {
+          label: t('Remove'),
+          icon: IconTrash,
+          destructive: true,
+          hidden: !(manage && editable && !invoice && paid),
+          onClick: () => onOpen({ kind: 'remove', payment }),
+        },
+        {
+          label: t('Refund'),
+          icon: IconReceiptRefund,
+          hidden: !(manage && invoice && paid),
+          onClick: () => onOpen({ kind: 'refund', payment }),
+        },
+        {
+          label: t('Refresh'),
+          icon: IconRefresh,
+          hidden: !(invoice && payment.status === 'pending') || refresh.isPending,
+          onClick: () => refresh.mutate({ paymentId: payment.id }),
+        },
+      ]}
+    />
   );
 };
 
-const columnsOf = (
-  currency: string,
-  editable: boolean,
-  onOpen: (open: Open) => void,
-): Column<Payment>[] => [
-  { header: 'Method', cell: (row) => label(row.method) },
-  { header: 'Amount', cell: (row) => <Money amount={row.amount} currency={currency} /> },
-  { header: 'Paid', cell: (row) => <Money amount={row.paidAmount} currency={currency} /> },
-  { header: 'Refunded', cell: (row) => <Money amount={row.refundedAmount} currency={currency} /> },
-  { header: 'Reference', cell: (row) => row.reference },
-  { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
-  { header: 'Created', cell: (row) => <DateTimeText value={row.createdAt} /> },
-  {
-    header: 'Actions',
-    cell: (row) => <PaymentActions payment={row} editable={editable} onOpen={onOpen} />,
-  },
-];
-
-export const FolioPayments = ({ folio }: { folio: FolioDetail }) => {
+const ActiveForm = ({
+  folio,
+  active,
+  done,
+}: {
+  folio: FolioDetail;
+  active: Active;
+  done: () => void;
+}) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const [open, setOpen] = useState<Open | null>(null);
-  const editable = folio.status === 'open';
-  const take = editable && can('pms.payment.manage');
-  const close = () => setOpen(null);
+
+  if (active.kind === 'remove') {
+    return (
+      <PanelSection title={t('Remove payment')} icon={IconTrash}>
+        <RemovePaymentForm payment={active.payment} currency={folio.currency} done={done} />
+      </PanelSection>
+    );
+  }
 
   return (
-    <Section
-      title={t('Payments')}
-      actions={
-        take && (
-          <>
-            <Button variant="outline" onClick={() => setOpen({ kind: 'record' })}>
-              {t('Record payment')}
-            </Button>
-            <Button variant="outline" onClick={() => setOpen({ kind: 'request' })}>
-              {t('Request online payment')}
-            </Button>
-          </>
-        )
-      }
-    >
-      <DataList
-        rows={folio.payments}
-        rowKey={(row) => row.id}
-        columns={columnsOf(folio.currency, editable, setOpen)}
-        empty={t('No payments yet')}
-      />
-      <RecordSheet folio={folio} open={open?.kind === 'record'} onClose={close} />
-      <RequestSheet folio={folio} open={open?.kind === 'request'} onClose={close} />
-      <RemoveSheet payment={open?.kind === 'remove' ? open.payment : null} onClose={close} />
-      <RefundSheet
-        currency={folio.currency}
-        payment={open?.kind === 'refund' ? open.payment : null}
-        onClose={close}
-      />
-    </Section>
+    <PanelSection title={t('Refund')} icon={IconReceiptRefund}>
+      <RefundForm payment={active.payment} currency={folio.currency} done={done} />
+    </PanelSection>
   );
 };
+
+const Payments = ({ folio }: { folio: FolioDetail }) => {
+  const { t } = useTranslation('pms');
+  const [active, setActive] = useState<Active | null>(null);
+
+  if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
+
+  return (
+    <div className="flex flex-col gap-1 p-1">
+      <RecordRows loading={false} error={null} empty={!folio.payments.length}>
+        {folio.payments.map((payment) => (
+          <LineRow
+            key={payment.id}
+            name={t(label(payment.method))}
+            amount={<Money amount={payment.amount} currency={folio.currency} />}
+            detail={<PaymentDetail payment={payment} currency={folio.currency} />}
+            date={<DateTimeText value={payment.createdAt} />}
+            actions={
+              <PaymentActions
+                payment={payment}
+                editable={folio.status === 'open'}
+                onOpen={setActive}
+              />
+            }
+          />
+        ))}
+      </RecordRows>
+    </div>
+  );
+};
+
+export const FolioPayments = ({ contentId }: TRecordSlotProps) => (
+  <Loaded query={useFolio(contentId)}>{(folio) => <Payments folio={folio} />}</Loaded>
+);

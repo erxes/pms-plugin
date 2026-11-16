@@ -1,10 +1,9 @@
-import { useQuery } from '@tanstack/react-query';
+import { PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../components/Cells.tsx';
-import { type ActiveProperty, ErrorText } from '../components/Page.tsx';
 import type { Outputs } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
 import { label } from '../lib/format.ts';
-import { orpc } from '../orpc.ts';
 
 export interface Search {
   checkIn: string;
@@ -18,9 +17,21 @@ export interface Choice {
   ratePlanId: string;
 }
 
-type Available = Outputs['availability']['search']['items'][number];
+export type Availability = Outputs['availability']['search'];
+
+type Available = Availability['items'][number];
 
 type Offer = Available['offers'][number];
+
+const bookable = (item: Available, offer: Offer) =>
+  offer.unavailable === null && item.available > 0;
+
+export const firstOffer = (availability: Availability | undefined, roomTypeId?: string) => {
+  const item = availability?.items.find((candidate) => candidate.roomType.id === roomTypeId);
+  const offer = item?.offers.find((candidate) => bookable(item, candidate));
+
+  return item && offer ? { roomTypeId: item.roomType.id, ratePlanId: offer.ratePlanId } : null;
+};
 
 const OfferButton = ({
   offer,
@@ -42,22 +53,23 @@ const OfferButton = ({
     <button
       type="button"
       disabled={refusal !== null}
+      aria-pressed={chosen}
       onClick={onChoose}
       className={
         chosen
-          ? 'flex items-center justify-between gap-3 rounded-md border border-primary bg-accent p-3 text-left text-sm'
-          : 'flex items-center justify-between gap-3 rounded-md border p-3 text-left text-sm hover:bg-accent disabled:opacity-60'
+          ? 'flex items-center justify-between gap-3 rounded-md border border-primary bg-accent px-2 py-1.5 text-left text-xs'
+          : 'flex items-center justify-between gap-3 rounded-md border px-2 py-1.5 text-left text-xs hover:bg-accent disabled:opacity-60'
       }
     >
-      <span className="flex flex-col gap-1">
+      <span className="flex flex-col gap-0.5">
         <span className="font-medium">{offer.ratePlanName}</span>
-        <span className="text-xs text-muted-foreground">{t(label(offer.mealPlan))}</span>
+        <span className="text-muted-foreground">{t(label(offer.mealPlan))}</span>
       </span>
       {refusal ? (
-        <span className="text-xs text-destructive">{refusal}</span>
+        <span className="text-destructive">{refusal}</span>
       ) : (
         offer.price && (
-          <span className="font-semibold">
+          <span className="font-semibold tabular-nums">
             <Money amount={offer.price.total} currency={currency} />
           </span>
         )
@@ -80,9 +92,9 @@ const RoomTypeOffers = ({
   const { t } = useTranslation('pms');
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between text-sm">
-        <span className="font-semibold">{item.roomType.name}</span>
+    <div className="flex flex-col gap-1">
+      <div className="flex items-center justify-between text-xs">
+        <span className="font-medium">{item.roomType.name}</span>
         <span className="text-muted-foreground">
           {t('rooms-free', { defaultValue: '{{count}} free', count: item.available })}
         </span>
@@ -105,41 +117,32 @@ const RoomTypeOffers = ({
 };
 
 export const Offers = ({
-  property,
-  search,
+  availability,
   choice,
   onChoose,
 }: {
-  property: ActiveProperty;
-  search: Search;
+  availability: Availability;
   choice: Choice | null;
   onChoose: (choice: Choice) => void;
 }) => {
   const { t } = useTranslation('pms');
 
-  const offers = useQuery(
-    orpc.availability.search.queryOptions({ input: { propertyId: property.id, ...search } }),
-  );
-
-  if (offers.isPending) return <p className="text-sm text-muted-foreground">{t('Loading…')}</p>;
-
-  if (offers.error) return <ErrorText error={offers.error} />;
-
   return (
-    <section className="flex flex-col gap-4">
-      <h3 className="text-sm font-semibold">{t('Choose a room and rate')}</h3>
-      {offers.data.items.map((item) => (
-        <RoomTypeOffers
-          key={item.roomType.id}
-          item={item}
-          currency={offers.data.currency}
-          choice={choice}
-          onChoose={onChoose}
-        />
-      ))}
-      {!offers.data.items.length && (
-        <p className="text-sm text-muted-foreground">{t('No room types to sell')}</p>
-      )}
-    </section>
+    <PanelSection title={t('Choose a room and rate')} icon={FIELD_ICONS.roomType}>
+      <div className="flex flex-col gap-3 px-2 py-1">
+        {availability.items.map((item) => (
+          <RoomTypeOffers
+            key={item.roomType.id}
+            item={item}
+            currency={availability.currency}
+            choice={choice}
+            onChoose={onChoose}
+          />
+        ))}
+        {!availability.items.length && (
+          <p className="text-xs text-muted-foreground">{t('No room types to sell')}</p>
+        )}
+      </div>
+    </PanelSection>
   );
 };

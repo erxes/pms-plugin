@@ -19,7 +19,7 @@ import {
 import { useAccess } from '../lib/access.tsx';
 import type { RoomType } from '../lib/api.ts';
 import { FIELD_ICONS } from '../lib/fieldIcons.ts';
-import { label } from '../lib/format.ts';
+import { useOptions } from '../lib/format.ts';
 import { usePropertyField } from '../lib/property.tsx';
 import { RECORDS } from '../lib/records.ts';
 import { orpc } from '../orpc.ts';
@@ -29,6 +29,7 @@ const TYPE = RECORDS.roomType.type;
 
 const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
+  const options = useOptions();
 
   return [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
@@ -39,7 +40,7 @@ const useFields = (): TListFilterField[] => {
       label: t('Status'),
       type: 'select',
       icon: FIELD_ICONS.status,
-      options: ROOM_TYPE_STATUSES.map((value) => ({ value, label: t(label(value)) })),
+      options: options(ROOM_TYPE_STATUSES),
     },
     { path: 'subject.bedConfiguration', label: t('Beds'), type: 'text', icon: FIELD_ICONS.room },
     {

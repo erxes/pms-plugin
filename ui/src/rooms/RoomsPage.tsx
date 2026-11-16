@@ -1,99 +1,125 @@
-import { IconBed, IconPlus } from '@tabler/icons-react';
+import { IconBed } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
-import { useState } from 'react';
+import {
+  type RecordTableColumnDef,
+  type TListFilterField,
+  useListFilterParams,
+  useOpenRecord,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { YesNo } from '../components/Cells.tsx';
-import { type Column, DataList } from '../components/DataList.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage, Section } from '../components/Page.tsx';
-import { StatusBadge } from '../components/StatusBadge.tsx';
+import { AddButton, ListPage } from '../components/ListPage.tsx';
+import {
+  column,
+  CursorTable,
+  moreColumn,
+  NameCell,
+  StatusCell,
+  TextCell,
+} from '../components/RecordList.tsx';
 import { useAccess } from '../lib/access.tsx';
-import type { Room } from '../lib/api.ts';
+import type { Outputs } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
+import { useOptions } from '../lib/format.ts';
+import { usePropertyField } from '../lib/property.tsx';
+import { RECORDS } from '../lib/records.ts';
 import { orpc } from '../orpc.ts';
-import { Blocks } from './Blocks.tsx';
-import { BlockSheet } from './BlockSheet.tsx';
-import { RoomActions, type RoomView } from './RoomActions.tsx';
-import { RoomSheet } from './RoomSheet.tsx';
+import { ROOM_STATES } from './RoomForm.tsx';
 
-interface Opened {
-  view: RoomView;
-  room?: Room;
-}
+type Listed = Outputs['room']['list']['items'][number];
 
-type Open = (view: RoomView, room?: Room) => void;
+const TYPE = RECORDS.room.type;
 
-const columnsOf = (typeNames: Map<string, string>, open: Open): Column<Room>[] => [
-  { header: 'Room', cell: (row) => <span className="font-medium">{row.number}</span> },
-  { header: 'Type', cell: (row) => typeNames.get(row.roomTypeId) ?? '' },
-  {
-    header: 'Building / floor',
-    cell: (row) => [row.building, row.floor].filter(Boolean).join(' / '),
-  },
-  { header: 'State', cell: (row) => <StatusBadge status={row.state} /> },
-  { header: 'Sellable', cell: (row) => <YesNo value={row.sellable} /> },
-  { header: ' ', cell: (row) => <RoomActions room={row} onOpen={open} /> },
-];
-
-const Rooms = ({
-  property,
-  opened,
-  open,
-  close,
-}: {
-  property: ActiveProperty;
-  opened: Opened | null;
-  open: Open;
-  close: () => void;
-}) => {
+const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
-  const input = { propertyId: property.id };
-  const rooms = useQuery(orpc.room.list.queryOptions({ input }));
-  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input }));
-  const types = roomTypes.data?.items ?? [];
-  const typeNames = new Map(types.map((type) => [type.id, type.name]));
+  const options = useOptions();
+  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: {} }));
 
-  return (
-    <div className="flex flex-col gap-6 p-4">
-      <Section title={t('Rooms')}>
-        <ErrorText error={rooms.error ?? roomTypes.error} />
-        <DataList
-          rows={rooms.data?.items ?? []}
-          rowKey={(row) => row.id}
-          columns={columnsOf(typeNames, open)}
-          empty={rooms.isPending ? t('Loading…') : t('No rooms yet')}
-        />
-      </Section>
-      <Blocks propertyId={property.id} />
-      <RoomSheet
-        propertyId={property.id}
-        room={opened?.room}
-        roomTypes={types}
-        open={opened?.view === 'room'}
-        onClose={close}
-      />
-      <BlockSheet room={opened?.room} open={opened?.view === 'block'} onClose={close} />
-    </div>
-  );
+  return [
+    { path: 'subject.number', label: t('Number'), type: 'text', icon: FIELD_ICONS.number },
+    usePropertyField(),
+    {
+      path: 'subject.roomTypeId',
+      label: t('Room type'),
+      type: 'select',
+      icon: FIELD_ICONS.roomType,
+      options: (roomTypes.data?.items ?? []).map((type) => ({
+        value: type.id,
+        label: `${type.propertyName} · ${type.name}`,
+      })),
+    },
+    {
+      path: 'subject.state',
+      label: t('State'),
+      type: 'select',
+      icon: FIELD_ICONS.status,
+      options: options(ROOM_STATES),
+    },
+    { path: 'subject.building', label: t('Building'), type: 'text', icon: FIELD_ICONS.address },
+    { path: 'subject.floor', label: t('Floor'), type: 'text', icon: FIELD_ICONS.floor },
+    { path: 'subject.sellable', label: t('Sellable'), type: 'boolean', icon: FIELD_ICONS.status },
+  ];
+};
+
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[] => {
+  const { t } = useTranslation('pms');
+
+  return [
+    moreColumn<Listed>(onOpen),
+    column<Listed>('name', t('Room'), FIELD_ICONS.number, 140, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
+    )),
+    column<Listed>('roomType', t('Room type'), FIELD_ICONS.roomType, 180, (row) => (
+      <TextCell>{row.roomTypeName}</TextCell>
+    )),
+    column<Listed>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
+      <TextCell>{row.propertyName}</TextCell>
+    )),
+    column<Listed>('building', t('Building'), FIELD_ICONS.address, 130, (row) => (
+      <TextCell>{row.building}</TextCell>
+    )),
+    column<Listed>('floor', t('Floor'), FIELD_ICONS.floor, 100, (row) => (
+      <TextCell>{row.floor}</TextCell>
+    )),
+    column<Listed>('state', t('State'), FIELD_ICONS.status, 150, (row) => (
+      <StatusCell status={row.state} />
+    )),
+    column<Listed>('sellable', t('Sellable'), FIELD_ICONS.status, 100, (row) => (
+      <TextCell>
+        <YesNo value={row.sellable} />
+      </TextCell>
+    )),
+  ];
 };
 
 export const RoomsPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const [opened, setOpened] = useState<Opened | null>(null);
-  const open: Open = (view, room) => setOpened({ view, room });
-
-  const newRoom = can('pms.room.manage') && (
-    <Button onClick={() => open('room')}>
-      <IconPlus />
-      {t('New room')}
-    </Button>
-  );
+  const { open } = useOpenRecord();
+  const filters = useListFilterParams();
+  const rooms = useQuery(orpc.room.list.queryOptions({ input: filters }));
+  const rows = rooms.data?.items ?? [];
 
   return (
-    <ScopedPage icon={IconBed} crumbs={[{ label: t('Rooms') }]} actions={() => newRoom}>
-      {(property) => (
-        <Rooms property={property} opened={opened} open={open} close={() => setOpened(null)} />
-      )}
-    </ScopedPage>
+    <ListPage
+      icon={IconBed}
+      title={t('Rooms')}
+      allLabel={t('All rooms')}
+      recordType={TYPE}
+      id="pms-rooms"
+      fields={useFields()}
+      count={rooms.data ? rows.length : undefined}
+      action={can('pms.room.manage') && <AddButton recordType={TYPE}>{t('New room')}</AddButton>}
+    >
+      <CursorTable
+        tableId="pms_rooms"
+        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
+        rows={rows}
+        loading={rooms.isPending}
+        error={rooms.error}
+        filtered={Boolean(filters.filter || filters.search)}
+        empty={t('no-rooms', 'No rooms yet. Add the rooms guests stay in.')}
+      />
+    </ListPage>
   );
 };

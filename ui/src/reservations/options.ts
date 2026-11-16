@@ -3,7 +3,7 @@ import { text } from '../lib/form.ts';
 
 type Channel = NonNullable<Inputs['reservation']['create']['channel']>;
 
-export type ReservationStatus = NonNullable<Inputs['reservation']['list']['statuses']>[number];
+type ReservationStatus = NonNullable<Inputs['reservation']['list']['statuses']>[number];
 
 export const CHANNELS = [
   'direct',
@@ -26,11 +26,3 @@ export const STATUSES = [
 
 export const channelOf = (form: FormData) =>
   CHANNELS.find((channel) => channel === text(form, 'channel')) ?? 'direct';
-
-export const ANY_ROOM = 'any';
-
-export const roomOf = (form: FormData) => {
-  const value = text(form, 'roomId');
-
-  return value && value !== ANY_ROOM ? value : null;
-};

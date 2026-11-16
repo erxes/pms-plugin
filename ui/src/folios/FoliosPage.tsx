@@ -1,92 +1,141 @@
+import { contactQueries } from '@erxes/core-contract/client';
 import { IconReceipt } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Input, Switch } from 'erxes-ui';
-import { useId, useState } from 'react';
+import {
+  ContactLink,
+  type RecordTableColumnDef,
+  RecordTableInlineCell,
+  type TListFilterField,
+  useListFilterParams,
+  useOpenRecord,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Money, RowLink } from '../components/Cells.tsx';
-import { type Column, DataList } from '../components/DataList.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '../components/Page.tsx';
-import { StatusBadge } from '../components/StatusBadge.tsx';
-import { LoadMore, StatusFilter } from '../housekeeping/StatusFilter.tsx';
+import { DateTimeText, Money } from '../components/Cells.tsx';
+import { ListPage } from '../components/ListPage.tsx';
+import {
+  column,
+  CursorTable,
+  moreColumn,
+  NameCell,
+  StatusCell,
+  TextCell,
+} from '../components/RecordList.tsx';
 import type { FolioListed } from '../lib/api.ts';
+import { FIELD_ICONS } from '../lib/fieldIcons.ts';
+import { useOptions } from '../lib/format.ts';
+import { usePropertyField } from '../lib/property.tsx';
+import { CUSTOMER_TYPE, RECORDS } from '../lib/records.ts';
 import { orpc } from '../orpc.ts';
 
-const STATUSES = ['open', 'closed'] as const;
+const TYPE = RECORDS.folio.type;
 
-const COLUMNS: Column<FolioListed>[] = [
-  { header: 'Folio', cell: (row) => <RowLink to={`/pms/folios/${row.id}`}>{row.number}</RowLink> },
-  {
-    header: 'Reservation',
-    cell: (row) => (
-      <RowLink to={`/pms/reservations/${row.reservationId}`}>{row.reservationNumber}</RowLink>
-    ),
-  },
-  { header: 'Customer', cell: (row) => row.customerName },
-  { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
-  {
-    header: 'Charges',
-    cell: (row) => <Money amount={row.totals.charges} currency={row.currency} />,
-  },
-  {
-    header: 'Paid',
-    cell: (row) => <Money amount={row.totals.paid - row.totals.refunded} currency={row.currency} />,
-  },
-  {
-    header: 'Balance',
-    cell: (row) => <Money amount={row.totals.balance} currency={row.currency} />,
-  },
-];
+const STATUSES = ['open', 'closed'] as const satisfies FolioListed['status'][];
 
-const Filters = ({
-  search,
-  onSearch,
-  unsettled,
-  onUnsettled,
-}: {
-  search: string;
-  onSearch: (search: string) => void;
-  unsettled: boolean;
-  onUnsettled: (unsettled: boolean) => void;
-}) => {
+const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
-  const id = useId();
+  const options = useOptions();
 
-  return (
-    <div className="flex flex-wrap items-center gap-4">
-      <Input
-        className="w-64"
-        type="search"
-        aria-label={t('Search')}
-        placeholder={t('Folio, reservation or contact')}
-        value={search}
-        onChange={(event) => onSearch(event.target.value)}
-      />
-      <div className="flex items-center gap-2">
-        <Switch id={id} checked={unsettled} onCheckedChange={onUnsettled} />
-        <label htmlFor={id} className="text-sm">
-          {t('Unsettled only')}
-        </label>
-      </div>
-    </div>
-  );
+  return [
+    { path: 'subject.number', label: t('Folio'), type: 'text', icon: FIELD_ICONS.number },
+    {
+      path: 'subject.reservationNumber',
+      label: t('Reservation'),
+      type: 'text',
+      icon: FIELD_ICONS.reservation,
+    },
+    {
+      path: 'subject.customerName',
+      label: t('Customer'),
+      type: 'text',
+      icon: FIELD_ICONS.customer,
+    },
+    usePropertyField(),
+    {
+      path: 'subject.status',
+      label: t('Status'),
+      type: 'select',
+      icon: FIELD_ICONS.status,
+      options: options(STATUSES),
+    },
+    { path: 'subject.balance', label: t('Balance'), type: 'number', icon: FIELD_ICONS.amount },
+    {
+      path: 'subject.unsettled',
+      label: t('Has a balance'),
+      type: 'boolean',
+      icon: FIELD_ICONS.amount,
+    },
+    { path: 'subject.createdAt', label: t('Created'), type: 'date', icon: FIELD_ICONS.date },
+    { path: 'subject.closedAt', label: t('Closed'), type: 'date', icon: FIELD_ICONS.date },
+  ];
 };
 
-const Folios = ({ property }: { property: ActiveProperty }) => {
+const CustomerCell = ({ row }: { row: FolioListed }) => (
+  <RecordTableInlineCell>
+    {row.customerId ? (
+      <ContactLink
+        contentType={CUSTOMER_TYPE}
+        contentId={row.customerId}
+        contacts={contactQueries}
+      />
+    ) : (
+      <span className="truncate">{row.customerName}</span>
+    )}
+  </RecordTableInlineCell>
+);
+
+const money = (amount: number, row: FolioListed) => (
+  <TextCell align="end">
+    <Money amount={amount} currency={row.currency} />
+  </TextCell>
+);
+
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioListed>[] => {
   const { t } = useTranslation('pms');
-  const [search, setSearch] = useState('');
-  const [unsettled, setUnsettled] = useState(false);
-  const [statuses, setStatuses] = useState<(typeof STATUSES)[number][]>([]);
-  const status = statuses.length === 1 ? statuses[0] : undefined;
+  const { open } = useOpenRecord();
+
+  return [
+    moreColumn<FolioListed>(onOpen),
+    column<FolioListed>('name', t('Folio'), FIELD_ICONS.number, 150, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
+    )),
+    column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 150, (row) => (
+      <NameCell
+        onOpen={() => open({ contentType: RECORDS.reservation.type, contentId: row.reservationId })}
+      >
+        {row.reservationNumber}
+      </NameCell>
+    )),
+    column<FolioListed>('customer', t('Customer'), FIELD_ICONS.customer, 200, (row) => (
+      <CustomerCell row={row} />
+    )),
+    column<FolioListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
+      <StatusCell status={row.status} />
+    )),
+    column<FolioListed>('charges', t('Charges'), FIELD_ICONS.amount, 130, (row) =>
+      money(row.totals.charges, row),
+    ),
+    column<FolioListed>('paid', t('Paid'), FIELD_ICONS.amount, 130, (row) =>
+      money(row.totals.paid - row.totals.refunded, row),
+    ),
+    column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 130, (row) =>
+      money(row.totals.balance, row),
+    ),
+    column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 170, (row) => (
+      <TextCell>
+        <DateTimeText value={row.createdAt} />
+      </TextCell>
+    )),
+  ];
+};
+
+export const FoliosPage = () => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+  const filters = useListFilterParams();
 
   const folios = useInfiniteQuery(
     orpc.folio.list.infiniteOptions({
-      input: (cursor: string | undefined) => ({
-        propertyId: property.id,
-        search: search.trim() || undefined,
-        unsettled: unsettled || undefined,
-        status,
-        cursor,
-      }),
+      input: (cursor: string | undefined) => ({ ...filters, cursor }),
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -95,38 +144,27 @@ const Folios = ({ property }: { property: ActiveProperty }) => {
   const rows = folios.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
-    <div className="flex flex-col gap-3 p-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Filters
-          search={search}
-          onSearch={setSearch}
-          unsettled={unsettled}
-          onUnsettled={setUnsettled}
-        />
-        <StatusFilter options={STATUSES} value={statuses} onChange={setStatuses} />
-      </div>
-      <ErrorText error={folios.error} />
-      <DataList
+    <ListPage
+      icon={IconReceipt}
+      title={t('Folios')}
+      allLabel={t('All folios')}
+      recordType={TYPE}
+      id="pms-folios"
+      fields={useFields()}
+      count={folios.data ? rows.length : undefined}
+      capped={folios.hasNextPage}
+    >
+      <CursorTable
+        tableId="pms_folios"
+        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
-        rowKey={(row) => row.id}
-        columns={COLUMNS}
-        empty={folios.isPending ? t('Loading…') : t('No folios')}
+        loading={folios.isPending}
+        error={folios.error}
+        hasNextPage={folios.hasNextPage}
+        fetchNextPage={() => void folios.fetchNextPage()}
+        filtered={Boolean(filters.filter || filters.search)}
+        empty={t('no-folios', 'No folios yet. Each reservation gets one.')}
       />
-      <LoadMore
-        more={folios.hasNextPage}
-        loading={folios.isFetchingNextPage}
-        onMore={() => void folios.fetchNextPage()}
-      />
-    </div>
-  );
-};
-
-export const FoliosPage = () => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <ScopedPage icon={IconReceipt} crumbs={[{ label: t('Folios') }]}>
-      {(property) => <Folios property={property} />}
-    </ScopedPage>
+    </ListPage>
   );
 };

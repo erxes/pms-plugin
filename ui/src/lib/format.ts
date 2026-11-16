@@ -1,4 +1,5 @@
 import { toIsoDay, useFormat } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
 
 const NO_MINOR = new Set([
   'BIF',
@@ -52,6 +53,12 @@ export const label = (value: string) => {
   const text = value.replaceAll('_', ' ');
 
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+};
+
+export const useOptions = () => {
+  const { t } = useTranslation('pms');
+
+  return (values: readonly string[]) => values.map((value) => ({ value, label: t(label(value)) }));
 };
 
 export const addDays = (day: string, days: number) => {
