@@ -96,7 +96,8 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
       />
       <RowInput
         key={`${kind}-${product?.id ?? ''}`}
-        label={`${t('Unit price')} (${folio.currency})`}
+        label={t('Unit price')}
+        unit={folio.currency}
         icon={FIELD_ICONS.amount}
         name="unitPrice"
         type="number"
@@ -138,7 +139,8 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
         required
       />
       <RowInput
-        label={`${t('Amount')} (${folio.currency})`}
+        label={t('Amount')}
+        unit={folio.currency}
         icon={FIELD_ICONS.amount}
         name="amount"
         type="number"

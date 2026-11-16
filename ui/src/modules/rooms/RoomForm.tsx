@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -117,6 +116,7 @@ const Fields = ({ room }: { room?: Room }) => {
         label={t('Sellable')}
         icon={FIELD_ICONS.status}
         name="sellable"
+        hint={t('sellable-hint', 'Off: guests can’t book it')}
         defaultChecked={room?.sellable ?? true}
       />
       <RowTextarea
@@ -162,18 +162,21 @@ export const RoomForm = ({
       error={error}
       readOnly={readOnly}
       submit={room ? undefined : t('Create room')}
+      next={
+        room
+          ? undefined
+          : t('room-next', 'It joins the calendar and front desk as vacant and clean.')
+      }
     >
-      <PanelSection title={t('Room')} nested>
-        <RowInput
-          label={t('Number')}
-          icon={FIELD_ICONS.number}
-          name="number"
-          required
-          defaultValue={room?.number}
-        />
-        <Place room={room} defaults={defaults} />
-        <Fields room={room} />
-      </PanelSection>
+      <RowInput
+        label={t('Number')}
+        icon={FIELD_ICONS.number}
+        name="number"
+        required
+        defaultValue={room?.number}
+      />
+      <Place room={room} defaults={defaults} />
+      <Fields room={room} />
     </PanelForm>
   );
 };

@@ -54,7 +54,12 @@ export const CompleteForm = ({ order, done }: FormProps) => {
         min={0}
         step="0.01"
       />
-      <RowInput label={t('Cost reference')} icon={FIELD_ICONS.code} name="costReference" />
+      <RowInput
+        label={t('Reference')}
+        hint={t('reference-hint', 'Invoice or order number')}
+        icon={FIELD_ICONS.code}
+        name="costReference"
+      />
     </PanelForm>
   );
 };

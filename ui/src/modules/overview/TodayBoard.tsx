@@ -22,7 +22,7 @@ const COLUMNS: Column<ReservationListed>[] = [
 export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const board = useQuery(orpc.stay.board.queryOptions({ input: { propertyId } }));
-  const empty = board.isPending ? t('Loading…') : t('None');
+  const empty = (text: string) => (board.isPending ? t('Loading…') : text);
 
   return (
     <>
@@ -31,11 +31,15 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
         <DataList
           rows={[...(board.data?.overdue ?? []), ...(board.data?.arrivals ?? [])]}
           columns={COLUMNS}
-          empty={empty}
+          empty={empty(t('No arrivals today'))}
         />
       </Section>
       <Section title={t('Departures')}>
-        <DataList rows={board.data?.departures ?? []} columns={COLUMNS} empty={empty} />
+        <DataList
+          rows={board.data?.departures ?? []}
+          columns={COLUMNS}
+          empty={empty(t('No departures today'))}
+        />
       </Section>
     </>
   );

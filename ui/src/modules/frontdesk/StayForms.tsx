@@ -100,7 +100,8 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       )}
       {leave && (
         <RowSwitch
-          label={t('Check out with balance')}
+          label={t('Leave balance')}
+          hint={t('leave-balance-hint', 'Check out while the folio still has money due')}
           icon={FIELD_ICONS.amount}
           name="leaveBalance"
         />
@@ -155,7 +156,7 @@ export const ExtendForm = ({ reservation, done }: FormProps) => {
       submit={t('Extend')}
     >
       <RowDate
-        label={t('New check-out date')}
+        label={t('Check-out')}
         icon={FIELD_ICONS.date}
         name="checkOut"
         required

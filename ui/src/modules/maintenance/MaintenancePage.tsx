@@ -165,7 +165,10 @@ export const MaintenancePage = () => {
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
         records={t('records-maintenance-orders', 'maintenance orders')}
-        empty={t('no-maintenance', 'No maintenance orders yet.')}
+        empty={t(
+          'no-maintenance',
+          'No maintenance orders yet. Report a problem here or from a housekeeping task.',
+        )}
       />
     </ListPage>
   );

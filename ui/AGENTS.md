@@ -37,10 +37,14 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   form. `RecordRows` (`src/components/RecordRows.tsx`) lists child records in a
   tab. No sheet and no form in a dialog. A slot reaches its panel with
   erxes-ui's `useRecordPanel()` (`setTab`, `close`, `dismiss`).
-- Dates and times in a form are `RowDate`, `RowRange` (two dates, such as
-  check-in and check-out), `RowDateTime` and `RowTime`
-  (`src/components/DateRows.tsx`), on erxes-ui's `DatePicker` and `TimeField`.
-  Never a browser `type="date"` or `type="time"` input.
+- A form row has no placeholder that repeats its label: say a default or rule in `hint`.
+  A unit goes inside the field (`RowInput unit="%"`). A create form shows only what
+  creating needs, says what comes next in `PanelForm next`, and fills Code from Name
+  with `RowsNameCode` (`src/components/NameCode.tsx`). `PropertyRow` hides itself when
+  there is one property. Sections after the first are `PanelSection nested`.
+- Dates and times in a form are `RowDate`, `RowRange` (two dates; `nights` for a
+  stay), `RowDateTime`, `RowTime` and `TimeSelect` (`src/components/DateRows.tsx`), on
+  erxes-ui's `DatePicker` and a half-hour `Select`. Never a browser date or time input.
 - A settings page is one react-hook-form form checked by a zod schema, laid out
   in `Form.Section` cards and ended by `Form.SaveBar`
   (`src/modules/settings/SettingsPage.tsx`). `CONFIG.settings` links it from

@@ -2,7 +2,6 @@ import { PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import type { Outputs } from '~/lib/api.ts';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { label } from '~/lib/format.ts';
 
 export interface Search {
@@ -26,11 +25,24 @@ type Offer = Available['offers'][number];
 const bookable = (item: Available, offer: Offer) =>
   offer.unavailable === null && item.available > 0;
 
-export const firstOffer = (availability: Availability | undefined, roomTypeId?: string) => {
-  const item = availability?.items.find((candidate) => candidate.roomType.id === roomTypeId);
-  const offer = item?.offers.find((candidate) => bookable(item, candidate));
+const cheapest = (availability: Availability, roomTypeId?: string) =>
+  availability.items
+    .filter((item) => !roomTypeId || item.roomType.id === roomTypeId)
+    .flatMap((item) =>
+      item.offers
+        .filter((offer) => bookable(item, offer))
+        .map((offer) => ({
+          roomTypeId: item.roomType.id,
+          ratePlanId: offer.ratePlanId,
+          total: offer.price?.total ?? Number.POSITIVE_INFINITY,
+        })),
+    )
+    .toSorted((a, b) => a.total - b.total)[0];
 
-  return item && offer ? { roomTypeId: item.roomType.id, ratePlanId: offer.ratePlanId } : null;
+export const firstOffer = (availability: Availability | undefined, roomTypeId?: string) => {
+  const best = availability && cheapest(availability, roomTypeId);
+
+  return best ? { roomTypeId: best.roomTypeId, ratePlanId: best.ratePlanId } : null;
 };
 
 const OfferButton = ({
@@ -128,7 +140,7 @@ export const Offers = ({
   const { t } = useTranslation('pms');
 
   return (
-    <PanelSection title={t('Choose a room and rate')} icon={FIELD_ICONS.roomType}>
+    <PanelSection title={t('Room and rate')} nested>
       <div className="flex flex-col gap-3 px-2 py-1">
         {availability.items.map((item) => (
           <RoomTypeOffers

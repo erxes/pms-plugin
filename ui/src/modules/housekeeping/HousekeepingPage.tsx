@@ -142,7 +142,10 @@ export const HousekeepingPage = () => {
         hasNextPage={tasks.hasNextPage}
         fetchNextPage={() => void tasks.fetchNextPage()}
         records={t('records-housekeeping-tasks', 'housekeeping tasks')}
-        empty={t('no-housekeeping', 'No housekeeping tasks yet.')}
+        empty={t(
+          'no-housekeeping',
+          'No housekeeping tasks yet. Each check-out adds a cleaning task.',
+        )}
       />
     </ListPage>
   );

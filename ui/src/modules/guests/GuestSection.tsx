@@ -40,7 +40,7 @@ const Personal = ({ guest }: { guest: Guest }) => {
         defaultValue={guest.documentType}
       />
       <RowInput
-        label={t('Document number')}
+        label={t('ID number')}
         icon={FIELD_ICONS.document}
         name="documentNumber"
         defaultValue={guest.documentNumber}

@@ -1,11 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { localTimeZone, PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { RowTime } from '~/components/DateRows.tsx';
+import { RowTime, timeOf } from '~/components/DateRows.tsx';
+import { RowsNameCode } from '~/components/NameCode.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import type { Inputs, Property } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { list, optional, optionalInt, optionalNumber, text } from '~/lib/form.ts';
+import { list, optionalInt, optionalNumber, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -50,8 +51,8 @@ const fieldsOf = (form: FormData) => ({
   amenities: list(form, 'amenities'),
   policies: text(form, 'policies'),
   holdMinutes: optionalInt(form, 'holdMinutes'),
-  checkInTime: optional(form, 'checkInTime'),
-  checkOutTime: optional(form, 'checkOutTime'),
+  checkInTime: timeOf(form, 'checkInTime'),
+  checkOutTime: timeOf(form, 'checkOutTime'),
   taxPercent: optionalNumber(form, 'taxPercent'),
   taxIncluded: tri(form, 'taxIncluded'),
   requireInspection: tri(form, 'requireInspection'),
@@ -61,21 +62,8 @@ const Identity = ({ property }: { property?: Property }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <PanelSection title={t('Property')} nested>
-      <RowInput
-        label={t('Name')}
-        icon={FIELD_ICONS.name}
-        name="name"
-        required
-        defaultValue={property?.name}
-      />
-      <RowInput
-        label={t('Code')}
-        icon={FIELD_ICONS.code}
-        name="code"
-        required
-        defaultValue={property?.code}
-      />
+    <>
+      <RowsNameCode name={property?.name} code={property?.code} />
       <RowSelect
         label={t('Type')}
         icon={FIELD_ICONS.type}
@@ -98,7 +86,7 @@ const Identity = ({ property }: { property?: Property }) => {
         required
         defaultValue={property?.timezone ?? localTimeZone() ?? 'Asia/Ulaanbaatar'}
       />
-    </PanelSection>
+    </>
   );
 };
 
@@ -145,24 +133,32 @@ const Contact = ({ property }: { property?: Property }) => {
 
 const Rules = ({ property }: { property?: Property }) => {
   const { t } = useTranslation('pms');
-  const inherit = { inherit: t('As in settings'), yes: t('Yes'), no: t('No') };
+  const settings = t('As in settings');
+  const inherit = { inherit: settings, yes: t('Yes'), no: t('No') };
 
   return (
-    <PanelSection title={t('rules-title', 'Rules (empty uses Settings)')} nested>
+    <PanelSection title={t('Rules')} nested>
+      <p className="text-xs text-muted-foreground">
+        {t('rules-hint', 'Empty fields follow Settings.')}
+      </p>
       <RowTime
-        label={t('Check-in time')}
+        label={t('Check-in')}
+        unsetLabel={settings}
         icon={FIELD_ICONS.time}
         name="checkInTime"
         defaultValue={property?.checkInTime ?? ''}
       />
       <RowTime
-        label={t('Check-out time')}
+        label={t('Check-out')}
+        unsetLabel={settings}
         icon={FIELD_ICONS.time}
         name="checkOutTime"
         defaultValue={property?.checkOutTime ?? ''}
       />
       <RowInput
-        label={t('Hold minutes')}
+        label={t('Hold for')}
+        unit={t('min')}
+        hint={t('hold-hint', 'How long an unconfirmed booking keeps its room')}
         icon={FIELD_ICONS.time}
         name="holdMinutes"
         type="number"
@@ -170,7 +166,8 @@ const Rules = ({ property }: { property?: Property }) => {
         defaultValue={property?.holdMinutes ?? ''}
       />
       <RowInput
-        label={t('Tax %')}
+        label={t('Tax')}
+        unit="%"
         icon={FIELD_ICONS.percent}
         name="taxPercent"
         type="number"
@@ -180,7 +177,7 @@ const Rules = ({ property }: { property?: Property }) => {
         defaultValue={property?.taxPercent ?? ''}
       />
       <RowSelect
-        label={t('Prices include tax')}
+        label={t('Tax included')}
         icon={FIELD_ICONS.percent}
         name="taxIncluded"
         options={INHERIT}
@@ -188,7 +185,8 @@ const Rules = ({ property }: { property?: Property }) => {
         defaultValue={triOf(property?.taxIncluded)}
       />
       <RowSelect
-        label={t('Inspect after cleaning')}
+        label={t('Inspection')}
+        hint={t('inspection-hint', 'A supervisor checks each cleaned room')}
         icon={FIELD_ICONS.amenities}
         name="requireInspection"
         options={INHERIT}
@@ -259,11 +257,23 @@ export const PropertyForm = ({
       error={error}
       readOnly={readOnly}
       submit={property ? undefined : t('Create property')}
+      next={
+        property
+          ? undefined
+          : t(
+              'property-next',
+              'Next: contact details and rules on the property, then its room types and rooms.',
+            )
+      }
     >
       <Identity property={property} />
-      <Contact property={property} />
-      <Rules property={property} />
-      <About property={property} />
+      {property && (
+        <>
+          <Contact property={property} />
+          <Rules property={property} />
+          <About property={property} />
+        </>
+      )}
     </PanelForm>
   );
 };

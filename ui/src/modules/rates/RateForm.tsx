@@ -42,7 +42,7 @@ const Weekdays = ({ rate }: { rate?: Rate }) => {
 
   return (
     <PanelFormRow
-      label={t('Days of the week')}
+      label={t('Weekdays')}
       icon={FIELD_ICONS.date}
       hint={t('weekdays-hint', 'None: every day')}
     >
@@ -108,7 +108,8 @@ export const RateForm = ({
       />
       <RowInput
         {...money}
-        label={t('Price per night ({{currency}})', { currency })}
+        label={t('Per night')}
+        unit={currency}
         name="amount"
         required
         defaultValue={rate ? major(rate.amount) : ''}

@@ -97,6 +97,7 @@ export const GuestField = ({
       icon={FIELD_ICONS.guests}
       shown={shownOf(value, t('New guest'))}
       placeholder={noneLabel ?? t('Pick a guest')}
+      hint={value ? undefined : t('guest-hint', 'Search guests, or add a new one')}
     >
       {(close) => (
         <GuestList

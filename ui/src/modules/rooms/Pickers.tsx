@@ -26,6 +26,9 @@ export const PropertyRow = ({
 }) => {
   const { t } = useTranslation('pms');
   const { properties } = useProperty();
+  const [only] = properties.length === 1 ? properties : [];
+
+  if (only) return <input type="hidden" name="propertyId" value={only.id} />;
 
   return (
     <RowSelect
@@ -50,7 +53,9 @@ export const RoomSelect = ({
   noneLabel,
   defaultValue,
   label,
+  onChange,
 }: {
+  onChange?: (roomId: string | null) => void;
   propertyId?: string;
   roomTypeId?: string;
   exclude?: string;
@@ -88,6 +93,9 @@ export const RoomSelect = ({
       options={noneLabel ? [NO_ROOM, ...ids] : ids}
       names={noneLabel ? { ...names, [NO_ROOM]: noneLabel } : names}
       defaultValue={chosen ?? (noneLabel ? NO_ROOM : undefined)}
+      placeholder={t('Choose a room')}
+      hint={rooms.data && !ids.length ? t('no-rooms-free', 'No room fits right now.') : undefined}
+      onChange={(id) => onChange?.(id && id !== NO_ROOM ? id : null)}
     />
   );
 };

@@ -56,7 +56,8 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
         defaultValue="cash"
       />
       <RowInput
-        label={`${t('Amount')} (${folio.currency})`}
+        label={t('Amount')}
+        unit={folio.currency}
         icon={FIELD_ICONS.amount}
         name="amount"
         type="number"
@@ -129,7 +130,8 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
       submit={t('Request')}
     >
       <RowInput
-        label={`${t('Amount')} (${folio.currency})`}
+        label={t('Amount')}
+        unit={folio.currency}
         icon={FIELD_ICONS.amount}
         name="amount"
         type="number"
@@ -138,7 +140,8 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
         defaultValue={dueOf(folio)}
       />
       <RowInput
-        label={t('Expires in minutes')}
+        label={t('Expires in')}
+        unit={t('min')}
         icon={FIELD_ICONS.time}
         name="expiresInMinutes"
         type="number"
@@ -216,7 +219,8 @@ export const RefundForm = ({
     >
       <PaymentRow payment={payment} currency={currency} />
       <RowInput
-        label={`${t('Amount')} (${currency})`}
+        label={t('Amount')}
+        unit={currency}
         icon={FIELD_ICONS.amount}
         name="amount"
         type="number"
@@ -226,7 +230,8 @@ export const RefundForm = ({
         defaultValue={left}
       />
       <RowSwitch
-        label={t('Refunded outside the gateway')}
+        label={t('Refunded by hand')}
+        hint={t('manual-refund-hint', 'The money went back outside the payment gateway')}
         icon={FIELD_ICONS.paymentMethod}
         name="manual"
       />
