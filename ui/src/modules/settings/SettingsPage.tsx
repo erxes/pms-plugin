@@ -125,7 +125,7 @@ export const SettingsPage = () => {
   return (
     <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
       <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-4 pb-6 sm:px-6 lg:grid-cols-4 lg:gap-8 lg:pt-6">
-        <SettingsNav sections={sections} />
+        <SettingsNav key={settings.data ? 'ready' : 'loading'} sections={sections} />
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
           <p className="text-sm text-muted-foreground">
             {t(

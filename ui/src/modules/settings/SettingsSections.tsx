@@ -18,22 +18,24 @@ import type { SettingsValues } from './settingsValues.ts';
 
 export type Usage = Outputs['settings']['usage'];
 
-type Own = { label: string; places: string[] | undefined }[];
+type Own = { label: string; places: { id: string; name: string }[] | undefined }[];
 
 const OwnValues = ({ own }: { own: Own }) => {
   const { t } = useTranslation('pms');
-  const byPlace = new Map<string, string[]>();
+  const byPlace = new Map<string, { name: string; labels: string[] }>();
 
   for (const { label, places } of own) {
-    for (const place of places ?? []) byPlace.set(place, [...(byPlace.get(place) ?? []), label]);
+    for (const { id, name } of places ?? []) {
+      byPlace.set(id, { name, labels: [...(byPlace.get(id)?.labels ?? []), label] });
+    }
   }
 
   if (byPlace.size === 0) return null;
 
   return (
     <ul className="flex flex-col gap-1 rounded-md border border-dashed px-3 py-2 text-xs text-muted-foreground">
-      {[...byPlace].map(([place, labels]) => (
-        <li key={place} className="flex items-start gap-1.5">
+      {[...byPlace].map(([id, { name: place, labels }]) => (
+        <li key={id} className="flex items-start gap-1.5">
           <IconBuilding className="mt-px size-3.5 shrink-0" />
           <span>
             {t('own-values', '{{place}} uses its own {{fields}}.', {
@@ -139,12 +141,12 @@ export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
         <TimeRow
           name="checkInTime"
           label={t('Check-in from')}
-          hint={t('check-in-hint', 'Earlier arrivals show as early at the front desk.')}
+          hint={t('check-in-hint', 'Guests checking in earlier are recorded as early arrivals.')}
         />
         <TimeRow
           name="checkOutTime"
           label={t('Check-out by')}
-          hint={t('check-out-hint', 'Later departures show as late at the front desk.')}
+          hint={t('check-out-hint', 'Guests checking out later are recorded as late departures.')}
         />
         <NumberRow
           name="holdMinutes"
@@ -191,7 +193,10 @@ export const Tax = ({ usage }: { usage: Usage | undefined }) => {
     <Section
       id="tax"
       title={t('Tax')}
-      description={t('tax-section-hint', 'Added to room nights and charges on the folio.')}
+      description={t(
+        'tax-section-hint',
+        'Charged on room nights and on charges posted to the folio.',
+      )}
       own={[
         { label: t('tax rate'), places: usage?.overrides.taxPercent },
         { label: t('tax pricing'), places: usage?.overrides.taxIncluded },
@@ -215,7 +220,7 @@ export const Cancellations = ({ version }: { version: number }) => {
       title={t('Cancellations and no-shows')}
       description={t(
         'cancellations-hint',
-        'What a guest pays when they cancel or never arrive. A rate plan can set its own cancellation tiers.',
+        'What a guest pays when a confirmed booking is cancelled or never arrives. Each new booking keeps the tiers it was made with. A rate plan can set its own.',
       )}
     >
       <Form.Field
@@ -295,14 +300,14 @@ export const Reports = () => {
             name: t('Sellable rooms'),
             hint: t(
               'occupancy-sellable',
-              'Rooms out of order or not for sale are left out, so occupancy shows how full the hotel could be.',
+              'Blocked rooms and rooms not for sale are left out, so occupancy shows how full the hotel could be.',
             ),
           },
           all: {
             name: t('All rooms'),
             hint: t(
               'occupancy-all',
-              'Every room counts, even ones out of order, so a blocked room lowers occupancy.',
+              'Blocked rooms count too, so a room out of order lowers occupancy. Rooms not for sale are always left out.',
             ),
           },
         }}

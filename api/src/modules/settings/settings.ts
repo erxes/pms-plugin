@@ -131,7 +131,10 @@ const usage = reads(PERMISSIONS.view)
   .output(
     z.object({
       next: z.object({ reservation: z.int(), folio: z.int(), maintenance: z.int() }),
-      overrides: z.record(z.enum(OVERRIDABLE), z.array(z.string())),
+      overrides: z.record(
+        z.enum(OVERRIDABLE),
+        z.array(z.object({ id: z.string(), name: z.string() })),
+      ),
     }),
   )
   .handler(async ({ context: { tx, member } }) => {
@@ -147,6 +150,7 @@ const usage = reads(PERMISSIONS.view)
 
     const places = await tx
       .select({
+        id: properties.id,
         name: properties.name,
         holdMinutes: properties.holdMinutes,
         checkInTime: properties.checkInTime,
@@ -160,7 +164,9 @@ const usage = reads(PERMISSIONS.view)
       .orderBy(properties.name);
 
     const setting = (field: (typeof OVERRIDABLE)[number]) =>
-      places.filter((place) => place[field] !== null).map((place) => place.name);
+      places
+        .filter((place) => place[field] !== null)
+        .map((place) => ({ id: place.id, name: place.name }));
 
     return {
       next: found(counters, 'No settings'),

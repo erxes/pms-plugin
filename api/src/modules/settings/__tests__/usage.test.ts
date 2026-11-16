@@ -15,8 +15,12 @@ describe('settings usage', () => {
 
     const usage = await client.settings.usage();
 
-    expect(usage.overrides.checkInTime).toEqual([place.property.name]);
-    expect(usage.overrides.requireInspection).toEqual([place.property.name]);
+    expect(usage.overrides.checkInTime).toEqual([
+      { id: place.property.id, name: place.property.name },
+    ]);
+    expect(usage.overrides.requireInspection).toEqual([
+      { id: place.property.id, name: place.property.name },
+    ]);
     expect(usage.overrides.taxPercent).toEqual([]);
     expect(usage.next).toEqual({ reservation: 1, folio: 1, maintenance: 1 });
 

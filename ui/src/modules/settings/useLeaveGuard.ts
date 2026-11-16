@@ -14,12 +14,25 @@ export const useLeaveGuard = (dirty: boolean) => {
     const warn = (event: BeforeUnloadEvent) => event.preventDefault();
 
     const intercept = (event: MouseEvent) => {
-      if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey) return;
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey
+      )
+        return;
 
       const link = event.target instanceof Element ? event.target.closest('a[href]') : null;
       const href = link?.getAttribute('href');
 
-      if (!href?.startsWith('/') || link?.getAttribute('target') === '_blank') return;
+      if (
+        !href?.startsWith('/') ||
+        href.startsWith('//') ||
+        link?.getAttribute('target') === '_blank'
+      )
+        return;
 
       event.preventDefault();
       event.stopPropagation();

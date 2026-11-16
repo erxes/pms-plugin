@@ -58,12 +58,14 @@ const PolicySummary = ({ tiers, whenEmpty }: { tiers: Tier[]; whenEmpty?: string
     const from = index === 0 ? 0 : (sorted[index - 1]?.withinDays ?? 0) + 1;
 
     const when =
-      from === tier.withinDays
-        ? t('policy-day', '{{count}} days before arrival', { count: from })
-        : t('policy-range', '{{from}} to {{to}} days before arrival', {
-            from,
-            to: tier.withinDays,
-          });
+      tier.withinDays === 0
+        ? t('policy-arrival-day', 'On the arrival day')
+        : from === tier.withinDays
+          ? t('policy-day', 'Day {{count}} before arrival', { count: from })
+          : t('policy-range', 'Days {{from}} to {{to}} before arrival', {
+              from,
+              to: tier.withinDays,
+            });
 
     const cost =
       tier.penaltyPercent === 0
@@ -77,7 +79,7 @@ const PolicySummary = ({ tiers, whenEmpty }: { tiers: Tier[]; whenEmpty?: string
     <ul className="flex flex-col gap-1 rounded-md bg-muted/50 p-3 text-sm">
       <li className="flex justify-between gap-4">
         <span className="text-muted-foreground">
-          {t('policy-earlier', 'More than {{count}} days before arrival', { count: longest })}
+          {t('policy-earlier', 'Earlier than day {{count}} before arrival', { count: longest })}
         </span>
         <span>{t('policy-cost-free', 'free')}</span>
       </li>
