@@ -1,11 +1,11 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { IconSettings } from '@tabler/icons-react';
+import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Form, toast } from 'erxes-ui';
+import { Button, Empty, Form, Spinner, toast } from 'erxes-ui';
 import { useState } from 'react';
 import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ErrorText, Page } from '~/components/Page.tsx';
+import { Page } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Settings } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -187,10 +187,30 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
-        <ErrorText error={settings.error} />
-        {settings.data && <SettingsForm settings={settings.data} />}
-      </div>
+      {settings.data ? (
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
+          <SettingsForm settings={settings.data} />
+        </div>
+      ) : settings.error ? (
+        <Empty className="h-full">
+          <Empty.Header>
+            <Empty.Media variant="icon">
+              <IconAlertTriangle />
+            </Empty.Media>
+            <Empty.Title>{t('settings-failed', 'Couldn’t load settings')}</Empty.Title>
+            <Empty.Description>{settings.error.message}</Empty.Description>
+          </Empty.Header>
+          <Empty.Content>
+            <Button onClick={() => void settings.refetch()} disabled={settings.isFetching}>
+              {t('Retry')}
+            </Button>
+          </Empty.Content>
+        </Empty>
+      ) : (
+        <div className="flex h-full items-center justify-center">
+          <Spinner />
+        </div>
+      )}
     </Page>
   );
 };

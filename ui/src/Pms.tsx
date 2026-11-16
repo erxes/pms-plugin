@@ -8,6 +8,7 @@ import {
   IconDoor,
   IconLayoutDashboard,
   IconReceipt,
+  IconSettings,
   IconSparkles,
   IconTag,
   IconTool,
@@ -15,6 +16,7 @@ import {
 } from '@tabler/icons-react';
 import {
   AppLayout,
+  AppLayoutFooterLink,
   NavigationMenuLinkItem,
   RecordPage,
   Sidebar,
@@ -66,6 +68,8 @@ const NAV = [
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ] as const satisfies { name: string; path: string; icon: ComponentType; action: Action }[];
+
+const SETTINGS = { name: 'Settings', path: 'settings', action: 'pms.settings.manage' } as const;
 
 const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
   {
@@ -174,8 +178,8 @@ const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
     Component: page(() => import('@/reports/ReportsPage.tsx'), 'ReportsPage'),
   },
   {
-    path: 'settings',
-    action: 'pms.settings.manage',
+    path: SETTINGS.path,
+    action: SETTINGS.action,
     Component: page(() => import('@/settings/SettingsPage.tsx'), 'SettingsPage'),
   },
 ];
@@ -215,16 +219,30 @@ const PmsSidebar = () => {
 
 export const Pms = () => {
   const { t } = useTranslation('pms');
-  const { can, loading } = useAccess();
+  const { can, error, loading } = useAccess();
   const first = NAV.find((item) => can(item.action));
   const home = first?.path ?? 'overview';
   const wayOut = first ? { to: `/pms/${first.path}`, name: t(first.name) } : null;
 
   const pageOf = (path: string) =>
-    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? 'Settings');
+    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? SETTINGS.name);
 
   return (
-    <AppLayout id="pms" title={t('Property management')} sidebar={<PmsSidebar />}>
+    <AppLayout
+      id="pms"
+      title={t('Property management')}
+      sidebar={<PmsSidebar />}
+      footer={
+        !loading &&
+        (error !== null || can(SETTINGS.action)) && (
+          <AppLayoutFooterLink
+            to={`/pms/${SETTINGS.path}`}
+            name={t(SETTINGS.name)}
+            icon={IconSettings}
+          />
+        )
+      }
+    >
       {loading ? (
         <Loading />
       ) : (

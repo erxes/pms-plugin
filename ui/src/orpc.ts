@@ -27,4 +27,4 @@ const link = new RPCLink({
 
 const client: Client = createORPCClient(link);
 
-export const orpc = createTanstackQueryUtils(client);
+export const orpc = createTanstackQueryUtils(client, { path: [PLUGIN] });
