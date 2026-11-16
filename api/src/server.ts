@@ -10,6 +10,7 @@ import { config, PLUGIN } from '#/config.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { logger } from '#/logger.ts';
+import { websiteApi, websiteRouter } from '#/modules/website/http.ts';
 import { router } from '#/router.ts';
 
 const logFailure = (error: unknown) => {
@@ -30,6 +31,19 @@ const memberDoc = pluginOpenApi(router, {
   server: `${config.publicUrl}/api`,
   prefix: '/v1',
 });
+
+/** `/public/v1`, outside `api.url`: what a hotel's website calls with its API key. */
+const websiteDoc = pluginOpenApi(websiteRouter, {
+  plugin: PLUGIN,
+  audience: 'website',
+  title: `${manifest.title} website API`,
+  version: manifest.version,
+  description: "What a hotel's website calls with its API key (docs/public-api.md).",
+  server: config.publicUrl,
+  prefix: '/public/v1',
+});
+
+const docs = { member: memberDoc, website: websiteDoc };
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {
@@ -61,16 +75,22 @@ export const createApp = () => {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(pinoHttp({ logger }));
-  // Core's API reference fetches the document from web at the organisation's own address.
-  // It holds no secrets, so any origin may read it.
-  app.get(
-    '/api/openapi/member.json',
-    cors({ origin: true, credentials: false, maxAge: 600 }),
-    async (_req, res) => {
-      res.json(await memberDoc);
-    },
-  );
+  app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers["x-api-key"]'] }));
+
+  // Core's API reference fetches the documents from web at the organisation's own address.
+  // They hold no secrets, so any origin may read them.
+  for (const [audience, doc] of Object.entries(docs)) {
+    app.get(
+      `/api/openapi/${audience}.json`,
+      cors({ origin: true, credentials: false, maxAge: 600 }),
+      async (_req, res) => {
+        res.json(await doc);
+      },
+    );
+  }
+
+  // A hotel's website calls this from its own server with its API key, never from a browser.
+  app.use('/public/v1', websiteApi());
   // The plugin UI runs inside web and calls this API from web's origin.
   app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
 

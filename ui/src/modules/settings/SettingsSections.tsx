@@ -8,6 +8,7 @@ import {
   IconReceiptTax,
   IconSparkles,
   IconUserCheck,
+  IconWorld,
 } from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
 import type { ComponentType, ReactNode } from 'react';
@@ -60,6 +61,7 @@ export const SECTIONS = {
   guests: IconUserCheck,
   housekeeping: IconSparkles,
   reports: IconChartBar,
+  website: IconWorld,
 } satisfies Record<string, ComponentType<{ className?: string }>>;
 
 export const Section = ({
