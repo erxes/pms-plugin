@@ -13,7 +13,14 @@ import {
   IconTool,
   IconUsers,
 } from '@tabler/icons-react';
-import { AppLayout, NavigationMenuLinkItem, RecordPage, Sidebar, Spinner } from 'erxes-ui';
+import {
+  AppLayout,
+  NavigationMenuLinkItem,
+  RecordPage,
+  Sidebar,
+  Skeleton,
+  Spinner,
+} from 'erxes-ui';
 import { type ComponentType, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -181,13 +188,23 @@ const Loading = () => (
 
 const PmsSidebar = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, error, loading } = useAccess();
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-2 p-3">
+        {NAV.slice(0, 6).map(({ path }) => (
+          <Skeleton key={path} className="h-5 w-32" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <Sidebar.Group>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {NAV.filter((item) => can(item.action)).map(({ path, name, icon }) => (
+          {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => (
             <NavigationMenuLinkItem key={path} to={`/pms/${path}`} icon={icon} name={t(name)} />
           ))}
         </Sidebar.Menu>
@@ -199,7 +216,12 @@ const PmsSidebar = () => {
 export const Pms = () => {
   const { t } = useTranslation('pms');
   const { can, loading } = useAccess();
-  const home = NAV.find((item) => can(item.action))?.path ?? 'overview';
+  const first = NAV.find((item) => can(item.action));
+  const home = first?.path ?? 'overview';
+  const wayOut = first ? { to: `/pms/${first.path}`, name: t(first.name) } : null;
+
+  const pageOf = (path: string) =>
+    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? 'Settings');
 
   return (
     <AppLayout id="pms" title={t('Property management')} sidebar={<PmsSidebar />}>
@@ -213,7 +235,7 @@ export const Pms = () => {
                 key={path}
                 path={path}
                 element={
-                  <AccessGuard action={action}>
+                  <AccessGuard action={action} page={pageOf(path)} wayOut={wayOut}>
                     <Component />
                   </AccessGuard>
                 }
