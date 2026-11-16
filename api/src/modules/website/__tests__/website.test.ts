@@ -1,64 +1,18 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
-import { createApp } from '#/server.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
-  type Client,
-  clientAs,
-  daysFromNow,
-  type Hotel,
-  hotel,
-  newOrg,
-  NIGHT,
-} from '#/test/helpers.ts';
+  ALL_GROUPS,
+  Body,
+  servedApp,
+  websiteCaller,
+  websiteKey as website,
+} from '#/test/website.ts';
 
-let base = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
-
-beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    server = createApp().listen(0, () => resolve());
-  });
-
-  const address = server.address();
-
-  if (!address || typeof address === 'string') throw new Error('not listening on a port');
-
-  base = `http://127.0.0.1:${address.port}`;
-});
-
-afterAll(() => {
-  server.close();
-});
-
-const Body = z.record(z.string(), z.unknown());
-
-const call = async (path: string, key?: string) => {
-  const response = await fetch(`${base}/public/v1${path}`, {
-    headers: key ? { 'x-api-key': key } : {},
-  });
-
-  return { status: response.status, body: Body.parse(await response.json()) };
-};
-
+const address = servedApp();
+const call = websiteCaller(address);
 const Items = z.object({ items: z.array(Body) });
-
-const ALL_GROUPS = ['catalog', 'availability'] as const;
-
-const website = async (
-  client: Client,
-  options: { access?: ('catalog' | 'availability')[]; propertyIds?: string[] } = {},
-) => {
-  const { key } = await client.website.replaceKey();
-
-  await client.website.update({
-    enabled: true,
-    access: options.access ?? [...ALL_GROUPS],
-    propertyIds: options.propertyIds ?? [],
-  });
-
-  return key;
-};
 
 const stayQuery = (place: Hotel, adults = 2) =>
   `/availability?propertyId=${place.property.id}&checkIn=${daysFromNow(10)}&checkOut=${daysFromNow(12)}&adults=${adults}`;
@@ -272,7 +226,7 @@ describe('website limits', () => {
     await inOrder(Array.from({ length: 12 }), () =>
       Promise.all(
         Array.from({ length: 100 }, () =>
-          fetch(`${base}/public/v1/properties`, {
+          fetch(`${address()}/public/v1/properties`, {
             headers: { 'x-api-key': busy },
           }).then((response) => response.arrayBuffer()),
         ),
@@ -289,7 +243,7 @@ describe('website limits', () => {
 
 describe('website document', () => {
   it('documents the website routes, readable from any origin', async () => {
-    const response = await fetch(`${base}/api/openapi/website.json`, {
+    const response = await fetch(`${address()}/api/openapi/website.json`, {
       headers: { origin: 'https://acme.example.com' },
     });
 

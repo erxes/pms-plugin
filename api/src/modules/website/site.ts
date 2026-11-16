@@ -1,5 +1,9 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError, os } from '@orpc/server';
+import { type Permission, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { WEBSITE_ACTOR } from '#/db/outbox.ts';
+import { ensureMoved } from '../sync/move.ts';
 import type { WebsiteGroup } from './access.ts';
 
 /** A website's request: its organisation and what it may do, from the API key. */
@@ -9,14 +13,48 @@ export interface Site {
   propertyIds: string[];
 }
 
+const WEBSITE_CAN: Permission[] = [
+  PERMISSIONS.view,
+  PERMISSIONS.reservationView,
+  PERMISSIONS.reservationManage,
+  PERMISSIONS.reservationConfirm,
+  PERMISSIONS.reservationCancel,
+  PERMISSIONS.guestManage,
+];
+
+/** What the desk's code sees when a website books: it may book and cancel, nothing more. */
+export const websiteMember = (orgId: string): PluginMember => ({
+  userId: WEBSITE_ACTOR,
+  orgId,
+  role: 'member',
+  permissions: WEBSITE_CAN,
+  can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
+  tier: 'pro',
+  access: 'full',
+  canChange: () => true,
+});
+
 const base = os.$context<{ site: Site }>();
+
+const allowed = (current: Site, group: WebsiteGroup) => {
+  if (!current.access.includes(group)) {
+    throw new ORPCError('FORBIDDEN', { message: 'This API is turned off for your website' });
+  }
+};
 
 /** A website procedure in `group`, which the hotel must have turned on, in the key's organisation. */
 export const site = (group: WebsiteGroup) =>
   base.use(async ({ context: { site: current }, next }) => {
-    if (!current.access.includes(group)) {
-      throw new ORPCError('FORBIDDEN', { message: 'This API is turned off for your website' });
-    }
+    allowed(current, group);
 
     return withOrg(current.orgId, async (tx) => next({ context: { tx } }));
+  });
+
+/** As `site`, with no transaction open, for procedures that call core first. */
+export const siteCallsCore = (group: WebsiteGroup) =>
+  base.use(async ({ context: { site: current }, next }) => {
+    allowed(current, group);
+    await ensureMoved(current.orgId);
+
+    return next({ context: { member: websiteMember(current.orgId) } });
   });

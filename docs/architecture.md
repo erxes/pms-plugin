@@ -108,12 +108,12 @@ Activity tab. A stay's events sit on its reservation.
 
 ## Not built yet
 
-- Booking from a website (the website API reads properties, rates and availability:
-  `docs/public-api.md`), and a channel manager.
+- A channel manager. A hotel's own website books through the website API
+  (`docs/public-api.md`).
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
-- Early check-in and late check-out fees (stays only flag them in event data); deposits.
+- Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
 - Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and

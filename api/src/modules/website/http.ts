@@ -6,10 +6,16 @@ import { withOrg } from '#/db/client.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { logger } from '#/logger.ts';
 import { keyMatches, orgOfKey } from './access.ts';
+import { websiteBooking } from './booking.ts';
 import { websiteCatalog } from './catalog.ts';
+import { websiteReservations } from './reservations.ts';
 import type { Site } from './site.ts';
 
-export const websiteRouter = websiteCatalog;
+export const websiteRouter = {
+  ...websiteCatalog,
+  holds: websiteBooking.holds,
+  reservations: { ...websiteBooking.reservations, ...websiteReservations },
+};
 
 const PREFIX = '/public/v1';
 
@@ -67,6 +73,8 @@ export const websiteApi = () => {
 
   router.use(websiteKey);
   router.use(limit(1200));
+  router.post(['/holds', '/reservations'], limit(120));
+  router.post(['/reservations/lookup', '/reservations/pay', '/reservations/cancel'], limit(60));
   router.use(async (req, res, next) => {
     const site = sites.get(req);
 

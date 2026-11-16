@@ -9,6 +9,7 @@ import { roomTypes } from '#/db/schema/property.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
 import { mergeCustomers, refreshCustomer, refreshRoomTypes } from '#/modules/sync/copies.ts';
+import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),
@@ -24,7 +25,9 @@ const applyPayment = async (org: string, payload: unknown) => {
 
   const invoice = await core.forOrg(org).payments.getInvoice({ id: parsed.data.invoiceId });
 
-  await syncInvoice(org, invoice);
+  const payment = await syncInvoice(org, invoice);
+
+  if (payment?.status === 'paid') await confirmPaidDeposit(org, payment.folioId);
 };
 
 const applyProduct = async (org: string, id: string) => {

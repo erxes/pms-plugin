@@ -13,12 +13,19 @@ import { Id, invalid } from '../shared.ts';
 
 export type WebsiteGroup = (typeof WEBSITE_GROUPS)[number];
 
-const NEEDS: Partial<Record<WebsiteGroup, WebsiteGroup>> = { availability: 'catalog' };
+const NEEDS: Partial<Record<WebsiteGroup, WebsiteGroup>> = {
+  availability: 'catalog',
+  booking: 'availability',
+};
+
+const withParents = (group: WebsiteGroup): WebsiteGroup[] => {
+  const parent = NEEDS[group];
+
+  return parent ? [group, ...withParents(parent)] : [group];
+};
 
 const withNeeds = (groups: WebsiteGroup[]) =>
-  WEBSITE_GROUPS.filter((group) =>
-    groups.some((wanted) => wanted === group || NEEDS[wanted] === group),
-  );
+  WEBSITE_GROUPS.filter((group) => groups.flatMap(withParents).includes(group));
 
 const hashKey = (key: string) => createHash('sha256').update(key).digest();
 

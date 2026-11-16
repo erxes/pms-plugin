@@ -1,7 +1,7 @@
 import { boolean, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
 
-export const WEBSITE_GROUPS = ['catalog', 'availability'] as const;
+export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
 /**
  * What a hotel's website may do with the organisation's key. The key names its
@@ -19,4 +19,22 @@ export const websiteAccess = table(
     propertyIds: text().array().notNull().default([]),
   },
   (t) => [uniqueIndex('pms_website_access_org_key').on(t.orgId)],
+);
+
+/**
+ * A reservation a website made. The guest finds it again with the booking code (kept
+ * only as a hash) and the email typed when booking, never with the counting number alone.
+ */
+export const websiteBookings = table(
+  'website_bookings',
+  {
+    ...base(),
+    reservationId: text().notNull(),
+    codeHash: text().notNull(),
+    email: text().notNull(),
+  },
+  (t) => [
+    uniqueIndex('pms_website_bookings_org_reservation_key').on(t.orgId, t.reservationId),
+    uniqueIndex('pms_website_bookings_org_code_key').on(t.orgId, t.codeHash),
+  ],
 );
