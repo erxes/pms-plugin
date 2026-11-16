@@ -1,0 +1,3 @@
+ALTER TABLE "pms_settings" ADD COLUMN "payment_methods" text[] DEFAULT '{"invoice","cash","card","bank_transfer","other"}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "pms_settings" ADD COLUMN "required_guest_details" text[] DEFAULT '{}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "pms_settings" ADD CONSTRAINT "pms_settings_payment_methods_check" CHECK (cardinality("pms_settings"."payment_methods") > 0);

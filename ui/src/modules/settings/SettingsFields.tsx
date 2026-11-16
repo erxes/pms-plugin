@@ -1,5 +1,5 @@
 import { Form, Input, InputGroup, Select, Switch } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { type ComponentType, type ReactNode, useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { TimeSelect } from '~/components/DateRows.tsx';
@@ -152,6 +152,80 @@ export const SwitchRow = ({
           </div>
         </Form.Item>
       )}
+    />
+  );
+};
+
+export interface Choice {
+  name: string;
+  hint: string;
+  icon: ComponentType<{ className?: string }>;
+}
+
+export const ToggleList = ({
+  name,
+  label,
+  options,
+  keepOne,
+}: {
+  name: 'paymentMethods' | 'requiredGuestDetails';
+  label: string;
+  options: Record<string, Choice>;
+  keepOne?: string;
+}) => {
+  const { control } = useFormContext<SettingsValues>();
+  const entries = Object.entries(options);
+  const id = useId();
+
+  return (
+    <Form.Field
+      control={control}
+      name={name}
+      render={({ field }) => {
+        const chosen = new Set<string>(field.value);
+
+        const toggle = (option: string, on: boolean) =>
+          field.onChange(
+            on ? [...field.value, option] : field.value.filter((key) => key !== option),
+          );
+
+        return (
+          <Form.Item>
+            <Form.Label>{label}</Form.Label>
+            <ul className="flex flex-col divide-y rounded-md border">
+              {entries.map(([option, { name: title, hint, icon: Icon }]) => {
+                const on = chosen.has(option);
+                const last = Boolean(keepOne) && on && chosen.size === 1;
+                const switchId = `${id}-${option}`;
+
+                return (
+                  <li key={option} className="flex items-center gap-3 px-3 py-2.5">
+                    <label
+                      htmlFor={switchId}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium">{title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {last ? `${hint} ${keepOne}` : hint}
+                        </span>
+                      </span>
+                    </label>
+                    <Switch
+                      id={switchId}
+                      checked={on}
+                      disabled={Boolean(field.disabled) || last}
+                      onCheckedChange={(next: boolean) => toggle(option, next)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <Form.Message />
+          </Form.Item>
+        );
+      }}
     />
   );
 };

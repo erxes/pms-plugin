@@ -5,6 +5,25 @@ const NO_SHOW = ['none', 'first_night', 'full'] as const satisfies Settings['noS
 
 const OCCUPANCY = ['sellable', 'all'] as const satisfies Settings['occupancyBase'][];
 
+const PAYMENT_METHODS = [
+  'cash',
+  'card',
+  'bank_transfer',
+  'invoice',
+  'other',
+] as const satisfies Settings['paymentMethods'];
+
+const GUEST_DETAILS = [
+  'phone',
+  'email',
+  'nationality',
+  'document',
+] as const satisfies Settings['requiredGuestDetails'];
+
+export type PaymentMethod = Settings['paymentMethods'][number];
+
+export type GuestDetail = Settings['requiredGuestDetails'][number];
+
 type Translate = (key: string, defaultValue: string) => string;
 
 export const settingsSchema = (t: Translate) => {
@@ -50,6 +69,10 @@ export const settingsSchema = (t: Translate) => {
         (tiers) => new Set(tiers.map((tier) => tier.withinDays)).size === tiers.length,
         t('policy-same-days', 'Two tiers have the same number of days'),
       ),
+    paymentMethods: z
+      .array(z.enum(PAYMENT_METHODS))
+      .min(1, t('payment-methods-required', 'Keep at least one payment method on')),
+    requiredGuestDetails: z.array(z.enum(GUEST_DETAILS)),
   });
 };
 
@@ -69,6 +92,8 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   noShowCharge: settings.noShowCharge,
   occupancyBase: settings.occupancyBase,
   cancellationPolicy: settings.cancellationPolicy,
+  paymentMethods: settings.paymentMethods,
+  requiredGuestDetails: settings.requiredGuestDetails,
 });
 
 export const inputOf = (values: SettingsValues): Inputs['settings']['update'] => values;

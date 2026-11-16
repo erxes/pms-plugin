@@ -3,9 +3,11 @@ import {
   IconCalendarX,
   IconChartBar,
   IconClock,
+  IconCreditCard,
   IconHash,
   IconReceiptTax,
   IconSparkles,
+  IconUserCheck,
 } from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
 import type { ComponentType, ReactNode } from 'react';
@@ -53,12 +55,14 @@ export const SECTIONS = {
   numbering: IconHash,
   arrivals: IconClock,
   tax: IconReceiptTax,
+  payments: IconCreditCard,
   cancellations: IconCalendarX,
+  guests: IconUserCheck,
   housekeeping: IconSparkles,
   reports: IconChartBar,
 } satisfies Record<string, ComponentType<{ className?: string }>>;
 
-const Section = ({
+export const Section = ({
   id,
   title,
   description,

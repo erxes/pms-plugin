@@ -5,7 +5,9 @@ import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
+import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
+import { settingsOf } from '../settings/settings.ts';
 import { conflict, found, Id, Money, Short } from '../shared.ts';
 import {
   assertOpen,
@@ -23,6 +25,25 @@ const PaymentRequest = FolioPayment.extend({
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
 });
+
+const METHOD_NAMES = {
+  invoice: 'Online payments',
+  cash: 'Cash payments',
+  card: 'Card payments',
+  bank_transfer: 'Bank transfers',
+  other: 'Other payments',
+} satisfies Record<(typeof PAYMENT_METHODS)[number], string>;
+
+const assertMethodOn = async (tx: Tx, org: string, method: (typeof PAYMENT_METHODS)[number]) => {
+  const { paymentMethods } = await settingsOf(tx, org);
+
+  if (!paymentMethods.includes(method)) {
+    throw conflict(`${METHOD_NAMES[method]} are turned off in PMS settings`, {
+      code: 'METHOD_OFF',
+      method,
+    });
+  }
+};
 
 const loadPayment = async (tx: Tx, id: string) =>
   found(
@@ -82,6 +103,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       const locked = await lockFolio(tx, input.folioId);
 
       assertOpen(locked);
+      await assertMethodOn(tx, member.orgId, 'invoice');
 
       return { folio: locked, due: (await totalOf(tx, locked.id)).balance };
     });
@@ -132,7 +154,7 @@ const record = writes(PERMISSIONS.paymentManage)
   .input(
     z.object({
       folioId: Id,
-      method: z.enum(['cash', 'card', 'bank_transfer', 'other']),
+      method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
       reference: Short.default(''),
     }),
@@ -142,6 +164,7 @@ const record = writes(PERMISSIONS.paymentManage)
     const folio = await lockFolio(tx, input.folioId);
 
     assertOpen(folio);
+    await assertMethodOn(tx, member.orgId, input.method);
 
     const [saved] = await tx
       .insert(folioPayments)

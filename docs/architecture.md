@@ -102,6 +102,8 @@ Activity tab. A stay's events sit on its reservation.
   `holdId` does the same and can leave it pending.
 - Property rules (hold minutes, check-in and check-out time, tax, inspection) default to the
   organisation's settings; a property overrides the ones it sets.
+- The organisation's settings choose the payment methods the desk takes (at least one) and the
+  guest details (phone, email, nationality, ID document) check-in needs. The API refuses the rest.
 
 ## Not built yet
 
@@ -110,6 +112,7 @@ Activity tab. A stay's events sit on its reservation.
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
+- Early check-in and late check-out fees (stays only flag them in event data); deposits.
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
 - Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and
