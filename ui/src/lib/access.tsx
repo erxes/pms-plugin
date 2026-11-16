@@ -14,7 +14,7 @@ export const useAccess = () => {
 
   return {
     loading: me.isPending,
-    error: me.error,
+    error: me.data ? null : me.error,
     retrying: me.isFetching,
     retry: () => void me.refetch(),
     userId: me.data?.userId ?? null,
