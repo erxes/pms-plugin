@@ -54,6 +54,11 @@ const linkOf = ({ entityType, entityId }: Entity) => {
 
 export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
 
+/** Who acts for a hotel's website: no member, so core records the plugin as the actor. */
+export const WEBSITE_ACTOR = 'website';
+
+const userOf = (id: string | null | undefined) => (!id || id === WEBSITE_ACTOR ? null : id);
+
 export const publishEvent = async (tx: Tx, event: PmsEvent) => {
   await tx.execute(sql`
     select core_publish_event(
@@ -66,7 +71,7 @@ export const publishEvent = async (tx: Tx, event: PmsEvent) => {
       p_summary => ${event.summary},
       p_link => ${linkOf(event)},
       p_dedupe_key => ${event.dedupeKey ?? null},
-      p_actor_user_id => ${event.actorUserId ?? null},
+      p_actor_user_id => ${userOf(event.actorUserId)},
       p_entity_type => ${timelineOf(event.entityType)},
       p_entity_id => ${event.entityId}
     )
@@ -113,7 +118,7 @@ export const recordAudit = async (tx: Tx, entry: AuditEntry) => {
       p_org_id => ${entry.orgId},
       p_source => ${PLUGIN},
       p_action => ${entry.action},
-      p_actor_user_id => ${entry.userId},
+      p_actor_user_id => ${userOf(entry.userId)},
       p_target_type => ${entry.targetType},
       p_target_id => ${entry.targetId},
       p_target_label => ${entry.targetLabel ?? null},

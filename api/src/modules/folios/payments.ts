@@ -13,6 +13,7 @@ import {
   assertOpen,
   balanceChanged,
   FolioPayment,
+  type FolioRow,
   lockFolio,
   paymentColumns,
   totalOf,
@@ -34,7 +35,11 @@ const METHOD_NAMES = {
   other: 'Other payments',
 } satisfies Record<(typeof PAYMENT_METHODS)[number], string>;
 
-const assertMethodOn = async (tx: Tx, org: string, method: (typeof PAYMENT_METHODS)[number]) => {
+export const assertMethodOn = async (
+  tx: Tx,
+  org: string,
+  method: (typeof PAYMENT_METHODS)[number],
+) => {
   const { paymentMethods } = await settingsOf(tx, org);
 
   if (!paymentMethods.includes(method)) {
@@ -81,6 +86,56 @@ export const syncInvoice = async (
     return payment;
   });
 
+interface InvoiceAsked {
+  amount: number;
+  expiresInMinutes?: number;
+  taxBuyer?: z.infer<typeof TaxBuyer>;
+  taxReceipt?: boolean;
+}
+
+/** A core invoice for `amount` on the folio, kept as a pending payment until core says it is paid. */
+export const requestInvoice = async (
+  member: { orgId: string; userId: string },
+  folio: Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>,
+  asked: InvoiceAsked,
+) => {
+  const invoice = await core.forOrg(member.orgId).payments.createInvoice({
+    amount: asked.amount,
+    currency: folio.currency,
+    description: `Folio ${folio.number}`,
+    referenceType: INVOICE_REFERENCE,
+    referenceId: folio.id,
+    metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
+    expiresInMinutes: asked.expiresInMinutes,
+    taxBuyer: asked.taxBuyer,
+    taxReceipt: asked.taxReceipt,
+  });
+
+  const payment = await withOrg(member.orgId, async (tx) => {
+    const [saved] = await tx
+      .insert(folioPayments)
+      .values({
+        orgId: member.orgId,
+        folioId: folio.id,
+        method: 'invoice',
+        invoiceId: invoice.id,
+        amount: asked.amount,
+        createdBy: member.userId,
+      })
+      .returning(paymentColumns);
+
+    return found(saved, 'The payment was not saved');
+  });
+
+  return {
+    ...payment,
+    expiresAt: invoice.expiresAt,
+    qrImage: invoice.payment.qrImage,
+    shortUrl: invoice.payment.shortUrl,
+    links: invoice.payment.links,
+  };
+};
+
 const request = callsCore(PERMISSIONS.paymentManage)
   .input(
     z.object({
@@ -114,40 +169,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       throw conflict('That is more than what is left to pay', { code: 'NOTHING_DUE', due });
     }
 
-    const invoice = await core.forOrg(member.orgId).payments.createInvoice({
-      amount,
-      currency: folio.currency,
-      description: `Folio ${folio.number}`,
-      referenceType: INVOICE_REFERENCE,
-      referenceId: folio.id,
-      metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
-      expiresInMinutes: input.expiresInMinutes,
-      taxBuyer: input.taxBuyer,
-      taxReceipt: input.taxReceipt,
-    });
-
-    const payment = await withOrg(member.orgId, async (tx) => {
-      const [saved] = await tx
-        .insert(folioPayments)
-        .values({
-          orgId: member.orgId,
-          folioId: folio.id,
-          method: 'invoice',
-          invoiceId: invoice.id,
-          amount,
-          createdBy: member.userId,
-        })
-        .returning(paymentColumns);
-
-      return found(saved, 'The payment was not saved');
-    });
-
-    return {
-      ...payment,
-      qrImage: invoice.payment.qrImage,
-      shortUrl: invoice.payment.shortUrl,
-      links: invoice.payment.links,
-    };
+    return requestInvoice(member, folio, { ...input, amount });
   });
 
 const record = writes(PERMISSIONS.paymentManage)

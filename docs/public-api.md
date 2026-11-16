@@ -17,6 +17,9 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 | Catalog      | `GET /properties`                                                                | The properties the website shows                                                       |
 | Catalog      | `GET /properties/{id}`                                                           | Details, policies, check-in times, tax, room types, rate plans with cancellation rules |
 | Availability | `GET /availability?propertyId=&checkIn=&checkOut=&adults=&children=&roomTypeId=` | Rooms left per room type, and each rate plan's price per night and total               |
+| Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                               |
+| Booking      | `POST /reservations`                                                             | Book the held room for a guest                                                         |
+| Booking      | `POST /reservations/lookup`, `/pay`, `/cancel`                                   | With the number and the guest's email: read, pay online, cancel                        |
 
 ## Availability
 
@@ -24,6 +27,18 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 days or less before check-in costs half the stay. A rate plan without its own rules uses the organisation's.
 
+## Booking
+
+1. `POST /holds` with `propertyId`, `roomTypeId`, `checkIn`, `checkOut` and an `idempotencyKey`. The room is kept for the hold time in Settings (30 minutes unless changed); `expiresAt` says until when. Two websites asking for the last room at once: one gets it, the other gets 409 `NO_AVAILABILITY`.
+2. `POST /reservations` with `holdId`, `ratePlanId`, `adults`, `children`, `guest` (`firstName`, `lastName`, `email`, `phone`), `specialRequests` and an `idempotencyKey`. A hold that ran out answers 409 `HOLD_GONE`: hold again. The answer has the reservation `number`.
+   - Rate plan without a deposit: the reservation is `confirmed`; the guest pays at the hotel.
+   - Rate plan with a deposit: the reservation is `pending` and keeps the room until `heldUntil`. Call `POST /reservations/pay` and show its `qrImage`, `shortUrl` or bank app `links`. Once core's payment gateway says it is paid, the reservation is `confirmed`. Poll `POST /reservations/lookup` until it is. Asking to pay after `heldUntil` answers 409 `HOLD_GONE` and takes no money. A deposit paid late, once the room is gone, leaves the reservation pending for staff to refund.
+3. `POST /reservations/pay` again within 30 minutes returns the same invoice. For a confirmed reservation it asks for what is left of the stay.
+
+`/reservations/lookup`, `/pay` and `/cancel` take `number` and `email` (the guest's, any case). A wrong pair answers 404. `cancellationFee` is what cancelling now costs; cancelling posts it to the folio and staff refund the rest. Repeating a create call with the same `idempotencyKey` returns the first result, so retries are safe.
+
+Limits on top of the 1200: 120 holds and reservations a minute, and 60 lookups, payments and cancels.
+
 ## Not here yet
 
-Booking (hold, reserve, pay a deposit, look up and cancel) and signed-in guests come next. Photos: PMS stores none yet.
+Signed-in guests come next. Photos: PMS stores none yet.

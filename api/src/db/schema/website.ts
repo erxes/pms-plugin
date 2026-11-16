@@ -1,7 +1,7 @@
 import { boolean, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
 
-export const WEBSITE_GROUPS = ['catalog', 'availability'] as const;
+export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
 /**
  * What a hotel's website may do with the organisation's key. The key names its

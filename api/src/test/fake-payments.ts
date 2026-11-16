@@ -10,6 +10,7 @@ interface FakeInvoice {
   referenceId: string;
   taxBuyer: TaxBuyer | null;
   taxReceipt: boolean;
+  paid?: boolean;
 }
 
 type FakeReceipt = Pick<
@@ -83,9 +84,24 @@ export const fakePayments = (org: string) => {
 
       data.invoices.set(invoice.id, invoice);
 
-      return { ...invoice, payment: { qrImage: null, shortUrl: null, links: [] } };
+      return { ...shown(invoice), payment: { qrImage: null, shortUrl: null, links: [] } };
     },
+    getInvoice: async ({ id }: { id: string }) => shown(invoiceOf(data, id)),
   };
+};
+
+const shown = (invoice: FakeInvoice) => ({
+  ...invoice,
+  status: invoice.paid ? ('paid' as const) : ('pending' as const),
+  paidAmount: invoice.paid ? invoice.amount : null,
+  refundedAmount: 0,
+  expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
+  payment: { qrImage: null, shortUrl: null, links: [] },
+});
+
+/** The guest pays an invoice in core; deliver `core.payment.paid` to tell the plugin. */
+export const payInvoice = (org: string, id: string) => {
+  invoiceOf(dataOf(org), id).paid = true;
 };
 
 export const fakeEbarimt = (org: string) => {

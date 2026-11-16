@@ -12,7 +12,7 @@ type Access = Outputs['website']['get'];
 
 type Group = Inputs['website']['update']['access'][number];
 
-const GROUP_ORDER: Group[] = ['catalog', 'availability'];
+const GROUP_ORDER: Group[] = ['catalog', 'availability', 'booking'];
 
 const CheckRow = ({
   label,
@@ -169,6 +169,13 @@ const AccessRows = ({ access }: { access: Access }) => {
       name: t('Availability'),
       hint: t('website-availability-hint', 'Rooms left and prices for dates and guests.'),
     },
+    booking: {
+      name: t('Booking'),
+      hint: t(
+        'website-booking-hint',
+        'Hold rooms, book, pay a deposit online, and look up or cancel by number and email.',
+      ),
+    },
   };
 
   const toggleGroup = (group: Group, on: boolean) =>
@@ -192,7 +199,7 @@ const AccessRows = ({ access }: { access: Access }) => {
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>{t('What the website can read')}</Label>
+        <Label>{t('What the website can do')}</Label>
         <ul className="flex flex-col divide-y rounded-md border">
           {GROUP_ORDER.map((group) => (
             <CheckRow

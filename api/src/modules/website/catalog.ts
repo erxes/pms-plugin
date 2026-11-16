@@ -70,7 +70,7 @@ const allowedTo = (current: Site) =>
     current.propertyIds.length ? inArray(properties.id, current.propertyIds) : undefined,
   );
 
-const propertyFor = async (tx: Tx, current: Site, id: string) => {
+export const propertyFor = async (tx: Tx, current: Site, id: string) => {
   const [row] = await tx
     .select()
     .from(properties)
