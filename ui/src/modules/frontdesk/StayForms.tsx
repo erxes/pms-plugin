@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/client';
+import { IconAlertTriangle } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +13,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
 import { addDays } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
 
@@ -22,9 +24,33 @@ interface FormProps {
 
 const stayIdOf = (reservation: ReservationDetail) => reservation.stay?.id ?? '';
 
+type Guest = ReservationDetail['guests'][number];
+
+const useMissingDetails = (guest: Guest | undefined) => {
+  const { t } = useTranslation('pms');
+  const required = useSettings().data?.requiredGuestDetails ?? [];
+
+  if (!guest) return [];
+
+  const names = {
+    phone: { name: t('phone'), given: Boolean(guest.phone?.trim()) },
+    email: { name: t('email'), given: Boolean(guest.email?.trim()) },
+    nationality: { name: t('nationality'), given: Boolean(guest.nationality.trim()) },
+    document: {
+      name: t('ID document'),
+      given:
+        guest.personalHidden || Boolean(guest.documentType.trim() && guest.documentNumber.trim()),
+    },
+  };
+
+  return required.filter((detail) => !names[detail].given).map((detail) => names[detail].name);
+};
+
 export const CheckInForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const checkIn = useMutation(orpc.stay.checkIn.mutationOptions(useAfterChange(done)));
+  const guest = reservation.guests.find((linked) => linked.isPrimary);
+  const missing = useMissingDetails(guest);
 
   const save = (form: FormData) =>
     checkIn.mutate({
@@ -39,9 +65,24 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
       save={save}
       onCancel={done}
       pending={checkIn.isPending}
-      error={checkIn.error}
+      error={missing.length ? null : checkIn.error}
       submit={t('Check in')}
     >
+      {missing.length > 0 && guest && (
+        <div className="mx-2 my-1 flex items-start gap-2 rounded-md border border-dashed px-3 py-2 text-xs">
+          <IconAlertTriangle className="mt-px size-3.5 shrink-0 text-warning" />
+          <span>
+            {t(
+              'guest-details-missing',
+              'Add {{name}}’s {{details}} first. PMS settings need it before check-in.',
+              {
+                name: guest.name || t('the guest'),
+                details: missing.join(', '),
+              },
+            )}
+          </span>
+        </div>
+      )}
       {!reservation.roomId && (
         <RoomSelect
           label={t('Room')}

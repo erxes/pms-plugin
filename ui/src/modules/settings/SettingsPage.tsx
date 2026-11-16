@@ -8,6 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { Page } from '~/components/Page.tsx';
 import type { Settings } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { type SectionLink, SettingsNav } from './SettingsNav.tsx';
 import {
@@ -20,6 +21,7 @@ import {
   Tax,
   type Usage,
 } from './SettingsSections.tsx';
+import { Guests, Payments } from './SettingsLists.tsx';
 import { inputOf, type SettingsValues, settingsSchema, valuesOf } from './settingsValues.ts';
 import { useLeaveGuard } from './useLeaveGuard.ts';
 
@@ -66,7 +68,9 @@ const SettingsForm = ({ settings, usage }: { settings: Settings; usage: Usage | 
         <LeaveGuard />
         <Numbering usage={usage} />
         <Arrivals usage={usage} />
+        <Guests />
         <Tax usage={usage} />
+        <Payments />
         <Cancellations version={version} />
         <Housekeeping usage={usage} />
         <Reports />
@@ -86,14 +90,16 @@ const Loading = () => (
 
 export const SettingsPage = () => {
   const { t } = useTranslation('pms');
-  const settings = useQuery(orpc.settings.get.queryOptions());
+  const settings = useSettings();
   const usage = useQuery(orpc.settings.usage.queryOptions());
 
   const sections = useMemo<SectionLink[]>(
     () => [
       { id: 'numbering', title: t('Numbering'), icon: SECTIONS.numbering },
       { id: 'arrivals', title: t('Arrivals and departures'), icon: SECTIONS.arrivals },
+      { id: 'guests', title: t('Guests'), icon: SECTIONS.guests },
       { id: 'tax', title: t('Tax'), icon: SECTIONS.tax },
+      { id: 'payments', title: t('Payments'), icon: SECTIONS.payments },
       { id: 'cancellations', title: t('Cancellations'), icon: SECTIONS.cancellations },
       { id: 'housekeeping', title: t('Housekeeping'), icon: SECTIONS.housekeeping },
       { id: 'reports', title: t('Reports'), icon: SECTIONS.reports },

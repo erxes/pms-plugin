@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -31,6 +32,8 @@ export const ROOM_STATES = [...ROOM_STATUSES, ...BLOCK_KINDS] as const;
 export const READY_STATUSES = ['vacant_clean', 'inspected'] as const;
 export const NO_SHOW_CHARGES = ['none', 'first_night', 'full'] as const;
 export const OCCUPANCY_BASES = ['sellable', 'all'] as const;
+export const PAYMENT_METHODS = ['invoice', 'cash', 'card', 'bank_transfer', 'other'] as const;
+export const GUEST_DETAILS = ['phone', 'email', 'nationality', 'document'] as const;
 
 export interface CancellationTier {
   withinDays: number;
@@ -57,8 +60,16 @@ export const settings = table(
     noShowCharge: text({ enum: NO_SHOW_CHARGES }).notNull().default('first_night'),
     occupancyBase: text({ enum: OCCUPANCY_BASES }).notNull().default('sellable'),
     cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
+    paymentMethods: text({ enum: PAYMENT_METHODS })
+      .array()
+      .notNull()
+      .default([...PAYMENT_METHODS]),
+    requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
   },
-  (t) => [uniqueIndex('pms_settings_org_key').on(t.orgId)],
+  (t) => [
+    uniqueIndex('pms_settings_org_key').on(t.orgId),
+    check('pms_settings_payment_methods_check', sql`cardinality(${t.paymentMethods}) > 0`),
+  ],
 );
 
 export const properties = table(

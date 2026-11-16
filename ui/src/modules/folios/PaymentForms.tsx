@@ -8,12 +8,11 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optionalInt, text } from '~/lib/form.ts';
 import { label } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
 import { ReceiptRows, receiptOf } from './FolioReceipts.tsx';
 import type { Payment } from './types.ts';
-
-const METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
 
 const dueOf = (folio: FolioDetail) =>
   toAmountInput(Math.max(folio.totals.balance, 0), folio.currency);
@@ -32,11 +31,13 @@ interface FormProps {
 export const RecordPaymentForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterChange(done)));
+  const { recorded } = usePaymentMethods();
+  const first = recorded[0] ?? 'cash';
 
   const save = (form: FormData) =>
     record.mutate({
       folioId: folio.id,
-      method: METHODS.find((method) => method === text(form, 'method')) ?? 'cash',
+      method: recorded.find((method) => method === text(form, 'method')) ?? first,
       amount: fromAmountInput(text(form, 'amount'), folio.currency),
       reference: text(form, 'reference'),
     });
@@ -53,8 +54,8 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
         label={t('Method')}
         icon={FIELD_ICONS.paymentMethod}
         name="method"
-        options={METHODS}
-        defaultValue="cash"
+        options={recorded}
+        defaultValue={first}
       />
       <RowInput
         label={t('Amount')}

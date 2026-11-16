@@ -15,6 +15,13 @@
       "when": 1794812886496,
       "tag": "0001_core_customers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1794855196647,
+      "tag": "0002_settings_payments_guests",
+      "breakpoints": true
     }
   ]
 }

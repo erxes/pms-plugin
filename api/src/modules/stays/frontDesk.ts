@@ -18,6 +18,7 @@ import {
   totalOf,
   voidItems,
 } from '../folios/model.ts';
+import { assertDetailsGiven } from '../guests/required.ts';
 import { createTask } from '../housekeeping/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { shortened } from '../rates/quote.ts';
@@ -96,6 +97,8 @@ const checkIn = writes(PERMISSIONS.stayManage)
     await assertReady(tx, place.room, rules.today);
 
     const guestId = await primaryGuestOf(tx, reservation);
+
+    await assertDetailsGiven(tx, guestId, rules.requiredGuestDetails);
 
     return arrive(tx, member, {
       reservation,

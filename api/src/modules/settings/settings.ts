@@ -4,7 +4,14 @@ import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { NO_SHOW_CHARGES, OCCUPANCY_BASES, properties, settings } from '#/db/schema/property.ts';
+import {
+  GUEST_DETAILS,
+  NO_SHOW_CHARGES,
+  OCCUPANCY_BASES,
+  PAYMENT_METHODS,
+  properties,
+  settings,
+} from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
 import { CancellationPolicy, found, Percent, TimeOfDay } from '../shared.ts';
 
@@ -75,6 +82,12 @@ const Prefix = z
   .trim()
   .regex(/^[A-Z0-9]{1,10}$/, 'up to 10 capital letters or digits');
 
+const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
+  z
+    .array(z.enum(options))
+    .max(options.length)
+    .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
+
 const get = reads(PERMISSIONS.view)
   .output(Settings)
   .handler(async ({ context: { tx, member } }) => settingsOf(tx, member.orgId));
@@ -99,6 +112,10 @@ const update = writes(PERMISSIONS.settingsManage)
       noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
       occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
       cancellationPolicy: CancellationPolicy.optional(),
+      paymentMethods: OneEach(PAYMENT_METHODS)
+        .min(1, 'Keep at least one payment method on')
+        .optional(),
+      requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
     }),
   )
   .output(Settings)

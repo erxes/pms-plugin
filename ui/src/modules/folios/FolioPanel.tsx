@@ -31,6 +31,7 @@ import type { FolioDetail as Folio } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
+import { usePaymentMethods } from '~/lib/settings.ts';
 import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from './folioRecord.ts';
 import { orpc } from '~/orpc.ts';
@@ -156,6 +157,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const { can } = useAccess();
   const editable = folio.status === 'open';
   const takePayments = editable && can('pms.payment.manage');
+  const methods = usePaymentMethods();
 
   return [
     {
@@ -176,14 +178,14 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       key: 'record',
       label: t('Record payment'),
       icon: IconCash,
-      hidden: !takePayments,
+      hidden: !takePayments || !methods.recorded.length,
       form: (done) => <RecordPaymentForm folio={folio} done={done} />,
     },
     {
       key: 'request',
       label: t('Request online payment'),
       icon: IconLink,
-      hidden: !takePayments,
+      hidden: !takePayments || !methods.online,
       form: (done) => <RequestPaymentForm folio={folio} done={done} />,
     },
   ];
