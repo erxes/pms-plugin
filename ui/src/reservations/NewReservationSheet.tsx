@@ -7,7 +7,15 @@ import { isoDay } from '../lib/format.ts';
 import { BookingForm } from './BookingForm.tsx';
 import { type Choice, Offers, type Search } from './Offers.tsx';
 
-const SearchForm = ({ search, onSearch }: { search: Search; onSearch: (next: Search) => void }) => {
+const SearchForm = ({
+  search,
+  onSearch,
+  onEdit,
+}: {
+  search: Search;
+  onSearch: (next: Search) => void;
+  onEdit: () => void;
+}) => {
   const { t } = useTranslation('pms');
 
   const save = (form: FormData) =>
@@ -20,7 +28,7 @@ const SearchForm = ({ search, onSearch }: { search: Search; onSearch: (next: Sea
 
   return (
     <SaveForm save={save} error={null} pending={false} submit={t('Find rooms')}>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 gap-4" onChange={onEdit}>
         <FormInput
           label={t('Check-in')}
           name="checkIn"
@@ -69,7 +77,7 @@ const NewReservation = ({
   const [search, setSearch] = useState<Search | null>(null);
   const [choice, setChoice] = useState<Choice | null>(null);
 
-  const find = (next: Search) => {
+  const find = (next: Search | null) => {
     setSearch(next);
     setChoice(null);
   };
@@ -79,6 +87,7 @@ const NewReservation = ({
       <SearchForm
         search={search ?? { checkIn: isoDay(), checkOut: isoDay(1), adults: 1, children: 0 }}
         onSearch={find}
+        onEdit={() => find(null)}
       />
       {search && (
         <Offers property={property} search={search} choice={choice} onChoose={setChoice} />
