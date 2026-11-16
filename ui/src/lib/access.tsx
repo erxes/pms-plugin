@@ -9,7 +9,7 @@ import { orpc } from '~/orpc.ts';
 export type Action = `pms.${string}`;
 
 export const useAccess = () => {
-  const me = useQuery(orpc.settings.me.queryOptions());
+  const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
   const granted = new Set(me.data?.permissions ?? []);
 
   return {
@@ -34,7 +34,7 @@ const hasHistory = () => {
   return Boolean(state && typeof state === 'object' && 'idx' in state && Number(state.idx) > 0);
 };
 
-export const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => {
+const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
   const navigate = useNavigate();
 
@@ -70,7 +70,7 @@ export const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null
   );
 };
 
-export const AccessFailed = () => {
+const AccessFailed = () => {
   const { t } = useTranslation('pms');
   const { error, retry, retrying } = useAccess();
 
@@ -81,12 +81,18 @@ export const AccessFailed = () => {
           <IconAlertTriangle />
         </Empty.Media>
         <Empty.Title>{t('access-failed', 'Couldn’t check what you can open')}</Empty.Title>
-        <Empty.Description>{error?.message}</Empty.Description>
+        <Empty.Description>
+          {t(
+            'access-failed-description',
+            'Property management didn’t answer. Try again in a moment.',
+          )}
+        </Empty.Description>
       </Empty.Header>
       <Empty.Content>
         <Button onClick={retry} disabled={retrying}>
           {t('Retry')}
         </Button>
+        {error && <p className="text-xs text-muted-foreground">{error.message}</p>}
       </Empty.Content>
     </Empty>
   );
