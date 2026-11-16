@@ -5,17 +5,17 @@ standard is kept, where the build differs, and what is not built yet.
 
 ## What it owns
 
-| Area         | Tables                                                             | API group                                                    |
-| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                               |
-| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                           |
-| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold` |
-| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                       |
-| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
-| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
-| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
-| Website      | `pms_website_access`                                               | `website`, and `/public/v1` for the hotel's website          |
-| Other        | `pms_settings`                                                     | `settings`, `report`                                         |
+| Area         | Tables                                                             | API group                                                       |
+| ------------ | ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                  |
+| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                              |
+| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`    |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
+| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
+| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
+| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
+| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                            |
 
 ## Rules the code keeps
 
@@ -62,6 +62,11 @@ standard is kept, where the build differs, and what is not built yet.
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
   organisation filter.
 - **It runs alone.** Nothing needs TMS or a booking engine.
+- **A guest sees only what they booked.** Core signs guests in; `/customer` checks core's
+  customer token and reads under the token's organisation. A guest sees reservations they are
+  the booker of, but a website booking only when they were signed in while booking
+  (`pms_website_bookings.customer_id`): an email or phone typed in by someone else gives no
+  access. They pay and cancel only website bookings; the desk changes the rest.
 
 ## Lifecycles
 

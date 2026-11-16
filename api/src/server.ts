@@ -10,7 +10,8 @@ import { config, PLUGIN } from '#/config.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { logger } from '#/logger.ts';
-import { websiteApi, websiteRouter } from '#/modules/website/http.ts';
+import { customerRouter } from '#/modules/website/customer.ts';
+import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http.ts';
 import { router } from '#/router.ts';
 
 const logFailure = (error: unknown) => {
@@ -43,7 +44,18 @@ const websiteDoc = pluginOpenApi(websiteRouter, {
   prefix: '/public/v1',
 });
 
-const docs = { member: memberDoc, website: websiteDoc };
+/** `/customer`, outside `api.url`: a guest signed in through core, from the hotel's app. */
+const customerDoc = pluginOpenApi(customerRouter, {
+  plugin: PLUGIN,
+  audience: 'customer',
+  title: `${manifest.title} customer API`,
+  version: manifest.version,
+  description: "A signed-in guest's own bookings (docs/public-api.md).",
+  server: config.publicUrl,
+  prefix: '/customer',
+});
+
+const docs = { member: memberDoc, website: websiteDoc, customer: customerDoc };
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {
@@ -91,6 +103,8 @@ export const createApp = () => {
 
   // A hotel's website calls this from its own server with its API key, never from a browser.
   app.use('/public/v1', websiteApi());
+  // A guest's own app or site calls this from the browser with core's customer token.
+  app.use('/customer', customerApi());
   // The plugin UI runs inside web and calls this API from web's origin.
   app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
 

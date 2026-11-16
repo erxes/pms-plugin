@@ -39,6 +39,18 @@ A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 d
 
 Limits on top of the 1200: 120 holds and reservations a minute, and 60 lookups, payments and cancels. These are for the whole hotel, so limit each visitor on your own server too.
 
+## Customers
+
+Guests sign in with erxes, not with this API: the hotel's app asks erxes for a code (`POST /core/v1/customer-auth/code`) and signs in with it (`POST /core/v1/customer-auth/sign-in`), which returns an access token. List the app's origins in the plugin's `CUSTOMER_APP_ORIGINS` (comma separated; `https://{subdomain}.hotel.example.com` matches one subdomain level). Other origins get no CORS answer.
+
+- **When booking:** send the token as `Authorization: Bearer <token>` with `x-api-key` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. A token that is invalid, expired or for another organisation answers 401.
+- **Their own bookings:** the app calls `/customer/*` with only the token: `GET /customer/me`, `GET /customer/reservations`, `GET /customer/reservations/{number}`, `POST /customer/reservations/{number}/pay`, `POST /customer/reservations/{number}/cancel` (optional `reason`).
+- **What they see:** bookings the hotel made for them, and website bookings made while signed in. A booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
+- **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them.
+- **Limits** are per guest: 300 calls a minute, 20 payments and cancels.
+
+The token lasts 15 minutes; a signed-out guest's token works until then.
+
 ## Not here yet
 
-Signed-in guests come next. Photos: PMS stores none yet.
+Photos: PMS stores none yet.

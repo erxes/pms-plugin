@@ -1,4 +1,4 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
+import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError, os } from '@orpc/server';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
@@ -6,11 +6,12 @@ import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { ensureMoved } from '../sync/move.ts';
 import type { WebsiteGroup } from './access.ts';
 
-/** A website's request: its organisation and what it may do, from the API key. */
+/** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
 export interface Site {
   orgId: string;
   access: WebsiteGroup[];
   propertyIds: string[];
+  customer: CustomerSignIn | null;
 }
 
 const WEBSITE_CAN: Permission[] = [
@@ -58,3 +59,17 @@ export const siteCallsCore = (group: WebsiteGroup) =>
 
     return next({ context: { member: websiteMember(current.orgId) } });
   });
+
+const customerBase = os.$context<{ customer: CustomerSignIn }>();
+
+/** A signed-in guest's procedure, in the organisation core signed them in to. */
+export const guest = customerBase.use(async ({ context: { customer }, next }) =>
+  withOrg(customer.orgId, async (tx) => next({ context: { tx } })),
+);
+
+/** As `guest`, with no transaction open, for procedures that call core first. */
+export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
+  await ensureMoved(customer.orgId);
+
+  return next({ context: { member: websiteMember(customer.orgId) } });
+});

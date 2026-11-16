@@ -116,7 +116,7 @@ const reserve = siteCallsCore('booking')
     });
 
     const party = await resolveParty(member, {
-      customerId: null,
+      customerId: current.customer?.customerId ?? null,
       guests: [NewGuest.parse(input.guest)],
     });
 
@@ -160,6 +160,7 @@ const reserve = siteCallsCore('booking')
         orgId: current.orgId,
         reservationId: reservation.id,
         email: input.guest.email,
+        customerId: current.customer?.customerId ?? null,
       });
 
       return {

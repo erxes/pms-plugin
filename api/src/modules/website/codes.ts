@@ -24,7 +24,7 @@ export const BookingCode = z
 
 export const rememberBooking = async (
   tx: Tx,
-  booking: { orgId: string; reservationId: string; email: string },
+  booking: { orgId: string; reservationId: string; email: string; customerId: string | null },
 ) => {
   await tx
     .insert(websiteBookings)
@@ -33,6 +33,7 @@ export const rememberBooking = async (
       reservationId: booking.reservationId,
       codeHash: hashOf(codeOf(booking.orgId, booking.reservationId)),
       email: booking.email.trim().toLowerCase(),
+      customerId: booking.customerId,
     })
     .onConflictDoNothing();
 };

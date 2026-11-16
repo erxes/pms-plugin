@@ -1,4 +1,4 @@
-import { boolean, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
 
 export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
@@ -24,6 +24,7 @@ export const websiteAccess = table(
 /**
  * A reservation a website made. The guest finds it again with the booking code (kept
  * only as a hash) and the email typed when booking, never with the counting number alone.
+ * `customerId` is the guest signed in when booking: only they see it under `/customer`.
  */
 export const websiteBookings = table(
   'website_bookings',
@@ -32,9 +33,11 @@ export const websiteBookings = table(
     reservationId: text().notNull(),
     codeHash: text().notNull(),
     email: text().notNull(),
+    customerId: text(),
   },
   (t) => [
     uniqueIndex('pms_website_bookings_org_reservation_key').on(t.orgId, t.reservationId),
     uniqueIndex('pms_website_bookings_org_code_key').on(t.orgId, t.codeHash),
+    index('pms_website_bookings_org_customer_idx').on(t.orgId, t.customerId),
   ],
 );
