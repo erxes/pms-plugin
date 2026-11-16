@@ -60,13 +60,13 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
 };
 
 const FILTER: FilterFields = {
-  'subject.name': { column: ratePlans.name, type: 'text' },
-  'subject.code': { column: ratePlans.code, type: 'text' },
-  'subject.propertyId': { column: ratePlans.propertyId, type: 'select' },
-  'subject.status': { column: ratePlans.status, type: 'select' },
-  'subject.mealPlan': { column: ratePlans.mealPlan, type: 'select' },
-  'subject.minStay': { column: ratePlans.minStay, type: 'number' },
-  'subject.depositPercent': { column: ratePlans.depositPercent, type: 'number' },
+  'subject.name': { expr: ratePlans.name, type: 'text' },
+  'subject.code': { expr: ratePlans.code, type: 'text' },
+  'subject.propertyId': { expr: ratePlans.propertyId, type: 'select' },
+  'subject.status': { expr: ratePlans.status, type: 'select' },
+  'subject.mealPlan': { expr: ratePlans.mealPlan, type: 'select' },
+  'subject.minStay': { expr: ratePlans.minStay, type: 'number' },
+  'subject.depositPercent': { expr: ratePlans.depositPercent, type: 'number' },
 };
 
 const list = reads(PERMISSIONS.view)

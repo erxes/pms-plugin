@@ -3,8 +3,8 @@ import { Breadcrumb, Button, buttonVariants, Empty, PageContainer, PageHeader } 
 import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Outputs } from '../lib/api.ts';
-import { PropertySelect, useProperty } from '../lib/property.tsx';
+import type { Outputs } from '~/lib/api.ts';
+import { PropertySelect, useProperty } from '~/lib/property.tsx';
 
 export interface Crumb {
   label: string;

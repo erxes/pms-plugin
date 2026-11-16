@@ -29,6 +29,7 @@ export default defineConfig({
       ),
     }),
   ],
+  resolve: { alias: { '@': './src/modules', '~': './src' } },
   source: { entry: { index: './src/index.ts' } },
   // Chunks load from wherever remoteEntry.js came from, not from web's origin.
   output: { assetPrefix: 'auto' },

@@ -61,13 +61,13 @@ const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
 const TODAY = sql<string>`(now() at time zone ${properties.timezone})::date`;
 
 const FILTER: FilterFields = {
-  'subject.number': { column: rooms.number, type: 'text' },
-  'subject.propertyId': { column: rooms.propertyId, type: 'select' },
-  'subject.roomTypeId': { column: rooms.roomTypeId, type: 'select' },
-  'subject.state': { column: stateOn(TODAY), type: 'select' },
-  'subject.building': { column: rooms.building, type: 'text' },
-  'subject.floor': { column: rooms.floor, type: 'text' },
-  'subject.sellable': { column: rooms.sellable, type: 'boolean' },
+  'subject.number': { expr: rooms.number, type: 'text' },
+  'subject.propertyId': { expr: rooms.propertyId, type: 'select' },
+  'subject.roomTypeId': { expr: rooms.roomTypeId, type: 'select' },
+  'subject.state': { expr: stateOn(TODAY), type: 'select' },
+  'subject.building': { expr: rooms.building, type: 'text' },
+  'subject.floor': { expr: rooms.floor, type: 'text' },
+  'subject.sellable': { expr: rooms.sellable, type: 'boolean' },
 };
 
 const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() });

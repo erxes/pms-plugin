@@ -47,19 +47,19 @@ const Detail = ReservationListed.extend({
 });
 
 const FILTER: FilterFields = {
-  'subject.number': { column: reservations.number, type: 'text' },
-  'subject.guestName': { column: customers.name, type: 'text' },
-  'subject.customerName': { column: booker.name, type: 'text' },
-  'subject.propertyId': { column: reservations.propertyId, type: 'select' },
-  'subject.roomTypeId': { column: reservations.roomTypeId, type: 'select' },
-  'subject.status': { column: reservations.status, type: 'select' },
-  'subject.channel': { column: reservations.channel, type: 'select' },
-  'subject.checkIn': { column: reservations.checkIn, type: 'date' },
-  'subject.checkOut': { column: reservations.checkOut, type: 'date' },
-  'subject.roomNumber': { column: rooms.number, type: 'text' },
-  'subject.groupName': { column: reservations.groupName, type: 'text' },
-  'subject.externalReference': { column: reservations.externalReference, type: 'text' },
-  'subject.createdAt': { column: reservations.createdAt, type: 'date' },
+  'subject.number': { expr: reservations.number, type: 'text' },
+  'subject.guestName': { expr: customers.name, type: 'text' },
+  'subject.customerName': { expr: booker.name, type: 'text' },
+  'subject.propertyId': { expr: reservations.propertyId, type: 'select' },
+  'subject.roomTypeId': { expr: reservations.roomTypeId, type: 'select' },
+  'subject.status': { expr: reservations.status, type: 'select' },
+  'subject.channel': { expr: reservations.channel, type: 'select' },
+  'subject.checkIn': { expr: reservations.checkIn, type: 'date' },
+  'subject.checkOut': { expr: reservations.checkOut, type: 'date' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.groupName': { expr: reservations.groupName, type: 'text' },
+  'subject.externalReference': { expr: reservations.externalReference, type: 'text' },
+  'subject.createdAt': { expr: reservations.createdAt, type: 'date' },
 };
 
 const list = reads(PERMISSIONS.reservationView)

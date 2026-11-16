@@ -7,7 +7,7 @@ oRPC and Drizzle. `ui/` is the Module Federation remote web loads. Read the
 `AGENTS.md` in the folder you edit. `docs/architecture.md` has the domain rules
 (a reservation is not a stay, room status is not availability, how double
 booking is refused) and what is not built. `api/src/modules/properties` and
-`ui/src/properties` are the plainest feature: copy their shape for a new one.
+`ui/src/modules/properties` are the plainest feature: copy their shape for a new one.
 
 <!-- quality:start -->
 

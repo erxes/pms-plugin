@@ -15,7 +15,7 @@ import {
 } from 'erxes-ui';
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { label as labelOf } from '../lib/format.ts';
+import { label as labelOf } from '~/lib/format.ts';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 

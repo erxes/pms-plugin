@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Empty } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { orpc } from '../orpc.ts';
+import { orpc } from '~/orpc.ts';
 
 export type Action = `pms.${string}`;
 

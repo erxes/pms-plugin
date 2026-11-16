@@ -48,8 +48,6 @@ export const Page = z.object({
   limit: z.int().min(1).max(200).default(50),
 });
 
-export const escapeLike = (text: string) => text.replaceAll(/[\\%_]/g, '\\$&');
-
 export const found = <T>(row: T | undefined, message: string): T => {
   if (row === undefined) throw new ORPCError('NOT_FOUND', { message });
 

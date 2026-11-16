@@ -37,18 +37,18 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   tab. No sheet and no form in a dialog.
 - A settings page is one react-hook-form form checked by a zod schema, laid out
   in `Form.Section` cards and ended by `Form.SaveBar`
-  (`src/settings/SettingsPage.tsx`).
+  (`src/modules/settings/SettingsPage.tsx`).
 - A customer is core's record: show one with `ContactLink`, pick one with
-  `GuestField` (`src/guests/GuestField.tsx`). `recordSections` and
+  `GuestField` (`src/modules/guests/GuestField.tsx`). `recordSections` and
   `relationTabs` in `src/config.tsx` add the Guest section and the Reservations
   tab to core's customer panel. A product is picked with `ProductField`
-  (`src/folios/ProductField.tsx`).
-- `PropertyRow` and `RoomSelect` (`src/rooms/Pickers.tsx`) are the property and
+  (`src/modules/folios/ProductField.tsx`).
+- `PropertyRow` and `RoomSelect` (`src/modules/rooms/Pickers.tsx`) are the property and
   room rows of a form; `FIELD_ICONS` (`src/lib/fieldIcons.ts`) has one icon per
   kind of field.
 - Money is an integer in the currency's smallest unit: show it with `Money`
-  (`src/components/Cells.tsx`), read a typed amount with `toMinor`
-  (`src/lib/format.ts`). Dates and numbers go through erxes-ui's `useFormat`.
+  (`src/components/Cells.tsx`), read a typed amount with erxes-ui's `fromAmountInput`
+  and fill an input with `toAmountInput`. Dates and numbers go through erxes-ui's `useFormat`.
 - `useAccess().can('pms.<record>.<verb>')` (`src/lib/access.tsx`) hides what the
   member may not do; the API checks again.
 - Core's API goes through `orpc` from `@erxes/core-contract/client`, the client

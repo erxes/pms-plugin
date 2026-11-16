@@ -63,17 +63,17 @@ const audit = (
   });
 
 const FILTER: FilterFields = {
-  'subject.number': { column: maintenanceOrders.number, type: 'text' },
-  'subject.description': { column: maintenanceOrders.description, type: 'text' },
-  'subject.roomNumber': { column: rooms.number, type: 'text' },
-  'subject.propertyId': { column: maintenanceOrders.propertyId, type: 'select' },
-  'subject.category': { column: maintenanceOrders.category, type: 'select' },
-  'subject.status': { column: maintenanceOrders.status, type: 'select' },
-  'subject.priority': { column: maintenanceOrders.priority, type: 'select' },
-  'subject.assigneeId': { column: maintenanceOrders.assigneeId, type: 'member' },
-  'subject.outOfOrder': { column: maintenanceOrders.outOfOrder, type: 'boolean' },
-  'subject.plannedStart': { column: maintenanceOrders.plannedStart, type: 'date' },
-  'subject.createdAt': { column: maintenanceOrders.createdAt, type: 'date' },
+  'subject.number': { expr: maintenanceOrders.number, type: 'text' },
+  'subject.description': { expr: maintenanceOrders.description, type: 'text' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.propertyId': { expr: maintenanceOrders.propertyId, type: 'select' },
+  'subject.category': { expr: maintenanceOrders.category, type: 'select' },
+  'subject.status': { expr: maintenanceOrders.status, type: 'select' },
+  'subject.priority': { expr: maintenanceOrders.priority, type: 'select' },
+  'subject.assigneeId': { expr: maintenanceOrders.assigneeId, type: 'member' },
+  'subject.outOfOrder': { expr: maintenanceOrders.outOfOrder, type: 'boolean' },
+  'subject.plannedStart': { expr: maintenanceOrders.plannedStart, type: 'date' },
+  'subject.createdAt': { expr: maintenanceOrders.createdAt, type: 'date' },
 };
 
 const selectListed = (tx: Tx) =>

@@ -2,7 +2,7 @@ import { memberQueries } from '@erxes/core-contract/client';
 import { MemberInline, PanelFormRow, SelectMember } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { FIELD_ICONS } from '../lib/fieldIcons.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 
 export const MemberField = ({
   label,

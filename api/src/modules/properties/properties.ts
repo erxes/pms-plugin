@@ -106,14 +106,14 @@ const codeTaken = (code: string) => (error: unknown) => {
 };
 
 const FILTER: FilterFields = {
-  'subject.name': { column: properties.name, type: 'text' },
-  'subject.code': { column: properties.code, type: 'text' },
-  'subject.type': { column: properties.type, type: 'select' },
-  'subject.status': { column: properties.status, type: 'select' },
-  'subject.city': { column: properties.city, type: 'text' },
-  'subject.country': { column: properties.country, type: 'text' },
-  'subject.currency': { column: properties.currency, type: 'text' },
-  'subject.createdAt': { column: properties.createdAt, type: 'date' },
+  'subject.name': { expr: properties.name, type: 'text' },
+  'subject.code': { expr: properties.code, type: 'text' },
+  'subject.type': { expr: properties.type, type: 'select' },
+  'subject.status': { expr: properties.status, type: 'select' },
+  'subject.city': { expr: properties.city, type: 'text' },
+  'subject.country': { expr: properties.country, type: 'text' },
+  'subject.currency': { expr: properties.currency, type: 'text' },
+  'subject.createdAt': { expr: properties.createdAt, type: 'date' },
 };
 
 const list = reads(PERMISSIONS.view)

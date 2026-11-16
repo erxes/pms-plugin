@@ -3,7 +3,7 @@ import { Select, stored, type TListFilterField } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
-import { orpc } from '../orpc.ts';
+import { orpc } from '~/orpc.ts';
 import { FIELD_ICONS } from './fieldIcons.ts';
 
 const chosenProperty = stored({

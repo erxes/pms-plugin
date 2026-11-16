@@ -43,15 +43,15 @@ const listed = {
 };
 
 const FILTER: FilterFields = {
-  'subject.number': { column: folios.number, type: 'text' },
-  'subject.reservationNumber': { column: reservations.number, type: 'text' },
-  'subject.customerName': { column: customers.name, type: 'text' },
-  'subject.propertyId': { column: folios.propertyId, type: 'select' },
-  'subject.status': { column: folios.status, type: 'select' },
-  'subject.balance': { column: BALANCE, type: 'number' },
-  'subject.unsettled': { column: sql`(${BALANCE} <> 0)`, type: 'boolean' },
-  'subject.createdAt': { column: folios.createdAt, type: 'date' },
-  'subject.closedAt': { column: folios.closedAt, type: 'date' },
+  'subject.number': { expr: folios.number, type: 'text' },
+  'subject.reservationNumber': { expr: reservations.number, type: 'text' },
+  'subject.customerName': { expr: customers.name, type: 'text' },
+  'subject.propertyId': { expr: folios.propertyId, type: 'select' },
+  'subject.status': { expr: folios.status, type: 'select' },
+  'subject.balance': { expr: BALANCE, type: 'number' },
+  'subject.unsettled': { expr: sql`(${BALANCE} <> 0)`, type: 'boolean' },
+  'subject.createdAt': { expr: folios.createdAt, type: 'date' },
+  'subject.closedAt': { expr: folios.closedAt, type: 'date' },
 };
 
 const list = reads(PERMISSIONS.folioView)

@@ -1,0 +1,218 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DetailRow, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
+import type { FolioDetail } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { optional, text } from '~/lib/form.ts';
+import { fromAmountInput, toAmountInput } from 'erxes-ui';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import { ProductField, type ProductPick } from './ProductField.tsx';
+import type { Item } from './types.ts';
+
+const CHARGE_KINDS = ['service', 'fee'] as const;
+
+const ADJUST_KINDS = ['adjustment', 'discount'] as const;
+
+const oneOf = <T extends string>(values: readonly T[], value: string, fallback: T) =>
+  values.find((candidate) => candidate === value) ?? fallback;
+
+interface FormProps {
+  folio: FolioDetail;
+  done: () => void;
+}
+
+const useRoomProducts = (propertyId: string) => {
+  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId } }));
+
+  return (roomTypes.data?.items ?? []).flatMap((type) => type.productId ?? []);
+};
+
+export const AddChargeForm = ({ folio, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const add = useMutation(orpc.folio.addCharge.mutationOptions(useAfterChange(done)));
+  const [kind, setKind] = useState<(typeof CHARGE_KINDS)[number]>('service');
+  const [product, setProduct] = useState<ProductPick | null>(null);
+  const listed = product?.currency === folio.currency ? product.price : null;
+  const rooms = useRoomProducts(folio.propertyId);
+
+  const save = (form: FormData) => {
+    const price = text(form, 'unitPrice');
+
+    add.mutate({
+      folioId: folio.id,
+      kind,
+      productId: kind === 'service' ? (product?.id ?? null) : null,
+      description: kind === 'fee' ? text(form, 'description') : undefined,
+      quantity: Number(text(form, 'quantity') || '1'),
+      unitPrice: price ? fromAmountInput(price, folio.currency) : undefined,
+      serviceDate: optional(form, 'serviceDate') ?? undefined,
+    });
+  };
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={add.isPending}
+      error={add.error}
+      submit={t('Add charge')}
+    >
+      <RowSelect
+        label={t('Kind')}
+        icon={FIELD_ICONS.type}
+        name="kind"
+        options={CHARGE_KINDS}
+        defaultValue="service"
+        onChange={(value) => setKind(oneOf(CHARGE_KINDS, value, 'service'))}
+      />
+      {kind === 'service' ? (
+        <ProductField
+          label={t('Product')}
+          icon={FIELD_ICONS.category}
+          value={product}
+          hidden={rooms}
+          onChange={setProduct}
+        />
+      ) : (
+        <RowInput
+          label={t('Description')}
+          icon={FIELD_ICONS.description}
+          name="description"
+          required
+        />
+      )}
+      <RowInput
+        label={t('Quantity')}
+        icon={FIELD_ICONS.number}
+        name="quantity"
+        type="number"
+        min={0.001}
+        step="0.001"
+        defaultValue={1}
+        required
+      />
+      <RowInput
+        key={`${kind}-${product?.id ?? ''}`}
+        label={`${t('Unit price')} (${folio.currency})`}
+        icon={FIELD_ICONS.amount}
+        name="unitPrice"
+        type="number"
+        min={0}
+        step="0.01"
+        defaultValue={listed === null ? undefined : toAmountInput(listed, folio.currency)}
+        required={kind === 'fee' || listed === null}
+      />
+      <RowInput label={t('Service date')} icon={FIELD_ICONS.date} name="serviceDate" type="date" />
+    </PanelForm>
+  );
+};
+
+export const AdjustForm = ({ folio, done }: FormProps) => {
+  const { t } = useTranslation('pms');
+  const adjust = useMutation(orpc.folio.adjust.mutationOptions(useAfterChange(done)));
+
+  const save = (form: FormData) =>
+    adjust.mutate({
+      folioId: folio.id,
+      kind: oneOf(ADJUST_KINDS, text(form, 'kind'), 'adjustment'),
+      description: text(form, 'description'),
+      amount: fromAmountInput(text(form, 'amount'), folio.currency),
+    });
+
+  return (
+    <PanelForm save={save} onCancel={done} pending={adjust.isPending} error={adjust.error}>
+      <RowSelect
+        label={t('Kind')}
+        icon={FIELD_ICONS.type}
+        name="kind"
+        options={ADJUST_KINDS}
+        defaultValue="adjustment"
+      />
+      <RowInput
+        label={t('Description')}
+        icon={FIELD_ICONS.description}
+        name="description"
+        required
+      />
+      <RowInput
+        label={`${t('Amount')} (${folio.currency})`}
+        icon={FIELD_ICONS.amount}
+        name="amount"
+        type="number"
+        step="0.01"
+        required
+        hint={t('adjust-hint', 'A negative adjustment lowers the balance. A discount always does.')}
+      />
+    </PanelForm>
+  );
+};
+
+export const ReasonRow = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
+  );
+};
+
+export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
+  const { t } = useTranslation('pms');
+  const voidItem = useMutation(orpc.folio.voidItem.mutationOptions(useAfterChange(done)));
+
+  return (
+    <PanelForm
+      save={(form) => voidItem.mutate({ itemId: item.id, reason: text(form, 'reason') })}
+      onCancel={done}
+      pending={voidItem.isPending}
+      error={voidItem.error}
+      submit={t('Void')}
+    >
+      <DetailRow label={t('Charge')} icon={FIELD_ICONS.description}>
+        {item.description}
+      </DetailRow>
+      <ReasonRow />
+    </PanelForm>
+  );
+};
+
+export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
+  const { t } = useTranslation('pms');
+  const transfer = useMutation(orpc.folio.transfer.mutationOptions(useAfterChange(done)));
+
+  const folios = useQuery(
+    orpc.folio.list.queryOptions({
+      input: { propertyId: folio.propertyId, status: 'open', limit: 200 },
+    }),
+  );
+
+  const targets = (folios.data?.items ?? []).filter(
+    (other) => other.id !== folio.id && other.currency === folio.currency,
+  );
+
+  return (
+    <PanelForm
+      save={(form) => transfer.mutate({ itemId: item.id, toFolioId: text(form, 'toFolioId') })}
+      onCancel={done}
+      pending={transfer.isPending}
+      error={transfer.error ?? folios.error}
+      submit={t('Move')}
+    >
+      <DetailRow label={t('Charge')} icon={FIELD_ICONS.description}>
+        {item.description}
+      </DetailRow>
+      <RowSelect
+        key={targets.length}
+        label={t('To folio')}
+        icon={FIELD_ICONS.folio}
+        name="toFolioId"
+        options={targets.map((other) => other.id)}
+        names={Object.fromEntries(
+          targets.map((other) => [other.id, `${other.number} · ${other.customerName ?? ''}`]),
+        )}
+        required
+      />
+    </PanelForm>
+  );
+};
