@@ -20,11 +20,11 @@ const OwnValues = ({ places }: { places: string[] | undefined }) => {
       <IconBuilding className="mt-px size-3.5 shrink-0" />
       <span>
         {more > 0
-          ? t('own-values-more', '{{shown}} and {{count}} more set their own.', {
+          ? t('own-values-more', 'Own value at {{shown}} and {{count}} more.', {
               shown,
               count: more,
             })
-          : t('own-values', '{{shown}} set their own.', { shown, count: places.length })}
+          : t('own-values', 'Own value at {{shown}}.', { shown, count: places.length })}
       </span>
     </p>
   );
