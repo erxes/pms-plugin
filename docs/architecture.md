@@ -14,6 +14,7 @@ standard is kept, where the build differs, and what is not built yet.
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
+| Website      | `pms_website_access`                                               | `website`, and `/public/v1` for the hotel's website          |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                         |
 
 ## Rules the code keeps
@@ -107,8 +108,8 @@ Activity tab. A stay's events sit on its reservation.
 
 ## Not built yet
 
-- A public route for a booking engine or channel manager. Core cannot yet tell which organisation
-  a public request belongs to, so every procedure needs a signed-in member.
+- Booking from a website (the website API reads properties, rates and availability:
+  `docs/public-api.md`), and a channel manager.
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.

@@ -22,9 +22,11 @@ import { roomProcedures } from '#/modules/rooms/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/settings.ts';
 import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
 import { stayProcedures } from '#/modules/stays/stays.ts';
+import { websiteAccessProcedures } from '#/modules/website/access.ts';
 
 export const router = {
   settings: settingsProcedures,
+  website: websiteAccessProcedures,
   property: propertyProcedures,
   roomType: roomTypeProcedures,
   room: { ...roomProcedures, ...blockProcedures },

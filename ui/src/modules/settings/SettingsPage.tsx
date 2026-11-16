@@ -24,6 +24,7 @@ import {
 import { Guests, Payments } from './SettingsLists.tsx';
 import { inputOf, type SettingsValues, settingsSchema, valuesOf } from './settingsValues.ts';
 import { useLeaveGuard } from './useLeaveGuard.ts';
+import { WebsiteApi } from './WebsiteApi.tsx';
 
 const LeaveGuard = () => {
   const { isDirty } = useFormState();
@@ -103,6 +104,7 @@ export const SettingsPage = () => {
       { id: 'cancellations', title: t('Cancellations'), icon: SECTIONS.cancellations },
       { id: 'housekeeping', title: t('Housekeeping'), icon: SECTIONS.housekeeping },
       { id: 'reports', title: t('Reports'), icon: SECTIONS.reports },
+      { id: 'website', title: t('Website API'), icon: SECTIONS.website },
     ],
     [t],
   );
@@ -140,7 +142,10 @@ export const SettingsPage = () => {
             )}
           </p>
           {settings.data ? (
-            <SettingsForm settings={settings.data} usage={usage.data} />
+            <>
+              <SettingsForm settings={settings.data} usage={usage.data} />
+              <WebsiteApi />
+            </>
           ) : (
             <Loading />
           )}

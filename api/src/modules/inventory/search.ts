@@ -87,8 +87,68 @@ const offersFor = async (tx: Tx, { plans, roomType, stay, ...tax }: Offered) => 
   return offers;
 };
 
+export const SearchStay = Stay.extend({ roomTypeId: Id.optional() });
+
+export const searchStay = async (
+  tx: Tx,
+  owner: { orgId: string },
+  input: z.infer<typeof SearchStay>,
+) => {
+  assertStay(input);
+
+  const property = await loadProperty(tx, input.propertyId);
+  const rules = await rulesFor(tx, owner, property);
+
+  assertDates(input, rules.today);
+
+  const types = await tx
+    .select(roomTypeColumns)
+    .from(roomTypes)
+    .where(
+      and(
+        eq(roomTypes.propertyId, property.id),
+        eq(roomTypes.status, 'active'),
+        input.roomTypeId ? eq(roomTypes.id, input.roomTypeId) : undefined,
+      ),
+    )
+    .orderBy(asc(roomTypes.name));
+
+  const plans = await tx
+    .select(ratePlanColumns)
+    .from(ratePlans)
+    .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
+    .orderBy(asc(ratePlans.name));
+
+  const nights = await nightsOfProperty(tx, {
+    propertyId: property.id,
+    from: input.checkIn,
+    to: input.checkOut,
+    roomTypeIds: types.map((type) => type.id),
+  });
+
+  const items: {
+    roomType: RoomTypeRow;
+    available: number;
+    nights: Night[];
+    offers: z.infer<typeof Offer>[];
+  }[] = [];
+
+  await inOrder(types, async (roomType) => {
+    const ofType = nights.filter((night) => night.roomTypeId === roomType.id);
+
+    items.push({
+      roomType,
+      available: freeOf(ofType),
+      nights: ofType,
+      offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }),
+    });
+  });
+
+  return { currency: property.currency, items };
+};
+
 const search = reads(PERMISSIONS.view)
-  .input(Stay.extend({ roomTypeId: Id.optional() }))
+  .input(SearchStay)
   .output(
     z.object({
       currency: z.string(),
@@ -102,59 +162,7 @@ const search = reads(PERMISSIONS.view)
       ),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
-    assertStay(input);
-
-    const property = await loadProperty(tx, input.propertyId);
-    const rules = await rulesFor(tx, member, property);
-
-    assertDates(input, rules.today);
-
-    const types = await tx
-      .select(roomTypeColumns)
-      .from(roomTypes)
-      .where(
-        and(
-          eq(roomTypes.propertyId, property.id),
-          eq(roomTypes.status, 'active'),
-          input.roomTypeId ? eq(roomTypes.id, input.roomTypeId) : undefined,
-        ),
-      )
-      .orderBy(asc(roomTypes.name));
-
-    const plans = await tx
-      .select(ratePlanColumns)
-      .from(ratePlans)
-      .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
-      .orderBy(asc(ratePlans.name));
-
-    const nights = await nightsOfProperty(tx, {
-      propertyId: property.id,
-      from: input.checkIn,
-      to: input.checkOut,
-      roomTypeIds: types.map((type) => type.id),
-    });
-
-    const items: {
-      roomType: RoomTypeRow;
-      available: number;
-      nights: Night[];
-      offers: z.infer<typeof Offer>[];
-    }[] = [];
-
-    await inOrder(types, async (roomType) => {
-      const ofType = nights.filter((night) => night.roomTypeId === roomType.id);
-
-      items.push({
-        roomType,
-        available: freeOf(ofType),
-        nights: ofType,
-        offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }),
-      });
-    });
-
-    return { currency: property.currency, items };
-  });
+  .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));
 
 const quoteStay = reads(PERMISSIONS.view)
   .input(Stay.extend({ roomTypeId: Id, ratePlanId: Id, discount: Money.default(0) }))
