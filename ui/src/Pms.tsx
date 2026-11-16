@@ -181,13 +181,13 @@ const Loading = () => (
 
 const PmsSidebar = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, error } = useAccess();
 
   return (
     <Sidebar.Group>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {NAV.filter((item) => can(item.action)).map(({ path, name, icon }) => (
+          {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => (
             <NavigationMenuLinkItem key={path} to={`/pms/${path}`} icon={icon} name={t(name)} />
           ))}
         </Sidebar.Menu>
@@ -199,7 +199,12 @@ const PmsSidebar = () => {
 export const Pms = () => {
   const { t } = useTranslation('pms');
   const { can, loading } = useAccess();
-  const home = NAV.find((item) => can(item.action))?.path ?? 'overview';
+  const first = NAV.find((item) => can(item.action));
+  const home = first?.path ?? 'overview';
+  const wayOut = first ? { to: `/pms/${first.path}`, name: t(first.name) } : null;
+
+  const pageOf = (path: string) =>
+    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? 'Settings');
 
   return (
     <AppLayout id="pms" title={t('Property management')} sidebar={<PmsSidebar />}>
@@ -213,7 +218,7 @@ export const Pms = () => {
                 key={path}
                 path={path}
                 element={
-                  <AccessGuard action={action}>
+                  <AccessGuard action={action} page={pageOf(path)} wayOut={wayOut}>
                     <Component />
                   </AccessGuard>
                 }

@@ -16,7 +16,7 @@ const latestFirst = (a: ReservationListed, b: ReservationListed) =>
 
 export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
   const { t } = useTranslation('pms');
-  const { can, loading } = useAccess();
+  const { can, loading, error: accessError } = useAccess();
   const allowed = can('pms.reservation.view');
 
   const lists = useQueries({
@@ -38,9 +38,10 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
       <RecordRows
         loading={loading || (allowed && lists.some((list) => list.isPending))}
         error={
-          !loading && !allowed
-            ? { message: t('no-access', 'You do not have access to this page') }
-            : error
+          accessError ??
+          (!loading && !allowed
+            ? { message: t('no-reservations-access', 'Your role doesn’t include reservations.') }
+            : error)
         }
         empty={!items.length}
       >
