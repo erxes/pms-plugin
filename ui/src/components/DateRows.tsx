@@ -150,6 +150,14 @@ export const TimeSelect = ({
   </Select>
 );
 
+const UNSET = 'unset';
+
+export const timeOf = (form: FormData, name: string) => {
+  const value = form.get(name);
+
+  return typeof value === 'string' && value && value !== UNSET ? value : null;
+};
+
 export const RowTime = ({
   label,
   icon,
@@ -157,9 +165,10 @@ export const RowTime = ({
   required,
   name,
   defaultValue = '',
-  placeholder,
-}: Row & { name: string; defaultValue?: string; placeholder?: string }) => {
+  unsetLabel,
+}: Row & { name: string; defaultValue?: string; unsetLabel?: string }) => {
   const time = defaultValue.slice(0, 5);
+  const times = timesWith(time);
 
   return (
     <RowSelect
@@ -168,10 +177,12 @@ export const RowTime = ({
       hint={hint}
       required={required}
       name={name}
-      options={timesWith(time)}
-      names={Object.fromEntries(timesWith(time).map((slot) => [slot, slot]))}
-      defaultValue={time}
-      placeholder={placeholder}
+      options={unsetLabel ? [UNSET, ...times] : times}
+      names={{
+        [UNSET]: unsetLabel ?? '',
+        ...Object.fromEntries(times.map((slot) => [slot, slot])),
+      }}
+      defaultValue={time || (unsetLabel ? UNSET : '')}
     />
   );
 };

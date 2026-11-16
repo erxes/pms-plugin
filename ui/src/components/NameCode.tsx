@@ -15,16 +15,10 @@ export const codeOf = (name: string) => {
   return code.slice(0, 10).toUpperCase();
 };
 
-export const RowsNameCode = ({
-  name: savedName,
-  code: savedCode,
-}: {
-  name?: string;
-  code?: string;
-}) => {
+const NewNameCode = () => {
   const { t } = useTranslation('pms');
-  const [name, setName] = useState(savedName ?? '');
-  const [code, setCode] = useState<string | null>(savedCode ?? null);
+  const [name, setName] = useState('');
+  const [code, setCode] = useState<string | null>(null);
   const shown = code ?? codeOf(name);
 
   return (
@@ -50,6 +44,32 @@ export const RowsNameCode = ({
             : undefined
         }
         onChange={(event) => setCode(event.target.value)}
+      />
+    </>
+  );
+};
+
+export const RowsNameCode = ({ name, code }: { name?: string; code?: string }) => {
+  const { t } = useTranslation('pms');
+
+  if (code === undefined) return <NewNameCode />;
+
+  return (
+    <>
+      <RowInput
+        label={t('Name')}
+        icon={FIELD_ICONS.name}
+        name="name"
+        required
+        defaultValue={name}
+      />
+      <RowInput
+        label={t('Code')}
+        icon={FIELD_ICONS.code}
+        name="code"
+        required
+        maxLength={30}
+        defaultValue={code}
       />
     </>
   );

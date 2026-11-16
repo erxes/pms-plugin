@@ -1,12 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { localTimeZone, PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { RowTime } from '~/components/DateRows.tsx';
+import { RowTime, timeOf } from '~/components/DateRows.tsx';
 import { RowsNameCode } from '~/components/NameCode.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import type { Inputs, Property } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { list, optional, optionalInt, optionalNumber, text } from '~/lib/form.ts';
+import { list, optionalInt, optionalNumber, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -51,8 +51,8 @@ const fieldsOf = (form: FormData) => ({
   amenities: list(form, 'amenities'),
   policies: text(form, 'policies'),
   holdMinutes: optionalInt(form, 'holdMinutes'),
-  checkInTime: optional(form, 'checkInTime'),
-  checkOutTime: optional(form, 'checkOutTime'),
+  checkInTime: timeOf(form, 'checkInTime'),
+  checkOutTime: timeOf(form, 'checkOutTime'),
   taxPercent: optionalNumber(form, 'taxPercent'),
   taxIncluded: tri(form, 'taxIncluded'),
   requireInspection: tri(form, 'requireInspection'),
@@ -143,14 +143,14 @@ const Rules = ({ property }: { property?: Property }) => {
       </p>
       <RowTime
         label={t('Check-in')}
-        placeholder={settings}
+        unsetLabel={settings}
         icon={FIELD_ICONS.time}
         name="checkInTime"
         defaultValue={property?.checkInTime ?? ''}
       />
       <RowTime
         label={t('Check-out')}
-        placeholder={settings}
+        unsetLabel={settings}
         icon={FIELD_ICONS.time}
         name="checkOutTime"
         defaultValue={property?.checkOutTime ?? ''}
