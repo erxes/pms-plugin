@@ -1,13 +1,9 @@
 import { z } from 'zod';
 import type { Inputs, Settings } from '~/lib/api.ts';
 
-export const NO_SHOW = [
-  'none',
-  'first_night',
-  'full',
-] as const satisfies Settings['noShowCharge'][];
+const NO_SHOW = ['none', 'first_night', 'full'] as const satisfies Settings['noShowCharge'][];
 
-export const OCCUPANCY = ['sellable', 'all'] as const satisfies Settings['occupancyBase'][];
+const OCCUPANCY = ['sellable', 'all'] as const satisfies Settings['occupancyBase'][];
 
 type Translate = (key: string, defaultValue: string) => string;
 
@@ -49,7 +45,11 @@ export const settingsSchema = (t: Translate) => {
     occupancyBase: z.enum(OCCUPANCY),
     cancellationPolicy: z
       .array(z.object({ withinDays: whole(0, 3650), penaltyPercent: whole(0, 100) }))
-      .max(20, t('policy-too-long', 'Use at most 20 tiers')),
+      .max(20, t('policy-too-long', 'Use at most 20 tiers'))
+      .refine(
+        (tiers) => new Set(tiers.map((tier) => tier.withinDays)).size === tiers.length,
+        t('policy-same-days', 'Two tiers have the same number of days'),
+      ),
   });
 };
 

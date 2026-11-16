@@ -1,10 +1,10 @@
-import { getTableColumns, sql } from 'drizzle-orm';
+import { getTableColumns, isNull, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { NO_SHOW_CHARGES, OCCUPANCY_BASES, settings } from '#/db/schema/property.ts';
+import { NO_SHOW_CHARGES, OCCUPANCY_BASES, properties, settings } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
 import { CancellationPolicy, found, Percent, TimeOfDay } from '../shared.ts';
 
@@ -118,6 +118,69 @@ const update = writes(PERMISSIONS.settingsManage)
     return found(saved, 'No settings');
   });
 
+const OVERRIDABLE = [
+  'holdMinutes',
+  'checkInTime',
+  'checkOutTime',
+  'taxPercent',
+  'taxIncluded',
+  'requireInspection',
+] as const;
+
+const usage = reads(PERMISSIONS.view)
+  .output(
+    z.object({
+      next: z.object({ reservation: z.int(), folio: z.int(), maintenance: z.int() }),
+      overrides: z.record(
+        z.enum(OVERRIDABLE),
+        z.array(z.object({ id: z.string(), name: z.string() })),
+      ),
+    }),
+  )
+  .handler(async ({ context: { tx, member } }) => {
+    await settingsOf(tx, member.orgId);
+
+    const [counters] = await tx
+      .select({
+        reservation: settings.nextReservationNumber,
+        folio: settings.nextFolioNumber,
+        maintenance: settings.nextMaintenanceNumber,
+      })
+      .from(settings);
+
+    const places = await tx
+      .select({
+        id: properties.id,
+        name: properties.name,
+        holdMinutes: properties.holdMinutes,
+        checkInTime: properties.checkInTime,
+        checkOutTime: properties.checkOutTime,
+        taxPercent: properties.taxPercent,
+        taxIncluded: properties.taxIncluded,
+        requireInspection: properties.requireInspection,
+      })
+      .from(properties)
+      .where(isNull(properties.archivedAt))
+      .orderBy(properties.name);
+
+    const setting = (field: (typeof OVERRIDABLE)[number]) =>
+      places
+        .filter((place) => place[field] !== null)
+        .map((place) => ({ id: place.id, name: place.name }));
+
+    return {
+      next: found(counters, 'No settings'),
+      overrides: {
+        holdMinutes: setting('holdMinutes'),
+        checkInTime: setting('checkInTime'),
+        checkOutTime: setting('checkOutTime'),
+        taxPercent: setting('taxPercent'),
+        taxIncluded: setting('taxIncluded'),
+        requireInspection: setting('requireInspection'),
+      },
+    };
+  });
+
 const me = signedIn
   .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
   .handler(({ context: { member } }) => ({
@@ -126,4 +189,4 @@ const me = signedIn
     readOnly: !member.canChange(),
   }));
 
-export const settingsProcedures = { get, update, me };
+export const settingsProcedures = { get, update, usage, me };
