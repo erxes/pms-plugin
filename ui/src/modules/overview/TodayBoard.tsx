@@ -30,18 +30,12 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
       <Section title={t('Arrivals')}>
         <DataList
           rows={[...(board.data?.overdue ?? []), ...(board.data?.arrivals ?? [])]}
-          rowKey={(row) => row.id}
           columns={COLUMNS}
           empty={empty}
         />
       </Section>
       <Section title={t('Departures')}>
-        <DataList
-          rows={board.data?.departures ?? []}
-          rowKey={(row) => row.id}
-          columns={COLUMNS}
-          empty={empty}
-        />
+        <DataList rows={board.data?.departures ?? []} columns={COLUMNS} empty={empty} />
       </Section>
     </>
   );

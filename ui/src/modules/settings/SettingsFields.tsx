@@ -1,4 +1,4 @@
-import { Form, Input, Select, Switch } from 'erxes-ui';
+import { Form, Input, Select, Switch, TimeField } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { label as labelOf } from '~/lib/format.ts';
@@ -32,7 +32,11 @@ export const TextRow = ({
         <Form.Item>
           <Form.Label required>{label}</Form.Label>
           <Form.Control>
-            <Input {...field} type={type} maxLength={maxLength} />
+            {type === 'time' ? (
+              <TimeField {...field} />
+            ) : (
+              <Input {...field} maxLength={maxLength} />
+            )}
           </Form.Control>
           <Form.Message />
         </Form.Item>

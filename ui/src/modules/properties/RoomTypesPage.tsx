@@ -111,7 +111,7 @@ export const RoomTypesPage = () => {
         rows={rows}
         loading={roomTypes.isPending}
         error={roomTypes.error}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-room-types', 'room types')}
         empty={t('no-room-types', 'No room types yet. A room type is what guests book.')}
       />
     </ListPage>

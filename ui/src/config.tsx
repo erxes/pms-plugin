@@ -7,6 +7,7 @@ import {
   IconCalendarEvent,
   IconCash,
   IconReceipt,
+  IconSettings,
   IconSparkles,
   IconTag,
   IconTags,
@@ -200,6 +201,7 @@ export const CONFIG: IUIConfig = {
       activity: RECORDS.roomType.timeline,
     },
   ],
+  settings: [{ path: '/pms/settings', label: 'Property management', icon: IconSettings }],
   recordSections: [
     {
       contentType: CUSTOMER_TYPE,

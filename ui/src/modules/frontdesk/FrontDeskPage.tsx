@@ -35,7 +35,7 @@ const COLUMNS: Column<Arrival>[] = [
 
 const List = ({ title, rows, empty }: { title: string; rows: Arrival[]; empty: string }) => (
   <Section title={`${title} (${rows.length})`}>
-    <DataList rows={rows} rowKey={(row) => row.id} columns={COLUMNS} empty={empty} />
+    <DataList rows={rows} columns={COLUMNS} empty={empty} />
   </Section>
 );
 

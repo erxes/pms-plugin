@@ -120,12 +120,7 @@ const Price = ({ reservation }: { reservation: ReservationDetail }) => {
   return (
     <PanelSection title={t('Price')}>
       <div className="px-2 py-1 text-xs">
-        <DataList
-          rows={nights}
-          rowKey={(row) => row.date}
-          columns={NIGHT_COLUMNS}
-          empty={t('No nights')}
-        />
+        <DataList rows={nights} columns={NIGHT_COLUMNS} empty={t('No nights')} />
       </div>
       <DetailRow label={t('Rooms')} icon={FIELD_ICONS.amount}>
         {money(price.roomTotal)}

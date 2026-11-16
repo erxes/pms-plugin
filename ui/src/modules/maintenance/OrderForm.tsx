@@ -10,6 +10,7 @@ import {
   RowSwitch,
   RowTextarea,
 } from '~/components/Panel.tsx';
+import { RowRange } from '~/components/DateRows.tsx';
 import { MemberField } from '~/components/MemberField.tsx';
 import { CATEGORIES, pick, PRIORITIES } from '@/housekeeping/options.ts';
 import type { Inputs, Outputs } from '~/lib/api.ts';
@@ -74,19 +75,11 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
         defaultValue={order?.priority ?? 'normal'}
       />
       <MemberField label={t('Assignee')} name="assigneeId" defaultValue={order?.assigneeId} />
-      <RowInput
-        label={t('Planned start')}
+      <RowRange
+        label={t('Planned')}
         icon={FIELD_ICONS.date}
-        name="plannedStart"
-        type="date"
-        defaultValue={order?.plannedStart ?? ''}
-      />
-      <RowInput
-        label={t('Planned end')}
-        icon={FIELD_ICONS.date}
-        name="plannedEnd"
-        type="date"
-        defaultValue={order?.plannedEnd ?? ''}
+        names={['plannedStart', 'plannedEnd']}
+        defaultValue={{ from: order?.plannedStart ?? '', to: order?.plannedEnd ?? '' }}
       />
     </>
   );

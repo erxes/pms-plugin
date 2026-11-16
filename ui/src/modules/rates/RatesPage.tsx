@@ -139,7 +139,7 @@ export const RatesPage = () => {
         rows={rows}
         loading={plans.isPending}
         error={plans.error}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-rate-plans', 'rate plans')}
         empty={t('no-rate-plans', 'No rate plans yet. A rate plan holds the prices guests pay.')}
       />
     </ListPage>

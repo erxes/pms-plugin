@@ -114,7 +114,7 @@ export const GuestsPage = () => {
         error={guests.error}
         hasNextPage={guests.hasNextPage}
         fetchNextPage={() => void guests.fetchNextPage()}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-guests', 'guests')}
         empty={t('no-guests', 'No guests yet. A guest is added with their first reservation.')}
       />
     </ListPage>

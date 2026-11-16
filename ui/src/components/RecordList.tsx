@@ -3,6 +3,7 @@ import {
   Combobox,
   Command,
   Empty,
+  ListFilterEmpty,
   Popover,
   RecordTable,
   type RecordTableColumnDef,
@@ -21,7 +22,7 @@ export const CursorTable = <T extends { id: string }>({
   error,
   hasNextPage = false,
   fetchNextPage,
-  filtered,
+  records,
   empty,
 }: {
   tableId: string;
@@ -31,11 +32,9 @@ export const CursorTable = <T extends { id: string }>({
   error: { message: string } | null;
   hasNextPage?: boolean;
   fetchNextPage?: () => void;
-  filtered: boolean;
+  records: string;
   empty: ReactNode;
 }) => {
-  const { t } = useTranslation('pms');
-
   if (error) return <ErrorText error={error} />;
 
   return (
@@ -56,13 +55,16 @@ export const CursorTable = <T extends { id: string }>({
         </RecordTable>
       </RecordTable.CursorProvider>
       {!loading && rows.length === 0 && (
-        <Empty className="absolute inset-x-0 top-1/4">
-          <Empty.Header>
-            <Empty.Title>
-              {filtered ? t('no-matches', 'Nothing matches these filters') : empty}
-            </Empty.Title>
-          </Empty.Header>
-        </Empty>
+        <ListFilterEmpty
+          records={records}
+          fallback={
+            <Empty className="absolute inset-x-0 top-1/4">
+              <Empty.Header>
+                <Empty.Title>{empty}</Empty.Title>
+              </Empty.Header>
+            </Empty>
+          }
+        />
       )}
     </RecordTable.Provider>
   );

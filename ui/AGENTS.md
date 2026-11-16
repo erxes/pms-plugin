@@ -25,7 +25,8 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
 - A list is `ListPage` (`src/components/ListPage.tsx`: core's `ViewBar` and
   `ListFilter`) around `CursorTable` (`src/components/RecordList.tsx`). It sends
   `useListFilterParams()` to the API, which does the filtering. No search box,
-  status tabs or property picker above a table: each is a filter field.
+  status tabs or property picker above a table: each is a filter field. An empty
+  filtered list is erxes-ui's `ListFilterEmpty`, which offers Clear filters.
 - A record opens in core's side panel: `useOpenRecord().open` and `openNew`.
   `src/config.tsx` gives each record type its `Title`, `Actions`, `Detail`,
   `New`, tabs, `contacts` and `activity` timeline; `src/lib/records.ts` has the
@@ -34,10 +35,16 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   value, `PanelForm` with `RowInput`, `RowSelect`, `RowSwitch`, `RowTextarea`
   for a native form, `WithActions` for the buttons that swap the detail for a
   form. `RecordRows` (`src/components/RecordRows.tsx`) lists child records in a
-  tab. No sheet and no form in a dialog.
+  tab. No sheet and no form in a dialog. A slot reaches its panel with
+  erxes-ui's `useRecordPanel()` (`setTab`, `close`, `dismiss`).
+- Dates and times in a form are `RowDate`, `RowRange` (two dates, such as
+  check-in and check-out), `RowDateTime` and `RowTime`
+  (`src/components/DateRows.tsx`), on erxes-ui's `DatePicker` and `TimeField`.
+  Never a browser `type="date"` or `type="time"` input.
 - A settings page is one react-hook-form form checked by a zod schema, laid out
   in `Form.Section` cards and ended by `Form.SaveBar`
-  (`src/modules/settings/SettingsPage.tsx`).
+  (`src/modules/settings/SettingsPage.tsx`). `CONFIG.settings` links it from
+  core's settings sidebar, under Property management.
 - A customer is core's record: show one with `ContactLink`, pick one with
   `GuestField` (`src/modules/guests/GuestField.tsx`). `recordSections` and
   `relationTabs` in `src/config.tsx` add the Guest section and the Reservations

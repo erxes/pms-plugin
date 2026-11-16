@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { localTimeZone, PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { RowTime } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import type { Inputs, Property } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -148,18 +149,16 @@ const Rules = ({ property }: { property?: Property }) => {
 
   return (
     <PanelSection title={t('rules-title', 'Rules (empty uses Settings)')} nested>
-      <RowInput
+      <RowTime
         label={t('Check-in time')}
         icon={FIELD_ICONS.time}
         name="checkInTime"
-        type="time"
         defaultValue={property?.checkInTime ?? ''}
       />
-      <RowInput
+      <RowTime
         label={t('Check-out time')}
         icon={FIELD_ICONS.time}
         name="checkOutTime"
-        type="time"
         defaultValue={property?.checkOutTime ?? ''}
       />
       <RowInput

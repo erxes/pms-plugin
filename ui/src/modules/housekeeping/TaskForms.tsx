@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { PanelForm, RowInput, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
+import { RowDateTime } from '~/components/DateRows.tsx';
+import { PanelForm, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optional, text } from '~/lib/form.ts';
@@ -46,11 +47,10 @@ export const AssignForm = ({ task, done }: FormProps) => {
         options={PRIORITIES}
         defaultValue={task.priority}
       />
-      <RowInput
+      <RowDateTime
         label={t('Due')}
         icon={FIELD_ICONS.date}
         name="dueAt"
-        type="datetime-local"
         defaultValue={task.dueAt ? format.date(task.dueAt, LOCAL_TIME) : ''}
       />
     </PanelForm>

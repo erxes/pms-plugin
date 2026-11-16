@@ -116,7 +116,7 @@ export const PropertiesPage = () => {
         rows={rows}
         loading={properties.isPending}
         error={properties.error}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-properties', 'properties')}
         empty={t('no-properties', 'No properties yet. Add the first hotel, camp or apartment.')}
       />
     </ListPage>

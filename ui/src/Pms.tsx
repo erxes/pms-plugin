@@ -8,20 +8,12 @@ import {
   IconDoor,
   IconLayoutDashboard,
   IconReceipt,
-  IconSettings,
   IconSparkles,
   IconTag,
   IconTool,
   IconUsers,
 } from '@tabler/icons-react';
-import {
-  AppLayout,
-  AppLayoutFooterLink,
-  NavigationMenuLinkItem,
-  RecordPage,
-  Sidebar,
-  Spinner,
-} from 'erxes-ui';
+import { AppLayout, NavigationMenuLinkItem, RecordPage, Sidebar, Spinner } from 'erxes-ui';
 import { type ComponentType, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -210,16 +202,7 @@ export const Pms = () => {
   const home = NAV.find((item) => can(item.action))?.path ?? 'overview';
 
   return (
-    <AppLayout
-      id="pms"
-      title={t('Property management')}
-      sidebar={<PmsSidebar />}
-      footer={
-        can('pms.settings.manage') && (
-          <AppLayoutFooterLink to="/pms/settings" name={t('Settings')} icon={IconSettings} />
-        )
-      }
-    >
+    <AppLayout id="pms" title={t('Property management')} sidebar={<PmsSidebar />}>
       {loading ? (
         <Loading />
       ) : (

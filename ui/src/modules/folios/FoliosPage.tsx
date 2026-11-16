@@ -162,7 +162,7 @@ export const FoliosPage = () => {
         error={folios.error}
         hasNextPage={folios.hasNextPage}
         fetchNextPage={() => void folios.fetchNextPage()}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-folios', 'folios')}
         empty={t('no-folios', 'No folios yet. Each reservation gets one.')}
       />
     </ListPage>

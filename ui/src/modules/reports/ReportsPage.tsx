@@ -1,29 +1,28 @@
 import { IconChartBar } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Input } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { DatePicker } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { type ActiveProperty, ErrorText, Field, ScopedPage, Stat } from '~/components/Page.tsx';
+import { type DayRange, rangeOf } from '~/components/DateRows.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
 import { isoDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { Count, Percent, ReportTables, type Summary } from './ReportTables.tsx';
 
-const DayInput = ({
-  label,
-  value,
-  onChange,
-}: {
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) => {
-  const id = useId();
+const Period = ({ range, onChange }: { range: DayRange; onChange: (range: DayRange) => void }) => {
+  const { t } = useTranslation('pms');
 
   return (
-    <Field label={label} htmlFor={id}>
-      <Input id={id} type="date" value={value} onChange={(event) => onChange(event.target.value)} />
-    </Field>
+    <div className="w-72">
+      <DatePicker
+        mode="range"
+        variant="outline"
+        aria-label={t('Period')}
+        value={{ from: range.from, to: range.to || null }}
+        onChange={(picked) => onChange(rangeOf(picked))}
+      />
+    </div>
   );
 };
 
@@ -73,9 +72,8 @@ const Work = ({ summary }: { summary: Summary }) => {
 };
 
 const Report = ({ property }: { property: ActiveProperty }) => {
-  const { t } = useTranslation('pms');
-  const [from, setFrom] = useState(() => isoDay(-30));
-  const [to, setTo] = useState(() => isoDay());
+  const [range, setRange] = useState<DayRange>(() => ({ from: isoDay(-30), to: isoDay() }));
+  const { from, to } = range;
 
   const summary = useQuery(
     orpc.report.summary.queryOptions({
@@ -86,10 +84,7 @@ const Report = ({ property }: { property: ActiveProperty }) => {
 
   return (
     <div className="flex flex-col gap-6 p-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <DayInput label={t('From')} value={from} onChange={setFrom} />
-        <DayInput label={t('To')} value={to} onChange={setTo} />
-      </div>
+      <Period range={range} onChange={setRange} />
       <ErrorText error={summary.error} />
       {summary.data && (
         <>

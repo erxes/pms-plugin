@@ -172,7 +172,7 @@ export const ReservationsPage = () => {
         error={reservations.error}
         hasNextPage={reservations.hasNextPage}
         fetchNextPage={() => void reservations.fetchNextPage()}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-reservations', 'reservations')}
         empty={t('no-reservations', 'No reservations yet. Book the first stay.')}
       />
     </ListPage>
