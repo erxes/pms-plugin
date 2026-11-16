@@ -19,7 +19,6 @@ const arriving = (client: Client, place: Hotel, nights = 2, roomIndex = 0) =>
     ...stayOf(place, 0, nights),
     roomId: place.rooms[roomIndex]?.id,
     guests: [guest],
-    customerId: 'customer-1',
     confirm: true,
   });
 
@@ -44,7 +43,8 @@ describe('stays', () => {
 
     const checkedIn = (await eventsOf(org)).find((event) => event.type === 'pms.stay.checked_in');
 
-    expect(checkedIn?.subject_id).toBe('customer-1');
+    expect(detail.guests[0]?.customerId).toBeTruthy();
+    expect(checkedIn?.subject_id).toBe(detail.guests[0]?.customerId);
     expect(checkedIn?.payload).toMatchObject({ stayId: stay.id, reservationId: reservation.id });
   });
 

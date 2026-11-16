@@ -1,12 +1,12 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Combobox, Command, EntityPicker, Popover } from 'erxes-ui';
-import { useDeferredValue, useId, useState } from 'react';
+import { Command, EntityPicker } from 'erxes-ui';
+import { useDeferredValue, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FormInput } from '../components/Forms.tsx';
-import { Field } from '../components/Page.tsx';
+import { PickerField } from '../components/PickerField.tsx';
 import type { Guest } from '../lib/api.ts';
-import { fullName } from '../lib/format.ts';
+import { text } from '../lib/form.ts';
 import { orpc } from '../orpc.ts';
 
 export type GuestPick =
@@ -16,7 +16,7 @@ export type GuestPick =
 
 const GuestItem = ({ guest }: { guest: Guest }) => (
   <span className="flex flex-col">
-    <span>{fullName(guest)}</span>
+    <span>{guest.name}</span>
     <span className="text-xs text-muted-foreground">
       {[guest.email, guest.phone].filter(Boolean).join(' · ')}
     </span>
@@ -40,15 +40,15 @@ const GuestList = ({
   const items = guests.data?.items ?? [];
 
   const pickId = (id: string | undefined) => {
-    const guest = items.find((candidate) => candidate.id === id);
+    const guest = items.find((candidate) => candidate.customerId === id);
 
-    onPick(guest ? { kind: 'existing', id: guest.id, name: fullName(guest) } : null);
+    onPick(guest ? { kind: 'existing', id: guest.customerId, name: guest.name } : null);
   };
 
   return (
     <EntityPicker
       items={items}
-      itemKey={(guest) => ({ id: guest.id, label: fullName(guest) })}
+      itemKey={(guest) => ({ id: guest.customerId, label: guest.name })}
       renderItem={(guest) => <GuestItem guest={guest} />}
       value={value?.kind === 'existing' ? [value.id] : []}
       onValueChange={([id]) => pickId(id)}
@@ -89,30 +89,24 @@ export const GuestField = ({
   noneLabel?: string;
 }) => {
   const { t } = useTranslation('pms');
-  const id = useId();
-  const [open, setOpen] = useState(false);
 
   return (
-    <Field label={label} htmlFor={id}>
-      <Popover open={open} onOpenChange={setOpen}>
-        <Combobox.Trigger id={id} className="w-full">
-          <Combobox.Value
-            value={shownOf(value, t('New guest'))}
-            placeholder={noneLabel ?? t('Pick a guest')}
-          />
-        </Combobox.Trigger>
-        <Combobox.Content>
-          <GuestList
-            value={value}
-            noneLabel={noneLabel}
-            onPick={(pick) => {
-              onChange(pick);
-              setOpen(false);
-            }}
-          />
-        </Combobox.Content>
-      </Popover>
-    </Field>
+    <PickerField
+      label={label}
+      shown={shownOf(value, t('New guest'))}
+      placeholder={noneLabel ?? t('Pick a guest')}
+    >
+      {(close) => (
+        <GuestList
+          value={value}
+          noneLabel={noneLabel}
+          onPick={(pick) => {
+            onChange(pick);
+            close();
+          }}
+        />
+      )}
+    </PickerField>
   );
 };
 
@@ -122,7 +116,7 @@ const splitName = (name: string) => {
   return { firstName, lastName: rest.join(' ') };
 };
 
-export const NewGuestName = ({ name }: { name: string }) => {
+export const NewGuestFields = ({ name }: { name: string }) => {
   const { t } = useTranslation('pms');
   const seed = splitName(name);
 
@@ -141,6 +135,15 @@ export const NewGuestName = ({ name }: { name: string }) => {
         name="lastName"
         defaultValue={seed.lastName}
       />
+      <FormInput label={t('Phone')} name="phone" type="tel" minLength={3} maxLength={40} />
+      <FormInput label={t('Email')} name="email" type="email" />
     </>
   );
 };
+
+export const newGuestOf = (form: FormData) => ({
+  firstName: text(form, 'firstName'),
+  lastName: text(form, 'lastName'),
+  phone: text(form, 'phone'),
+  email: text(form, 'email'),
+});

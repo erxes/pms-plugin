@@ -18,9 +18,9 @@ const COLUMNS: Column<ReservationListed>[] = [
   { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
 ];
 
-export const GuestReservations = ({ guestId }: { guestId: string }) => {
+export const GuestReservations = ({ customerId }: { customerId: string }) => {
   const { t } = useTranslation('pms');
-  const input = { guestId, limit: 50 };
+  const input = { customerId, limit: 50 };
   const reservations = useQuery(orpc.reservation.list.queryOptions({ input }));
 
   return (

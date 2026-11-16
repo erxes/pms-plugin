@@ -21,7 +21,7 @@ const COLUMNS: Column<FolioListed>[] = [
       <RowLink to={`/pms/reservations/${row.reservationId}`}>{row.reservationNumber}</RowLink>
     ),
   },
-  { header: 'Contact', cell: (row) => row.contactName },
+  { header: 'Customer', cell: (row) => row.customerName },
   { header: 'Status', cell: (row) => <StatusBadge status={row.status} /> },
   {
     header: 'Charges',

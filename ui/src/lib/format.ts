@@ -77,6 +77,3 @@ export const nightsBetween = (checkIn: string, checkOut: string) =>
     (new Date(`${checkOut}T00:00:00Z`).getTime() - new Date(`${checkIn}T00:00:00Z`).getTime()) /
       86_400_000,
   );
-
-export const fullName = (person: { firstName: string; lastName: string }) =>
-  [person.firstName, person.lastName].filter(Boolean).join(' ');

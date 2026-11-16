@@ -40,7 +40,7 @@ export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
 
 const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
   const [guest] = await tx
-    .select({ guestId: reservationGuests.guestId })
+    .select({ customerId: reservationGuests.customerId })
     .from(reservationGuests)
     .where(
       and(
@@ -49,13 +49,13 @@ const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
       ),
     );
 
-  if (!guest) {
+  if (!guest?.customerId) {
     throw conflict(`Add the guest who stays to ${reservation.number} first`, {
       code: 'GUEST_REQUIRED',
     });
   }
 
-  return guest.guestId;
+  return guest.customerId;
 };
 
 const checkIn = writes(PERMISSIONS.stayManage)
@@ -100,6 +100,7 @@ const checkIn = writes(PERMISSIONS.stayManage)
     return arrive(tx, member, {
       reservation,
       room: place.room,
+      productId: place.booked.productId,
       guestId,
       idVerified: input.idVerified,
       notes: input.notes,
@@ -110,6 +111,7 @@ const checkIn = writes(PERMISSIONS.stayManage)
 interface Arrival {
   reservation: ReservationRow;
   room: RoomRow;
+  productId: string | null;
   guestId: string;
   idVerified: boolean;
   notes: string;
@@ -157,7 +159,12 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
     tx,
     member,
     folio,
-    roomCharges({ reservationId: reservation.id, price: reservation.price, withDiscount: true }),
+    roomCharges({
+      reservationId: reservation.id,
+      price: reservation.price,
+      productId: arrival.productId,
+      withDiscount: true,
+    }),
   );
   await balanceChanged(tx, folio, {
     orgId: member.orgId,

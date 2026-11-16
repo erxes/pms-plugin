@@ -2,6 +2,7 @@ import { and, asc, desc, eq, ilike, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { recordAudit } from '#/db/outbox.ts';
+import { customers } from '#/db/schema/customers.ts';
 import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
@@ -22,7 +23,8 @@ import {
 
 const Listed = Folio.extend({
   reservationNumber: z.string(),
-  contactName: z.string(),
+  customerId: z.string().nullable(),
+  customerName: z.string().nullable(),
   totals: Totals,
 });
 
@@ -35,7 +37,8 @@ const BALANCE = sql`(
 const listed = {
   ...folioColumns,
   reservationNumber: reservations.number,
-  contactName: reservations.contactName,
+  customerId: reservations.customerId,
+  customerName: customers.name,
 };
 
 const list = reads(PERMISSIONS.folioView)
@@ -55,6 +58,7 @@ const list = reads(PERMISSIONS.folioView)
       .select(listed)
       .from(folios)
       .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(
         and(
           input.propertyId ? eq(folios.propertyId, input.propertyId) : undefined,
@@ -64,7 +68,7 @@ const list = reads(PERMISSIONS.folioView)
             ? or(
                 ilike(folios.number, text),
                 ilike(reservations.number, text),
-                ilike(reservations.contactName, text),
+                ilike(customers.name, text),
               )
             : undefined,
           input.cursor
@@ -99,6 +103,7 @@ const get = reads(PERMISSIONS.folioView)
       .select(listed)
       .from(folios)
       .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(eq(folios.id, input.id));
 
     return {

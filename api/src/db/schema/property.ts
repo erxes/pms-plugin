@@ -110,6 +110,8 @@ export const roomTypes = table(
     bedConfiguration: text().notNull().default(''),
     amenities: text().array().notNull().default([]),
     status: text({ enum: ROOM_TYPE_STATUSES }).notNull().default('active'),
+    productId: text(),
+    syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
     uniqueIndex('pms_room_types_org_property_code_key').on(
@@ -118,6 +120,7 @@ export const roomTypes = table(
       sql`lower(${t.code})`,
     ),
     unique('pms_room_types_org_id_key').on(t.orgId, t.id),
+    index('pms_room_types_org_product_idx').on(t.orgId, t.productId),
     foreignKey({
       name: 'pms_room_types_property_fk',
       columns: [t.orgId, t.propertyId],
