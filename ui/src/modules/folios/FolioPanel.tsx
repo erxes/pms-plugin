@@ -10,7 +10,7 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import {
   ContactLink,
-  MemberInline,
+  MemberLink,
   PanelSection,
   type TRecordSlotProps,
   useConfirm,
@@ -122,7 +122,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
       )}
       {folio.closedBy && (
         <DetailRow label={t('Closed by')} icon={FIELD_ICONS.member}>
-          <MemberInline memberId={folio.closedBy} members={memberQueries} />
+          <MemberLink memberId={folio.closedBy} members={memberQueries} />
         </DetailRow>
       )}
     </PanelSection>

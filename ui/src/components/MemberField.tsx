@@ -1,5 +1,5 @@
 import { memberQueries } from '@erxes/core-contract/client';
-import { MemberInline, PanelFormRow, SelectMember } from 'erxes-ui';
+import { MemberLink, PanelFormRow, SelectMember } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -32,8 +32,13 @@ export const MemberField = ({
   );
 };
 
+/** A member as a chip that opens them in core's side panel; "Nobody" with none. */
 export const MemberName = ({ id }: { id: string | null }) => {
   const { t } = useTranslation('pms');
 
-  return <MemberInline memberId={id} members={memberQueries} placeholder={t('Nobody')} />;
+  return id ? (
+    <MemberLink memberId={id} members={memberQueries} />
+  ) : (
+    <span className="text-muted-foreground">{t('Nobody')}</span>
+  );
 };
