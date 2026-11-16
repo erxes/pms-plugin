@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RowsNameCode } from '~/components/NameCode.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { int, optionalInt, text } from '~/lib/form.ts';
@@ -47,7 +48,7 @@ const fieldsOf = (form: FormData) => {
 
 const Details = ({ plan }: { plan?: Plan }) => {
   const { t } = useTranslation('pms');
-  const stay = { icon: FIELD_ICONS.nights, type: 'number', min: 1, max: 365 };
+  const stay = { icon: FIELD_ICONS.nights, type: 'number', min: 1, max: 365, unit: t('nights') };
 
   return (
     <>
@@ -59,23 +60,21 @@ const Details = ({ plan }: { plan?: Plan }) => {
         defaultValue={plan?.mealPlan ?? 'room_only'}
       />
       <RowInput
-        label={t('Deposit %')}
+        label={t('Deposit')}
+        unit="%"
+        hint={t('deposit-hint', 'Share of the stay asked for when booking. Empty: none')}
         icon={FIELD_ICONS.percent}
         name="depositPercent"
         type="number"
         min={0}
         max={100}
-        defaultValue={plan?.depositPercent ?? 0}
+        defaultValue={plan?.depositPercent === 0 ? '' : plan?.depositPercent}
       />
+      <RowInput {...stay} label={t('Min stay')} name="minStay" defaultValue={plan?.minStay ?? 1} />
       <RowInput
         {...stay}
-        label={t('Shortest stay (nights)')}
-        name="minStay"
-        defaultValue={plan?.minStay ?? 1}
-      />
-      <RowInput
-        {...stay}
-        label={t('Longest stay (nights)')}
+        label={t('Max stay')}
+        hint={t('max-stay-hint', 'Empty: no limit')}
         name="maxStay"
         defaultValue={plan?.maxStay ?? ''}
       />
@@ -92,6 +91,7 @@ const Details = ({ plan }: { plan?: Plan }) => {
 
 const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) => {
   const { t } = useTranslation('pms');
+  const [source, setSource] = useState(plan?.parentId ?? NONE);
 
   const plans = useQuery({
     ...orpc.ratePlan.list.queryOptions({ input: { propertyId } }),
@@ -101,6 +101,8 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
   const parents = (plans.data?.items ?? []).filter(
     (candidate) => !candidate.parentId && candidate.id !== plan?.id,
   );
+
+  if (!parents.length && source === NONE) return null;
 
   return (
     <PanelSection title={t('Prices')} nested>
@@ -115,17 +117,22 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
           ...Object.fromEntries(parents.map((parent) => [parent.id, parent.name])),
         }}
         defaultValue={plan?.parentId ?? NONE}
+        onChange={setSource}
       />
-      <RowInput
-        label={t('Adjust parent prices by %')}
-        icon={FIELD_ICONS.percent}
-        name="adjustPercent"
-        type="number"
-        min={-100}
-        max={1000}
-        step="0.01"
-        defaultValue={plan?.adjustPercent ?? 0}
-      />
+      {source !== NONE && (
+        <RowInput
+          label={t('Adjust by')}
+          unit="%"
+          hint={t('adjust-hint', 'Negative for a discount, such as -10')}
+          icon={FIELD_ICONS.percent}
+          name="adjustPercent"
+          type="number"
+          min={-100}
+          max={1000}
+          step="0.01"
+          defaultValue={plan?.adjustPercent ?? 0}
+        />
+      )}
     </PanelSection>
   );
 };
@@ -134,8 +141,7 @@ const Policy = ({ plan }: { plan?: Plan }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="flex flex-col gap-2 px-2 py-3">
-      <span className="text-sm font-medium">{t('Cancellation policy')}</span>
+    <PanelSection title={t('Cancellation')} nested>
       <p className="text-xs text-muted-foreground">
         {t(
           'policy-hint',
@@ -146,7 +152,7 @@ const Policy = ({ plan }: { plan?: Plan }) => {
       <p className="text-xs text-muted-foreground">
         {t('plan-policy-hint', 'With no tiers the plan uses the policy in Settings.')}
       </p>
-    </div>
+    </PanelSection>
   );
 };
 
@@ -185,25 +191,15 @@ export const RatePlanForm = ({
       error={error}
       readOnly={readOnly}
       submit={plan ? undefined : t('Create rate plan')}
+      next={
+        plan
+          ? undefined
+          : t('rate-plan-next', 'Next: add its prices per room type, then publish it.')
+      }
     >
-      <PanelSection title={t('Rate plan')} nested>
-        <RowInput
-          label={t('Name')}
-          icon={FIELD_ICONS.name}
-          name="name"
-          required
-          defaultValue={plan?.name}
-        />
-        <RowInput
-          label={t('Code')}
-          icon={FIELD_ICONS.code}
-          name="code"
-          required
-          defaultValue={plan?.code}
-        />
-        {!plan && <PropertyRow value={scope} onChange={setChosen} />}
-        <Details plan={plan} />
-      </PanelSection>
+      <RowsNameCode name={plan?.name} code={plan?.code} />
+      {!plan && <PropertyRow value={scope} onChange={setChosen} />}
+      <Details plan={plan} />
       <Derivation plan={plan} propertyId={scope} />
       <Policy plan={plan} />
     </PanelForm>

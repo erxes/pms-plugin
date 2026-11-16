@@ -1,6 +1,8 @@
 import type { Icon } from '@tabler/icons-react';
-import { DatePicker, PanelFormRow, TimeField, toIsoDay } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { DatePicker, PanelFormRow, Select, toIsoDay } from 'erxes-ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { RowSelect } from './Panel.tsx';
 
 interface Row {
   label: string;
@@ -62,7 +64,6 @@ export const RowDate = ({
       <DatePicker
         variant="outline"
         value={day || null}
-        placeholder={label}
         minDate={dateOf(min)}
         clearable={!required}
         onChange={(picked) => setDay(dayOf(picked))}
@@ -104,7 +105,6 @@ export const RowRange = ({
         mode="range"
         variant="outline"
         value={range.from ? { from: range.from, to: range.to || null } : null}
-        placeholder={label}
         minDate={dateOf(min)}
         clearable={!required}
         onChange={pick}
@@ -115,20 +115,64 @@ export const RowRange = ({
   );
 };
 
+const HALF_HOURS = Array.from(
+  { length: 48 },
+  (_, slot) => `${String(Math.floor(slot / 2)).padStart(2, '0')}:${slot % 2 ? '30' : '00'}`,
+);
+
+const timesWith = (time: string) =>
+  time && !HALF_HOURS.includes(time) ? [...HALF_HOURS, time].toSorted() : HALF_HOURS;
+
+export const TimeSelect = ({
+  value,
+  onChange,
+  placeholder,
+  className,
+}: {
+  value: string;
+  onChange: (time: string) => void;
+  placeholder?: string;
+  className?: string;
+}) => (
+  <Select value={value} onValueChange={(next) => onChange(next ?? '')}>
+    <Select.Trigger className={className}>
+      <Select.Value>
+        {(time: string) => time || <span className="text-muted-foreground">{placeholder}</span>}
+      </Select.Value>
+    </Select.Trigger>
+    <Select.Content>
+      {timesWith(value).map((slot) => (
+        <Select.Item key={slot} value={slot}>
+          {slot}
+        </Select.Item>
+      ))}
+    </Select.Content>
+  </Select>
+);
+
 export const RowTime = ({
   label,
   icon,
   hint,
   required,
   name,
-  defaultValue,
-}: Row & { name: string; defaultValue?: string }) => {
-  const id = useId();
+  defaultValue = '',
+  placeholder,
+}: Row & { name: string; defaultValue?: string; placeholder?: string }) => {
+  const time = defaultValue.slice(0, 5);
 
   return (
-    <PanelFormRow label={label} icon={icon} hint={hint} required={required} htmlFor={id}>
-      <TimeField id={id} name={name} defaultValue={defaultValue} required={required} />
-    </PanelFormRow>
+    <RowSelect
+      label={label}
+      icon={icon}
+      hint={hint}
+      required={required}
+      name={name}
+      options={timesWith(time)}
+      names={Object.fromEntries(timesWith(time).map((slot) => [slot, slot]))}
+      defaultValue={time}
+      placeholder={placeholder}
+    />
   );
 };
 
@@ -139,6 +183,7 @@ export const RowDateTime = ({
   name,
   defaultValue = '',
 }: Row & { name: string; defaultValue?: string }) => {
+  const { t } = useTranslation('pms');
   const [day, setDay] = useState(defaultValue.slice(0, 10));
   const [time, setTime] = useState(defaultValue.slice(11, 16));
 
@@ -148,16 +193,17 @@ export const RowDateTime = ({
         <DatePicker
           variant="outline"
           value={day || null}
-          placeholder={label}
           clearable
           onChange={(picked) => setDay(dayOf(picked))}
         />
-        <TimeField
-          className="w-28 shrink-0"
-          value={time}
-          disabled={!day}
-          onValueChange={(next) => setTime(next)}
-        />
+        {day && (
+          <TimeSelect
+            value={time}
+            onChange={setTime}
+            placeholder={t('Time')}
+            className="w-24 shrink-0"
+          />
+        )}
       </div>
       <input type="hidden" name={name} value={day ? `${day}T${time || '00:00'}` : ''} />
     </PanelFormRow>

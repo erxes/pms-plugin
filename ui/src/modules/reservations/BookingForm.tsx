@@ -50,7 +50,14 @@ export const BookingRows = ({
   const { can } = useAccess();
 
   return (
-    <PanelSection title={t('Booking')} icon={FIELD_ICONS.reservation}>
+    <PanelSection title={t('Guest and room')} nested>
+      <GuestField
+        label={t('Guest')}
+        value={guest}
+        onChange={onGuest}
+        noneLabel={t('No guest yet')}
+      />
+      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
       <RoomSelect
         key={roomTypeId}
         label={t('Room')}
@@ -59,27 +66,6 @@ export const BookingRows = ({
         noneLabel={t('Assign later')}
         defaultValue={roomId}
       />
-      <GuestField
-        label={t('Guest')}
-        value={guest}
-        onChange={onGuest}
-        noneLabel={t('No guest yet')}
-      />
-      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
-      <RowSelect
-        label={t('Channel')}
-        icon={FIELD_ICONS.type}
-        name="channel"
-        options={CHANNELS}
-        defaultValue="direct"
-      />
-      <RowTextarea
-        label={t('Special requests')}
-        icon={FIELD_ICONS.description}
-        name="specialRequests"
-        rows={2}
-      />
-      <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
       {can('pms.reservation.confirm') && (
         <RowSelect
           label={t('Save as')}
@@ -88,8 +74,24 @@ export const BookingRows = ({
           options={MODES}
           names={{ hold: t('Pending, room held'), confirm: t('Confirmed') }}
           defaultValue="hold"
+          hint={t('save-as-hint', 'Pending keeps the room only for the property’s hold time')}
         />
       )}
+      <RowSelect
+        label={t('Channel')}
+        icon={FIELD_ICONS.type}
+        name="channel"
+        options={CHANNELS}
+        defaultValue="direct"
+      />
+      <RowTextarea
+        label={t('Requests')}
+        hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
+        icon={FIELD_ICONS.description}
+        name="specialRequests"
+        rows={2}
+      />
+      <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
     </PanelSection>
   );
 };

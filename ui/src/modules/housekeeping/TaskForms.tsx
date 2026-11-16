@@ -199,7 +199,8 @@ export const IssueForm = ({ task, done }: FormProps) => {
         defaultValue="normal"
       />
       <RowSwitch
-        label={t('Take the room out of order')}
+        label={t('Out of order')}
+        hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
         icon={FIELD_ICONS.room}
         name="outOfOrder"
       />

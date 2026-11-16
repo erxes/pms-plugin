@@ -3,6 +3,7 @@ import {
   Button,
   DropdownMenu,
   Input,
+  InputGroup,
   PanelField,
   PanelFormLayout,
   PanelFormRow,
@@ -161,6 +162,7 @@ export const PanelForm = ({
   error,
   submit,
   readOnly,
+  next,
   children,
 }: {
   save: (form: FormData) => void;
@@ -169,6 +171,7 @@ export const PanelForm = ({
   error: Failure | null;
   submit?: string;
   readOnly?: boolean;
+  next?: string;
   children: ReactNode;
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
@@ -196,6 +199,7 @@ export const PanelForm = ({
         saveLabel={submit}
       >
         {children}
+        {next && <p className="pt-2 text-xs text-muted-foreground">{next}</p>}
         <ErrorText error={error} />
       </PanelFormLayout>
     </form>
@@ -209,12 +213,25 @@ interface Row {
   hint?: string;
 }
 
-export const RowInput = ({ label, icon, hint, ...props }: Row & ComponentProps<typeof Input>) => {
+export const RowInput = ({
+  label,
+  icon,
+  hint,
+  unit,
+  ...props
+}: Row & { unit?: string } & ComponentProps<typeof Input>) => {
   const id = useId();
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={props.required} htmlFor={id}>
-      <Input id={id} variant="bordered" text="sm" placeholder={label} {...props} />
+      {unit ? (
+        <InputGroup>
+          <InputGroup.Input id={id} {...props} />
+          <InputGroup.Addon align="end">{unit}</InputGroup.Addon>
+        </InputGroup>
+      ) : (
+        <Input id={id} variant="bordered" text="sm" {...props} />
+      )}
     </PanelFormRow>
   );
 };
@@ -229,7 +246,7 @@ export const RowTextarea = ({
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={props.required} htmlFor={id}>
-      <Textarea id={id} {...props} />
+      <Textarea id={id} rows={2} className="field-sizing-content max-h-48 resize-none" {...props} />
     </PanelFormRow>
   );
 };
@@ -259,8 +276,10 @@ export const RowSelect = ({
   names,
   defaultValue,
   required,
+  placeholder,
   onChange,
 }: Row & {
+  placeholder?: string;
   options: readonly string[];
   names?: Record<string, string>;
   defaultValue?: string;
@@ -280,7 +299,11 @@ export const RowSelect = ({
         onValueChange={(value) => onChange?.(value ?? '')}
       >
         <Select.Trigger id={id}>
-          <Select.Value>{(value: string) => (value ? nameOf(value) : '')}</Select.Value>
+          <Select.Value>
+            {(value: string) =>
+              value ? nameOf(value) : <span className="text-muted-foreground">{placeholder}</span>
+            }
+          </Select.Value>
         </Select.Trigger>
         <Select.Content>
           {options.map((option) => (

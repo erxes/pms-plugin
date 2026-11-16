@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection, Spinner, type TRecordDraftProps } from 'erxes-ui';
+import { Spinner, type TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
@@ -34,7 +34,7 @@ const SearchRows = ({
   const people = { icon: FIELD_ICONS.occupancy, type: 'number', max: 50 };
 
   return (
-    <PanelSection title={t('Stay')} icon={FIELD_ICONS.date}>
+    <>
       <PropertyRow value={propertyId} onChange={onProperty} />
       <RowRange
         label={t('Dates')}
@@ -63,7 +63,7 @@ const SearchRows = ({
         value={search.children}
         onChange={(event) => onSearch({ ...search, children: count(event.target.value, 0) })}
       />
-    </PanelSection>
+    </>
   );
 };
 
@@ -148,6 +148,10 @@ export const ReservationNew = ({ defaults, onCreated, onCancel }: TRecordDraftPr
       pending={create.isPending}
       error={create.error ?? (unchosen ? { message: t('Choose a room and rate') } : null)}
       submit={t('Create reservation')}
+      next={t(
+        'reservation-next',
+        'It opens next, with its folio. Check the guest in from Front Desk on arrival.',
+      )}
     >
       <SearchRows
         propertyId={propertyId}

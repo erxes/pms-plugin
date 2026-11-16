@@ -52,13 +52,13 @@ const useFields = (): TListFilterField[] => {
     },
     {
       path: 'subject.minStay',
-      label: t('Shortest stay (nights)'),
+      label: t('Min stay'),
       type: 'number',
       icon: FIELD_ICONS.nights,
     },
     {
       path: 'subject.depositPercent',
-      label: t('Deposit %'),
+      label: t('Deposit'),
       type: 'number',
       icon: FIELD_ICONS.percent,
     },

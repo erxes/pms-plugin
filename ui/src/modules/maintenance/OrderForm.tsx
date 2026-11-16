@@ -77,6 +77,7 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
       <MemberField label={t('Assignee')} name="assigneeId" defaultValue={order?.assigneeId} />
       <RowRange
         label={t('Planned')}
+        hint={t('planned-hint', 'When the work should happen, if known')}
         icon={FIELD_ICONS.date}
         names={['plannedStart', 'plannedEnd']}
         defaultValue={{ from: order?.plannedStart ?? '', to: order?.plannedEnd ?? '' }}
@@ -117,6 +118,7 @@ const NewOrderForm = ({
   const { property } = useProperty();
   const [chosen, setChosen] = useState<string>();
   const current = chosen ?? propertyId ?? property?.id;
+  const [room, setRoom] = useState(roomId ?? null);
 
   const create = useMutation(
     orpc.maintenance.create.mutationOptions(useAfterChange((order) => onCreated(order.id))),
@@ -137,6 +139,7 @@ const NewOrderForm = ({
       pending={create.isPending}
       error={create.error}
       submit={t('Create order')}
+      next={t('order-next', 'The assignee sees it in Maintenance and starts it from there.')}
     >
       <PropertyRow value={current} onChange={setChosen} />
       {current && (
@@ -144,14 +147,18 @@ const NewOrderForm = ({
           propertyId={current}
           defaultValue={chosen ? undefined : roomId}
           noneLabel={t('No room')}
+          onChange={setRoom}
         />
       )}
       <Fields />
-      <RowSwitch
-        label={t('Take the room out of order')}
-        icon={FIELD_ICONS.room}
-        name="outOfOrder"
-      />
+      {room && (
+        <RowSwitch
+          label={t('Out of order')}
+          hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
+          icon={FIELD_ICONS.room}
+          name="outOfOrder"
+        />
+      )}
     </PanelForm>
   );
 };

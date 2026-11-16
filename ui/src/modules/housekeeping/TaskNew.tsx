@@ -6,6 +6,7 @@ import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
 import { MemberField } from '~/components/MemberField.tsx';
@@ -15,6 +16,7 @@ const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefi
 
 export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
+  const { property } = useProperty();
 
   const create = useMutation(
     orpc.housekeeping.create.mutationOptions(useAfterChange((task) => onCreated(task.id))),
@@ -37,9 +39,10 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       pending={create.isPending}
       error={create.error}
       submit={t('Create task')}
+      next={t('task-next', 'It shows on the Housekeeping board for the assignee.')}
     >
       <RoomSelect
-        propertyId={stringOf(defaults.propertyId)}
+        propertyId={stringOf(defaults.propertyId) ?? property?.id}
         defaultValue={stringOf(defaults.roomId)}
       />
       <RowSelect

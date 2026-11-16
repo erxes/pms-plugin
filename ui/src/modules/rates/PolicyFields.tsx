@@ -1,5 +1,5 @@
 import { IconPlus, IconTrash } from '@tabler/icons-react';
-import { Button, Input } from 'erxes-ui';
+import { Button, InputGroup } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -50,30 +50,34 @@ export const PolicyFields = ({
     <div className="flex flex-col gap-2">
       {rows.map((row) => (
         <div key={row.key} className="flex items-center gap-2">
-          <Input
-            name="withinDays"
-            type="number"
-            min={0}
-            max={3650}
-            required
-            disabled={disabled}
-            aria-label={t('Days before arrival')}
-            placeholder={t('Days')}
-            value={row.withinDays}
-            onChange={(event) => edit(row.key, { withinDays: numberOf(event.target.value) })}
-          />
-          <Input
-            name="penaltyPercent"
-            type="number"
-            min={0}
-            max={100}
-            required
-            disabled={disabled}
-            aria-label={t('Penalty %')}
-            placeholder={t('Penalty %')}
-            value={row.penaltyPercent}
-            onChange={(event) => edit(row.key, { penaltyPercent: numberOf(event.target.value) })}
-          />
+          <InputGroup>
+            <InputGroup.Input
+              name="withinDays"
+              type="number"
+              min={0}
+              max={3650}
+              required
+              disabled={disabled}
+              aria-label={t('Days before arrival')}
+              value={row.withinDays}
+              onChange={(event) => edit(row.key, { withinDays: numberOf(event.target.value) })}
+            />
+            <InputGroup.Addon align="end">{t('days before')}</InputGroup.Addon>
+          </InputGroup>
+          <InputGroup>
+            <InputGroup.Input
+              name="penaltyPercent"
+              type="number"
+              min={0}
+              max={100}
+              required
+              disabled={disabled}
+              aria-label={t('Penalty %')}
+              value={row.penaltyPercent}
+              onChange={(event) => edit(row.key, { penaltyPercent: numberOf(event.target.value) })}
+            />
+            <InputGroup.Addon align="end">%</InputGroup.Addon>
+          </InputGroup>
           <Button
             type="button"
             variant="ghost"

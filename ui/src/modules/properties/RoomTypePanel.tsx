@@ -9,6 +9,7 @@ import {
   RowSelect,
   RowTextarea,
 } from '~/components/Panel.tsx';
+import { RowsNameCode } from '~/components/NameCode.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -43,14 +44,15 @@ const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
     <PanelSection title={t('Occupancy')} nested>
       <RowInput
         {...people}
-        label={t('Base occupancy')}
+        label={t('Base guests')}
+        hint={t('base-guests-hint', 'Guests the room price covers')}
         name="baseOccupancy"
         min={1}
         defaultValue={roomType?.baseOccupancy ?? 2}
       />
       <RowInput
         {...people}
-        label={t('Max occupancy')}
+        label={t('Max guests')}
         name="maxOccupancy"
         min={1}
         defaultValue={roomType?.maxOccupancy ?? 2}
@@ -78,21 +80,8 @@ const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: s
   const { property } = useProperty();
 
   return (
-    <PanelSection title={t('Room type')} nested>
-      <RowInput
-        label={t('Name')}
-        icon={FIELD_ICONS.name}
-        name="name"
-        required
-        defaultValue={roomType?.name}
-      />
-      <RowInput
-        label={t('Code')}
-        icon={FIELD_ICONS.code}
-        name="code"
-        required
-        defaultValue={roomType?.code}
-      />
+    <>
+      <RowsNameCode name={roomType?.name} code={roomType?.code} />
       {!roomType && <PropertyRow value={propertyId ?? property?.id} />}
       <RowInput
         label={t('Beds')}
@@ -100,13 +89,15 @@ const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: s
         name="bedConfiguration"
         defaultValue={roomType?.bedConfiguration}
       />
-      <RowSelect
-        label={t('Status')}
-        icon={FIELD_ICONS.status}
-        name="status"
-        options={ROOM_TYPE_STATUSES}
-        defaultValue={roomType?.status ?? 'active'}
-      />
+      {roomType && (
+        <RowSelect
+          label={t('Status')}
+          icon={FIELD_ICONS.status}
+          name="status"
+          options={ROOM_TYPE_STATUSES}
+          defaultValue={roomType?.status ?? 'active'}
+        />
+      )}
       <RowInput
         label={t('Amenities')}
         icon={FIELD_ICONS.amenities}
@@ -121,7 +112,7 @@ const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: s
         rows={2}
         defaultValue={roomType?.description}
       />
-    </PanelSection>
+    </>
   );
 };
 
@@ -157,6 +148,11 @@ const RoomTypeForm = ({
       error={error}
       readOnly={readOnly}
       submit={roomType ? undefined : t('Create room type')}
+      next={
+        roomType
+          ? undefined
+          : t('room-type-next', 'Next: add its rooms and give it prices in a rate plan.')
+      }
     >
       <Details roomType={roomType} propertyId={propertyId} />
       <Occupancy roomType={roomType} />

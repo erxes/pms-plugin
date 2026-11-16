@@ -177,7 +177,7 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
         defaultValue={reservation.externalReference ?? ''}
       />
       <RowTextarea
-        label={t('Special requests')}
+        label={t('Requests')}
         icon={FIELD_ICONS.description}
         name="specialRequests"
         rows={2}
