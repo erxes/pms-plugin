@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { Checkbox, PanelFormRow, useFormat, fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
 import type { Rate, RoomType } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -124,19 +125,12 @@ export const RateForm = ({
         name="extraChild"
         defaultValue={major(rate?.extraChild)}
       />
-      <RowInput
-        label={t('From')}
+      <RowRange
+        label={t('Dates')}
         icon={FIELD_ICONS.date}
-        name="dateFrom"
-        type="date"
-        defaultValue={rate?.dateFrom ?? ''}
-      />
-      <RowInput
-        label={t('Until')}
-        icon={FIELD_ICONS.date}
-        name="dateTo"
-        type="date"
-        defaultValue={rate?.dateTo ?? ''}
+        names={['dateFrom', 'dateTo']}
+        hint={t('rate-dates-hint', 'Empty: every day')}
+        defaultValue={{ from: rate?.dateFrom ?? '', to: rate?.dateTo ?? '' }}
       />
       <Weekdays rate={rate} />
     </PanelForm>

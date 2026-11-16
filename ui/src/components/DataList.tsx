@@ -1,49 +1,51 @@
-import { Table } from 'erxes-ui';
+import { Empty, RecordTable, type RecordTableColumnDef } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { TextCell } from './RecordList.tsx';
 
 export interface Column<T> {
   header: string;
   cell: (row: T) => ReactNode;
 }
 
-export const DataList = <T,>({
+const defOf = <T extends object>(column: Column<T>, header: string): RecordTableColumnDef<T> => ({
+  id: column.header,
+  header,
+  cell: ({ row }) => <TextCell>{column.cell(row.original)}</TextCell>,
+});
+
+export const DataList = <T extends object>({
   columns,
   rows,
-  rowKey,
   empty,
 }: {
   columns: Column<T>[];
   rows: T[];
-  rowKey: (row: T) => string;
   empty: string;
 }) => {
   const { t } = useTranslation('pms');
 
-  return rows.length ? (
-    <div className="overflow-x-auto rounded-lg border">
-      <Table>
-        <Table.Header>
-          <Table.Row>
-            {columns.map((column) => (
-              <Table.Head key={column.header}>{t(column.header)}</Table.Head>
-            ))}
-          </Table.Row>
-        </Table.Header>
-        <Table.Body>
-          {rows.map((row) => (
-            <Table.Row key={rowKey(row)}>
-              {columns.map((column) => (
-                <Table.Cell key={column.header}>
-                  <div className="px-2">{column.cell(row)}</div>
-                </Table.Cell>
-              ))}
-            </Table.Row>
-          ))}
-        </Table.Body>
-      </Table>
-    </div>
-  ) : (
-    <p className="rounded-lg border p-6 text-center text-sm text-muted-foreground">{empty}</p>
+  if (!rows.length) {
+    return (
+      <Empty>
+        <Empty.Header>
+          <Empty.Description>{empty}</Empty.Description>
+        </Empty.Header>
+      </Empty>
+    );
+  }
+
+  return (
+    <RecordTable.Provider
+      columns={columns.map((column) => defOf(column, t(column.header)))}
+      data={rows}
+    >
+      <RecordTable>
+        <RecordTable.Header />
+        <RecordTable.Body>
+          <RecordTable.RowList />
+        </RecordTable.Body>
+      </RecordTable>
+    </RecordTable.Provider>
   );
 };

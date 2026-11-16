@@ -56,37 +56,21 @@ export const ReportTables = ({ summary }: { summary: Summary }) => {
   return (
     <>
       <Section title={t('By day')}>
-        <DataList
-          rows={summary.days}
-          rowKey={(row) => row.day}
-          columns={daysOf(currency)}
-          empty={t('No days')}
-        />
+        <DataList rows={summary.days} columns={daysOf(currency)} empty={t('No days')} />
       </Section>
       <div className="grid gap-6 md:grid-cols-3">
         <Section title={t('By channel')}>
           <DataList
             rows={summary.channels}
-            rowKey={(row) => row.channel}
             columns={channelsOf(currency)}
             empty={t('No reservations')}
           />
         </Section>
         <Section title={t('Reservations by status')}>
-          <DataList
-            rows={summary.statuses}
-            rowKey={(row) => row.key}
-            columns={STATUSES}
-            empty={t('No reservations')}
-          />
+          <DataList rows={summary.statuses} columns={STATUSES} empty={t('No reservations')} />
         </Section>
         <Section title={t('Folio revenue by kind')}>
-          <DataList
-            rows={summary.revenue}
-            rowKey={(row) => row.kind}
-            columns={revenueOf(currency)}
-            empty={t('No revenue')}
-          />
+          <DataList rows={summary.revenue} columns={revenueOf(currency)} empty={t('No revenue')} />
         </Section>
       </div>
     </>

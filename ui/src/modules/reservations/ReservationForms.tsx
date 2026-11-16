@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
 import { RoomSelect } from '@/rooms/Pickers.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -45,21 +46,12 @@ const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
 
   return (
     <>
-      <RowInput
-        label={t('Check-in')}
+      <RowRange
+        label={t('Dates')}
         icon={FIELD_ICONS.date}
-        name="checkIn"
-        type="date"
+        names={['checkIn', 'checkOut']}
         required
-        defaultValue={reservation.checkIn}
-      />
-      <RowInput
-        label={t('Check-out')}
-        icon={FIELD_ICONS.date}
-        name="checkOut"
-        type="date"
-        required
-        defaultValue={reservation.checkOut}
+        defaultValue={{ from: reservation.checkIn, to: reservation.checkOut }}
       />
       <RowInput
         {...people}

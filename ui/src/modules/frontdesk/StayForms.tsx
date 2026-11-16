@@ -1,9 +1,10 @@
 import { ORPCError } from '@orpc/client';
 import { useMutation } from '@tanstack/react-query';
-import { Button, useOpenRecord } from 'erxes-ui';
+import { Button, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { Money } from '~/components/Cells.tsx';
+import { RowDate } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
@@ -11,7 +12,6 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
 import { addDays } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
 
@@ -68,7 +68,7 @@ const balanceDueOf = (error: unknown) =>
 export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { open } = useOpenRecord();
+  const panel = useRecordPanel();
   const { onSuccess } = useAfterChange(done);
   const checkOut = useMutation(orpc.stay.checkOut.mutationOptions({ onSuccess }));
   const due = balanceDueOf(checkOut.error);
@@ -93,12 +93,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
           <span>
             {t('Balance due')}: <Money amount={due.balance} currency={reservation.currency} />
           </span>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => open({ contentType: RECORDS.folio.type, contentId: due.folioId })}
-          >
+          <Button type="button" variant="ghost" size="sm" onClick={() => panel?.setTab('folio')}>
             {t('Open the folio')}
           </Button>
         </div>
@@ -159,11 +154,10 @@ export const ExtendForm = ({ reservation, done }: FormProps) => {
       error={extend.error}
       submit={t('Extend')}
     >
-      <RowInput
+      <RowDate
         label={t('New check-out date')}
         icon={FIELD_ICONS.date}
         name="checkOut"
-        type="date"
         required
         min={earliest}
         defaultValue={earliest}

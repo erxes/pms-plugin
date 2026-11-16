@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RowDate } from '~/components/DateRows.tsx';
 import { DetailRow, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -104,7 +105,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
         defaultValue={listed === null ? undefined : toAmountInput(listed, folio.currency)}
         required={kind === 'fee' || listed === null}
       />
-      <RowInput label={t('Service date')} icon={FIELD_ICONS.date} name="serviceDate" type="date" />
+      <RowDate label={t('Service date')} icon={FIELD_ICONS.date} name="serviceDate" />
     </PanelForm>
   );
 };

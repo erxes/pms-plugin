@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
+import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -81,20 +82,13 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
         names={{ out_of_order: t('Out of order'), out_of_service: t('Out of service') }}
         defaultValue="out_of_order"
       />
-      <RowInput
-        label={t('From')}
+      <RowRange
+        label={t('Dates')}
         icon={FIELD_ICONS.date}
-        name="fromDate"
-        type="date"
+        names={['fromDate', 'toDate']}
         required
-        defaultValue={isoDay()}
-      />
-      <RowInput
-        label={t('Until')}
-        icon={FIELD_ICONS.date}
-        name="toDate"
-        type="date"
-        hint={t('until-released', 'Empty: until released')}
+        hint={t('until-released-end', 'No end date: until released')}
+        defaultValue={{ from: isoDay(), to: '' }}
       />
       <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
     </PanelForm>

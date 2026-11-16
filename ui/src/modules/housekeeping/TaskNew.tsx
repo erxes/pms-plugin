@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import type { TRecordDraftProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
+import { RowDateTime } from '~/components/DateRows.tsx';
+import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -56,7 +57,7 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         defaultValue="normal"
       />
       <MemberField label={t('Assignee')} name="assigneeId" />
-      <RowInput label={t('Due')} icon={FIELD_ICONS.date} name="dueAt" type="datetime-local" />
+      <RowDateTime label={t('Due')} icon={FIELD_ICONS.date} name="dueAt" />
       <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={3} />
     </PanelForm>
   );

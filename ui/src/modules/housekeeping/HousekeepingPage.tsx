@@ -141,7 +141,7 @@ export const HousekeepingPage = () => {
         error={tasks.error}
         hasNextPage={tasks.hasNextPage}
         fetchNextPage={() => void tasks.fetchNextPage()}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-housekeeping-tasks', 'housekeeping tasks')}
         empty={t('no-housekeeping', 'No housekeeping tasks yet.')}
       />
     </ListPage>

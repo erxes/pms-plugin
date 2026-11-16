@@ -1,5 +1,13 @@
 import { IconBuilding } from '@tabler/icons-react';
-import { Breadcrumb, Button, buttonVariants, Empty, PageContainer, PageHeader } from 'erxes-ui';
+import {
+  Breadcrumb,
+  Button,
+  buttonVariants,
+  Empty,
+  InfoCard,
+  PageContainer,
+  PageHeader,
+} from 'erxes-ui';
 import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -142,23 +150,6 @@ export const ErrorText = ({ error }: { error: { message: string } | null | undef
     </p>
   ) : null;
 
-export const Field = ({
-  label,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  htmlFor: string;
-  children: ReactNode;
-}) => (
-  <div className="flex flex-col gap-2">
-    <label htmlFor={htmlFor} className="text-sm font-medium">
-      {label}
-    </label>
-    {children}
-  </div>
-);
-
 export const Stat = ({
   label,
   value,
@@ -168,9 +159,12 @@ export const Stat = ({
   value: ReactNode;
   hint?: ReactNode;
 }) => (
-  <div className="flex flex-col gap-1 rounded-lg border p-4">
-    <span className="text-xs text-muted-foreground">{label}</span>
-    <span className="text-xl font-semibold">{value}</span>
-    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-  </div>
+  <InfoCard title={label}>
+    <InfoCard.Content>
+      <div className="flex flex-col gap-1">
+        <span className="text-xl font-semibold">{value}</span>
+        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      </div>
+    </InfoCard.Content>
+  </InfoCard>
 );

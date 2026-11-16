@@ -3,6 +3,7 @@ import { PanelSection, Spinner, type TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
+import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput } from '~/components/Panel.tsx';
 import type { GuestPick } from '@/guests/GuestField.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -35,25 +36,14 @@ const SearchRows = ({
   return (
     <PanelSection title={t('Stay')} icon={FIELD_ICONS.date}>
       <PropertyRow value={propertyId} onChange={onProperty} />
-      <RowInput
-        label={t('Check-in')}
+      <RowRange
+        label={t('Dates')}
         icon={FIELD_ICONS.date}
-        name="checkIn"
-        type="date"
+        names={['checkIn', 'checkOut']}
         required
         min={isoDay()}
-        value={search.checkIn}
-        onChange={(event) => onSearch({ ...search, checkIn: event.target.value })}
-      />
-      <RowInput
-        label={t('Check-out')}
-        icon={FIELD_ICONS.date}
-        name="checkOut"
-        type="date"
-        required
-        min={search.checkIn ? addDays(search.checkIn, 1) : isoDay(1)}
-        value={search.checkOut}
-        onChange={(event) => onSearch({ ...search, checkOut: event.target.value })}
+        value={{ from: search.checkIn, to: search.checkOut }}
+        onChange={({ from, to }) => onSearch({ ...search, checkIn: from, checkOut: to })}
       />
       <RowInput
         {...people}

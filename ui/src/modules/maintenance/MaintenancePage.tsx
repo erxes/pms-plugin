@@ -164,7 +164,7 @@ export const MaintenancePage = () => {
         error={orders.error}
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
-        filtered={Boolean(filters.filter || filters.search)}
+        records={t('records-maintenance-orders', 'maintenance orders')}
         empty={t('no-maintenance', 'No maintenance orders yet.')}
       />
     </ListPage>
