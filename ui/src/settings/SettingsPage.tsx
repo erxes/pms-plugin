@@ -1,164 +1,183 @@
+import { zodResolver } from '@hookform/resolvers/zod';
 import { IconSettings } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { toast } from 'erxes-ui';
+import { Form, toast } from 'erxes-ui';
+import { useState } from 'react';
+import { useForm, useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { FormInput, FormSelect, FormSwitch, SaveForm } from '../components/Forms.tsx';
-import { ErrorText, Page, Section } from '../components/Page.tsx';
+import { ErrorText, Page } from '../components/Page.tsx';
+import { useAccess } from '../lib/access.tsx';
 import type { Settings } from '../lib/api.ts';
-import { checked, int, text } from '../lib/form.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
-import { PolicyFields, policyOf } from '../rates/PolicyFields.tsx';
+import { PolicyFields } from '../rates/PolicyFields.tsx';
+import { NumberRow, SelectRow, SwitchRow, TextRow } from './SettingsFields.tsx';
+import {
+  inputOf,
+  NO_SHOW,
+  OCCUPANCY,
+  type SettingsValues,
+  settingsSchema,
+  valuesOf,
+} from './settingsValues.ts';
 
-const NO_SHOW = ['none', 'first_night', 'full'] as const satisfies Settings['noShowCharge'][];
-
-const OCCUPANCY = ['sellable', 'all'] as const satisfies Settings['occupancyBase'][];
-
-const fieldsOf = (form: FormData) => ({
-  reservationPrefix: text(form, 'reservationPrefix').toUpperCase(),
-  folioPrefix: text(form, 'folioPrefix').toUpperCase(),
-  maintenancePrefix: text(form, 'maintenancePrefix').toUpperCase(),
-  holdMinutes: int(form, 'holdMinutes'),
-  checkInTime: text(form, 'checkInTime'),
-  checkOutTime: text(form, 'checkOutTime'),
-  taxPercent: Number(text(form, 'taxPercent') || 0),
-  taxIncluded: checked(form, 'taxIncluded'),
-  requireInspection: checked(form, 'requireInspection'),
-  settleAtCheckOut: checked(form, 'settleAtCheckOut'),
-  noShowCharge: NO_SHOW.find((value) => value === text(form, 'noShowCharge')) ?? 'first_night',
-  occupancyBase: OCCUPANCY.find((value) => value === text(form, 'occupancyBase')) ?? 'sellable',
-  cancellationPolicy: policyOf(form),
-});
-
-const Numbering = ({ settings }: { settings: Settings }) => {
+const Numbering = () => {
   const { t } = useTranslation('pms');
 
   return (
-    <Section title={t('Numbering')}>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <FormInput
-          label={t('Reservation prefix')}
-          name="reservationPrefix"
-          required
-          maxLength={10}
-          defaultValue={settings.reservationPrefix}
-        />
-        <FormInput
-          label={t('Folio prefix')}
-          name="folioPrefix"
-          required
-          maxLength={10}
-          defaultValue={settings.folioPrefix}
-        />
-        <FormInput
-          label={t('Maintenance prefix')}
-          name="maintenancePrefix"
-          required
-          maxLength={10}
-          defaultValue={settings.maintenancePrefix}
-        />
+    <Form.Section
+      title={t('Numbering')}
+      description={t('numbering-hint', 'The letters before each new number, like RS-000123.')}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <TextRow name="reservationPrefix" label={t('Reservation prefix')} maxLength={10} />
+        <TextRow name="folioPrefix" label={t('Folio prefix')} maxLength={10} />
+        <TextRow name="maintenancePrefix" label={t('Maintenance prefix')} maxLength={10} />
       </div>
-    </Section>
+    </Form.Section>
   );
 };
 
-const Times = ({ settings }: { settings: Settings }) => {
+const Stays = () => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-      <FormInput
-        label={t('Check-in time')}
-        name="checkInTime"
-        type="time"
-        required
-        defaultValue={settings.checkInTime}
-      />
-      <FormInput
-        label={t('Check-out time')}
-        name="checkOutTime"
-        type="time"
-        required
-        defaultValue={settings.checkOutTime}
-      />
-      <FormInput
-        label={t('Hold minutes')}
-        name="holdMinutes"
-        type="number"
-        min={1}
-        required
-        defaultValue={settings.holdMinutes}
-      />
-      <FormInput
-        label={t('Tax %')}
-        name="taxPercent"
-        type="number"
-        min={0}
-        max={100}
-        step="0.01"
-        defaultValue={settings.taxPercent}
-      />
-    </div>
-  );
-};
-
-const Rules = ({ settings }: { settings: Settings }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Section title={t('Rules')}>
-      <Times settings={settings} />
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-        <FormSelect
-          label={t('No-show charge')}
-          name="noShowCharge"
-          options={NO_SHOW}
-          defaultValue={settings.noShowCharge}
-        />
-        <FormSelect
-          label={t('Occupancy counts')}
-          name="occupancyBase"
-          options={OCCUPANCY}
-          names={{ sellable: t('Sellable rooms'), all: t('All rooms') }}
-          defaultValue={settings.occupancyBase}
+    <Form.Section
+      title={t('Stays')}
+      description={t('stays-hint', 'Defaults for every property. A property can set its own.')}
+    >
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <TextRow name="checkInTime" label={t('Check-in time')} type="time" />
+        <TextRow name="checkOutTime" label={t('Check-out time')} type="time" />
+        <NumberRow
+          name="holdMinutes"
+          label={t('Hold minutes')}
+          hint={t('hold-hint', 'How long a pending booking keeps its room.')}
         />
       </div>
-      <FormSwitch
-        label={t('Prices include tax')}
-        name="taxIncluded"
-        defaultChecked={settings.taxIncluded}
+      <SelectRow
+        name="noShowCharge"
+        label={t('No-show charge')}
+        hint={t('no-show-hint', 'What a guest who never arrives is charged.')}
+        options={NO_SHOW}
       />
-      <FormSwitch
-        label={t('Inspect rooms after cleaning')}
-        name="requireInspection"
-        defaultChecked={settings.requireInspection}
-      />
-      <FormSwitch
-        label={t('Settle the folio at check-out')}
+      <SwitchRow
         name="settleAtCheckOut"
-        defaultChecked={settings.settleAtCheckOut}
+        label={t('Settle the folio at check-out')}
+        hint={t('settle-hint', 'A guest with an unpaid balance cannot be checked out.')}
       />
-    </Section>
+    </Form.Section>
+  );
+};
+
+const Tax = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Form.Section title={t('Tax')}>
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+        <NumberRow name="taxPercent" label={t('Tax %')} step="0.01" />
+      </div>
+      <SwitchRow
+        name="taxIncluded"
+        label={t('Prices include tax')}
+        hint={t('tax-included-hint', 'Off: tax is added on top of each price.')}
+      />
+    </Form.Section>
+  );
+};
+
+const Rooms = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Form.Section title={t('Rooms')}>
+      <SwitchRow
+        name="requireInspection"
+        label={t('Inspect rooms after cleaning')}
+        hint={t('inspection-hint', 'A cleaned room waits for an inspection before it is ready.')}
+      />
+      <SelectRow
+        name="occupancyBase"
+        label={t('Occupancy counts')}
+        hint={t('occupancy-hint', 'The rooms that occupancy and RevPAR are measured against.')}
+        options={OCCUPANCY}
+        names={{ sellable: t('Sellable rooms'), all: t('All rooms') }}
+      />
+    </Form.Section>
+  );
+};
+
+const Policy = ({ version }: { version: number }) => {
+  const { t } = useTranslation('pms');
+  const { control } = useFormContext<SettingsValues>();
+
+  return (
+    <Form.Section
+      title={t('Default cancellation policy')}
+      description={t(
+        'policy-hint',
+        'Cancelling this many days or fewer before arrival costs this share of the stay.',
+      )}
+    >
+      <Form.Field
+        control={control}
+        name="cancellationPolicy"
+        render={({ field }) => (
+          <Form.Item>
+            <PolicyFields
+              key={version}
+              tiers={field.value}
+              disabled={field.disabled}
+              onChange={field.onChange}
+            />
+            <Form.Message />
+          </Form.Item>
+        )}
+      />
+    </Form.Section>
   );
 };
 
 const SettingsForm = ({ settings }: { settings: Settings }) => {
   const { t } = useTranslation('pms');
-  const saved = useAfterChange(() => toast({ title: t('Saved') }));
-  const update = useMutation(orpc.settings.update.mutationOptions(saved));
+  const { can } = useAccess();
+  const editable = can('pms.settings.manage');
+  const [version, setVersion] = useState(0);
+
+  const form = useForm<SettingsValues>({
+    resolver: zodResolver(settingsSchema(t)),
+    defaultValues: valuesOf(settings),
+    disabled: !editable,
+  });
+
+  const restart = (values?: SettingsValues) => {
+    form.reset(values);
+    setVersion((current) => current + 1);
+  };
+
+  const update = useMutation(
+    orpc.settings.update.mutationOptions(
+      useAfterChange<Settings>((saved) => {
+        restart(valuesOf(saved));
+        toast({ title: t('Saved') });
+      }),
+    ),
+  );
+
+  const submit = form.handleSubmit((values) => update.mutate(inputOf(values)));
 
   return (
-    <SaveForm
-      save={(form) => update.mutate(fieldsOf(form))}
-      error={update.error}
-      pending={update.isPending}
-    >
-      <Numbering settings={settings} />
-      <Rules settings={settings} />
-      <Section title={t('Default cancellation policy')}>
-        <PolicyFields tiers={settings.cancellationPolicy} />
-      </Section>
-    </SaveForm>
+    <Form {...form}>
+      <form className="flex flex-col gap-4" noValidate onSubmit={(event) => void submit(event)}>
+        <Numbering />
+        <Stays />
+        <Tax />
+        <Rooms />
+        <Policy version={version} />
+        {editable && <Form.SaveBar saving={update.isPending} onDiscard={() => restart()} />}
+      </form>
+    </Form>
   );
 };
 
@@ -168,7 +187,7 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-      <div className="flex max-w-3xl flex-col gap-4 p-4">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
         <ErrorText error={settings.error} />
         {settings.data && <SettingsForm settings={settings.data} />}
       </div>
