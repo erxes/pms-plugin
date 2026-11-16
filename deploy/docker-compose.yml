@@ -1,0 +1,136 @@
+# erxes core with the PMS plugin on one host. CI's smoke test and e2e run
+# this stack; it is also a starting point for a single-server install.
+#
+#   deploy/make-secrets.sh                  # core's keys, deploy/.env passwords
+#   docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+#
+# Core is core's own published images (erxes/erxes, branch postgre). The plugin
+# connects as its own role, erxes_plugin_pms: it owns its pms_*
+# tables and reaches core only through core's API and plugin functions.
+name: erxes-pms
+
+x-core-env: &core-env
+  NODE_ENV: production
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  DATA_URL: postgres://erxes_app:${DATA_APP_PASSWORD:?set DATA_APP_PASSWORD}@postgres:5432/erxes
+  DATA_MIGRATION_URL: postgres://erxes:${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}@postgres:5432/erxes
+  DATA_RUNTIME_ROLE: erxes_app
+  DATA_SSL: 'false'
+  CORE_JWT_SECRET_FILE: /run/secrets/core_jwt_secret
+  CORE_ENCRYPTION_KEY_FILE: /run/secrets/core_encryption_key
+  CORE_SIGNING_KEY_FILE: /run/secrets/core_signing_key
+  CORE_SETUP: ${CORE_SETUP:-true}
+  # The plugin's client secret; core installs it in every organisation (PLUGINS_AUTO_INSTALL).
+  CORE_PLUGIN_KEYS: pms:${PMS_PLUGIN_SECRET:?set PMS_PLUGIN_SECRET}
+  # Core posts the plugin's events to http://pms:3399 on this network.
+  OUTBOUND_ALLOW_PRIVATE: ${OUTBOUND_ALLOW_PRIVATE:-true}
+  FILES_STORAGE: local
+  FILES_LOCAL_DIR: /app/data/files
+  EMAIL_DRIVER: log
+
+x-core-secrets: &core-secrets
+  - core_jwt_secret
+  - core_encryption_key
+  - core_signing_key
+
+services:
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erxes
+      POSTGRES_PASSWORD: ${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}
+      POSTGRES_DB: erxes
+      DATA_APP_PASSWORD: ${DATA_APP_PASSWORD:?set DATA_APP_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql
+      - ./postgres-init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U erxes -d erxes']
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  migrate:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    command: ['node', 'dist/migrate.js']
+    environment: *core-env
+    secrets: *core-secrets
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: 'no'
+
+  api:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    restart: unless-stopped
+    environment: *core-env
+    secrets: *core-secrets
+    volumes:
+      - files:/app/data
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  ui:
+    image: ${CORE_WEB_IMAGE:-ghcr.io/erxes/erxes-web:postgre}
+    restart: unless-stopped
+    environment:
+      CORE_API_URL: http://api:3400
+    ports:
+      - '${UI_PORT:-8080}:8080'
+    depends_on:
+      api: { condition: service_healthy }
+
+  # Core's script creates or updates erxes_plugin_pms and its grants
+  # (with a throwaway password); plugin-password sets the one in deploy/.env.
+  plugin-role:
+    image: ${CORE_API_IMAGE:-ghcr.io/erxes/erxes-api:postgre}
+    command: ['node', 'dist/plugin-role.js', 'pms']
+    environment: *core-env
+    secrets: *core-secrets
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    restart: 'no'
+
+  plugin-password:
+    image: postgres:18
+    command: ['sh', '/plugin-password.sh']
+    environment:
+      PGHOST: postgres
+      PGUSER: erxes
+      PGDATABASE: erxes
+      PGPASSWORD: ${DATA_OWNER_PASSWORD:?set DATA_OWNER_PASSWORD}
+      PMS_DATA_PASSWORD: ${PMS_DATA_PASSWORD:?set PMS_DATA_PASSWORD}
+    volumes:
+      - ./plugin-password.sh:/plugin-password.sh:ro
+    depends_on:
+      plugin-role: { condition: service_completed_successfully }
+    restart: 'no'
+
+  pms:
+    image: ${PMS_IMAGE:-docker.io/erxes/pms-plugin:main}
+    restart: unless-stopped
+    environment:
+      DATA_URL: postgres://erxes_plugin_pms:${PMS_DATA_PASSWORD:?set PMS_DATA_PASSWORD}@postgres:5432/erxes
+      CORE_URL: http://api:3400
+      PLUGIN_SECRET: ${PMS_PLUGIN_SECRET:?set PMS_PLUGIN_SECRET}
+      # Where core and browsers reach the plugin.
+      PUBLIC_URL: ${PMS_PUBLIC_URL:-http://pms:3399}
+      # Origins of the hotel apps guests sign in from, comma separated.
+      CUSTOMER_APP_ORIGINS: ${PMS_CUSTOMER_APP_ORIGINS:-}
+    ports:
+      - '${PMS_PORT:-3399}:3399'
+    depends_on:
+      plugin-password: { condition: service_completed_successfully }
+      api: { condition: service_healthy }
+
+secrets:
+  core_jwt_secret:
+    file: ./secrets/core_jwt_secret
+  core_encryption_key:
+    file: ./secrets/core_encryption_key
+  core_signing_key:
+    file: ./secrets/core_signing_key.pem
+
+volumes:
+  postgres:
+  files:

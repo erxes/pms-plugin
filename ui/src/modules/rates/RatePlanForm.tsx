@@ -148,10 +148,10 @@ const Policy = ({ plan }: { plan?: Plan }) => {
           'Cancelling this many days or fewer before arrival costs this share of the stay.',
         )}
       </p>
-      <PolicyFields tiers={plan?.cancellationPolicy ?? []} />
-      <p className="text-xs text-muted-foreground">
-        {t('plan-policy-hint', 'With no tiers the plan uses the policy in Settings.')}
-      </p>
+      <PolicyFields
+        tiers={plan?.cancellationPolicy ?? []}
+        whenEmpty={t('plan-policy-hint', 'With no tiers the plan uses the policy in Settings.')}
+      />
     </PanelSection>
   );
 };

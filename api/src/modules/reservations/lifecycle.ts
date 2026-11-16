@@ -104,40 +104,48 @@ const confirm = writes(PERMISSIONS.reservationConfirm)
     return confirmReservation(tx, member, { reservation, place });
   });
 
-const cancel = writes(PERMISSIONS.reservationCancel)
-  .input(z.object({ id: Id, reason: Short.min(1), waiveFee: z.boolean().default(false) }))
-  .output(Reservation)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const reservation = await lockReservation(tx, input.id);
+const Cancelling = z.object({ id: Id, reason: Short.min(1), waiveFee: z.boolean().default(false) });
 
-    assertBefore(reservation, ['pending', 'confirmed']);
+export const cancelReservation = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof Cancelling>,
+) => {
+  const reservation = await lockReservation(tx, input.id);
 
-    const property = await loadProperty(tx, reservation.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+  assertBefore(reservation, ['pending', 'confirmed']);
 
-    const due =
-      reservation.status === 'confirmed'
-        ? penaltyOf(
-            reservation.cancellationPolicy,
-            daysBetween(today, reservation.checkIn),
-            reservation.totalAmount,
-          )
-        : 0;
+  const property = await loadProperty(tx, reservation.propertyId);
+  const { today } = await rulesFor(tx, member, property);
 
-    if (input.waiveFee && due > 0) {
-      needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
-    }
+  const due =
+    reservation.status === 'confirmed'
+      ? penaltyOf(
+          reservation.cancellationPolicy,
+          daysBetween(today, reservation.checkIn),
+          reservation.totalAmount,
+        )
+      : 0;
 
-    return end(tx, member, {
-      reservation,
-      status: 'cancelled',
-      type: 'pms.reservation.cancelled',
-      reason: input.reason,
-      fee: input.waiveFee ? 0 : due,
-      feeLabel: 'Cancellation fee',
-      today,
-    });
+  if (input.waiveFee && due > 0) {
+    needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
+  }
+
+  return end(tx, member, {
+    reservation,
+    status: 'cancelled',
+    type: 'pms.reservation.cancelled',
+    reason: input.reason,
+    fee: input.waiveFee ? 0 : due,
+    feeLabel: 'Cancellation fee',
+    today,
   });
+};
+
+const cancel = writes(PERMISSIONS.reservationCancel)
+  .input(Cancelling)
+  .output(Reservation)
+  .handler(({ input, context: { tx, member } }) => cancelReservation(tx, member, input));
 
 const noShow = writes(PERMISSIONS.reservationCancel)
   .input(z.object({ id: Id, waiveFee: z.boolean().default(false) }))

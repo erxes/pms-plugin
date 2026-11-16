@@ -1,6 +1,7 @@
 import type { RouterClient } from '@orpc/server';
 import { folioProcedures } from '#/modules/folios/folios.ts';
 import { paymentProcedures } from '#/modules/folios/payments.ts';
+import { receiptProcedures } from '#/modules/folios/receipts.ts';
 import { guestProcedures } from '#/modules/guests/guests.ts';
 import { housekeepingProcedures } from '#/modules/housekeeping/tasks.ts';
 import { calendarProcedures } from '#/modules/inventory/calendar.ts';
@@ -21,9 +22,11 @@ import { roomProcedures } from '#/modules/rooms/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/settings.ts';
 import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
 import { stayProcedures } from '#/modules/stays/stays.ts';
+import { websiteAccessProcedures } from '#/modules/website/access.ts';
 
 export const router = {
   settings: settingsProcedures,
+  website: websiteAccessProcedures,
   property: propertyProcedures,
   roomType: roomTypeProcedures,
   room: { ...roomProcedures, ...blockProcedures },
@@ -45,6 +48,7 @@ export const router = {
   maintenance: maintenanceProcedures,
   folio: folioProcedures,
   payment: paymentProcedures,
+  receipt: receiptProcedures,
   report: reportProcedures,
 };
 

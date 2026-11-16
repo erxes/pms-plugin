@@ -1,0 +1,57 @@
+# Website API
+
+For a hotel's own website or booking engine. Rooms left and prices are always decided here, never by the caller. Money is in the currency's smallest unit (₮150,000 is `15000000`).
+
+**Address:** `https://<plugin address>/public/v1`. Settings › Website API shows it.
+
+**Key:** create one in Settings › Website API and send it as `x-api-key`. Keep it on your server, never in browser or mobile app code. Replacing the key stops the old one at once; turning the API off stops every call and keeps the key.
+
+**What a key sees:** only its own organisation, only active properties, and only the properties staff chose (all when none are chosen). Another property answers 404, as if it did not exist. Each group of calls is turned on in Settings; a group that is off answers 403.
+
+**Errors** carry `code`, `status` and `message`; a 400 adds `data.issues` naming each bad field. 400 bad input, 401 no key, a wrong key or the API is off, 403 group off, 404 not found, 429 too many calls.
+
+**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
+
+| Group        | Route                                                                            | Purpose                                                                                |
+| ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| Catalog      | `GET /properties`                                                                | The properties the website shows                                                       |
+| Catalog      | `GET /properties/{id}`                                                           | Details, policies, check-in times, tax, room types, rate plans with cancellation rules |
+| Availability | `GET /availability?propertyId=&checkIn=&checkOut=&adults=&children=&roomTypeId=` | Rooms left per room type, and each rate plan's price per night and total               |
+| Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                               |
+| Booking      | `POST /reservations`                                                             | Book the held room for a guest                                                         |
+| Booking      | `POST /reservations/lookup`, `/pay`, `/cancel`                                   | With the booking code and email: read, pay online, cancel                              |
+
+## Availability
+
+`checkIn` and `checkOut` are `YYYY-MM-DD` in the property's time zone; the check-out day is free for the next guest. A stay is 1 to 365 nights, from today on. `available` is the fewest rooms free on any night. A sold-out room type lists no offers. An offer with `price: null` gives the reason in `unavailable` (minimum stay, too many guests, no price for a night).
+
+A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 days or less before check-in costs half the stay. A rate plan without its own rules uses the organisation's.
+
+## Booking
+
+1. `POST /holds` with `propertyId`, `roomTypeId`, `checkIn`, `checkOut` and an `idempotencyKey`. The room is kept for the hold time in Settings (30 minutes unless changed); `expiresAt` says until when. Two websites asking for the last room at once: one gets it, the other gets 409 `NO_AVAILABILITY`.
+2. `POST /reservations` with `holdId`, `ratePlanId`, `adults`, `children`, `guest` (`firstName`, `lastName`, `email`, `phone`), `specialRequests` and an `idempotencyKey`. A hold that ran out answers 409 `HOLD_GONE`: hold again. The answer has the reservation `number` and a 12-letter booking `code`: give both to the guest.
+   - Rate plan without a deposit: the reservation is `confirmed`; the guest pays at the hotel.
+   - Rate plan with a deposit: the reservation is `pending` and keeps the room until `heldUntil`. Call `POST /reservations/pay` and show its `qrImage`, `shortUrl` or bank app `links`. Once core's payment gateway says it is paid, the reservation is `confirmed`. Poll `POST /reservations/lookup` until it is. Asking to pay after `heldUntil` answers 409 `HOLD_GONE` and takes no money. A deposit paid late, once the room is gone, leaves the reservation pending for staff to refund.
+3. `POST /reservations/pay` again within 30 minutes returns the same invoice, never payable past `heldUntil`. For a confirmed reservation it asks for what is left of the stay.
+
+`/reservations/lookup`, `/pay` and `/cancel` take the booking `code` and the `email` typed when booking (any case). A wrong pair answers 404. Only bookings made on the website can be found this way. `cancellationFee` is what cancelling now costs; cancelling posts it to the folio and staff refund the rest. Repeating a create call with the same `idempotencyKey` returns the first result, code included; the same key with another hold or rate plan answers 409 `IDEMPOTENCY_KEY_REUSED`.
+
+Limits on top of the 1200: 120 holds and reservations a minute, and 60 lookups, payments and cancels. These are for the whole hotel, so limit each visitor on your own server too.
+
+## Customers
+
+Guests sign in with erxes, not with this API: the hotel's app asks erxes for a code (`POST /core/v1/customer-auth/code`) and signs in with it (`POST /core/v1/customer-auth/sign-in`), which returns an access token. List the app's origins in the plugin's `CUSTOMER_APP_ORIGINS` (comma separated; `https://{subdomain}.hotel.example.com` matches one subdomain level). Other origins get no CORS answer.
+
+- **When booking:** send the token as `Authorization: Bearer <token>` with `x-api-key` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. With any `Authorization` header, a token that is invalid, expired or for another organisation makes every website call answer 401, so send it only for a signed-in guest.
+- **Their own bookings:** the app calls `/customer/*` with only the token: `GET /customer/me`, `GET /customer/reservations` (the 100 latest by check-in), `GET /customer/reservations/{number}`, `POST /customer/reservations/{number}/pay`, `POST /customer/reservations/{number}/cancel` (optional `reason`).
+- **What they see:** website bookings made while signed in, and bookings the hotel made with them as the booker (the desk finds the booker by email or phone). A website booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
+- **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them.
+- **Turned off:** while the website API is off, `/customer` answers 403. While booking is off, pay and cancel answer 403.
+- **Limits** are per guest: 300 calls a minute, 20 payments and cancels.
+
+The token lasts 15 minutes; a signed-out guest's token works until then.
+
+## Not here yet
+
+Photos: PMS stores none yet.

@@ -1,4 +1,4 @@
-import { IconReceiptRefund, IconRefresh, IconTrash } from '@tabler/icons-react';
+import { IconReceipt, IconReceiptRefund, IconRefresh, IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { PanelSection, type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
@@ -14,10 +14,11 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
+import { FolioReceipts, ReceiptBuyerForm } from './FolioReceipts.tsx';
 import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from './types.ts';
 
-type Active = { kind: 'remove' | 'refund'; payment: Payment };
+type Active = { kind: 'remove' | 'refund' | 'buyer'; payment: Payment };
 
 const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: string }) => {
   const { t } = useTranslation('pms');
@@ -76,6 +77,12 @@ const PaymentActions = ({
           onClick: () => onOpen({ kind: 'refund', payment }),
         },
         {
+          label: t('Receipt for'),
+          icon: IconReceipt,
+          hidden: !(manage && invoice && paid),
+          onClick: () => onOpen({ kind: 'buyer', payment }),
+        },
+        {
           label: t('Refresh'),
           icon: IconRefresh,
           hidden: !(invoice && payment.status === 'pending') || refresh.isPending,
@@ -96,6 +103,14 @@ const ActiveForm = ({
   done: () => void;
 }) => {
   const { t } = useTranslation('pms');
+
+  if (active.kind === 'buyer') {
+    return (
+      <PanelSection title={t('Receipt for')} icon={IconReceipt}>
+        <ReceiptBuyerForm payment={active.payment} done={done} />
+      </PanelSection>
+    );
+  }
 
   if (active.kind === 'remove') {
     return (
@@ -138,6 +153,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
           />
         ))}
       </RecordRows>
+      <FolioReceipts folio={folio} />
     </div>
   );
 };

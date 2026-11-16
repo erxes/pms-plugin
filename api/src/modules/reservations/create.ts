@@ -33,7 +33,7 @@ import {
 } from './model.ts';
 import { assertPlaceFree, confirmReservation, payloadOf, type Place, placeOf } from './place.ts';
 
-const Booking = z.object({
+export const Booking = z.object({
   propertyId: Id,
   roomTypeId: Id,
   ratePlanId: Id,

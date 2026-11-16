@@ -5,16 +5,17 @@ standard is kept, where the build differs, and what is not built yet.
 
 ## What it owns
 
-| Area         | Tables                                                             | API group                                                    |
-| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------ |
-| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                               |
-| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                           |
-| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold` |
-| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                       |
-| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                       |
-| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                |
-| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                           |
-| Other        | `pms_settings`                                                     | `settings`, `report`                                         |
+| Area         | Tables                                                             | API group                                                       |
+| ------------ | ------------------------------------------------------------------ | --------------------------------------------------------------- |
+| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                  |
+| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                              |
+| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`    |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
+| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
+| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
+| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
+| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                            |
 
 ## Rules the code keeps
 
@@ -51,11 +52,22 @@ standard is kept, where the build differs, and what is not built yet.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
   Cash and card are recorded with the outside reference.
+- **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
+  a receipt for each paid folio invoice, to the company or consumer number the request names
+  (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts and
+  changes who one is for. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
+  none; turned off later, core returns an issued one. Cash and card recorded by hand get no receipt.
 - **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
   PMS through its events.
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
   organisation filter.
 - **It runs alone.** Nothing needs TMS or a booking engine.
+- **A guest sees only what they booked.** Core signs guests in; `/customer` checks core's
+  customer token and reads under the token's organisation. A guest sees reservations they are
+  the booker of, but a website booking only when they were signed in while booking
+  (`pms_website_bookings.customer_id`): an email or phone typed in on the website by someone
+  else gives no access. Desk bookings show to the booker the desk chose. Guests pay and cancel
+  only website bookings, and only while the website API and its booking group are on.
 
 ## Lifecycles
 
@@ -97,14 +109,17 @@ Activity tab. A stay's events sit on its reservation.
   `holdId` does the same and can leave it pending.
 - Property rules (hold minutes, check-in and check-out time, tax, inspection) default to the
   organisation's settings; a property overrides the ones it sets.
+- The organisation's settings choose the payment methods the desk takes (at least one) and the
+  guest details (phone, email, nationality, ID document) check-in needs. The API refuses the rest.
 
 ## Not built yet
 
-- A public route for a booking engine or channel manager. Core cannot yet tell which organisation
-  a public request belongs to, so every procedure needs a signed-in member.
+- A channel manager. A hotel's own website books through the website API
+  (`docs/public-api.md`).
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
+- Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
 - Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and

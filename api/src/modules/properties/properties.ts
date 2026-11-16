@@ -1,4 +1,3 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
 import { asc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -80,8 +79,8 @@ export const openProperty = async (tx: Tx, id: string) => {
   return property;
 };
 
-export const rulesFor = async (tx: Tx, member: PluginMember, property: PropertyRow) => {
-  const defaults = await settingsOf(tx, member.orgId);
+export const rulesFor = async (tx: Tx, owner: { orgId: string }, property: PropertyRow) => {
+  const defaults = await settingsOf(tx, owner.orgId);
 
   return {
     ...defaults,

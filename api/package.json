@@ -21,18 +21,20 @@
     "db:check": "drizzle-kit check"
   },
   "dependencies": {
-    "@erxes/core-contract": "0.1.0-v2.10",
-    "@erxes/plugin-sdk": "0.1.0-v2.9",
+    "@erxes/core-contract": "0.1.0-v2.21",
+    "@erxes/plugin-sdk": "0.1.0-v2.20",
     "@opentelemetry/instrumentation-express": "^0.73.0",
     "@opentelemetry/instrumentation-http": "^0.301.1",
     "@opentelemetry/instrumentation-pg": "^0.78.0",
     "@opentelemetry/instrumentation-pino": "^0.71.0",
     "@opentelemetry/sdk-node": "^0.301.1",
+    "@orpc/openapi": "1.16.2",
     "@orpc/server": "1.16.2",
     "cors": "^2.8.6",
     "drizzle-orm": "0.45.4",
     "drizzle-zod": "0.8.3",
     "express": "^5.3.0",
+    "express-rate-limit": "^8.7.4",
     "import-in-the-middle": "^3.6.0",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
@@ -43,6 +45,7 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/pg": "^8.23.1",
-    "drizzle-kit": "0.31.11"
+    "drizzle-kit": "0.31.11",
+    "jose": "^6.2.17"
   }
 }

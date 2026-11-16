@@ -1,12 +1,11 @@
 import { sql } from 'drizzle-orm';
 import { date, foreignKey, index, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, money, quantity, table } from '../table.ts';
-import { properties } from './property.ts';
+import { PAYMENT_METHODS, properties } from './property.ts';
 import { reservations } from './reservations.ts';
 
 export const FOLIO_STATUSES = ['open', 'closed'] as const;
 export const ITEM_KINDS = ['room', 'service', 'fee', 'adjustment', 'discount'] as const;
-export const PAYMENT_METHODS = ['invoice', 'cash', 'card', 'bank_transfer', 'other'] as const;
 
 export const PAYMENT_STATUSES = [
   'pending',

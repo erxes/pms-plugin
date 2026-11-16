@@ -1,16 +1,19 @@
-import type { Invoice } from '@erxes/core-contract';
+import { type Invoice, TaxBuyer } from '@erxes/core-contract';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
+import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
+import { settingsOf } from '../settings/settings.ts';
 import { conflict, found, Id, Money, Short } from '../shared.ts';
 import {
   assertOpen,
   balanceChanged,
   FolioPayment,
+  type FolioRow,
   lockFolio,
   paymentColumns,
   totalOf,
@@ -23,6 +26,29 @@ const PaymentRequest = FolioPayment.extend({
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
 });
+
+const METHOD_NAMES = {
+  invoice: 'Online payments',
+  cash: 'Cash payments',
+  card: 'Card payments',
+  bank_transfer: 'Bank transfers',
+  other: 'Other payments',
+} satisfies Record<(typeof PAYMENT_METHODS)[number], string>;
+
+export const assertMethodOn = async (
+  tx: Tx,
+  org: string,
+  method: (typeof PAYMENT_METHODS)[number],
+) => {
+  const { paymentMethods } = await settingsOf(tx, org);
+
+  if (!paymentMethods.includes(method)) {
+    throw conflict(`${METHOD_NAMES[method]} are turned off in PMS settings`, {
+      code: 'METHOD_OFF',
+      method,
+    });
+  }
+};
 
 const loadPayment = async (tx: Tx, id: string) =>
   found(
@@ -60,6 +86,59 @@ export const syncInvoice = async (
     return payment;
   });
 
+interface InvoiceAsked {
+  amount: number;
+  expiresInMinutes?: number;
+  taxBuyer?: z.infer<typeof TaxBuyer>;
+  taxReceipt?: boolean;
+}
+
+/** A core invoice for `amount` on the folio, kept as a pending payment until core says it is paid. */
+export const requestInvoice = async (
+  member: { orgId: string; userId: string },
+  folio: Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>,
+  asked: InvoiceAsked,
+  inTx?: Tx,
+) => {
+  const invoice = await core.forOrg(member.orgId).payments.createInvoice({
+    amount: asked.amount,
+    currency: folio.currency,
+    description: `Folio ${folio.number}`,
+    referenceType: INVOICE_REFERENCE,
+    referenceId: folio.id,
+    metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
+    expiresInMinutes: asked.expiresInMinutes,
+    taxBuyer: asked.taxBuyer,
+    taxReceipt: asked.taxReceipt,
+  });
+
+  const save = async (tx: Tx) => {
+    const [saved] = await tx
+      .insert(folioPayments)
+      .values({
+        orgId: member.orgId,
+        folioId: folio.id,
+        method: 'invoice',
+        invoiceId: invoice.id,
+        amount: asked.amount,
+        createdBy: member.userId,
+      })
+      .returning(paymentColumns);
+
+    return found(saved, 'The payment was not saved');
+  };
+
+  const payment = await (inTx ? save(inTx) : withOrg(member.orgId, save));
+
+  return {
+    ...payment,
+    expiresAt: invoice.expiresAt,
+    qrImage: invoice.payment.qrImage,
+    shortUrl: invoice.payment.shortUrl,
+    links: invoice.payment.links,
+  };
+};
+
 const request = callsCore(PERMISSIONS.paymentManage)
   .input(
     z.object({
@@ -70,6 +149,10 @@ const request = callsCore(PERMISSIONS.paymentManage)
         .min(1)
         .max(60 * 24 * 7)
         .optional(),
+      // Who the eBarimt receipt is for, when core issues one.
+      taxBuyer: TaxBuyer.optional(),
+      // False: no receipt for this payment.
+      taxReceipt: z.boolean().optional(),
     }),
   )
   .output(PaymentRequest)
@@ -78,6 +161,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       const locked = await lockFolio(tx, input.folioId);
 
       assertOpen(locked);
+      await assertMethodOn(tx, member.orgId, 'invoice');
 
       return { folio: locked, due: (await totalOf(tx, locked.id)).balance };
     });
@@ -88,45 +172,14 @@ const request = callsCore(PERMISSIONS.paymentManage)
       throw conflict('That is more than what is left to pay', { code: 'NOTHING_DUE', due });
     }
 
-    const invoice = await core.forOrg(member.orgId).payments.createInvoice({
-      amount,
-      currency: folio.currency,
-      description: `Folio ${folio.number}`,
-      referenceType: INVOICE_REFERENCE,
-      referenceId: folio.id,
-      metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
-      expiresInMinutes: input.expiresInMinutes,
-    });
-
-    const payment = await withOrg(member.orgId, async (tx) => {
-      const [saved] = await tx
-        .insert(folioPayments)
-        .values({
-          orgId: member.orgId,
-          folioId: folio.id,
-          method: 'invoice',
-          invoiceId: invoice.id,
-          amount,
-          createdBy: member.userId,
-        })
-        .returning(paymentColumns);
-
-      return found(saved, 'The payment was not saved');
-    });
-
-    return {
-      ...payment,
-      qrImage: invoice.payment.qrImage,
-      shortUrl: invoice.payment.shortUrl,
-      links: invoice.payment.links,
-    };
+    return requestInvoice(member, folio, { ...input, amount });
   });
 
 const record = writes(PERMISSIONS.paymentManage)
   .input(
     z.object({
       folioId: Id,
-      method: z.enum(['cash', 'card', 'bank_transfer', 'other']),
+      method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
       reference: Short.default(''),
     }),
@@ -136,6 +189,7 @@ const record = writes(PERMISSIONS.paymentManage)
     const folio = await lockFolio(tx, input.folioId);
 
     assertOpen(folio);
+    await assertMethodOn(tx, member.orgId, input.method);
 
     const [saved] = await tx
       .insert(folioPayments)
@@ -205,7 +259,7 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     return found(saved, 'No such payment');
   });
 
-const invoiceOf = async (orgOf: string, paymentId: string) => {
+export const invoiceOf = async (orgOf: string, paymentId: string) => {
   const payment = await withOrg(orgOf, (tx) => loadPayment(tx, paymentId));
 
   if (!payment.invoiceId) {

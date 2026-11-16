@@ -1,27 +1,60 @@
-import { Form, Input, Select, Switch } from 'erxes-ui';
-import { TimeSelect } from '~/components/DateRows.tsx';
+import { Form, Input, InputGroup, Select, Switch } from 'erxes-ui';
+import { type ComponentType, type ReactNode, useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { TimeSelect } from '~/components/DateRows.tsx';
 import { label as labelOf } from '~/lib/format.ts';
 import type { SettingsValues } from './settingsValues.ts';
 
-type TextName =
-  | 'reservationPrefix'
-  | 'folioPrefix'
-  | 'maintenancePrefix'
-  | 'checkInTime'
-  | 'checkOutTime';
-
-export const TextRow = ({
+export const PrefixRow = ({
   name,
   label,
-  type = 'text',
-  maxLength,
+  next,
 }: {
-  name: TextName;
+  name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix';
   label: string;
-  type?: 'text' | 'time';
-  maxLength?: number;
+  next: number | undefined;
+}) => {
+  const { t } = useTranslation('pms');
+  const { control, watch } = useFormContext<SettingsValues>();
+  const prefix = watch(name).trim().toUpperCase();
+
+  return (
+    <Form.Field
+      control={control}
+      name={name}
+      render={({ field }) => (
+        <Form.Item>
+          <Form.Label>{label}</Form.Label>
+          <Form.Control>
+            <Input
+              {...field}
+              maxLength={10}
+              onChange={(event) => field.onChange(event.target.value.toUpperCase())}
+            />
+          </Form.Control>
+          {next !== undefined && prefix && (
+            <Form.Description>
+              {t('next-number', 'Next: {{number}}', {
+                number: `${prefix}-${String(next).padStart(6, '0')}`,
+              })}
+            </Form.Description>
+          )}
+          <Form.Message />
+        </Form.Item>
+      )}
+    />
+  );
+};
+
+export const TimeRow = ({
+  name,
+  label,
+  hint,
+}: {
+  name: 'checkInTime' | 'checkOutTime';
+  label: string;
+  hint: string;
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -31,14 +64,11 @@ export const TextRow = ({
       name={name}
       render={({ field }) => (
         <Form.Item>
-          <Form.Label required>{label}</Form.Label>
+          <Form.Label>{label}</Form.Label>
           <Form.Control>
-            {type === 'time' ? (
-              <TimeSelect value={field.value} onChange={field.onChange} />
-            ) : (
-              <Input {...field} maxLength={maxLength} />
-            )}
+            <TimeSelect value={field.value} onChange={field.onChange} />
           </Form.Control>
+          {hint && <Form.Description>{hint}</Form.Description>}
           <Form.Message />
         </Form.Item>
       )}
@@ -49,11 +79,13 @@ export const TextRow = ({
 export const NumberRow = ({
   name,
   label,
+  unit,
   hint,
   step,
 }: {
   name: 'holdMinutes' | 'taxPercent';
   label: string;
+  unit: string;
   hint?: string;
   step?: string;
 }) => {
@@ -65,16 +97,21 @@ export const NumberRow = ({
       name={name}
       render={({ field }) => (
         <Form.Item>
-          <Form.Label required>{label}</Form.Label>
-          <Form.Control>
-            <Input
-              {...field}
-              type="number"
-              step={step}
-              value={Number.isNaN(field.value) ? '' : field.value}
-              onChange={(event) => field.onChange(event.target.valueAsNumber)}
-            />
-          </Form.Control>
+          <Form.Label>{label}</Form.Label>
+          <InputGroup>
+            <Form.Control>
+              <InputGroup.Input
+                {...field}
+                type="number"
+                inputMode="decimal"
+                min={0}
+                step={step}
+                value={Number.isNaN(field.value) ? '' : field.value}
+                onChange={(event) => field.onChange(event.target.valueAsNumber)}
+              />
+            </Form.Control>
+            <InputGroup.Addon align="end">{unit}</InputGroup.Addon>
+          </InputGroup>
           {hint && <Form.Description>{hint}</Form.Description>}
           <Form.Message />
         </Form.Item>
@@ -90,7 +127,7 @@ export const SwitchRow = ({
 }: {
   name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut';
   label: string;
-  hint: string;
+  hint: ReactNode;
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -101,7 +138,7 @@ export const SwitchRow = ({
       render={({ field }) => (
         <Form.Item>
           <div className="flex items-center justify-between gap-4">
-            <div className="flex min-w-0 flex-col gap-0.5">
+            <div className="flex min-w-0 flex-col gap-1">
               <Form.Label>{label}</Form.Label>
               <Form.Description>{hint}</Form.Description>
             </div>
@@ -119,22 +156,93 @@ export const SwitchRow = ({
   );
 };
 
+export interface Choice {
+  name: string;
+  hint: string;
+  icon: ComponentType<{ className?: string }>;
+}
+
+export const ToggleList = ({
+  name,
+  label,
+  options,
+  keepOne,
+}: {
+  name: 'paymentMethods' | 'requiredGuestDetails';
+  label: string;
+  options: Record<string, Choice>;
+  keepOne?: string;
+}) => {
+  const { control } = useFormContext<SettingsValues>();
+  const entries = Object.entries(options);
+  const id = useId();
+
+  return (
+    <Form.Field
+      control={control}
+      name={name}
+      render={({ field }) => {
+        const chosen = new Set<string>(field.value);
+
+        const toggle = (option: string, on: boolean) =>
+          field.onChange(
+            on ? [...field.value, option] : field.value.filter((key) => key !== option),
+          );
+
+        return (
+          <Form.Item>
+            <Form.Label>{label}</Form.Label>
+            <ul className="flex flex-col divide-y rounded-md border">
+              {entries.map(([option, { name: title, hint, icon: Icon }]) => {
+                const on = chosen.has(option);
+                const last = Boolean(keepOne) && on && chosen.size === 1;
+                const switchId = `${id}-${option}`;
+
+                return (
+                  <li key={option} className="flex items-center gap-3 px-3 py-2.5">
+                    <label
+                      htmlFor={switchId}
+                      className="flex min-w-0 flex-1 cursor-pointer items-center gap-3"
+                    >
+                      <Icon className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="flex min-w-0 flex-col gap-0.5">
+                        <span className="text-sm font-medium">{title}</span>
+                        <span className="text-xs text-muted-foreground">
+                          {last ? `${hint} ${keepOne}` : hint}
+                        </span>
+                      </span>
+                    </label>
+                    <Switch
+                      id={switchId}
+                      checked={on}
+                      disabled={Boolean(field.disabled) || last}
+                      onCheckedChange={(next: boolean) => toggle(option, next)}
+                    />
+                  </li>
+                );
+              })}
+            </ul>
+            <Form.Message />
+          </Form.Item>
+        );
+      }}
+    />
+  );
+};
+
 export const SelectRow = ({
   name,
   label,
-  hint,
   options,
-  names,
 }: {
   name: 'noShowCharge' | 'occupancyBase';
   label: string;
-  hint: string;
-  options: readonly string[];
-  names?: Record<string, string>;
+  options: Record<string, { name: string; hint: string }>;
 }) => {
   const { t } = useTranslation('pms');
-  const { control } = useFormContext<SettingsValues>();
-  const nameOf = (option: string) => names?.[option] ?? t(labelOf(option));
+  const { control, watch } = useFormContext<SettingsValues>();
+  const chosen = options[watch(name)];
+  const nameOf = (option: string) => options[option]?.name ?? t(labelOf(option));
 
   return (
     <Form.Field
@@ -150,14 +258,14 @@ export const SelectRow = ({
               </Select.Trigger>
             </Form.Control>
             <Select.Content>
-              {options.map((option) => (
+              {Object.keys(options).map((option) => (
                 <Select.Item key={option} value={option}>
                   {nameOf(option)}
                 </Select.Item>
               ))}
             </Select.Content>
           </Select>
-          <Form.Description>{hint}</Form.Description>
+          {chosen && <Form.Description>{chosen.hint}</Form.Description>}
           <Form.Message />
         </Form.Item>
       )}

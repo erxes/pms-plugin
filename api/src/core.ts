@@ -119,7 +119,16 @@ export const manifest = {
     'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios',
   version: config.version,
   ui: { remote: 'pms_ui', entry: config.uiEntryUrl },
-  api: { url: `${config.publicUrl}/api` },
+  // `server.ts` serves the procedures as REST at /api/v1, the website API at /public/v1,
+  // and their documents here.
+  api: {
+    url: `${config.publicUrl}/api`,
+    docs: [
+      { audience: 'member', path: '/openapi/member.json' },
+      { audience: 'website', path: '/openapi/website.json' },
+      { audience: 'customer', path: '/openapi/customer.json' },
+    ],
+  },
   scopes: [
     'customers:read',
     'customers:write',

@@ -1,0 +1,2 @@
+ALTER TABLE "pms_website_bookings" ADD COLUMN "customer_id" text;--> statement-breakpoint
+CREATE INDEX "pms_website_bookings_org_customer_idx" ON "pms_website_bookings" USING btree ("org_id","customer_id");

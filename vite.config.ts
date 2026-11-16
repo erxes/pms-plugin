@@ -54,6 +54,7 @@ export default defineConfig({
             CORE_URL: 'http://127.0.0.1:9',
             PLUGIN_SECRET: 'test-secret-'.padEnd(32, 'x'),
             LOG_LEVEL: 'silent',
+            CUSTOMER_APP_ORIGINS: 'https://{subdomain}.hotel.example.com,https://book.example.org',
           },
         },
       },
