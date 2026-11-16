@@ -6,10 +6,10 @@ export const useSettings = () => useQuery(orpc.settings.get.queryOptions());
 const RECORDED_METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
 
 export const usePaymentMethods = () => {
-  const on = useSettings().data?.paymentMethods ?? [];
+  const on = useSettings().data?.paymentMethods;
 
-  return {
-    recorded: RECORDED_METHODS.filter((method) => on.includes(method)),
-    online: on.includes('invoice'),
-  };
+  const isOn = (method: (typeof RECORDED_METHODS)[number] | 'invoice') =>
+    on === undefined || on.includes(method);
+
+  return { recorded: RECORDED_METHODS.filter(isOn), online: isOn('invoice') };
 };

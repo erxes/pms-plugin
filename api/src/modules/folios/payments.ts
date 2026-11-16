@@ -5,7 +5,7 @@ import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
-import type { PAYMENT_METHODS } from '#/db/schema/property.ts';
+import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { settingsOf } from '../settings/settings.ts';
 import { conflict, found, Id, Money, Short } from '../shared.ts';
@@ -154,7 +154,7 @@ const record = writes(PERMISSIONS.paymentManage)
   .input(
     z.object({
       folioId: Id,
-      method: z.enum(['cash', 'card', 'bank_transfer', 'other']),
+      method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
       reference: Short.default(''),
     }),

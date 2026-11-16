@@ -186,7 +186,7 @@ export const ToggleList = ({
 
         const toggle = (option: string, on: boolean) =>
           field.onChange(
-            entries.map(([key]) => key).filter((key) => (key === option ? on : chosen.has(key))),
+            on ? [...field.value, option] : field.value.filter((key) => key !== option),
           );
 
         return (

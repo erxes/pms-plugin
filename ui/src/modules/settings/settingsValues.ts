@@ -20,9 +20,9 @@ const GUEST_DETAILS = [
   'document',
 ] as const satisfies Settings['requiredGuestDetails'];
 
-export type PaymentMethod = (typeof PAYMENT_METHODS)[number];
+export type PaymentMethod = Settings['paymentMethods'][number];
 
-export type GuestDetail = (typeof GUEST_DETAILS)[number];
+export type GuestDetail = Settings['requiredGuestDetails'][number];
 
 type Translate = (key: string, defaultValue: string) => string;
 

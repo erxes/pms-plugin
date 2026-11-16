@@ -46,6 +46,10 @@ const useMissingDetails = (guest: Guest | undefined) => {
   return required.filter((detail) => !names[detail].given).map((detail) => names[detail].name);
 };
 
+const detailsMissing = (error: unknown) =>
+  error instanceof ORPCError &&
+  z.object({ code: z.literal('GUEST_DETAILS_MISSING') }).safeParse(error.data).success;
+
 export const CheckInForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const checkIn = useMutation(orpc.stay.checkIn.mutationOptions(useAfterChange(done)));
@@ -66,7 +70,7 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
       save={save}
       onCancel={done}
       pending={checkIn.isPending}
-      error={missing.length ? null : checkIn.error}
+      error={missing.length && detailsMissing(checkIn.error) ? null : checkIn.error}
       submit={t('Check in')}
     >
       {missing.length > 0 && guest && (

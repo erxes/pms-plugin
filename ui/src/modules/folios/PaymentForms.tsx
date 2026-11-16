@@ -32,15 +32,20 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterChange(done)));
   const { recorded } = usePaymentMethods();
-  const first = recorded[0] ?? 'cash';
+  const first = recorded[0];
 
-  const save = (form: FormData) =>
+  const save = (form: FormData) => {
+    const method = recorded.find((on) => on === text(form, 'method'));
+
+    if (!method) return;
+
     record.mutate({
       folioId: folio.id,
-      method: recorded.find((method) => method === text(form, 'method')) ?? first,
+      method,
       amount: fromAmountInput(text(form, 'amount'), folio.currency),
       reference: text(form, 'reference'),
     });
+  };
 
   return (
     <PanelForm
