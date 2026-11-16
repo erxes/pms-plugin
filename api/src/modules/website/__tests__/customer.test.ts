@@ -201,6 +201,34 @@ describe('customer API', () => {
     expect((await bookAs(stay, 'other-hotel', elsewhere)).status).toBe(401);
   });
 
+  it('stops guests once the hotel turns the website off, and their changes once booking is off', async () => {
+    const signed = await signedInHotel();
+    const stay = { key: signed.key, place: signed.place, ratePlanId: signed.plan.id };
+    const { number } = Booked.parse((await bookAs(stay, 'turned-off', signed.token)).body);
+    const token = signed.token;
+
+    await signed.client.website.update({
+      enabled: true,
+      access: ['availability'],
+      propertyIds: [],
+    });
+
+    expect((await send(`/customer/reservations/${number}`, { token })).status).toBe(200);
+    expect(
+      (await send(`/customer/reservations/${number}/cancel`, { token, body: {} })).status,
+    ).toBe(403);
+
+    await signed.client.website.update({ enabled: false, access: [], propertyIds: [] });
+
+    expect((await send('/customer/reservations', { token })).status).toBe(403);
+    expect((await send(`/customer/reservations/${number}/pay`, { token, body: {} })).status).toBe(
+      403,
+    );
+    expect(
+      (await signed.client.reservation.list({})).items.find((row) => row.number === number),
+    ).toMatchObject({ status: 'confirmed' });
+  });
+
   it("answers the browser only from the hotel's listed origins", async () => {
     for (const origin of ['https://acme.hotel.example.com', 'https://book.example.org']) {
       expect((await preflight(origin)).headers.get('access-control-allow-origin')).toBe(origin);

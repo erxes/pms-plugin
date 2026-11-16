@@ -65,8 +65,9 @@ standard is kept, where the build differs, and what is not built yet.
 - **A guest sees only what they booked.** Core signs guests in; `/customer` checks core's
   customer token and reads under the token's organisation. A guest sees reservations they are
   the booker of, but a website booking only when they were signed in while booking
-  (`pms_website_bookings.customer_id`): an email or phone typed in by someone else gives no
-  access. They pay and cancel only website bookings; the desk changes the rest.
+  (`pms_website_bookings.customer_id`): an email or phone typed in on the website by someone
+  else gives no access. Desk bookings show to the booker the desk chose. Guests pay and cancel
+  only website bookings, and only while the website API and its booking group are on.
 
 ## Lifecycles
 
