@@ -13,7 +13,14 @@ import {
   IconTool,
   IconUsers,
 } from '@tabler/icons-react';
-import { AppLayout, NavigationMenuLinkItem, RecordPage, Sidebar, Spinner } from 'erxes-ui';
+import {
+  AppLayout,
+  NavigationMenuLinkItem,
+  RecordPage,
+  Sidebar,
+  Skeleton,
+  Spinner,
+} from 'erxes-ui';
 import { type ComponentType, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
@@ -181,7 +188,17 @@ const Loading = () => (
 
 const PmsSidebar = () => {
   const { t } = useTranslation('pms');
-  const { can, error } = useAccess();
+  const { can, error, loading } = useAccess();
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-2 p-3">
+        {NAV.slice(0, 6).map(({ path }) => (
+          <Skeleton key={path} className="h-5 w-32" />
+        ))}
+      </div>
+    );
+  }
 
   return (
     <Sidebar.Group>
