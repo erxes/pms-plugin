@@ -142,7 +142,7 @@ jobs:
     # The image the images job scanned and smoke tested.
     name: Push the image to Docker Hub
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.repository == 'erxes/pms-plugin' && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

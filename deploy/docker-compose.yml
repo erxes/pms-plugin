@@ -113,7 +113,7 @@ services:
       DATA_URL: postgres://erxes_plugin_pms:${PMS_DATA_PASSWORD:?set PMS_DATA_PASSWORD}@postgres:5432/erxes
       CORE_URL: http://api:3400
       PLUGIN_SECRET: ${PMS_PLUGIN_SECRET:?set PMS_PLUGIN_SECRET}
-      # Where core and browsers reach the plugin. CI maps the name to 127.0.0.1.
+      # Where core and browsers reach the plugin.
       PUBLIC_URL: ${PMS_PUBLIC_URL:-http://pms:3399}
       # web's origin, which calls the plugin's API from the browser.
       CORE_UI_URL: ${APP_URL:-http://localhost:8080}
