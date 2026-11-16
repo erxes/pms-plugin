@@ -61,7 +61,6 @@ export const createTask = async (tx: Tx, member: PluginMember, request: TaskRequ
     type: 'pms.housekeeping.task_created',
     entityType: 'housekeeping_task',
     entityId: task.id,
-    alsoAbout: [{ entityType: 'room', entityId: task.roomId }],
     payload: {
       taskId: task.id,
       propertyId: task.propertyId,

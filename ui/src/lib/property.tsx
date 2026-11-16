@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Select, stored } from 'erxes-ui';
+import { Select, stored, type TListFilterField } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { orpc } from '../orpc.ts';
+import { FIELD_ICONS } from './fieldIcons.ts';
 
 const chosenProperty = stored({
   key: 'erxes:pms:property',
@@ -18,6 +19,19 @@ export const useProperty = () => {
   const property = properties.find((candidate) => candidate.id === chosen) ?? properties[0];
 
   return { property, properties, loading: isPending, error, choose };
+};
+
+export const usePropertyField = (): TListFilterField => {
+  const { t } = useTranslation('pms');
+  const { data } = useQuery(orpc.property.list.queryOptions());
+
+  return {
+    path: 'subject.propertyId',
+    label: t('Property'),
+    type: 'select',
+    icon: FIELD_ICONS.property,
+    options: (data?.items ?? []).map((property) => ({ value: property.id, label: property.name })),
+  };
 };
 
 export const PropertySelect = () => {

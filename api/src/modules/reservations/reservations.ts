@@ -1,10 +1,12 @@
-import { and, asc, desc, eq, gt, ilike, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { folios } from '#/db/schema/folios.ts';
+import { rooms } from '#/db/schema/property.ts';
 import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { Folio, folioColumns, Totals, totalOf } from '../folios/model.ts';
@@ -16,7 +18,7 @@ import {
   saveLinks,
   shownTo,
 } from '../guests/link.ts';
-import { Day, escapeLike, found, Id, Page, pageOf, Short } from '../shared.ts';
+import { Day, found, Id, Page, pageOf } from '../shared.ts';
 import { Stay, stayOfReservation } from '../stays/model.ts';
 import { linkGuests } from './create.ts';
 import {
@@ -44,12 +46,27 @@ const Detail = ReservationListed.extend({
   stay: Stay.nullable(),
 });
 
+const FILTER: FilterFields = {
+  'subject.number': { column: reservations.number, type: 'text' },
+  'subject.guestName': { column: customers.name, type: 'text' },
+  'subject.customerName': { column: booker.name, type: 'text' },
+  'subject.propertyId': { column: reservations.propertyId, type: 'select' },
+  'subject.roomTypeId': { column: reservations.roomTypeId, type: 'select' },
+  'subject.status': { column: reservations.status, type: 'select' },
+  'subject.channel': { column: reservations.channel, type: 'select' },
+  'subject.checkIn': { column: reservations.checkIn, type: 'date' },
+  'subject.checkOut': { column: reservations.checkOut, type: 'date' },
+  'subject.roomNumber': { column: rooms.number, type: 'text' },
+  'subject.groupName': { column: reservations.groupName, type: 'text' },
+  'subject.externalReference': { column: reservations.externalReference, type: 'text' },
+  'subject.createdAt': { column: reservations.createdAt, type: 'date' },
+};
+
 const list = reads(PERMISSIONS.reservationView)
   .input(
-    Page.extend({
+    Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
       statuses: z.array(z.enum(RESERVATION_STATUSES)).max(6).optional(),
-      search: Short.optional(),
       from: Day.optional(),
       to: Day.optional(),
       arrivingOn: Day.optional(),
@@ -60,22 +77,22 @@ const list = reads(PERMISSIONS.reservationView)
     }),
   )
   .output(z.object({ items: z.array(ReservationListed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx } }) => {
-    const text = input.search ? `%${escapeLike(input.search)}%` : null;
-
+  .handler(async ({ input, context: { tx, member } }) => {
     const rows = await selectListed(tx)
       .where(
         and(
           input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
           input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
-          text
-            ? or(
-                ilike(reservations.number, text),
-                ilike(reservations.externalReference, text),
-                ilike(booker.name, text),
-                ilike(customers.name, text),
-              )
-            : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [
+              reservations.number,
+              reservations.externalReference,
+              booker.name,
+              customers.name,
+            ],
+            userId: member.userId,
+          }),
           input.from ? gt(reservations.checkOut, input.from) : undefined,
           input.to ? lt(reservations.checkIn, input.to) : undefined,
           input.arrivingOn ? eq(reservations.checkIn, input.arrivingOn) : undefined,

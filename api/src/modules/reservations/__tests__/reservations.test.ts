@@ -49,7 +49,7 @@ describe('reservations', () => {
     expect(detail.folio).toMatchObject({ status: 'open', totals: { charges: 0, balance: 0 } });
     expect(detail.stay).toBeNull();
 
-    const events = await eventsOf(org);
+    const events = (await eventsOf(org)).filter((event) => event.entity_type === 'pms.reservation');
 
     expect(events.map((event) => event.type)).toEqual([
       'pms.reservation.created',

@@ -3,9 +3,11 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
-import { ROOM_TYPE_STATUSES, roomTypes } from '#/db/schema/property.ts';
+import { publishChange } from '#/db/outbox.ts';
+import { properties, ROOM_TYPE_STATUSES, roomTypes } from '#/db/schema/property.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { roomTypeColumns } from '../inventory/availability.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { Code, conflict, found, Id, invalid, Labels, Name, Short, Text } from '../shared.ts';
 import { productCopy } from '../sync/copies.ts';
 import { createRoomProduct, updateRoomProduct } from '../sync/core-products.ts';
@@ -50,19 +52,46 @@ const assertOccupancy = (type: {
   }
 };
 
+const FILTER: FilterFields = {
+  'subject.name': { column: roomTypes.name, type: 'text' },
+  'subject.code': { column: roomTypes.code, type: 'text' },
+  'subject.propertyId': { column: roomTypes.propertyId, type: 'select' },
+  'subject.status': { column: roomTypes.status, type: 'select' },
+  'subject.bedConfiguration': { column: roomTypes.bedConfiguration, type: 'text' },
+  'subject.maxOccupancy': { column: roomTypes.maxOccupancy, type: 'number' },
+};
+
 const list = reads(PERMISSIONS.view)
-  .input(z.object({ propertyId: Id }))
-  .output(z.object({ items: z.array(RoomType.extend({ rooms: z.int() })) }))
-  .handler(async ({ input, context: { tx } }) => ({
+  .input(Narrow.extend({ propertyId: Id.optional() }).default({}))
+  .output(
+    z.object({ items: z.array(RoomType.extend({ rooms: z.int(), propertyName: z.string() })) }),
+  )
+  .handler(async ({ input, context: { tx, member } }) => ({
     items: await tx
       .select({
         ...roomTypeColumns,
+        propertyName: properties.name,
         rooms: sql<number>`(select count(*)::int from pms_rooms r where r.room_type_id = "pms_room_types"."id" and r.sellable)`,
       })
       .from(roomTypes)
-      .where(eq(roomTypes.propertyId, input.propertyId))
-      .orderBy(asc(roomTypes.name)),
+      .innerJoin(properties, eq(properties.id, roomTypes.propertyId))
+      .where(
+        and(
+          input.propertyId ? eq(roomTypes.propertyId, input.propertyId) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [roomTypes.name, roomTypes.code],
+            userId: member.userId,
+          }),
+        ),
+      )
+      .orderBy(asc(properties.name), asc(roomTypes.name)),
   }));
+
+const get = reads(PERMISSIONS.view)
+  .input(z.object({ id: Id }))
+  .output(RoomType)
+  .handler(async ({ input, context: { tx } }) => loadRoomType(tx, input.id));
 
 const assertCodeFree = async (tx: Tx, propertyId: string, code: string) => {
   const [taken] = await tx
@@ -100,7 +129,15 @@ const create = callsCore(PERMISSIONS.propertyManage)
         .returning(roomTypeColumns)
         .catch(codeTaken(input.code));
 
-      return found(saved, 'The room type was not saved');
+      const type = found(saved, 'The room type was not saved');
+
+      await publishChange(tx, member, {
+        entityType: 'room_type',
+        entityId: type.id,
+        summary: `${type.name} was added`,
+      });
+
+      return type;
     });
   });
 
@@ -132,8 +169,17 @@ const update = callsCore(PERMISSIONS.propertyManage)
         .returning(roomTypeColumns)
         .catch(codeTaken(fields.code ?? ''));
 
-      return found(saved, 'No such room type');
+      const type = found(saved, 'No such room type');
+
+      await publishChange(tx, member, {
+        entityType: 'room_type',
+        entityId: type.id,
+        summary: `${type.name} was changed`,
+        changes: fields,
+      });
+
+      return type;
     });
   });
 
-export const roomTypeProcedures = { list, create, update };
+export const roomTypeProcedures = { list, get, create, update };

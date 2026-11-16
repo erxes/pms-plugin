@@ -7,7 +7,7 @@ import type { Room } from '../lib/api.ts';
 import { useAfterChange } from '../lib/mutate.ts';
 import { orpc } from '../orpc.ts';
 
-export type RoomView = 'room' | 'block' | 'history';
+export type RoomView = 'room' | 'block';
 
 const STATUSES = [
   ['vacant_clean', 'Mark clean'],
@@ -53,9 +53,6 @@ export const RoomActions = ({
             {t('Take out of order or service')}
           </DropdownMenu.Item>
         )}
-        <DropdownMenu.Item onClick={() => onOpen('history', room)}>
-          {t('History')}
-        </DropdownMenu.Item>
       </DropdownMenu.Content>
     </DropdownMenu>
   );

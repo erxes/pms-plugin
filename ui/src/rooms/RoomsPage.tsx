@@ -13,7 +13,6 @@ import { orpc } from '../orpc.ts';
 import { Blocks } from './Blocks.tsx';
 import { BlockSheet } from './BlockSheet.tsx';
 import { RoomActions, type RoomView } from './RoomActions.tsx';
-import { RoomHistory } from './RoomHistory.tsx';
 import { RoomSheet } from './RoomSheet.tsx';
 
 interface Opened {
@@ -73,7 +72,6 @@ const Rooms = ({
         onClose={close}
       />
       <BlockSheet room={opened?.room} open={opened?.view === 'block'} onClose={close} />
-      <RoomHistory room={opened?.room} open={opened?.view === 'history'} onClose={close} />
     </div>
   );
 };

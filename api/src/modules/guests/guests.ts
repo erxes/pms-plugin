@@ -1,11 +1,12 @@
-import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
-import { escapeLike, found, Id, Page, pageBy, Short } from '../shared.ts';
+import { found, Id, Page, pageBy } from '../shared.ts';
 import {
   assertProfileAllowed,
   customerOf,
@@ -25,24 +26,28 @@ export const loadGuest = async (tx: Tx, customerId: string) =>
     'No such guest',
   );
 
+const FILTER: FilterFields = {
+  'subject.name': { column: customers.name, type: 'text' },
+  'subject.phone': { column: customers.phone, type: 'text' },
+  'subject.email': { column: customers.email, type: 'text' },
+  'subject.nationality': { column: customers.nationality, type: 'text' },
+  'subject.createdAt': { column: customers.createdAt, type: 'date' },
+};
+
 const list = reads(PERMISSIONS.guestView)
-  .input(Page.extend({ search: Short.optional() }))
+  .input(Page.extend(Narrow.shape))
   .output(z.object({ items: z.array(Guest), nextCursor: z.string().nullable() }))
   .handler(async ({ input, context: { tx, member } }) => {
-    const text = input.search ? `%${escapeLike(input.search)}%` : null;
-
     const rows = await tx
       .select(guestColumns)
       .from(customers)
       .where(
         and(
-          text
-            ? or(
-                ilike(customers.name, text),
-                ilike(customers.email, text),
-                ilike(customers.phone, text),
-              )
-            : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [customers.name, customers.email, customers.phone],
+            userId: member.userId,
+          }),
           input.cursor
             ? sql`(${customers.createdAt}, ${customers.customerId}) < (select c.created_at, c.customer_id from pms_customers c where c.customer_id = ${input.cursor})`
             : undefined,

@@ -23,7 +23,7 @@ const useCommands = (reservation: ReservationDetail) => {
     orpc.reservation.duplicate.mutationOptions({
       ...after,
       onSuccess: (created) => {
-        after.onSuccess();
+        after.onSuccess(created);
         void navigate(`/pms/reservations/${created.id}`);
       },
     }),

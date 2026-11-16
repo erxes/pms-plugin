@@ -12,7 +12,6 @@ import { orpc } from '../orpc.ts';
 import { ReservationActions } from './ReservationActions.tsx';
 import { PriceTable, ReservationFacts } from './ReservationFacts.tsx';
 import { ReservationGuests } from './ReservationGuests.tsx';
-import { ReservationHistory } from './ReservationHistory.tsx';
 
 const FolioSummary = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
@@ -74,8 +73,6 @@ const StaySummary = ({ stay }: { stay: NonNullable<ReservationDetail['stay']> })
 };
 
 const ReservationBody = ({ reservation }: { reservation: ReservationDetail }) => {
-  const { can } = useAccess();
-
   return (
     <div className="flex flex-col gap-8 p-4">
       <ReservationActions reservation={reservation} />
@@ -84,7 +81,6 @@ const ReservationBody = ({ reservation }: { reservation: ReservationDetail }) =>
       <ReservationGuests reservation={reservation} />
       <FolioSummary reservation={reservation} />
       {reservation.stay && <StaySummary stay={reservation.stay} />}
-      {can('pms.property.view') && <ReservationHistory reservationId={reservation.id} />}
     </div>
   );
 };

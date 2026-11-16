@@ -85,7 +85,7 @@ export const BookingForm = ({
     orpc.reservation.create.mutationOptions({
       ...after,
       onSuccess: (reservation) => {
-        after.onSuccess();
+        after.onSuccess(reservation);
         void navigate(`/pms/reservations/${reservation.id}`);
       },
     }),

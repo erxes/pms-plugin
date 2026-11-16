@@ -1,5 +1,6 @@
 import {
   IconBed,
+  IconBedFlat,
   IconBuilding,
   IconCalendar,
   IconCalendarEvent,
@@ -18,13 +19,15 @@ import {
   AppLayout,
   AppLayoutFooterLink,
   NavigationMenuLinkItem,
+  RecordPage,
   Sidebar,
   Spinner,
 } from 'erxes-ui';
 import { type ComponentType, lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { type Action, AccessGuard, useAccess } from './lib/access.tsx';
+import { RECORDS } from './lib/records.ts';
 import { PLUGIN } from './orpc.ts';
 import css from './styles.css?inline';
 
@@ -32,6 +35,14 @@ addPluginStyles(PLUGIN, css);
 
 const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(async () => ({ default: (await loader())[name] }));
+
+const recordPage = (contentType: string) => {
+  const RecordRoute = () => (
+    <RecordPage contentType={contentType} contentId={useParams().id ?? ''} />
+  );
+
+  return RecordRoute;
+};
 
 const NAV = [
   { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
@@ -44,6 +55,7 @@ const NAV = [
   },
   { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: 'pms.reservation.view' },
   { name: 'Properties', path: 'properties', icon: IconBuilding, action: 'pms.property.view' },
+  { name: 'Room types', path: 'room-types', icon: IconBedFlat, action: 'pms.property.view' },
   { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
   {
@@ -92,7 +104,17 @@ const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
   {
     path: 'properties/:id',
     action: 'pms.property.view',
-    Component: page(() => import('./properties/PropertyPage.tsx'), 'PropertyPage'),
+    Component: recordPage(RECORDS.property.type),
+  },
+  {
+    path: 'room-types',
+    action: 'pms.property.view',
+    Component: page(() => import('./properties/RoomTypesPage.tsx'), 'RoomTypesPage'),
+  },
+  {
+    path: 'room-types/:id',
+    action: 'pms.property.view',
+    Component: recordPage(RECORDS.roomType.type),
   },
   {
     path: 'rooms',
