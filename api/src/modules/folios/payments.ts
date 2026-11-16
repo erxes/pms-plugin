@@ -1,4 +1,4 @@
-import type { Invoice } from '@erxes/core-contract';
+import { type Invoice, TaxBuyer } from '@erxes/core-contract';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
@@ -70,6 +70,8 @@ const request = callsCore(PERMISSIONS.paymentManage)
         .min(1)
         .max(60 * 24 * 7)
         .optional(),
+      // Who the eBarimt receipt is for, when core issues one.
+      taxBuyer: TaxBuyer.optional(),
     }),
   )
   .output(PaymentRequest)
@@ -96,6 +98,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       referenceId: folio.id,
       metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
       expiresInMinutes: input.expiresInMinutes,
+      taxBuyer: input.taxBuyer,
     });
 
     const payment = await withOrg(member.orgId, async (tx) => {
@@ -205,7 +208,7 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     return found(saved, 'No such payment');
   });
 
-const invoiceOf = async (orgOf: string, paymentId: string) => {
+export const invoiceOf = async (orgOf: string, paymentId: string) => {
   const payment = await withOrg(orgOf, (tx) => loadPayment(tx, paymentId));
 
   if (!payment.invoiceId) {

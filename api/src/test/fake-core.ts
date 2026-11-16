@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 
 interface OrgData {
   down: boolean;
@@ -216,7 +217,12 @@ export const fakeCore = {
   forOrg: (org: string) => {
     const data = dataOf(org);
 
-    return { customers: customers(data), products: products(data) };
+    return {
+      customers: customers(data),
+      products: products(data),
+      payments: fakePayments(org),
+      ebarimt: fakeEbarimt(org),
+    };
   },
   registerManifest: async () => ({ ok: true as const }),
 };
