@@ -50,48 +50,52 @@ export const BookingRows = ({
   const { can } = useAccess();
 
   return (
-    <PanelSection title={t('Guest and room')} nested>
-      <GuestField
-        label={t('Guest')}
-        value={guest}
-        onChange={onGuest}
-        noneLabel={t('No guest yet')}
-      />
-      {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
-      <RoomSelect
-        key={roomTypeId}
-        label={t('Room')}
-        propertyId={propertyId}
-        roomTypeId={roomTypeId}
-        noneLabel={t('Assign later')}
-        defaultValue={roomId}
-      />
-      {can('pms.reservation.confirm') && (
-        <RowSelect
-          label={t('Save as')}
-          icon={FIELD_ICONS.status}
-          name="mode"
-          options={MODES}
-          names={{ hold: t('Pending, room held'), confirm: t('Confirmed') }}
-          defaultValue="hold"
-          hint={t('save-as-hint', 'Pending keeps the room only for the property’s hold time')}
+    <>
+      <PanelSection title={t('Guest and room')} nested>
+        <GuestField
+          label={t('Guest')}
+          value={guest}
+          onChange={onGuest}
+          noneLabel={t('No guest yet')}
         />
-      )}
-      <RowSelect
-        label={t('Channel')}
-        icon={FIELD_ICONS.type}
-        name="channel"
-        options={CHANNELS}
-        defaultValue="direct"
-      />
-      <RowTextarea
-        label={t('Requests')}
-        hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
-        icon={FIELD_ICONS.description}
-        name="specialRequests"
-        rows={2}
-      />
-      <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
-    </PanelSection>
+        {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
+        <RoomSelect
+          key={roomTypeId}
+          label={t('Room')}
+          propertyId={propertyId}
+          roomTypeId={roomTypeId}
+          noneLabel={t('Assign later')}
+          defaultValue={roomId}
+        />
+        {can('pms.reservation.confirm') && (
+          <RowSelect
+            label={t('Save as')}
+            icon={FIELD_ICONS.status}
+            name="mode"
+            options={MODES}
+            names={{ hold: t('Pending, room held'), confirm: t('Confirmed') }}
+            defaultValue="hold"
+            hint={t('save-as-hint', 'Pending keeps the room only for the property’s hold time')}
+          />
+        )}
+      </PanelSection>
+      <PanelSection title={t('Details')} nested>
+        <RowSelect
+          label={t('Channel')}
+          icon={FIELD_ICONS.type}
+          name="channel"
+          options={CHANNELS}
+          defaultValue="direct"
+        />
+        <RowTextarea
+          label={t('Requests')}
+          hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
+          icon={FIELD_ICONS.description}
+          name="specialRequests"
+          rows={2}
+        />
+        <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
+      </PanelSection>
+    </>
   );
 };

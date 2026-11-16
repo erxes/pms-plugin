@@ -7,19 +7,21 @@ export const PickerField = ({
   icon,
   shown,
   placeholder,
+  hint,
   children,
 }: {
   label: string;
   icon: Icon;
   shown: string;
   placeholder: string;
+  hint?: string;
   children: (close: () => void) => ReactNode;
 }) => {
   const id = useId();
   const [open, setOpen] = useState(false);
 
   return (
-    <PanelFormRow label={label} icon={icon} htmlFor={id}>
+    <PanelFormRow label={label} icon={icon} hint={hint} htmlFor={id}>
       <Popover open={open} onOpenChange={setOpen}>
         <Combobox.Trigger id={id} className="w-full">
           <Combobox.Value value={shown} placeholder={placeholder} />
