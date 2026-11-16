@@ -42,6 +42,36 @@ describe('folio eBarimt receipts', () => {
       { id: first.id, buyerType: 'B2B_RECEIPT', totalAmount: NIGHT },
     ]);
     await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toEqual({ ok: true });
+
+    // Turned off: core returns the issued receipt.
+    await client.receipt.setBuyer({ paymentId: payment.id, taxReceipt: false });
+    expect(coreInvoice(org, invoiceId)).toMatchObject({
+      taxReceipt: false,
+      taxBuyer: { consumerNo: '12345678' },
+    });
+  });
+
+  it('asks core for no receipt for a payment that needs none', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    const { folio } = await client.reservation.get({ id: reservation.id });
+
+    const payment = await client.payment.request({ folioId: folio.id, taxReceipt: false });
+
+    expect(coreInvoice(org, payment.invoiceId ?? '')).toMatchObject({
+      taxReceipt: false,
+      taxBuyer: null,
+    });
   });
 
   it('refuses a receipt buyer for a payment recorded by hand', async () => {

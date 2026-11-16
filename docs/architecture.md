@@ -54,7 +54,8 @@ standard is kept, where the build differs, and what is not built yet.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts and
-  changes who one is for. Cash and card recorded by hand get no receipt.
+  changes who one is for. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
+  none; turned off later, core returns an issued one. Cash and card recorded by hand get no receipt.
 - **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
   PMS through its events.
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no

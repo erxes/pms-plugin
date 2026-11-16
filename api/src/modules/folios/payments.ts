@@ -72,6 +72,8 @@ const request = callsCore(PERMISSIONS.paymentManage)
         .optional(),
       // Who the eBarimt receipt is for, when core issues one.
       taxBuyer: TaxBuyer.optional(),
+      // False: no receipt for this payment.
+      taxReceipt: z.boolean().optional(),
     }),
   )
   .output(PaymentRequest)
@@ -99,6 +101,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
       expiresInMinutes: input.expiresInMinutes,
       taxBuyer: input.taxBuyer,
+      taxReceipt: input.taxReceipt,
     });
 
     const payment = await withOrg(member.orgId, async (tx) => {

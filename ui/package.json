@@ -8,7 +8,7 @@
     "build": "rsbuild build"
   },
   "dependencies": {
-    "@erxes/core-contract": "0.1.0-v2.17",
+    "@erxes/core-contract": "0.1.0-v2.18",
     "@hookform/resolvers": "7.0.6",
     "@orpc/client": "1.16.2",
     "@orpc/tanstack-query": "1.16.2",

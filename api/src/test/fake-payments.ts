@@ -9,6 +9,7 @@ interface FakeInvoice {
   amount: number;
   referenceId: string;
   taxBuyer: TaxBuyer | null;
+  taxReceipt: boolean;
 }
 
 type FakeReceipt = Pick<
@@ -66,12 +67,18 @@ export const fakePayments = (org: string) => {
   const data = dataOf(org);
 
   return {
-    createInvoice: async (input: { amount: number; referenceId: string; taxBuyer?: TaxBuyer }) => {
+    createInvoice: async (input: {
+      amount: number;
+      referenceId: string;
+      taxBuyer?: TaxBuyer;
+      taxReceipt?: boolean;
+    }) => {
       const invoice = {
         id: randomUUID(),
         amount: input.amount,
         referenceId: input.referenceId,
         taxBuyer: input.taxBuyer ?? null,
+        taxReceipt: input.taxReceipt ?? true,
       };
 
       data.invoices.set(invoice.id, invoice);
@@ -88,8 +95,21 @@ export const fakeEbarimt = (org: string) => {
     receipts: async ({ referenceId }: { referenceId?: string }) => ({
       data: data.receipts.filter((receipt) => receipt.referenceId === referenceId).toReversed(),
     }),
-    setBuyer: async ({ invoiceId, taxBuyer }: { invoiceId: string; taxBuyer: TaxBuyer }) => {
-      data.invoices.set(invoiceId, { ...invoiceOf(data, invoiceId), taxBuyer });
+    setBuyer: async ({
+      invoiceId,
+      ...change
+    }: {
+      invoiceId: string;
+      taxBuyer?: TaxBuyer;
+      taxReceipt?: boolean;
+    }) => {
+      const invoice = invoiceOf(data, invoiceId);
+
+      data.invoices.set(invoiceId, {
+        ...invoice,
+        taxBuyer: change.taxBuyer ?? invoice.taxBuyer,
+        taxReceipt: change.taxReceipt ?? invoice.taxReceipt,
+      });
 
       return { ok: true as const };
     },

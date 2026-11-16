@@ -41,14 +41,20 @@ const list = callsCore(PERMISSIONS.folioView)
     return page.data;
   });
 
-/** Who a payment's receipt is for; core replaces an issued one. */
+/** Who a payment's receipt is for, or that it gets none: core replaces or returns an issued one. */
 const setBuyer = callsCore(PERMISSIONS.paymentManage)
-  .input(z.object({ paymentId: Id, taxBuyer: TaxBuyer }))
+  .input(
+    z.object({ paymentId: Id, taxBuyer: TaxBuyer.optional(), taxReceipt: z.boolean().optional() }),
+  )
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {
     const { payment, invoiceId } = await invoiceOf(member.orgId, input.paymentId);
 
-    await core.forOrg(member.orgId).ebarimt.setBuyer({ invoiceId, taxBuyer: input.taxBuyer });
+    await core.forOrg(member.orgId).ebarimt.setBuyer({
+      invoiceId,
+      taxBuyer: input.taxBuyer,
+      taxReceipt: input.taxReceipt,
+    });
     await withOrg(member.orgId, (tx) =>
       recordAudit(tx, {
         orgId: member.orgId,
@@ -56,7 +62,7 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
         action: 'pms.folio.receipt_buyer_changed',
         targetType: 'folio',
         targetId: payment.folioId,
-        changes: { paymentId: payment.id, ...input.taxBuyer },
+        changes: { paymentId: payment.id, taxBuyer: input.taxBuyer, taxReceipt: input.taxReceipt },
       }),
     );
 

@@ -3,12 +3,12 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
-import { ActionsMenu, PanelForm, RowInput } from '~/components/Panel.tsx';
+import { ActionsMenu, PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { text } from '~/lib/form.ts';
+import { checked, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { Payment } from './types.ts';
@@ -16,32 +16,45 @@ import type { Payment } from './types.ts';
 type Receipt = Outputs['receipt']['list'][number];
 
 /**
- * Who an eBarimt receipt is for, from one field: 8 digits is a person's
- * consumer number, anything else a company's register or tax number; empty is
- * a receipt for a person.
+ * The receipt a payment gets: none when "No eBarimt receipt" is on, otherwise
+ * for whoever the one field names. 8 digits is a person's consumer number,
+ * anything else a company's register or tax number; empty is a person.
  */
-export const taxBuyerOf = (form: FormData) => {
+export const receiptOf = (form: FormData) => {
+  if (checked(form, 'noReceipt')) return { taxReceipt: false };
+
   const value = text(form, 'receiptFor');
 
-  if (!value) return undefined;
+  if (!value) return { taxReceipt: true };
 
-  return /^\d{8}$/u.test(value) ? { consumerNo: value } : { companyNo: value };
+  return {
+    taxReceipt: true,
+    taxBuyer: /^\d{8}$/u.test(value) ? { consumerNo: value } : { companyNo: value },
+  };
 };
 
-export const ReceiptForRow = () => {
+export const ReceiptRows = () => {
   const { t } = useTranslation('pms');
 
   return (
-    <RowInput
-      label={t('Receipt for')}
-      hint={t(
-        'receipt-for-hint',
-        'A company register number, or an eBarimt consumer number. Empty: a person',
-      )}
-      icon={FIELD_ICONS.folio}
-      name="receiptFor"
-      maxLength={14}
-    />
+    <>
+      <RowInput
+        label={t('Receipt for')}
+        hint={t(
+          'receipt-for-hint',
+          'A company register number, or an eBarimt consumer number. Empty: a person',
+        )}
+        icon={FIELD_ICONS.folio}
+        name="receiptFor"
+        maxLength={14}
+      />
+      <RowSwitch
+        label={t('No eBarimt receipt')}
+        hint={t('no-receipt-hint', 'This payment gets no tax receipt')}
+        icon={FIELD_ICONS.folio}
+        name="noReceipt"
+      />
+    </>
   );
 };
 
@@ -51,13 +64,13 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
 
   return (
     <PanelForm
-      save={(form) => setBuyer.mutate({ paymentId: payment.id, taxBuyer: taxBuyerOf(form) ?? {} })}
+      save={(form) => setBuyer.mutate({ paymentId: payment.id, ...receiptOf(form) })}
       onCancel={done}
       pending={setBuyer.isPending}
       error={setBuyer.error}
       submit={t('Save')}
     >
-      <ReceiptForRow />
+      <ReceiptRows />
     </PanelForm>
   );
 };

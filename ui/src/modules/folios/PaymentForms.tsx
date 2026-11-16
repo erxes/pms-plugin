@@ -10,7 +10,7 @@ import { label } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
-import { ReceiptForRow, taxBuyerOf } from './FolioReceipts.tsx';
+import { ReceiptRows, receiptOf } from './FolioReceipts.tsx';
 import type { Payment } from './types.ts';
 
 const METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
@@ -118,7 +118,7 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
       folioId: folio.id,
       amount: amountOf(form, folio.currency),
       expiresInMinutes: optionalInt(form, 'expiresInMinutes') ?? undefined,
-      taxBuyer: taxBuyerOf(form),
+      ...receiptOf(form),
     });
 
   if (request.data) return <PaymentLink requested={request.data} done={done} />;
@@ -149,7 +149,7 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
         type="number"
         min={1}
       />
-      <ReceiptForRow />
+      <ReceiptRows />
     </PanelForm>
   );
 };
