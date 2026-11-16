@@ -26,19 +26,28 @@ export const policyOf = (form: FormData): Tier[] => {
 
 const rowOf = (tier: Tier): Row => ({ ...tier, key: crypto.randomUUID() });
 
-export const PolicyFields = ({ tiers }: { tiers: Tier[] }) => {
+export const PolicyFields = ({
+  tiers,
+  disabled,
+  onChange,
+}: {
+  tiers: Tier[];
+  disabled?: boolean;
+  onChange?: (tiers: Tier[]) => void;
+}) => {
   const { t } = useTranslation('pms');
   const [rows, setRows] = useState(() => tiers.map(rowOf));
 
+  const change = (next: Row[]) => {
+    setRows(next);
+    onChange?.(next.map(({ withinDays, penaltyPercent }) => ({ withinDays, penaltyPercent })));
+  };
+
+  const edit = (key: string, patch: Partial<Tier>) =>
+    change(rows.map((row) => (row.key === key ? { ...row, ...patch } : row)));
+
   return (
     <div className="flex flex-col gap-2">
-      <span className="text-sm font-medium">{t('Cancellation policy')}</span>
-      <p className="text-xs text-muted-foreground">
-        {t(
-          'policy-hint',
-          'Cancelling this many days or fewer before arrival costs this share of the stay.',
-        )}
-      </p>
       {rows.map((row) => (
         <div key={row.key} className="flex items-center gap-2">
           <Input
@@ -47,9 +56,11 @@ export const PolicyFields = ({ tiers }: { tiers: Tier[] }) => {
             min={0}
             max={3650}
             required
+            disabled={disabled}
             aria-label={t('Days before arrival')}
             placeholder={t('Days')}
-            defaultValue={row.withinDays}
+            value={row.withinDays}
+            onChange={(event) => edit(row.key, { withinDays: numberOf(event.target.value) })}
           />
           <Input
             name="penaltyPercent"
@@ -57,16 +68,19 @@ export const PolicyFields = ({ tiers }: { tiers: Tier[] }) => {
             min={0}
             max={100}
             required
+            disabled={disabled}
             aria-label={t('Penalty %')}
             placeholder={t('Penalty %')}
-            defaultValue={row.penaltyPercent}
+            value={row.penaltyPercent}
+            onChange={(event) => edit(row.key, { penaltyPercent: numberOf(event.target.value) })}
           />
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            disabled={disabled}
             aria-label={t('Remove tier')}
-            onClick={() => setRows((current) => current.filter((item) => item.key !== row.key))}
+            onClick={() => change(rows.filter((item) => item.key !== row.key))}
           >
             <IconTrash />
           </Button>
@@ -77,9 +91,8 @@ export const PolicyFields = ({ tiers }: { tiers: Tier[] }) => {
           type="button"
           variant="outline"
           size="sm"
-          onClick={() =>
-            setRows((current) => [...current, rowOf({ withinDays: 0, penaltyPercent: 100 })])
-          }
+          disabled={disabled}
+          onClick={() => change([...rows, rowOf({ withinDays: 0, penaltyPercent: 100 })])}
         >
           <IconPlus />
           {t('Add tier')}

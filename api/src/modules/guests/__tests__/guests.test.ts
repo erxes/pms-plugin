@@ -1,31 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addCustomer, coreCustomers, setCoreDown } from '#/test/fake-core.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
-
-const FUTURE = { message: "Birth date can't be in the future" };
+import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('guests', () => {
-  it('refuses a birth date in the future, however the guest is saved', async () => {
-    const client = clientAs(newOrg());
-    const place = await hotel(client);
-    const birthDate = daysFromNow(2);
-
-    await expect(client.guest.create({ ...guest, birthDate })).rejects.toMatchObject(FUTURE);
-
-    const saved = await client.guest.create({ ...guest, birthDate: '1990-05-01' });
-
-    await expect(
-      client.guest.update({ customerId: saved.customerId, birthDate }),
-    ).rejects.toMatchObject(FUTURE);
-    await expect(
-      client.reservation.create({ ...stayOf(place, 3, 4), guests: [{ ...guest, birthDate }] }),
-    ).rejects.toMatchObject(FUTURE);
-    await expect(client.guest.get({ customerId: saved.customerId })).resolves.toMatchObject({
-      birthDate: '1990-05-01',
-    });
-  });
-
   it('links the erxes customer who has that phone instead of making a second person', async () => {
     const org = newOrg();
     const client = clientAs(org);

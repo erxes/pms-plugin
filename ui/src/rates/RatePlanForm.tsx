@@ -134,7 +134,14 @@ const Policy = ({ plan }: { plan?: Plan }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="flex flex-col gap-1 px-2 py-3">
+    <div className="flex flex-col gap-2 px-2 py-3">
+      <span className="text-sm font-medium">{t('Cancellation policy')}</span>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'policy-hint',
+          'Cancelling this many days or fewer before arrival costs this share of the stay.',
+        )}
+      </p>
       <PolicyFields tiers={plan?.cancellationPolicy ?? []} />
       <p className="text-xs text-muted-foreground">
         {t('plan-policy-hint', 'With no tiers the plan uses the policy in Settings.')}

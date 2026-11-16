@@ -35,6 +35,9 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   for a native form, `WithActions` for the buttons that swap the detail for a
   form. `RecordRows` (`src/components/RecordRows.tsx`) lists child records in a
   tab. No sheet and no form in a dialog.
+- A settings page is one react-hook-form form checked by a zod schema, laid out
+  in `Form.Section` cards and ended by `Form.SaveBar`
+  (`src/settings/SettingsPage.tsx`).
 - A customer is core's record: show one with `ContactLink`, pick one with
   `GuestField` (`src/guests/GuestField.tsx`). `recordSections` and
   `relationTabs` in `src/config.tsx` add the Guest section and the Reservations

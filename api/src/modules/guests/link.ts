@@ -7,26 +7,24 @@ import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
-import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Day, Email, found, Id, invalid, Short, Text } from '../shared.ts';
+import { Email, found, Id, Short, Text } from '../shared.ts';
 import { customerCopy } from '../sync/copies.ts';
 
-const { orgId, syncedAt, ...columns } = getTableColumns(customers);
+const { orgId, syncedAt, birthDate, ...columns } = getTableColumns(customers);
 
 export const guestColumns = columns;
 
-export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt'>;
+export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt' | 'birthDate'>;
 
 export const Guest = createSelectSchema(customers)
-  .omit({ orgId: true, syncedAt: true })
+  .omit({ orgId: true, syncedAt: true, birthDate: true })
   .extend({ personalHidden: z.boolean() });
 
 export const Profile = z.object({
   nationality: Short.default(''),
   documentType: Short.default(''),
   documentNumber: Short.default(''),
-  birthDate: Day.nullable().default(null),
   preferences: Text.default(''),
   notes: Text.default(''),
 });
@@ -48,12 +46,12 @@ export const GuestRef = z.union([z.object({ customerId: Id }), NewGuest]);
 
 export type GuestRef = z.infer<typeof GuestRef>;
 
-const PERSONAL = ['documentType', 'documentNumber', 'birthDate'] as const;
+const PERSONAL = ['documentType', 'documentNumber'] as const;
 
 export const shownTo = (member: PluginMember) => (guest: GuestRow) => {
   if (member.can(PERMISSIONS.guestPersonal)) return { ...guest, personalHidden: false };
 
-  return { ...guest, documentType: '', documentNumber: '', birthDate: null, personalHidden: true };
+  return { ...guest, documentType: '', documentNumber: '', personalHidden: true };
 };
 
 export const assertProfileAllowed = (member: PluginMember, input: Partial<Profile>) => {
@@ -63,10 +61,6 @@ export const assertProfileAllowed = (member: PluginMember, input: Partial<Profil
     throw new ORPCError('FORBIDDEN', {
       message: `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
     });
-  }
-
-  if (input.birthDate && input.birthDate > todayIn('Etc/GMT-14')) {
-    throw invalid("Birth date can't be in the future");
   }
 };
 
@@ -83,6 +77,12 @@ const fromCore = (error: unknown): never => {
 
 export const getCustomer = (org: string, id: string) =>
   core.forOrg(org).customers.get({ id }).catch(fromCore);
+
+export const giveBirthDate = async (org: string, customer: Customer, known: string | null) => {
+  if (!known || customer.birthDate) return;
+
+  await core.forOrg(org).customers.update({ id: customer.id, birthDate: known }).catch(fromCore);
+};
 
 export const customerOf = async (
   org: string,
@@ -117,7 +117,6 @@ const given = (own: Partial<Profile>): Partial<Profile> => ({
   ...(own.nationality && { nationality: own.nationality }),
   ...(own.documentType && { documentType: own.documentType }),
   ...(own.documentNumber && { documentNumber: own.documentNumber }),
-  ...(own.birthDate && { birthDate: own.birthDate }),
   ...(own.preferences && { preferences: own.preferences }),
   ...(own.notes && { notes: own.notes }),
 });

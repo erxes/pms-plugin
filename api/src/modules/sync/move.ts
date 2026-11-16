@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { db, type Tx, withOrg } from '#/db/client.ts';
+import { customers } from '#/db/schema/customers.ts';
 import { properties, roomTypes } from '#/db/schema/property.ts';
 import { guests, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { logger } from '#/logger.ts';
-import { customerOf, getCustomer, linkCustomer } from '../guests/link.ts';
+import { customerOf, getCustomer, giveBirthDate, linkCustomer } from '../guests/link.ts';
 import { productCopy } from './copies.ts';
 import { createRoomProduct } from './core-products.ts';
 
@@ -24,16 +25,18 @@ const reachable = (person: Person) => ({
   phone: person.phone.length >= 3 && person.phone.length <= 40 ? person.phone : '',
 });
 
+const unlessGone = (error: unknown) => {
+  if (error instanceof ORPCError && error.code === 'NOT_FOUND') return null;
+
+  throw error;
+};
+
 const coreCustomerOf = async (org: string, person: Person) => {
-  if (!person.customerId) return customerOf(org, reachable(person));
+  const known = person.customerId
+    ? await getCustomer(org, person.customerId).catch(unlessGone)
+    : null;
 
-  return getCustomer(org, person.customerId).catch((error: unknown) => {
-    if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-      return customerOf(org, reachable(person));
-    }
-
-    throw error;
-  });
+  return known ?? customerOf(org, reachable(person));
 };
 
 const relink = async (tx: Tx, guestId: string, customerId: string) => {
@@ -92,6 +95,7 @@ const pendingOf = (org: string) =>
       .from(roomTypes)
       .innerJoin(properties, eq(properties.id, roomTypes.propertyId))
       .where(isNull(roomTypes.productId)),
+    birthDates: await tx.$count(customers, isNotNull(customers.birthDate)),
   }));
 
 type Pending = Awaited<ReturnType<typeof pendingOf>>;
@@ -102,6 +106,10 @@ const moveGuests = (org: string, pending: Pending['guests']) =>
 
     await withOrg(org, async (tx) => {
       await linkCustomer(tx, org, customer, guest);
+      await tx
+        .update(customers)
+        .set({ birthDate: guest.birthDate })
+        .where(and(eq(customers.customerId, customer.id), isNull(customers.birthDate)));
       await relink(tx, guest.id, customer.id);
     });
   });
@@ -134,10 +142,34 @@ const moveRoomTypes = (org: string, pending: Pending['roomTypes']) =>
     );
   });
 
+const moveBirthDates = async (org: string) => {
+  const held = await withOrg(org, (tx) =>
+    tx
+      .select({ customerId: customers.customerId, birthDate: customers.birthDate })
+      .from(customers)
+      .where(isNotNull(customers.birthDate)),
+  );
+
+  await inOrder(held, async ({ customerId, birthDate }) => {
+    const customer = await getCustomer(org, customerId).catch(unlessGone);
+
+    if (customer) await giveBirthDate(org, customer, birthDate);
+
+    if (!customer || (customer.birthDate && customer.birthDate !== birthDate)) {
+      logger.warn({ orgId: org, customerId }, 'a guest birth date was not copied to erxes');
+    }
+
+    await withOrg(org, (tx) =>
+      tx.update(customers).set({ birthDate: null }).where(eq(customers.customerId, customerId)),
+    );
+  });
+};
+
 const countOf = (pending: Pending) => ({
   guests: pending.guests.length,
   reservations: pending.bookers.length,
   roomTypes: pending.roomTypes.length,
+  birthDates: pending.birthDates,
 });
 
 const nothing = (pending: Pending) => Object.values(countOf(pending)).every((count) => !count);
@@ -171,6 +203,9 @@ const move = async (org: string) => {
       await moveGuests(org, pending.guests);
       await moveBookers(org, pending.bookers);
       await moveRoomTypes(org, pending.roomTypes);
+      await moveBirthDates(org).catch((error: unknown) => {
+        logger.error({ err: error, orgId: org }, 'guest birth dates were not copied to erxes');
+      });
 
       if (!nothing(pending)) {
         logger.info({ orgId: org, ...countOf(pending) }, 'moved guests and room types onto core');
