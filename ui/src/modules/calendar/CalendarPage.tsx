@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { addDays, nightsOf } from '@pms/api/dates';
-import { isoDay } from '~/lib/format.ts';
+import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { CalendarGrid } from './CalendarGrid.tsx';
 
@@ -14,7 +14,7 @@ const DAYS = 14;
 
 const PropertyCalendar = ({ property }: { property: ActiveProperty }) => {
   const { t } = useTranslation('pms');
-  const [from, setFrom] = useState(() => isoDay());
+  const [from, setFrom] = useState(() => hotelDay(property.timezone));
   const to = addDays(from, DAYS);
 
   const grid = useQuery(
@@ -32,7 +32,7 @@ const PropertyCalendar = ({ property }: { property: ActiveProperty }) => {
         >
           <IconChevronLeft />
         </Button>
-        <Button variant="outline" onClick={() => setFrom(isoDay())}>
+        <Button variant="outline" onClick={() => setFrom(hotelDay(property.timezone))}>
           {t('Today')}
         </Button>
         <Button

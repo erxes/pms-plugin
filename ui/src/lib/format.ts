@@ -1,4 +1,4 @@
-import { addDays } from '@pms/api/dates';
+import { addDays, todayIn } from '@pms/api/dates';
 import { toIsoDay } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 
@@ -32,4 +32,6 @@ export const useOptions = () => {
   return (values: readonly string[]) => values.map((value) => ({ value, label: name(value) }));
 };
 
-export const isoDay = (days = 0) => addDays(toIsoDay(new Date()), days);
+/** The date `days` from today at a hotel, in its time zone; the browser's until it is known. */
+export const hotelDay = (timezone: string | undefined, days = 0) =>
+  addDays(timezone ? todayIn(timezone) : toIsoDay(new Date()), days);

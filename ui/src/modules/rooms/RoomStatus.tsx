@@ -10,8 +10,8 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Outputs, Room } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, text } from '~/lib/form.ts';
-import { isoDay } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
 type Block = Outputs['room']['blocks']['items'][number];
@@ -55,6 +55,7 @@ export const StatusForm = ({ room, onDone }: { room: Room; onDone: () => void })
 
 export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) => {
   const { t } = useTranslation('pms');
+  const today = useHotelToday(room.propertyId);
   const block = useMutation(orpc.room.block.mutationOptions(useAfterChange(onDone)));
 
   const save = (form: FormData) =>
@@ -89,7 +90,7 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
         names={['fromDate', 'toDate']}
         required
         hint={t('until-released-end', 'No end date: until released')}
-        defaultValue={{ from: isoDay(), to: '' }}
+        defaultValue={{ from: today, to: '' }}
       />
       <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
     </PanelForm>
@@ -102,16 +103,18 @@ export const useRoomBlocks = (room: Room | undefined, open: boolean) => {
     enabled: Boolean(room),
   });
 
+  const today = useHotelToday(room?.propertyId);
+  const items = (blocks.data?.items ?? []).filter((block) => block.roomId === room?.id);
+
   return {
     ...blocks,
-    items: (blocks.data?.items ?? []).filter((block) => block.roomId === room?.id),
+    items,
+    // The block in force at the hotel today, the newest when several overlap.
+    current: items
+      .filter((block) => !block.releasedAt && block.fromDate <= today)
+      .toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0],
   };
 };
-
-export const currentBlock = (blocks: Block[]) =>
-  blocks
-    .filter((block) => !block.releasedAt && block.fromDate <= isoDay())
-    .toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0];
 
 const BlockLine = ({ block, release }: { block: Block; release?: () => void }) => {
   const { t } = useTranslation('pms');

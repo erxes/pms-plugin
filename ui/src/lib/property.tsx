@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { orpc } from '~/orpc.ts';
 import { FIELD_ICONS } from './fieldIcons.ts';
+import { hotelDay } from './format.ts';
 
 const chosenProperty = stored({
   key: 'erxes:pms:property',
@@ -19,6 +20,13 @@ export const useProperty = () => {
   const property = properties.find((candidate) => candidate.id === chosen) ?? properties[0];
 
   return { property, properties, loading: isPending, error, choose };
+};
+
+/** Today at the property, the date the API checks a stay against. */
+export const useHotelToday = (propertyId: string | undefined) => {
+  const { data } = useQuery(orpc.property.list.queryOptions());
+
+  return hotelDay(data?.items.find((property) => property.id === propertyId)?.timezone);
 };
 
 export const usePropertyField = (): TListFilterField => {

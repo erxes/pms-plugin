@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
-import { isoDay } from '~/lib/format.ts';
+import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { Count, Percent, ReportTables, type Summary } from './ReportTables.tsx';
 
@@ -73,7 +73,11 @@ const Work = ({ summary }: { summary: Summary }) => {
 };
 
 const Report = ({ property }: { property: ActiveProperty }) => {
-  const [range, setRange] = useState<DayRange>(() => ({ from: isoDay(-30), to: isoDay() }));
+  const [range, setRange] = useState<DayRange>(() => ({
+    from: hotelDay(property.timezone, -30),
+    to: hotelDay(property.timezone),
+  }));
+
   const { from, to } = range;
 
   const summary = useQuery(

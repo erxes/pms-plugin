@@ -8,9 +8,8 @@ import { PanelForm, RowInput } from '~/components/Panel.tsx';
 import type { GuestPick } from '@/guests/GuestField.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { addDays } from '@pms/api/dates';
-import { isoDay } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyRow } from '@/rooms/Pickers.tsx';
 import { BookingRows, useBookingOf } from './BookingForm.tsx';
@@ -32,6 +31,7 @@ const SearchRows = ({
   onSearch: (search: Search) => void;
 }) => {
   const { t } = useTranslation('pms');
+  const today = useHotelToday(propertyId);
   const people = { icon: FIELD_ICONS.occupancy, type: 'number', max: 50 };
 
   return (
@@ -43,7 +43,7 @@ const SearchRows = ({
         icon={FIELD_ICONS.date}
         names={['checkIn', 'checkOut']}
         required
-        min={isoDay()}
+        min={today}
         value={{ from: search.checkIn, to: search.checkOut }}
         onChange={({ from, to }) => onSearch({ ...search, checkIn: from, checkOut: to })}
       />
@@ -69,10 +69,12 @@ const SearchRows = ({
 };
 
 const useDraft = (defaults: Record<string, unknown>) => {
-  const checkIn = given(defaults.checkIn) ?? isoDay();
   const customerId = given(defaults.customerId);
   const { property } = useProperty();
   const [chosenProperty, setProperty] = useState(given(defaults.propertyId));
+  const propertyId = chosenProperty ?? property?.id;
+  const today = useHotelToday(propertyId);
+  const checkIn = given(defaults.checkIn) ?? today;
 
   const [search, setSearch] = useState<Search>({
     checkIn,
@@ -83,7 +85,6 @@ const useDraft = (defaults: Record<string, unknown>) => {
 
   const [choice, setChoice] = useState<Choice | null>(null);
   const [guest, setGuest] = useState<GuestPick | undefined>(undefined);
-  const propertyId = chosenProperty ?? property?.id;
 
   const booker = useQuery({
     ...orpc.guest.get.queryOptions({ input: { customerId: customerId ?? '' } }),
