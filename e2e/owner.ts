@@ -19,8 +19,8 @@ export const ROOM_TYPE = { code: 'STD', name: 'Стандарт' };
 
 export const RATE_PLAN = { code: 'BAR', name: 'Үндсэн үнэ' };
 
-/** A night's price in the currency's smallest unit (₮150,000). */
-export const NIGHT = 150_000;
+/** A night's price in the currency's smallest unit, möngö: ₮150,000. */
+export const NIGHT = 15_000_000;
 
-/** The hotel's rooms: specs that book a named room each take their own. */
+/** The shared hotel's rooms. Specs that book take a hotel of their own (fixtures.ts). */
 export const ROOMS = ['101', '102', '103', '104', '105', '106', '107', '108', '109', '110'];

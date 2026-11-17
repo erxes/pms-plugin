@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { expect, expectAccessible, test } from './fixtures.ts';
+import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
 
 /** The links the plugin's sidebar lists for the owner, who may open every one. */
 const sidebarLinks = async (page: Page) => {
@@ -14,7 +14,7 @@ const sidebarLinks = async (page: Page) => {
   return [...new Set(all.filter((href) => /^\/pms\/[a-z-]+$/.test(href)))];
 };
 
-/** Clicks the sidebar link, then checks the page names itself and passes axe. */
+/** Clicks the sidebar link, then checks the page names itself, passes axe and is Mongolian. */
 const opensThroughSidebar = async (page: Page, href: string) => {
   const link = page.locator(`a[href="${href}"]`).first();
   const label = (await link.textContent())?.trim() ?? '';
@@ -24,6 +24,7 @@ const opensThroughSidebar = async (page: Page, href: string) => {
   await expect(page).toHaveURL(href);
   await expect(page.locator('header').nth(1)).toContainText(label);
   await expectAccessible(page);
+  await expectMongolian(page);
 };
 
 const sorted = (list: string[]) => list.toSorted((a, b) => a.localeCompare(b));
@@ -52,7 +53,9 @@ test('the sidebar lists every page the specs open', async ({ page }) => {
 });
 
 for (const [index, href] of PAGES.entries()) {
-  test(`${href} opens through the sidebar, names itself and passes axe`, async ({ page }) => {
+  test(`${href} opens through the sidebar, names itself, passes axe and is Mongolian`, async ({
+    page,
+  }) => {
     // Starts on another page, so the click is what opens this one.
     await page.goto(PAGES[(index + 1) % PAGES.length] ?? href);
     await opensThroughSidebar(page, href);

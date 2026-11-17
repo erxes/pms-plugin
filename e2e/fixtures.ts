@@ -6,7 +6,9 @@ import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import type { Client } from '@pms/api';
 import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import { randomInt } from 'node:crypto';
 import { resolve } from 'node:path';
+import { NIGHT, RATE_PLAN, ROOM_TYPE } from './owner.ts';
 
 export const OWNER_STATE = resolve(import.meta.dirname, 'test-results/.auth/owner.json');
 
@@ -114,6 +116,76 @@ export const expectAccessible = async (page: Page) => {
   }).toPass({ timeout: 5000 });
 };
 
+/**
+ * What a Mongolian page keeps in Latin letters: codes in capitals (MNT, STD, RS-000001),
+ * time zones, addresses and a few names.
+ */
+const KEPT =
+  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\b(RevPAR|eBarimt|QPay|erxes)\b/g;
+
+/**
+ * English that core or erxes-ui shows inside the plugin's area, which the plugin can't
+ * translate. Each is a core gap in the PR's report; remove a line when core fixes it.
+ */
+const CORE_ENGLISH = [
+  // erxes-ui's AppLayout buttons, breadcrumb, and its table's column and row menus.
+  /^(Collapse|Expand|Resize) sidebar$/,
+  /^breadcrumb$/,
+  /^(Columns|More)$/,
+  // web's side panel: its tab list, and the title of a record not saved yet.
+  /^Record navigation$/,
+  /^New [a-z ]+$/,
+  // erxes-ui's pickers: the suggestion list, and the date picker's calendar.
+  /^Suggestions$/,
+  /^Go to the (Previous|Next) Month$/,
+  /^Navigation bar$/,
+  /^(January|February|March|April|May|June|July|August|September|October|November|December)( \d{4})?$/,
+  /^(Su|Mo|Tu|We|Th|Fr|Sa)$/,
+];
+
+/** Core's built-in role names (or their keys, until core's list loads), English in core too. */
+const CORE_WORDS = /\b(Owner|Admin|Member)\b/gi;
+
+/** Visible text, placeholders and labels in web's main area: the plugin's pages and panels. */
+const textsOf = (page: Page) =>
+  page.evaluate(() => {
+    const root = document.querySelector('main') ?? document.body;
+    const found: { element: Element; text: string }[] = [];
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.parentElement) {
+        found.push({ element: node.parentElement, text: node.textContent ?? '' });
+      }
+    }
+
+    for (const element of root.querySelectorAll('[placeholder], [aria-label], [title]')) {
+      for (const name of ['placeholder', 'aria-label', 'title']) {
+        found.push({ element, text: element.getAttribute(name) ?? '' });
+      }
+    }
+
+    const shown = found.filter(
+      ({ element, text }) =>
+        text.trim() &&
+        element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !element.closest('[aria-hidden="true"], [id^="DndDescribedBy"], [id^="DndLiveRegion"]'),
+    );
+
+    return [...new Set(shown.map(({ text }) => text.trim()))];
+  });
+
+/** Fails on any English word the page shows a Mongolian member, apart from core's own. */
+export const expectMongolian = async (page: Page) => {
+  const english = (await textsOf(page)).filter(
+    (text) =>
+      /[A-Za-z]{3,}/.test(text.replaceAll(KEPT, '').replaceAll(CORE_WORDS, '')) &&
+      !CORE_ENGLISH.some((pattern) => pattern.test(text)),
+  );
+
+  expect(english, `English on ${page.url()}`).toEqual([]);
+};
+
 /** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */
 const watch = (page: Page, problems: string[]) => {
   page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
@@ -135,8 +207,40 @@ const watch = (page: Page, problems: string[]) => {
   });
 };
 
+/**
+ * A property of the spec's own, with three rooms and an active rate plan, so specs that
+ * book, block or move rooms never meet each other. The UI opens on it.
+ */
+const newHotel = async (pms: Client) => {
+  // Digits, so a page's text stays free of Latin letters.
+  const tag = String(randomInt(100_000, 1_000_000));
+
+  const property = await pms.property.create({
+    code: `H${tag}`,
+    name: `Буудал ${tag}`,
+    timezone: 'Asia/Ulaanbaatar',
+    currency: 'MNT',
+  });
+
+  const roomType = await pms.roomType.create({ propertyId: property.id, ...ROOM_TYPE });
+  const rooms = [];
+
+  for (const number of ['201', '202', '203']) {
+    rooms.push(await pms.room.create({ propertyId: property.id, roomTypeId: roomType.id, number }));
+  }
+
+  const plan = await pms.ratePlan.create({ propertyId: property.id, ...RATE_PLAN });
+
+  await pms.rate.create({ ratePlanId: plan.id, roomTypeId: roomType.id, amount: NIGHT });
+  await pms.ratePlan.setStatus({ id: plan.id, status: 'active' });
+
+  return { property, roomType, rooms, plan };
+};
+
+export type Hotel = Awaited<ReturnType<typeof newHotel>>;
+
 export const test = base.extend<
-  { api: ReturnType<typeof coreClient>; pms: Client; errors: string[] },
+  { api: ReturnType<typeof coreClient>; pms: Client; hotel: Hotel; errors: string[] },
   PluginOptions
 >({
   pluginURL: ['http://localhost:3399', { option: true, scope: 'worker' }],
@@ -145,6 +249,15 @@ export const test = base.extend<
   },
   pms: async ({ page, baseURL, pluginURL }, use) => {
     await use(await pluginClient(page.request, baseURL, pluginURL));
+  },
+  hotel: async ({ page, pms }, use) => {
+    const hotel = await newHotel(pms);
+
+    // The property the UI shows first, as if the desk had picked it.
+    await page.addInitScript((id) => {
+      localStorage.setItem('erxes:pms:property', JSON.stringify(id));
+    }, hotel.property.id);
+    await use(hotel);
   },
   // Every spec watches the browser: one that ends with any problem fails.
   errors: [
