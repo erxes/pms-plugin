@@ -38,7 +38,11 @@ const within = (time: string, [from, to]: readonly [string, string]) => from <= 
 
 const plural = (amount: number, word: string) => `${amount} ${word}${amount === 1 ? '' : 's'}`;
 
-const numbers = (rows: { number: string }[]) => rows.map((row) => row.number).join(', ');
+const numbers = (rows: { number: string }[]) =>
+  rows
+    .slice(0, MOST)
+    .map((row) => row.number)
+    .join(', ');
 
 const teamDue = (place: Place, notice: NoticeKey, message: Due['message'], people: string[]) => {
   const rule = place.rules.get(notice);
@@ -106,7 +110,7 @@ const brief = async (place: Place): Promise<Due[]> => {
 };
 
 const guestsLine = (rows: unknown[]) =>
-  rows.length >= MOST ? `${MOST}+ guests` : plural(rows.length, 'guest');
+  rows.length > MOST ? `${MOST}+ guests` : plural(rows.length, 'guest');
 
 const notArrived = async (place: Place): Promise<Due[]> => {
   if (!within(place.time, NOT_ARRIVED) || !isOn(place, 'pms.reminder.not_arrived')) return [];
@@ -122,7 +126,7 @@ const notArrived = async (place: Place): Promise<Due[]> => {
       ),
     )
     .orderBy(asc(reservations.number))
-    .limit(MOST);
+    .limit(MOST + 1);
 
   const [first] = rows;
 
@@ -156,7 +160,7 @@ const lateCheckOut = async (place: Place): Promise<Due[]> => {
       ),
     )
     .orderBy(desc(reservations.checkOut), asc(reservations.number))
-    .limit(MOST);
+    .limit(MOST + 1);
 
   const [first] = rows;
 
@@ -183,6 +187,7 @@ const cleaningOverdue = async (place: Place): Promise<Due[]> => {
     .select({
       id: housekeepingTasks.id,
       assigneeId: housekeepingTasks.assigneeId,
+      dueAt: housekeepingTasks.dueAt,
       room: rooms.number,
     })
     .from(housekeepingTasks)
@@ -206,7 +211,7 @@ const cleaningOverdue = async (place: Place): Promise<Due[]> => {
         title: `Cleaning overdue: room ${task.room}`,
         body: place.property.name,
         entity: { entityType: 'housekeeping_task', entityId: task.id },
-        dedupeKey: `pms.reminder.cleaning_overdue:${task.id}`,
+        dedupeKey: `pms.reminder.cleaning_overdue:${task.id}:${task.dueAt?.toISOString()}`,
       },
       task.assigneeId ? [task.assigneeId] : [],
     ),

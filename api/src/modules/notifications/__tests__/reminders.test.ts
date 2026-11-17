@@ -149,6 +149,14 @@ describe('reminders', () => {
         entityId: tomorrow.id,
       }),
     ]);
+
+    at(1, '20:00');
+    await remind(org);
+
+    expect(told(org, 'pms.reminder.not_arrived').map(({ body }) => body)).toEqual([
+      late.number,
+      tomorrow.number,
+    ]);
   });
 
   it('flags a guest still in after check-out, and overdue cleaning to the person given it', async () => {
