@@ -107,7 +107,7 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
   return (
     <PanelSection title={t('Prices')} nested>
       <RowSelect
-        key={`${propertyId ?? ''}-${parents.length}`}
+        key={propertyId}
         label={t('Prices from')}
         icon={FIELD_ICONS.ratePlan}
         name="parentId"

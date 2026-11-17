@@ -32,7 +32,7 @@ export const PropertyRow = ({
 
   return (
     <RowSelect
-      key={`${value ?? ''}-${properties.length}`}
+      key={value}
       label={t('Property')}
       icon={FIELD_ICONS.property}
       name="propertyId"
@@ -87,7 +87,7 @@ export const RoomSelect = ({
 
   return (
     <RowSelect
-      key={`${propertyId ?? ''}-${roomTypeId ?? ''}-${ids.length}`}
+      key={`${propertyId ?? ''}-${roomTypeId ?? ''}`}
       label={label ?? t('Room')}
       icon={FIELD_ICONS.room}
       name="roomId"

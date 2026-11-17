@@ -77,7 +77,7 @@ const Place = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
         />
       )}
       <RowSelect
-        key={`${propertyId ?? ''}-${shown.length}`}
+        key={propertyId}
         label={t('Room type')}
         icon={FIELD_ICONS.roomType}
         name="roomTypeId"

@@ -209,7 +209,6 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         {chargeName(item)}
       </DetailRow>
       <RowSelect
-        key={targets.length}
         label={t('To folio')}
         icon={FIELD_ICONS.folio}
         name="toFolioId"
@@ -217,6 +216,7 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         names={Object.fromEntries(
           targets.map((other) => [other.id, `${other.number} · ${other.customerName ?? ''}`]),
         )}
+        loading={folios.isPending}
         required
       />
     </PanelForm>
