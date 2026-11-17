@@ -92,7 +92,8 @@ export const syncInvoice = async (
     });
     await announcePayment(tx, folio, payment, {
       orgId: orgOf,
-      actorUserId,
+      receivedBy: null,
+      refundedBy: actorUserId,
       refundedBefore: before?.refundedAmount ?? 0,
     });
 
@@ -224,7 +225,8 @@ const record = writes(PERMISSIONS.paymentManage)
     });
     await announcePayment(tx, folio, payment, {
       orgId: member.orgId,
-      actorUserId: member.userId,
+      receivedBy: member.userId,
+      refundedBy: member.userId,
       refundedBefore: 0,
     });
     await recordAudit(tx, {

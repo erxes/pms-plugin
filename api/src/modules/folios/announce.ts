@@ -9,14 +9,14 @@ export const announcePayment = async (
   tx: Tx,
   folio: FolioRow,
   payment: PaymentRow,
-  change: { orgId: string; actorUserId: string | null; refundedBefore: number },
+  change: {
+    orgId: string;
+    receivedBy: string | null;
+    refundedBy: string | null;
+    refundedBefore: number;
+  },
 ) => {
-  const base = {
-    orgId: change.orgId,
-    entityType: 'folio' as const,
-    entityId: folio.id,
-    actorUserId: change.actorUserId,
-  };
+  const base = { orgId: change.orgId, entityType: 'folio' as const, entityId: folio.id };
 
   const payload = {
     paymentId: payment.id,
@@ -31,6 +31,7 @@ export const announcePayment = async (
     await publishEvent(tx, {
       ...base,
       type: 'pms.folio.payment_received',
+      actorUserId: change.receivedBy,
       payload,
       summary: `Payment received on folio ${folio.number}`,
       dedupeKey: `payment:${payment.id}:paid`,
@@ -41,6 +42,7 @@ export const announcePayment = async (
     await publishEvent(tx, {
       ...base,
       type: 'pms.folio.payment_refunded',
+      actorUserId: change.refundedBy,
       payload: { ...payload, refunded: payment.refundedAmount - change.refundedBefore },
       summary: `Payment refunded on folio ${folio.number}`,
       dedupeKey: `payment:${payment.id}:refunded:${payment.refundedAmount}`,

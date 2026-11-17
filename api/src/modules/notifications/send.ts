@@ -1,4 +1,5 @@
 import { ORPCError } from '@orpc/server';
+import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
@@ -105,7 +106,7 @@ const send = async (orgId: string, event: NoticeEvent, due: Due) => {
     title: message.title.slice(0, 200),
     body: message.body?.slice(0, 2000),
     link: linkOf(message.entity),
-    dedupeKey: message.dedupeKey.slice(0, 200),
+    dedupeKey: createHash('sha256').update(message.dedupeKey).digest('hex'),
     entityType: timelineOf(message.entity.entityType),
     entityId: message.entity.entityId,
     ...(actor ? { actorUserId: actor } : {}),

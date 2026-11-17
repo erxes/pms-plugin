@@ -65,7 +65,7 @@ export const staffUserOf = (id: string | null | undefined) =>
   !id || id === WEBSITE_ACTOR ? null : id;
 
 export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEvent<Type>) => {
-  await tx.execute(sql`
+  const { rows } = await tx.execute<{ id: string | null }>(sql`
     select core_publish_event(
       p_org_id => ${event.orgId},
       p_source => ${PLUGIN},
@@ -79,9 +79,10 @@ export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEve
       p_actor_user_id => ${staffUserOf(event.actorUserId)},
       p_entity_type => ${timelineOf(event.entityType)},
       p_entity_id => ${event.entityId}
-    )
+    ) as id
   `);
-  await queueNotices(tx, event);
+
+  if (rows[0]?.id) await queueNotices(tx, event);
 };
 
 export interface Change {

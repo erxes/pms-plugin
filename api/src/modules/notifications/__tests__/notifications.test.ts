@@ -2,6 +2,7 @@ import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { NOTIFY_JOB } from '#/core.ts';
+import { payInvoice } from '#/test/fake-payments.ts';
 import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
 import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -159,6 +160,36 @@ describe('team notifications', () => {
         userIds: [ids.desk, ids.owner, ids.admin],
         link: `/pms/reservations/${reservation.id}`,
       }),
+    ]);
+  });
+
+  it('tells the team once about an online payment, however often it is refreshed', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const desk = clientAs(org, undefined, ids.desk);
+    const place = await hotel(clientAs(org), 3);
+
+    const reservation = await desk.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await desk.stay.checkIn({ reservationId: reservation.id });
+
+    const { folio } = await desk.reservation.get({ id: reservation.id });
+    const payment = await desk.payment.request({ folioId: folio.id });
+
+    payInvoice(org, payment.invoiceId ?? '');
+    await desk.payment.refresh({ paymentId: payment.id });
+    await runQueuedJobs(org);
+    addMember(org, `late-${org}`, 'admin');
+    await desk.payment.refresh({ paymentId: payment.id });
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.payment.received').map(({ userIds }) => userIds)).toEqual([
+      [ids.desk, ids.owner, ids.admin],
     ]);
   });
 

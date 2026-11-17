@@ -59,6 +59,9 @@ export const runQueuedJobs = async (orgId: string, again = false) => {
         }),
       });
 
+      if (status < 300)
+        await db.execute(sql`update test_core_jobs set done = true where id = ${id}`);
+
       answers.push({ name, status });
     },
   );
