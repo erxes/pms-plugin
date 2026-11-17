@@ -83,6 +83,8 @@ const signedIn =
     if (!matched) next();
   };
 
+const anyOrigin = cors({ origin: true, credentials: false, maxAge: 600 });
+
 export const createApp = () => {
   const app = express();
 
@@ -92,21 +94,19 @@ export const createApp = () => {
   // Core's API reference fetches the documents from web at the organisation's own address.
   // They hold no secrets, so any origin may read them.
   for (const [audience, doc] of Object.entries(docs)) {
-    app.get(
-      `/api/openapi/${audience}.json`,
-      cors({ origin: true, credentials: false, maxAge: 600 }),
-      async (_req, res) => {
-        res.json(await doc);
-      },
-    );
+    app.get(`/api/openapi/${audience}.json`, anyOrigin, async (_req, res) => {
+      res.json(await doc);
+    });
   }
 
   // A hotel's website calls this from its own server with its API key, never from a browser.
   app.use('/public/v1', websiteApi());
   // A guest's own app or site calls this from the browser with core's customer token.
   app.use('/customer', customerApi());
-  // The plugin UI runs inside web and calls this API from web's origin.
-  app.use(cors({ origin: config.coreUiOrigin, maxAge: 600 }));
+  // The plugin UI calls this API from web, at whatever address the organisation
+  // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
+  // Bearer session token core issues, never a cookie, so CORS guards nothing here.
+  app.use(['/api/rpc', '/api/v1', '/ui'], anyOrigin);
 
   app.get('/health', (_req, res) => {
     res.json({ ok: true });
