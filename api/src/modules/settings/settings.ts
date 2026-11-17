@@ -13,6 +13,7 @@ import {
   settings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
+import { GuestRules, guestRulesOf } from '../notifications/guestRules.ts';
 import { NoticeRules, rulesOf } from '../notifications/notices.ts';
 import { CancellationPolicy, found, Percent, TimeOfDay } from '../shared.ts';
 
@@ -30,6 +31,7 @@ const {
 const Settings = createSelectSchema(settings, {
   cancellationPolicy: CancellationPolicy,
   notifications: NoticeRules,
+  guestMessages: GuestRules,
 }).omit({
   orgId: true,
   id: true,
@@ -92,9 +94,10 @@ const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
     .max(options.length)
     .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
 
-const shown = <T extends { notifications: unknown }>(row: T) => ({
+const shown = <T extends { notifications: unknown; guestMessages: unknown }>(row: T) => ({
   ...row,
   notifications: rulesOf(row.notifications),
+  guestMessages: guestRulesOf(row.guestMessages),
 });
 
 const get = reads(PERMISSIONS.view)
@@ -126,6 +129,7 @@ const update = writes(PERMISSIONS.settingsManage)
         .optional(),
       requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
       notifications: NoticeRules.optional(),
+      guestMessages: GuestRules.optional(),
     }),
   )
   .output(Settings)

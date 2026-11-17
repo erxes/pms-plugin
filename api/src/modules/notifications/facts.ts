@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { folios } from '#/db/schema/folios.ts';
@@ -15,6 +16,8 @@ export const amount = (minor: number, currency: string) => {
   return format.format(minor / 10 ** (format.resolvedOptions().maximumFractionDigits ?? 0));
 };
 
+export const hashed = (key: string) => createHash('sha256').update(key).digest('hex');
+
 export const day = (date: string) =>
   new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
@@ -29,6 +32,7 @@ export const reservationFacts = async (tx: Tx, id: string) => {
       checkOut: reservations.checkOut,
       total: reservations.totalAmount,
       currency: reservations.currency,
+      status: reservations.status,
       channel: reservations.channel,
       createdBy: reservations.createdBy,
       customerId: reservations.customerId,
