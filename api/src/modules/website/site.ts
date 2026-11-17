@@ -4,7 +4,6 @@ import { type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
-import { ensureMoved } from '../sync/move.ts';
 import type { WebsiteGroup } from './access.ts';
 
 /** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
@@ -54,9 +53,8 @@ export const site = (group: WebsiteGroup) =>
 
 /** As `site`, with no transaction open, for procedures that call core first. */
 export const siteCallsCore = (group: WebsiteGroup) =>
-  base.use(async ({ context: { site: current }, next }) => {
+  base.use(({ context: { site: current }, next }) => {
     allowed(current, group);
-    await ensureMoved(current.orgId);
 
     return next({ context: { member: websiteMember(current.orgId) } });
   });
@@ -86,7 +84,6 @@ export const guest = customerBase.use(async ({ context: { customer }, next }) =>
 /** As `guest`, with no transaction open, for procedures that call core first. */
 export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
   await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
-  await ensureMoved(customer.orgId);
 
   return next({ context: { member: websiteMember(customer.orgId) } });
 });

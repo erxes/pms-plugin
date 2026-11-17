@@ -40,7 +40,6 @@ const absorb = async (tx: Tx, keepId: string, mergedId: string) => {
       documentNumber: sql`coalesce(nullif(${customers.documentNumber}, ''), ${merged.documentNumber})`,
       preferences: sql`coalesce(nullif(${customers.preferences}, ''), ${merged.preferences})`,
       notes: sql`coalesce(nullif(${customers.notes}, ''), ${merged.notes})`,
-      birthDate: sql`coalesce(${customers.birthDate}, ${merged.birthDate})`,
     })
     .where(eq(customers.customerId, keepId));
 

@@ -78,12 +78,6 @@ const fromCore = (error: unknown): never => {
 export const getCustomer = (org: string, id: string) =>
   core.forOrg(org).customers.get({ id }).catch(fromCore);
 
-export const giveBirthDate = async (org: string, customer: Customer, known: string | null) => {
-  if (!known || customer.birthDate) return;
-
-  await core.forOrg(org).customers.update({ id: customer.id, birthDate: known }).catch(fromCore);
-};
-
 export const customerOf = async (
   org: string,
   person: Pick<NewGuest, 'firstName' | 'lastName' | 'email' | 'phone'>,

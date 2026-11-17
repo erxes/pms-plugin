@@ -2,7 +2,6 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError, os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { ensureMoved } from '#/modules/sync/move.ts';
 
 const base = os.$context<{ member: PluginMember }>();
 
@@ -19,7 +18,6 @@ const allowed = (member: PluginMember, action: Permission, change: boolean) => {
 const inOrg = (action: Permission, change: boolean) =>
   base.middleware(async ({ context: { member }, next }) => {
     allowed(member, action, change);
-    await ensureMoved(member.orgId);
 
     return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
   });
@@ -31,9 +29,8 @@ export const writes = (action: Permission) => base.use(inOrg(action, true));
 export const signedIn = base;
 
 export const callsCore = (action: Permission) =>
-  base.use(async ({ context: { member }, next }) => {
+  base.use(({ context: { member }, next }) => {
     allowed(member, action, true);
-    await ensureMoved(member.orgId);
 
     return next();
   });
