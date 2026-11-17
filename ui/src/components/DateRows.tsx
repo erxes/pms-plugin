@@ -1,6 +1,6 @@
 import type { Icon } from '@tabler/icons-react';
 import { DatePicker, PanelFormRow, Select, toIsoDay } from 'erxes-ui';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowSelect } from './Panel.tsx';
 
@@ -123,19 +123,19 @@ const HALF_HOURS = Array.from(
 const timesWith = (time: string) =>
   time && !HALF_HOURS.includes(time) ? [...HALF_HOURS, time].toSorted() : HALF_HOURS;
 
+/** A half-hour picker. The rest of the props (a form label's id) go to the button. */
 export const TimeSelect = ({
   value,
   onChange,
   placeholder,
-  className,
+  ...trigger
 }: {
   value: string;
   onChange: (time: string) => void;
   placeholder?: string;
-  className?: string;
-}) => (
+} & Omit<ComponentProps<typeof Select.Trigger>, 'children' | 'value' | 'onChange'>) => (
   <Select value={value} onValueChange={(next) => onChange(next ?? '')}>
-    <Select.Trigger className={className}>
+    <Select.Trigger {...trigger}>
       <Select.Value>
         {(time: string) => time || <span className="text-muted-foreground">{placeholder}</span>}
       </Select.Value>

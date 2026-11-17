@@ -150,6 +150,7 @@ const PropertyRows = ({
 
 const AccessRows = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
+  const switchId = useId();
   const update = useMutation(orpc.website.update.mutationOptions(useAfterChange()));
 
   const save: Save = (change) =>
@@ -185,7 +186,7 @@ const AccessRows = ({ access }: { access: Access }) => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <Label>{t('Website API on')}</Label>
+          <Label htmlFor={switchId}>{t('Website API on')}</Label>
           <span className="text-xs text-muted-foreground">
             {access.keyPreview
               ? t('website-on-hint', 'Off stops every call at once. The key stays.')
@@ -193,6 +194,7 @@ const AccessRows = ({ access }: { access: Access }) => {
           </span>
         </div>
         <Switch
+          id={switchId}
           checked={access.enabled}
           disabled={!access.keyPreview || update.isPending}
           onCheckedChange={(enabled) => save({ enabled })}

@@ -115,7 +115,7 @@ export const SettingsPage = () => {
   if (settings.error && !settings.data) {
     return (
       <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-        <Empty className="h-full">
+        <Empty className="flex-1">
           <Empty.Header>
             <Empty.Media variant="icon">
               <IconAlertTriangle />
