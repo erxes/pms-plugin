@@ -5,7 +5,13 @@ import { RPCLink } from '@orpc/client/fetch';
 import type { ContractRouterClient } from '@orpc/contract';
 import { OpenAPILink } from '@orpc/openapi-client/fetch';
 import type { Client } from '@pms/api';
-import { test as base, expect, type APIRequestContext, type Page } from '@playwright/test';
+import {
+  test as base,
+  expect,
+  type APIRequestContext,
+  type Locator,
+  type Page,
+} from '@playwright/test';
 import { randomInt } from 'node:crypto';
 import { resolve } from 'node:path';
 import { NIGHT, RATE_PLAN, ROOM_TYPE } from './owner.ts';
@@ -146,10 +152,9 @@ const CORE_ENGLISH = [
 /** Core's built-in role names (or their keys, until core's list loads), English in core too. */
 const CORE_WORDS = /\b(Owner|Admin|Member)\b/gi;
 
-/** Visible text, placeholders and labels in web's main area: the plugin's pages and panels. */
-const textsOf = (page: Page) =>
-  page.evaluate(() => {
-    const root = document.querySelector('main') ?? document.body;
+/** Visible text, placeholders and labels under `root`. */
+const textsOf = (area: Locator) =>
+  area.evaluate((root) => {
     const found: { element: Element; text: string }[] = [];
     const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
 
@@ -175,15 +180,21 @@ const textsOf = (page: Page) =>
     return [...new Set(shown.map(({ text }) => text.trim()))];
   });
 
-/** Fails on any English word the page shows a Mongolian member, apart from core's own. */
-export const expectMongolian = async (page: Page) => {
-  const english = (await textsOf(page)).filter(
+/**
+ * Fails on any English word a Mongolian member sees, apart from core's own: on the whole
+ * of web's main area (the plugin's pages and panels), or only in `target` when it is a
+ * part of the page.
+ */
+export const expectMongolian = async (target: Page | Locator) => {
+  const root = 'goto' in target ? target.locator('main') : target;
+
+  const english = (await textsOf(root)).filter(
     (text) =>
       /[A-Za-z]{3,}/.test(text.replaceAll(KEPT, '').replaceAll(CORE_WORDS, '')) &&
       !CORE_ENGLISH.some((pattern) => pattern.test(text)),
   );
 
-  expect(english, `English on ${page.url()}`).toEqual([]);
+  expect(english, `English on ${root.page().url()}`).toEqual([]);
 };
 
 /** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */

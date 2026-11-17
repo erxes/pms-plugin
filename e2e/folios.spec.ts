@@ -1,26 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
-import { expect, expectAccessible, expectMongolian, type Hotel, test } from './fixtures.ts';
-import type { Client } from '@pms/api';
-
-const today = () => new Date().toISOString().slice(0, 10);
-
-const tomorrow = () => new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
-
-/** A confirmed one-night stay in the hotel's first room, booked at the desk through the API. */
-export const booked = (
-  pms: Client,
-  hotel: Hotel,
-  nights = { checkIn: today(), checkOut: tomorrow() },
-) =>
-  pms.reservation.create({
-    propertyId: hotel.property.id,
-    roomTypeId: hotel.roomType.id,
-    ratePlanId: hotel.plan.id,
-    roomId: hotel.rooms[0]?.id,
-    ...nights,
-    guests: [{ firstName: 'Сараа', lastName: 'Дорж' }],
-    confirm: true,
-  });
+import { book } from './desk.ts';
+import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
 
 /** Opens the reservation's folio in the side panel, from the reservation's Folio tab. */
 const openFolio = async (page: Page, reservationId: string) => {
@@ -43,7 +23,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   hotel,
 }) => {
   // Room nights reach the folio at check-in.
-  const reservation = await booked(pms, hotel);
+  const reservation = await book(pms, hotel);
 
   await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
 
