@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { housekeepingTasks } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
@@ -13,9 +13,10 @@ import type { NoticeKey, NoticeRule } from './notices.ts';
 import { savedGuestRules, savedRules } from './queue.ts';
 import { type Due, sendDue } from './send.ts';
 
-const BRIEF_AT = '07:00';
-const NOT_ARRIVED_AT = '20:00';
-const GUEST_AT = '10:00';
+const BRIEF = ['07:00', '10:00'] as const;
+const NOT_ARRIVED = ['20:00', '23:00'] as const;
+const GUEST = ['10:00', '14:00'] as const;
+const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_TASKS = ['open', 'in_progress'] as const;
 const MOST = 50;
 const FRONT_DESK = '/pms/front-desk';
@@ -24,13 +25,16 @@ type Property = typeof properties.$inferSelect;
 
 interface Place {
   tx: Tx;
-  orgId: string;
   property: Property;
+  checkInTime: string;
+  checkOutTime: string;
   day: string;
   time: string;
   now: Date;
   rules: Map<NoticeKey, NoticeRule>;
 }
+
+const within = (time: string, [from, to]: readonly [string, string]) => from <= time && time < to;
 
 const plural = (amount: number, word: string) => `${amount} ${word}${amount === 1 ? '' : 's'}`;
 
@@ -51,7 +55,7 @@ const countOf = async (rows: PromiseLike<{ value: number }[]>) => {
 };
 
 const brief = async (place: Place): Promise<Due[]> => {
-  if (place.time < BRIEF_AT || !isOn(place, 'pms.reminder.today')) return [];
+  if (!within(place.time, BRIEF) || !isOn(place, 'pms.reminder.today')) return [];
 
   const { tx, property, day } = place;
 
@@ -101,28 +105,25 @@ const brief = async (place: Place): Promise<Due[]> => {
   );
 };
 
-const stillHere = async (place: Place, notice: NoticeKey, after: string) => {
-  if (place.time <= after || !isOn(place, notice)) return [];
+const guestsLine = (rows: unknown[]) =>
+  rows.length >= MOST ? `${MOST}+ guests` : plural(rows.length, 'guest');
 
-  const waiting = notice === 'pms.reminder.not_arrived';
+const notArrived = async (place: Place): Promise<Due[]> => {
+  if (!within(place.time, NOT_ARRIVED) || !isOn(place, 'pms.reminder.not_arrived')) return [];
 
-  return place.tx
+  const rows = await place.tx
     .select({ id: reservations.id, number: reservations.number })
     .from(reservations)
     .where(
       and(
         eq(reservations.propertyId, place.property.id),
-        waiting
-          ? and(eq(reservations.status, 'confirmed'), lte(reservations.checkIn, place.day))
-          : and(eq(reservations.status, 'checked_in'), lte(reservations.checkOut, place.day)),
+        eq(reservations.status, 'confirmed'),
+        eq(reservations.checkIn, place.day),
       ),
     )
     .orderBy(asc(reservations.number))
     .limit(MOST);
-};
 
-const notArrived = async (place: Place): Promise<Due[]> => {
-  const rows = await stillHere(place, 'pms.reminder.not_arrived', NOT_ARRIVED_AT);
   const [first] = rows;
 
   if (!first) return [];
@@ -131,7 +132,7 @@ const notArrived = async (place: Place): Promise<Due[]> => {
     place,
     'pms.reminder.not_arrived',
     {
-      title: `${place.property.name}: ${plural(rows.length, 'guest')} not arrived yet`,
+      title: `${place.property.name}: ${guestsLine(rows)} not arrived yet`,
       body: numbers(rows),
       entity: { entityType: 'reservation', entityId: first.id },
       link: FRONT_DESK,
@@ -142,8 +143,21 @@ const notArrived = async (place: Place): Promise<Due[]> => {
 };
 
 const lateCheckOut = async (place: Place): Promise<Due[]> => {
-  const { checkOutTime } = await rulesFor(place.tx, place, place.property);
-  const rows = await stillHere(place, 'pms.reminder.late_checkout', checkOutTime);
+  if (place.time <= place.checkOutTime || !isOn(place, 'pms.reminder.late_checkout')) return [];
+
+  const rows = await place.tx
+    .select({ id: reservations.id, number: reservations.number })
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.propertyId, place.property.id),
+        eq(reservations.status, 'checked_in'),
+        lte(reservations.checkOut, place.day),
+      ),
+    )
+    .orderBy(desc(reservations.checkOut), asc(reservations.number))
+    .limit(MOST);
+
   const [first] = rows;
 
   if (!first) return [];
@@ -152,11 +166,11 @@ const lateCheckOut = async (place: Place): Promise<Due[]> => {
     place,
     'pms.reminder.late_checkout',
     {
-      title: `${place.property.name}: ${plural(rows.length, 'guest')} past check-out (${checkOutTime})`,
+      title: `${place.property.name}: ${guestsLine(rows)} past check-out (${place.checkOutTime})`,
       body: numbers(rows),
       entity: { entityType: 'reservation', entityId: first.id },
       link: FRONT_DESK,
-      dedupeKey: `pms.reminder.late_checkout:${place.property.id}:${place.day}:${rows.map((row) => row.id).join(',')}`,
+      dedupeKey: `pms.reminder.late_checkout:${place.property.id}:${place.day}`,
     },
     [],
   );
@@ -178,8 +192,10 @@ const cleaningOverdue = async (place: Place): Promise<Due[]> => {
         eq(housekeepingTasks.propertyId, place.property.id),
         inArray(housekeepingTasks.status, OPEN_TASKS),
         lt(housekeepingTasks.dueAt, place.now),
+        gt(housekeepingTasks.dueAt, new Date(place.now.getTime() - DAY_MS)),
       ),
     )
+    .orderBy(desc(housekeepingTasks.dueAt))
     .limit(MOST);
 
   return tasks.flatMap((task) =>
@@ -198,9 +214,7 @@ const cleaningOverdue = async (place: Place): Promise<Due[]> => {
 };
 
 const arrivingTomorrow = async (place: Place, rule: GuestRule): Promise<GuestNote[]> => {
-  if (place.time < GUEST_AT) return [];
-
-  const { checkInTime } = await rulesFor(place.tx, place, place.property);
+  if (!within(place.time, GUEST)) return [];
 
   const rows = await place.tx
     .select({ id: reservations.id })
@@ -229,14 +243,14 @@ const arrivingTomorrow = async (place: Place, rule: GuestRule): Promise<GuestNot
       customerId: reservation.customerId,
       reservationId: id,
       title: `${reservation.property}: see you tomorrow, booking ${reservation.number}`,
-      body: `${stayLine(reservation)} · Check-in from ${checkInTime}`,
+      body: `${stayLine(reservation)} · Check-in from ${place.checkInTime}`,
     });
   });
 
   return notes;
 };
 
-const dueToday = (orgId: string, now: Date) =>
+const dueNow = (orgId: string, now: Date) =>
   withOrg(orgId, async (tx) => {
     const rules = new Map((await savedRules(tx)).map((rule) => [rule.notice, rule]));
 
@@ -249,12 +263,15 @@ const dueToday = (orgId: string, now: Date) =>
     const guests: GuestNote[] = [];
 
     await inOrder(open, async (property) => {
+      const { checkInTime, checkOutTime } = await rulesFor(tx, { orgId }, property);
+
       const place: Place = {
         tx,
-        orgId,
         property,
         now,
         rules,
+        checkInTime,
+        checkOutTime,
         day: todayIn(property.timezone, now),
         time: timeIn(property.timezone, now),
       };
@@ -273,21 +290,25 @@ const dueToday = (orgId: string, now: Date) =>
   });
 
 export const sendReminders = async (orgId: string) => {
-  const { team, guests } = await dueToday(orgId, new Date());
+  const { team, guests } = await dueNow(orgId, new Date());
+
+  const sends = [
+    ...team.map((item) => () => sendDue(orgId, item, null)),
+    ...guests.map((note) => () => sendGuestNote(orgId, note)),
+  ];
+
+  const failures: unknown[] = [];
   let sent = 0;
 
-  const results = await Promise.allSettled([
-    inOrder(team, async (item) => {
-      sent += await sendDue(orgId, item, null);
-    }),
-    inOrder(guests, async (note) => {
-      sent += await sendGuestNote(orgId, note);
-    }),
-  ]);
+  await inOrder(sends, async (send) => {
+    try {
+      sent += await send();
+    } catch (error) {
+      failures.push(error);
+    }
+  });
 
-  const failed = results.find((result) => result.status === 'rejected');
-
-  if (failed) throw failed.reason;
+  if (failures.length) throw new AggregateError(failures, `${failures.length} reminders not sent`);
 
   return sent;
 };

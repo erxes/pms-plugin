@@ -70,6 +70,30 @@ describe('reminders', () => {
     ]);
   });
 
+  it('keeps each hotel on its own clock', async () => {
+    const org = newOrg();
+    const people = managers(org);
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+
+    await client.property.update({ id: place.property.id, timezone: 'Asia/Ulaanbaatar' });
+    await client.reservation.create({ ...stayOf(place, 1, 2), guests: [guest], confirm: true });
+
+    at(0, '22:30');
+    await remind(org);
+    expect(told(org, 'pms.reminder.today')).toEqual([]);
+
+    at(0, '23:30');
+    await remind(org);
+
+    expect(told(org, 'pms.reminder.today')).toEqual([
+      expect.objectContaining({
+        userIds: people,
+        title: 'Test Hotel today: 1 arrival, 0 departures',
+      }),
+    ]);
+  });
+
   it('tells the team who has not arrived by 20:00, and the guest arriving tomorrow', async () => {
     const org = newOrg();
     const people = managers(org);
@@ -97,8 +121,17 @@ describe('reminders', () => {
 
     const { customerId } = await client.reservation.get({ id: tomorrow.id });
 
-    at(0, '20:30');
+    at(0, '10:30');
     await remind(org);
+    at(0, '19:30');
+    await remind(org);
+    expect(told(org, 'pms.reminder.not_arrived')).toEqual([]);
+
+    at(0, '20:00');
+    await remind(org);
+    expect(told(org, 'pms.reminder.not_arrived')).toHaveLength(1);
+
+    at(0, '21:00');
     await remind(org);
 
     expect(told(org, 'pms.reminder.not_arrived')).toEqual([
