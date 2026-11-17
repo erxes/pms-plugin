@@ -14,7 +14,7 @@ const NAMES = {
 } satisfies Record<Detail, string>;
 
 export const assertDetailsGiven = async (tx: Tx, customerId: string, required: Detail[]) => {
-  if (!required.length) return;
+  if (required.length === 0) return;
 
   const guest = found(
     (await tx.select().from(customers).where(eq(customers.customerId, customerId)))[0],
