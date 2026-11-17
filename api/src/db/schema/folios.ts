@@ -31,7 +31,8 @@ export const folios = table(
   (t) => [
     uniqueIndex('pms_folios_org_number_key').on(t.orgId, t.number),
     uniqueIndex('pms_folios_org_reservation_key').on(t.orgId, t.reservationId),
-    index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
+    index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt),
+    index('pms_folios_org_created_idx').on(t.orgId, t.createdAt, t.id),
     unique('pms_folios_org_id_key').on(t.orgId, t.id),
     foreignKey({
       name: 'pms_folios_property_fk',

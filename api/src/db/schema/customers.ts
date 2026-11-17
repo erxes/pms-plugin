@@ -24,7 +24,7 @@ export const customers = table(
   },
   (t) => [
     primaryKey({ columns: [t.orgId, t.customerId], name: 'pms_customers_pkey' }),
-    index('pms_customers_org_created_idx').on(t.orgId, t.createdAt.desc(), t.customerId.desc()),
+    index('pms_customers_org_created_idx').on(t.orgId, t.createdAt, t.customerId),
     index('pms_customers_org_phone_idx').on(t.orgId, t.phone),
   ],
 );

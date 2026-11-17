@@ -103,7 +103,7 @@ export const properties = table(
   },
   (t) => [
     uniqueIndex('pms_properties_org_code_key').on(t.orgId, sql`lower(${t.code})`),
-    index('pms_properties_org_created_idx').on(t.orgId, t.createdAt.desc(), t.id.desc()),
+    index('pms_properties_org_created_idx').on(t.orgId, t.createdAt, t.id),
     unique('pms_properties_org_id_key').on(t.orgId, t.id),
   ],
 );
