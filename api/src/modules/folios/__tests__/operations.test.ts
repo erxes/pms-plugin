@@ -104,7 +104,8 @@ describe('folios', () => {
 
     await client.folio.voidItem({ itemId: extra.id, reason: 'Posted to the wrong room' });
     await expect(client.folio.setClosed({ id: folioId, closed: true })).rejects.toMatchObject({
-      data: { code: 'BALANCE_DUE', balance: NIGHT },
+      code: 'BALANCE_DUE',
+      data: { balance: NIGHT },
     });
 
     await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
@@ -114,7 +115,7 @@ describe('folios', () => {
     });
     await expect(
       client.folio.addCharge({ folioId, kind: 'fee', description: 'Damage', unitPrice: 1000 }),
-    ).rejects.toMatchObject({ data: { code: 'FOLIO_CLOSED' } });
+    ).rejects.toMatchObject({ code: 'FOLIO_CLOSED' });
   });
 
   it('charges an erxes product at its price, and a service only as a product', async () => {
@@ -267,7 +268,7 @@ describe('housekeeping and maintenance', () => {
 
     await expect(
       client.room.block({ roomId, fromDate: daysFromNow(3), reason: 'Paint' }),
-    ).rejects.toMatchObject({ data: { code: 'ROOM_TAKEN' } });
+    ).rejects.toMatchObject({ code: 'ROOM_TAKEN' });
   });
 });
 

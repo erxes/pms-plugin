@@ -16,10 +16,7 @@ import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import {
   changesSomething,
   Code,
-  conflict,
-  found,
   Id,
-  invalid,
   Labels,
   Name,
   NOTHING_TO_CHANGE,
@@ -29,6 +26,7 @@ import {
 import { productCopy } from '../sync/copies.ts';
 import { createRoomProduct, updateRoomProduct } from '../sync/core-products.ts';
 import { loadProperty } from './properties.ts';
+import { fail, found } from '#/errors.ts';
 
 export const RoomType = createSelectSchema(roomTypes).omit({ orgId: true, syncedAt: true });
 
@@ -48,12 +46,12 @@ const Fields = z.object({
 export const loadRoomType = async (tx: Tx, id: string) =>
   found(
     (await tx.select(roomTypeColumns).from(roomTypes).where(eq(roomTypes.id, id)))[0],
-    'No such room type',
+    'room_type',
   );
 
 const codeTaken = (code: string) => (error: unknown) => {
   if (uniqueViolation(error) === 'pms_room_types_org_property_code_key') {
-    throw conflict(`Another room type has the code ${code}`, { code: 'CODE_TAKEN' });
+    throw fail('TAKEN', `Another room type has the code ${code}`, { field: 'code' });
   }
 
   throw error;
@@ -65,7 +63,10 @@ const assertOccupancy = (type: {
   maxOccupancy: number;
 }) => {
   if (type.baseOccupancy > type.maxOccupancy || type.maxAdults > type.maxOccupancy) {
-    throw invalid('The base occupancy and the adults must fit in the maximum occupancy');
+    throw fail(
+      'OCCUPANCY_LIMITS',
+      'The base occupancy and the adults must fit in the maximum occupancy',
+    );
   }
 };
 
@@ -118,7 +119,7 @@ const assertCodeFree = async (tx: Tx, propertyId: string, code: string) => {
       and(eq(roomTypes.propertyId, propertyId), sql`lower(${roomTypes.code}) = lower(${code})`),
     );
 
-  if (taken) throw conflict(`Another room type has the code ${code}`, { code: 'CODE_TAKEN' });
+  if (taken) throw fail('TAKEN', `Another room type has the code ${code}`, { field: 'code' });
 };
 
 const create = callsCore(PERMISSIONS.propertyManage)
@@ -146,7 +147,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
         .returning(roomTypeColumns)
         .catch(codeTaken(input.code));
 
-      const type = found(saved, 'The room type was not saved');
+      const type = found(saved, 'room_type');
 
       await publishChange(tx, member, {
         entityType: 'room_type',
@@ -186,7 +187,7 @@ const update = callsCore(PERMISSIONS.propertyManage)
         .returning(roomTypeColumns)
         .catch(codeTaken(fields.code ?? ''));
 
-      const type = found(saved, 'No such room type');
+      const type = found(saved, 'room_type');
 
       await publishChange(tx, member, {
         entityType: 'room_type',

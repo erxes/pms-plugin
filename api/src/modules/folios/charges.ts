@@ -9,7 +9,7 @@ import { folioItems } from '#/db/schema/folios.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { taxOn } from '../rates/quote.ts';
-import { conflict, Day, found, Id, invalid, Money, Short } from '../shared.ts';
+import { Day, Id, Money, Short } from '../shared.ts';
 import { getProduct, markUsed } from '../sync/core-products.ts';
 import {
   assertOpen,
@@ -21,6 +21,7 @@ import {
   postItems,
   voidItems,
 } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const Quantity = z
   .number()
@@ -62,7 +63,11 @@ type ChargeInput = z.infer<typeof ChargeInput>;
 
 const catalogPrice = (folio: FolioRow, product: Product) => {
   if (product.currency && product.currency !== folio.currency) {
-    throw invalid(`Enter a price in ${folio.currency}: ${product.name} is in ${product.currency}`);
+    throw fail(
+      'CURRENCY_MISMATCH',
+      `Enter a price in ${folio.currency}: ${product.name} is in ${product.currency}`,
+      { currency: folio.currency },
+    );
   }
 
   return product.price;
@@ -72,14 +77,14 @@ const lineOf = (input: ChargeInput, product: Product | null) => {
   const { unitPrice, description = product?.name, ...line } = input;
 
   if (line.kind === 'service' && !product && !(line.sourceType && line.sourceId)) {
-    throw invalid('Pick the product this charge is for');
+    throw fail('PRODUCT_REQUIRED', 'Pick the product this charge is for');
   }
 
-  if (!description) throw invalid('Describe the charge');
+  if (!description) throw fail('DESCRIPTION_REQUIRED', 'Describe the charge');
 
   if (unitPrice !== undefined) return { ...line, description, priceIn: () => unitPrice };
 
-  if (!product) throw invalid('Enter a price');
+  if (!product) throw fail('PRICE_REQUIRED', 'Enter a price');
 
   return { ...line, description, priceIn: (folio: FolioRow) => catalogPrice(folio, product) };
 };
@@ -117,7 +122,7 @@ const post = async (tx: Tx, member: PluginMember, line: ReturnType<typeof lineOf
 
   await changed(tx, member, folio, `${charge.description} added`);
 
-  return found(item, 'The charge was not saved');
+  return found(item, 'charge');
 };
 
 const addCharge = callsCore(PERMISSIONS.folioCharge)
@@ -169,14 +174,11 @@ const adjust = writes(PERMISSIONS.folioAdjust)
       changes: { kind: input.kind, description: input.description, amount },
     });
 
-    return found(item, 'The adjustment was not saved');
+    return found(item, 'charge');
   });
 
 const loadItem = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(itemColumns).from(folioItems).where(eq(folioItems.id, id)))[0],
-    'No such charge',
-  );
+  found((await tx.select(itemColumns).from(folioItems).where(eq(folioItems.id, id)))[0], 'charge');
 
 const voidItem = writes(PERMISSIONS.folioAdjust)
   .input(z.object({ itemId: Id, reason: Short.min(1) }))
@@ -198,7 +200,7 @@ const voidItem = writes(PERMISSIONS.folioAdjust)
       changes: { itemId: item.id, amount: item.amount, reason: input.reason },
     });
 
-    return found(voided, 'No such charge');
+    return found(voided, 'charge');
   });
 
 const transfer = writes(PERMISSIONS.folioAdjust)
@@ -211,20 +213,24 @@ const transfer = writes(PERMISSIONS.folioAdjust)
 
     const from = found(
       locked.find((folio) => folio.id === item.folioId),
-      'No such folio',
+      'folio',
     );
 
     const to = found(
       locked.find((folio) => folio.id === input.toFolioId),
-      'No such folio',
+      'folio',
     );
 
     assertOpen(from);
     assertOpen(to);
 
-    if (from.id === to.id || item.voidedAt) throw conflict('This charge cannot be moved there');
+    if (from.id === to.id || item.voidedAt)
+      throw fail('NOT_MOVABLE', 'This charge cannot be moved there');
 
-    if (from.currency !== to.currency) throw conflict('The folios are in different currencies');
+    if (from.currency !== to.currency)
+      throw fail('CURRENCY_MISMATCH', 'The folios are in different currencies', {
+        currency: from.currency,
+      });
 
     const [moved] = await tx
       .update(folioItems)
@@ -240,7 +246,7 @@ const transfer = writes(PERMISSIONS.folioAdjust)
       changes: { itemId: item.id, amount: item.amount, toFolioId: to.id },
     });
 
-    return found(moved, 'No such charge');
+    return found(moved, 'charge');
   });
 
 export const chargeProcedures = { addCharge, adjust, voidItem, transfer };

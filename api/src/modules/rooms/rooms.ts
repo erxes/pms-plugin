@@ -9,16 +9,7 @@ import { assertNotOversold, lockRoomTypes, reservationsInRoom } from '../invento
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
-import {
-  changesSomething,
-  conflict,
-  found,
-  Id,
-  invalid,
-  NOTHING_TO_CHANGE,
-  Short,
-  Text,
-} from '../shared.ts';
+import { changesSomething, Id, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
 import {
   changeRoomStatus,
   loadRoom,
@@ -28,6 +19,7 @@ import {
   roomWithState,
   stateOn,
 } from './status.ts';
+import { fail, found } from '#/errors.ts';
 
 const FOREVER = '9999-12-31';
 
@@ -42,7 +34,7 @@ const Fields = z.object({
 
 const numberTaken = (number: string) => (error: unknown) => {
   if (uniqueViolation(error) === 'pms_rooms_org_property_number_key') {
-    throw conflict(`Another room has the number ${number}`, { code: 'NUMBER_TAKEN' });
+    throw fail('TAKEN', `Another room has the number ${number}`, { field: 'number' });
   }
 
   throw error;
@@ -51,7 +43,8 @@ const numberTaken = (number: string) => (error: unknown) => {
 const typeIn = async (tx: Tx, roomTypeId: string, propertyId: string) => {
   const type = await loadRoomType(tx, roomTypeId);
 
-  if (type.propertyId !== propertyId) throw invalid('That room type is in another property');
+  if (type.propertyId !== propertyId)
+    throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 
   return type;
 };
@@ -60,9 +53,9 @@ const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
   const [taken] = await reservationsInRoom(tx, { room, checkIn: today, checkOut: FOREVER });
 
   if (taken) {
-    throw conflict(`Move ${taken.number} out of room ${room.number} first`, {
-      code: 'ROOM_TAKEN',
+    throw fail('ROOM_TAKEN', `Move ${taken.number} out of room ${room.number} first`, {
       reservationId: taken.id,
+      number: taken.number,
     });
   }
 };
@@ -134,7 +127,7 @@ const create = writes(PERMISSIONS.roomManage)
       .returning({ id: rooms.id })
       .catch(numberTaken(input.number));
 
-    return roomWithState(tx, found(saved, 'The room was not saved').id, todayIn(property.timezone));
+    return roomWithState(tx, found(saved, 'room').id, todayIn(property.timezone));
   });
 
 const update = writes(PERMISSIONS.roomManage)
@@ -186,7 +179,10 @@ const setStatus = writes(PERMISSIONS.roomStatus)
     const property = await loadProperty(tx, room.propertyId);
 
     if (room.status === 'occupied') {
-      throw conflict(`Room ${room.number} is occupied: check the guest out or move them`);
+      throw fail(
+        'ROOM_OCCUPIED',
+        `Room ${room.number} is occupied: check the guest out or move them`,
+      );
     }
 
     await changeRoomStatus(tx, member, room, {

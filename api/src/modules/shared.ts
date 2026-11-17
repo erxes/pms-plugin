@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 
 export const Id = z.string().trim().min(1).max(100);
@@ -47,17 +46,6 @@ export const Page = z.object({
   cursor: z.string().optional(),
   limit: z.int().min(1).max(200).default(50),
 });
-
-export const found = <T>(row: T | undefined, message: string): T => {
-  if (row === undefined) throw new ORPCError('NOT_FOUND', { message });
-
-  return row;
-};
-
-export const conflict = (message: string, data?: Record<string, unknown>) =>
-  new ORPCError('CONFLICT', { message, data });
-
-export const invalid = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
 /**
  * An update's check that it changes a field besides `key`, the one naming its record. A

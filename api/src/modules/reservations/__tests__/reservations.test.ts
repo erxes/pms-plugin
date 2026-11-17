@@ -92,7 +92,7 @@ describe('reservations', () => {
     expect(longer).toMatchObject({ checkOut: daysFromNow(7), totalAmount: 4 * NIGHT });
     await expect(
       client.reservation.modify({ id: reservation.id, checkOut: daysFromNow(8) }),
-    ).rejects.toMatchObject({ data: { code: 'NO_AVAILABILITY' } });
+    ).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       checkOut: daysFromNow(7),
     });
@@ -127,7 +127,7 @@ describe('reservations', () => {
     ).resolves.toBe(1);
     await expect(
       client.reservation.cancel({ id: reservation.id, reason: 'Again' }),
-    ).rejects.toMatchObject({ data: { code: 'WRONG_STATUS' } });
+    ).rejects.toMatchObject({ code: 'WRONG_STATUS' });
 
     const cancelledEvent = (await eventsOf(org)).find(
       (event) => event.type === 'pms.reservation.cancelled',
@@ -146,7 +146,7 @@ describe('reservations', () => {
     const tomorrow = await client.reservation.create({ ...stayOf(place, 1, 3), confirm: true });
 
     await expect(client.reservation.noShow({ id: tomorrow.id })).rejects.toMatchObject({
-      code: 'CONFLICT',
+      code: 'NOT_ARRIVED',
     });
     await client.reservation.cancel({ id: tomorrow.id, reason: 'Test' });
 
@@ -172,7 +172,7 @@ describe('reservations', () => {
     await client.reservation.create({ ...stayOf(place, 4, 6), roomId, confirm: true });
 
     await expect(client.reservation.confirm({ id: slow.id })).rejects.toMatchObject({
-      code: 'CONFLICT',
+      code: 'NO_AVAILABILITY',
     });
   });
 
@@ -206,7 +206,7 @@ describe('reservations', () => {
     const place = await hotel(clientAs(org), 1);
     const agent = clientAs(org, [PERMISSIONS.view, PERMISSIONS.reservationView]);
     const seller = clientAs(org, [PERMISSIONS.reservationView, PERMISSIONS.reservationManage]);
-    const forbidden = { code: 'FORBIDDEN' };
+    const forbidden = { code: 'NOT_ALLOWED' };
 
     await expect(agent.reservation.create(stayOf(place, 3, 5))).rejects.toMatchObject(forbidden);
     await expect(

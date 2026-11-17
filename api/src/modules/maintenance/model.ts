@@ -9,7 +9,8 @@ import { addDays } from '#/lib/dates.ts';
 import { blockRoom } from '../rooms/blocks.ts';
 import { loadRoom } from '../rooms/status.ts';
 import { nextNumber } from '../settings/settings.ts';
-import { Day, found, Id, invalid, Short, Text } from '../shared.ts';
+import { Day, Id, Short, Text } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(maintenanceOrders);
 
@@ -43,11 +44,11 @@ export const lockOrder = async (tx: Tx, id: string) =>
         .where(eq(maintenanceOrders.id, id))
         .for('update')
     )[0],
-    'No such maintenance order',
+    'maintenance_order',
   );
 
 export const blockFor = async (tx: Tx, member: PluginMember, order: OrderRow) => {
-  if (!order.roomId) throw invalid('Only a room can be out of order');
+  if (!order.roomId) throw fail('ROOM_ONLY', 'Only a room can be out of order');
 
   await blockRoom(tx, member, {
     roomId: order.roomId,
@@ -65,13 +66,13 @@ export const createOrder = async (
   request: OrderInput & { housekeepingTaskId?: string | null },
 ) => {
   if (request.plannedStart && request.plannedEnd && request.plannedEnd < request.plannedStart) {
-    throw invalid('The repair must end on or after the day it starts');
+    throw fail('ENDS_BEFORE_START', 'The repair must end on or after the day it starts');
   }
 
   const room = request.roomId ? await loadRoom(tx, request.roomId) : null;
 
   if (room && room.propertyId !== request.propertyId) {
-    throw invalid('That room is in another property');
+    throw fail('WRONG_PROPERTY', 'That room is in another property', { field: 'roomId' });
   }
 
   const [saved] = await tx
@@ -84,7 +85,7 @@ export const createOrder = async (
     })
     .returning(columns);
 
-  const order = found(saved, 'The maintenance order was not saved');
+  const order = found(saved, 'maintenance_order');
 
   if (order.outOfOrder) await blockFor(tx, member, order);
 

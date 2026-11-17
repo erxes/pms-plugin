@@ -6,9 +6,10 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { coreUnavailable, fail, found } from '#/errors.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Email, found, Id, Short, Text } from '../shared.ts';
+import { Email, Id, Short, Text } from '../shared.ts';
 import { customerCopy } from '../sync/copies.ts';
 
 const { orgId, syncedAt, birthDate, ...columns } = getTableColumns(customers);
@@ -58,21 +59,20 @@ export const assertProfileAllowed = (member: PluginMember, input: Partial<Profil
   const sent = PERSONAL.filter((field) => Boolean(input[field]));
 
   if (sent.length && !member.can(PERMISSIONS.guestPersonal)) {
-    throw new ORPCError('FORBIDDEN', {
-      message: `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
-    });
+    throw fail(
+      'NOT_ALLOWED',
+      `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
+      { permission: PERMISSIONS.guestPersonal },
+    );
   }
 };
 
 const fromCore = (error: unknown): never => {
   if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-    throw new ORPCError('NOT_FOUND', { message: 'No such customer in erxes' });
+    throw fail('NOT_FOUND', 'No such customer in erxes', { record: 'customer' });
   }
 
-  throw new ORPCError('SERVICE_UNAVAILABLE', {
-    message: 'erxes customers could not be reached. Try again shortly.',
-    cause: error,
-  });
+  throw coreUnavailable('customers', error);
 };
 
 export const getCustomer = (org: string, id: string) =>
@@ -129,7 +129,7 @@ export const linkCustomer = async (
     .onConflictDoUpdate({ target: [customers.orgId, customers.customerId], set: fields })
     .returning(columns);
 
-  return found(row, 'The guest was not saved');
+  return found(row, 'guest');
 };
 
 export interface Linked {

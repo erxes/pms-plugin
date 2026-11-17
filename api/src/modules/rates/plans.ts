@@ -13,15 +13,13 @@ import {
   CancellationPolicy,
   changesSomething,
   Code,
-  conflict,
-  found,
   Id,
-  invalid,
   Name,
   NOTHING_TO_CHANGE,
   Text,
 } from '../shared.ts';
 import { loadRatePlan, ratePlanColumns } from './quote.ts';
+import { fail, found } from '#/errors.ts';
 
 export const RatePlan = createSelectSchema(ratePlans, {
   cancellationPolicy: CancellationPolicy,
@@ -42,7 +40,7 @@ const Fields = z.object({
 
 const codeTaken = (code: string) => (error: unknown) => {
   if (uniqueViolation(error) === 'pms_rate_plans_org_property_code_key') {
-    throw conflict(`Another rate plan has the code ${code}`, { code: 'CODE_TAKEN' });
+    throw fail('TAKEN', `Another rate plan has the code ${code}`, { field: 'code' });
   }
 
   throw error;
@@ -58,7 +56,7 @@ interface Derivation {
 
 const assertPlan = async (tx: Tx, plan: Derivation) => {
   if (plan.maxStay !== null && plan.maxStay !== undefined && plan.maxStay < (plan.minStay ?? 1)) {
-    throw invalid('The longest stay must not be shorter than the shortest');
+    throw fail('MIN_STAY_ABOVE_MAX', 'The longest stay must not be shorter than the shortest');
   }
 
   if (!plan.parentId) return;
@@ -66,7 +64,10 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
   const parent = await loadRatePlan(tx, plan.parentId);
 
   if (parent.id === plan.id || parent.parentId || parent.propertyId !== plan.propertyId) {
-    throw invalid('A plan derives from another plan of the same property that has its own prices');
+    throw fail(
+      'INVALID_PARENT',
+      'A plan derives from another plan of the same property that has its own prices',
+    );
   }
 };
 
@@ -125,7 +126,7 @@ const create = writes(PERMISSIONS.rateManage)
       .returning(ratePlanColumns)
       .catch(codeTaken(input.code));
 
-    const plan = found(saved, 'The rate plan was not saved');
+    const plan = found(saved, 'rate_plan');
 
     await publishChange(tx, member, {
       entityType: 'rate_plan',
@@ -168,7 +169,7 @@ const update = writes(PERMISSIONS.rateManage)
       changes: fields,
     });
 
-    return found(saved, 'No such rate plan');
+    return found(saved, 'rate_plan');
   });
 
 const setStatus = writes(PERMISSIONS.ratePublish)
@@ -200,7 +201,7 @@ const setStatus = writes(PERMISSIONS.ratePublish)
       changes: { status: input.status },
     });
 
-    return found(saved, 'No such rate plan');
+    return found(saved, 'rate_plan');
   });
 
 export const ratePlanProcedures = { list, get, create, update, setStatus };

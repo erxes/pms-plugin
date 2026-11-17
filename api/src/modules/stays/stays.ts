@@ -18,22 +18,14 @@ import {
 } from '../reservations/model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom } from '../rooms/status.ts';
-import {
-  changesSomething,
-  conflict,
-  Day,
-  found,
-  Id,
-  invalid,
-  NOTHING_TO_CHANGE,
-  Short,
-  Text,
-} from '../shared.ts';
+import { changesSomething, Day, Id, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
 import { assertReady } from './frontDesk.ts';
 import { lockStay, roomsOfStay, Stay, stayColumns, StayRoom, type StayRow } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const inHouse = (stay: StayRow) => {
-  if (stay.status !== 'in_house') throw conflict('This guest has already checked out');
+  if (stay.status !== 'in_house')
+    throw fail('WRONG_STATUS', 'This guest has already checked out', { status: stay.status });
 };
 
 const move = writes(PERMISSIONS.stayManage)
@@ -44,7 +36,8 @@ const move = writes(PERMISSIONS.stayManage)
 
     inHouse(stay);
 
-    if (stay.roomId === input.roomId) throw invalid('The guest is already in that room');
+    if (stay.roomId === input.roomId)
+      throw fail('ALREADY_IN_ROOM', 'The guest is already in that room');
 
     const reservation = await lockReservation(tx, stay.reservationId);
     const property = await loadProperty(tx, stay.propertyId);
@@ -52,7 +45,7 @@ const move = writes(PERMISSIONS.stayManage)
     const place = await placeOf(tx, { ...reservation, roomId: input.roomId });
     const from = today > reservation.checkIn ? today : reservation.checkIn;
     const until = reservation.checkOut > from ? reservation.checkOut : addDays(from, 1);
-    const room = found(place.room ?? undefined, 'No such room');
+    const room = found(place.room ?? undefined, 'room');
 
     await assertPlaceFree(tx, { ...reservation, checkIn: from, checkOut: until }, place);
     await assertReady(tx, room, today);
@@ -113,7 +106,7 @@ const move = writes(PERMISSIONS.stayManage)
       actorUserId: member.userId,
     });
 
-    return found(saved, 'No such stay');
+    return found(saved, 'stay');
   });
 
 const extend = writes(PERMISSIONS.stayManage)
@@ -127,7 +120,9 @@ const extend = writes(PERMISSIONS.stayManage)
     const reservation = await lockReservation(tx, stay.reservationId);
 
     if (input.checkOut <= reservation.checkOut) {
-      throw invalid(`The stay already runs to ${reservation.checkOut}`);
+      throw fail('NOT_LATER', `The stay already runs to ${reservation.checkOut}`, {
+        checkOut: reservation.checkOut,
+      });
     }
 
     const place = await placeOf(tx, reservation);
@@ -152,7 +147,7 @@ const extend = writes(PERMISSIONS.stayManage)
       .where(eq(reservations.id, reservation.id))
       .returning(reservationColumns);
 
-    const extended = found(saved, 'No such reservation');
+    const extended = found(saved, 'reservation');
     const folio = await folioOfReservation(tx, extended.id);
 
     await postItems(
@@ -204,7 +199,7 @@ const update = writes(PERMISSIONS.stayManage)
       .where(eq(stays.id, id))
       .returning(stayColumns);
 
-    return found(saved, 'No such stay');
+    return found(saved, 'stay');
   });
 
 const get = reads(PERMISSIONS.reservationView)
@@ -213,7 +208,7 @@ const get = reads(PERMISSIONS.reservationView)
   .handler(async ({ input, context: { tx } }) => {
     const [stay] = await tx.select(stayColumns).from(stays).where(eq(stays.id, input.id));
 
-    return { ...found(stay, 'No such stay'), rooms: await roomsOfStay(tx, input.id) };
+    return { ...found(stay, 'stay'), rooms: await roomsOfStay(tx, input.id) };
   });
 
 const Staying = ReservationListed.extend({ stayId: z.string(), checkedInAt: z.date() });

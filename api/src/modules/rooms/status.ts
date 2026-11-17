@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { ROOM_STATES, type ROOM_STATUSES, rooms } from '#/db/schema/property.ts';
-import { found } from '../shared.ts';
+import { found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(rooms);
 
@@ -37,7 +37,7 @@ export const statusSummary = (number: string, from: RoomState, to: RoomState, re
   `Room ${number}: ${wordsOf(from)} to ${wordsOf(to)} (${reason})`;
 
 export const loadRoom = async (tx: Tx, id: string) =>
-  found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)))[0], 'No such room');
+  found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)))[0], 'room');
 
 export const roomWithState = async (tx: Tx, id: string, today: string) =>
   found(
@@ -47,7 +47,7 @@ export const roomWithState = async (tx: Tx, id: string, today: string) =>
         .from(rooms)
         .where(eq(rooms.id, id))
     )[0],
-    'No such room',
+    'room',
   );
 
 export const changeRoomStatus = async (
@@ -92,5 +92,5 @@ export const changeRoomStatus = async (
     changes: payload,
   });
 
-  return found(saved, 'No such room');
+  return found(saved, 'room');
 };

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
-import { found } from '../shared.ts';
+import { found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(housekeepingTasks);
 
@@ -30,7 +30,7 @@ export const lockTask = async (tx: Tx, id: string) =>
         .where(eq(housekeepingTasks.id, id))
         .for('update')
     )[0],
-    'No such task',
+    'task',
   );
 
 export interface TaskRequest {
@@ -54,7 +54,7 @@ export const createTask = async (tx: Tx, member: PluginMember, request: TaskRequ
     .values({ ...fields, orgId: member.orgId, createdBy: member.userId })
     .returning(columns);
 
-  const task = found(saved, 'The task was not saved');
+  const task = found(saved, 'task');
 
   await publishEvent(tx, {
     orgId: member.orgId,

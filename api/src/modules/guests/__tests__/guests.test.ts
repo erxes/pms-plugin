@@ -98,7 +98,7 @@ describe('guests', () => {
 
     await expect(
       client.reservation.create({ ...stayOf(place, 3, 4), guests: [guest] }),
-    ).rejects.toMatchObject({ code: 'SERVICE_UNAVAILABLE' });
+    ).rejects.toMatchObject({ code: 'CORE_UNAVAILABLE' });
 
     setCoreDown(org, false);
 

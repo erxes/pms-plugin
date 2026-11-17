@@ -8,7 +8,7 @@ import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import type { PriceSnapshot } from '#/db/schema/reservations.ts';
 import { taxOn } from '../rates/quote.ts';
 import { nextNumber } from '../settings/settings.ts';
-import { conflict, found } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(folios);
 const { orgId: _itemOrg, ...itemFields } = getTableColumns(folioItems);
@@ -38,10 +38,7 @@ export const FolioPayment = createSelectSchema(folioPayments).omit({ orgId: true
 const ROOM_NIGHT = 'room_night';
 
 export const lockFolio = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(columns).from(folios).where(eq(folios.id, id)).for('update'))[0],
-    'No such folio',
-  );
+  found((await tx.select(columns).from(folios).where(eq(folios.id, id)).for('update'))[0], 'folio');
 
 export const folioOfReservation = async (tx: Tx, reservationId: string) =>
   found(
@@ -52,12 +49,12 @@ export const folioOfReservation = async (tx: Tx, reservationId: string) =>
         .where(eq(folios.reservationId, reservationId))
         .for('update')
     )[0],
-    'This reservation has no folio',
+    'folio',
   );
 
 export const assertOpen = (folio: FolioRow) => {
   if (folio.status === 'closed') {
-    throw conflict(`Folio ${folio.number} is closed`, { code: 'FOLIO_CLOSED' });
+    throw fail('FOLIO_CLOSED', `Folio ${folio.number} is closed`);
   }
 };
 
@@ -79,7 +76,7 @@ export const openFolio = async (tx: Tx, member: PluginMember, reservation: Folio
     })
     .returning(columns);
 
-  return found(saved, 'The folio was not opened');
+  return found(saved, 'folio');
 };
 
 export const totalsOf = async (tx: Tx, folioIds: string[]) => {

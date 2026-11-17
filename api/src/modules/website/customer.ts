@@ -1,5 +1,4 @@
 import type { CustomerSignIn } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
 import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -8,7 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reservationColumns } from '../reservations/model.ts';
-import { conflict, Short } from '../shared.ts';
+import { Short } from '../shared.ts';
 import {
   cancelOnline,
   payOnline,
@@ -17,10 +16,11 @@ import {
   shownReservation,
 } from './reservations.ts';
 import { guest, guestCallsCore } from './site.ts';
+import { fail } from '#/errors.ts';
 
 const ByNumber = z.object({ number: z.string().trim().min(1).max(30) });
 
-const notFound = () => new ORPCError('NOT_FOUND', { message: 'No such booking' });
+const notFound = () => fail('NOT_FOUND', 'No such booking', { record: 'booking' });
 
 /**
  * The guest's own bookings: they are the booker, and a website booking was made while
@@ -60,7 +60,7 @@ const bookedOnline = async (tx: Tx, customer: CustomerSignIn, number: string) =>
   const reservation = await ownReservation(tx, customer, number);
 
   if (reservation.channel !== 'website') {
-    throw conflict('Ask the hotel to change this booking', { code: 'NOT_BOOKED_ONLINE' });
+    throw fail('NOT_BOOKED_ONLINE', 'Ask the hotel to change this booking');
   }
 
   return reservation;

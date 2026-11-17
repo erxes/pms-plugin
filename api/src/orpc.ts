@@ -1,17 +1,18 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError, os } from '@orpc/server';
+import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { ERRORS, fail } from '#/errors.ts';
 
-const base = os.$context<{ member: PluginMember }>();
+const base = os.$context<{ member: PluginMember }>().errors(ERRORS);
 
 const allowed = (member: PluginMember, action: Permission, change: boolean) => {
   if (!member.can(action)) {
-    throw new ORPCError('FORBIDDEN', { message: `You need the ${action} permission` });
+    throw fail('NOT_ALLOWED', `You need the ${action} permission`, { permission: action });
   }
 
   if (change && !member.canChange()) {
-    throw new ORPCError('FORBIDDEN', { message: 'Read-only: this plugin left your plan' });
+    throw fail('READ_ONLY', 'Read-only: this plugin left your plan');
   }
 };
 
@@ -37,6 +38,8 @@ export const callsCore = (action: Permission) =>
 
 export const needs = (member: PluginMember, action: Permission, what: string) => {
   if (!member.can(action)) {
-    throw new ORPCError('FORBIDDEN', { message: `You need the ${action} permission to ${what}` });
+    throw fail('NOT_ALLOWED', `You need the ${action} permission to ${what}`, {
+      permission: action,
+    });
   }
 };

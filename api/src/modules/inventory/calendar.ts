@@ -9,8 +9,9 @@ import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { RoomType } from '../properties/roomTypes.ts';
 import { ReservationListed, selectListed } from '../reservations/model.ts';
 import { Room, roomColumns, stateOn } from '../rooms/status.ts';
-import { Day, Id, invalid } from '../shared.ts';
+import { Day, Id } from '../shared.ts';
 import { nightsOfProperty, roomTypeColumns } from './availability.ts';
+import { fail } from '#/errors.ts';
 
 const grid = reads(PERMISSIONS.view)
   .input(z.object({ propertyId: Id, from: Day, to: Day }))
@@ -55,7 +56,8 @@ const grid = reads(PERMISSIONS.view)
   .handler(async ({ input, context: { tx, member } }) => {
     const days = daysBetween(input.from, input.to);
 
-    if (days < 1 || days > 62) throw invalid('The calendar shows 1 to 62 days');
+    if (days < 1 || days > 62)
+      throw fail('TOO_MANY_DAYS', 'The calendar shows 1 to 62 days', { max: 62 });
 
     const property = await loadProperty(tx, input.propertyId);
     const { today } = await rulesFor(tx, member, property);

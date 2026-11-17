@@ -48,7 +48,7 @@ describe('inventory races', () => {
     ]);
 
     expect(outcomes(results)).toEqual(['fulfilled', 'rejected']);
-    expect(refusal(results)).toMatchObject({ data: { code: 'NO_AVAILABILITY' } });
+    expect(refusal(results)).toMatchObject({ code: 'NO_AVAILABILITY' });
     expect(await freeOn(client, place, 8, 10)).toBe(0);
   });
 
@@ -68,7 +68,7 @@ describe('inventory races', () => {
     ]);
 
     expect(outcomes(results)).toEqual(['fulfilled', 'rejected']);
-    expect(refusal(results)).toMatchObject({ data: { code: 'NO_AVAILABILITY' } });
+    expect(refusal(results)).toMatchObject({ code: 'NO_AVAILABILITY' });
     expect(await freeOn(client, place, 5, 7)).toBe(0);
   });
 
@@ -88,7 +88,7 @@ describe('inventory races', () => {
     );
 
     expect(outcomes(results)).toEqual(['fulfilled', 'rejected']);
-    expect(refusal(results)).toMatchObject({ data: { code: 'ROOM_TAKEN' } });
+    expect(refusal(results)).toMatchObject({ code: 'ROOM_TAKEN' });
   });
 
   it('moves only one of two guests into the same free room', async () => {
@@ -102,6 +102,6 @@ describe('inventory races', () => {
     );
 
     expect(outcomes(results)).toEqual(['fulfilled', 'rejected']);
-    expect(refusal(results)).toMatchObject({ code: 'CONFLICT' });
+    expect(refusal(results)).toMatchObject({ code: 'ROOM_TAKEN' });
   });
 });

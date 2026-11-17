@@ -1,0 +1,141 @@
+import { type ErrorMap, ORPCError } from '@orpc/server';
+import { z } from 'zod';
+
+/** What `NOT_FOUND` names as missing. */
+export const RECORDS = [
+  'property',
+  'room_type',
+  'room',
+  'rate_plan',
+  'price',
+  'reservation',
+  'booking',
+  'stay',
+  'folio',
+  'charge',
+  'payment',
+  'guest',
+  'customer',
+  'product',
+  'task',
+  'maintenance_order',
+  'hold',
+  'block',
+  'settings',
+] as const;
+
+export type RecordKind = (typeof RECORDS)[number];
+
+const Field = (...fields: [string, ...string[]]) => z.object({ field: z.enum(fields) });
+
+/**
+ * Every refusal the API answers with, by code: its status and the shape of its `data`, as
+ * core's `ERRORS`. Every procedure declares them all, so clients branch on
+ * `isDefinedError(error) && error.code === ...` with `error.data` typed, and the UI shows each
+ * in Mongolian. The message stays English, for scripts. They are thrown with `fail()`.
+ */
+export const ERRORS = {
+  // Who may call.
+  NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }) },
+  READ_ONLY: { status: 402 },
+  API_OFF: { status: 403 },
+  BOOKING_OFF: { status: 403 },
+
+  // Input another record or core refuses.
+  NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
+  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey') },
+  INVALID_FILTER: { status: 400 },
+  WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
+  INVALID_PARENT: { status: 400 },
+  CORE_UNAVAILABLE: { status: 503 },
+  PRODUCT_ARCHIVED: { status: 409 },
+
+  // Dates, lengths and amounts.
+  CHECK_OUT_BEFORE_CHECK_IN: { status: 400 },
+  CHECK_IN_PAST: { status: 400, data: z.object({ today: z.iso.date() }) },
+  ENDS_BEFORE_START: { status: 400 },
+  TOO_MANY_DAYS: { status: 400, data: z.object({ max: z.int() }) },
+  STAY_LENGTH: {
+    status: 409,
+    data: z.object({ minStay: z.int().optional(), maxStay: z.int().optional() }),
+  },
+  MIN_STAY_ABOVE_MAX: { status: 400 },
+  OCCUPANCY_LIMITS: { status: 400 },
+  OCCUPANCY: {
+    status: 409,
+    data: z.object({ maxAdults: z.int(), maxChildren: z.int(), maxOccupancy: z.int() }),
+  },
+  DISCOUNT_TOO_BIG: { status: 400 },
+  CURRENCY_MISMATCH: { status: 400, data: z.object({ currency: z.string() }) },
+  PRODUCT_REQUIRED: { status: 400 },
+  DESCRIPTION_REQUIRED: { status: 400 },
+  PRICE_REQUIRED: { status: 400 },
+
+  // A record's status or the hotel's state refuses the action.
+  WRONG_STATUS: { status: 409, data: z.object({ status: z.string() }) },
+  PARENT_PRICES: { status: 409 },
+  NO_RATE: { status: 409, data: z.object({ date: z.iso.date() }) },
+  NO_AVAILABILITY: { status: 409, data: z.object({ nights: z.array(z.iso.date()) }) },
+  ROOM_TAKEN: { status: 409, data: z.object({ reservationId: z.string(), number: z.string() }) },
+  ROOM_BLOCKED: { status: 409 },
+  ROOM_OCCUPIED: { status: 409 },
+  ROOM_NOT_READY: { status: 409, data: z.object({ state: z.string() }) },
+  ROOM_REQUIRED: { status: 409 },
+  ROOM_ONLY: { status: 400 },
+  ALREADY_IN_ROOM: { status: 400 },
+  NOT_LATER: { status: 400, data: z.object({ checkOut: z.iso.date() }) },
+  GUEST_REQUIRED: { status: 409 },
+  GUEST_DETAILS_MISSING: {
+    status: 409,
+    data: z.object({
+      missing: z.array(z.enum(['phone', 'email', 'nationality', 'document'])),
+      customerId: z.string(),
+    }),
+  },
+  TOO_EARLY: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
+  TOO_LATE: { status: 409, data: z.object({ checkOut: z.iso.date() }) },
+  NOT_ARRIVED: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
+  HOLD_GONE: { status: 409 },
+
+  // Folios and payments.
+  BALANCE_DUE: { status: 409, data: z.object({ balance: z.int(), folioId: z.string() }) },
+  FOLIO_CLOSED: { status: 409 },
+  NO_FOLIO: { status: 409 },
+  NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
+  METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
+  USE_REFUND: { status: 409 },
+  NOT_AN_INVOICE: { status: 409 },
+  NOT_MOVABLE: { status: 409 },
+  NOT_BOOKED_ONLINE: { status: 409 },
+} satisfies ErrorMap;
+
+export type ErrorCode = keyof typeof ERRORS;
+
+type DataOf<C extends ErrorCode> = (typeof ERRORS)[C] extends { data: infer S extends z.ZodType }
+  ? z.input<S>
+  : undefined;
+
+/** A refusal: one of the codes above, with its status and the `data` it declares. */
+export const fail = <C extends ErrorCode>(
+  code: C,
+  message: string,
+  ...[data]: DataOf<C> extends undefined ? [] : [data: DataOf<C>]
+) => new ORPCError(code, { status: ERRORS[code].status, message, data, defined: true });
+
+/** Core did not answer; `cause` is its error, logged with the refusal. */
+export const coreUnavailable = (what: string, cause: unknown) =>
+  new ORPCError('CORE_UNAVAILABLE', {
+    status: ERRORS.CORE_UNAVAILABLE.status,
+    message: `erxes ${what} could not be reached. Try again shortly.`,
+    cause,
+    defined: true,
+  });
+
+/** `row`, or `NOT_FOUND` naming the record when there is none. */
+export const found = <T>(row: T | undefined, record: RecordKind): T => {
+  if (row === undefined) {
+    throw fail('NOT_FOUND', `No such ${record.replaceAll('_', ' ')}`, { record });
+  }
+
+  return row;
+};

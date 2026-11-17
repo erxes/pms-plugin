@@ -4,11 +4,12 @@ import { Booking, createReservation, resolveParty } from '../reservations/create
 import { isLive, loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
 import { NewGuest } from '../guests/link.ts';
 import { loadRatePlan } from '../rates/quote.ts';
-import { conflict, Day, Id, IdempotencyKey, Text } from '../shared.ts';
+import { Day, Id, IdempotencyKey, Text } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
 import { codeOf, rememberBooking } from './codes.ts';
 import { PublicReservation, shownReservation } from './reservations.ts';
 import { site, siteCallsCore } from './site.ts';
+import { fail } from '#/errors.ts';
 
 const PublicHold = z.object({
   id: z.string(),
@@ -76,7 +77,8 @@ const releaseOwnHold = site('booking')
   .handler(async ({ input, context: { tx, site: current, member } }) => {
     const hold = await holdOfSite(tx, current, input.id);
 
-    if (hold.status === 'confirmed') throw conflict('This hold became a reservation');
+    if (hold.status === 'confirmed')
+      throw fail('WRONG_STATUS', 'This hold became a reservation', { status: hold.status });
 
     return shownHold(await releaseHold(tx, member, hold.id));
   });
@@ -107,7 +109,7 @@ const reserve = siteCallsCore('booking')
       const hold = await holdOfSite(tx, current, input.holdId);
 
       if (hold.status !== 'confirmed' && !isLive(hold)) {
-        throw conflict('That hold has expired or was released', { code: 'HOLD_GONE' });
+        throw fail('HOLD_GONE', 'That hold has expired or was released');
       }
     });
 
@@ -147,8 +149,8 @@ const reserve = siteCallsCore('booking')
         used.reservationId === reservation.id && reservation.ratePlanId === input.ratePlanId;
 
       if (!same) {
-        throw conflict('That idempotencyKey was used for another booking', {
-          code: 'IDEMPOTENCY_KEY_REUSED',
+        throw fail('TAKEN', 'That idempotencyKey was used for another booking', {
+          field: 'idempotencyKey',
         });
       }
 

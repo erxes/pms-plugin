@@ -8,8 +8,9 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { rates } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
-import { conflict, Day, found, Id, invalid, Money } from '../shared.ts';
+import { Day, Id, Money } from '../shared.ts';
 import { loadRatePlan, type RatePlanRow, rateRuleColumns } from './quote.ts';
+import { fail, found } from '#/errors.ts';
 
 const Rate = createSelectSchema(rates).omit({ orgId: true });
 
@@ -32,15 +33,17 @@ const Fields = z.object({
 type Fields = z.infer<typeof Fields>;
 
 const assertRule = async (tx: Tx, plan: RatePlanRow, rule: Fields) => {
-  if (plan.parentId) throw conflict(`${plan.name} takes its prices from the plan it derives from`);
+  if (plan.parentId)
+    throw fail('PARENT_PRICES', `${plan.name} takes its prices from the plan it derives from`);
 
   if (rule.dateFrom && rule.dateTo && rule.dateTo < rule.dateFrom) {
-    throw invalid('The season must end on or after the day it starts');
+    throw fail('ENDS_BEFORE_START', 'The season must end on or after the day it starts');
   }
 
   const type = await loadRoomType(tx, rule.roomTypeId);
 
-  if (type.propertyId !== plan.propertyId) throw invalid('That room type is in another property');
+  if (type.propertyId !== plan.propertyId)
+    throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 };
 
 const audit = async (
@@ -68,7 +71,7 @@ const audit = async (
 };
 
 const loadRate = async (tx: Tx, id: string) =>
-  found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'No such price');
+  found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'price');
 
 const list = reads(PERMISSIONS.view)
   .input(z.object({ ratePlanId: Id }))
@@ -96,7 +99,7 @@ const create = writes(PERMISSIONS.rateManage)
 
     await audit(tx, member, plan, { added: input });
 
-    return found(saved, 'The price was not saved');
+    return found(saved, 'price');
   });
 
 const update = writes(PERMISSIONS.rateManage)
@@ -116,7 +119,7 @@ const update = writes(PERMISSIONS.rateManage)
 
     await audit(tx, member, plan, { before, after: fields });
 
-    return found(saved, 'No such price');
+    return found(saved, 'price');
   });
 
 const remove = writes(PERMISSIONS.rateManage)

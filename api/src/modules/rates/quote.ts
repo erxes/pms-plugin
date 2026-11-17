@@ -5,7 +5,7 @@ import { ratePlans, rates } from '#/db/schema/rates.ts';
 import type { PriceSnapshot as Snapshot } from '#/db/schema/reservations.ts';
 import { daysBetween, nightsOf, weekdayOf } from '#/lib/dates.ts';
 import type { RoomTypeRow } from '../inventory/availability.ts';
-import { conflict, found, invalid } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...planColumns } = getTableColumns(ratePlans);
 const { orgId: _rateOrg, ...rateColumns } = getTableColumns(rates);
@@ -33,10 +33,7 @@ export const PriceSnapshot = z.object({
 });
 
 export const loadRatePlan = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(planColumns).from(ratePlans).where(eq(ratePlans.id, id)))[0],
-    'No such rate plan',
-  );
+  found((await tx.select(planColumns).from(ratePlans).where(eq(ratePlans.id, id)))[0], 'rate_plan');
 
 export const taxOn = (amount: number, percent: number, included: boolean) =>
   included
@@ -84,9 +81,10 @@ const assertFits = (type: RoomTypeRow, party: Party) => {
     party.children > type.maxChildren ||
     party.adults + party.children > type.maxOccupancy
   ) {
-    throw conflict(
+    throw fail(
+      'OCCUPANCY',
       `${type.name} takes up to ${type.maxAdults} adults and ${type.maxChildren} children, ${type.maxOccupancy} in all`,
-      { code: 'OCCUPANCY' },
+      { maxAdults: type.maxAdults, maxChildren: type.maxChildren, maxOccupancy: type.maxOccupancy },
     );
   }
 };
@@ -139,16 +137,20 @@ export interface QuoteRequest extends Party {
 }
 
 const assertLength = (plan: RatePlanRow, nights: number) => {
-  if (nights < 1) throw invalid('Check-out must be after check-in');
+  if (nights < 1) throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
 
-  if (nights > 365) throw invalid('A stay is at most 365 nights');
+  if (nights > 365) throw fail('TOO_MANY_DAYS', 'A stay is at most 365 nights', { max: 365 });
 
   if (nights < plan.minStay) {
-    throw conflict(`${plan.name} needs at least ${plan.minStay} nights`, { code: 'STAY_LENGTH' });
+    throw fail('STAY_LENGTH', `${plan.name} needs at least ${plan.minStay} nights`, {
+      minStay: plan.minStay,
+    });
   }
 
   if (plan.maxStay !== null && nights > plan.maxStay) {
-    throw conflict(`${plan.name} allows at most ${plan.maxStay} nights`, { code: 'STAY_LENGTH' });
+    throw fail('STAY_LENGTH', `${plan.name} allows at most ${plan.maxStay} nights`, {
+      maxStay: plan.maxStay,
+    });
   }
 };
 
@@ -175,10 +177,7 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
     const rate = rateFor(rules, date);
 
     if (!rate) {
-      throw conflict(`${plan.name} has no price for ${roomType.name} on ${date}`, {
-        code: 'NO_RATE',
-        date,
-      });
+      throw fail('NO_RATE', `${plan.name} has no price for ${roomType.name} on ${date}`, { date });
     }
 
     const price = nightPrice(rate, roomType, request, adjust);
@@ -187,7 +186,7 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
   });
 
   if (request.discount > nights.reduce((sum, night) => sum + night.price, 0)) {
-    throw invalid('The discount is more than the room total');
+    throw fail('DISCOUNT_TOO_BIG', 'The discount is more than the room total');
   }
 
   return totalled({

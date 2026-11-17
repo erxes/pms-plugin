@@ -1,9 +1,10 @@
 import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError, os } from '@orpc/server';
+import { os } from '@orpc/server';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
+import { ERRORS, fail } from '#/errors.ts';
 import type { WebsiteGroup } from './access.ts';
 
 /** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
@@ -35,11 +36,11 @@ export const websiteMember = (orgId: string): PluginMember => ({
   canChange: () => true,
 });
 
-const base = os.$context<{ site: Site }>();
+const base = os.$context<{ site: Site }>().errors(ERRORS);
 
 const allowed = (current: Site, group: WebsiteGroup) => {
   if (!current.access.includes(group)) {
-    throw new ORPCError('FORBIDDEN', { message: 'This API is turned off for your website' });
+    throw fail('API_OFF', 'This API is turned off for your website');
   }
 };
 
@@ -61,7 +62,7 @@ export const siteCallsCore = (group: WebsiteGroup) =>
     return next({ context: { member: websiteMember(current.orgId) } });
   });
 
-const customerBase = os.$context<{ customer: CustomerSignIn }>();
+const customerBase = os.$context<{ customer: CustomerSignIn }>().errors(ERRORS);
 
 /** Guests are served while the hotel's website API is on, and change bookings while booking is. */
 const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
@@ -70,7 +71,7 @@ const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
     .from(websiteAccess);
 
   if (!row?.enabled || (group && !row.access.includes(group))) {
-    throw new ORPCError('FORBIDDEN', { message: 'This hotel has turned off online booking' });
+    throw fail('BOOKING_OFF', 'This hotel has turned off online booking');
   }
 };
 

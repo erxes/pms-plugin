@@ -29,9 +29,10 @@ describe('desk settings', () => {
 
     await expect(
       client.payment.record({ folioId, method: 'cash', amount: NIGHT }),
-    ).rejects.toMatchObject({ data: { code: 'METHOD_OFF', method: 'cash' } });
+    ).rejects.toMatchObject({ code: 'METHOD_OFF', data: { method: 'cash' } });
     await expect(client.payment.request({ folioId, amount: NIGHT })).rejects.toMatchObject({
-      data: { code: 'METHOD_OFF', method: 'invoice' },
+      code: 'METHOD_OFF',
+      data: { method: 'invoice' },
     });
     await expect(
       client.payment.record({ folioId, method: 'card', amount: NIGHT }),
@@ -60,7 +61,8 @@ describe('desk settings', () => {
 
     await expect(checkIn()).rejects.toMatchObject({
       message: 'Add the guest’s ID document, nationality before check-in',
-      data: { code: 'GUEST_DETAILS_MISSING', missing: ['document', 'nationality'] },
+      code: 'GUEST_DETAILS_MISSING',
+      data: { missing: ['document', 'nationality'] },
     });
 
     const customerId = (await client.reservation.get({ id: reservation.id })).guests[0]?.customerId;

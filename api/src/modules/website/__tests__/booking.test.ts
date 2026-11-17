@@ -83,7 +83,7 @@ describe('website booking', () => {
     expect(answers.filter((answer) => answer.status === 200)).toHaveLength(1);
     expect(answers.filter((answer) => answer.status === 409)).toHaveLength(4);
     expect(answers.find((answer) => answer.status === 409)?.body).toMatchObject({
-      data: { code: 'NO_AVAILABILITY' },
+      code: 'NO_AVAILABILITY',
     });
   });
 
@@ -104,7 +104,7 @@ describe('website booking', () => {
     });
 
     expect(late.status).toBe(409);
-    expect(late.body).toMatchObject({ data: { code: 'HOLD_GONE' } });
+    expect(late.body).toMatchObject({ code: 'HOLD_GONE' });
     expect((await call('/holds', key, holdFor(place, 'next-guest'))).status).toBe(200);
   });
 
@@ -219,7 +219,7 @@ describe('website booking', () => {
     const refused = await call('/reservations/pay', key, { code, email: guest.email });
 
     expect(refused.status).toBe(409);
-    expect(refused.body).toMatchObject({ data: { code: 'HOLD_GONE' } });
+    expect(refused.body).toMatchObject({ code: 'HOLD_GONE' });
   });
 });
 

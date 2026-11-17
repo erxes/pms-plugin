@@ -9,18 +9,7 @@ import { needs, writes } from '#/orpc.ts';
 import { assertRoomFree } from '../inventory/availability.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote } from '../rates/quote.ts';
-import {
-  changesSomething,
-  conflict,
-  Day,
-  found,
-  Id,
-  invalid,
-  Money,
-  NOTHING_TO_CHANGE,
-  Short,
-  Text,
-} from '../shared.ts';
+import { changesSomething, Day, Id, Money, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
 import {
   assertBefore,
   assertDates,
@@ -31,6 +20,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from './place.ts';
+import { fail, found } from '#/errors.ts';
 
 const ModifyInput = z.object({
   id: Id,
@@ -99,14 +89,16 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
   const plan = await loadRatePlan(tx, next.ratePlanId);
   const discount = changes.discount ?? before.price.discount;
 
-  if (next.checkOut <= next.checkIn) throw invalid('Check-out must be after check-in');
+  if (next.checkOut <= next.checkIn)
+    throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
 
   if (next.checkIn !== before.checkIn) assertDates(next, rules.today);
 
-  if (plan.propertyId !== property.id) throw invalid('That rate plan is in another property');
+  if (plan.propertyId !== property.id)
+    throw fail('WRONG_PROPERTY', 'That rate plan is in another property', { field: 'ratePlanId' });
 
   if (plan.id !== before.ratePlanId && plan.status !== 'active') {
-    throw conflict(`${plan.name} is not active`, { code: 'RATE_PLAN_INACTIVE' });
+    throw fail('WRONG_STATUS', `${plan.name} is not active`, { status: plan.status });
   }
 
   if (discount !== before.price.discount) {
@@ -145,7 +137,7 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
     .where(eq(reservations.id, before.id))
     .returning(reservationColumns);
 
-  return found(saved, 'No such reservation');
+  return found(saved, 'reservation');
 };
 
 const modify = writes(PERMISSIONS.reservationManage)
@@ -178,7 +170,7 @@ const modify = writes(PERMISSIONS.reservationManage)
       .where(eq(reservations.id, id))
       .returning(reservationColumns);
 
-    const after = found(saved, 'No such reservation');
+    const after = found(saved, 'reservation');
 
     await announce(tx, member, { before, after, what: 'details changed' });
 
@@ -204,7 +196,7 @@ const assignRoom = writes(PERMISSIONS.reservationManage)
       .where(eq(reservations.id, before.id))
       .returning(reservationColumns);
 
-    const after = found(saved, 'No such reservation');
+    const after = found(saved, 'reservation');
 
     await announce(tx, member, {
       before,

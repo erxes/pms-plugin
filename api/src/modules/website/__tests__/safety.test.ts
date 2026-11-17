@@ -103,6 +103,6 @@ describe('website booking safety', () => {
     });
 
     expect(reused.status).toBe(409);
-    expect(reused.body).toMatchObject({ data: { code: 'IDEMPOTENCY_KEY_REUSED' } });
+    expect(reused.body).toMatchObject({ code: 'TAKEN', data: { field: 'idempotencyKey' } });
   });
 });

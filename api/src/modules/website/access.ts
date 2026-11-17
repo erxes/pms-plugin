@@ -9,7 +9,8 @@ import { recordAudit } from '#/db/outbox.ts';
 import { properties } from '#/db/schema/property.ts';
 import { WEBSITE_GROUPS, websiteAccess } from '#/db/schema/website.ts';
 import { reads, writes } from '#/orpc.ts';
-import { Id, invalid } from '../shared.ts';
+import { Id } from '../shared.ts';
+import { fail } from '#/errors.ts';
 
 export type WebsiteGroup = (typeof WEBSITE_GROUPS)[number];
 
@@ -71,7 +72,8 @@ const assertOwnProperties = async (tx: Tx, ids: string[]) => {
     .from(properties)
     .where(inArray(properties.id, ids));
 
-  if (known.length !== new Set(ids).size) throw invalid('No such property');
+  if (known.length !== new Set(ids).size)
+    throw fail('NOT_FOUND', 'No such property', { record: 'property' });
 };
 
 const get = reads(PERMISSIONS.settingsManage)

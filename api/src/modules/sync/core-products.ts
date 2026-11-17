@@ -2,24 +2,22 @@ import type { Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
+import { coreUnavailable, fail } from '#/errors.ts';
 import { logger } from '#/logger.ts';
 
 const fromCore = (error: unknown): never => {
   if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-    throw new ORPCError('BAD_REQUEST', { message: 'No such product in erxes' });
+    throw fail('NOT_FOUND', 'No such product in erxes', { record: 'product' });
   }
 
-  throw new ORPCError('SERVICE_UNAVAILABLE', {
-    message: 'erxes products could not be reached. Try again shortly.',
-    cause: error,
-  });
+  throw coreUnavailable('products', error);
 };
 
 export const getProduct = async (org: string, id: string) => {
   const product = await core.forOrg(org).products.get({ id }).catch(fromCore);
 
   if (product.archivedAt) {
-    throw new ORPCError('BAD_REQUEST', { message: `${product.name} is archived in erxes` });
+    throw fail('PRODUCT_ARCHIVED', `${product.name} is archived in erxes`);
   }
 
   return product;

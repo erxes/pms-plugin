@@ -9,7 +9,7 @@ import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
 import { balanceChanged, closeIfSettled, folioOfReservation, postItems } from '../folios/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
-import { conflict, found, Id, Short } from '../shared.ts';
+import { Id, Short } from '../shared.ts';
 import {
   assertBefore,
   lockReservation,
@@ -19,6 +19,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { confirmReservation, payloadOf, placeOf } from './place.ts';
+import { fail, found } from '#/errors.ts';
 
 interface Ending {
   reservation: ReservationRow;
@@ -44,7 +45,7 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
     .where(eq(reservations.id, reservation.id))
     .returning(reservationColumns);
 
-  const ended = found(saved, 'No such reservation');
+  const ended = found(saved, 'reservation');
   const folio = await folioOfReservation(tx, ended.id);
 
   if (fee > 0) {
@@ -159,7 +160,11 @@ const noShow = writes(PERMISSIONS.reservationCancel)
     const rules = await rulesFor(tx, member, property);
 
     if (rules.today < reservation.checkIn) {
-      throw conflict(`${reservation.number} arrives on ${reservation.checkIn}: cancel it instead`);
+      throw fail(
+        'NOT_ARRIVED',
+        `${reservation.number} arrives on ${reservation.checkIn}: cancel it instead`,
+        { checkIn: reservation.checkIn },
+      );
     }
 
     const first = reservation.price.nights[0];

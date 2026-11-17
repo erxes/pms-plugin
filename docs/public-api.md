@@ -8,7 +8,7 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 **What a key sees:** only its own organisation, only active properties, and only the properties staff chose (all when none are chosen). Another property answers 404, as if it did not exist. Each group of calls is turned on in Settings; a group that is off answers 403.
 
-**Errors** carry `code`, `status` and `message`; a 400 adds `data.issues` naming each bad field. 400 bad input, 401 no key, a wrong key or the API is off, 403 group off, 404 not found, 429 too many calls.
+**Errors** carry `code`, `status` and `message`. Branch on `code`; `message` is English, for logs. Bad input answers 400 `BAD_REQUEST` with `data.issues` naming each bad field. Other refusals have their own code and, where it helps, `data` (`NOT_FOUND` names the `record`, `TAKEN` the `field`); `/api/openapi/website.json` lists them. 401 no key, a wrong key or the API is off, 403 `API_OFF` group off, 429 too many calls.
 
 **Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
 
@@ -35,7 +35,7 @@ A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 d
    - Rate plan with a deposit: the reservation is `pending` and keeps the room until `heldUntil`. Call `POST /reservations/pay` and show its `qrImage`, `shortUrl` or bank app `links`. Once core's payment gateway says it is paid, the reservation is `confirmed`. Poll `POST /reservations/lookup` until it is. Asking to pay after `heldUntil` answers 409 `HOLD_GONE` and takes no money. A deposit paid late, once the room is gone, leaves the reservation pending for staff to refund.
 3. `POST /reservations/pay` again within 30 minutes returns the same invoice, never payable past `heldUntil`. For a confirmed reservation it asks for what is left of the stay.
 
-`/reservations/lookup`, `/pay` and `/cancel` take the booking `code` and the `email` typed when booking (any case). A wrong pair answers 404. Only bookings made on the website can be found this way. `cancellationFee` is what cancelling now costs; cancelling posts it to the folio and staff refund the rest. Repeating a create call with the same `idempotencyKey` returns the first result, code included; the same key with another hold or rate plan answers 409 `IDEMPOTENCY_KEY_REUSED`.
+`/reservations/lookup`, `/pay` and `/cancel` take the booking `code` and the `email` typed when booking (any case). A wrong pair answers 404. Only bookings made on the website can be found this way. `cancellationFee` is what cancelling now costs; cancelling posts it to the folio and staff refund the rest. Repeating a create call with the same `idempotencyKey` returns the first result, code included; the same key with another hold or rate plan answers 409 `TAKEN` with `data.field` `idempotencyKey`.
 
 Limits on top of the 1200: 120 holds and reservations a minute, and 60 lookups, payments and cancels. These are for the whole hotel, so limit each visitor on your own server too.
 
@@ -47,7 +47,7 @@ Guests sign in with erxes, not with this API: the hotel's app asks erxes for a c
 - **Their own bookings:** the app calls `/customer/*` with only the token: `GET /customer/me`, `GET /customer/reservations` (the 100 latest by check-in), `GET /customer/reservations/{number}`, `POST /customer/reservations/{number}/pay`, `POST /customer/reservations/{number}/cancel` (optional `reason`).
 - **What they see:** website bookings made while signed in, and bookings the hotel made with them as the booker (the desk finds the booker by email or phone). A website booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
 - **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them.
-- **Turned off:** while the website API is off, `/customer` answers 403. While booking is off, pay and cancel answer 403.
+- **Turned off:** while the website API is off, `/customer` answers 403. While booking is off, pay and cancel answer 403 `BOOKING_OFF`.
 - **Limits** are per guest: 300 calls a minute, 20 payments and cancels.
 
 The token lasts 15 minutes; a signed-out guest's token works until then.

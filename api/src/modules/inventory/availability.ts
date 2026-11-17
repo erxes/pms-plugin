@@ -2,7 +2,7 @@ import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, ne, or, sql } f
 import type { Tx } from '#/db/client.ts';
 import { roomBlocks, roomTypes } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { conflict, found } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, syncedAt, ...typeColumns } = getTableColumns(roomTypes);
 
@@ -24,7 +24,7 @@ export const lockRoomTypes = async (tx: Tx, ids: (string | null | undefined)[]) 
 };
 
 export const lockRoomType = async (tx: Tx, id: string) =>
-  found((await lockRoomTypes(tx, [id]))[0], 'No such room type');
+  found((await lockRoomTypes(tx, [id]))[0], 'room_type');
 
 const keepsRoom = () =>
   or(
@@ -144,8 +144,7 @@ export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
   const full = nights.filter((night) => night.available < 1).map((night) => night.night);
 
   if (full.length) {
-    throw conflict(`No ${wanted.roomType.name} room is free on ${onNights(full)}`, {
-      code: 'NO_AVAILABILITY',
+    throw fail('NO_AVAILABILITY', `No ${wanted.roomType.name} room is free on ${onNights(full)}`, {
       nights: full,
     });
   }
@@ -186,10 +185,11 @@ export const assertNotOversold = async (tx: Tx, left: RoomsLeft) => {
   const short = nights.filter((night) => night.available < 0).map((night) => night.night);
 
   if (short.length) {
-    throw conflict(`Bookings need every ${left.roomType.name} room on ${onNights(short)}`, {
-      code: 'NO_AVAILABILITY',
-      nights: short,
-    });
+    throw fail(
+      'NO_AVAILABILITY',
+      `Bookings need every ${left.roomType.name} room on ${onNights(short)}`,
+      { nights: short },
+    );
   }
 };
 
@@ -217,14 +217,14 @@ export const reservationsInRoom = (tx: Tx, wanted: RoomWanted) =>
 export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
   const { room } = wanted;
 
-  if (!room.sellable) throw conflict(`Room ${room.number} is not sold`, { code: 'ROOM_BLOCKED' });
+  if (!room.sellable) throw fail('ROOM_BLOCKED', `Room ${room.number} is not sold`);
 
   const [taken] = await reservationsInRoom(tx, wanted);
 
   if (taken) {
-    throw conflict(`Room ${room.number} is taken by ${taken.number} on those nights`, {
-      code: 'ROOM_TAKEN',
+    throw fail('ROOM_TAKEN', `Room ${room.number} is taken by ${taken.number} on those nights`, {
       reservationId: taken.id,
+      number: taken.number,
     });
   }
 
@@ -241,8 +241,6 @@ export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
     );
 
   if (block) {
-    throw conflict(`Room ${room.number} is out of order from ${block.fromDate}`, {
-      code: 'ROOM_BLOCKED',
-    });
+    throw fail('ROOM_BLOCKED', `Room ${room.number} is out of order from ${block.fromDate}`);
   }
 };

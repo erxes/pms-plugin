@@ -17,8 +17,9 @@ import { reads, writes } from '#/orpc.ts';
 import { createOrder, Order } from '../maintenance/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { changeRoomStatus, loadRoom, type RoomStatus } from '../rooms/status.ts';
-import { conflict, found, Id, Page, pageOf, Text } from '../shared.ts';
+import { Id, Page, pageOf, Text } from '../shared.ts';
 import { Checklist, createTask, lockTask, Task, taskColumns, type TaskRow } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const Listed = Task.extend({ roomNumber: z.string(), propertyName: z.string() });
 
@@ -31,13 +32,12 @@ const save = async (tx: Tx, id: string, fields: Partial<typeof housekeepingTasks
         .where(eq(housekeepingTasks.id, id))
         .returning(taskColumns)
     )[0],
-    'No such task',
+    'task',
   );
 
 const assertIn = (task: TaskRow, statuses: TaskRow['status'][]) => {
   if (!statuses.includes(task.status)) {
-    throw conflict(`This task is ${task.status.replaceAll('_', ' ')}`, {
-      code: 'WRONG_STATUS',
+    throw fail('WRONG_STATUS', `This task is ${task.status.replaceAll('_', ' ')}`, {
       status: task.status,
     });
   }
@@ -75,7 +75,7 @@ const get = reads(PERMISSIONS.housekeepingView)
   .input(z.object({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
-    found((await selectListed(tx).where(eq(housekeepingTasks.id, input.id)))[0], 'No such task'),
+    found((await selectListed(tx).where(eq(housekeepingTasks.id, input.id)))[0], 'task'),
   );
 
 const list = reads(PERMISSIONS.housekeepingView)

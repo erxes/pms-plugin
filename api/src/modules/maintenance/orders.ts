@@ -11,8 +11,6 @@ import { reads, writes } from '#/orpc.ts';
 import { releaseBlocksOf } from '../rooms/blocks.ts';
 import {
   changesSomething,
-  conflict,
-  found,
   Id,
   Money,
   NOTHING_TO_CHANGE,
@@ -30,6 +28,7 @@ import {
   OrderInput,
   type OrderRow,
 } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const Listed = Order.extend({ roomNumber: z.string().nullable(), propertyName: z.string() });
 
@@ -42,13 +41,12 @@ const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders
         .where(eq(maintenanceOrders.id, id))
         .returning(orderColumns)
     )[0],
-    'No such maintenance order',
+    'maintenance_order',
   );
 
 const assertIn = (order: OrderRow, statuses: OrderRow['status'][]) => {
   if (!statuses.includes(order.status)) {
-    throw conflict(`Maintenance ${order.number} is ${order.status.replace('_', ' ')}`, {
-      code: 'WRONG_STATUS',
+    throw fail('WRONG_STATUS', `Maintenance ${order.number} is ${order.status.replace('_', ' ')}`, {
       status: order.status,
     });
   }
@@ -100,7 +98,7 @@ const get = reads(PERMISSIONS.maintenanceView)
   .handler(async ({ input, context: { tx } }) =>
     found(
       (await selectListed(tx).where(eq(maintenanceOrders.id, input.id)))[0],
-      'No such maintenance order',
+      'maintenance_order',
     ),
   );
 

@@ -36,7 +36,7 @@ describe('every procedure', () => {
     async (_path, procedure) => {
       await expect(
         call(procedure, {}, { context: { member: nobody('org-a') } }),
-      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+      ).rejects.toMatchObject({ defined: true, code: 'NOT_ALLOWED' });
     },
   );
 

@@ -1,6 +1,5 @@
 import type { Invoice } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core } from '#/core.ts';
@@ -15,10 +14,11 @@ import { assertMethodOn, createFolioInvoice, payable, saveInvoice } from '../fol
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { cancelReservation } from '../reservations/lifecycle.ts';
 import { penaltyOf, reservationColumns, type ReservationRow } from '../reservations/model.ts';
-import { conflict, Short } from '../shared.ts';
+import { Short } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
 import { BookingCode, hashOf } from './codes.ts';
 import { site, siteCallsCore, type Site } from './site.ts';
+import { fail } from '#/errors.ts';
 
 export const PublicReservation = z.object({
   number: z.string(),
@@ -76,7 +76,7 @@ const Lookup = z.object({
 });
 
 const notFound = () =>
-  new ORPCError('NOT_FOUND', { message: 'No booking with that code and email' });
+  fail('NOT_FOUND', 'No booking with that code and email', { record: 'booking' });
 
 /** A website booking, found only with its code and the email typed when booking. */
 const reservationOf = async (
@@ -178,9 +178,7 @@ const minutesToPay = (reservation: ReservationRow) => {
     : 0;
 
   if (left < 1) {
-    throw conflict('The room is no longer kept for this booking: book again', {
-      code: 'HOLD_GONE',
-    });
+    throw fail('HOLD_GONE', 'The room is no longer kept for this booking: book again');
   }
 
   return Math.min(left, INVOICE_MINUTES);
@@ -189,7 +187,9 @@ const minutesToPay = (reservation: ReservationRow) => {
 /** What the booking still owes: the deposit while pending, the rest once confirmed. */
 const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationRow) => {
   if (reservation.status !== 'pending' && reservation.status !== 'confirmed') {
-    throw conflict(`This booking is ${reservation.status}`);
+    throw fail('WRONG_STATUS', `This booking is ${reservation.status}`, {
+      status: reservation.status,
+    });
   }
 
   await assertMethodOn(tx, member.orgId, 'invoice');
@@ -197,14 +197,14 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
   const expiresInMinutes = minutesToPay(reservation);
   const folio = await folioOfReservation(tx, reservation.id);
 
-  if (!folio) throw conflict('This booking has no folio');
+  if (!folio) throw fail('NO_FOLIO', 'This booking has no folio');
 
   const target =
     reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
 
   const amount = target - (await totalOf(tx, folio.id)).paid;
 
-  if (amount < 1) throw conflict('Nothing is due', { code: 'NOTHING_DUE' });
+  if (amount < 1) throw fail('NOTHING_DUE', 'Nothing is due', { due: 0 });
 
   return {
     folio,

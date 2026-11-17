@@ -18,11 +18,11 @@ import { NoticeRules, rulesOf } from '../notifications/notices.ts';
 import {
   CancellationPolicy,
   changesSomething,
-  found,
   NOTHING_TO_CHANGE,
   Percent,
   TimeOfDay,
 } from '../shared.ts';
+import { found } from '#/errors.ts';
 
 const {
   orgId,
@@ -54,7 +54,7 @@ export type SettingsRow = z.infer<typeof Settings>;
 export const settingsOf = async (tx: Tx, org: string) => {
   await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
 
-  return found((await tx.select(columns).from(settings))[0], 'No settings');
+  return found((await tx.select(columns).from(settings))[0], 'settings');
 };
 
 const COUNTERS = {
@@ -85,7 +85,7 @@ export const nextNumber = async (tx: Tx, org: string, kind: keyof typeof COUNTER
     .set(bump)
     .returning({ prefix, number: sql<number>`${counter} - 1` });
 
-  const taken = found(row, 'No settings');
+  const taken = found(row, 'settings');
 
   return `${taken.prefix}-${String(taken.number).padStart(6, '0')}`;
 };
@@ -155,7 +155,7 @@ const update = writes(PERMISSIONS.settingsManage)
       changes: { before, after: input },
     });
 
-    return shown(found(saved, 'No settings'));
+    return shown(found(saved, 'settings'));
   });
 
 const OVERRIDABLE = [
@@ -209,7 +209,7 @@ const usage = reads(PERMISSIONS.view)
         .map((place) => ({ id: place.id, name: place.name }));
 
     return {
-      next: found(counters, 'No settings'),
+      next: found(counters, 'settings'),
       overrides: {
         holdMinutes: setting('holdMinutes'),
         checkInTime: setting('checkInTime'),

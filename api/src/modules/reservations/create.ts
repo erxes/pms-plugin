@@ -13,17 +13,7 @@ import { convertHold, holdToUse, loadHold } from '../inventory/holds.ts';
 import { openProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote, type RatePlanRow } from '../rates/quote.ts';
 import { nextNumber } from '../settings/settings.ts';
-import {
-  conflict,
-  Day,
-  found,
-  Id,
-  IdempotencyKey,
-  invalid,
-  Money,
-  Short,
-  Text,
-} from '../shared.ts';
+import { Day, Id, IdempotencyKey, Money, Short, Text } from '../shared.ts';
 import {
   assertDates,
   lockReservation,
@@ -32,6 +22,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { assertPlaceFree, confirmReservation, payloadOf, type Place, placeOf } from './place.ts';
+import { fail, found } from '#/errors.ts';
 
 export const Booking = z.object({
   propertyId: Id,
@@ -104,12 +95,14 @@ export const linkGuests = async (
 };
 
 const assertOnSale = (propertyId: string, place: Place, plan: RatePlanRow) => {
-  if (place.booked.status !== 'active') throw conflict(`${place.booked.name} is not sold`);
+  if (place.booked.status !== 'active')
+    throw fail('WRONG_STATUS', `${place.booked.name} is not sold`, { status: place.booked.status });
 
-  if (plan.propertyId !== propertyId) throw invalid('That rate plan is in another property');
+  if (plan.propertyId !== propertyId)
+    throw fail('WRONG_PROPERTY', 'That rate plan is in another property', { field: 'ratePlanId' });
 
   if (plan.status !== 'active') {
-    throw conflict(`${plan.name} is not active`, { code: 'RATE_PLAN_INACTIVE' });
+    throw fail('WRONG_STATUS', `${plan.name} is not active`, { status: plan.status });
   }
 };
 
@@ -184,7 +177,7 @@ export const createReservation = async (
     })
     .returning(reservationColumns);
 
-  const reservation = found(saved, 'The reservation was not saved');
+  const reservation = found(saved, 'reservation');
 
   await linkGuests(tx, member, {
     reservationId: reservation.id,

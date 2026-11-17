@@ -7,7 +7,8 @@ import { customers } from '#/db/schema/customers.ts';
 import { type CancellationTier, rooms, roomTypes } from '#/db/schema/property.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { PriceSnapshot } from '../rates/quote.ts';
-import { CancellationPolicy, conflict, found, invalid } from '../shared.ts';
+import { CancellationPolicy } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, idempotencyKey, contactName, contactEmail, contactPhone, ...columns } =
   getTableColumns(reservations);
@@ -65,12 +66,12 @@ export const selectListed = (tx: Tx) =>
     .leftJoin(customers, eq(customers.customerId, reservationGuests.customerId));
 
 export const listedReservation = async (tx: Tx, id: string) =>
-  found((await selectListed(tx).where(eq(reservations.id, id)))[0], 'No such reservation');
+  found((await selectListed(tx).where(eq(reservations.id, id)))[0], 'reservation');
 
 export const lockReservation = async (tx: Tx, id: string) =>
   found(
     (await tx.select(columns).from(reservations).where(eq(reservations.id, id)).for('update'))[0],
-    'No such reservation',
+    'reservation',
   );
 
 export const keepsItsRoom = (reservation: Pick<ReservationRow, 'status' | 'heldUntil'>) =>
@@ -81,17 +82,20 @@ export const keepsItsRoom = (reservation: Pick<ReservationRow, 'status' | 'heldU
     reservation.heldUntil.getTime() > Date.now());
 
 export const assertDates = (stay: { checkIn: string; checkOut: string }, today: string) => {
-  if (stay.checkOut <= stay.checkIn) throw invalid('Check-out must be after check-in');
+  if (stay.checkOut <= stay.checkIn)
+    throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
 
-  if (stay.checkIn < today) throw invalid(`Check-in can't be before today (${today})`);
+  if (stay.checkIn < today)
+    throw fail('CHECK_IN_PAST', `Check-in can't be before today (${today})`, { today });
 };
 
 export const assertBefore = (reservation: ReservationRow, statuses: ReservationRow['status'][]) => {
   if (!statuses.includes(reservation.status)) {
-    throw conflict(`Reservation ${reservation.number} is ${reservation.status.replace('_', ' ')}`, {
-      code: 'WRONG_STATUS',
-      status: reservation.status,
-    });
+    throw fail(
+      'WRONG_STATUS',
+      `Reservation ${reservation.number} is ${reservation.status.replace('_', ' ')}`,
+      { status: reservation.status },
+    );
   }
 };
 
