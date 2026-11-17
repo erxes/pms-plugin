@@ -89,6 +89,9 @@ export const createApp = () => {
   const app = express();
 
   app.disable('x-powered-by');
+  // The proxies in front (core's nginx, the host's, a Docker network) name the client, as for
+  // core; a caller on a public address can't make one up. Rate limits count by it.
+  app.set('trust proxy', 'loopback, linklocal, uniquelocal');
   app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers["x-api-key"]'] }));
 
   // Core's API reference fetches the documents from web at the organisation's own address.
