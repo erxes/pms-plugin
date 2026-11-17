@@ -1,0 +1,89 @@
+import { randomInt } from 'node:crypto';
+import type { Page } from '@playwright/test';
+import { daysFromNow } from './desk.ts';
+import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+
+/** Narrows the guest list by name through core's filter bar. */
+const filterByName = async (page: Page, value: string) => {
+  await page.getByRole('button', { name: 'Шүүлтүүр', exact: true }).click();
+  await page.getByRole('option', { name: 'Нэр' }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Утга' }).fill(value);
+  await page.keyboard.press('Enter');
+};
+
+test('a guest is found by name, and core’s customer panel shows their details and bookings', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  // Digits, so the name is unique and the page stays free of Latin letters.
+  const tag = String(randomInt(100_000, 1_000_000));
+  const name = `Ану Болд${tag}`;
+
+  const reservation = await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    checkIn: daysFromNow(3),
+    checkOut: daysFromNow(5),
+    guests: [{ firstName: 'Ану', lastName: `Болд${tag}` }],
+    confirm: true,
+  });
+
+  await page.goto('/pms/guests');
+  await filterByName(page, tag);
+
+  const rows = page.getByRole('main').getByRole('table').getByRole('row');
+
+  await expect(page.getByRole('main')).toContainText('1 бүртгэл');
+  await expect(rows.filter({ hasText: name })).toHaveCount(1);
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  // The guest is core's customer: core's panel, with the plugin's Guest section in it.
+  await rows.getByText(name).click();
+
+  const panel = page.getByRole('complementary').filter({ hasText: name });
+  const details = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
+  const nationality = details.getByRole('textbox', { name: 'Иргэншил' });
+
+  await expect(details.getByRole('heading', { name: 'Зочин' })).toBeVisible();
+  await nationality.fill('Монгол');
+  await Promise.all([
+    page.waitForResponse(
+      (answer) => answer.url().endsWith('/rpc/guest/update') && answer.status() === 200,
+    ),
+    details.getByRole('button', { name: 'Хадгалах' }).click(),
+  ]);
+
+  // The list behind the panel shows the change, and the panel keeps it after a reload.
+  await expect(rows.filter({ hasText: name })).toContainText('Монгол');
+  await page.reload();
+  await expect(nationality).toHaveValue('Монгол');
+
+  // Core's Reservations tab lists the guest's booking, and it opens.
+  await panel.getByRole('button', { name: /бусад$/u }).click();
+  await page.getByRole('menuitem', { name: 'Захиалга' }).click();
+
+  const bookings = panel.getByRole('tabpanel', { name: 'Захиалга' });
+
+  await expect(bookings).toContainText(reservation.number);
+  await expect(bookings).toContainText('Баталгаажсан');
+  await expectMongolian(bookings);
+});
+
+test('a filter that matches no guest says so and clears', async ({ page }) => {
+  await page.goto('/pms/guests');
+  await filterByName(page, 'Ийм нэртэй зочин алга');
+
+  const main = page.getByRole('main');
+
+  await expect(main).toContainText('Эдгээр шүүлтүүрт тохирох зочид алга');
+  await expect(main).toContainText('0 бүртгэл');
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  await main.getByRole('button', { name: 'Шүүлтүүр цэвэрлэх' }).click();
+  await expect(main.getByRole('table').getByRole('row').nth(1)).toBeVisible();
+  await expect(page).not.toHaveURL(/advanced=/u);
+});
