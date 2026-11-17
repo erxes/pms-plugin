@@ -72,6 +72,24 @@ test('a guest is found by name, and core’s customer panel shows their details 
   await expectMongolian(bookings);
 });
 
+test('a company’s Reservations tab says bookings belong to its people', async ({ page, api }) => {
+  const name = `Говь ${String(randomInt(100_000, 1_000_000))}`;
+  const company = await api.companies.create({ primaryName: name });
+
+  await page.goto(`/pms/guests?panel=/detail/company/${company.id}`);
+
+  const panel = page.getByRole('complementary').filter({ hasText: name });
+
+  await panel.getByRole('button', { name: /бусад$/u }).click();
+  await page.getByRole('menuitem', { name: 'Захиалга' }).click();
+
+  const bookings = panel.getByRole('tabpanel', { name: 'Захиалга' });
+
+  await expect(bookings).toContainText('Захиалга хүнд бүртгэгддэг');
+  await expect(bookings.getByRole('button', { name: 'Шинэ захиалга' })).toHaveCount(0);
+  await expectMongolian(bookings);
+});
+
 test('a filter that matches no guest says so and clears', async ({ page }) => {
   await page.goto('/pms/guests');
   await filterByName(page, 'Ийм нэртэй зочин алга');
