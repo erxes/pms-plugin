@@ -2,7 +2,15 @@ import type * as Sdk from '@erxes/plugin-sdk';
 import { DeliveredEvent } from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { payInvoice } from '#/test/fake-payments.ts';
-import { clientAs, daysFromNow, hotel, letHoldsRunOut, newOrg, NIGHT } from '#/test/helpers.ts';
+import {
+  clientAs,
+  daysFromNow,
+  eventsOf,
+  hotel,
+  letHoldsRunOut,
+  newOrg,
+  NIGHT,
+} from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 
@@ -169,6 +177,33 @@ describe('website booking', () => {
       status: 'confirmed',
       paid: Math.round(2 * NIGHT * 0.3),
     });
+  });
+
+  it('confirms once and counts the deposit once when core delivers the payment twice at once', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const plan = await depositPlan(client, place, 30);
+    const key = await websiteKey(client);
+    const { code } = Booked.parse((await book(key, place, plan.id, 'twice')).body);
+    const lookup = { code, email: guest.email };
+
+    await call('/reservations/pay', key, lookup);
+
+    const folio = (await client.folio.list({})).items[0];
+
+    const invoiceId =
+      (await client.folio.get({ id: folio?.id ?? '' })).payments[0]?.invoiceId ?? '';
+
+    await Promise.all([paidInCore(org, invoiceId), paidInCore(org, invoiceId)]);
+
+    expect((await call('/reservations/lookup', key, lookup)).body).toMatchObject({
+      status: 'confirmed',
+      paid: Math.round(2 * NIGHT * 0.3),
+    });
+    expect(
+      (await eventsOf(org)).filter((event) => event.type === 'pms.reservation.confirmed'),
+    ).toHaveLength(1);
   });
 
   it('takes no money once the room is no longer kept', async () => {
