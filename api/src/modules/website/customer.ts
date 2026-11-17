@@ -2,7 +2,7 @@ import type { CustomerSignIn } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { type Tx, withOrg } from '#/db/client.ts';
+import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
@@ -66,7 +66,7 @@ const bookedOnline = async (tx: Tx, customer: CustomerSignIn, number: string) =>
   return reservation;
 };
 
-const me = guest
+const me = guest()
   .route({ method: 'GET', path: '/me', tags: ['Customer'] })
   .output(
     z.object({
@@ -85,7 +85,7 @@ const me = guest
     return { id: customer.customerId, ...(row ?? { name: '', email: null, phone: null }) };
   });
 
-const list = guest
+const list = guest()
   .route({ method: 'GET', path: '/reservations', tags: ['Customer'] })
   .output(z.array(PublicReservation))
   .handler(async ({ context: { tx, customer } }) => {
@@ -105,7 +105,7 @@ const list = guest
     return shown;
   });
 
-const get = guest
+const get = guest()
   .route({ method: 'GET', path: '/reservations/{number}', tags: ['Customer'] })
   .input(ByNumber)
   .output(PublicReservation)
@@ -118,19 +118,15 @@ const pay = guestCallsCore
   .input(ByNumber)
   .output(Payment)
   .handler(({ input, context: { customer, member } }) =>
-    withOrg(customer.orgId, async (tx) =>
-      payOnline(tx, member, await bookedOnline(tx, customer, input.number)),
-    ),
+    payOnline(member, (tx) => bookedOnline(tx, customer, input.number)),
   );
 
-const cancel = guestCallsCore
+const cancel = guest('booking')
   .route({ method: 'POST', path: '/reservations/{number}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
-  .handler(({ input, context: { customer, member } }) =>
-    withOrg(customer.orgId, async (tx) =>
-      cancelOnline(tx, member, await bookedOnline(tx, customer, input.number), input.reason),
-    ),
+  .handler(async ({ input, context: { tx, customer, member } }) =>
+    cancelOnline(tx, member, await bookedOnline(tx, customer, input.number), input.reason),
   );
 
 /** `/customer`: a guest signed in through core, from the hotel's own app or site. */

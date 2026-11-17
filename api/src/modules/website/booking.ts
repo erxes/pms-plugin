@@ -29,7 +29,7 @@ const shownHold = (hold: Awaited<ReturnType<typeof loadHold>>) => ({
 /** Website keys never meet the desk's: each is stored with this prefix. */
 const ownKey = (key: string) => `website:${key}`;
 
-const createHold = siteCallsCore('booking')
+const createHold = site('booking')
   .route({ method: 'POST', path: '/holds', tags: ['Booking'] })
   .input(
     z.object({
@@ -41,15 +41,13 @@ const createHold = siteCallsCore('booking')
     }),
   )
   .output(PublicHold)
-  .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) => {
-      await propertyFor(tx, current, input.propertyId);
+  .handler(async ({ input, context: { tx, site: current, member } }) => {
+    await propertyFor(tx, current, input.propertyId);
 
-      return shownHold(
-        await placeHold(tx, member, { ...input, idempotencyKey: ownKey(input.idempotencyKey) }),
-      );
-    }),
-  );
+    return shownHold(
+      await placeHold(tx, member, { ...input, idempotencyKey: ownKey(input.idempotencyKey) }),
+    );
+  });
 
 const holdOfSite = async (
   tx: Parameters<typeof loadHold>[0],
@@ -71,19 +69,17 @@ const getHold = site('booking')
     shownHold(await holdOfSite(tx, current, input.id)),
   );
 
-const releaseOwnHold = siteCallsCore('booking')
+const releaseOwnHold = site('booking')
   .route({ method: 'POST', path: '/holds/{id}/release', tags: ['Booking'] })
   .input(z.object({ id: Id }))
   .output(PublicHold)
-  .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) => {
-      const hold = await holdOfSite(tx, current, input.id);
+  .handler(async ({ input, context: { tx, site: current, member } }) => {
+    const hold = await holdOfSite(tx, current, input.id);
 
-      if (hold.status === 'confirmed') throw conflict('This hold became a reservation');
+    if (hold.status === 'confirmed') throw conflict('This hold became a reservation');
 
-      return shownHold(await releaseHold(tx, member, hold.id));
-    }),
-  );
+    return shownHold(await releaseHold(tx, member, hold.id));
+  });
 
 const Guest = z.object({
   firstName: z.string().trim().min(1).max(100),

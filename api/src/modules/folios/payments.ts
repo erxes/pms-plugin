@@ -107,14 +107,11 @@ interface InvoiceAsked {
   taxReceipt?: boolean;
 }
 
-/** A core invoice for `amount` on the folio, kept as a pending payment until core says it is paid. */
-export const requestInvoice = async (
-  member: { orgId: string; userId: string },
-  folio: Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>,
-  asked: InvoiceAsked,
-  inTx?: Tx,
-) => {
-  const invoice = await core.forOrg(member.orgId).payments.createInvoice({
+type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
+
+/** A core invoice for `amount` on the folio. Call it outside any transaction. */
+export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: InvoiceAsked) =>
+  core.forOrg(orgId).payments.createInvoice({
     amount: asked.amount,
     currency: folio.currency,
     description: `Folio ${folio.number}`,
@@ -126,32 +123,35 @@ export const requestInvoice = async (
     taxReceipt: asked.taxReceipt,
   });
 
-  const save = async (tx: Tx) => {
-    const [saved] = await tx
-      .insert(folioPayments)
-      .values({
-        orgId: member.orgId,
-        folioId: folio.id,
-        method: 'invoice',
-        invoiceId: invoice.id,
-        amount: asked.amount,
-        createdBy: member.userId,
-      })
-      .returning(paymentColumns);
+/** Keeps a core invoice as a pending payment on the folio until core says it is paid. */
+export const saveInvoice = async (
+  tx: Tx,
+  member: { orgId: string; userId: string },
+  folioId: string,
+  invoice: Pick<Invoice, 'id' | 'amount'>,
+) => {
+  const [saved] = await tx
+    .insert(folioPayments)
+    .values({
+      orgId: member.orgId,
+      folioId,
+      method: 'invoice',
+      invoiceId: invoice.id,
+      amount: invoice.amount,
+      createdBy: member.userId,
+    })
+    .returning(paymentColumns);
 
-    return found(saved, 'The payment was not saved');
-  };
-
-  const payment = await (inTx ? save(inTx) : withOrg(member.orgId, save));
-
-  return {
-    ...payment,
-    expiresAt: invoice.expiresAt,
-    qrImage: invoice.payment.qrImage,
-    shortUrl: invoice.payment.shortUrl,
-    links: invoice.payment.links,
-  };
+  return found(saved, 'The payment was not saved');
 };
+
+/** What the payer sees of an invoice: how to pay it and until when. */
+export const payable = (invoice: Pick<Invoice, 'expiresAt' | 'payment'>) => ({
+  expiresAt: invoice.expiresAt,
+  qrImage: invoice.payment.qrImage,
+  shortUrl: invoice.payment.shortUrl,
+  links: invoice.payment.links,
+});
 
 const request = callsCore(PERMISSIONS.paymentManage)
   .input(
@@ -186,7 +186,10 @@ const request = callsCore(PERMISSIONS.paymentManage)
       throw conflict('That is more than what is left to pay', { code: 'NOTHING_DUE', due });
     }
 
-    return requestInvoice(member, folio, { ...input, amount });
+    const invoice = await createFolioInvoice(member.orgId, folio, { ...input, amount });
+    const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));
+
+    return { ...payment, ...payable(invoice) };
   });
 
 const record = writes(PERMISSIONS.paymentManage)

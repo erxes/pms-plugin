@@ -48,7 +48,9 @@ export const site = (group: WebsiteGroup) =>
   base.use(async ({ context: { site: current }, next }) => {
     allowed(current, group);
 
-    return withOrg(current.orgId, async (tx) => next({ context: { tx } }));
+    return withOrg(current.orgId, async (tx) =>
+      next({ context: { tx, member: websiteMember(current.orgId) } }),
+    );
   });
 
 /** As `site`, with no transaction open, for procedures that call core first. */
@@ -72,16 +74,17 @@ const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
   }
 };
 
-/** A signed-in guest's procedure, in the organisation core signed them in to. */
-export const guest = customerBase.use(async ({ context: { customer }, next }) =>
-  withOrg(customer.orgId, async (tx) => {
-    await websiteOn(tx);
+/** A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on too. */
+export const guest = (group?: WebsiteGroup) =>
+  customerBase.use(async ({ context: { customer }, next }) =>
+    withOrg(customer.orgId, async (tx) => {
+      await websiteOn(tx, group);
 
-    return next({ context: { tx } });
-  }),
-);
+      return next({ context: { tx, member: websiteMember(customer.orgId) } });
+    }),
+  );
 
-/** As `guest`, with no transaction open, for procedures that call core first. */
+/** As `guest('booking')`, with no transaction open, for procedures that call core first. */
 export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
   await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
 

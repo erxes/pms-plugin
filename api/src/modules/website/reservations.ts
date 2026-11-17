@@ -1,3 +1,4 @@
+import type { Invoice } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { and, desc, eq, sql } from 'drizzle-orm';
@@ -7,9 +8,10 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
+import { logger } from '#/logger.ts';
 import { daysBetween } from '#/lib/dates.ts';
-import { folioOfReservation, totalOf } from '../folios/model.ts';
-import { assertMethodOn, requestInvoice } from '../folios/payments.ts';
+import { folioOfReservation, lockFolio, totalOf } from '../folios/model.ts';
+import { assertMethodOn, createFolioInvoice, payable, saveInvoice } from '../folios/payments.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { cancelReservation } from '../reservations/lifecycle.ts';
 import { penaltyOf, reservationColumns, type ReservationRow } from '../reservations/model.ts';
@@ -130,14 +132,12 @@ export const cancelOnline = async (
     }),
   );
 
-const cancel = siteCallsCore('booking')
+const cancel = site('booking')
   .route({ method: 'POST', path: '/reservations/cancel', tags: ['Booking'] })
   .input(Lookup.extend({ reason: Short.default('') }))
   .output(PublicReservation)
-  .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) =>
-      cancelOnline(tx, member, await reservationOf(tx, current, input), input.reason),
-    ),
+  .handler(async ({ input, context: { tx, site: current, member } }) =>
+    cancelOnline(tx, member, await reservationOf(tx, current, input), input.reason),
   );
 
 export const Payment = z.object({
@@ -150,7 +150,8 @@ export const Payment = z.object({
 
 const INVOICE_MINUTES = 30;
 
-const openInvoiceOf = async (tx: Tx, orgId: string, folioId: string, amount: number) => {
+/** The pending invoice the folio already has for `amount`, asked for in the last half hour. */
+const recentInvoiceOf = async (tx: Tx, folioId: string, amount: number) => {
   const [open] = await tx
     .select({ invoiceId: folioPayments.invoiceId })
     .from(folioPayments)
@@ -165,11 +166,7 @@ const openInvoiceOf = async (tx: Tx, orgId: string, folioId: string, amount: num
     .orderBy(desc(folioPayments.createdAt))
     .limit(1);
 
-  if (!open?.invoiceId) return null;
-
-  const invoice = await core.forOrg(orgId).payments.getInvoice({ id: open.invoiceId });
-
-  return invoice.status === 'pending' ? invoice : null;
+  return open?.invoiceId ?? null;
 };
 
 /** How long an invoice may stay payable: never past the time the room is kept. */
@@ -189,8 +186,8 @@ const minutesToPay = (reservation: ReservationRow) => {
   return Math.min(left, INVOICE_MINUTES);
 };
 
-/** An invoice for what the booking still owes: the deposit while pending, the rest once confirmed. */
-export const payOnline = async (tx: Tx, member: PluginMember, reservation: ReservationRow) => {
+/** What the booking still owes: the deposit while pending, the rest once confirmed. */
+const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationRow) => {
   if (reservation.status !== 'pending' && reservation.status !== 'confirmed') {
     throw conflict(`This booking is ${reservation.status}`);
   }
@@ -202,20 +199,77 @@ export const payOnline = async (tx: Tx, member: PluginMember, reservation: Reser
 
   if (!folio) throw conflict('This booking has no folio');
 
-  const paid = (await totalOf(tx, folio.id)).paid;
-
   const target =
     reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
 
-  const amount = target - paid;
+  const amount = target - (await totalOf(tx, folio.id)).paid;
 
   if (amount < 1) throw conflict('Nothing is due', { code: 'NOTHING_DUE' });
 
-  const open = await openInvoiceOf(tx, member.orgId, folio.id, amount);
+  return {
+    folio,
+    amount,
+    expiresInMinutes,
+    invoiceId: await recentInvoiceOf(tx, folio.id, amount),
+  };
+};
 
-  if (open) return { amount, expiresAt: open.expiresAt, ...open.payment };
+const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
+  if (!invoiceId) return null;
 
-  return requestInvoice(member, folio, { amount, expiresInMinutes }, tx);
+  const invoice = await core.forOrg(orgId).payments.getInvoice({ id: invoiceId });
+
+  return invoice.status === 'pending' ? invoice : null;
+};
+
+/**
+ * An invoice for what the booking still owes. Core is called with no transaction open; when
+ * the guest presses pay twice at once, the invoice saved first is the one both get, and the
+ * other is cancelled in core (or kept as a payment if core can't cancel it).
+ */
+export const payOnline = async (
+  member: PluginMember,
+  bookingOf: (tx: Tx) => Promise<ReservationRow>,
+) => {
+  const due = await withOrg(member.orgId, async (tx) => dueOnline(tx, member, await bookingOf(tx)));
+
+  const shown = (invoice: Invoice) => ({ amount: due.amount, ...payable(invoice) });
+  const open = await pendingInvoice(member.orgId, due.invoiceId);
+
+  if (open) return shown(open);
+
+  const invoice = await createFolioInvoice(member.orgId, due.folio, {
+    amount: due.amount,
+    expiresInMinutes: due.expiresInMinutes,
+  });
+
+  const earlier = await withOrg(member.orgId, async (tx) => {
+    await lockFolio(tx, due.folio.id);
+
+    const other = await recentInvoiceOf(tx, due.folio.id, due.amount);
+
+    if (!other) await saveInvoice(tx, member, due.folio.id, invoice);
+
+    return other;
+  });
+
+  if (!earlier) return shown(invoice);
+
+  const payments = core.forOrg(member.orgId).payments;
+
+  try {
+    await payments.cancelInvoice({ id: invoice.id });
+  } catch (error) {
+    logger.warn(
+      { err: error, orgId: member.orgId, invoiceId: invoice.id },
+      'a second invoice for one booking was not cancelled, so the folio keeps it',
+    );
+    await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
+
+    return shown(invoice);
+  }
+
+  return shown(await payments.getInvoice({ id: earlier }));
 };
 
 const pay = siteCallsCore('booking')
@@ -223,9 +277,7 @@ const pay = siteCallsCore('booking')
   .input(Lookup)
   .output(Payment)
   .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) =>
-      payOnline(tx, member, await reservationOf(tx, current, input)),
-    ),
+    payOnline(member, (tx) => reservationOf(tx, current, input)),
   );
 
 export const websiteReservations = { lookup: lookUp, cancel, pay };

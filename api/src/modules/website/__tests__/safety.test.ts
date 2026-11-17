@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
 import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
-import { coreInvoice } from '#/test/fake-payments.ts';
+import { coreInvoice, payableInvoices } from '#/test/fake-payments.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
@@ -11,7 +11,8 @@ const book = booker(call);
 
 describe('website booking safety', () => {
   it('asks for one invoice when the guest presses pay several times at once', async () => {
-    const client = clientAs(newOrg());
+    const org = newOrg();
+    const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
     const key = await websiteKey(client);
@@ -23,8 +24,11 @@ describe('website booking safety', () => {
 
     const folio = (await client.folio.list({})).items[0];
 
+    const { payments } = await client.folio.get({ id: folio?.id ?? '' });
+
     expect(answers.map((answer) => answer.status)).toEqual([200, 200, 200, 200]);
-    expect((await client.folio.get({ id: folio?.id ?? '' })).payments).toHaveLength(1);
+    expect(payments).toHaveLength(1);
+    expect(payableInvoices(org).map((invoice) => invoice.id)).toEqual([payments[0]?.invoiceId]);
   });
 
   it('never lets an invoice stay payable past the time the room is kept', async () => {
