@@ -160,7 +160,14 @@ const availabilityMessage = async (
         : `${reservation.roomType} running out: ${first.available} left on ${day(first.night)}`,
     body: `${reservation.property} · after ${reservation.number}`,
     entity: { entityType: 'reservation', entityId: reservation.id },
-    dedupeKey: `${notice}:${roomTypeId}:${hit.map((night) => night.night).join(',')}`,
+    dedupeKey: [
+      notice,
+      roomTypeId,
+      hit.map((night) => night.night).join(','),
+      notice === 'pms.availability.sold_out'
+        ? reservation.id
+        : Math.min(...hit.map((night) => night.available)),
+    ].join(':'),
   };
 };
 
