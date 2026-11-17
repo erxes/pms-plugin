@@ -5,6 +5,7 @@ import { createApp } from '#/server.ts';
 import {
   addCustomer,
   coreProduct,
+  deleteInCore,
   editCustomer,
   editProduct,
   mergeInCore,
@@ -203,6 +204,63 @@ describe('events from core', () => {
     await expect(deliver(org, 'core.product.updated', { entityId: productId })).resolves.toBe(204);
     await expect(client.roomType.list({ propertyId: place.property.id })).resolves.toMatchObject({
       items: [{ id: place.roomType.id, name: 'Classic double' }],
+    });
+  });
+
+  // Core retries a refused delivery for hours and then lists it as failed; a record that
+  // is gone leaves nothing to copy, so the event is done.
+  it('takes an update to a customer or product erxes has since deleted as done', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [{ firstName: 'Bat', lastName: 'Bold' }],
+    });
+
+    const { customerId } = await client.reservation.get({ id: reservation.id });
+    const productId = place.roomType.productId ?? '';
+
+    deleteInCore(org, customerId ?? '');
+    deleteInCore(org, productId);
+
+    await expect(
+      deliver(org, 'core.customer.updated', { subjectId: customerId ?? '' }),
+    ).resolves.toBe(204);
+    await expect(deliver(org, 'core.product.updated', { entityId: productId })).resolves.toBe(204);
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      guestName: 'Bat Bold',
+    });
+    await expect(client.roomType.get({ id: place.roomType.id })).resolves.toMatchObject({
+      name: 'Standard',
+    });
+  });
+
+  it('applies a merge delivered twice once', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const kept = addCustomer(org, { firstName: 'Bat', lastName: 'Bold' });
+    const twin = await client.guest.create({ firstName: 'Bat', lastName: 'B.', notes: 'Vegan' });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [{ customerId: twin.customerId }],
+    });
+
+    mergeInCore(org, kept.id, [twin.customerId]);
+
+    const merged = { subjectId: kept.id, payload: { mergedIds: [twin.customerId] } };
+
+    await expect(deliver(org, 'core.customer.merged', merged)).resolves.toBe(204);
+    await expect(deliver(org, 'core.customer.merged', merged)).resolves.toBe(204);
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      customerId: kept.id,
+      guests: [{ customerId: kept.id, notes: 'Vegan' }],
+    });
+    await expect(client.guest.list({})).resolves.toMatchObject({
+      items: [{ customerId: kept.id, notes: 'Vegan' }],
     });
   });
 });
