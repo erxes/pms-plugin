@@ -202,25 +202,3 @@ export const roomBlocks = table(
     }),
   ],
 );
-
-export const history = table(
-  'history',
-  {
-    ...base(),
-    entityType: text().notNull(),
-    entityId: text().notNull(),
-    type: text().notNull(),
-    summary: text().notNull().default(''),
-    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-    createdBy: text(),
-  },
-  (t) => [
-    index('pms_history_org_entity_idx').on(
-      t.orgId,
-      t.entityType,
-      t.entityId,
-      t.createdAt.desc(),
-      t.id.desc(),
-    ),
-  ],
-);

@@ -80,30 +80,6 @@ export const holds = table(
   ],
 );
 
-export const guests = table(
-  'guests',
-  {
-    ...base(),
-    customerId: text(),
-    firstName: text().notNull(),
-    lastName: text().notNull().default(''),
-    email: text().notNull().default(''),
-    phone: text().notNull().default(''),
-    nationality: text().notNull().default(''),
-    documentType: text().notNull().default(''),
-    documentNumber: text().notNull().default(''),
-    birthDate: date({ mode: 'string' }),
-    preferences: text().notNull().default(''),
-    notes: text().notNull().default(''),
-    createdBy: text().notNull(),
-  },
-  (t) => [
-    index('pms_guests_org_created_idx').on(t.orgId, t.createdAt.desc(), t.id.desc()),
-    index('pms_guests_org_customer_idx').on(t.orgId, t.customerId),
-    unique('pms_guests_org_id_key').on(t.orgId, t.id),
-  ],
-);
-
 export const reservations = table(
   'reservations',
   {
@@ -117,9 +93,6 @@ export const reservations = table(
     groupName: text().notNull().default(''),
     channel: text({ enum: CHANNELS }).notNull().default('direct'),
     customerId: text(),
-    contactName: text().notNull().default(''),
-    contactEmail: text().notNull().default(''),
-    contactPhone: text().notNull().default(''),
     checkIn: date({ mode: 'string' }).notNull(),
     checkOut: date({ mode: 'string' }).notNull(),
     adults: integer().notNull().default(1),
@@ -186,7 +159,6 @@ export const reservationGuests = table(
     ...base(),
     reservationId: text().notNull(),
     customerId: text(),
-    guestId: text(),
     isPrimary: boolean().notNull().default(false),
   },
   (t) => [
@@ -201,21 +173,14 @@ export const reservationGuests = table(
       columns: [t.orgId, t.customerId],
       foreignColumns: [customers.orgId, customers.customerId],
     }).onUpdate('cascade'),
-    uniqueIndex('pms_reservation_guests_org_pair_key').on(t.orgId, t.reservationId, t.guestId),
     uniqueIndex('pms_reservation_guests_org_primary_key')
       .on(t.orgId, t.reservationId)
       .where(sql`${t.isPrimary}`),
-    index('pms_reservation_guests_org_guest_idx').on(t.orgId, t.guestId),
     foreignKey({
       name: 'pms_reservation_guests_reservation_fk',
       columns: [t.orgId, t.reservationId],
       foreignColumns: [reservations.orgId, reservations.id],
     }).onDelete('cascade'),
-    foreignKey({
-      name: 'pms_reservation_guests_guest_fk',
-      columns: [t.orgId, t.guestId],
-      foreignColumns: [guests.orgId, guests.id],
-    }),
   ],
 );
 

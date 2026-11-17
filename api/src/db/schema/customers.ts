@@ -1,4 +1,4 @@
-import { date, index, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import { index, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
 import { table } from '../table.ts';
 
 export const customers = table(
@@ -13,7 +13,6 @@ export const customers = table(
     nationality: text().notNull().default(''),
     documentType: text().notNull().default(''),
     documentNumber: text().notNull().default(''),
-    birthDate: date({ mode: 'string' }),
     preferences: text().notNull().default(''),
     notes: text().notNull().default(''),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

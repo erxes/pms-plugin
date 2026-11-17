@@ -12,14 +12,14 @@ import { inOrder } from '#/lib/sequence.ts';
 import { Email, Id, Short, Text } from '../shared.ts';
 import { customerCopy } from '../sync/copies.ts';
 
-const { orgId, syncedAt, birthDate, ...columns } = getTableColumns(customers);
+const { orgId, syncedAt, ...columns } = getTableColumns(customers);
 
 export const guestColumns = columns;
 
-export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt' | 'birthDate'>;
+export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt'>;
 
 export const Guest = createSelectSchema(customers)
-  .omit({ orgId: true, syncedAt: true, birthDate: true })
+  .omit({ orgId: true, syncedAt: true })
   .extend({ personalHidden: z.boolean() });
 
 export const Profile = z.object({

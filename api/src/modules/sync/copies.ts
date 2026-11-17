@@ -3,7 +3,7 @@ import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { roomTypes } from '#/db/schema/property.ts';
-import { guests, reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { inOrder } from '#/lib/sequence.ts';
 
 const nameOf = (customer: Pick<Customer, 'firstName' | 'middleName' | 'lastName'>) =>
@@ -105,7 +105,6 @@ export const mergeCustomers = async (tx: Tx, keepId: string, mergedIds: string[]
     .update(reservations)
     .set({ customerId: keepId })
     .where(inArray(reservations.customerId, mergedIds));
-  await tx.update(guests).set({ customerId: keepId }).where(inArray(guests.customerId, mergedIds));
 };
 
 export const productCopy = (product: Product) => ({

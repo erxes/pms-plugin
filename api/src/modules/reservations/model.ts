@@ -10,12 +10,11 @@ import { PriceSnapshot } from '../rates/quote.ts';
 import { CancellationPolicy } from '../shared.ts';
 import { fail, found } from '#/errors.ts';
 
-const { orgId, idempotencyKey, contactName, contactEmail, contactPhone, ...columns } =
-  getTableColumns(reservations);
+const { orgId, idempotencyKey, ...columns } = getTableColumns(reservations);
 
 export const reservationColumns = columns;
 
-type Hidden = 'orgId' | 'idempotencyKey' | 'contactName' | 'contactEmail' | 'contactPhone';
+type Hidden = 'orgId' | 'idempotencyKey';
 
 export type ReservationRow = Omit<typeof reservations.$inferSelect, Hidden>;
 
@@ -25,9 +24,6 @@ export const Reservation = createSelectSchema(reservations, {
 }).omit({
   orgId: true,
   idempotencyKey: true,
-  contactName: true,
-  contactEmail: true,
-  contactPhone: true,
 });
 
 export const ReservationListed = Reservation.extend({

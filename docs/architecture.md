@@ -149,6 +149,4 @@ which uses the email or phone core has for them.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
 - Split folios, city ledger and tax invoices.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
-- Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and
-  `pms_history`, which nothing reads or writes.
 - Deleting a room type or a rate plan (they are made inactive).
