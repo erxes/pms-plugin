@@ -5,7 +5,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
-import { addDays, daysOf, isoDay } from '~/lib/format.ts';
+import { addDays, nightsOf } from '@pms/api/dates';
+import { isoDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { CalendarGrid } from './CalendarGrid.tsx';
 
@@ -48,7 +49,7 @@ const PropertyCalendar = ({ property }: { property: ActiveProperty }) => {
       </div>
       <ErrorText error={grid.error} />
       {grid.isPending && <p className="text-sm text-muted-foreground">{t('Loading…')}</p>}
-      {grid.data && <CalendarGrid grid={grid.data} from={from} days={daysOf(from, to)} />}
+      {grid.data && <CalendarGrid grid={grid.data} from={from} days={nightsOf(from, to)} />}
     </div>
   );
 };

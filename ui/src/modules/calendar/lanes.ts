@@ -1,4 +1,4 @@
-import { nightsBetween } from '~/lib/format.ts';
+import { daysBetween } from '@pms/api/dates';
 
 export interface Bar {
   id: string;
@@ -19,8 +19,8 @@ export const spanOf = (
   first: string,
   end: string | null,
 ) => {
-  const start = Math.max(nightsBetween(range.from, first), 0);
-  const stop = Math.min(end ? nightsBetween(range.from, end) : range.days, range.days);
+  const start = Math.max(daysBetween(range.from, first), 0);
+  const stop = Math.min(end ? daysBetween(range.from, end) : range.days, range.days);
 
   return stop > start ? { start, span: stop - start } : null;
 };

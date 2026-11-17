@@ -9,7 +9,8 @@ import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { CUSTOMER_TYPE } from '~/lib/records.ts';
-import { label, nightsBetween } from '~/lib/format.ts';
+import { daysBetween } from '@pms/api/dates';
+import { label } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 
 interface Night {
@@ -89,7 +90,7 @@ const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
         <Stay checkIn={reservation.checkIn} checkOut={reservation.checkOut} />
       </DetailRow>
       <DetailRow label={t('Nights')} icon={FIELD_ICONS.date}>
-        {String(nightsBetween(reservation.checkIn, reservation.checkOut))}
+        {String(daysBetween(reservation.checkIn, reservation.checkOut))}
       </DetailRow>
       <DetailRow label={t('Room type')} icon={FIELD_ICONS.roomType}>
         {reservation.roomTypeName}
