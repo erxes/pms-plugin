@@ -1,6 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
-import type { EventType } from '#/core.ts';
+import type { EventType, PayloadOf } from '#/activity.ts';
 import type { Tx } from './client.ts';
 
 export const ENTITY_TYPES = [
@@ -25,15 +25,18 @@ export interface Entity {
   entityId: string;
 }
 
-export interface PmsEvent extends Entity {
+interface EventBase extends Entity {
   orgId: string;
-  type: EventType;
-  payload: Record<string, unknown>;
   summary: string;
   customerId?: string | null;
   actorUserId?: string | null;
   dedupeKey?: string;
 }
+
+export type PmsEvent<Type extends EventType> = EventBase & {
+  type: Type;
+  payload: PayloadOf<Type>;
+};
 
 const PAGES: Partial<Record<EntityType, string>> = {
   reservation: 'reservations',
@@ -59,7 +62,7 @@ export const WEBSITE_ACTOR = 'website';
 
 const userOf = (id: string | null | undefined) => (!id || id === WEBSITE_ACTOR ? null : id);
 
-export const publishEvent = async (tx: Tx, event: PmsEvent) => {
+export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEvent<Type>) => {
   await tx.execute(sql`
     select core_publish_event(
       p_org_id => ${event.orgId},
@@ -78,29 +81,43 @@ export const publishEvent = async (tx: Tx, event: PmsEvent) => {
   `);
 };
 
-const CHANGED = {
-  property: 'pms.property.changed',
-  room_type: 'pms.room_type.changed',
-  rate_plan: 'pms.rate_plan.changed',
-} as const;
-
 export interface Change {
-  entityType: keyof typeof CHANGED;
+  entityType: 'property' | 'room_type' | 'rate_plan';
   entityId: string;
   summary: string;
   changes?: Record<string, unknown>;
 }
 
-export const publishChange = (tx: Tx, member: { orgId: string; userId: string }, change: Change) =>
-  publishEvent(tx, {
-    orgId: member.orgId,
-    type: CHANGED[change.entityType],
-    entityType: change.entityType,
-    entityId: change.entityId,
-    payload: { id: change.entityId, ...change.changes },
-    summary: change.summary,
-    actorUserId: member.userId,
-  });
+export const publishChange = (
+  tx: Tx,
+  member: { orgId: string; userId: string },
+  change: Change,
+) => {
+  const { entityType, entityId, summary } = change;
+  const base = { orgId: member.orgId, entityType, entityId, summary, actorUserId: member.userId };
+  const changed = Object.keys(change.changes ?? {});
+
+  switch (entityType) {
+    case 'property':
+      return publishEvent(tx, {
+        ...base,
+        type: 'pms.property.changed',
+        payload: { propertyId: entityId, changed },
+      });
+    case 'room_type':
+      return publishEvent(tx, {
+        ...base,
+        type: 'pms.room_type.changed',
+        payload: { roomTypeId: entityId, changed },
+      });
+    case 'rate_plan':
+      return publishEvent(tx, {
+        ...base,
+        type: 'pms.rate_plan.changed',
+        payload: { ratePlanId: entityId, changed },
+      });
+  }
+};
 
 export interface AuditEntry {
   orgId: string;
