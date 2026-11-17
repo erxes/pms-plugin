@@ -3,12 +3,12 @@ import { OpenAPIHandler } from '@orpc/openapi/node';
 import { onError, ORPCError } from '@orpc/server';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import { config } from '#/config.ts';
 import { withOrg } from '#/db/client.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { logger } from '#/logger.ts';
 import { keyMatches, orgOfKey } from './access.ts';
-import { addressOf, type Limit, posted, rateLimited } from './limits.ts';
 import { websiteBooking } from './booking.ts';
 import { websiteCatalog } from './catalog.ts';
 import { customerRouter } from './customer.ts';
@@ -74,20 +74,23 @@ const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-const everyone = () => 'all';
+const limit = (perMinute: number, keyOf: (req: Request) => string) =>
+  rateLimit({
+    windowMs: 60_000,
+    limit: perMinute,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    keyGenerator: keyOf,
+    validate: { keyGeneratorIpFallback: false },
+    message: {
+      code: 'RATE_LIMITED',
+      status: 429,
+      message: 'Too many requests, try again in a minute',
+    },
+  });
 
-/** Per site, and per address so one client can't spend the site's minute. */
-const WEBSITE_LIMITS: Limit[] = [
-  { name: 'site', perMinute: 1200, client: everyone },
-  { name: 'address', perMinute: 600, client: addressOf },
-  { name: 'book', perMinute: 120, client: everyone, when: posted('/holds', '/reservations') },
-  {
-    name: 'manage',
-    perMinute: 60,
-    client: everyone,
-    when: posted('/reservations/lookup', '/reservations/pay', '/reservations/cancel'),
-  },
-];
+const perSite = (perMinute: number) =>
+  limit(perMinute, (req) => sites.get(req)?.orgId ?? 'unknown');
 
 /** `/public/v1`: what a hotel's website calls with its API key, server to server. */
 export const websiteApi = () => {
@@ -95,7 +98,9 @@ export const websiteApi = () => {
   const handler = new OpenAPIHandler(websiteRouter, { interceptors: [onError(logFailure)] });
 
   router.use(websiteKey);
-  router.use(rateLimited((req) => sites.get(req)?.orgId, WEBSITE_LIMITS));
+  router.use(perSite(1200));
+  router.post(['/holds', '/reservations'], perSite(120));
+  router.post(['/reservations/lookup', '/reservations/pay', '/reservations/cancel'], perSite(60));
   router.use(async (req, res, next) => {
     const site = sites.get(req);
 
@@ -127,21 +132,12 @@ const signedInGuest = async (req: Request, res: Response, next: NextFunction) =>
   next();
 };
 
-/** Per guest, and per address so one browser can't spray signed-in calls. */
-const GUEST_LIMITS: Limit[] = [
-  {
-    name: 'guest',
-    perMinute: 300,
-    client: (req) => guests.get(req)?.customerId ?? 'unknown',
-  },
-  { name: 'address', perMinute: 600, client: addressOf },
-  {
-    name: 'change',
-    perMinute: 20,
-    client: (req) => guests.get(req)?.customerId ?? 'unknown',
-    when: posted(/^\/reservations\/[^/]+\/(pay|cancel)$/),
-  },
-];
+const perGuest = (perMinute: number) =>
+  limit(perMinute, (req) => {
+    const customer = guests.get(req);
+
+    return customer ? `${customer.orgId}:${customer.customerId}` : 'unknown';
+  });
 
 /** `/customer`: a guest signed in through core, from the hotel's own app or site. */
 export const customerApi = () => {
@@ -150,7 +146,8 @@ export const customerApi = () => {
 
   router.use(cors({ origin: config.customerAppOrigins.map(originPattern), maxAge: 600 }));
   router.use(signedInGuest);
-  router.use(rateLimited((req) => guests.get(req)?.orgId, GUEST_LIMITS));
+  router.use(perGuest(300));
+  router.post(['/reservations/:number/pay', '/reservations/:number/cancel'], perGuest(20));
   router.use(async (req, res, next) => {
     const customer = guests.get(req);
 

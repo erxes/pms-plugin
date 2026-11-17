@@ -1,4 +1,4 @@
-import { boolean, index, integer, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core';
+import { boolean, index, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
 
 export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
@@ -39,24 +39,5 @@ export const websiteBookings = table(
     uniqueIndex('pms_website_bookings_org_reservation_key').on(t.orgId, t.reservationId),
     uniqueIndex('pms_website_bookings_org_code_key').on(t.orgId, t.codeHash),
     index('pms_website_bookings_org_customer_idx').on(t.orgId, t.customerId),
-  ],
-);
-
-/**
- * Calls the website and guest APIs made in the current minute, one row per organisation and
- * counted client (`<limit>:<client>`), so every replica shares one count. Unlogged: a crash
- * only resets the windows.
- */
-export const rateLimits = table(
-  'rate_limits',
-  {
-    ...base(),
-    key: text().notNull(),
-    hits: integer().notNull(),
-    resetsAt: timestamp({ withTimezone: true }).notNull(),
-  },
-  (t) => [
-    uniqueIndex('pms_rate_limits_org_key').on(t.orgId, t.key),
-    index('pms_rate_limits_org_resets_idx').on(t.orgId, t.resetsAt),
   ],
 );

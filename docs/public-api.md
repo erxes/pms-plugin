@@ -10,7 +10,7 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 **Errors** carry `code`, `status` and `message`; a 400 adds `data.issues` naming each bad field. 400 bad input, 401 no key, a wrong key or the API is off, 403 group off, 404 not found, 429 too many calls.
 
-**Limits** are per organisation: 1200 calls a minute, and 600 from any one address. Past either, calls answer 429 until the minute ends; `Retry-After` and the `RateLimit` header say when. Every API server shares the count.
+**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
 
 | Group        | Route                                                                            | Purpose                                                                                |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -48,7 +48,7 @@ Guests sign in with erxes, not with this API: the hotel's app asks erxes for a c
 - **What they see:** website bookings made while signed in, and bookings the hotel made with them as the booker (the desk finds the booker by email or phone). A website booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
 - **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them.
 - **Turned off:** while the website API is off, `/customer` answers 403. While booking is off, pay and cancel answer 403.
-- **Limits** are per guest: 300 calls a minute, 20 payments and cancels, and 600 calls from any one address.
+- **Limits** are per guest: 300 calls a minute, 20 payments and cancels.
 
 The token lasts 15 minutes; a signed-out guest's token works until then.
 

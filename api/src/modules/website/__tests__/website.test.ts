@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
+import { inOrder } from '#/lib/sequence.ts';
 import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
   ALL_GROUPS,
@@ -215,6 +216,29 @@ describe('website catalog', () => {
     expect((await call(at(-3, -1), key)).status).toBe(400);
     expect((await call(at(5, 4), key)).status).toBe(400);
   });
+});
+
+describe('website limits', () => {
+  it('answers 429 past 1200 calls a minute for one organisation, and not for another', async () => {
+    const busy = await website(clientAs(newOrg()));
+    const quiet = await website(clientAs(newOrg()));
+
+    await inOrder(Array.from({ length: 12 }), () =>
+      Promise.all(
+        Array.from({ length: 100 }, () =>
+          fetch(`${address()}/public/v1/properties`, {
+            headers: { 'x-api-key': busy },
+          }).then((response) => response.arrayBuffer()),
+        ),
+      ),
+    );
+
+    const refused = await call('/properties', busy);
+
+    expect(refused.status).toBe(429);
+    expect(refused.body.code).toBe('RATE_LIMITED');
+    expect((await call('/properties', quiet)).status).toBe(200);
+  }, 30_000);
 });
 
 describe('website document', () => {
