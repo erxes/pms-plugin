@@ -28,6 +28,13 @@ export const rangeOf = (value: unknown): DayRange => {
 
 const dateOf = (day?: string) => (day ? new Date(`${day}T00:00:00`) : undefined);
 
+/** erxes-ui's picker writes its empty text and clear button in English unless told. */
+export const usePickerText = () => {
+  const { t } = useTranslation('pms');
+
+  return { placeholder: t('Pick a date'), clearLabel: t('Clear') };
+};
+
 const useValue = <T,>(value: T | undefined, initial: T, onChange?: (next: T) => void) => {
   const [own, setOwn] = useState(initial);
 
@@ -62,6 +69,7 @@ export const RowDate = ({
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
       <DatePicker
+        {...usePickerText()}
         variant="outline"
         value={day || null}
         minDate={dateOf(min)}
@@ -102,6 +110,7 @@ export const RowRange = ({
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
       <DatePicker
+        {...usePickerText()}
         mode="range"
         variant="outline"
         value={range.from ? { from: range.from, to: range.to || null } : null}
@@ -202,6 +211,7 @@ export const RowDateTime = ({
     <PanelFormRow label={label} icon={icon} hint={hint}>
       <div className="flex gap-1">
         <DatePicker
+          {...usePickerText()}
           variant="outline"
           value={day || null}
           clearable

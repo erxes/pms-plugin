@@ -4,7 +4,7 @@ import { DatePicker } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { type DayRange, rangeOf } from '~/components/DateRows.tsx';
+import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
 import { isoDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
@@ -16,6 +16,7 @@ const Period = ({ range, onChange }: { range: DayRange; onChange: (range: DayRan
   return (
     <div className="w-72">
       <DatePicker
+        {...usePickerText()}
         mode="range"
         variant="outline"
         aria-label={t('Period')}
