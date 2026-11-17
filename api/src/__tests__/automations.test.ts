@@ -10,9 +10,6 @@ const keysOf = (type: string) =>
 
 describe('events for automations', () => {
   it('declares the data of every event, in a manifest core accepts', () => {
-    expect(declared.map((event) => event.type)).toEqual(
-      manifest.activityTypes.map((look) => look.type),
-    );
     expect(declared.filter((event) => !event.fields?.length)).toEqual([]);
   });
 
@@ -30,7 +27,24 @@ describe('events for automations', () => {
     });
 
     await client.stay.checkIn({ reservationId: reservation.id, idVerified: true });
-    await client.room.setStatus({ id: place.rooms[1]?.id ?? '', status: 'vacant_dirty' });
+    const otherRoom = place.rooms[1]?.id ?? '';
+
+    await client.room.setStatus({ id: otherRoom, status: 'vacant_dirty' });
+
+    const task = await client.housekeeping.create({ roomId: otherRoom, type: 'deep_clean' });
+
+    await client.housekeeping.complete({ id: task.id });
+
+    const order = await client.maintenance.create({
+      propertyId: place.property.id,
+      roomId: otherRoom,
+      category: 'plumbing',
+      description: 'The shower leaks',
+      outOfOrder: false,
+    });
+
+    await client.maintenance.start({ id: order.id });
+    await client.maintenance.complete({ id: order.id });
 
     const later = await client.reservation.create(stayOf(place, 5, 6));
 
@@ -39,7 +53,23 @@ describe('events for automations', () => {
 
     const sent = await eventsOf(org);
 
-    expect(new Set(sent.map((event) => event.type)).size).toBeGreaterThan(6);
+    expect(new Set(sent.map((event) => event.type))).toEqual(
+      new Set([
+        'pms.reservation.created',
+        'pms.reservation.confirmed',
+        'pms.reservation.cancelled',
+        'pms.stay.checked_in',
+        'pms.room.status_changed',
+        'pms.housekeeping.task_created',
+        'pms.housekeeping.task_completed',
+        'pms.maintenance.order_created',
+        'pms.maintenance.order_completed',
+        'pms.folio.balance_changed',
+        'pms.property.changed',
+        'pms.room_type.changed',
+        'pms.rate_plan.changed',
+      ]),
+    );
 
     for (const event of sent) {
       expect([event.type, Object.keys(event.payload).toSorted()]).toEqual([

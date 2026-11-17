@@ -99,8 +99,8 @@ the customer who booked as their subject. Four more feed the Activity tab:
 `pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`.
 
 `api/src/activity.ts` lists each event's data fields. The manifest declares them, so core's
-automation builder offers them in conditions and Insert data, and `publishEvent` refuses a
-payload that adds or drops a declared key. A `*.changed` event sends the record's id and
+automation builder offers them in conditions and Insert data. `publishEvent` takes its payload
+type from the list, so a missing key fails the type check; a test compares sent keys with it. A `*.changed` event sends the record's id and
 `changed`, the names of the fields that changed.
 
 Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's

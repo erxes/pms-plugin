@@ -41,7 +41,7 @@ const PROPERTY = field('propertyId', 'Property');
 const ROOM_TYPE = field('roomTypeId', 'Room type');
 const ROOM = field('roomId', 'Room');
 const RESERVATION = field('reservationId', 'Reservation');
-const NUMBER = field('number', 'Number');
+const NUMBER = field('number', 'Reservation number');
 const CHECK_IN = field('checkIn', 'Check-in', 'date');
 const CHECK_OUT = field('checkOut', 'Check-out', 'date');
 const REFERENCE = field('externalReference', 'Outside reference');
@@ -160,7 +160,7 @@ const EVENT_FIELDS = {
   ],
   'pms.maintenance.order_created': [
     ORDER,
-    NUMBER,
+    field('number', 'Order number'),
     PROPERTY,
     ROOM,
     ROOM_NUMBER,
@@ -170,7 +170,7 @@ const EVENT_FIELDS = {
   ],
   'pms.maintenance.order_completed': [
     ORDER,
-    NUMBER,
+    field('number', 'Order number'),
     PROPERTY,
     ROOM,
     CATEGORY,
@@ -181,7 +181,7 @@ const EVENT_FIELDS = {
   ],
   'pms.folio.balance_changed': [
     field('folioId', 'Folio'),
-    NUMBER,
+    field('number', 'Folio number'),
     RESERVATION,
     CURRENCY,
     REASON,
