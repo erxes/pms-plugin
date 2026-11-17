@@ -120,7 +120,14 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const panel = useRecordPanel();
   const { onSuccess } = useAfterChange(done);
   const checkOut = useMutation(orpc.stay.checkOut.mutationOptions({ onSuccess }));
-  const due = balanceDueOf(checkOut.error);
+  const settle = useSettings().data?.settleAtCheckOut ?? true;
+
+  // What is owed is known before the desk asks; the API's refusal covers a payment
+  // that changed it since.
+  const owed =
+    settle && reservation.folio.totals.balance > 0 ? reservation.folio.totals.balance : null;
+
+  const due = balanceDueOf(checkOut.error)?.balance ?? owed;
   const leave = due !== null && can('pms.folio.close');
 
   const save = (form: FormData) =>
@@ -134,13 +141,13 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       save={save}
       onCancel={done}
       pending={checkOut.isPending}
-      error={due ? null : checkOut.error}
+      error={due === null ? checkOut.error : null}
       submit={t('Check out')}
     >
       {due && (
         <div className="flex flex-col items-start gap-1 px-2 py-1 text-xs">
           <span>
-            {t('Balance due')}: <Money amount={due.balance} currency={reservation.currency} />
+            {t('Balance due')}: <Money amount={due} currency={reservation.currency} />
           </span>
           <Button type="button" variant="ghost" size="sm" onClick={() => panel?.setTab('folio')}>
             {t('Open the folio')}
