@@ -135,10 +135,10 @@ export const expectAccessible = async (page: Page) => {
 
 /**
  * What a Mongolian page keeps in Latin letters: codes in capitals (MNT, STD, RS-000001),
- * time zones, addresses and a few names.
+ * time zones, web and email addresses and a few names.
  */
 const KEPT =
-  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\b(RevPAR|eBarimt|QPay|erxes)\b/g;
+  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\b(RevPAR|eBarimt|QPay|erxes)\b/g;
 
 /**
  * English that core or erxes-ui shows inside the plugin's area, which the plugin can't
