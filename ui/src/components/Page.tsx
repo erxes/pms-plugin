@@ -13,6 +13,7 @@ import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
+import { ErrorMessage } from '~/lib/errors.ts';
 import { PropertySelect, useProperty } from '~/lib/property.tsx';
 
 export interface Crumb {
@@ -150,10 +151,10 @@ export const Section = ({
   </section>
 );
 
-export const ErrorText = ({ error }: { error: { message: string } | null | undefined }) =>
+export const ErrorText = ({ error }: { error: unknown }) =>
   error ? (
     <p role="alert" className="p-4 text-sm text-destructive">
-      {error.message}
+      <ErrorMessage error={error} />
     </p>
   ) : null;
 

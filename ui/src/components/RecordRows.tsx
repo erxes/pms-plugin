@@ -2,6 +2,7 @@ import { IconPlus } from '@tabler/icons-react';
 import { Button, Skeleton, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ErrorMessage } from '~/lib/errors.ts';
 
 const Note = ({ children }: { children: ReactNode }) => (
   <p className="px-2 py-1 text-xs text-muted-foreground">{children}</p>
@@ -22,7 +23,12 @@ export const RecordRows = ({
 
   if (loading) return <Skeleton className="mx-2 h-8" />;
 
-  if (error) return <Note>{error.message}</Note>;
+  if (error)
+    return (
+      <Note>
+        <ErrorMessage error={error} />
+      </Note>
+    );
 
   if (empty) return <Note>{t('None yet')}</Note>;
 

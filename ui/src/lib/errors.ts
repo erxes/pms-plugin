@@ -1,0 +1,80 @@
+import { ORPCError } from '@orpc/client';
+import { useFormat } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
+import { useLabel } from './format.ts';
+
+/** A text the UI wrote itself, shown as a failure. */
+const Said = z.object({ message: z.string() });
+
+/** What a refusal's `data` may hold that its text names (the API's `ERRORS`). */
+const Facts = z
+  .object({
+    record: z.string(),
+    status: z.string(),
+    state: z.string(),
+    method: z.string(),
+    field: z.string(),
+    max: z.number(),
+    minStay: z.number(),
+    maxStay: z.number(),
+    maxAdults: z.number(),
+    maxChildren: z.number(),
+    maxOccupancy: z.number(),
+    number: z.string(),
+    currency: z.string(),
+    date: z.string(),
+    today: z.string(),
+    checkIn: z.string(),
+    checkOut: z.string(),
+    nights: z.array(z.string()),
+  })
+  .partial();
+
+/**
+ * A failure in the member's language. The API's refusals have a code, shown as `error-<CODE>`
+ * (with the `field` as i18next context when there is one), never their English `message`. A
+ * text the UI wrote itself (`{ message }`) is shown as is.
+ */
+export const useErrorText = () => {
+  const { t } = useTranslation('pms');
+  const label = useLabel();
+  const format = useFormat();
+  const day = (value?: string) => value && format.date(`${value}T00:00:00`);
+
+  return (error: unknown): string => {
+    if (error instanceof ORPCError) {
+      if (!error.defined) {
+        return error.status === 400
+          ? t('error-input', 'Check what you entered and try again')
+          : t('error-unexpected', 'Something went wrong. Try again in a moment.');
+      }
+
+      const facts = Facts.safeParse(error.data).data ?? {};
+
+      return t(`error-${error.code}`, {
+        defaultValue: error.message,
+        context: facts.field,
+        ...facts,
+        record: facts.record && label(facts.record),
+        status: facts.status && label(facts.status),
+        state: facts.state && label(facts.state),
+        method: facts.method && label(facts.method),
+        date: day(facts.date),
+        today: day(facts.today),
+        checkIn: day(facts.checkIn),
+        checkOut: day(facts.checkOut),
+        nights: facts.nights?.map(day).join(', '),
+      });
+    }
+
+    const said = Said.safeParse(error);
+
+    if (said.success && !(error instanceof Error)) return said.data.message;
+
+    return t('error-offline', 'Property management didn’t answer. Try again in a moment.');
+  };
+};
+
+/** `useErrorText` as a component, for where a failure is shown in place of content. */
+export const ErrorMessage = ({ error }: { error: unknown }) => useErrorText()(error);

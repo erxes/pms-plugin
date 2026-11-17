@@ -47,8 +47,7 @@ const useMissingDetails = (guest: Guest | undefined) => {
 };
 
 const detailsMissing = (error: unknown) =>
-  error instanceof ORPCError &&
-  z.object({ code: z.literal('GUEST_DETAILS_MISSING') }).safeParse(error.data).success;
+  error instanceof ORPCError && error.code === 'GUEST_DETAILS_MISSING';
 
 export const CheckInForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
@@ -105,14 +104,12 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
   );
 };
 
-const BalanceDue = z.object({
-  code: z.literal('BALANCE_DUE'),
-  balance: z.number(),
-  folioId: z.string(),
-});
+const BalanceDue = z.object({ balance: z.number(), folioId: z.string() });
 
 const balanceDueOf = (error: unknown) =>
-  error instanceof ORPCError ? (BalanceDue.safeParse(error.data).data ?? null) : null;
+  error instanceof ORPCError && error.code === 'BALANCE_DUE'
+    ? (BalanceDue.safeParse(error.data).data ?? null)
+    : null;
 
 export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
