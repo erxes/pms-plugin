@@ -8,7 +8,7 @@ const META: Record<GuestKey, { label: string; hint: string }> = {
   'pms.guest.confirmed': { label: 'Booking confirmed', hint: 'The dates, room and total.' },
   'pms.guest.changed': {
     label: 'Booking changed',
-    hint: 'New dates, room type or guests on a confirmed booking.',
+    hint: 'New dates, room type, guests or price on a confirmed booking.',
   },
   'pms.guest.cancelled': { label: 'Booking cancelled', hint: 'With the refund due, if any.' },
   'pms.guest.paid': { label: 'Payment receipt', hint: 'Each payment the hotel receives.' },

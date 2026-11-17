@@ -32,7 +32,6 @@ export const reservationFacts = async (tx: Tx, id: string) => {
       checkOut: reservations.checkOut,
       total: reservations.totalAmount,
       currency: reservations.currency,
-      status: reservations.status,
       channel: reservations.channel,
       createdBy: reservations.createdBy,
       customerId: reservations.customerId,
