@@ -1,4 +1,5 @@
 import { type DeliveredEvent, verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
@@ -32,6 +33,14 @@ const applyPayment = async (org: string, payload: unknown) => {
   if (payment?.status === 'paid') await confirmPaidDeposit(org, payment.folioId);
 };
 
+/** What core still has: null for a record deleted there, which leaves nothing to copy. */
+const stillInCore = <T>(read: Promise<T>) =>
+  read.catch((error: unknown) => {
+    if (error instanceof ORPCError && error.code === 'NOT_FOUND') return null;
+
+    throw error;
+  });
+
 const applyProduct = async (org: string, id: string) => {
   const [sold] = await withOrg(org, (tx) =>
     tx.select({ id: roomTypes.id }).from(roomTypes).where(eq(roomTypes.productId, id)),
@@ -39,9 +48,9 @@ const applyProduct = async (org: string, id: string) => {
 
   if (!sold) return;
 
-  const product = await core.forOrg(org).products.get({ id });
+  const product = await stillInCore(core.forOrg(org).products.get({ id }));
 
-  await withOrg(org, (tx) => refreshRoomTypes(tx, product));
+  if (product) await withOrg(org, (tx) => refreshRoomTypes(tx, product));
 };
 
 export const applyEvent = async (event: DeliveredEvent) => {
@@ -71,9 +80,9 @@ export const applyEvent = async (event: DeliveredEvent) => {
   }
 
   if (type === 'core.customer.updated') {
-    const customer = await core.forOrg(org).customers.get({ id: subjectId });
+    const customer = await stillInCore(core.forOrg(org).customers.get({ id: subjectId }));
 
-    await withOrg(org, (tx) => refreshCustomer(tx, customer));
+    if (customer) await withOrg(org, (tx) => refreshCustomer(tx, customer));
   }
 };
 
