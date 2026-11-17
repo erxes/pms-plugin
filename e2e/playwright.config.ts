@@ -29,6 +29,9 @@ export default defineConfig<object, PluginOptions>({
     pluginURL,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
+    // The manifest gives browsers the plugin as http://pms:<port>, its name on the stack's
+    // network; the stack publishes it on this host.
+    launchOptions: { args: ['--host-resolver-rules=MAP pms 127.0.0.1'] },
   },
   projects: [
     { name: 'setup', testMatch: 'owner.setup.ts' },
@@ -39,9 +42,6 @@ export default defineConfig<object, PluginOptions>({
         ...devices['Desktop Chrome'],
         colorScheme,
         storageState: OWNER_STATE,
-        // The manifest gives browsers the plugin as http://pms:<port>, its name on the
-        // stack's network; the stack publishes it on this host.
-        launchOptions: { args: ['--host-resolver-rules=MAP pms 127.0.0.1'] },
       },
     })),
   ],
