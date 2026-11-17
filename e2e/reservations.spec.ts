@@ -26,7 +26,8 @@ test('the desk books a new guest into a room and the reservation opens', async (
 
   await form.getByRole('button', { name: /^Зочин/ }).click();
   await page.keyboard.type('Болд Бат');
-  await page.getByRole('option', { name: /Болд Бат/ }).click();
+  // A new person, though another run may have added a Болд Бат already.
+  await page.getByRole('option', { name: '"Болд Бат" шинэ зочин нэмэх' }).click();
   await form.getByRole('textbox', { name: 'Утас' }).fill('99112233');
   await form.getByRole('combobox', { name: /^Өрөө/ }).click();
   await page.getByRole('option', { name: /^201/ }).click();
