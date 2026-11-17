@@ -1,13 +1,14 @@
-import { type DeliveredEvent, verifyCoreEvent } from '@erxes/plugin-sdk';
+import { type DeliveredEvent, verifyCoreEvent, verifyCoreJob } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
-import { core } from '#/core.ts';
+import { core, NOTIFY_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
+import { sendNotices } from '#/modules/notifications/send.ts';
 import { mergeCustomers, refreshCustomer, refreshRoomTypes } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
 
@@ -101,5 +102,41 @@ export const eventsRouter = (): Router => {
     }
   });
 
+  for (const [name, run] of Object.entries(JOBS)) {
+    router.post(
+      `/jobs/${name}`,
+      express.text({ type: '*/*', limit: '256kb' }),
+      async (req, res) => {
+        const body = typeof req.body === 'string' ? req.body : '';
+
+        const job = await verifyCoreJob(req.headers.authorization, body, {
+          coreUrl: config.coreUrl,
+          plugin: PLUGIN,
+        }).catch(() => null);
+
+        if (!job) {
+          res.sendStatus(401);
+
+          return;
+        }
+
+        try {
+          const done = await run(job.orgId, job.payload);
+
+          if (done) logger.info({ orgId: job.orgId, job: name, done }, 'job done');
+
+          res.sendStatus(204);
+        } catch (error) {
+          logger.error({ err: error, jobId: job.jobId, orgId: job.orgId, job: name }, 'job failed');
+          res.sendStatus(500);
+        }
+      },
+    );
+  }
+
   return router;
+};
+
+const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
+  [NOTIFY_JOB]: sendNotices,
 };

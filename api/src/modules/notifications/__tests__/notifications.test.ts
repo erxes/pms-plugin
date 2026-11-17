@@ -1,0 +1,211 @@
+import { PluginJobDelivery } from '@erxes/core-contract';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { NOTIFY_JOB } from '#/core.ts';
+import { payInvoice } from '#/test/fake-payments.ts';
+import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
+import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
+
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof Sdk>()),
+  verifyCoreJob: async (authorization: string | undefined, body: string) => {
+    if (authorization !== `Bearer ${JOB_TOKEN}`) throw new Error('invalid signature');
+
+    return PluginJobDelivery.parse(JSON.parse(body));
+  },
+}));
+
+serveApi();
+
+const team = (org: string) => {
+  const ids = {
+    owner: `owner-${org}`,
+    admin: `admin-${org}`,
+    desk: `desk-${org}`,
+    maid: `maid-${org}`,
+  };
+
+  addMember(org, ids.owner, 'owner');
+  addMember(org, ids.admin, 'admin');
+  addMember(org, ids.desk);
+  addMember(org, ids.maid);
+  addMember(org, `gone-${org}`, 'admin', false);
+
+  return ids;
+};
+
+const sent = (org: string, kind: string) =>
+  sentNotifications(org).filter((notification) => notification.kind === kind);
+
+const notifyAnswers = async (org: string, again = false) =>
+  (await runQueuedJobs(org, again))
+    .filter((job) => job.name === NOTIFY_JOB)
+    .map(({ status }) => status);
+
+describe('team notifications', () => {
+  it('tells owners and admins about a new reservation, opening it, but not the member who made it', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const place = await hotel(clientAs(org), 3);
+
+    const reservation = await clientAs(org, undefined, ids.desk).reservation.create(
+      stayOf(place, 3, 5),
+    );
+
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.reservation.created')).toEqual([
+      expect.objectContaining({
+        userIds: [ids.owner, ids.admin],
+        title: `New reservation ${reservation.number}`,
+        link: `/pms/reservations/${reservation.id}`,
+        actorUserId: ids.desk,
+      }),
+    ]);
+  });
+
+  it('sends to the people picked for it, and nothing once it is turned off', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+    const { notifications } = await client.settings.get();
+
+    const pick = (change: Partial<(typeof notifications)[number]>) =>
+      client.settings.update({
+        notifications: notifications.map((rule) =>
+          rule.notice === 'pms.reservation.created' ? { ...rule, ...change } : rule,
+        ),
+      });
+
+    await pick({ roles: [], userIds: [ids.maid] });
+    await client.reservation.create(stayOf(place, 3, 4));
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.reservation.created').map(({ userIds }) => userIds)).toEqual([
+      [ids.maid],
+    ]);
+
+    await pick({ on: false });
+    await client.reservation.create(stayOf(place, 3, 4));
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.reservation.created')).toHaveLength(1);
+  });
+
+  it('sends once when core delivers the job again', async () => {
+    const org = newOrg();
+
+    team(org);
+
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+
+    await client.reservation.create(stayOf(place, 3, 4));
+    await runQueuedJobs(org);
+    await runQueuedJobs(org, true);
+
+    expect(sent(org, 'pms.reservation.created')).toHaveLength(1);
+  });
+
+  it('books even while notifications fail, and sends them when core is back', async () => {
+    const org = newOrg();
+
+    team(org);
+
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+
+    await runQueuedJobs(org);
+    setNotificationsDown(org, true);
+
+    const reservation = await client.reservation.create({ ...stayOf(place, 3, 4), confirm: true });
+
+    expect(reservation.status).toBe('confirmed');
+    expect(await notifyAnswers(org)).toContain(500);
+
+    setNotificationsDown(org, false);
+
+    expect(await notifyAnswers(org, true)).not.toContain(500);
+    expect(sent(org, 'pms.reservation.created')).toHaveLength(1);
+  });
+
+  it('tells the person given a cleaning task, and who took the money', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const desk = clientAs(org, undefined, ids.desk);
+    const place = await hotel(clientAs(org), 3);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const task = await clientAs(org).housekeeping.create({ roomId, type: 'deep_clean' });
+
+    await clientAs(org).housekeeping.assign({ id: task.id, assigneeId: ids.maid });
+
+    const reservation = await desk.reservation.create({ ...stayOf(place, 3, 4), guests: [guest] });
+    const { folio } = await desk.reservation.get({ id: reservation.id });
+
+    await clientAs(org).payment.record({ folioId: folio.id, method: 'cash', amount: 50_000 });
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.housekeeping.assigned')).toEqual([
+      expect.objectContaining({
+        userIds: [ids.maid],
+        title: `Cleaning for you: room ${place.rooms[0]?.number}, deep clean`,
+        link: `/pms/housekeeping/${task.id}`,
+      }),
+    ]);
+    expect(sent(org, 'pms.payment.received')).toEqual([
+      expect.objectContaining({
+        userIds: [ids.desk, ids.owner, ids.admin],
+        link: `/pms/reservations/${reservation.id}`,
+      }),
+    ]);
+  });
+
+  it('tells the team once about an online payment, however often it is refreshed', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const desk = clientAs(org, undefined, ids.desk);
+    const place = await hotel(clientAs(org), 3);
+
+    const reservation = await desk.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await desk.stay.checkIn({ reservationId: reservation.id });
+
+    const { folio } = await desk.reservation.get({ id: reservation.id });
+    const payment = await desk.payment.request({ folioId: folio.id });
+
+    payInvoice(org, payment.invoiceId ?? '');
+    await desk.payment.refresh({ paymentId: payment.id });
+    await runQueuedJobs(org);
+    addMember(org, `late-${org}`, 'admin');
+    await desk.payment.refresh({ paymentId: payment.id });
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.payment.received').map(({ userIds }) => userIds)).toEqual([
+      [ids.desk, ids.owner, ids.admin],
+    ]);
+  });
+
+  it('tells managers when the last room of a type is sold', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+
+    await client.reservation.create({ ...stayOf(place, 3, 5), confirm: true });
+    await runQueuedJobs(org);
+
+    const [soldOut, ...more] = sent(org, 'pms.availability.sold_out');
+
+    expect(more).toEqual([]);
+    expect(soldOut?.userIds).toEqual([ids.owner, ids.admin]);
+    expect(soldOut?.title).toMatch(/^Standard sold out: /);
+  });
+});

@@ -24,6 +24,10 @@ export type PaymentMethod = Settings['paymentMethods'][number];
 
 export type GuestDetail = Settings['requiredGuestDetails'][number];
 
+export type NoticeRule = Settings['notifications'][number];
+
+export type NoticeKey = NoticeRule['notice'];
+
 type Translate = (key: string, defaultValue: string) => string;
 
 export const settingsSchema = (t: Translate) => {
@@ -73,6 +77,9 @@ export const settingsSchema = (t: Translate) => {
       .array(z.enum(PAYMENT_METHODS))
       .min(1, t('payment-methods-required', 'Keep at least one payment method on')),
     requiredGuestDetails: z.array(z.enum(GUEST_DETAILS)),
+    notifications: z.array(
+      z.custom<NoticeRule>((value) => typeof value === 'object' && value !== null),
+    ),
   });
 };
 
@@ -94,6 +101,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   cancellationPolicy: settings.cancellationPolicy,
   paymentMethods: settings.paymentMethods,
   requiredGuestDetails: settings.requiredGuestDetails,
+  notifications: settings.notifications,
 });
 
 export const inputOf = (values: SettingsValues): Inputs['settings']['update'] => values;

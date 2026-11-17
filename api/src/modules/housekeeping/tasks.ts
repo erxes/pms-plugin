@@ -145,10 +145,33 @@ const assign = writes(PERMISSIONS.housekeepingManage)
     }),
   )
   .output(Task)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
-    assertIn(await lockTask(tx, id), ['open', 'in_progress']);
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await lockTask(tx, id);
 
-    return save(tx, id, fields);
+    assertIn(before, ['open', 'in_progress']);
+
+    const task = await save(tx, id, fields);
+
+    if (task.assigneeId && task.assigneeId !== before.assigneeId) {
+      await publishEvent(tx, {
+        orgId: member.orgId,
+        type: 'pms.housekeeping.task_assigned',
+        entityType: 'housekeeping_task',
+        entityId: task.id,
+        payload: {
+          taskId: task.id,
+          propertyId: task.propertyId,
+          roomId: task.roomId,
+          type: task.type,
+          priority: task.priority,
+          assigneeId: task.assigneeId,
+        },
+        summary: 'Housekeeping task assigned',
+        actorUserId: member.userId,
+      });
+    }
+
+    return task;
   });
 
 const start = writes(PERMISSIONS.housekeepingWork)

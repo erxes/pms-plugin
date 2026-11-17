@@ -106,6 +106,21 @@ type from the list, so a missing key fails the type check; a test compares sent 
 Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
 Activity tab. A stay's events sit on its reservation.
 
+## Notifications
+
+Settings › Notifications lists 16 things the team can hear about, in four groups: reservations
+(new, confirmed, changed, cancelled, no-show, paid but no room free), money (payment received,
+refunded), availability (a room type running out or sold out on a night) and rooms and work (room
+out of order, cleaning given, room ready to inspect, maintenance opened, given, done). Each is on
+or off and goes to picked members, roles and, where it fits, the person responsible (who made the
+reservation, the person given the task, who opened it). A notice not saved there keeps its
+default. The member who did the action is never told.
+
+An event queues a `notify` job in its transaction (`api/src/modules/notifications/queue.ts`). The
+job reads the rule, finds active members through core and sends core's notification, keyed so a
+retry sends once. A failed send retries the job and never undoes the change. Each member chooses
+in core whether they also get them by email.
+
 ## Where it differs from the standard
 
 - One reservation is one room. A group booking is several reservations with one `groupId`

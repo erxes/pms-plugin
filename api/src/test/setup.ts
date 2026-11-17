@@ -29,7 +29,7 @@ const CORE_FUNCTIONS = readFileSync(new URL('./core-functions.sql', import.meta.
 const CORE_STAND_INS = readFileSync(
   new URL('./core-stand-ins.sql', import.meta.url),
   'utf8',
-).replace('TO ROLE;', `TO ${ROLE};`);
+).replaceAll('TO ROLE;', `TO ${ROLE};`);
 
 const urlOf = (name: string, role?: string) => {
   const url = new URL(adminUrl);

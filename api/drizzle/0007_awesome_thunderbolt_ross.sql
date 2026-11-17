@@ -1,0 +1,1 @@
+ALTER TABLE "pms_settings" ADD COLUMN "notifications" jsonb DEFAULT '[]'::jsonb NOT NULL;

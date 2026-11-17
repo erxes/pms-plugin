@@ -2,6 +2,7 @@ import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
 import { EVENT_MANIFEST } from '#/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
+import { NOTIFICATION_KINDS } from '#/modules/notifications/notices.ts';
 import { RELATIONS } from '#/relations.ts';
 
 export const core = createCoreClient({
@@ -9,6 +10,8 @@ export const core = createCoreClient({
   plugin: PLUGIN,
   clientSecret: config.pluginSecret,
 });
+
+export const NOTIFY_JOB = 'notify';
 
 export const PERMISSIONS = {
   view: 'pms.property.view',
@@ -105,6 +108,8 @@ export const manifest = {
     'products:write',
     'payments:read',
     'payments:write',
+    'notifications:write',
+    'users:read',
   ],
   subscriptions: [
     'core.payment.*',
@@ -112,7 +117,9 @@ export const manifest = {
     'core.customer.merged',
     'core.product.updated',
   ],
+  jobs: [{ name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } }],
   ...EVENT_MANIFEST,
+  notificationKinds: NOTIFICATION_KINDS,
   // Reservations and stays in core's customer filter (`relations.ts`).
   relations: RELATIONS,
   timelines: TIMELINES.map(([type, label, view]) => ({

@@ -12,6 +12,7 @@ export const EVENTS = [
   ['pms.reservation.confirmed', 'Reservation confirmed', 'IconCalendarEvent', GREEN],
   ['pms.reservation.cancelled', 'Reservation cancelled', 'IconCalendarEvent', RED],
   ['pms.reservation.no_show', 'Guest did not arrive', 'IconCalendarEvent', RED],
+  ['pms.reservation.unplaced', 'Deposit paid, but no room free', 'IconCalendarEvent', RED],
   ['pms.inventory_hold.created', 'Room held', 'IconLock', GREY],
   ['pms.inventory_hold.confirmed', 'Held room became a reservation', 'IconLock', GREEN],
   ['pms.inventory_hold.released', 'Held room released', 'IconLock', GREY],
@@ -20,10 +21,14 @@ export const EVENTS = [
   ['pms.stay.room_moved', 'Guest moved to another room', 'IconBed', YELLOW],
   ['pms.room.status_changed', 'Room status changed', 'IconBed', BLUE],
   ['pms.housekeeping.task_created', 'Housekeeping task created', 'IconSparkles', BLUE],
+  ['pms.housekeeping.task_assigned', 'Housekeeping task assigned', 'IconSparkles', BLUE],
   ['pms.housekeeping.task_completed', 'Housekeeping task completed', 'IconSparkles', GREEN],
   ['pms.maintenance.order_created', 'Maintenance order opened', 'IconTool', YELLOW],
+  ['pms.maintenance.order_assigned', 'Maintenance order assigned', 'IconTool', BLUE],
   ['pms.maintenance.order_completed', 'Maintenance order completed', 'IconTool', GREEN],
   ['pms.folio.balance_changed', 'Folio balance changed', 'IconReceipt', BLUE],
+  ['pms.folio.payment_received', 'Payment received', 'IconCash', GREEN],
+  ['pms.folio.payment_refunded', 'Payment refunded', 'IconCash', RED],
   ['pms.property.changed', 'Property changed', 'IconBuilding', GREY],
   ['pms.room_type.changed', 'Room type changed', 'IconBed', GREY],
   ['pms.rate_plan.changed', 'Rate plan changed', 'IconTag', GREY],
@@ -94,6 +99,15 @@ const HOLD_FIELDS = [
 ];
 
 const STAY_FIELDS = [STAY, RESERVATION, NUMBER, PROPERTY];
+
+const PAYMENT_FIELDS = [
+  field('paymentId', 'Payment'),
+  field('folioId', 'Folio'),
+  RESERVATION,
+  field('method', 'Method'),
+  field('amount', 'Amount', 'number'),
+  CURRENCY,
+];
 
 const EVENT_FIELDS = {
   'pms.reservation.created': [...RESERVATION_FIELDS, field('heldUntil', 'Held until', 'date')],
@@ -189,6 +203,25 @@ const EVENT_FIELDS = {
     field('paid', 'Paid', 'number'),
     field('refunded', 'Refunded', 'number'),
     field('balance', 'Balance', 'number'),
+  ],
+  'pms.folio.payment_received': PAYMENT_FIELDS,
+  'pms.folio.payment_refunded': [...PAYMENT_FIELDS, field('refunded', 'Refunded', 'number')],
+  'pms.reservation.unplaced': RESERVATION_FIELDS,
+  'pms.housekeeping.task_assigned': [
+    TASK,
+    PROPERTY,
+    ROOM,
+    field('type', 'Task type'),
+    PRIORITY,
+    ASSIGNEE,
+  ],
+  'pms.maintenance.order_assigned': [
+    ORDER,
+    field('number', 'Order number'),
+    PROPERTY,
+    ROOM,
+    PRIORITY,
+    ASSIGNEE,
   ],
   'pms.property.changed': [PROPERTY, CHANGED],
   'pms.room_type.changed': [ROOM_TYPE, CHANGED],

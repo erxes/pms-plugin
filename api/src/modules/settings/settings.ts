@@ -13,6 +13,7 @@ import {
   settings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
+import { NoticeRules, rulesOf } from '../notifications/notices.ts';
 import { CancellationPolicy, found, Percent, TimeOfDay } from '../shared.ts';
 
 const {
@@ -26,7 +27,10 @@ const {
   ...columns
 } = getTableColumns(settings);
 
-const Settings = createSelectSchema(settings, { cancellationPolicy: CancellationPolicy }).omit({
+const Settings = createSelectSchema(settings, {
+  cancellationPolicy: CancellationPolicy,
+  notifications: NoticeRules,
+}).omit({
   orgId: true,
   id: true,
   createdAt: true,
@@ -88,9 +92,14 @@ const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
     .max(options.length)
     .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
 
+const shown = <T extends { notifications: unknown }>(row: T) => ({
+  ...row,
+  notifications: rulesOf(row.notifications),
+});
+
 const get = reads(PERMISSIONS.view)
   .output(Settings)
-  .handler(async ({ context: { tx, member } }) => settingsOf(tx, member.orgId));
+  .handler(async ({ context: { tx, member } }) => shown(await settingsOf(tx, member.orgId)));
 
 const update = writes(PERMISSIONS.settingsManage)
   .input(
@@ -116,6 +125,7 @@ const update = writes(PERMISSIONS.settingsManage)
         .min(1, 'Keep at least one payment method on')
         .optional(),
       requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
+      notifications: NoticeRules.optional(),
     }),
   )
   .output(Settings)
@@ -132,7 +142,7 @@ const update = writes(PERMISSIONS.settingsManage)
       changes: { before, after: input },
     });
 
-    return found(saved, 'No settings');
+    return shown(found(saved, 'No settings'));
   });
 
 const OVERRIDABLE = [

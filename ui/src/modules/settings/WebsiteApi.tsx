@@ -6,7 +6,7 @@ import type { Inputs, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { Section } from './SettingsSections.tsx';
+import { Section } from './Section.tsx';
 
 type Access = Outputs['website']['get'];
 

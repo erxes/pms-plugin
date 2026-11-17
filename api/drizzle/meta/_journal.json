@@ -50,6 +50,13 @@
       "when": 1794875697223,
       "tag": "0006_customer_relations",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794876419649,
+      "tag": "0007_awesome_thunderbolt_ross",
+      "breakpoints": true
     }
   ]
 }
