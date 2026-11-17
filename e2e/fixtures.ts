@@ -88,13 +88,11 @@ export const pluginClient = async (
 };
 
 /**
- * Fails on serious or critical axe violations on the page as it is now, listing
- * each rule with the elements that break it.
+ * Waits for the animations that end, such as a dialog fading in: colours and visibility
+ * are checked at rest. Spinners and pulses loop forever, so they are not waited for.
  */
-export const expectAccessible = async (page: Page) => {
-  // Colours are checked at rest; spinners and pulses loop forever, so only
-  // animations that end are waited for.
-  await page.waitForFunction(() =>
+const settled = (page: Page) =>
+  page.waitForFunction(() =>
     document
       .getAnimations()
       .every(
@@ -103,6 +101,13 @@ export const expectAccessible = async (page: Page) => {
           animation.effect?.getTiming().iterations === Infinity,
       ),
   );
+
+/**
+ * Fails on serious or critical axe violations on the page as it is now, listing
+ * each rule with the elements that break it.
+ */
+export const expectAccessible = async (page: Page) => {
+  await settled(page);
 
   // erxes-ui's tabs and lists move by script after the data arrives, which getAnimations()
   // can't see, so the check runs again until the page has settled.
@@ -187,6 +192,8 @@ const textsOf = (area: Locator) =>
  */
 export const expectMongolian = async (target: Page | Locator) => {
   const root = 'goto' in target ? target.locator('main') : target;
+
+  await settled(root.page());
 
   const english = (await textsOf(root)).filter(
     (text) =>
