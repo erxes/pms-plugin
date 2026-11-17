@@ -3,11 +3,12 @@ import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
-import { core, NOTIFY_JOB } from '#/core.ts';
+import { core, NOTIFY_JOB, REMIND_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
+import { sendReminders } from '#/modules/notifications/reminders.ts';
 import { sendNotices } from '#/modules/notifications/send.ts';
 import { mergeCustomers, refreshCustomer, refreshRoomTypes } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
@@ -139,4 +140,5 @@ export const eventsRouter = (): Router => {
 
 const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
   [NOTIFY_JOB]: sendNotices,
+  [REMIND_JOB]: (orgId) => sendReminders(orgId),
 };

@@ -39,6 +39,10 @@ const KEYS = [
   'pms.maintenance.opened',
   'pms.maintenance.assigned',
   'pms.maintenance.done',
+  'pms.reminder.today',
+  'pms.reminder.not_arrived',
+  'pms.reminder.late_checkout',
+  'pms.reminder.cleaning_overdue',
 ] as const;
 
 export type NoticeKey = (typeof KEYS)[number];
@@ -153,6 +157,31 @@ const NOTICES: Record<NoticeKey, Notice> = {
     label: 'Repair done',
     triggers: ['pms.maintenance.order_completed'],
     responsible: 'creator',
+    on: true,
+    roles: [],
+  },
+  'pms.reminder.today': {
+    label: 'Today at the hotel',
+    triggers: [],
+    on: true,
+    roles: MANAGERS,
+  },
+  'pms.reminder.not_arrived': {
+    label: 'Not arrived yet',
+    triggers: [],
+    on: true,
+    roles: MANAGERS,
+  },
+  'pms.reminder.late_checkout': {
+    label: 'Late check-out',
+    triggers: [],
+    on: true,
+    roles: MANAGERS,
+  },
+  'pms.reminder.cleaning_overdue': {
+    label: 'Cleaning overdue',
+    triggers: [],
+    responsible: 'assignee',
     on: true,
     roles: [],
   },

@@ -28,6 +28,7 @@ export interface Message {
   title: string;
   body?: string;
   entity: Entity;
+  link?: string;
   dedupeKey: string;
   booker?: string;
   creator?: string;
