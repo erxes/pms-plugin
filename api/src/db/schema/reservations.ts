@@ -62,10 +62,7 @@ export const holds = table(
     createdBy: text().notNull(),
   },
   (t) => [
-    // Live holds count against availability; expired ones stay `active` and drop out by time.
-    index('pms_holds_org_property_live_idx')
-      .on(t.orgId, t.propertyId, t.expiresAt)
-      .where(sql`${t.status} = 'active'`),
+    index('pms_holds_org_type_idx').on(t.orgId, t.roomTypeId, t.status, t.checkIn),
     uniqueIndex('pms_holds_org_idempotency_key')
       .on(t.orgId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
@@ -148,23 +145,12 @@ export const reservations = table(
     uniqueIndex('pms_reservations_org_idempotency_key')
       .on(t.orgId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
-    index('pms_reservations_org_created_idx').on(t.orgId, t.createdAt, t.id),
+    index('pms_reservations_org_created_idx').on(t.orgId, t.createdAt.desc(), t.id.desc()),
     index('pms_reservations_org_property_dates_idx').on(
       t.orgId,
       t.propertyId,
       t.checkIn,
       t.checkOut,
-    ),
-    // Reservations that keep a room, by when they end: availability reads only current ones.
-    index('pms_reservations_org_property_keeps_idx')
-      .on(t.orgId, t.propertyId, t.checkOut)
-      .where(sql`${t.status} in ('pending', 'confirmed', 'checked_in')`),
-    // The front desk: arrivals, overdue and in-house by status.
-    index('pms_reservations_org_property_status_idx').on(
-      t.orgId,
-      t.propertyId,
-      t.status,
-      t.checkIn,
     ),
     index('pms_reservations_org_room_idx').on(t.orgId, t.roomId, t.checkIn),
     index('pms_reservations_org_customer_idx').on(t.orgId, t.customerId),

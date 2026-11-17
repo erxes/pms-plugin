@@ -84,9 +84,8 @@ export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Nigh
       join nights n on s.check_in <= n.night and n.night < s.check_out
       left join pms_rooms rm on rm.id = s.room_id
       where s.property_id = ${query.propertyId}
-        and s.status in ('pending', 'confirmed', 'checked_in')
-        and (s.status <> 'pending' or s.held_until > now())
-        and s.check_out > ${query.from}::date and s.check_in < ${query.to}::date
+        and (s.status in ('confirmed', 'checked_in')
+          or (s.status = 'pending' and s.held_until > now()))
         and s.id is distinct from ${query.exceptReservationId ?? null}::text
       group by 1, 2
     ),
@@ -95,7 +94,6 @@ export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Nigh
       from pms_holds h
       join nights n on h.check_in <= n.night and n.night < h.check_out
       where h.property_id = ${query.propertyId} and h.status = 'active' and h.expires_at > now()
-        and h.check_out > ${query.from}::date and h.check_in < ${query.to}::date
         and h.id is distinct from ${query.exceptHoldId ?? null}::text
       group by 1, 2
     )
@@ -163,11 +161,9 @@ export interface RoomsLeft {
 const lastCheckOut = async (tx: Tx, propertyId: string) => {
   const { rows } = await tx.execute<{ last: string | null }>(sql`
     select to_char(max(check_out), 'YYYY-MM-DD') as last from (
-      select check_out from pms_reservations
-      where property_id = ${propertyId} and status in ('pending', 'confirmed', 'checked_in')
+      select check_out from pms_reservations where property_id = ${propertyId}
       union all
-      select check_out from pms_holds
-      where property_id = ${propertyId} and status = 'active' and expires_at > now()
+      select check_out from pms_holds where property_id = ${propertyId}
     ) booked
   `);
 

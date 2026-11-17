@@ -66,10 +66,9 @@ export const housekeepingTasks = table(
       t.orgId,
       t.propertyId,
       t.status,
-      t.createdAt,
+      t.createdAt.desc(),
     ),
     index('pms_housekeeping_tasks_org_room_idx').on(t.orgId, t.roomId, t.status),
-    index('pms_housekeeping_tasks_org_created_idx').on(t.orgId, t.createdAt, t.id),
     unique('pms_housekeeping_tasks_org_id_key').on(t.orgId, t.id),
     foreignKey({
       name: 'pms_housekeeping_tasks_property_fk',
@@ -115,10 +114,9 @@ export const maintenanceOrders = table(
       t.orgId,
       t.propertyId,
       t.status,
-      t.createdAt,
+      t.createdAt.desc(),
     ),
     index('pms_maintenance_orders_org_room_idx').on(t.orgId, t.roomId),
-    index('pms_maintenance_orders_org_created_idx').on(t.orgId, t.createdAt, t.id),
     unique('pms_maintenance_orders_org_id_key').on(t.orgId, t.id),
     foreignKey({
       name: 'pms_maintenance_orders_property_fk',
