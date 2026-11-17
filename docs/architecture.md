@@ -152,4 +152,3 @@ which uses the email or phone core has for them.
 - Dropping `pms_guests`, `guest_id`, the `contact_*` columns, `pms_customers.birth_date` and
   `pms_history`, which nothing reads or writes.
 - Deleting a room type or a rate plan (they are made inactive).
-- Mongolian translations: the UI text is English, through `t()`.
