@@ -42,7 +42,7 @@ export const useLeaveGuard = (dirty: boolean) => {
         options: {
           description: t('leave-description', 'Your changes to settings will be lost.'),
           okLabel: t('Leave'),
-          cancelLabel: t('Stay'),
+          cancelLabel: t('stay-here', 'Stay'),
           variants: { ok: 'destructive' },
         },
       }).then(() => void navigate(href));

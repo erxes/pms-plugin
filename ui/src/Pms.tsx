@@ -28,9 +28,12 @@ import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { type Action, AccessGuard, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
+import { registerTranslations } from '~/i18n/i18n.ts';
 import { RECORDS } from '~/lib/records.ts';
 
 addPmsStyles();
+
+registerTranslations();
 
 const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(async () => ({ default: (await loader())[name] }));
