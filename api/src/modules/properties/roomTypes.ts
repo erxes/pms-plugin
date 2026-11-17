@@ -4,11 +4,28 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { publishChange } from '#/db/outbox.ts';
-import { properties, ROOM_TYPE_STATUSES, roomTypes } from '#/db/schema/property.ts';
+import {
+  properties,
+  ROOM_TYPE_OCCUPANCY,
+  ROOM_TYPE_STATUSES,
+  roomTypes,
+} from '#/db/schema/property.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { roomTypeColumns } from '../inventory/availability.ts';
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
-import { Code, conflict, found, Id, invalid, Labels, Name, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  Code,
+  conflict,
+  found,
+  Id,
+  invalid,
+  Labels,
+  Name,
+  NOTHING_TO_CHANGE,
+  Short,
+  Text,
+} from '../shared.ts';
 import { productCopy } from '../sync/copies.ts';
 import { createRoomProduct, updateRoomProduct } from '../sync/core-products.ts';
 import { loadProperty } from './properties.ts';
@@ -18,14 +35,14 @@ export const RoomType = createSelectSchema(roomTypes).omit({ orgId: true, synced
 const Fields = z.object({
   code: Code,
   name: Name,
-  description: Text.default(''),
-  baseOccupancy: z.int().min(1).max(50).default(2),
-  maxAdults: z.int().min(1).max(50).default(2),
-  maxChildren: z.int().min(0).max(50).default(0),
-  maxOccupancy: z.int().min(1).max(50).default(2),
-  bedConfiguration: Short.default(''),
-  amenities: Labels.default([]),
-  status: z.enum(ROOM_TYPE_STATUSES).default('active'),
+  description: Text.optional(),
+  baseOccupancy: z.int().min(1).max(50).optional(),
+  maxAdults: z.int().min(1).max(50).optional(),
+  maxChildren: z.int().min(0).max(50).optional(),
+  maxOccupancy: z.int().min(1).max(50).optional(),
+  bedConfiguration: Short.optional(),
+  amenities: Labels.optional(),
+  status: z.enum(ROOM_TYPE_STATUSES).optional(),
 });
 
 export const loadRoomType = async (tx: Tx, id: string) =>
@@ -108,7 +125,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
   .input(Fields.extend({ propertyId: Id }))
   .output(RoomType)
   .handler(async ({ input, context: { member } }) => {
-    assertOccupancy(input);
+    assertOccupancy({ ...ROOM_TYPE_OCCUPANCY, ...input });
 
     const property = await withOrg(member.orgId, async (tx) => {
       await assertCodeFree(tx, input.propertyId, input.code);
@@ -142,7 +159,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = callsCore(PERMISSIONS.propertyManage)
-  .input(Fields.partial().extend({ id: Id }))
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(RoomType)
   .handler(async ({ input: { id, ...fields }, context: { member } }) => {
     const before = await withOrg(member.orgId, (tx) => loadRoomType(tx, id));

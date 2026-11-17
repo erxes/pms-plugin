@@ -38,7 +38,7 @@ export const markUsed = async (org: string, product: Product) => {
 
 interface RoomProduct {
   name: string;
-  description: string;
+  description?: string;
   currency: string;
 }
 

@@ -10,6 +10,7 @@ import { reads, writes } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { settingsOf } from '../settings/settings.ts';
 import {
+  changesSomething,
   Code,
   conflict,
   Currency,
@@ -18,6 +19,7 @@ import {
   Id,
   Labels,
   Name,
+  NOTHING_TO_CHANGE,
   Percent,
   Short,
   Text,
@@ -39,28 +41,28 @@ const Timezone = z
 const Fields = z.object({
   code: Code,
   name: Name,
-  type: z.enum(PROPERTY_TYPES).default('hotel'),
-  description: Text.default(''),
-  address: Short.default(''),
-  city: Short.default(''),
-  country: Short.default(''),
-  phone: Short.default(''),
-  email: Email.default(''),
+  type: z.enum(PROPERTY_TYPES).optional(),
+  description: Text.optional(),
+  address: Short.optional(),
+  city: Short.optional(),
+  country: Short.optional(),
+  phone: Short.optional(),
+  email: Email.optional(),
   timezone: Timezone,
   currency: Currency,
-  amenities: Labels.default([]),
-  policies: Text.default(''),
+  amenities: Labels.optional(),
+  policies: Text.optional(),
   holdMinutes: z
     .int()
     .min(1)
     .max(60 * 24 * 14)
     .nullable()
-    .default(null),
-  checkInTime: TimeOfDay.nullable().default(null),
-  checkOutTime: TimeOfDay.nullable().default(null),
-  taxPercent: Percent.nullable().default(null),
-  taxIncluded: z.boolean().nullable().default(null),
-  requireInspection: z.boolean().nullable().default(null),
+    .optional(),
+  checkInTime: TimeOfDay.nullable().optional(),
+  checkOutTime: TimeOfDay.nullable().optional(),
+  taxPercent: Percent.nullable().optional(),
+  taxIncluded: z.boolean().nullable().optional(),
+  requireInspection: z.boolean().nullable().optional(),
 });
 
 export const loadProperty = async (tx: Tx, id: string) =>
@@ -167,7 +169,7 @@ const create = writes(PERMISSIONS.propertyManage)
   });
 
 const update = writes(PERMISSIONS.propertyManage)
-  .input(Fields.partial().extend({ id: Id }))
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Property)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const [saved] = await tx

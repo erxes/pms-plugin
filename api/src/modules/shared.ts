@@ -59,6 +59,15 @@ export const conflict = (message: string, data?: Record<string, unknown>) =>
 
 export const invalid = (message: string) => new ORPCError('BAD_REQUEST', { message });
 
+/**
+ * An update's check that it changes a field besides `key`, the one naming its record. A
+ * field left out keeps its value; its column holds the default a new record gets.
+ */
+export const changesSomething = (key?: string) => (input: Record<string, unknown>) =>
+  Object.entries(input).some(([name, value]) => name !== key && value !== undefined);
+
+export const NOTHING_TO_CHANGE = 'Change at least one field';
+
 export const pageBy = <T>(rows: T[], limit: number, idOf: (row: T) => string) => {
   const page = rows.slice(0, limit);
   const last = page.at(-1);

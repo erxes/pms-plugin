@@ -9,7 +9,18 @@ import { needs, writes } from '#/orpc.ts';
 import { assertRoomFree } from '../inventory/availability.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote } from '../rates/quote.ts';
-import { conflict, Day, found, Id, invalid, Money, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  conflict,
+  Day,
+  found,
+  Id,
+  invalid,
+  Money,
+  NOTHING_TO_CHANGE,
+  Short,
+  Text,
+} from '../shared.ts';
 import {
   assertBefore,
   assertDates,
@@ -138,7 +149,7 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
 };
 
 const modify = writes(PERMISSIONS.reservationManage)
-  .input(ModifyInput)
+  .input(ModifyInput.refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Reservation)
   .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
     const before = await lockReservation(tx, id);

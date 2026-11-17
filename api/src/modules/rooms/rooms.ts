@@ -9,7 +9,16 @@ import { assertNotOversold, lockRoomTypes, reservationsInRoom } from '../invento
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
-import { conflict, found, Id, invalid, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  conflict,
+  found,
+  Id,
+  invalid,
+  NOTHING_TO_CHANGE,
+  Short,
+  Text,
+} from '../shared.ts';
 import {
   changeRoomStatus,
   loadRoom,
@@ -25,10 +34,10 @@ const FOREVER = '9999-12-31';
 const Fields = z.object({
   roomTypeId: Id,
   number: z.string().trim().min(1).max(30),
-  building: Short.default(''),
-  floor: Short.default(''),
-  sellable: z.boolean().default(true),
-  notes: Text.default(''),
+  building: Short.optional(),
+  floor: Short.optional(),
+  sellable: z.boolean().optional(),
+  notes: Text.optional(),
 });
 
 const numberTaken = (number: string) => (error: unknown) => {
@@ -129,7 +138,7 @@ const create = writes(PERMISSIONS.roomManage)
   });
 
 const update = writes(PERMISSIONS.roomManage)
-  .input(Fields.partial().extend({ id: Id }))
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Room)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     const room = await loadRoom(tx, id);

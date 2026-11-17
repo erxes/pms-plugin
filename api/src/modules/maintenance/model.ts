@@ -21,15 +21,15 @@ export const Order = createSelectSchema(maintenanceOrders).omit({ orgId: true })
 
 export const OrderInput = z.object({
   propertyId: Id,
-  roomId: Id.nullable().default(null),
-  asset: Short.default(''),
-  category: z.enum(ORDER_CATEGORIES).default('other'),
+  roomId: Id.nullable().optional(),
+  asset: Short.optional(),
+  category: z.enum(ORDER_CATEGORIES).optional(),
   description: Text.min(1),
-  priority: z.enum(PRIORITIES).default('normal'),
-  assigneeId: Id.nullable().default(null),
-  plannedStart: Day.nullable().default(null),
-  plannedEnd: Day.nullable().default(null),
-  outOfOrder: z.boolean().default(false),
+  priority: z.enum(PRIORITIES).optional(),
+  assigneeId: Id.nullable().optional(),
+  plannedStart: Day.nullable().optional(),
+  plannedEnd: Day.nullable().optional(),
+  outOfOrder: z.boolean().optional(),
 });
 
 export type OrderInput = z.infer<typeof OrderInput>;

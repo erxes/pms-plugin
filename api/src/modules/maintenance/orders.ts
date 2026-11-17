@@ -9,7 +9,18 @@ import { maintenanceOrders, ORDER_STATUSES } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { reads, writes } from '#/orpc.ts';
 import { releaseBlocksOf } from '../rooms/blocks.ts';
-import { conflict, found, Id, Money, Page, pageOf, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  conflict,
+  found,
+  Id,
+  Money,
+  NOTHING_TO_CHANGE,
+  Page,
+  pageOf,
+  Short,
+  Text,
+} from '../shared.ts';
 import {
   blockFor,
   createOrder,
@@ -136,7 +147,8 @@ const update = writes(PERMISSIONS.maintenanceManage)
   .input(
     OrderInput.omit({ propertyId: true, roomId: true, outOfOrder: true })
       .partial()
-      .extend({ id: Id }),
+      .extend({ id: Id })
+      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
   .output(Order)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {

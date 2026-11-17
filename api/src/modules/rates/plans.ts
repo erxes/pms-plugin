@@ -9,7 +9,18 @@ import { properties } from '#/db/schema/property.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadProperty } from '../properties/properties.ts';
-import { CancellationPolicy, Code, conflict, found, Id, invalid, Name, Text } from '../shared.ts';
+import {
+  CancellationPolicy,
+  changesSomething,
+  Code,
+  conflict,
+  found,
+  Id,
+  invalid,
+  Name,
+  NOTHING_TO_CHANGE,
+  Text,
+} from '../shared.ts';
 import { loadRatePlan, ratePlanColumns } from './quote.ts';
 
 export const RatePlan = createSelectSchema(ratePlans, {
@@ -19,14 +30,14 @@ export const RatePlan = createSelectSchema(ratePlans, {
 const Fields = z.object({
   code: Code,
   name: Name,
-  description: Text.default(''),
-  mealPlan: z.enum(MEAL_PLANS).default('room_only'),
-  minStay: z.int().min(1).max(365).default(1),
-  maxStay: z.int().min(1).max(365).nullable().default(null),
-  depositPercent: z.int().min(0).max(100).default(0),
-  cancellationPolicy: CancellationPolicy.default([]),
-  parentId: Id.nullable().default(null),
-  adjustPercent: z.number().min(-100).max(1000).default(0),
+  description: Text.optional(),
+  mealPlan: z.enum(MEAL_PLANS).optional(),
+  minStay: z.int().min(1).max(365).optional(),
+  maxStay: z.int().min(1).max(365).nullable().optional(),
+  depositPercent: z.int().min(0).max(100).optional(),
+  cancellationPolicy: CancellationPolicy.optional(),
+  parentId: Id.nullable().optional(),
+  adjustPercent: z.number().min(-100).max(1000).optional(),
 });
 
 const codeTaken = (code: string) => (error: unknown) => {
@@ -126,7 +137,7 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
-  .input(Fields.partial().extend({ id: Id }))
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(RatePlan)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const before = await loadRatePlan(tx, id);

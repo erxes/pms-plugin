@@ -6,7 +6,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
-import { found, Id, Page, pageBy } from '../shared.ts';
+import { changesSomething, found, Id, NOTHING_TO_CHANGE, Page, pageBy } from '../shared.ts';
 import {
   assertProfileAllowed,
   customerOf,
@@ -98,7 +98,11 @@ const create = callsCore(PERMISSIONS.guestManage)
   });
 
 const update = writes(PERMISSIONS.guestManage)
-  .input(Profile.partial().extend({ customerId: Id }))
+  .input(
+    Profile.partial()
+      .extend({ customerId: Id })
+      .refine(changesSomething('customerId'), NOTHING_TO_CHANGE),
+  )
   .output(Guest)
   .handler(async ({ input: { customerId, ...fields }, context: { tx, member } }) => {
     assertProfileAllowed(member, fields);

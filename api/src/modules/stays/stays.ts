@@ -18,7 +18,17 @@ import {
 } from '../reservations/model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom } from '../rooms/status.ts';
-import { conflict, Day, found, Id, invalid, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  conflict,
+  Day,
+  found,
+  Id,
+  invalid,
+  NOTHING_TO_CHANGE,
+  Short,
+  Text,
+} from '../shared.ts';
 import { assertReady } from './frontDesk.ts';
 import { lockStay, roomsOfStay, Stay, stayColumns, StayRoom, type StayRow } from './model.ts';
 
@@ -181,7 +191,11 @@ const extend = writes(PERMISSIONS.stayManage)
   });
 
 const update = writes(PERMISSIONS.stayManage)
-  .input(z.object({ id: Id, idVerified: z.boolean().optional(), notes: Text.optional() }))
+  .input(
+    z
+      .object({ id: Id, idVerified: z.boolean().optional(), notes: Text.optional() })
+      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+  )
   .output(Stay)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     const [saved] = await tx

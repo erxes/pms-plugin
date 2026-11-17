@@ -22,11 +22,11 @@ export const Guest = createSelectSchema(customers)
   .extend({ personalHidden: z.boolean() });
 
 export const Profile = z.object({
-  nationality: Short.default(''),
-  documentType: Short.default(''),
-  documentNumber: Short.default(''),
-  preferences: Text.default(''),
-  notes: Text.default(''),
+  nationality: Short.optional(),
+  documentType: Short.optional(),
+  documentNumber: Short.optional(),
+  preferences: Text.optional(),
+  notes: Text.optional(),
 });
 
 export type Profile = z.infer<typeof Profile>;
