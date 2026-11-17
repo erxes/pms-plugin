@@ -1,6 +1,6 @@
 import { IconPlus } from '@tabler/icons-react';
 import { Button, Skeleton, useOpenRecord } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 
 const Note = ({ children }: { children: ReactNode }) => (
@@ -45,22 +45,33 @@ export const RecordRow = ({
   date?: ReactNode;
 }) => {
   const { open } = useOpenRecord();
+  const id = useId();
 
+  // The button reads as everything it shows, so a voice command can name any part of it. The
+  // spaces keep its text the same as its name; the flex layout ignores them.
   return (
     <li>
       <button
         type="button"
-        aria-label={name}
+        aria-labelledby={`${id}-name ${id}-amount ${id}-status ${id}-date`}
         onClick={() => open({ contentType, contentId })}
         className="flex w-full flex-col gap-0.5 rounded-sm px-2 py-1.5 text-left text-xs hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
         <span className="flex w-full min-w-0 items-center gap-2">
-          <span className="truncate font-medium">{name}</span>
-          <span className="ml-auto flex-none tabular-nums">{amount}</span>
-        </span>
+          <span id={`${id}-name`} className="truncate font-medium">
+            {name}
+          </span>{' '}
+          <span id={`${id}-amount`} className="ml-auto flex-none tabular-nums">
+            {amount}
+          </span>
+        </span>{' '}
         <span className="flex w-full min-w-0 items-center gap-2 text-muted-foreground">
-          <span className="truncate">{status}</span>
-          <span className="ml-auto flex-none">{date}</span>
+          <span id={`${id}-status`} className="truncate">
+            {status}
+          </span>{' '}
+          <span id={`${id}-date`} className="ml-auto flex-none">
+            {date}
+          </span>
         </span>
       </button>
     </li>
