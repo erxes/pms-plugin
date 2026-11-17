@@ -9,6 +9,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
 import { MoveForm, VoidForm } from './ChargeForms.tsx';
+import { useChargeName } from './chargeName.ts';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
 import type { Item } from './types.ts';
@@ -55,6 +56,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
   const { can } = useAccess();
   const [active, setActive] = useState<Active | null>(null);
   const adjust = folio.status === 'open' && can('pms.folio.adjust');
+  const chargeName = useChargeName();
 
   if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
 
@@ -64,7 +66,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
         {folio.items.map((item) => (
           <LineRow
             key={item.id}
-            name={item.description}
+            name={chargeName(item)}
             amount={<Money amount={item.amount} currency={folio.currency} />}
             detail={<ItemDetail item={item} />}
             date={<DayText value={item.serviceDate} />}
