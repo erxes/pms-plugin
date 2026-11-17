@@ -1,0 +1,39 @@
+import { book, daysFromNow } from './desk.ts';
+import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+
+test('the overview counts the hotel’s day and opens an arrival', async ({ page, pms, hotel }) => {
+  // Three rooms: one guest in house, one arriving, and two bookings for tomorrow, one not
+  // confirmed and one without a room.
+  const staying = await book(pms, hotel, { room: 1 });
+  const arriving = await book(pms, hotel, { room: 0 });
+
+  await pms.stay.checkIn({ reservationId: staying.id, idVerified: true });
+  await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    checkIn: daysFromNow(1),
+    checkOut: daysFromNow(2),
+    guests: [{ firstName: 'Сараа', lastName: 'Дорж' }],
+  });
+  await book(pms, hotel, { from: 1, room: null });
+
+  await page.goto('/pms/overview');
+
+  const main = page.getByRole('main');
+
+  await expect(main).toContainText(/Ирэх ёстой\s*1/u);
+  await expect(main).toContainText(/Буудалд байгаа\s*1/u);
+  await expect(main).toContainText(/Гарах ёстой\s*0/u);
+  await expect(main).toContainText(/Хүлээгдэж буй захиалга\s*1/u);
+  await expect(main).toContainText(/Өрөөгүй\s*1/u);
+  // Tonight two of the three rooms are taken.
+  await expect(main).toContainText(/Зарсан өрөө\s*2 \/ 3/u);
+  await expect(main).toContainText(/Дүүргэлт\s*66\.7%/u);
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  await main.getByRole('link', { name: arriving.number }).click();
+  await expect(page).toHaveURL(new RegExp(`/pms/reservations/${arriving.id}$`, 'u'));
+  await expect(page.getByRole('heading', { level: 2, name: arriving.number })).toBeVisible();
+});
