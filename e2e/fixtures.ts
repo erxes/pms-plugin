@@ -233,6 +233,18 @@ const watch = (page: Page, problems: string[]) => {
 };
 
 /**
+ * Takes out of `problems` the console line the browser writes for a call answered `status`, for a
+ * spec that makes the API refuse on purpose. It must be there: the refusal is what is tested.
+ */
+export const expectRefused = (problems: string[], status: number) => {
+  const line = `console error: Failed to load resource: the server responded with a status of ${status} `;
+  const kept = problems.filter((problem) => !problem.startsWith(line));
+
+  expect(problems.length - kept.length, `the browser saw a ${status}`).toBeGreaterThan(0);
+  problems.splice(0, problems.length, ...kept);
+};
+
+/**
  * A property of the spec's own, with three rooms and an active rate plan, so specs that
  * book, block or move rooms never meet each other. The UI opens on it.
  */
