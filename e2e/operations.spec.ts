@@ -77,9 +77,9 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   hotel,
 }) => {
   await page.goto('/pms/maintenance');
-  await page.getByRole('button', { name: 'Шинэ захиалга' }).click();
+  await page.getByRole('button', { name: 'Шинэ засвар' }).click();
 
-  const form = page.locator('form').filter({ hasText: 'Захиалга үүсгэх' });
+  const form = page.locator('form').filter({ hasText: 'Засвар үүсгэх' });
 
   await form.getByRole('combobox', { name: /^Буудал/ }).click();
   await page.getByRole('option', { name: hotel.property.name }).click();
@@ -93,7 +93,7 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   await form.getByRole('switch', { name: 'Эвдрэлтэй' }).click();
   await expectMongolian(page);
   await expectAccessible(page);
-  await saves(page, 'maintenance/create', form.getByRole('button', { name: 'Захиалга үүсгэх' }));
+  await saves(page, 'maintenance/create', form.getByRole('button', { name: 'Засвар үүсгэх' }));
 
   const room = hotel.rooms[1]?.id ?? '';
 
@@ -106,7 +106,7 @@ test('maintenance takes a room out of order for a repair and closes it', async (
 
   const order = detailOf(page);
 
-  await page.getByRole('button', { name: 'Захиалгын үйлдэл' }).click();
+  await page.getByRole('button', { name: 'Засварын үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Эхлүүлэх' }).click();
   await expect(order).toContainText('Хийгдэж буй');
 
@@ -117,7 +117,7 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   await order.getByRole('button', { name: 'Дуусгах', exact: true }).click();
   await expect(order).toContainText('Дууссан');
 
-  await page.getByRole('button', { name: 'Захиалгын үйлдэл' }).click();
+  await page.getByRole('button', { name: 'Засварын үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Хаах' }).click();
 
   const dialog = page.getByRole('alertdialog');
