@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 
 const WRITTEN: Record<string, string> = {
   api: 'API',
+  ccw: 'CCW',
   hvac: 'HVAC',
   ota: 'OTA',
   walk_in: 'Walk-in',

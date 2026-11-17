@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   mutation:
-    uses: erxes/erxes/.github/workflows/mutation.yml@postgre
+    uses: erxes/erxes/.github/workflows/mutation.yml@mutation-testing
     permissions:
       contents: read
       issues: write
