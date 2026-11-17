@@ -57,3 +57,43 @@ test('housekeeping marks a room dirty, and maintenance takes it out and back', a
   await dialog.getByRole('button', { name: 'Батлах' }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Сул, бохир');
 });
+
+test('an open property picker stays open when another property appears', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  await Promise.all([
+    page.waitForResponse((answer) => answer.url().endsWith('/rpc/property/list')),
+    page.goto('/pms/rooms'),
+  ]);
+
+  // Opening the form refetches the properties; hold that answer until the picker is open.
+  const { promise: held, resolve: release } = Promise.withResolvers<void>();
+
+  await page.route(/\/rpc\/property\/list$/, async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Шинэ өрөө' }).click();
+
+  const form = page.locator('form').filter({ hasText: 'Өрөө үүсгэх' });
+
+  await form.getByRole('combobox', { name: /^Буудал/ }).click();
+  await expect(page.getByRole('option', { name: hotel.property.name })).toBeVisible();
+
+  // Someone adds a property meanwhile, so the refetched list is longer.
+  await pms.property.create({
+    code: `N${String(Date.now()).slice(-8)}`,
+    name: `Буудал ${String(Date.now()).slice(-6)}`,
+    timezone: 'Asia/Ulaanbaatar',
+    currency: 'MNT',
+  });
+  const refetched = page.waitForResponse((answer) => answer.url().endsWith('/rpc/property/list'));
+
+  release();
+  await refetched;
+
+  await page.getByRole('option', { name: hotel.property.name }).click();
+  await expect(form.getByRole('combobox', { name: /^Буудал/ })).toHaveText(hotel.property.name);
+});
