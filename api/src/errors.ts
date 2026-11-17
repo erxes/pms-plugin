@@ -106,6 +106,7 @@ export const ERRORS = {
   USE_REFUND: { status: 409 },
   NOT_AN_INVOICE: { status: 409 },
   NOT_MOVABLE: { status: 409 },
+  CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },
 } satisfies ErrorMap;
 

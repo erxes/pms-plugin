@@ -228,9 +228,7 @@ const transfer = writes(PERMISSIONS.folioAdjust)
       throw fail('NOT_MOVABLE', 'This charge cannot be moved there');
 
     if (from.currency !== to.currency)
-      throw fail('CURRENCY_MISMATCH', 'The folios are in different currencies', {
-        currency: from.currency,
-      });
+      throw fail('CURRENCIES_DIFFER', 'The folios are in different currencies');
 
     const [moved] = await tx
       .update(folioItems)
