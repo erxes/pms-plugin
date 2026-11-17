@@ -16,6 +16,7 @@ import {
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
+import { getI18n } from 'react-i18next';
 import { folioContacts } from '@/folios/folioRecord.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { PLUGIN } from './orpc.ts';
@@ -35,6 +36,12 @@ const reservation = () => import('@/reservations/ReservationPanel.tsx');
 const reservationTabs = () => import('@/reservations/ReservationTabs.tsx');
 const folio = () => import('@/folios/FolioPanel.tsx');
 const ratePlan = () => import('@/rates/RatePlanPanel.tsx');
+
+const NAME = { en: 'Property management', mn: 'Зочид буудлын удирдлага' };
+
+for (const [language, name] of Object.entries(NAME)) {
+  getI18n()?.addResourceBundle(language, PLUGIN, { Pms: name }, true, false);
+}
 
 export const CONFIG: IUIConfig = {
   name: PLUGIN,
