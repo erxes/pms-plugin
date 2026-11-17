@@ -121,6 +121,11 @@ job reads the rule, finds active members through core and sends core's notificat
 retry sends once. A failed send retries the job and never undoes the change. Each member chooses
 in core whether they also get them by email.
 
+Guests can get four messages, each off until the hotel turns it on, by email, SMS or both:
+booking confirmed, changed (new dates, room type, guests or price on a confirmed booking), cancelled
+(with the refund due) and payment receipt. They go to the reservation's customer through core,
+which uses the email or phone core has for them.
+
 ## Where it differs from the standard
 
 - One reservation is one room. A group booking is several reservations with one `groupId`

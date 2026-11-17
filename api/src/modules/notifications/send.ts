@@ -1,14 +1,14 @@
-import { ORPCError } from '@orpc/server';
-import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
+import { hashed } from './facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { logger } from '#/logger.ts';
 import { type Message, messageOf, NoticeEvent } from './messages.ts';
 import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from './notices.ts';
+import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
+import { refusedIsDone } from './refused.ts';
 
 const MAX_RECIPIENTS = 500;
 
@@ -106,7 +106,7 @@ const send = async (orgId: string, event: NoticeEvent, due: Due) => {
     title: message.title.slice(0, 200),
     body: message.body?.slice(0, 2000),
     link: linkOf(message.entity),
-    dedupeKey: createHash('sha256').update(message.dedupeKey).digest('hex'),
+    dedupeKey: hashed(message.dedupeKey),
     entityType: timelineOf(message.entity.entityType),
     entityId: message.entity.entityId,
     ...(actor ? { actorUserId: actor } : {}),
@@ -118,21 +118,19 @@ const send = async (orgId: string, event: NoticeEvent, due: Due) => {
 export const sendNotices = async (orgId: string, payload: Record<string, unknown>) => {
   const event = NoticeEvent.parse(payload);
   const notices = noticesFor(event.type, event.payload);
-
-  if (!notices.length) return 0;
-
-  const due = await dueNotices(orgId, event, notices);
+  const due = notices.length ? await dueNotices(orgId, event, notices) : [];
   let sent = 0;
 
-  await inOrder(due, async (item) => {
-    sent += await send(orgId, event, item).catch((error: unknown) => {
-      if (!(error instanceof ORPCError) || error.status !== 400) throw error;
+  const [team, guests] = await Promise.allSettled([
+    inOrder(due, async (item) => {
+      sent += await refusedIsDone(orgId, item.notice, () => send(orgId, event, item));
+    }),
+    sendGuestMessages(orgId, event),
+  ]);
 
-      logger.warn({ err: error, orgId, notice: item.notice }, 'core refused the notification');
+  if (team.status === 'rejected') throw team.reason;
 
-      return 0;
-    });
-  });
+  if (guests.status === 'rejected') throw guests.reason;
 
-  return sent;
+  return sent + guests.value;
 };

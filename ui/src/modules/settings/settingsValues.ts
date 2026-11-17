@@ -28,6 +28,10 @@ export type NoticeRule = Settings['notifications'][number];
 
 export type NoticeKey = NoticeRule['notice'];
 
+export type GuestRule = Settings['guestMessages'][number];
+
+export type GuestKey = GuestRule['message'];
+
 type Translate = (key: string, defaultValue: string) => string;
 
 export const settingsSchema = (t: Translate) => {
@@ -80,6 +84,9 @@ export const settingsSchema = (t: Translate) => {
     notifications: z.array(
       z.custom<NoticeRule>((value) => typeof value === 'object' && value !== null),
     ),
+    guestMessages: z.array(
+      z.custom<GuestRule>((value) => typeof value === 'object' && value !== null),
+    ),
   });
 };
 
@@ -102,6 +109,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   paymentMethods: settings.paymentMethods,
   requiredGuestDetails: settings.requiredGuestDetails,
   notifications: settings.notifications,
+  guestMessages: settings.guestMessages,
 });
 
 export const inputOf = (values: SettingsValues): Inputs['settings']['update'] => values;

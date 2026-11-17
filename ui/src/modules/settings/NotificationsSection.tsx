@@ -15,6 +15,7 @@ import { useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Section } from './Section.tsx';
+import { GuestMessages } from './GuestMessages.tsx';
 import type { NoticeKey, NoticeRule, SettingsValues } from './settingsValues.ts';
 
 interface Meta {
@@ -272,7 +273,7 @@ export const Notifications = () => {
       title={t('Notifications')}
       description={t(
         'notifications-hint',
-        'Who on the team hears about what, in erxes. Each person can also get them by email in their own notification settings.',
+        'Who hears about what: your team in erxes, and guests by email or SMS. Team members can also get theirs by email in their own notification settings.',
       )}
     >
       <Form.Field
@@ -302,6 +303,7 @@ export const Notifications = () => {
           );
         }}
       />
+      <GuestMessages />
     </Section>
   );
 };

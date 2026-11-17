@@ -1,4 +1,4 @@
-import type { NotificationInput } from '@erxes/core-contract';
+import type { CustomerNotificationInput, NotificationInput } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 interface Member {
@@ -10,6 +10,7 @@ interface Member {
 interface Team {
   members: Member[];
   sent: NotificationInput[];
+  guests: CustomerNotificationInput[];
   seen: Set<string>;
   down: boolean;
 }
@@ -21,7 +22,7 @@ const teamOf = (orgId: string) => {
 
   if (known) return known;
 
-  const team: Team = { members: [], sent: [], seen: new Set(), down: false };
+  const team: Team = { members: [], sent: [], guests: [], seen: new Set(), down: false };
 
   teams.set(orgId, team);
 
@@ -33,6 +34,8 @@ export const addMember = (orgId: string, id: string, role = 'member', isActive =
 };
 
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
+
+export const sentToGuests = (orgId: string) => teamOf(orgId).guests;
 
 export const setNotificationsDown = (orgId: string, down: boolean) => {
   teamOf(orgId).down = down;
@@ -75,6 +78,18 @@ export const teamFor = (orgId: string) => {
         if (fresh.length) team.sent.push({ ...input, userIds: fresh });
 
         return { created: fresh.length, skipped: input.userIds.length - fresh.length };
+      },
+    },
+    customerNotifications: {
+      create: async (input: CustomerNotificationInput) => {
+        const ids = input.customerIds ?? [];
+        const fresh = ids.filter((id) => !team.seen.has(`customer:${id}:${input.dedupeKey}`));
+
+        for (const id of fresh) team.seen.add(`customer:${id}:${input.dedupeKey}`);
+
+        if (fresh.length) team.guests.push({ ...input, customerIds: fresh });
+
+        return { created: fresh.length, skipped: ids.length - fresh.length };
       },
     },
   };

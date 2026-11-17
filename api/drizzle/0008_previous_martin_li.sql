@@ -1,0 +1,1 @@
+ALTER TABLE "pms_settings" ADD COLUMN "guest_messages" jsonb DEFAULT '[]'::jsonb NOT NULL;

@@ -66,6 +66,7 @@ export const settings = table(
       .default([...PAYMENT_METHODS]),
     requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
     notifications: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
+    guestMessages: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
   },
   (t) => [
     uniqueIndex('pms_settings_org_key').on(t.orgId),
