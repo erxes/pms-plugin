@@ -29,6 +29,17 @@ export const serveApi = () => {
   });
 };
 
+/** Delivers one run of a scheduled job to the plugin, as core's cron would; the plugin's answer. */
+export const runJob = async (orgId: string, name: string) => {
+  const { status } = await fetch(`${base}/jobs/${name}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${JOB_TOKEN}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ jobId: `cron-${name}`, orgId, name, attempt: 1, payload: {} }),
+  });
+
+  return status;
+};
+
 const delivered = new Set<number>();
 
 /** Delivers each job the plugin queued for the organisation once, as core would (`again`: every one again, as a retry); their answers. */

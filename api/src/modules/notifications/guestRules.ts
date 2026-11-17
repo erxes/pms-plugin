@@ -7,15 +7,17 @@ const KEYS = [
   'pms.guest.changed',
   'pms.guest.cancelled',
   'pms.guest.paid',
+  'pms.guest.arriving',
 ] as const;
 
 export type GuestKey = (typeof KEYS)[number];
 
-const TRIGGERS: Record<GuestKey, EventType> = {
+const TRIGGERS: Record<GuestKey, EventType | null> = {
   'pms.guest.confirmed': 'pms.reservation.confirmed',
   'pms.guest.changed': 'pms.reservation.updated',
   'pms.guest.cancelled': 'pms.reservation.cancelled',
   'pms.guest.paid': 'pms.folio.payment_received',
+  'pms.guest.arriving': null,
 };
 
 export const GuestRule = z.object({

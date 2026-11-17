@@ -25,8 +25,9 @@ const Facts = z.object({
   status: z.string().optional(),
 });
 
-interface GuestNote {
+export interface GuestNote {
   key: GuestKey;
+  dedupeKey: string;
   rule: GuestRule;
   customerId: string;
   reservationId: string;
@@ -78,6 +79,8 @@ const wordsOf = (key: GuestKey, reservation: ReservationFacts, event: NoticeEven
             body: stayLine(reservation),
           }
         : null;
+    case 'pms.guest.arriving':
+      return null;
   }
 };
 
@@ -98,6 +101,7 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
 
       due.push({
         key,
+        dedupeKey: `${key}:${event.key}`,
         rule,
         customerId: reservation.customerId,
         reservationId: reservation.id,
@@ -108,6 +112,22 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
     return due;
   });
 
+export const sendGuestNote = (orgId: string, note: GuestNote) =>
+  refusedIsDone(orgId, note.key, async () => {
+    const { created } = await core.forOrg(orgId).customerNotifications.create({
+      customerIds: [note.customerId],
+      kind: note.key,
+      title: note.title.slice(0, 200),
+      body: note.body.slice(0, 2000),
+      channels: note.rule.channels,
+      dedupeKey: hashed(note.dedupeKey),
+      entityType: timelineOf('reservation'),
+      entityId: note.reservationId,
+    });
+
+    return created;
+  });
+
 export const sendGuestMessages = async (orgId: string, event: NoticeEvent) => {
   const keys = guestMessagesFor(event.type);
 
@@ -116,20 +136,7 @@ export const sendGuestMessages = async (orgId: string, event: NoticeEvent) => {
   let sent = 0;
 
   await inOrder(await dueNotes(orgId, event, keys), async (note) => {
-    sent += await refusedIsDone(orgId, note.key, async () => {
-      const { created } = await core.forOrg(orgId).customerNotifications.create({
-        customerIds: [note.customerId],
-        kind: note.key,
-        title: note.title.slice(0, 200),
-        body: note.body.slice(0, 2000),
-        channels: note.rule.channels,
-        dedupeKey: hashed(`${note.key}:${event.key}`),
-        entityType: timelineOf('reservation'),
-        entityId: note.reservationId,
-      });
-
-      return created;
-    });
+    sent += await sendGuestNote(orgId, note);
   });
 
   return sent;

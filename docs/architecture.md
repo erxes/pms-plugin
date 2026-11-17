@@ -108,10 +108,11 @@ Activity tab. A stay's events sit on its reservation.
 
 ## Notifications
 
-Settings › Notifications lists 16 things the team can hear about, in four groups: reservations
+Settings › Notifications lists 20 things the team can hear about, in five groups: reservations
 (new, confirmed, changed, cancelled, no-show, paid but no room free), money (payment received,
 refunded), availability (a room type running out or sold out on a night) and rooms and work (room
-out of order, cleaning given, room ready to inspect, maintenance opened, given, done). Each is on
+out of order, cleaning given, room ready to inspect, maintenance opened, given, done) and
+reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
 or off and goes to picked members, roles and, where it fits, the person responsible (who made the
 reservation, the person given the task, who opened it). A notice not saved there keeps its
 default. The member who did the action is never told.
@@ -121,9 +122,15 @@ job reads the rule, finds active members through core and sends core's notificat
 retry sends once. A failed send retries the job and never undoes the change. Each member chooses
 in core whether they also get them by email.
 
-Guests can get four messages, each off until the hotel turns it on, by email, SMS or both:
+Reminders come from the `remind` job, which core runs every hour for each organisation
+(`api/src/modules/notifications/reminders.ts`). Each property uses its own time zone: the day at
+the hotel from 7:00, not arrived from 20:00, late check-out after the check-out time, and a guest
+reminder from 10:00 the day before arrival. Each reminder has one key per property and day (or per
+task or booking), so the hourly runs send it once.
+
+Guests can get five messages, each off until the hotel turns it on, by email, SMS or both:
 booking confirmed, changed (new dates, room type, guests or price on a confirmed booking), cancelled
-(with the refund due) and payment receipt. They go to the reservation's customer through core,
+(with the refund due), payment receipt and arriving tomorrow. They go to the reservation's customer through core,
 which uses the email or phone core has for them.
 
 ## Where it differs from the standard

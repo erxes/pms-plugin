@@ -12,6 +12,10 @@ const META: Record<GuestKey, { label: string; hint: string }> = {
   },
   'pms.guest.cancelled': { label: 'Booking cancelled', hint: 'With the refund due, if any.' },
   'pms.guest.paid': { label: 'Payment receipt', hint: 'Each payment the hotel receives.' },
+  'pms.guest.arriving': {
+    label: 'Arriving tomorrow',
+    hint: 'At 10:00 hotel time the day before, with the check-in time.',
+  },
 };
 
 const CHANNELS = [

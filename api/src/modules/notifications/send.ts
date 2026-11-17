@@ -29,7 +29,7 @@ const responsiblePeople = (notice: NoticeKey, event: NoticeEvent, message: Messa
   }
 };
 
-interface Due {
+export interface Due {
   notice: NoticeKey;
   rule: NoticeRule;
   message: Message;
@@ -92,8 +92,8 @@ const recipientsOf = async (orgId: string, { rule, people }: Due) => {
   return [...new Set(groups.flat())].slice(0, MAX_RECIPIENTS);
 };
 
-const send = async (orgId: string, event: NoticeEvent, due: Due) => {
-  const actor = staffUserOf(event.actorUserId);
+const send = async (orgId: string, due: Due, actorUserId: string | null) => {
+  const actor = staffUserOf(actorUserId);
   const userIds = (await recipientsOf(orgId, due)).filter((id) => id !== actor);
 
   if (!userIds.length) return 0;
@@ -105,7 +105,7 @@ const send = async (orgId: string, event: NoticeEvent, due: Due) => {
     kind: due.notice,
     title: message.title.slice(0, 200),
     body: message.body?.slice(0, 2000),
-    link: linkOf(message.entity),
+    link: message.link ?? linkOf(message.entity),
     dedupeKey: hashed(message.dedupeKey),
     entityType: timelineOf(message.entity.entityType),
     entityId: message.entity.entityId,
@@ -115,6 +115,9 @@ const send = async (orgId: string, event: NoticeEvent, due: Due) => {
   return created;
 };
 
+export const sendDue = (orgId: string, due: Due, actorUserId: string | null) =>
+  refusedIsDone(orgId, due.notice, () => send(orgId, due, actorUserId));
+
 export const sendNotices = async (orgId: string, payload: Record<string, unknown>) => {
   const event = NoticeEvent.parse(payload);
   const notices = noticesFor(event.type, event.payload);
@@ -123,7 +126,7 @@ export const sendNotices = async (orgId: string, payload: Record<string, unknown
 
   const [team, guests] = await Promise.allSettled([
     inOrder(due, async (item) => {
-      sent += await refusedIsDone(orgId, item.notice, () => send(orgId, event, item));
+      sent += await sendDue(orgId, item, event.actorUserId);
     }),
     sendGuestMessages(orgId, event),
   ]);

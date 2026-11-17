@@ -13,6 +13,8 @@ export const core = createCoreClient({
 
 export const NOTIFY_JOB = 'notify';
 
+export const REMIND_JOB = 'remind';
+
 export const PERMISSIONS = {
   view: 'pms.property.view',
   propertyManage: 'pms.property.manage',
@@ -117,7 +119,10 @@ export const manifest = {
     'core.customer.merged',
     'core.product.updated',
   ],
-  jobs: [{ name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } }],
+  jobs: [
+    { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
+    { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
+  ],
   ...EVENT_MANIFEST,
   notificationKinds: NOTIFICATION_KINDS,
   // Reservations and stays in core's customer filter (`relations.ts`).
