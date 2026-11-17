@@ -11,7 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { type Choice, ToggleList } from './SettingsFields.tsx';
-import { Section } from './SettingsSections.tsx';
+import { Section } from './Section.tsx';
 import type { GuestDetail, PaymentMethod } from './settingsValues.ts';
 
 export const Payments = () => {

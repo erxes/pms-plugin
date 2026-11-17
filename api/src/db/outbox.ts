@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
 import type { EventType, PayloadOf } from '#/activity.ts';
+import { queueNotices } from '#/modules/notifications/queue.ts';
 import type { Tx } from './client.ts';
 
 export const ENTITY_TYPES = [
@@ -49,7 +50,7 @@ const PAGES: Partial<Record<EntityType, string>> = {
   room_type: 'room-types',
 };
 
-const linkOf = ({ entityType, entityId }: Entity) => {
+export const linkOf = ({ entityType, entityId }: Entity) => {
   const page = PAGES[entityType];
 
   return page ? `/pms/${page}/${entityId}` : '/pms';
@@ -60,7 +61,8 @@ export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
 /** Who acts for a hotel's website: no member, so core records the plugin as the actor. */
 export const WEBSITE_ACTOR = 'website';
 
-const userOf = (id: string | null | undefined) => (!id || id === WEBSITE_ACTOR ? null : id);
+export const staffUserOf = (id: string | null | undefined) =>
+  !id || id === WEBSITE_ACTOR ? null : id;
 
 export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEvent<Type>) => {
   await tx.execute(sql`
@@ -74,11 +76,12 @@ export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEve
       p_summary => ${event.summary},
       p_link => ${linkOf(event)},
       p_dedupe_key => ${event.dedupeKey ?? null},
-      p_actor_user_id => ${userOf(event.actorUserId)},
+      p_actor_user_id => ${staffUserOf(event.actorUserId)},
       p_entity_type => ${timelineOf(event.entityType)},
       p_entity_id => ${event.entityId}
     )
   `);
+  await queueNotices(tx, event);
 };
 
 export interface Change {
@@ -135,7 +138,7 @@ export const recordAudit = async (tx: Tx, entry: AuditEntry) => {
       p_org_id => ${entry.orgId},
       p_source => ${PLUGIN},
       p_action => ${entry.action},
-      p_actor_user_id => ${userOf(entry.userId)},
+      p_actor_user_id => ${staffUserOf(entry.userId)},
       p_target_type => ${entry.targetType},
       p_target_id => ${entry.targetId},
       p_target_label => ${entry.targetLabel ?? null},

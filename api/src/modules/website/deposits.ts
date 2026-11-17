@@ -1,11 +1,12 @@
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
+import { publishEvent, WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { logger } from '#/logger.ts';
 import { totalOf } from '../folios/model.ts';
 import { lockReservation } from '../reservations/model.ts';
-import { confirmReservation, placeOf } from '../reservations/place.ts';
+import { confirmReservation, payloadOf, placeOf } from '../reservations/place.ts';
 import { websiteMember } from './site.ts';
 
 /**
@@ -41,5 +42,16 @@ export const confirmPaidDeposit = (orgId: string, folioId: string) =>
         { orgId, reservationId: reservation.id, reason: error.message },
         'Deposit paid, but the room is no longer free: the reservation stays pending',
       );
+      await publishEvent(tx, {
+        orgId,
+        type: 'pms.reservation.unplaced',
+        entityType: 'reservation',
+        entityId: reservation.id,
+        customerId: reservation.customerId,
+        payload: payloadOf(reservation),
+        summary: `Reservation ${reservation.number}: deposit paid, but no room is free`,
+        actorUserId: WEBSITE_ACTOR,
+        dedupeKey: `unplaced:${reservation.id}`,
+      });
     }
   });

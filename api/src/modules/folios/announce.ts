@@ -1,0 +1,49 @@
+import type { z } from 'zod';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent } from '#/db/outbox.ts';
+import type { FolioPayment, FolioRow } from './model.ts';
+
+type PaymentRow = z.infer<typeof FolioPayment>;
+
+export const announcePayment = async (
+  tx: Tx,
+  folio: FolioRow,
+  payment: PaymentRow,
+  change: { orgId: string; actorUserId: string | null; refundedBefore: number },
+) => {
+  const base = {
+    orgId: change.orgId,
+    entityType: 'folio' as const,
+    entityId: folio.id,
+    actorUserId: change.actorUserId,
+  };
+
+  const payload = {
+    paymentId: payment.id,
+    folioId: folio.id,
+    reservationId: folio.reservationId,
+    method: payment.method,
+    amount: payment.paidAmount,
+    currency: folio.currency,
+  };
+
+  if (payment.status === 'paid' && payment.refundedAmount === 0) {
+    await publishEvent(tx, {
+      ...base,
+      type: 'pms.folio.payment_received',
+      payload,
+      summary: `Payment received on folio ${folio.number}`,
+      dedupeKey: `payment:${payment.id}:paid`,
+    });
+  }
+
+  if (payment.refundedAmount > change.refundedBefore) {
+    await publishEvent(tx, {
+      ...base,
+      type: 'pms.folio.payment_refunded',
+      payload: { ...payload, refunded: payment.refundedAmount - change.refundedBefore },
+      summary: `Payment refunded on folio ${folio.number}`,
+      dedupeKey: `payment:${payment.id}:refunded:${payment.refundedAmount}`,
+    });
+  }
+};

@@ -10,10 +10,10 @@ import type { Settings } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
+import { SECTIONS } from './Section.tsx';
 import { type SectionLink, SettingsNav } from './SettingsNav.tsx';
 import {
   Arrivals,
-  SECTIONS,
   Cancellations,
   Housekeeping,
   Numbering,
@@ -21,6 +21,7 @@ import {
   Tax,
   type Usage,
 } from './SettingsSections.tsx';
+import { Notifications } from './NotificationsSection.tsx';
 import { Guests, Payments } from './SettingsLists.tsx';
 import { inputOf, type SettingsValues, settingsSchema, valuesOf } from './settingsValues.ts';
 import { useLeaveGuard } from './useLeaveGuard.ts';
@@ -75,6 +76,7 @@ const SettingsForm = ({ settings, usage }: { settings: Settings; usage: Usage | 
         <Cancellations version={version} />
         <Housekeeping usage={usage} />
         <Reports />
+        <Notifications />
         <Form.SaveBar saving={update.isPending} onDiscard={() => restart()} />
       </form>
     </Form>
@@ -104,6 +106,7 @@ export const SettingsPage = () => {
       { id: 'cancellations', title: t('Cancellations'), icon: SECTIONS.cancellations },
       { id: 'housekeeping', title: t('Housekeeping'), icon: SECTIONS.housekeeping },
       { id: 'reports', title: t('Reports'), icon: SECTIONS.reports },
+      { id: 'notifications', title: t('Notifications'), icon: SECTIONS.notifications },
       { id: 'website', title: t('Website API'), icon: SECTIONS.website },
     ],
     [t],

@@ -18,6 +18,7 @@ import {
   paymentColumns,
   totalOf,
 } from './model.ts';
+import { announcePayment } from './announce.ts';
 
 export const INVOICE_REFERENCE = 'pms_folio';
 
@@ -64,6 +65,11 @@ export const syncInvoice = async (
   withOrg(orgOf, async (tx) => {
     const settled = invoice.status === 'paid' || invoice.status === 'refunded';
 
+    const [before] = await tx
+      .select({ refundedAmount: folioPayments.refundedAmount })
+      .from(folioPayments)
+      .where(eq(folioPayments.invoiceId, invoice.id));
+
     const [payment] = await tx
       .update(folioPayments)
       .set({
@@ -76,11 +82,18 @@ export const syncInvoice = async (
 
     if (!payment) return undefined;
 
-    await balanceChanged(tx, await lockFolio(tx, payment.folioId), {
+    const folio = await lockFolio(tx, payment.folioId);
+
+    await balanceChanged(tx, folio, {
       orgId: orgOf,
       reason: `Payment ${payment.status}`,
       actorUserId,
       dedupeKey: `payment:${payment.id}:${payment.status}:${payment.paidAmount}:${payment.refundedAmount}`,
+    });
+    await announcePayment(tx, folio, payment, {
+      orgId: orgOf,
+      actorUserId,
+      refundedBefore: before?.refundedAmount ?? 0,
     });
 
     return payment;
@@ -208,6 +221,11 @@ const record = writes(PERMISSIONS.paymentManage)
       orgId: member.orgId,
       reason: `Payment recorded (${input.method.replace('_', ' ')})`,
       actorUserId: member.userId,
+    });
+    await announcePayment(tx, folio, payment, {
+      orgId: member.orgId,
+      actorUserId: member.userId,
+      refundedBefore: 0,
     });
     await recordAudit(tx, {
       orgId: member.orgId,

@@ -139,10 +139,33 @@ const update = writes(PERMISSIONS.maintenanceManage)
       .extend({ id: Id }),
   )
   .output(Order)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
-    assertIn(await lockOrder(tx, id), ['open', 'in_progress']);
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await lockOrder(tx, id);
 
-    return save(tx, id, fields);
+    assertIn(before, ['open', 'in_progress']);
+
+    const order = await save(tx, id, fields);
+
+    if (order.assigneeId && order.assigneeId !== before.assigneeId) {
+      await publishEvent(tx, {
+        orgId: member.orgId,
+        type: 'pms.maintenance.order_assigned',
+        entityType: 'maintenance_order',
+        entityId: order.id,
+        payload: {
+          orderId: order.id,
+          number: order.number,
+          propertyId: order.propertyId,
+          roomId: order.roomId,
+          priority: order.priority,
+          assigneeId: order.assigneeId,
+        },
+        summary: `Maintenance ${order.number} assigned`,
+        actorUserId: member.userId,
+      });
+    }
+
+    return order;
   });
 
 const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
