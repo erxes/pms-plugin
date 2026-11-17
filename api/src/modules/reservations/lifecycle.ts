@@ -1,7 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { type EventType, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
@@ -23,7 +23,7 @@ import { confirmReservation, payloadOf, placeOf } from './place.ts';
 interface Ending {
   reservation: ReservationRow;
   status: 'cancelled' | 'no_show';
-  type: EventType;
+  type: 'pms.reservation.cancelled' | 'pms.reservation.no_show';
   reason: string;
   fee: number;
   feeLabel: string;

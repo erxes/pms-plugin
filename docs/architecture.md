@@ -98,6 +98,11 @@ of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
 the customer who booked as their subject. Four more feed the Activity tab:
 `pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`.
 
+`api/src/activity.ts` lists each event's data fields. The manifest declares them, so core's
+automation builder offers them in conditions and Insert data, and `publishEvent` refuses a
+payload that adds or drops a declared key. A `*.changed` event sends the record's id and
+`changed`, the names of the fields that changed.
+
 Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
 Activity tab. A stay's events sit on its reservation.
 

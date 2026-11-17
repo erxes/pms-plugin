@@ -1,0 +1,215 @@
+import type { DataField } from '@erxes/core-contract';
+
+const BLUE = '#2563eb';
+const GREEN = '#16a34a';
+const RED = '#dc2626';
+const GREY = '#64748b';
+const YELLOW = '#ca8a04';
+
+export const EVENTS = [
+  ['pms.reservation.created', 'Reservation created', 'IconCalendarEvent', BLUE],
+  ['pms.reservation.updated', 'Reservation updated', 'IconCalendarEvent', GREY],
+  ['pms.reservation.confirmed', 'Reservation confirmed', 'IconCalendarEvent', GREEN],
+  ['pms.reservation.cancelled', 'Reservation cancelled', 'IconCalendarEvent', RED],
+  ['pms.reservation.no_show', 'Guest did not arrive', 'IconCalendarEvent', RED],
+  ['pms.inventory_hold.created', 'Room held', 'IconLock', GREY],
+  ['pms.inventory_hold.confirmed', 'Held room became a reservation', 'IconLock', GREEN],
+  ['pms.inventory_hold.released', 'Held room released', 'IconLock', GREY],
+  ['pms.stay.checked_in', 'Guest checked in', 'IconUserCheck', GREEN],
+  ['pms.stay.checked_out', 'Guest checked out', 'IconUserCheck', GREY],
+  ['pms.stay.room_moved', 'Guest moved to another room', 'IconBed', YELLOW],
+  ['pms.room.status_changed', 'Room status changed', 'IconBed', BLUE],
+  ['pms.housekeeping.task_created', 'Housekeeping task created', 'IconSparkles', BLUE],
+  ['pms.housekeeping.task_completed', 'Housekeeping task completed', 'IconSparkles', GREEN],
+  ['pms.maintenance.order_created', 'Maintenance order opened', 'IconTool', YELLOW],
+  ['pms.maintenance.order_completed', 'Maintenance order completed', 'IconTool', GREEN],
+  ['pms.folio.balance_changed', 'Folio balance changed', 'IconReceipt', BLUE],
+  ['pms.property.changed', 'Property changed', 'IconBuilding', GREY],
+  ['pms.room_type.changed', 'Room type changed', 'IconBed', GREY],
+  ['pms.rate_plan.changed', 'Rate plan changed', 'IconTag', GREY],
+] as const;
+
+export type EventType = (typeof EVENTS)[number][0];
+
+const field = <Key extends string>(key: Key, label: string, type: DataField['type'] = 'text') => ({
+  key,
+  label,
+  type,
+});
+
+const PROPERTY = field('propertyId', 'Property');
+const ROOM_TYPE = field('roomTypeId', 'Room type');
+const ROOM = field('roomId', 'Room');
+const RESERVATION = field('reservationId', 'Reservation');
+const NUMBER = field('number', 'Number');
+const CHECK_IN = field('checkIn', 'Check-in', 'date');
+const CHECK_OUT = field('checkOut', 'Check-out', 'date');
+const REFERENCE = field('externalReference', 'Outside reference');
+const REASON = field('reason', 'Reason');
+const STAY = field('stayId', 'Stay');
+const ROOM_NUMBER = field('roomNumber', 'Room number');
+const TASK = field('taskId', 'Housekeeping task');
+const ORDER = field('orderId', 'Maintenance order');
+const ASSIGNEE = field('assigneeId', 'Assignee', 'member');
+const PRIORITY = field('priority', 'Priority');
+const CATEGORY = field('category', 'Category');
+const OUT_OF_ORDER = field('outOfOrder', 'Room out of order', 'boolean');
+const CURRENCY = field('currency', 'Currency');
+const CHANGED = field('changed', 'Changed fields', 'list');
+
+const RESERVATION_FIELDS = [
+  RESERVATION,
+  NUMBER,
+  PROPERTY,
+  ROOM_TYPE,
+  ROOM,
+  field('ratePlanId', 'Rate plan'),
+  field('groupId', 'Group'),
+  field('channel', 'Channel'),
+  CHECK_IN,
+  CHECK_OUT,
+  field('adults', 'Adults', 'number'),
+  field('children', 'Children', 'number'),
+  field('status', 'Status'),
+  field('total', 'Total', 'number'),
+  CURRENCY,
+  REFERENCE,
+];
+
+const ENDED_FIELDS = [
+  ...RESERVATION_FIELDS,
+  REASON,
+  field('fee', 'Fee', 'number'),
+  field('refundDue', 'Refund due', 'number'),
+];
+
+const HOLD_FIELDS = [
+  field('holdId', 'Hold'),
+  PROPERTY,
+  ROOM_TYPE,
+  CHECK_IN,
+  CHECK_OUT,
+  field('expiresAt', 'Expires', 'date'),
+  REFERENCE,
+];
+
+const STAY_FIELDS = [STAY, RESERVATION, NUMBER, PROPERTY];
+
+const EVENT_FIELDS = {
+  'pms.reservation.created': [...RESERVATION_FIELDS, field('heldUntil', 'Held until', 'date')],
+  'pms.reservation.updated': [
+    ...RESERVATION_FIELDS,
+    field('previousTotal', 'Previous total', 'number'),
+    field('change', 'What changed'),
+  ],
+  'pms.reservation.confirmed': RESERVATION_FIELDS,
+  'pms.reservation.cancelled': ENDED_FIELDS,
+  'pms.reservation.no_show': ENDED_FIELDS,
+  'pms.inventory_hold.created': HOLD_FIELDS,
+  'pms.inventory_hold.confirmed': [...HOLD_FIELDS, RESERVATION],
+  'pms.inventory_hold.released': HOLD_FIELDS,
+  'pms.stay.checked_in': [
+    ...STAY_FIELDS,
+    ROOM,
+    ROOM_NUMBER,
+    field('guestId', 'Guest'),
+    field('early', 'Early check-in', 'boolean'),
+    field('checkedInAt', 'Checked in at', 'date'),
+  ],
+  'pms.stay.checked_out': [
+    ...STAY_FIELDS,
+    ROOM,
+    ROOM_NUMBER,
+    field('late', 'Late check-out', 'boolean'),
+    field('balance', 'Balance left', 'number'),
+    field('checkedOutAt', 'Checked out at', 'date'),
+  ],
+  'pms.stay.room_moved': [
+    ...STAY_FIELDS,
+    field('fromRoomId', 'Old room'),
+    field('fromRoomNumber', 'Old room number'),
+    field('toRoomId', 'New room'),
+    field('toRoomNumber', 'New room number'),
+    REASON,
+  ],
+  'pms.room.status_changed': [
+    ROOM,
+    field('number', 'Room number'),
+    PROPERTY,
+    field('from', 'Old status'),
+    field('to', 'New status'),
+    REASON,
+  ],
+  'pms.housekeeping.task_created': [
+    TASK,
+    PROPERTY,
+    ROOM,
+    field('type', 'Task type'),
+    PRIORITY,
+    ASSIGNEE,
+    field('dueAt', 'Due', 'date'),
+  ],
+  'pms.housekeeping.task_completed': [
+    TASK,
+    PROPERTY,
+    ROOM,
+    field('type', 'Task type'),
+    ASSIGNEE,
+    field('awaitingInspection', 'Waits for inspection', 'boolean'),
+    field('completedAt', 'Completed at', 'date'),
+  ],
+  'pms.maintenance.order_created': [
+    ORDER,
+    NUMBER,
+    PROPERTY,
+    ROOM,
+    ROOM_NUMBER,
+    CATEGORY,
+    PRIORITY,
+    OUT_OF_ORDER,
+  ],
+  'pms.maintenance.order_completed': [
+    ORDER,
+    NUMBER,
+    PROPERTY,
+    ROOM,
+    CATEGORY,
+    OUT_OF_ORDER,
+    field('costAmount', 'Cost', 'number'),
+    field('costReference', 'Cost reference'),
+    field('completedAt', 'Completed at', 'date'),
+  ],
+  'pms.folio.balance_changed': [
+    field('folioId', 'Folio'),
+    NUMBER,
+    RESERVATION,
+    CURRENCY,
+    REASON,
+    field('charges', 'Charges', 'number'),
+    field('paid', 'Paid', 'number'),
+    field('refunded', 'Refunded', 'number'),
+    field('balance', 'Balance', 'number'),
+  ],
+  'pms.property.changed': [PROPERTY, CHANGED],
+  'pms.room_type.changed': [ROOM_TYPE, CHANGED],
+  'pms.rate_plan.changed': [field('ratePlanId', 'Rate plan'), CHANGED],
+} satisfies Record<EventType, DataField[]>;
+
+export type PayloadOf<Type extends EventType> = Record<
+  (typeof EVENT_FIELDS)[Type][number]['key'],
+  unknown
+>;
+
+const CUSTOMER_EVENTS = ['pms.reservation.', 'pms.stay.'];
+
+export const EVENT_MANIFEST = {
+  events: EVENTS.map(([type, label]) => ({
+    type,
+    label,
+    subject: CUSTOMER_EVENTS.some((prefix) => type.startsWith(prefix))
+      ? ('customer' as const)
+      : undefined,
+    fields: EVENT_FIELDS[type],
+  })),
+  activityTypes: EVENTS.map(([type, label, icon, color]) => ({ type, label, icon, color })),
+};
