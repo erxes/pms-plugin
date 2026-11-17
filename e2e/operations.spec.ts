@@ -108,14 +108,14 @@ test('maintenance takes a room out of order for a repair and closes it', async (
 
   await page.getByRole('button', { name: 'Засварын үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Эхлүүлэх' }).click();
-  await expect(order).toContainText('Хийгдэж буй');
+  await statusIs(page, 'Хийгдэж буй');
 
   await order.getByRole('button', { name: 'Дуусгах', exact: true }).click();
   await order.getByRole('textbox', { name: /^Юу хийсэн/ }).fill('Шүүр сольсон');
   await order.getByRole('spinbutton', { name: /^Өртөг/ }).fill('50000');
   await expectMongolian(order);
   await order.getByRole('button', { name: 'Дуусгах', exact: true }).click();
-  await expect(order).toContainText('Дууссан');
+  await statusIs(page, 'Дууссан');
 
   await page.getByRole('button', { name: 'Засварын үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Хаах' }).click();
@@ -123,8 +123,8 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   const dialog = page.getByRole('alertdialog');
 
   await expectMongolian(dialog);
-  await dialog.getByRole('button', { name: 'Батлах' }).click();
-  await expect(order).toContainText('Хаагдсан');
+  await saves(page, 'maintenance/close', dialog.getByRole('button', { name: 'Батлах' }));
+  await statusIs(page, 'Хаагдсан');
 
   await page.goto(`/pms/rooms/${room}`);
   await expect(detailOf(page).getByRole('heading', { level: 2 })).not.toContainText('Эвдрэлтэй');

@@ -123,7 +123,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
   await detail.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Бүртгэх', exact: true }).click();
-  await expect(detail).toContainText('Бүртгэгдсэн');
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Бүртгэгдсэн');
 
   await action(detail, 'Өрөө шилжүүлэх').click();
   await detail.getByRole('combobox', { name: /^Шинэ өрөө/ }).click();
@@ -147,7 +147,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
   await action(paid, 'Гаргах').click();
   await expect(paid).not.toContainText('Төлөх үлдэгдэл');
   await paid.getByRole('button', { name: 'Гаргах', exact: true }).click();
-  await expect(paid).toContainText('Гарсан');
+  await expect(paid.getByRole('heading', { level: 2 })).toContainText('Гарсан');
   await expectAccessible(page);
 
   // The room the guest left needs cleaning.
@@ -168,7 +168,7 @@ test('the desk cancels a booking without a fee and the room is free again', asyn
   await detail.getByRole('textbox', { name: 'Шалтгаан' }).fill('Аялал хойшилсон');
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Захиалга цуцлах' }).click();
-  await expect(detail).toContainText('Цуцлагдсан');
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Цуцлагдсан');
 
   const search = await pms.availability.search({
     propertyId: hotel.property.id,
@@ -187,6 +187,6 @@ test('the desk marks a guest who never came as a no-show', async ({ page, pms, h
   await detail.getByRole('switch', { name: 'Төлбөрөөс чөлөөлөх' }).click();
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Ирээгүй гэж тэмдэглэх' }).click();
-  await expect(detail.getByText('Ирээгүй').first()).toBeVisible();
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Ирээгүй');
   await expect(action(detail, 'Бүртгэх')).toBeHidden();
 });
