@@ -58,6 +58,9 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
 
   const charges = page.getByRole('tabpanel', { name: 'Төлбөрүүд' });
 
+  // The room night the system posted is named in Mongolian, beside what the desk typed.
+  await expect(charges.getByRole('listitem').filter({ hasText: 'Байрлах шөнө' })).toBeVisible();
+  await expectMongolian(charges);
   await charges.getByRole('listitem').filter({ hasText: 'Мини бар' }).getByRole('button').click();
   await page.getByRole('menuitem', { name: 'Хүчингүй болгох' }).click();
   await expectMongolian(page);
