@@ -19,6 +19,7 @@ import {
   itemColumns,
   lockFolio,
   postItems,
+  SYSTEM_SOURCES,
   voidItems,
 } from './model.ts';
 import { fail, found } from '#/errors.ts';
@@ -55,7 +56,13 @@ const ChargeInput = z.object({
   unitPrice: Money.optional(),
   quantity: Quantity.default(1),
   serviceDate: Day.optional(),
-  sourceType: Short.min(1).nullable().default(null),
+  sourceType: Short.min(1)
+    .refine(
+      (source) => !Object.values(SYSTEM_SOURCES).some((system) => system === source),
+      'is one the system posts with',
+    )
+    .nullable()
+    .default(null),
   sourceId: Short.min(1).nullable().default(null),
 });
 

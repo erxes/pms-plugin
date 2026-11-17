@@ -7,7 +7,13 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
-import { balanceChanged, closeIfSettled, folioOfReservation, postItems } from '../folios/model.ts';
+import {
+  balanceChanged,
+  closeIfSettled,
+  folioOfReservation,
+  postItems,
+  SYSTEM_SOURCES,
+} from '../folios/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { Id, Short } from '../shared.ts';
 import {
@@ -28,6 +34,7 @@ interface Ending {
   reason: string;
   fee: number;
   feeLabel: string;
+  feeSource: (typeof SYSTEM_SOURCES)['cancellationFee' | 'noShowFee'];
   today: string;
 }
 
@@ -53,6 +60,7 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
       {
         kind: 'fee',
         description: ending.feeLabel,
+        sourceType: ending.feeSource,
         serviceDate: ending.today,
         unitPrice: fee,
         amount: fee,
@@ -139,6 +147,7 @@ export const cancelReservation = async (
     reason: input.reason,
     fee: input.waiveFee ? 0 : due,
     feeLabel: 'Cancellation fee',
+    feeSource: SYSTEM_SOURCES.cancellationFee,
     today,
   });
 };
@@ -188,6 +197,7 @@ const noShow = writes(PERMISSIONS.reservationCancel)
       reason: 'The guest did not arrive',
       fee: input.waiveFee ? 0 : due,
       feeLabel: 'No-show fee',
+      feeSource: SYSTEM_SOURCES.noShowFee,
       today: rules.today,
     });
   });
