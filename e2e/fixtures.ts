@@ -18,6 +18,9 @@ import { NIGHT, OWNER, RATE_PLAN, ROOM_TYPE } from './owner.ts';
 
 export const OWNER_STATE = resolve(import.meta.dirname, 'test-results/.auth/owner.json');
 
+/** The organisation's website API key, made once by the setup project: making one ends the last. */
+export const WEBSITE_KEY = resolve(import.meta.dirname, 'test-results/.auth/website-key');
+
 /** Where this host reaches the plugin: `pluginURL` in playwright.config.ts. */
 export interface PluginOptions {
   pluginURL: string;

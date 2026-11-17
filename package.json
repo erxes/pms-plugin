@@ -29,7 +29,8 @@
     "knip": "^6.45.1",
     "tsrs": "0.25.0-ts7.1.0-beta",
     "typescript": "7.0.2",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "zod": "^4.6.7"
   },
   "engines": {
     "node": ">=26"
