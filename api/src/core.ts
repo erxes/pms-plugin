@@ -2,6 +2,7 @@ import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
 import { EVENT_MANIFEST } from '#/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
+import { RELATIONS } from '#/relations.ts';
 
 export const core = createCoreClient({
   coreUrl: config.coreUrl,
@@ -112,6 +113,8 @@ export const manifest = {
     'core.product.updated',
   ],
   ...EVENT_MANIFEST,
+  // Reservations and stays in core's customer filter (`relations.ts`).
+  relations: RELATIONS,
   timelines: TIMELINES.map(([type, label, view]) => ({
     type: `${PLUGIN}.${type}`,
     label,
