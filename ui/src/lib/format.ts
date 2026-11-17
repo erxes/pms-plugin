@@ -9,7 +9,7 @@ const WRITTEN: Record<string, string> = {
   walk_in: 'Walk-in',
 };
 
-export const label = (value: string) => {
+const label = (value: string) => {
   const written = WRITTEN[value];
 
   if (written) return written;
@@ -19,10 +19,17 @@ export const label = (value: string) => {
   return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 };
 
-export const useOptions = () => {
+/** A stored value (`walk_in`, `checked_out`) in the member's language. */
+export const useLabel = () => {
   const { t } = useTranslation('pms');
 
-  return (values: readonly string[]) => values.map((value) => ({ value, label: t(label(value)) }));
+  return (value: string) => t(label(value));
+};
+
+export const useOptions = () => {
+  const name = useLabel();
+
+  return (values: readonly string[]) => values.map((value) => ({ value, label: name(value) }));
 };
 
 export const isoDay = (days = 0) => addDays(toIsoDay(new Date()), days);

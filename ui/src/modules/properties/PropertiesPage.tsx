@@ -19,7 +19,7 @@ import {
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label, useOptions } from '~/lib/format.ts';
+import { useLabel, useOptions } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { PROPERTY_STATUSES, PROPERTY_TYPES } from './PropertyForm.tsx';
@@ -59,6 +59,7 @@ const useFields = (): TListFilterField[] => {
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[] => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return [
     moreColumn<Listed>(onOpen),
@@ -69,7 +70,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
       <TextCell>{row.code}</TextCell>
     )),
     column<Listed>('type', t('Type'), FIELD_ICONS.type, 150, (row) => (
-      <TextCell>{t(label(row.type))}</TextCell>
+      <TextCell>{valueName(row.type)}</TextCell>
     )),
     column<Listed>('city', t('City'), FIELD_ICONS.address, 150, (row) => (
       <TextCell>{row.city}</TextCell>

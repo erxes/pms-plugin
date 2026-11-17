@@ -15,8 +15,7 @@ import {
   Textarea,
 } from 'erxes-ui';
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { label as labelOf } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
@@ -286,9 +285,9 @@ export const RowSelect = ({
   required?: boolean;
   onChange?: (value: string) => void;
 }) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const id = useId();
-  const nameOf = (option: string) => names?.[option] ?? t(labelOf(option));
+  const nameOf = (option: string) => names?.[option] ?? valueName(option);
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required} htmlFor={id}>

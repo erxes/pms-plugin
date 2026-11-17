@@ -7,7 +7,7 @@ import { ActionsMenu, Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { MoveForm, VoidForm } from './ChargeForms.tsx';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
@@ -17,8 +17,9 @@ type Active = { kind: 'void' | 'move'; item: Item };
 
 const ItemDetail = ({ item }: { item: Item }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const format = useFormat();
-  const kind = `${t(label(item.kind))} · ${format.number(item.quantity)}`;
+  const kind = `${valueName(item.kind)} · ${format.number(item.quantity)}`;
 
   return item.voidedAt ? `${kind} · ${t('Voided')}: ${item.voidReason ?? ''}` : kind;
 };

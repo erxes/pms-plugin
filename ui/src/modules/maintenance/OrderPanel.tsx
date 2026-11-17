@@ -22,7 +22,7 @@ import {
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
@@ -145,6 +145,7 @@ const RoomLink = ({ order }: { order: OrderRecord }) => {
 
 const Facts = ({ order }: { order: OrderRecord }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return (
     <PanelSection title={t('Order')}>
@@ -158,7 +159,7 @@ const Facts = ({ order }: { order: OrderRecord }) => {
         {order.asset}
       </DetailRow>
       <DetailRow label={t('Category')} icon={FIELD_ICONS.category}>
-        {t(label(order.category))}
+        {valueName(order.category)}
       </DetailRow>
       <DetailRow label={t('Priority')} icon={FIELD_ICONS.priority}>
         <StatusBadge status={order.priority} />

@@ -19,7 +19,7 @@ import {
 import { useAccess } from '~/lib/access.tsx';
 import type { RatePlan } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label, useOptions } from '~/lib/format.ts';
+import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyField } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
@@ -81,6 +81,7 @@ const useColumns = (
   names: Map<string, string>,
 ): RecordTableColumnDef<RatePlan>[] => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return [
     moreColumn<RatePlan>(onOpen),
@@ -94,7 +95,7 @@ const useColumns = (
       <TextCell>{row.propertyName}</TextCell>
     )),
     column<RatePlan>('mealPlan', t('Meals'), FIELD_ICONS.mealPlan, 140, (row) => (
-      <TextCell>{t(label(row.mealPlan))}</TextCell>
+      <TextCell>{valueName(row.mealPlan)}</TextCell>
     )),
     column<RatePlan>('prices', t('Prices'), FIELD_ICONS.ratePlan, 200, (row) => (
       <TextCell>

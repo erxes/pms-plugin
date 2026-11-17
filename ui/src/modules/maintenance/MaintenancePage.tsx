@@ -22,7 +22,7 @@ import { CATEGORIES, PRIORITIES } from '@/housekeeping/options.ts';
 import { useAccess } from '~/lib/access.tsx';
 import type { Order } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label, useOptions } from '~/lib/format.ts';
+import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyField } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
@@ -84,6 +84,7 @@ const Planned = ({ order }: { order: Order }) =>
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[] => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return [
     moreColumn<Order>(onOpen),
@@ -100,7 +101,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
       <TextCell>{row.propertyName}</TextCell>
     )),
     column<Order>('category', t('Category'), FIELD_ICONS.category, 130, (row) => (
-      <TextCell>{t(label(row.category))}</TextCell>
+      <TextCell>{valueName(row.category)}</TextCell>
     )),
     column<Order>('priority', t('Priority'), FIELD_ICONS.priority, 110, (row) => (
       <StatusCell status={row.priority} />

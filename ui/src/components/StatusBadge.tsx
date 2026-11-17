@@ -1,6 +1,5 @@
 import { Badge, type BadgeProps } from 'erxes-ui';
-import { useTranslation } from 'react-i18next';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 
 type Variant = NonNullable<BadgeProps['variant']>;
 
@@ -40,7 +39,7 @@ const VARIANTS: Record<string, Variant> = {
 };
 
 export const StatusBadge = ({ status }: { status: string }) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
-  return <Badge variant={VARIANTS[status] ?? 'secondary'}>{t(label(status))}</Badge>;
+  return <Badge variant={VARIANTS[status] ?? 'secondary'}>{valueName(status)}</Badge>;
 };

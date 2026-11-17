@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RowSelect } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { label as labelOf } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
@@ -65,6 +65,7 @@ export const RoomSelect = ({
   label?: string;
 }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const rooms = useQuery(orpc.room.list.queryOptions({ input: { propertyId, roomTypeId } }));
 
   const shown = (rooms.data?.items ?? []).filter(
@@ -75,7 +76,7 @@ export const RoomSelect = ({
 
   const names: Record<string, string> = Object.fromEntries(
     shown.map((room) => {
-      const name = `${room.number} · ${t(labelOf(room.state))}`;
+      const name = `${room.number} · ${valueName(room.state)}`;
 
       return [room.id, propertyId ? name : `${room.propertyName} · ${name}`];
     }),
