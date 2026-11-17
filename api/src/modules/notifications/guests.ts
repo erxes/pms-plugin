@@ -22,6 +22,7 @@ const Facts = z.object({
   currency: z.string().optional(),
   change: z.string().optional(),
   refundDue: z.number().optional(),
+  status: z.string().optional(),
 });
 
 interface GuestNote {
@@ -54,7 +55,7 @@ const wordsOf = (key: GuestKey, reservation: ReservationFacts, event: NoticeEven
         body: `${stayLine(reservation)} · ${total}`,
       };
     case 'pms.guest.changed':
-      return reservation.status === 'confirmed' && facts.change !== 'customer changed'
+      return facts.status === 'confirmed' && facts.change === 'stay changed'
         ? {
             title: `${property}: booking ${number} has changed`,
             body: `${stayLine(reservation)} · ${total}`,

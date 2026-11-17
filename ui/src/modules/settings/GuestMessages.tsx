@@ -44,7 +44,7 @@ const Row = ({ rule, onChange }: { rule: GuestRule; onChange: (next: GuestRule) 
         {CHANNELS.map(({ channel, label }) => (
           <label key={channel} className="flex items-center gap-2 text-sm">
             <Checkbox
-              disabled={!rule.on}
+              disabled={!rule.on || (rule.channels.length === 1 && rule.channels.includes(channel))}
               checked={rule.channels.includes(channel)}
               onCheckedChange={(checked) =>
                 onChange({

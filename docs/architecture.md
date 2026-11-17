@@ -121,10 +121,10 @@ job reads the rule, finds active members through core and sends core's notificat
 retry sends once. A failed send retries the job and never undoes the change. Each member chooses
 in core whether they also get them by email.
 
-Guests get four messages, each on or off by email, SMS or both: booking confirmed, changed,
-cancelled (with the refund due) and payment receipt. They go to the reservation's customer
-through core, which uses the email or phone core has for them. The guest's own change on the
-website does not send "changed".
+Guests can get four messages, each off until the hotel turns it on, by email, SMS or both:
+booking confirmed, changed (new dates, room type or guests on a confirmed booking), cancelled
+(with the refund due) and payment receipt. They go to the reservation's customer through core,
+which uses the email or phone core has for them.
 
 ## Where it differs from the standard
 

@@ -121,9 +121,16 @@ export const sendNotices = async (orgId: string, payload: Record<string, unknown
   const due = notices.length ? await dueNotices(orgId, event, notices) : [];
   let sent = 0;
 
-  await inOrder(due, async (item) => {
-    sent += await refusedIsDone(orgId, item.notice, () => send(orgId, event, item));
-  });
+  const [team, guests] = await Promise.allSettled([
+    inOrder(due, async (item) => {
+      sent += await refusedIsDone(orgId, item.notice, () => send(orgId, event, item));
+    }),
+    sendGuestMessages(orgId, event),
+  ]);
 
-  return sent + (await sendGuestMessages(orgId, event));
+  if (team.status === 'rejected') throw team.reason;
+
+  if (guests.status === 'rejected') throw guests.reason;
+
+  return sent + guests.value;
 };

@@ -2,11 +2,6 @@ import { CustomerNotificationChannel } from '@erxes/core-contract';
 import { z } from 'zod';
 import type { EventType } from '#/activity.ts';
 
-interface GuestMessage {
-  trigger: EventType;
-  on: boolean;
-}
-
 const KEYS = [
   'pms.guest.confirmed',
   'pms.guest.changed',
@@ -16,23 +11,11 @@ const KEYS = [
 
 export type GuestKey = (typeof KEYS)[number];
 
-const MESSAGES: Record<GuestKey, GuestMessage> = {
-  'pms.guest.confirmed': {
-    trigger: 'pms.reservation.confirmed',
-    on: true,
-  },
-  'pms.guest.changed': {
-    trigger: 'pms.reservation.updated',
-    on: true,
-  },
-  'pms.guest.cancelled': {
-    trigger: 'pms.reservation.cancelled',
-    on: true,
-  },
-  'pms.guest.paid': {
-    trigger: 'pms.folio.payment_received',
-    on: true,
-  },
+const TRIGGERS: Record<GuestKey, EventType> = {
+  'pms.guest.confirmed': 'pms.reservation.confirmed',
+  'pms.guest.changed': 'pms.reservation.updated',
+  'pms.guest.cancelled': 'pms.reservation.cancelled',
+  'pms.guest.paid': 'pms.folio.payment_received',
 };
 
 export const GuestRule = z.object({
@@ -40,6 +23,7 @@ export const GuestRule = z.object({
   on: z.boolean(),
   channels: z
     .array(CustomerNotificationChannel)
+    .min(1)
     .max(2)
     .refine((channels) => new Set(channels).size === channels.length, 'each once'),
 });
@@ -62,10 +46,7 @@ export const guestRulesOf = (saved: unknown): GuestRule[] => {
     }),
   );
 
-  return KEYS.map(
-    (key) => known.get(key) ?? { message: key, on: MESSAGES[key].on, channels: ['email'] },
-  );
+  return KEYS.map((key) => known.get(key) ?? { message: key, on: false, channels: ['email'] });
 };
 
-export const guestMessagesFor = (type: string) =>
-  KEYS.filter((key) => MESSAGES[key].trigger === type);
+export const guestMessagesFor = (type: string) => KEYS.filter((key) => TRIGGERS[key] === type);
