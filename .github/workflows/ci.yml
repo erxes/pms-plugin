@@ -1,7 +1,8 @@
-# The PMS plugin: static checks, tests on Postgres, and the image with a
-# vulnerability scan and a smoke test inside core's published stack. The image
-# goes to Docker Hub on pushes to main only after all of them pass. Require the
-# `Check` job in branch protection.
+# The PMS plugin: static checks, tests on Postgres, the image with a
+# vulnerability scan and a smoke test inside core's published stack, and the
+# daily flows in Chromium on that image. The image goes to Docker Hub on pushes
+# to main only after all of them pass. Require the `Check` job in branch
+# protection.
 name: CI
 
 on:
@@ -124,10 +125,53 @@ jobs:
         if: always()
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
 
+  e2e:
+    # The daily flows (e2e/*.spec.ts) in Chromium with an axe check on every page they visit,
+    # in core's web with the plugin installed, on the image the images job tested.
+    name: Daily flows in Chromium, light and dark, with axe
+    needs: images
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: pms-image
+      - name: Start core's stack with the plugin
+        run: |
+          gunzip -c pms-plugin.tar.gz | docker load
+          deploy/make-secrets.sh
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Chromium (headless shell) and its system libraries
+        run: pnpm exec playwright install --with-deps --only-shell chromium
+      - name: Wait for the stack
+        run: |
+          timeout 180 sh -c 'until curl -fsS http://localhost:8080/core/v1/setup >/dev/null && curl -fsS http://localhost:3399/health >/dev/null; do sleep 2; done'
+      - name: Daily flows
+        run: pnpm e2e
+        env:
+          E2E_BASE_URL: http://localhost:8080
+      - name: Traces and screenshots of failed specs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-traces
+          path: e2e/test-results/
+          retention-days: 14
+      - name: Stack logs
+        if: failure()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
+
   check:
     # The job to require. It fails when any job above failed, was cancelled or was skipped.
     name: Check
-    needs: [static, integration, images]
+    needs: [static, integration, images, e2e]
     if: always()
     runs-on: ubuntu-latest
     steps:

@@ -1,0 +1,60 @@
+import type { Page } from '@playwright/test';
+import { expect, expectAccessible, test } from './fixtures.ts';
+
+/** The links the plugin's sidebar lists for the owner, who may open every one. */
+const sidebarLinks = async (page: Page) => {
+  const links = page.locator('a[href^="/pms/"]');
+
+  await links.first().waitFor({ state: 'visible' });
+
+  const all = await links.evaluateAll((anchors) =>
+    anchors.map((anchor) => anchor.getAttribute('href') ?? ''),
+  );
+
+  return [...new Set(all.filter((href) => /^\/pms\/[a-z-]+$/.test(href)))];
+};
+
+/** Clicks the sidebar link, then checks the page names itself and passes axe. */
+const opensThroughSidebar = async (page: Page, href: string) => {
+  const link = page.locator(`a[href="${href}"]`).first();
+  const label = (await link.textContent())?.trim() ?? '';
+
+  expect(label).not.toBe('');
+  await link.click();
+  await expect(page).toHaveURL(href);
+  await expect(page.locator('header').nth(1)).toContainText(label);
+  await expectAccessible(page);
+};
+
+const sorted = (list: string[]) => list.toSorted((a, b) => a.localeCompare(b));
+
+const PAGES = [
+  'overview',
+  'calendar',
+  'reservations',
+  'front-desk',
+  'properties',
+  'room-types',
+  'rooms',
+  'guests',
+  'housekeeping',
+  'maintenance',
+  'folios',
+  'rates',
+  'reports',
+  'settings',
+].map((path) => `/pms/${path}`);
+
+test('the sidebar lists every page the specs open', async ({ page }) => {
+  await page.goto('/pms/overview');
+
+  expect(sorted(await sidebarLinks(page))).toEqual(sorted(PAGES));
+});
+
+for (const [index, href] of PAGES.entries()) {
+  test(`${href} opens through the sidebar, names itself and passes axe`, async ({ page }) => {
+    // Starts on another page, so the click is what opens this one.
+    await page.goto(PAGES[(index + 1) % PAGES.length] ?? href);
+    await opensThroughSidebar(page, href);
+  });
+}
