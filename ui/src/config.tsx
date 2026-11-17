@@ -40,7 +40,13 @@ const ratePlan = () => import('@/rates/RatePlanPanel.tsx');
 const NAME = { en: 'Property management', mn: 'Зочид буудлын удирдлага' };
 
 for (const [language, name] of Object.entries(NAME)) {
-  getI18n()?.addResourceBundle(language, PLUGIN, { Pms: name }, true, false);
+  getI18n()?.addResourceBundle(
+    language,
+    PLUGIN,
+    { Pms: name, 'Property management': name },
+    true,
+    false,
+  );
 }
 
 export const CONFIG: IUIConfig = {
