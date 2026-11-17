@@ -117,6 +117,7 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
           ...Object.fromEntries(parents.map((parent) => [parent.id, parent.name])),
         }}
         defaultValue={plan?.parentId ?? NONE}
+        loading={plans.isLoading}
         onChange={setSource}
       />
       {source !== NONE && (

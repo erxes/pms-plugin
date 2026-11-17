@@ -25,7 +25,7 @@ export const PropertyRow = ({
   onChange?: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { properties } = useProperty();
+  const { properties, loading } = useProperty();
   const [only] = properties.length === 1 ? properties : [];
 
   if (only) return <input type="hidden" name="propertyId" value={only.id} />;
@@ -40,6 +40,7 @@ export const PropertyRow = ({
       options={properties.map((property) => property.id)}
       names={Object.fromEntries(properties.map((property) => [property.id, property.name]))}
       defaultValue={value}
+      loading={loading}
       onChange={onChange}
     />
   );
@@ -95,6 +96,7 @@ export const RoomSelect = ({
       names={noneLabel ? { ...names, [NO_ROOM]: noneLabel } : names}
       defaultValue={chosen ?? (noneLabel ? NO_ROOM : undefined)}
       placeholder={t('Choose a room')}
+      loading={rooms.isPending}
       hint={rooms.data && !ids.length ? t('no-rooms-free', 'No room fits right now.') : undefined}
       onChange={(id) => onChange?.(id && id !== NO_ROOM ? id : null)}
     />

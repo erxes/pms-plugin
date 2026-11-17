@@ -276,6 +276,7 @@ export const RowSelect = ({
   defaultValue,
   required,
   placeholder,
+  loading,
   onChange,
 }: Row & {
   placeholder?: string;
@@ -283,6 +284,8 @@ export const RowSelect = ({
   names?: Record<string, string>;
   defaultValue?: string;
   required?: boolean;
+  /** The options' names are still loading: the row waits, and a save keeps `defaultValue`. */
+  loading?: boolean;
   onChange?: (value: string) => void;
 }) => {
   const valueName = useLabel();
@@ -291,27 +294,34 @@ export const RowSelect = ({
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required} htmlFor={id}>
-      <Select
-        name={name}
-        defaultValue={defaultValue ?? ''}
-        required={required}
-        onValueChange={(value) => onChange?.(value ?? '')}
-      >
-        <Select.Trigger id={id}>
-          <Select.Value>
-            {(value: string) =>
-              value ? nameOf(value) : <span className="text-muted-foreground">{placeholder}</span>
-            }
-          </Select.Value>
-        </Select.Trigger>
-        <Select.Content>
-          {options.map((option) => (
-            <Select.Item key={option} value={option}>
-              {nameOf(option)}
-            </Select.Item>
-          ))}
-        </Select.Content>
-      </Select>
+      {loading ? (
+        <>
+          <Skeleton className="h-8 w-full" />
+          <input type="hidden" name={name} value={defaultValue ?? ''} />
+        </>
+      ) : (
+        <Select
+          name={name}
+          defaultValue={defaultValue ?? ''}
+          required={required}
+          onValueChange={(value) => onChange?.(value ?? '')}
+        >
+          <Select.Trigger id={id}>
+            <Select.Value>
+              {(value: string) =>
+                value ? nameOf(value) : <span className="text-muted-foreground">{placeholder}</span>
+              }
+            </Select.Value>
+          </Select.Trigger>
+          <Select.Content>
+            {options.map((option) => (
+              <Select.Item key={option} value={option}>
+                {nameOf(option)}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
     </PanelFormRow>
   );
 };
