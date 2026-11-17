@@ -21,6 +21,7 @@ import {
   StatusForm,
   useRoomBlocks,
 } from './RoomStatus.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.room.get.queryOptions({ input: { id } }));
 
@@ -43,6 +44,7 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const room = useOne(contentId);
   const blocks = useRoomBlocks(room.data, true);
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
@@ -69,6 +71,7 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
                   number,
                 },
               ),
+              options: confirmLabels,
             }).then(() => block && release.mutate({ id: block.id })),
         },
       ]}

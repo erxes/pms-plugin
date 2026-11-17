@@ -7,6 +7,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Section } from './Section.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 type Access = Outputs['website']['get'];
 
@@ -48,6 +49,7 @@ const CheckRow = ({
 const KeyRow = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const [fresh, setFresh] = useState<string | null>(null);
 
   const replace = useMutation(
@@ -59,6 +61,7 @@ const KeyRow = ({ access }: { access: Access }) => {
       await confirm({
         message: t('Replace the API key?'),
         options: {
+          ...confirmLabels,
           description: t('website-replace-hint', 'The current key stops working at once.'),
           okLabel: t('Replace'),
           variants: { ok: 'destructive' },

@@ -35,6 +35,7 @@ import {
   ReopenForm,
   type TaskRecord,
 } from './TaskForms.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.housekeeping.get.queryOptions({ input: { id } }));
 
@@ -57,6 +58,7 @@ export const TaskActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const after = useAfterChange();
   const start = useMutation(orpc.housekeeping.start.mutationOptions(after));
   const cancel = useMutation(orpc.housekeeping.cancel.mutationOptions(after));
@@ -82,7 +84,7 @@ export const TaskActions = ({ contentId }: TRecordSlotProps) => {
           destructive: true,
           hidden: !active || !can('pms.housekeeping.manage'),
           onClick: () =>
-            void confirm({ message: t('Cancel this task?') }).then(() =>
+            void confirm({ message: t('Cancel this task?'), options: confirmLabels }).then(() =>
               cancel.mutate({ id: contentId }),
             ),
         },

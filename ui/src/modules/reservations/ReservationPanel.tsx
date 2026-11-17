@@ -29,6 +29,7 @@ import { orpc } from '~/orpc.ts';
 import { ReservationFacts } from './ReservationFacts.tsx';
 import { CancelForm, DetailsForm, NoShowForm, RoomForm, StayForm } from './ReservationForms.tsx';
 import { useAllowed, useReservation } from './reservation.ts';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const ReservationTitle = ({ contentId }: TRecordSlotProps) => {
   const reservation = useReservation(contentId);
@@ -47,6 +48,7 @@ export const ReservationTitle = ({ contentId }: TRecordSlotProps) => {
 const HeaderMenu = ({ reservation }: { reservation: Reservation }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const { open } = useOpenRecord();
   const allowed = useAllowed(reservation);
   const after = useAfterChange();
@@ -85,6 +87,7 @@ const HeaderMenu = ({ reservation }: { reservation: Reservation }) => {
                 room: reservation.roomNumber ?? '',
                 number: reservation.number,
               }),
+              options: confirmLabels,
             }).then(() => assign.mutate({ id, roomId: null })),
         },
         {

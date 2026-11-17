@@ -36,6 +36,7 @@ import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from './folioRecord.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from './PaymentForms.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const FolioTitle = ({ contentId }: TRecordSlotProps) => {
   const folio = useFolio(contentId);
@@ -51,6 +52,7 @@ export const FolioActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const folio = useFolio(contentId);
   const setClosed = useMutation(orpc.folio.setClosed.mutationOptions(useAfterChange()));
   const open = folio.data?.status === 'open';
@@ -70,6 +72,7 @@ export const FolioActions = ({ contentId }: TRecordSlotProps) => {
               message: t('close-folio', 'Close folio {{number}}? It takes no new charges.', {
                 number: folio.data?.number ?? '',
               }),
+              options: confirmLabels,
             }).then(() => setClosed.mutate({ id: contentId, closed: true })),
         },
         {
