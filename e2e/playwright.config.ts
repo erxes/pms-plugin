@@ -20,7 +20,9 @@ export default defineConfig<object, PluginOptions>({
   forbidOnly: Boolean(CI),
   workers: CI ? 4 : 2,
   reporter: CI ? [['github'], ['list']] : 'list',
-  // Core's stack is a dozen containers on one machine; a page waits on several of them.
+  // Core's stack is a dozen containers on one machine; a page waits on several of them,
+  // and a flow (book, check in, settle, check out) visits many pages.
+  timeout: 120_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL: E2E_BASE_URL ?? 'http://localhost:8080',

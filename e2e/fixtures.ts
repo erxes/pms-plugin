@@ -113,7 +113,7 @@ export const expectAccessible = async (page: Page) => {
       );
 
     expect(blocking, `axe on ${page.url()}`).toEqual([]);
-  }).toPass({ timeout: 5000 });
+  }).toPass({ timeout: 30_000 });
 };
 
 /**
