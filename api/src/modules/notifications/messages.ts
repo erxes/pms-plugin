@@ -6,9 +6,11 @@ import {
   amount,
   day,
   folioFacts,
+  hotelTime,
   orderFacts,
   reservationFacts,
   roomFacts,
+  serviceOrderFacts,
   stayLine,
   taskFacts,
 } from './facts.ts';
@@ -233,12 +235,39 @@ const workMessage = async (
     : null;
 };
 
+const serviceMessage = async (
+  tx: Tx,
+  notice: NoticeKey,
+  event: NoticeEvent,
+): Promise<Message | null> => {
+  const order = await serviceOrderFacts(tx, event.entityId);
+
+  if (!order) return null;
+
+  const where = order.room ? `room ${order.room}` : order.number;
+
+  return {
+    title: `Service ordered: ${order.name} ×${order.quantity}, ${where}`,
+    body: [
+      order.property,
+      order.wantedAt ? `for ${hotelTime(order.wantedAt, order.timezone)}` : null,
+      order.note.slice(0, 300),
+    ]
+      .filter(Boolean)
+      .join(' · '),
+    entity: { entityType: 'service_order', entityId: order.id },
+    dedupeKey: `${notice}:${event.key}`,
+  };
+};
+
 export const messageOf = (tx: Tx, notice: NoticeKey, event: NoticeEvent) => {
   if (notice.startsWith('pms.reservation.')) return reservationMessage(tx, notice, event);
 
   if (notice.startsWith('pms.payment.')) return paymentMessage(tx, notice, event);
 
   if (notice.startsWith('pms.availability.')) return availabilityMessage(tx, notice, event);
+
+  if (notice.startsWith('pms.service.')) return serviceMessage(tx, notice, event);
 
   return workMessage(tx, notice, event);
 };

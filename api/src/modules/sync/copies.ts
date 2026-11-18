@@ -4,6 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { serviceOrders, services } from '#/db/schema/services.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { inOrder } from '#/lib/sequence.ts';
 
@@ -136,3 +137,30 @@ export const refreshRoomTypes = (tx: Tx, product: Product) =>
     .where(
       and(eq(roomTypes.productId, product.id), lt(roomTypes.syncedAt, new Date(product.updatedAt))),
     );
+
+/**
+ * A menu line keeps its product's name; its price and description are the hotel's own.
+ * Its orders follow it, so the list reads the same as the menu. A folio line already
+ * charged keeps the name it was charged under.
+ */
+export const refreshServices = async (tx: Tx, product: Product) => {
+  const renamed = await tx
+    .update(services)
+    .set({ name: product.name, syncedAt: new Date(product.updatedAt) })
+    .where(
+      and(eq(services.productId, product.id), lt(services.syncedAt, new Date(product.updatedAt))),
+    )
+    .returning({ id: services.id });
+
+  if (!renamed.length) return;
+
+  await tx
+    .update(serviceOrders)
+    .set({ name: product.name })
+    .where(
+      inArray(
+        serviceOrders.serviceId,
+        renamed.map((line) => line.id),
+      ),
+    );
+};

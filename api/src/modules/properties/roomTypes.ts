@@ -24,7 +24,7 @@ import {
   Text,
 } from '../shared.ts';
 import { productCopy } from '../sync/copies.ts';
-import { createRoomProduct, updateRoomProduct } from '../sync/core-products.ts';
+import { createRoomProduct, updateProduct } from '../sync/core-products.ts';
 import { loadProperty } from './properties.ts';
 import { fail, found } from '#/errors.ts';
 
@@ -173,7 +173,7 @@ const update = callsCore(PERMISSIONS.propertyManage)
 
     const product =
       renamed && before.productId
-        ? await updateRoomProduct(member.orgId, before.productId, {
+        ? await updateProduct(member.orgId, before.productId, {
             name: fields.name,
             description: fields.description,
           })

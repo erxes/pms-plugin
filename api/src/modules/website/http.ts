@@ -148,6 +148,10 @@ export const customerApi = () => {
   router.use(signedInGuest);
   router.use(perGuest(300));
   router.post(['/reservations/:number/pay', '/reservations/:number/cancel'], perGuest(20));
+  router.post(
+    ['/reservations/:number/orders', '/reservations/:number/orders/:id/cancel'],
+    perGuest(20),
+  );
   router.use(async (req, res, next) => {
     const customer = guests.get(req);
 

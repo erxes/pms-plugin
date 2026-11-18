@@ -1,10 +1,12 @@
 import {
   IconBed,
   IconBedFlat,
+  IconBellRinging,
   IconBuilding,
   IconCalendar,
   IconCalendarEvent,
   IconChartBar,
+  IconChecklist,
   IconDoor,
   IconLayoutDashboard,
   IconReceipt,
@@ -18,33 +20,22 @@ import {
   AppLayout,
   AppLayoutFooterLink,
   NavigationMenuLinkItem,
-  RecordPage,
   Sidebar,
   Skeleton,
   Spinner,
 } from 'erxes-ui';
 import { type ComponentType, lazy, Suspense } from 'react';
+import { SettingsLayout } from './layout/SettingsLayout.tsx';
+import { ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Route, Routes } from 'react-router-dom';
 import { type Action, AccessGuard, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
-import { RECORDS } from '~/lib/records.ts';
 
 addPmsStyles();
 
 registerTranslations();
-
-const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(async () => ({ default: (await loader())[name] }));
-
-const recordPage = (contentType: string) => {
-  const RecordRoute = () => (
-    <RecordPage contentType={contentType} contentId={useParams().id ?? ''} />
-  );
-
-  return RecordRoute;
-};
 
 const NAV = [
   { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
@@ -67,125 +58,17 @@ const NAV = [
     action: 'pms.housekeeping.view',
   },
   { name: 'Maintenance', path: 'maintenance', icon: IconTool, action: 'pms.maintenance.view' },
+  { name: 'Services', path: 'services', icon: IconBellRinging, action: 'pms.service.view' },
+  {
+    name: 'Service orders',
+    path: 'service-orders',
+    icon: IconChecklist,
+    action: 'pms.service.view',
+  },
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ] as const satisfies { name: string; path: string; icon: ComponentType; action: Action }[];
-
-const SETTINGS = { name: 'Settings', path: 'settings', action: 'pms.settings.manage' } as const;
-
-const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
-  {
-    path: 'overview',
-    action: 'pms.property.view',
-    Component: page(() => import('@/overview/OverviewPage.tsx'), 'OverviewPage'),
-  },
-  {
-    path: 'calendar',
-    action: 'pms.reservation.view',
-    Component: page(() => import('@/calendar/CalendarPage.tsx'), 'CalendarPage'),
-  },
-  {
-    path: 'reservations',
-    action: 'pms.reservation.view',
-    Component: page(() => import('@/reservations/ReservationsPage.tsx'), 'ReservationsPage'),
-  },
-  {
-    path: 'reservations/:id',
-    action: 'pms.reservation.view',
-    Component: recordPage(RECORDS.reservation.type),
-  },
-  {
-    path: 'front-desk',
-    action: 'pms.reservation.view',
-    Component: page(() => import('@/frontdesk/FrontDeskPage.tsx'), 'FrontDeskPage'),
-  },
-  {
-    path: 'properties',
-    action: 'pms.property.view',
-    Component: page(() => import('@/properties/PropertiesPage.tsx'), 'PropertiesPage'),
-  },
-  {
-    path: 'properties/:id',
-    action: 'pms.property.view',
-    Component: recordPage(RECORDS.property.type),
-  },
-  {
-    path: 'room-types',
-    action: 'pms.property.view',
-    Component: page(() => import('@/properties/RoomTypesPage.tsx'), 'RoomTypesPage'),
-  },
-  {
-    path: 'room-types/:id',
-    action: 'pms.property.view',
-    Component: recordPage(RECORDS.roomType.type),
-  },
-  {
-    path: 'rooms',
-    action: 'pms.property.view',
-    Component: page(() => import('@/rooms/RoomsPage.tsx'), 'RoomsPage'),
-  },
-  {
-    path: 'rooms/:id',
-    action: 'pms.property.view',
-    Component: recordPage(RECORDS.room.type),
-  },
-  {
-    path: 'guests',
-    action: 'pms.guest.view',
-    Component: page(() => import('@/guests/GuestsPage.tsx'), 'GuestsPage'),
-  },
-  {
-    path: 'housekeeping',
-    action: 'pms.housekeeping.view',
-    Component: page(() => import('@/housekeeping/HousekeepingPage.tsx'), 'HousekeepingPage'),
-  },
-  {
-    path: 'housekeeping/:id',
-    action: 'pms.housekeeping.view',
-    Component: recordPage(RECORDS.housekeepingTask.type),
-  },
-  {
-    path: 'maintenance',
-    action: 'pms.maintenance.view',
-    Component: page(() => import('@/maintenance/MaintenancePage.tsx'), 'MaintenancePage'),
-  },
-  {
-    path: 'maintenance/:id',
-    action: 'pms.maintenance.view',
-    Component: recordPage(RECORDS.maintenanceOrder.type),
-  },
-  {
-    path: 'folios',
-    action: 'pms.folio.view',
-    Component: page(() => import('@/folios/FoliosPage.tsx'), 'FoliosPage'),
-  },
-  {
-    path: 'folios/:id',
-    action: 'pms.folio.view',
-    Component: recordPage(RECORDS.folio.type),
-  },
-  {
-    path: 'rates',
-    action: 'pms.property.view',
-    Component: page(() => import('@/rates/RatesPage.tsx'), 'RatesPage'),
-  },
-  {
-    path: 'rates/:id',
-    action: 'pms.property.view',
-    Component: recordPage(RECORDS.ratePlan.type),
-  },
-  {
-    path: 'reports',
-    action: 'pms.report.view',
-    Component: page(() => import('@/reports/ReportsPage.tsx'), 'ReportsPage'),
-  },
-  {
-    path: SETTINGS.path,
-    action: SETTINGS.action,
-    Component: page(() => import('@/settings/SettingsPage.tsx'), 'SettingsPage'),
-  },
-];
 
 const Loading = () => (
   <div className="flex h-full items-center justify-center">
@@ -220,15 +103,40 @@ const PmsSidebar = () => {
   );
 };
 
-export const Pms = () => {
+const SETTINGS = { name: 'Settings', action: 'pms.settings.manage' } as const;
+
+const SettingsPage = lazy(async () => ({
+  default: (await import('@/settings/SettingsPage.tsx')).SettingsPage,
+}));
+
+interface Home {
+  to: string;
+  name: string;
+}
+
+/** Settings, each on its own page: `/pms/settings/<section>`. */
+const SettingsPages = ({ home, wayOut }: { home: string; wayOut: Home | null }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <SettingsLayout back={home}>
+      <AccessGuard action={SETTINGS.action} page={t(SETTINGS.name)} wayOut={wayOut}>
+        <Suspense fallback={<Loading />}>
+          <Routes>
+            <Route path=":section?" element={<SettingsPage />} />
+          </Routes>
+        </Suspense>
+      </AccessGuard>
+    </SettingsLayout>
+  );
+};
+
+const Pages = ({ home, wayOut }: { home: string; wayOut: Home | null }) => {
   const { t } = useTranslation('pms');
   const { can, error, loading } = useAccess();
-  const first = NAV.find((item) => can(item.action));
-  const home = first?.path ?? 'overview';
-  const wayOut = first ? { to: `/pms/${first.path}`, name: t(first.name) } : null;
 
   const pageOf = (path: string) =>
-    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? SETTINGS.name);
+    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? '');
 
   return (
     <AppLayout
@@ -238,11 +146,7 @@ export const Pms = () => {
       footer={
         !loading &&
         (error !== null || can(SETTINGS.action)) && (
-          <AppLayoutFooterLink
-            to={`/pms/${SETTINGS.path}`}
-            name={t(SETTINGS.name)}
-            icon={IconSettings}
-          />
+          <AppLayoutFooterLink to="/pms/settings" name={t(SETTINGS.name)} icon={IconSettings} />
         )
       }
     >
@@ -262,10 +166,25 @@ export const Pms = () => {
                 }
               />
             ))}
-            <Route path="*" element={<Navigate to={`/pms/${home}`} replace />} />
+            <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
         </Suspense>
       )}
     </AppLayout>
+  );
+};
+
+export const Pms = () => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const first = NAV.find((item) => can(item.action));
+  const home = `/pms/${first?.path ?? 'overview'}`;
+  const wayOut = first ? { to: home, name: t(first.name) } : null;
+
+  return (
+    <Routes>
+      <Route path="settings/*" element={<SettingsPages home={home} wayOut={wayOut} />} />
+      <Route path="*" element={<Pages home={home} wayOut={wayOut} />} />
+    </Routes>
   );
 };

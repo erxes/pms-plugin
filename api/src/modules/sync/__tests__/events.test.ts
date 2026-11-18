@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from '#/server.ts';
 import {
   addCustomer,
+  addProduct,
   coreProduct,
   deleteInCore,
   editCustomer,
@@ -204,6 +205,70 @@ describe('events from core', () => {
     await expect(deliver(org, 'core.product.updated', { entityId: productId })).resolves.toBe(204);
     await expect(client.roomType.list({ propertyId: place.property.id })).resolves.toMatchObject({
       items: [{ id: place.roomType.id, name: 'Classic double' }],
+    });
+  });
+
+  it('renames a menu line when erxes renames its product', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const massage = await addProduct(org, { name: 'Massage', price: 8_000_000 });
+
+    const line = await client.service.create({
+      propertyId: place.property.id,
+      productId: massage.id,
+    });
+
+    await editProduct(org, massage.id, { name: 'Thai massage' });
+
+    await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
+    await expect(client.service.list({ propertyId: place.property.id })).resolves.toMatchObject([
+      { id: line.id, name: 'Thai massage' },
+    ]);
+  });
+
+  it('renames a menu line’s orders with it, whatever their status', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const massage = await addProduct(org, { name: 'Massage', price: 8_000_000 });
+
+    const line = await client.service.create({
+      propertyId: place.property.id,
+      productId: massage.id,
+    });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [{ firstName: 'Bat', lastName: 'Bold' }],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const order = () =>
+      client.serviceOrder.create({ reservationId: reservation.id, serviceId: line.id });
+
+    const delivered = await order();
+    const dropped = await order();
+    const requested = await order();
+    const accepted = await order();
+
+    await client.serviceOrder.complete({ id: delivered.id });
+    await client.serviceOrder.cancel({ id: dropped.id, reason: 'Not needed' });
+    await client.serviceOrder.accept({ id: accepted.id });
+    await editProduct(org, massage.id, { name: 'Thai massage' });
+
+    await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
+
+    const { items } = await client.serviceOrder.list({ reservationId: reservation.id });
+
+    expect(Object.fromEntries(items.map((row) => [row.id, row.name]))).toEqual({
+      [delivered.id]: 'Thai massage',
+      [dropped.id]: 'Thai massage',
+      [requested.id]: 'Thai massage',
+      [accepted.id]: 'Thai massage',
     });
   });
 

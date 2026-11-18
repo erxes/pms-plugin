@@ -138,7 +138,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       save={save}
       onCancel={done}
       pending={checkOut.isPending}
-      error={due === null ? checkOut.error : null}
+      error={balanceDueOf(checkOut.error) ? null : checkOut.error}
       submit={t('Check out')}
     >
       {due && (

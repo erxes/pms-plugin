@@ -1,0 +1,103 @@
+import {
+  boolean,
+  foreignKey,
+  index,
+  integer,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
+import { base, money, table } from '../table.ts';
+import { properties } from './property.ts';
+import { reservations } from './reservations.ts';
+
+export const SERVICE_ORDER_STATUSES = ['requested', 'accepted', 'done', 'cancelled'] as const;
+
+/** Who placed an order: the guest from the hotel's app, or the desk for them. */
+export const ORDER_CHANNELS = ['guest', 'desk'] as const;
+
+/**
+ * A property's menu of services a guest can order during a stay: each line sells one core
+ * product at the property's price, in its currency. A line is turned off, never deleted.
+ */
+export const services = table(
+  'services',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    productId: text().notNull(),
+    name: text().notNull(),
+    description: text().notNull().default(''),
+    price: money().notNull(),
+    active: boolean().notNull().default(true),
+    syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('pms_services_org_property_product_key').on(t.orgId, t.propertyId, t.productId),
+    index('pms_services_org_product_idx').on(t.orgId, t.productId),
+    unique('pms_services_org_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'pms_services_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }),
+  ],
+);
+
+/**
+ * A service a guest in the house asked for. The name and price are the menu's when ordered;
+ * the charge reaches the folio when staff mark it done (`folioItemId`).
+ */
+export const serviceOrders = table(
+  'service_orders',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    reservationId: text().notNull(),
+    serviceId: text().notNull(),
+    name: text().notNull(),
+    quantity: integer().notNull().default(1),
+    unitPrice: money().notNull(),
+    wantedAt: timestamp({ withTimezone: true }),
+    note: text().notNull().default(''),
+    status: text({ enum: SERVICE_ORDER_STATUSES }).notNull().default('requested'),
+    channel: text({ enum: ORDER_CHANNELS }).notNull().default('guest'),
+    assigneeId: text(),
+    acceptedAt: timestamp({ withTimezone: true }),
+    doneAt: timestamp({ withTimezone: true }),
+    cancelledAt: timestamp({ withTimezone: true }),
+    cancelReason: text().notNull().default(''),
+    folioItemId: text(),
+    createdBy: text().notNull(),
+  },
+  (t) => [
+    index('pms_service_orders_org_property_idx').on(
+      t.orgId,
+      t.propertyId,
+      t.status,
+      t.createdAt.desc(),
+    ),
+    index('pms_service_orders_org_reservation_idx').on(
+      t.orgId,
+      t.reservationId,
+      t.createdAt.desc(),
+    ),
+    unique('pms_service_orders_org_id_key').on(t.orgId, t.id),
+    foreignKey({
+      name: 'pms_service_orders_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }),
+    foreignKey({
+      name: 'pms_service_orders_reservation_fk',
+      columns: [t.orgId, t.reservationId],
+      foreignColumns: [reservations.orgId, reservations.id],
+    }),
+    foreignKey({
+      name: 'pms_service_orders_service_fk',
+      columns: [t.orgId, t.serviceId],
+      foreignColumns: [services.orgId, services.id],
+    }),
+  ],
+);

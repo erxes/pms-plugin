@@ -24,6 +24,8 @@ export const RECORDS = [
   'block',
   'settings',
   'receipt',
+  'service',
+  'service_order',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -45,7 +47,7 @@ export const ERRORS = {
 
   // Input another record or core refuses.
   NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
-  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey') },
+  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey', 'productId') },
   INVALID_FILTER: { status: 400 },
   WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
   INVALID_PARENT: { status: 400 },
@@ -96,6 +98,8 @@ export const ERRORS = {
   TOO_EARLY: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
   TOO_LATE: { status: 409, data: z.object({ checkOut: z.iso.date() }) },
   NOT_ARRIVED: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
+  NOT_IN_HOUSE: { status: 409 },
+  ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
   HOLD_GONE: { status: 409 },
 
   // Folios and payments.

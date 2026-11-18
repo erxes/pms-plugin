@@ -12,6 +12,8 @@ export const RECORDS = {
   room: record('room', 'rooms'),
   housekeepingTask: record('housekeeping_task', 'housekeeping'),
   maintenanceOrder: record('maintenance_order', 'maintenance'),
+  service: record('service', 'services'),
+  serviceOrder: record('service_order', 'service-orders'),
   ratePlan: record('rate_plan', 'rates'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),

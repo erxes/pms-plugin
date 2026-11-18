@@ -16,6 +16,7 @@ const mn = {
   Room: 'Өрөө',
   'Housekeeping task': 'Цэвэрлэгээний даалгавар',
   'Maintenance order': 'Засварын захиалга',
+  'Service order': 'Үйлчилгээний захиалга',
   'Rate plan': 'Үнийн төлөвлөгөө',
   Property: 'Буудал',
   'Room type': 'Өрөөний төрөл',
@@ -40,6 +41,9 @@ const mn = {
   'Maintenance order opened': 'Засварын захиалга нээгдсэн',
   'Maintenance order assigned': 'Засварын захиалга оноосон',
   'Maintenance order completed': 'Засварын захиалга дууссан',
+  'Service ordered': 'Үйлчилгээ захиалсан',
+  'Service delivered': 'Үйлчилгээ үзүүлсэн',
+  'Service order cancelled': 'Үйлчилгээний захиалга цуцлагдсан',
   'Folio balance changed': 'Фолиогийн үлдэгдэл өөрчлөгдсөн',
   'Payment received': 'Төлбөр хүлээн авсан',
   'Payment refunded': 'Төлбөр буцаасан',
@@ -101,6 +105,13 @@ const mn = {
   Method: 'Арга',
   Amount: 'Дүн',
   'Changed fields': 'Өөрчлөгдсөн талбарууд',
+  Service: 'Үйлчилгээ',
+  'Service name': 'Үйлчилгээний нэр',
+  Quantity: 'Тоо хэмжээ',
+  'Unit price': 'Нэгжийн үнэ',
+  'Wanted at': 'Хүссэн цаг',
+  Note: 'Тэмдэглэл',
+  'Done at': 'Гүйцэтгэсэн цаг',
 
   // Notification kinds.
   'New reservation': 'Шинэ захиалга',
@@ -145,6 +156,10 @@ const mn = {
   'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарьлах',
   'Start and complete maintenance orders': 'Засварын захиалга эхлүүлэх, дуусгах',
   'Verify and close maintenance orders': 'Засварын захиалга шалгаж хаах',
+  'View the service menu and service orders': 'Үйлчилгээний цэс, үйлчилгээний захиалга харах',
+  'Change the service menu': 'Үйлчилгээний цэс өөрчлөх',
+  'Take, accept, complete and cancel service orders':
+    'Үйлчилгээний захиалга авах, хүлээн авах, гүйцэтгэх, цуцлах',
   'View folios': 'Фолио харах',
   'Add charges to folios': 'Фолиод төлбөр нэмэх',
   'Adjust, void and move folio charges':
@@ -162,6 +177,8 @@ const mn = {
     'Цэвэрлэгээ оноож, өрөө шалгаж, эвдрэл мэдэгдэнэ',
   'Maintenance technician': 'Засварын техникч',
   'Sees and completes maintenance orders': 'Засварын захиалга харж, гүйцэтгэнэ',
+  'Service staff': 'Үйлчилгээний ажилтан',
+  'Sees and completes the services guests order': 'Зочдын захиалсан үйлчилгээг харж, гүйцэтгэнэ',
   'Revenue manager': 'Орлогын менежер',
   'Rates, reports and price overrides': 'Үнэ, тайлан, үнийн өөрчлөлт',
 

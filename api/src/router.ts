@@ -20,6 +20,8 @@ import { reservationProcedures } from '#/modules/reservations/reservations.ts';
 import { blockProcedures } from '#/modules/rooms/blocks.ts';
 import { roomProcedures } from '#/modules/rooms/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/settings.ts';
+import { serviceProcedures } from '#/modules/services/menu.ts';
+import { serviceOrderProcedures } from '#/modules/services/orders.ts';
 import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
 import { stayProcedures } from '#/modules/stays/stays.ts';
 import { websiteAccessProcedures } from '#/modules/website/access.ts';
@@ -46,6 +48,8 @@ export const router = {
   stay: { ...stayProcedures, ...frontDeskProcedures },
   housekeeping: housekeepingProcedures,
   maintenance: maintenanceProcedures,
+  service: serviceProcedures,
+  serviceOrder: serviceOrderProcedures,
   folio: folioProcedures,
   payment: paymentProcedures,
   receipt: receiptProcedures,

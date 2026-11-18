@@ -2,6 +2,7 @@ import {
   IconBarrierBlock,
   IconBed,
   IconBedFlat,
+  IconBellRinging,
   IconBuilding,
   IconBuildingSkyscraper,
   IconCalendarEvent,
@@ -15,26 +16,13 @@ import {
   IconUsers,
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
-import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
-import { getI18n } from 'react-i18next';
 import { folioContacts } from '@/folios/folioRecord.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
+import { registerConfigWords } from './configWords.ts';
+import { slot } from '~/lib/slot.ts';
+import { SERVICE_RECORDS } from '@/services/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
 import { reservationContacts } from '@/reservations/reservation.ts';
-
-// Each slot loads when a record or tab first shows it: web loads `./config` for every page.
-// The Mongolian text comes with the first of them, so `./config` stays small.
-const slot = <M, P>(
-  load: () => Promise<M>,
-  pick: (loaded: M) => ComponentType<P>,
-): LazyExoticComponent<ComponentType<P>> =>
-  lazy(async () => {
-    const [loaded, text] = await Promise.all([load(), import('~/i18n/i18n.ts')]);
-
-    text.registerTranslations();
-
-    return { default: pick(loaded) };
-  });
 
 const property = () => import('@/properties/PropertyPanel.tsx');
 const roomType = () => import('@/properties/RoomTypePanel.tsx');
@@ -46,43 +34,7 @@ const reservationTabs = () => import('@/reservations/ReservationTabs.tsx');
 const folio = () => import('@/folios/FolioPanel.tsx');
 const ratePlan = () => import('@/rates/RatePlanPanel.tsx');
 
-const NAME = { en: 'Property management', mn: 'Зочид буудлын удирдлага' };
-
-for (const [language, name] of Object.entries(NAME)) {
-  getI18n()?.addResourceBundle(
-    language,
-    PLUGIN,
-    { Pms: name, 'Property management': name },
-    true,
-    false,
-  );
-}
-
-// The config's words, which core shows in the member's language: the English is the key.
-getI18n()?.addResourceBundle(
-  'mn',
-  PLUGIN,
-  {
-    Blocks: 'Хаалт',
-    Charges: 'Төлбөрүүд',
-    Folio: 'Фолио',
-    Guest: 'Зочин',
-    Guests: 'Зочид',
-    'Housekeeping task': 'Цэвэрлэгээний даалгавар',
-    'Maintenance order': 'Засварын захиалга',
-    Payments: 'Төлбөр',
-    Prices: 'Үнэ',
-    Property: 'Буудал',
-    'Rate plan': 'Үнийн төлөвлөгөө',
-    Reservation: 'Захиалга',
-    Reservations: 'Захиалга',
-    Room: 'Өрөө',
-    'Room type': 'Өрөөний төрөл',
-    'Room types': 'Өрөөний төрөл',
-  },
-  true,
-  false,
-);
+registerConfigWords();
 
 export const CONFIG: IUIConfig = {
   name: PLUGIN,
@@ -114,6 +66,15 @@ export const CONFIG: IUIConfig = {
           label: 'Folio',
           icon: IconReceipt,
           component: slot(reservationTabs, (loaded) => loaded.ReservationFolio),
+        },
+        {
+          value: 'services',
+          label: 'Services',
+          icon: IconBellRinging,
+          component: slot(
+            () => import('@/services/ReservationServices.tsx'),
+            (loaded) => loaded.ReservationServices,
+          ),
         },
       ],
       contacts: reservationContacts,
@@ -197,6 +158,7 @@ export const CONFIG: IUIConfig = {
       ),
       activity: RECORDS.maintenanceOrder.timeline,
     },
+    ...SERVICE_RECORDS,
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',
@@ -234,6 +196,15 @@ export const CONFIG: IUIConfig = {
           label: 'Room types',
           icon: IconBedFlat,
           component: slot(property, (loaded) => loaded.PropertyRoomTypes),
+        },
+        {
+          value: 'services',
+          label: 'Services',
+          icon: IconBellRinging,
+          component: slot(
+            () => import('@/services/PropertyServices.tsx'),
+            (loaded) => loaded.PropertyServices,
+          ),
         },
       ],
       activity: RECORDS.property.timeline,

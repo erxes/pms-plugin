@@ -9,7 +9,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
   const { holdMinutes } = await pms.settings.get();
 
   try {
-    await page.goto('/pms/settings');
+    await page.goto('/pms/settings/arrivals');
 
     const hold = page.getByRole('spinbutton', { name: 'Хүлээгдэж буй захиалгыг барих' });
 

@@ -79,3 +79,20 @@ export const pickDays = async (page: Page, trigger: Locator, ...days: string[]) 
 
   await expect(calendar).toBeHidden();
 };
+
+/** The record's detail on its own page: the tab panel headed by the record's title. */
+export const detailOf = (page: Page) =>
+  page.getByRole('tabpanel').filter({ has: page.getByRole('heading', { level: 2 }) });
+
+/** Clicks `button` and waits until the plugin has saved what the form sent to `procedure`. */
+export const saves = async (page: Page, procedure: string, button: Locator) => {
+  const [response] = await Promise.all([
+    page.waitForResponse((answer) => answer.url().endsWith(`/rpc/${procedure}`)),
+    button.click(),
+  ]);
+
+  expect(response.status()).toBe(200);
+};
+
+export const statusIs = (page: Page, status: string) =>
+  expect(detailOf(page).getByRole('heading', { level: 2 })).toContainText(status);

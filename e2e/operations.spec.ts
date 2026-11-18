@@ -1,22 +1,5 @@
-import type { Locator, Page } from '@playwright/test';
+import { detailOf, saves, statusIs } from './desk.ts';
 import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
-
-/** The record's detail on its own page: the tab panel headed by the record's title. */
-const detailOf = (page: Page) =>
-  page.getByRole('tabpanel').filter({ has: page.getByRole('heading', { level: 2 }) });
-
-/** Clicks `button` and waits until the plugin has saved what the form sent to `procedure`. */
-const saves = async (page: Page, procedure: string, button: Locator) => {
-  const [response] = await Promise.all([
-    page.waitForResponse((answer) => answer.url().endsWith(`/rpc/${procedure}`)),
-    button.click(),
-  ]);
-
-  expect(response.status()).toBe(200);
-};
-
-const statusIs = (page: Page, status: string) =>
-  expect(detailOf(page).getByRole('heading', { level: 2 })).toContainText(status);
 
 test('housekeeping cleans a dirty room and it is clean again', async ({ page, pms, hotel }) => {
   const [room] = hotel.rooms;
