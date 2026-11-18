@@ -29,7 +29,9 @@ standard is kept, where the build differs, and what is not built yet.
 - **No double booking, on the server.** Every change to inventory first locks the room type rows
   `FOR UPDATE` in id order, then counts, then writes. Two requests for the last room queue on that
   lock and the second one is refused with `NO_AVAILABILITY`. A named room is checked for overlap
-  under the same lock (`ROOM_TAKEN`, `ROOM_BLOCKED`). Taking a room off sale (a block, a repair,
+  under the same lock (`ROOM_TAKEN`, `ROOM_BLOCKED`), and the exclusion constraint
+  `pms_reservations_room_no_overlap` refuses two confirmed or checked-in reservations of one room
+  on a night. Taking a room off sale (a block, a repair,
   not sellable, another room type) is refused with `NO_AVAILABILITY` when bookings without a room
   would need more rooms than are left.
 - **Every hold ends.** A hold has `expires_at`; a pending reservation keeps its room only until
@@ -40,7 +42,8 @@ standard is kept, where the build differs, and what is not built yet.
   found or made with `customers.findOrCreate`. `pms_customers` keeps one row per customer PMS has
   seen: a copy of name, phone and email, and PMS's own fields (document, nationality, preferences).
   `core.customer.updated` refreshes the copy; `core.customer.merged` moves reservations and guest
-  details to the customer core kept.
+  details to the customer core kept; `core.customer.deleted` drops the copy and the guest links,
+  and its reservations and folios stay without a customer.
 - **What PMS sells is a core product.** A room type is linked to one core product, and both sides
   keep one name (`core.product.updated`). A service charge on a folio names a core product; a fee
   needs none. Rate plans still price the nights.

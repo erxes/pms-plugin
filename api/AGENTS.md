@@ -24,8 +24,8 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   (`src/modules/sync/core-products.ts`); store core's id.
 - `src/events.ts` takes the events core delivers (`POST /api/events`, verified
   with `verifyCoreEvent`): a paid, refunded or expired core invoice updates its
-  folio payment, a changed or merged customer and a changed product update
-  PMS's copy (`src/modules/sync/copies.ts`).
+  folio payment, a changed, merged or deleted customer and a changed product
+  update PMS's copy (`src/modules/sync/copies.ts`).
 - Tables are in `src/db/schema/` by area. `src/db/outbox.ts` publishes events
   and audit entries in the transaction of the change. An event names the record
   whose Activity tab shows it (`timelineOf`); the manifest in `src/core.ts` lists
