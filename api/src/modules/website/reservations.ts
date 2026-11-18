@@ -7,10 +7,15 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
-import { logger } from '#/logger.ts';
 import { daysBetween } from '#/lib/dates.ts';
-import { folioOfReservation, lockFolio, totalOf } from '../folios/model.ts';
-import { assertMethodOn, createFolioInvoice, payable, saveInvoice } from '../folios/payments.ts';
+import { folioOfReservation, totalOf } from '../folios/model.ts';
+import {
+  assertMethodOn,
+  createFolioInvoice,
+  invoiceKey,
+  payable,
+  saveInvoice,
+} from '../folios/payments.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { cancelReservation } from '../reservations/lifecycle.ts';
 import { penaltyOf, reservationColumns, type ReservationRow } from '../reservations/model.ts';
@@ -211,6 +216,7 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
     amount,
     expiresInMinutes,
     invoiceId: await recentInvoiceOf(tx, folio.id, amount),
+    dedupeKey: await invoiceKey(tx, folio, amount),
   };
 };
 
@@ -223,9 +229,9 @@ const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
 };
 
 /**
- * An invoice for what the booking still owes. Core is called with no transaction open; when
- * the guest presses pay twice at once, the invoice saved first is the one both get, and the
- * other is cancelled in core (or kept as a payment if core can't cancel it).
+ * An invoice for what the booking still owes: the pending one it already has, or a new one.
+ * Core is called with no transaction open; presses of pay at once share a dedupe key, so
+ * core answers them all with one invoice.
  */
 export const payOnline = async (
   member: PluginMember,
@@ -241,35 +247,12 @@ export const payOnline = async (
   const invoice = await createFolioInvoice(member.orgId, due.folio, {
     amount: due.amount,
     expiresInMinutes: due.expiresInMinutes,
+    dedupeKey: due.dedupeKey,
   });
 
-  const earlier = await withOrg(member.orgId, async (tx) => {
-    await lockFolio(tx, due.folio.id);
+  await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
 
-    const other = await recentInvoiceOf(tx, due.folio.id, due.amount);
-
-    if (!other) await saveInvoice(tx, member, due.folio.id, invoice);
-
-    return other;
-  });
-
-  if (!earlier) return shown(invoice);
-
-  const payments = core.forOrg(member.orgId).payments;
-
-  try {
-    await payments.cancelInvoice({ id: invoice.id });
-  } catch (error) {
-    logger.warn(
-      { err: error, orgId: member.orgId, invoiceId: invoice.id },
-      'a second invoice for one booking was not cancelled, so the folio keeps it',
-    );
-    await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
-
-    return shown(invoice);
-  }
-
-  return shown(await payments.getInvoice({ id: earlier }));
+  return shown(invoice);
 };
 
 const pay = siteCallsCore('booking')

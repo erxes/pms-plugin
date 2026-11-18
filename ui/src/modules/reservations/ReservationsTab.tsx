@@ -2,7 +2,7 @@ import { useQueries } from '@tanstack/react-query';
 import type { TRelationTabProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money, Stay } from '~/components/Cells.tsx';
-import { AddRow, Note, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
+import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
@@ -32,18 +32,6 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
 
   const items = [...byId.values()].toSorted(latestFirst).slice(0, LIMIT);
   const error = lists.find((list) => list.error)?.error ?? null;
-
-  // Core shows the tab on companies too, which give no people: a reservation is a person's.
-  if (!customerIds.length) {
-    return (
-      <Note>
-        {t(
-          'reservations-per-person',
-          'Reservations belong to people. Open a person who works here to see theirs.',
-        )}
-      </Note>
-    );
-  }
 
   return (
     <div className="flex flex-col gap-1 p-1">

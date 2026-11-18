@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { coreUnavailable, fail } from '#/errors.ts';
+import { fail, fromCore } from '#/errors.ts';
 import { callsCore } from '#/orpc.ts';
 import { Id } from '../shared.ts';
 import { invoiceOf } from './payments.ts';
@@ -82,12 +82,8 @@ const resend = callsCore(PERMISSIONS.paymentManage)
   });
 
 /** Core's refusal of a printed or emailed receipt, as the member can act on it. */
-const fromCore = (error: unknown): never => {
+const receiptFailed = (error: unknown): never => {
   if (error instanceof ORPCError) {
-    if (error.code === 'NOT_FOUND') {
-      throw fail('NOT_FOUND', 'No such receipt', { record: 'receipt' });
-    }
-
     if (error.code === 'RECEIPT_NOT_PRINTABLE') {
       throw fail('RECEIPT_NOT_PRINTABLE', 'Only an issued receipt that is still in force prints');
     }
@@ -97,7 +93,7 @@ const fromCore = (error: unknown): never => {
     }
   }
 
-  throw coreUnavailable('eBarimt', error);
+  return fromCore('eBarimt', 'receipt')(error);
 };
 
 /** An issued receipt as a whole HTML page, in the organisation's print template. */
@@ -105,7 +101,7 @@ const print = callsCore(PERMISSIONS.folioView)
   .input(z.object({ id: Id }))
   .output(PrintedReceipt)
   .handler(({ input, context: { member } }) =>
-    core.forOrg(member.orgId).ebarimt.printReceipt({ id: input.id }).catch(fromCore),
+    core.forOrg(member.orgId).ebarimt.printReceipt({ id: input.id }).catch(receiptFailed),
   );
 
 /** Emails one of the folio's issued receipts, its QR code inline. */
@@ -120,7 +116,7 @@ const email = callsCore(PERMISSIONS.paymentManage)
       throw fail('NOT_FOUND', 'No such receipt on this folio', { record: 'receipt' });
     }
 
-    await ebarimt.emailReceipt({ id: input.id, to: input.to }).catch(fromCore);
+    await ebarimt.emailReceipt({ id: input.id, to: input.to }).catch(receiptFailed);
     await withOrg(member.orgId, (tx) =>
       recordAudit(tx, {
         orgId: member.orgId,

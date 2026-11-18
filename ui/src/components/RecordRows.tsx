@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { ErrorMessage } from '~/lib/errors.ts';
 
 /** A line of muted text in a tab, where its rows would be. */
-export const Note = ({ children }: { children: ReactNode }) => (
+const Note = ({ children }: { children: ReactNode }) => (
   <p className="px-2 py-1 text-xs text-muted-foreground">{children}</p>
 );
 

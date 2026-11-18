@@ -1,5 +1,5 @@
 import { type Invoice, TaxBuyer } from '@erxes/core-contract';
-import { eq } from 'drizzle-orm';
+import { count, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -100,12 +100,28 @@ export const syncInvoice = async (
 
 interface InvoiceAsked {
   amount: number;
+  /** The same for a double press or a retry of one attempt (`invoiceKey`): core returns its invoice. */
+  dedupeKey: string;
   expiresInMinutes?: number;
   taxBuyer?: z.infer<typeof TaxBuyer>;
   taxReceipt?: boolean;
 }
 
 type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
+
+/**
+ * The dedupe key of the next invoice for `amount` on a locked folio: its payments so far name
+ * the attempt. Presses before the invoice is saved share it; once it is saved, or it ends,
+ * the next request is a new attempt.
+ */
+export const invoiceKey = async (tx: Tx, folio: Pick<FolioRow, 'id'>, amount: number) => {
+  const [made] = await tx
+    .select({ payments: count() })
+    .from(folioPayments)
+    .where(eq(folioPayments.folioId, folio.id));
+
+  return `${INVOICE_REFERENCE}:${folio.id}:${made?.payments ?? 0}:${amount}`;
+};
 
 /** A core invoice for `amount` on the folio. Call it outside any transaction. */
 export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: InvoiceAsked) =>
@@ -115,20 +131,24 @@ export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: I
     description: `Folio ${folio.number}`,
     referenceType: INVOICE_REFERENCE,
     referenceId: folio.id,
+    dedupeKey: asked.dedupeKey,
     metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
     expiresInMinutes: asked.expiresInMinutes,
     taxBuyer: asked.taxBuyer,
     taxReceipt: asked.taxReceipt,
   });
 
-/** Keeps a core invoice as a pending payment on the folio until core says it is paid. */
+/**
+ * Keeps a core invoice as a pending payment on the folio until core says it is paid. Core
+ * answers a repeated attempt with the same invoice, which is kept once.
+ */
 export const saveInvoice = async (
   tx: Tx,
   member: { orgId: string; userId: string },
   folioId: string,
   invoice: Pick<Invoice, 'id' | 'amount'>,
 ) => {
-  const [saved] = await tx
+  await tx
     .insert(folioPayments)
     .values({
       orgId: member.orgId,
@@ -138,7 +158,12 @@ export const saveInvoice = async (
       amount: invoice.amount,
       createdBy: member.userId,
     })
-    .returning(paymentColumns);
+    .onConflictDoNothing();
+
+  const [saved] = await tx
+    .select(paymentColumns)
+    .from(folioPayments)
+    .where(eq(folioPayments.invoiceId, invoice.id));
 
   return found(saved, 'payment');
 };
@@ -169,22 +194,23 @@ const request = callsCore(PERMISSIONS.paymentManage)
   )
   .output(PaymentRequest)
   .handler(async ({ input, context: { member } }) => {
-    const { folio, due } = await withOrg(member.orgId, async (tx) => {
+    const { folio, amount, dedupeKey } = await withOrg(member.orgId, async (tx) => {
       const locked = await lockFolio(tx, input.folioId);
 
       assertOpen(locked);
       await assertMethodOn(tx, member.orgId, 'invoice');
 
-      return { folio: locked, due: (await totalOf(tx, locked.id)).balance };
+      const due = (await totalOf(tx, locked.id)).balance;
+      const asked = input.amount ?? due;
+
+      if (asked < 1 || asked > due) {
+        throw fail('NOTHING_DUE', 'That is more than what is left to pay', { due });
+      }
+
+      return { folio: locked, amount: asked, dedupeKey: await invoiceKey(tx, locked, asked) };
     });
 
-    const amount = input.amount ?? due;
-
-    if (amount < 1 || amount > due) {
-      throw fail('NOTHING_DUE', 'That is more than what is left to pay', { due });
-    }
-
-    const invoice = await createFolioInvoice(member.orgId, folio, { ...input, amount });
+    const invoice = await createFolioInvoice(member.orgId, folio, { ...input, amount, dedupeKey });
     const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));
 
     return { ...payment, ...payable(invoice) };

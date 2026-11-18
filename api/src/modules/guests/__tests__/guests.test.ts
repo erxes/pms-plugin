@@ -1,6 +1,7 @@
+import { ORPCError } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
-import { addCustomer, coreCustomers, setCoreDown } from '#/test/fake-core.ts';
+import { addCustomer, coreCustomers, refuseNextInCore, setCoreDown } from '#/test/fake-core.ts';
 import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('guests', () => {
@@ -89,6 +90,25 @@ describe('guests', () => {
     });
   });
 
+  it("passes erxes's refusal of a guest on with its code and field", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+
+    refuseNextInCore(
+      org,
+      new ORPCError('TAKEN', {
+        status: 409,
+        message: 'That email belongs to another customer',
+        data: { field: 'primaryEmail' },
+      }),
+    );
+
+    await expect(
+      client.guest.create({ firstName: 'Saraa', email: 'saraa@example.com' }),
+    ).rejects.toMatchObject({ status: 409, code: 'TAKEN', data: { field: 'primaryEmail' } });
+    await expect(client.guest.list({})).resolves.toMatchObject({ items: [] });
+  });
+
   it('saves nothing when erxes customers cannot be reached', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -98,7 +118,7 @@ describe('guests', () => {
 
     await expect(
       client.reservation.create({ ...stayOf(place, 3, 4), guests: [guest] }),
-    ).rejects.toMatchObject({ code: 'CORE_UNAVAILABLE' });
+    ).rejects.toMatchObject({ status: 503, code: 'SERVICE_UNAVAILABLE' });
 
     setCoreDown(org, false);
 

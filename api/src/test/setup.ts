@@ -23,7 +23,7 @@ if (!adminUrl) {
 const ROLE = 'pms_test';
 const database = `pms_test_${randomBytes(4).toString('hex')}`;
 
-// Core's tenant functions, which plugin migrations call.
+// Core's extensions and tenant functions, which plugin migrations use.
 const CORE_FUNCTIONS = readFileSync(new URL('./core-functions.sql', import.meta.url), 'utf8');
 
 const CORE_STAND_INS = readFileSync(

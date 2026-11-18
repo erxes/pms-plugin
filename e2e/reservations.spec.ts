@@ -58,8 +58,8 @@ test('the desk extends a stay for two adults, and the price follows', async ({
 
   await action(detail, 'Байрлалт өөрчлөх').click();
   await expectMongolian(detail);
-  // A day after the arrival moves the departure: three nights.
-  await pickDays(page, detail.getByRole('button', { name: /оны/ }), daysFromNow(6));
+  // The same arrival and a later departure: three nights.
+  await pickDays(page, detail.getByRole('button', { name: /оны/ }), daysFromNow(3), daysFromNow(6));
   await detail.getByRole('spinbutton', { name: 'Насанд хүрэгч' }).fill('2');
   await detail.getByRole('button', { name: 'Хадгалах' }).click();
 

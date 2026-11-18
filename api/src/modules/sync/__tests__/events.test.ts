@@ -237,6 +237,38 @@ describe('events from core', () => {
     });
   });
 
+  it('forgets a customer erxes deleted and keeps their reservation and folio', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [{ firstName: 'Bat', lastName: 'Bold', documentNumber: 'E1234567' }],
+      confirm: true,
+    });
+
+    const { customerId, totalAmount } = await client.reservation.get({ id: reservation.id });
+    const gone = { subjectId: customerId ?? '' };
+
+    deleteInCore(org, customerId ?? '');
+
+    await expect(deliver(org, 'core.customer.deleted', gone)).resolves.toBe(204);
+    await expect(deliver(org, 'core.customer.deleted', gone)).resolves.toBe(204);
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      status: 'confirmed',
+      totalAmount,
+      customerId: null,
+      customerName: null,
+      guestId: null,
+      guests: [],
+    });
+    await expect(client.folio.list({})).resolves.toMatchObject({
+      items: [{ reservationId: reservation.id, customerId: null }],
+    });
+    await expect(client.guest.list({})).resolves.toMatchObject({ items: [] });
+  });
+
   it('applies a merge delivered twice once', async () => {
     const org = newOrg();
     const client = clientAs(org);

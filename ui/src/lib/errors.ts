@@ -45,6 +45,11 @@ export const useErrorText = () => {
   return (error: unknown): string => {
     if (error instanceof ORPCError) {
       if (!error.defined) {
+        // Core not answering, as the API passes it on (passCoreError).
+        if (error.status === 503) {
+          return t('error-SERVICE_UNAVAILABLE', 'erxes could not be reached. Try again shortly.');
+        }
+
         return error.status === 400
           ? t('error-input', 'Check what you entered and try again')
           : t('error-unexpected', 'Something went wrong. Try again in a moment.');

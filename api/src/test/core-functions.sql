@@ -1,4 +1,4 @@
--- Core's tenant functions, which plugin migrations call, as erxes
+-- Core's extensions and tenant functions, which plugin migrations use, as erxes
 -- packages/db/drizzle defines them. Tests and tools/check-rls.sh install them
 -- in their throwaway databases.
 CREATE OR REPLACE FUNCTION core_tenant_visible(p_org_id text) RETURNS boolean
@@ -16,3 +16,6 @@ BEGIN
   EXECUTE format('DROP POLICY IF EXISTS tenant ON %s', p_table);
   EXECUTE format('CREATE POLICY tenant ON %s USING (core_tenant_visible(%I)) WITH CHECK (core_tenant_visible(%I))', p_table, p_column, p_column);
 END $$;
+-- Core creates the extensions plugin tables use (plugins may not): btree_gist for exclusion
+-- constraints.
+CREATE EXTENSION IF NOT EXISTS btree_gist;

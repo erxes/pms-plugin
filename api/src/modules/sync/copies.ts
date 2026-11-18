@@ -4,6 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { websiteBookings } from '#/db/schema/website.ts';
 import { inOrder } from '#/lib/sequence.ts';
 
 const nameOf = (customer: Pick<Customer, 'firstName' | 'middleName' | 'lastName'>) =>
@@ -105,6 +106,21 @@ export const mergeCustomers = async (tx: Tx, keepId: string, mergedIds: string[]
     .update(reservations)
     .set({ customerId: keepId })
     .where(inArray(reservations.customerId, mergedIds));
+};
+
+/**
+ * Forgets a customer erxes deleted: reservations keep their nights, prices and folios but no
+ * longer name them, they leave the guest lists, and their guest details (documents included)
+ * go. Run again, it finds nothing left to change.
+ */
+export const forgetCustomer = async (tx: Tx, id: string) => {
+  await tx.update(reservations).set({ customerId: null }).where(eq(reservations.customerId, id));
+  await tx.delete(reservationGuests).where(eq(reservationGuests.customerId, id));
+  await tx
+    .update(websiteBookings)
+    .set({ customerId: null })
+    .where(eq(websiteBookings.customerId, id));
+  await tx.delete(customers).where(eq(customers.customerId, id));
 };
 
 export const productCopy = (product: Product) => ({
