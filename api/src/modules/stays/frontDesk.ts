@@ -25,17 +25,15 @@ import { shortened } from '../rates/quote.ts';
 import { assertBefore, lockReservation, type ReservationRow } from '../reservations/model.ts';
 import { assertPlaceFree, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../rooms/status.ts';
-import { conflict, found, Id, Text } from '../shared.ts';
+import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
   const { state } = await roomWithState(tx, room.id, today);
 
   if (!READY_STATUSES.some((ready) => ready === state)) {
-    throw conflict(`Room ${room.number} is ${state.replaceAll('_', ' ')}`, {
-      code: 'ROOM_NOT_READY',
-      state,
-    });
+    throw fail('ROOM_NOT_READY', `Room ${room.number} is ${state.replaceAll('_', ' ')}`, { state });
   }
 };
 
@@ -51,9 +49,7 @@ const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
     );
 
   if (!guest?.customerId) {
-    throw conflict(`Add the guest who stays to ${reservation.number} first`, {
-      code: 'GUEST_REQUIRED',
-    });
+    throw fail('GUEST_REQUIRED', `Add the guest who stays to ${reservation.number} first`);
   }
 
   return guest.customerId;
@@ -78,20 +74,22 @@ const checkIn = writes(PERMISSIONS.stayManage)
     const rules = await rulesFor(tx, member, property);
 
     if (rules.today < reservation.checkIn) {
-      throw conflict(`${reservation.number} arrives on ${reservation.checkIn}: change its dates`, {
-        code: 'TOO_EARLY',
-      });
+      throw fail(
+        'TOO_EARLY',
+        `${reservation.number} arrives on ${reservation.checkIn}: change its dates`,
+        { checkIn: reservation.checkIn },
+      );
     }
 
     if (rules.today >= reservation.checkOut) {
-      throw conflict(`${reservation.number} ended on ${reservation.checkOut}`, {
-        code: 'TOO_LATE',
+      throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
+        checkOut: reservation.checkOut,
       });
     }
 
     const place = await placeOf(tx, { ...reservation, roomId: input.roomId ?? reservation.roomId });
 
-    if (!place.room) throw conflict('Assign a room first', { code: 'ROOM_REQUIRED' });
+    if (!place.room) throw fail('ROOM_REQUIRED', 'Assign a room first');
 
     await assertPlaceFree(tx, reservation, place);
     await assertReady(tx, place.room, rules.today);
@@ -142,7 +140,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
     })
     .returning(stayColumns);
 
-  const stay = found(saved, 'The stay was not saved');
+  const stay = found(saved, 'stay');
 
   await tx.insert(stayRooms).values({
     orgId: member.orgId,
@@ -228,7 +226,8 @@ const checkOut = writes(PERMISSIONS.stayManage)
   .handler(async ({ input, context: { tx, member } }) => {
     const stay = await lockStay(tx, input.id);
 
-    if (stay.status !== 'in_house') throw conflict('This guest has already checked out');
+    if (stay.status !== 'in_house')
+      throw fail('WRONG_STATUS', 'This guest has already checked out', { status: stay.status });
 
     const reservation = await lockReservation(tx, stay.reservationId);
     const property = await loadProperty(tx, stay.propertyId);
@@ -240,8 +239,7 @@ const checkOut = writes(PERMISSIONS.stayManage)
     const { balance } = await totalOf(tx, folio.id);
 
     if (balance > 0 && rules.settleAtCheckOut && !input.leaveBalance) {
-      throw conflict(`Folio ${folio.number} is not paid in full`, {
-        code: 'BALANCE_DUE',
+      throw fail('BALANCE_DUE', `Folio ${folio.number} is not paid in full`, {
         balance,
         folioId: folio.id,
       });
@@ -274,7 +272,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
     .where(eq(stays.id, departure.stayId))
     .returning(stayColumns);
 
-  const stay = found(saved, 'No such stay');
+  const stay = found(saved, 'stay');
   const room = await loadRoom(tx, stay.roomId);
   const folio = await folioOfReservation(tx, reservation.id);
 

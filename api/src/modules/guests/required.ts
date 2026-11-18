@@ -2,7 +2,7 @@ import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import type { GUEST_DETAILS } from '#/db/schema/property.ts';
-import { conflict, found } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 type Detail = (typeof GUEST_DETAILS)[number];
 
@@ -18,7 +18,7 @@ export const assertDetailsGiven = async (tx: Tx, customerId: string, required: D
 
   const guest = found(
     (await tx.select().from(customers).where(eq(customers.customerId, customerId)))[0],
-    'No such guest',
+    'guest',
   );
 
   const given = {
@@ -31,9 +31,10 @@ export const assertDetailsGiven = async (tx: Tx, customerId: string, required: D
   const missing = required.filter((detail) => !given[detail]);
 
   if (missing.length) {
-    throw conflict(
+    throw fail(
+      'GUEST_DETAILS_MISSING',
       `Add the guest’s ${missing.map((detail) => NAMES[detail]).join(', ')} before check-in`,
-      { code: 'GUEST_DETAILS_MISSING', missing, customerId },
+      { missing, customerId },
     );
   }
 };

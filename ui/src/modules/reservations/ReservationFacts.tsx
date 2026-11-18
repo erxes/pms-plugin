@@ -9,7 +9,8 @@ import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { CUSTOMER_TYPE } from '~/lib/records.ts';
-import { label, nightsBetween } from '~/lib/format.ts';
+import { daysBetween } from '@pms/api/dates';
+import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 
 interface Night {
@@ -40,6 +41,7 @@ export const Customer = ({ id, name }: { id: string | null; name: string | null 
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return (
     <PanelSection title={t('Booking')}>
@@ -58,7 +60,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
         <Customer id={reservation.guestId} name={reservation.guestName} />
       </DetailRow>
       <DetailRow label={t('Channel')} icon={FIELD_ICONS.type}>
-        {t(label(reservation.channel))}
+        {valueName(reservation.channel)}
       </DetailRow>
       <DetailRow label={t('Group')} icon={FIELD_ICONS.guests}>
         {reservation.groupName}
@@ -89,7 +91,7 @@ const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
         <Stay checkIn={reservation.checkIn} checkOut={reservation.checkOut} />
       </DetailRow>
       <DetailRow label={t('Nights')} icon={FIELD_ICONS.date}>
-        {String(nightsBetween(reservation.checkIn, reservation.checkOut))}
+        {String(daysBetween(reservation.checkIn, reservation.checkOut))}
       </DetailRow>
       <DetailRow label={t('Room type')} icon={FIELD_ICONS.roomType}>
         {reservation.roomTypeName}

@@ -7,6 +7,7 @@ import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Page } from '~/components/Page.tsx';
 import type { Settings } from '~/lib/api.ts';
+import { ErrorMessage } from '~/lib/errors.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
@@ -115,13 +116,15 @@ export const SettingsPage = () => {
   if (settings.error && !settings.data) {
     return (
       <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-        <Empty className="h-full">
+        <Empty className="flex-1">
           <Empty.Header>
             <Empty.Media variant="icon">
               <IconAlertTriangle />
             </Empty.Media>
             <Empty.Title>{t('settings-failed', 'Couldn’t load settings')}</Empty.Title>
-            <Empty.Description>{settings.error.message}</Empty.Description>
+            <Empty.Description>
+              <ErrorMessage error={settings.error} />
+            </Empty.Description>
           </Empty.Header>
           <Empty.Content>
             <Button onClick={() => void settings.refetch()} disabled={settings.isFetching}>

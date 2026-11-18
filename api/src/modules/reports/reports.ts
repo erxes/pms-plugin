@@ -10,8 +10,9 @@ import { addDays, daysBetween } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { stateOn } from '../rooms/status.ts';
-import { Day as DayInput, Id, invalid } from '../shared.ts';
+import { Day as DayInput, Id } from '../shared.ts';
 import { dailyOf, Day, figuresOf, outstandingOf, type Period } from './daily.ts';
+import { fail } from '#/errors.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -245,7 +246,8 @@ const summary = reads(PERMISSIONS.reportView)
     const end = addDays(input.to, 1);
     const length = daysBetween(input.from, end);
 
-    if (length < 1 || length > 366) throw invalid('A report covers 1 to 366 days');
+    if (length < 1 || length > 366)
+      throw fail('TOO_MANY_DAYS', 'A report covers 1 to 366 days', { max: 366 });
 
     const property = await loadProperty(tx, input.propertyId);
     const { occupancyBase } = await rulesFor(tx, member, property);

@@ -15,14 +15,10 @@ import {
   Textarea,
 } from 'erxes-ui';
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
-import { useTranslation } from 'react-i18next';
-import { label as labelOf } from '~/lib/format.ts';
+import { ErrorMessage } from '~/lib/errors.ts';
+import { useLabel } from '~/lib/format.ts';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
-
-interface Failure {
-  message: string;
-}
 
 export const DetailRow = ({
   label,
@@ -47,7 +43,7 @@ export const PanelTitle = ({
   children,
 }: {
   loading: boolean;
-  error: Failure | null;
+  error: unknown;
   status?: string;
   children: ReactNode;
 }) => {
@@ -55,7 +51,7 @@ export const PanelTitle = ({
 
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate">{error ? error.message : children}</span>
+      <span className="truncate">{error ? <ErrorMessage error={error} /> : children}</span>
       {status && <StatusBadge status={status} />}
     </span>
   );
@@ -65,7 +61,7 @@ export const Loaded = <T,>({
   query,
   children,
 }: {
-  query: { data: T | undefined; error: Failure | null };
+  query: { data: T | undefined; error: unknown };
   children: (data: T) => ReactNode;
 }) => {
   if (query.data !== undefined) return children(query.data);
@@ -168,7 +164,7 @@ export const PanelForm = ({
   save: (form: FormData) => void;
   onCancel?: () => void;
   pending: boolean;
-  error: Failure | null;
+  error: unknown;
   submit?: string;
   readOnly?: boolean;
   next?: string;
@@ -277,6 +273,7 @@ export const RowSelect = ({
   defaultValue,
   required,
   placeholder,
+  loading,
   onChange,
 }: Row & {
   placeholder?: string;
@@ -284,35 +281,44 @@ export const RowSelect = ({
   names?: Record<string, string>;
   defaultValue?: string;
   required?: boolean;
+  /** The options' names are still loading: the row waits, and a save keeps `defaultValue`. */
+  loading?: boolean;
   onChange?: (value: string) => void;
 }) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const id = useId();
-  const nameOf = (option: string) => names?.[option] ?? t(labelOf(option));
+  const nameOf = (option: string) => names?.[option] ?? valueName(option);
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required} htmlFor={id}>
-      <Select
-        name={name}
-        defaultValue={defaultValue ?? ''}
-        required={required}
-        onValueChange={(value) => onChange?.(value ?? '')}
-      >
-        <Select.Trigger id={id}>
-          <Select.Value>
-            {(value: string) =>
-              value ? nameOf(value) : <span className="text-muted-foreground">{placeholder}</span>
-            }
-          </Select.Value>
-        </Select.Trigger>
-        <Select.Content>
-          {options.map((option) => (
-            <Select.Item key={option} value={option}>
-              {nameOf(option)}
-            </Select.Item>
-          ))}
-        </Select.Content>
-      </Select>
+      {loading ? (
+        <>
+          <Skeleton className="h-8 w-full" />
+          <input type="hidden" name={name} value={defaultValue ?? ''} />
+        </>
+      ) : (
+        <Select
+          name={name}
+          defaultValue={defaultValue ?? ''}
+          required={required}
+          onValueChange={(value) => onChange?.(value ?? '')}
+        >
+          <Select.Trigger id={id}>
+            <Select.Value>
+              {(value: string) =>
+                value ? nameOf(value) : <span className="text-muted-foreground">{placeholder}</span>
+              }
+            </Select.Value>
+          </Select.Trigger>
+          <Select.Content>
+            {options.map((option) => (
+              <Select.Item key={option} value={option}>
+                {nameOf(option)}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+      )}
     </PanelFormRow>
   );
 };

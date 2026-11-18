@@ -100,7 +100,7 @@ describe('website API key', () => {
         access: [...ALL_GROUPS],
         propertyIds: [other.property.id],
       }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
   });
 
   it('answers 403 for a group staff turned off', async () => {
@@ -113,7 +113,7 @@ describe('website API key', () => {
     const refused = await call(stayQuery(place), key);
 
     expect(refused.status).toBe(403);
-    expect(refused.body.code).toBe('FORBIDDEN');
+    expect(refused.body.code).toBe('API_OFF');
   });
 });
 

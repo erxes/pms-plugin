@@ -5,7 +5,7 @@ import { type Column, DataList } from '~/components/DataList.tsx';
 import { Section } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { Outputs } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 
 export type Summary = Outputs['report']['summary'];
 
@@ -32,15 +32,17 @@ const daysOf = (currency: string): Column<Day>[] => [
   { header: 'Room revenue', cell: (row) => <Money amount={row.roomRevenue} currency={currency} /> },
 ];
 
-const channelsOf = (currency: string): Column<Channel>[] => [
-  { header: 'Channel', cell: (row) => label(row.channel) },
+type Name = (value: string) => string;
+
+const channelsOf = (currency: string, valueName: Name): Column<Channel>[] => [
+  { header: 'Channel', cell: (row) => valueName(row.channel) },
   { header: 'Reservations', cell: (row) => <Count value={row.reservations} /> },
   { header: 'Nights', cell: (row) => <Count value={row.nights} /> },
   { header: 'Amount', cell: (row) => <Money amount={row.amount} currency={currency} /> },
 ];
 
-const revenueOf = (currency: string): Column<Revenue>[] => [
-  { header: 'Kind', cell: (row) => label(row.kind) },
+const revenueOf = (currency: string, valueName: Name): Column<Revenue>[] => [
+  { header: 'Kind', cell: (row) => valueName(row.kind) },
   { header: 'Amount', cell: (row) => <Money amount={row.amount} currency={currency} /> },
 ];
 
@@ -51,6 +53,7 @@ const STATUSES: Column<Counted>[] = [
 
 export const ReportTables = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const { currency } = summary;
 
   return (
@@ -62,7 +65,7 @@ export const ReportTables = ({ summary }: { summary: Summary }) => {
         <Section title={t('By channel')}>
           <DataList
             rows={summary.channels}
-            columns={channelsOf(currency)}
+            columns={channelsOf(currency, valueName)}
             empty={t('No reservations')}
           />
         </Section>
@@ -70,7 +73,11 @@ export const ReportTables = ({ summary }: { summary: Summary }) => {
           <DataList rows={summary.statuses} columns={STATUSES} empty={t('No reservations')} />
         </Section>
         <Section title={t('Folio revenue by kind')}>
-          <DataList rows={summary.revenue} columns={revenueOf(currency)} empty={t('No revenue')} />
+          <DataList
+            rows={summary.revenue}
+            columns={revenueOf(currency, valueName)}
+            empty={t('No revenue')}
+          />
         </Section>
       </div>
     </>

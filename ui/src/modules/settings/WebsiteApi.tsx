@@ -7,6 +7,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Section } from './Section.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 type Access = Outputs['website']['get'];
 
@@ -48,6 +49,7 @@ const CheckRow = ({
 const KeyRow = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const [fresh, setFresh] = useState<string | null>(null);
 
   const replace = useMutation(
@@ -59,6 +61,7 @@ const KeyRow = ({ access }: { access: Access }) => {
       await confirm({
         message: t('Replace the API key?'),
         options: {
+          ...confirmLabels,
           description: t('website-replace-hint', 'The current key stops working at once.'),
           okLabel: t('Replace'),
           variants: { ok: 'destructive' },
@@ -150,6 +153,7 @@ const PropertyRows = ({
 
 const AccessRows = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
+  const switchId = useId();
   const update = useMutation(orpc.website.update.mutationOptions(useAfterChange()));
 
   const save: Save = (change) =>
@@ -185,7 +189,7 @@ const AccessRows = ({ access }: { access: Access }) => {
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between gap-4">
         <div className="flex min-w-0 flex-col gap-1">
-          <Label>{t('Website API on')}</Label>
+          <Label htmlFor={switchId}>{t('Website API on')}</Label>
           <span className="text-xs text-muted-foreground">
             {access.keyPreview
               ? t('website-on-hint', 'Off stops every call at once. The key stays.')
@@ -193,6 +197,7 @@ const AccessRows = ({ access }: { access: Access }) => {
           </span>
         </div>
         <Switch
+          id={switchId}
           checked={access.enabled}
           disabled={!access.keyPreview || update.isPending}
           onCheckedChange={(enabled) => save({ enabled })}

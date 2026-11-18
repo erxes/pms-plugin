@@ -107,7 +107,7 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
   return (
     <PanelSection title={t('Prices')} nested>
       <RowSelect
-        key={`${propertyId ?? ''}-${parents.length}`}
+        key={propertyId}
         label={t('Prices from')}
         icon={FIELD_ICONS.ratePlan}
         name="parentId"
@@ -117,6 +117,7 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
           ...Object.fromEntries(parents.map((parent) => [parent.id, parent.name])),
         }}
         defaultValue={plan?.parentId ?? NONE}
+        loading={plans.isLoading}
         onChange={setSource}
       />
       {source !== NONE && (

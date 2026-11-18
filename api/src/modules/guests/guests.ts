@@ -6,7 +6,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
-import { found, Id, Page, pageBy } from '../shared.ts';
+import { changesSomething, Id, NOTHING_TO_CHANGE, Page, pageBy } from '../shared.ts';
 import {
   assertProfileAllowed,
   customerOf,
@@ -19,11 +19,12 @@ import {
   Profile,
   shownTo,
 } from './link.ts';
+import { found } from '#/errors.ts';
 
 export const loadGuest = async (tx: Tx, customerId: string) =>
   found(
     (await tx.select(guestColumns).from(customers).where(eq(customers.customerId, customerId)))[0],
-    'No such guest',
+    'guest',
   );
 
 const FILTER: FilterFields = {
@@ -98,7 +99,11 @@ const create = callsCore(PERMISSIONS.guestManage)
   });
 
 const update = writes(PERMISSIONS.guestManage)
-  .input(Profile.partial().extend({ customerId: Id }))
+  .input(
+    Profile.partial()
+      .extend({ customerId: Id })
+      .refine(changesSomething('customerId'), NOTHING_TO_CHANGE),
+  )
   .output(Guest)
   .handler(async ({ input: { customerId, ...fields }, context: { tx, member } }) => {
     assertProfileAllowed(member, fields);
@@ -109,7 +114,7 @@ const update = writes(PERMISSIONS.guestManage)
       .where(eq(customers.customerId, customerId))
       .returning(guestColumns);
 
-    const guest = found(saved, 'No such guest');
+    const guest = found(saved, 'guest');
 
     await recordAudit(tx, {
       orgId: member.orgId,

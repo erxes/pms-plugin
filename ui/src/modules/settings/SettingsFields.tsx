@@ -3,7 +3,7 @@ import { type ComponentType, type ReactNode, useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { TimeSelect } from '~/components/DateRows.tsx';
-import { label as labelOf } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import type { SettingsValues } from './settingsValues.ts';
 
 export const PrefixRow = ({
@@ -239,10 +239,10 @@ export const SelectRow = ({
   label: string;
   options: Record<string, { name: string; hint: string }>;
 }) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const { control, watch } = useFormContext<SettingsValues>();
   const chosen = options[watch(name)];
-  const nameOf = (option: string) => options[option]?.name ?? t(labelOf(option));
+  const nameOf = (option: string) => options[option]?.name ?? valueName(option);
 
   return (
     <Form.Field

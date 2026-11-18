@@ -9,7 +9,7 @@ import { RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useFolio } from './folioRecord.ts';
@@ -128,7 +128,7 @@ const ActiveForm = ({
 };
 
 const Payments = ({ folio }: { folio: FolioDetail }) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const [active, setActive] = useState<Active | null>(null);
 
   if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
@@ -139,7 +139,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
         {folio.payments.map((payment) => (
           <LineRow
             key={payment.id}
-            name={t(label(payment.method))}
+            name={valueName(payment.method)}
             amount={<Money amount={payment.amount} currency={folio.currency} />}
             detail={<PaymentDetail payment={payment} currency={folio.currency} />}
             date={<DateTimeText value={payment.createdAt} />}

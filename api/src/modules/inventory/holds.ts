@@ -9,8 +9,9 @@ import { holds } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
 import { openProperty, rulesFor } from '../properties/properties.ts';
 import { assertDates } from '../reservations/model.ts';
-import { conflict, Day, found, Id, IdempotencyKey, invalid, Short } from '../shared.ts';
+import { Day, Id, IdempotencyKey, Short } from '../shared.ts';
 import { assertAvailable, lockRoomType } from './availability.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, idempotencyKey, ...columns } = getTableColumns(holds);
 
@@ -26,7 +27,7 @@ export const isLive = (hold: Pick<HoldRow, 'status' | 'expiresAt'>) =>
 const shown = (hold: HoldRow) => ({ ...hold, live: isLive(hold) });
 
 export const loadHold = async (tx: Tx, id: string) =>
-  found((await tx.select(columns).from(holds).where(eq(holds.id, id)))[0], 'No such hold');
+  found((await tx.select(columns).from(holds).where(eq(holds.id, id)))[0], 'hold');
 
 export interface HoldRequest {
   propertyId: string;
@@ -61,7 +62,8 @@ export const placeHold = async (tx: Tx, member: PluginMember, request: HoldReque
     if (same) return same;
   }
 
-  if (roomType.propertyId !== property.id) throw invalid('That room type is in another property');
+  if (roomType.propertyId !== property.id)
+    throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 
   const rules = await rulesFor(tx, member, property);
 
@@ -78,7 +80,7 @@ export const placeHold = async (tx: Tx, member: PluginMember, request: HoldReque
     })
     .returning(columns);
 
-  const hold = found(saved, 'The hold was not saved');
+  const hold = found(saved, 'hold');
 
   await publishEvent(tx, {
     orgId: member.orgId,
@@ -132,9 +134,7 @@ export const holdToUse = async (tx: Tx, id: string, use: HoldUse) => {
     hold.checkOut === use.checkOut;
 
   if (!isLive(hold) || !matches) {
-    throw conflict('That hold has expired, was released or is for another room or dates', {
-      code: 'HOLD_GONE',
-    });
+    throw fail('HOLD_GONE', 'That hold has expired, was released or is for another room or dates');
   }
 
   return hold;
@@ -190,7 +190,9 @@ const release = writes(PERMISSIONS.reservationManage)
     const hold = await loadHold(tx, input.id);
 
     if (hold.status === 'confirmed') {
-      throw conflict('This hold became a reservation: cancel the reservation');
+      throw fail('WRONG_STATUS', 'This hold became a reservation: cancel the reservation', {
+        status: hold.status,
+      });
     }
 
     return shown(await releaseHold(tx, member, hold.id));

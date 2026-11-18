@@ -2,7 +2,7 @@ import { PanelSection } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import type { Outputs } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 
 export interface Search {
   checkIn: string;
@@ -59,6 +59,7 @@ const OfferButton = ({
   onChoose: () => void;
 }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const refusal = offer.unavailable ?? (soldOut ? t('Sold out') : null);
 
   return (
@@ -75,7 +76,7 @@ const OfferButton = ({
     >
       <span className="flex flex-col gap-0.5">
         <span className="font-medium">{offer.ratePlanName}</span>
-        <span className="text-muted-foreground">{t(label(offer.mealPlan))}</span>
+        <span className="text-muted-foreground">{valueName(offer.mealPlan)}</span>
       </span>
       {refusal ? (
         <span className="text-destructive">{refusal}</span>

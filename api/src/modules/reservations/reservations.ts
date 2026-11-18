@@ -18,7 +18,7 @@ import {
   saveLinks,
   shownTo,
 } from '../guests/link.ts';
-import { Day, found, Id, Page, pageOf } from '../shared.ts';
+import { Day, Id, Page, pageOf } from '../shared.ts';
 import { Stay, stayOfReservation } from '../stays/model.ts';
 import { linkGuests } from './create.ts';
 import {
@@ -31,6 +31,7 @@ import {
   selectListed,
 } from './model.ts';
 import { payloadOf } from './place.ts';
+import { found } from '#/errors.ts';
 
 const guestsOf = (tx: Tx, reservationId: string) =>
   tx
@@ -121,7 +122,7 @@ const detailOf = async (tx: Tx, id: string) => {
 
   const folio = found(
     (await tx.select(folioColumns).from(folios).where(eq(folios.reservationId, id)))[0],
-    'This reservation has no folio',
+    'folio',
   );
 
   return {
@@ -214,7 +215,7 @@ const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
       )
       .returning({ id: reservationGuests.id });
 
-    found(linked, 'That guest is not on this reservation');
+    found(linked, 'guest');
 
     return { customerId: input.customerId };
   });
@@ -238,7 +239,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
         .where(eq(reservations.id, before.id))
         .returning(reservationColumns);
 
-      const after = found(saved, 'No such reservation');
+      const after = found(saved, 'reservation');
 
       if (after.customerId !== before.customerId) {
         await publishEvent(tx, {

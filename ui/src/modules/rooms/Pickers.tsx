@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RowSelect } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { label as labelOf } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
@@ -25,14 +25,14 @@ export const PropertyRow = ({
   onChange?: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { properties } = useProperty();
+  const { properties, loading } = useProperty();
   const [only] = properties.length === 1 ? properties : [];
 
   if (only) return <input type="hidden" name="propertyId" value={only.id} />;
 
   return (
     <RowSelect
-      key={`${value ?? ''}-${properties.length}`}
+      key={value}
       label={t('Property')}
       icon={FIELD_ICONS.property}
       name="propertyId"
@@ -40,6 +40,7 @@ export const PropertyRow = ({
       options={properties.map((property) => property.id)}
       names={Object.fromEntries(properties.map((property) => [property.id, property.name]))}
       defaultValue={value}
+      loading={loading}
       onChange={onChange}
     />
   );
@@ -65,6 +66,7 @@ export const RoomSelect = ({
   label?: string;
 }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const rooms = useQuery(orpc.room.list.queryOptions({ input: { propertyId, roomTypeId } }));
 
   const shown = (rooms.data?.items ?? []).filter(
@@ -75,7 +77,7 @@ export const RoomSelect = ({
 
   const names: Record<string, string> = Object.fromEntries(
     shown.map((room) => {
-      const name = `${room.number} · ${t(labelOf(room.state))}`;
+      const name = `${room.number} · ${valueName(room.state)}`;
 
       return [room.id, propertyId ? name : `${room.propertyName} · ${name}`];
     }),
@@ -85,7 +87,7 @@ export const RoomSelect = ({
 
   return (
     <RowSelect
-      key={`${propertyId ?? ''}-${roomTypeId ?? ''}-${ids.length}`}
+      key={`${propertyId ?? ''}-${roomTypeId ?? ''}`}
       label={label ?? t('Room')}
       icon={FIELD_ICONS.room}
       name="roomId"
@@ -94,6 +96,7 @@ export const RoomSelect = ({
       names={noneLabel ? { ...names, [NO_ROOM]: noneLabel } : names}
       defaultValue={chosen ?? (noneLabel ? NO_ROOM : undefined)}
       placeholder={t('Choose a room')}
+      loading={rooms.isPending}
       hint={rooms.data && !ids.length ? t('no-rooms-free', 'No room fits right now.') : undefined}
       onChange={(id) => onChange?.(id && id !== NO_ROOM ? id : null)}
     />

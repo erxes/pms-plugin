@@ -8,7 +8,7 @@ import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { settingsOf } from '../settings/settings.ts';
-import { conflict, found, Id, Money, Short } from '../shared.ts';
+import { Id, Money, Short } from '../shared.ts';
 import {
   assertOpen,
   balanceChanged,
@@ -19,6 +19,7 @@ import {
   totalOf,
 } from './model.ts';
 import { announcePayment } from './announce.ts';
+import { fail, found } from '#/errors.ts';
 
 export const INVOICE_REFERENCE = 'pms_folio';
 
@@ -44,17 +45,14 @@ export const assertMethodOn = async (
   const { paymentMethods } = await settingsOf(tx, org);
 
   if (!paymentMethods.includes(method)) {
-    throw conflict(`${METHOD_NAMES[method]} are turned off in PMS settings`, {
-      code: 'METHOD_OFF',
-      method,
-    });
+    throw fail('METHOD_OFF', `${METHOD_NAMES[method]} are turned off in PMS settings`, { method });
   }
 };
 
 const loadPayment = async (tx: Tx, id: string) =>
   found(
     (await tx.select(paymentColumns).from(folioPayments).where(eq(folioPayments.id, id)))[0],
-    'No such payment',
+    'payment',
   );
 
 export const syncInvoice = async (
@@ -107,14 +105,11 @@ interface InvoiceAsked {
   taxReceipt?: boolean;
 }
 
-/** A core invoice for `amount` on the folio, kept as a pending payment until core says it is paid. */
-export const requestInvoice = async (
-  member: { orgId: string; userId: string },
-  folio: Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>,
-  asked: InvoiceAsked,
-  inTx?: Tx,
-) => {
-  const invoice = await core.forOrg(member.orgId).payments.createInvoice({
+type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
+
+/** A core invoice for `amount` on the folio. Call it outside any transaction. */
+export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: InvoiceAsked) =>
+  core.forOrg(orgId).payments.createInvoice({
     amount: asked.amount,
     currency: folio.currency,
     description: `Folio ${folio.number}`,
@@ -126,32 +121,35 @@ export const requestInvoice = async (
     taxReceipt: asked.taxReceipt,
   });
 
-  const save = async (tx: Tx) => {
-    const [saved] = await tx
-      .insert(folioPayments)
-      .values({
-        orgId: member.orgId,
-        folioId: folio.id,
-        method: 'invoice',
-        invoiceId: invoice.id,
-        amount: asked.amount,
-        createdBy: member.userId,
-      })
-      .returning(paymentColumns);
+/** Keeps a core invoice as a pending payment on the folio until core says it is paid. */
+export const saveInvoice = async (
+  tx: Tx,
+  member: { orgId: string; userId: string },
+  folioId: string,
+  invoice: Pick<Invoice, 'id' | 'amount'>,
+) => {
+  const [saved] = await tx
+    .insert(folioPayments)
+    .values({
+      orgId: member.orgId,
+      folioId,
+      method: 'invoice',
+      invoiceId: invoice.id,
+      amount: invoice.amount,
+      createdBy: member.userId,
+    })
+    .returning(paymentColumns);
 
-    return found(saved, 'The payment was not saved');
-  };
-
-  const payment = await (inTx ? save(inTx) : withOrg(member.orgId, save));
-
-  return {
-    ...payment,
-    expiresAt: invoice.expiresAt,
-    qrImage: invoice.payment.qrImage,
-    shortUrl: invoice.payment.shortUrl,
-    links: invoice.payment.links,
-  };
+  return found(saved, 'payment');
 };
+
+/** What the payer sees of an invoice: how to pay it and until when. */
+export const payable = (invoice: Pick<Invoice, 'expiresAt' | 'payment'>) => ({
+  expiresAt: invoice.expiresAt,
+  qrImage: invoice.payment.qrImage,
+  shortUrl: invoice.payment.shortUrl,
+  links: invoice.payment.links,
+});
 
 const request = callsCore(PERMISSIONS.paymentManage)
   .input(
@@ -183,10 +181,13 @@ const request = callsCore(PERMISSIONS.paymentManage)
     const amount = input.amount ?? due;
 
     if (amount < 1 || amount > due) {
-      throw conflict('That is more than what is left to pay', { code: 'NOTHING_DUE', due });
+      throw fail('NOTHING_DUE', 'That is more than what is left to pay', { due });
     }
 
-    return requestInvoice(member, folio, { ...input, amount });
+    const invoice = await createFolioInvoice(member.orgId, folio, { ...input, amount });
+    const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));
+
+    return { ...payment, ...payable(invoice) };
   });
 
 const record = writes(PERMISSIONS.paymentManage)
@@ -216,7 +217,7 @@ const record = writes(PERMISSIONS.paymentManage)
       })
       .returning(paymentColumns);
 
-    const payment = found(saved, 'The payment was not saved');
+    const payment = found(saved, 'payment');
 
     await balanceChanged(tx, folio, {
       orgId: member.orgId,
@@ -252,7 +253,7 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     assertOpen(folio);
 
     if (payment.method === 'invoice') {
-      throw conflict('A gateway payment is refunded, not removed', { code: 'USE_REFUND' });
+      throw fail('USE_REFUND', 'A gateway payment is refunded, not removed');
     }
 
     const [saved] = await tx
@@ -276,14 +277,14 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       changes: { paymentId: payment.id, amount: payment.amount, reason: input.reason },
     });
 
-    return found(saved, 'No such payment');
+    return found(saved, 'payment');
   });
 
 export const invoiceOf = async (orgOf: string, paymentId: string) => {
   const payment = await withOrg(orgOf, (tx) => loadPayment(tx, paymentId));
 
   if (!payment.invoiceId) {
-    throw conflict('This payment was recorded by hand', { code: 'NOT_AN_INVOICE' });
+    throw fail('NOT_AN_INVOICE', 'This payment was recorded by hand');
   }
 
   return { payment, invoiceId: payment.invoiceId };
@@ -302,7 +303,8 @@ const refund = callsCore(PERMISSIONS.paymentManage)
   .handler(async ({ input, context: { member } }) => {
     const { payment, invoiceId } = await invoiceOf(member.orgId, input.paymentId);
 
-    if (payment.status !== 'paid') throw conflict('Only a paid payment can be refunded');
+    if (payment.status !== 'paid')
+      throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
 
     const { invoice } = await core.forOrg(member.orgId).payments.refund({
       id: invoiceId,
@@ -312,7 +314,7 @@ const refund = callsCore(PERMISSIONS.paymentManage)
       dedupeKey: `${payment.id}:${payment.refundedAmount}:${input.amount ?? 'rest'}`,
     });
 
-    return found(await syncInvoice(member.orgId, invoice, member.userId), 'No such payment');
+    return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
   });
 
 const refresh = callsCore(PERMISSIONS.folioView)
@@ -322,7 +324,7 @@ const refresh = callsCore(PERMISSIONS.folioView)
     const { invoiceId } = await invoiceOf(member.orgId, input.paymentId);
     const invoice = await core.forOrg(member.orgId).payments.getInvoice({ id: invoiceId });
 
-    return found(await syncInvoice(member.orgId, invoice, member.userId), 'No such payment');
+    return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
   });
 
 export const paymentProcedures = { request, record, cancelRecorded, refund, refresh };

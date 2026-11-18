@@ -8,7 +8,7 @@ import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import type { PriceSnapshot } from '#/db/schema/reservations.ts';
 import { taxOn } from '../rates/quote.ts';
 import { nextNumber } from '../settings/settings.ts';
-import { conflict, found } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(folios);
 const { orgId: _itemOrg, ...itemFields } = getTableColumns(folioItems);
@@ -35,13 +35,19 @@ export const Folio = createSelectSchema(folios).omit({ orgId: true });
 export const FolioItem = createSelectSchema(folioItems).omit({ orgId: true });
 export const FolioPayment = createSelectSchema(folioPayments).omit({ orgId: true });
 
-const ROOM_NIGHT = 'room_night';
+/**
+ * The `sourceType` of the charges the system posts, which the UI names in the member's language.
+ * Members can't post with them.
+ */
+export const SYSTEM_SOURCES = {
+  roomNight: 'room_night',
+  discount: 'discount',
+  cancellationFee: 'cancellation_fee',
+  noShowFee: 'no_show_fee',
+} as const;
 
 export const lockFolio = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(columns).from(folios).where(eq(folios.id, id)).for('update'))[0],
-    'No such folio',
-  );
+  found((await tx.select(columns).from(folios).where(eq(folios.id, id)).for('update'))[0], 'folio');
 
 export const folioOfReservation = async (tx: Tx, reservationId: string) =>
   found(
@@ -52,12 +58,12 @@ export const folioOfReservation = async (tx: Tx, reservationId: string) =>
         .where(eq(folios.reservationId, reservationId))
         .for('update')
     )[0],
-    'This reservation has no folio',
+    'folio',
   );
 
 export const assertOpen = (folio: FolioRow) => {
   if (folio.status === 'closed') {
-    throw conflict(`Folio ${folio.number} is closed`, { code: 'FOLIO_CLOSED' });
+    throw fail('FOLIO_CLOSED', `Folio ${folio.number} is closed`);
   }
 };
 
@@ -79,7 +85,7 @@ export const openFolio = async (tx: Tx, member: PluginMember, reservation: Folio
     })
     .returning(columns);
 
-  return found(saved, 'The folio was not opened');
+  return found(saved, 'folio');
 };
 
 export const totalsOf = async (tx: Tx, folioIds: string[]) => {
@@ -231,7 +237,7 @@ export const roomCharges = ({
       taxAmount: night.tax,
       amount: gross(night.price, night.tax),
       productId,
-      sourceType: ROOM_NIGHT,
+      sourceType: SYSTEM_SOURCES.roomNight,
       sourceId: `${reservationId}:${night.date}`,
     }));
 
@@ -246,6 +252,7 @@ export const roomCharges = ({
     {
       kind: 'discount' as const,
       description: 'Discount',
+      sourceType: SYSTEM_SOURCES.discount,
       serviceDate: first,
       unitPrice: -price.discount,
       taxAmount: -tax,
@@ -275,7 +282,7 @@ export const roomNightsFrom = (tx: Tx, folioId: string, from: string) =>
     .where(
       and(
         eq(folioItems.folioId, folioId),
-        eq(folioItems.sourceType, ROOM_NIGHT),
+        eq(folioItems.sourceType, SYSTEM_SOURCES.roomNight),
         isNull(folioItems.voidedAt),
         sql`${folioItems.serviceDate} >= ${from}`,
       ),

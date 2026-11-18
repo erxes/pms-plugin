@@ -4,11 +4,12 @@ import { Booking, createReservation, resolveParty } from '../reservations/create
 import { isLive, loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
 import { NewGuest } from '../guests/link.ts';
 import { loadRatePlan } from '../rates/quote.ts';
-import { conflict, Day, Id, IdempotencyKey, Text } from '../shared.ts';
+import { Day, Id, IdempotencyKey, Text } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
 import { codeOf, rememberBooking } from './codes.ts';
 import { PublicReservation, shownReservation } from './reservations.ts';
 import { site, siteCallsCore } from './site.ts';
+import { fail } from '#/errors.ts';
 
 const PublicHold = z.object({
   id: z.string(),
@@ -29,7 +30,7 @@ const shownHold = (hold: Awaited<ReturnType<typeof loadHold>>) => ({
 /** Website keys never meet the desk's: each is stored with this prefix. */
 const ownKey = (key: string) => `website:${key}`;
 
-const createHold = siteCallsCore('booking')
+const createHold = site('booking')
   .route({ method: 'POST', path: '/holds', tags: ['Booking'] })
   .input(
     z.object({
@@ -41,15 +42,13 @@ const createHold = siteCallsCore('booking')
     }),
   )
   .output(PublicHold)
-  .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) => {
-      await propertyFor(tx, current, input.propertyId);
+  .handler(async ({ input, context: { tx, site: current, member } }) => {
+    await propertyFor(tx, current, input.propertyId);
 
-      return shownHold(
-        await placeHold(tx, member, { ...input, idempotencyKey: ownKey(input.idempotencyKey) }),
-      );
-    }),
-  );
+    return shownHold(
+      await placeHold(tx, member, { ...input, idempotencyKey: ownKey(input.idempotencyKey) }),
+    );
+  });
 
 const holdOfSite = async (
   tx: Parameters<typeof loadHold>[0],
@@ -71,19 +70,18 @@ const getHold = site('booking')
     shownHold(await holdOfSite(tx, current, input.id)),
   );
 
-const releaseOwnHold = siteCallsCore('booking')
+const releaseOwnHold = site('booking')
   .route({ method: 'POST', path: '/holds/{id}/release', tags: ['Booking'] })
   .input(z.object({ id: Id }))
   .output(PublicHold)
-  .handler(({ input, context: { site: current, member } }) =>
-    withOrg(current.orgId, async (tx) => {
-      const hold = await holdOfSite(tx, current, input.id);
+  .handler(async ({ input, context: { tx, site: current, member } }) => {
+    const hold = await holdOfSite(tx, current, input.id);
 
-      if (hold.status === 'confirmed') throw conflict('This hold became a reservation');
+    if (hold.status === 'confirmed')
+      throw fail('WRONG_STATUS', 'This hold became a reservation', { status: hold.status });
 
-      return shownHold(await releaseHold(tx, member, hold.id));
-    }),
-  );
+    return shownHold(await releaseHold(tx, member, hold.id));
+  });
 
 const Guest = z.object({
   firstName: z.string().trim().min(1).max(100),
@@ -111,7 +109,7 @@ const reserve = siteCallsCore('booking')
       const hold = await holdOfSite(tx, current, input.holdId);
 
       if (hold.status !== 'confirmed' && !isLive(hold)) {
-        throw conflict('That hold has expired or was released', { code: 'HOLD_GONE' });
+        throw fail('HOLD_GONE', 'That hold has expired or was released');
       }
     });
 
@@ -151,8 +149,8 @@ const reserve = siteCallsCore('booking')
         used.reservationId === reservation.id && reservation.ratePlanId === input.ratePlanId;
 
       if (!same) {
-        throw conflict('That idempotencyKey was used for another booking', {
-          code: 'IDEMPOTENCY_KEY_REUSED',
+        throw fail('TAKEN', 'That idempotencyKey was used for another booking', {
+          field: 'idempotencyKey',
         });
       }
 

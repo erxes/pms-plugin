@@ -64,6 +64,20 @@
       "when": 1794876609318,
       "tag": "0008_previous_martin_li",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794932939706,
+      "tag": "0009_simple_angel",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794932950432,
+      "tag": "0010_dashing_landau",
+      "breakpoints": true
     }
   ]
 }

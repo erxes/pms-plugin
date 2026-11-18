@@ -54,16 +54,16 @@ describe('stays', () => {
     const reservation = await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
     const checkIn = () => client.stay.checkIn({ reservationId: reservation.id });
 
-    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'ROOM_REQUIRED' } });
+    await expect(checkIn()).rejects.toMatchObject({ code: 'ROOM_REQUIRED' });
 
     const roomId = place.rooms[0]?.id ?? '';
 
     await client.reservation.assignRoom({ id: reservation.id, roomId });
     await client.room.setStatus({ id: roomId, status: 'vacant_dirty' });
-    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'ROOM_NOT_READY' } });
+    await expect(checkIn()).rejects.toMatchObject({ code: 'ROOM_NOT_READY' });
 
     await client.room.setStatus({ id: roomId, status: 'vacant_clean' });
-    await expect(checkIn()).rejects.toMatchObject({ data: { code: 'GUEST_REQUIRED' } });
+    await expect(checkIn()).rejects.toMatchObject({ code: 'GUEST_REQUIRED' });
 
     await client.reservation.addGuest({ reservationId: reservation.id, guest });
     await expect(checkIn()).resolves.toMatchObject({ status: 'in_house' });
@@ -76,7 +76,7 @@ describe('stays', () => {
     });
 
     await expect(client.stay.checkIn({ reservationId: later.id })).rejects.toMatchObject({
-      data: { code: 'TOO_EARLY' },
+      code: 'TOO_EARLY',
     });
   });
 
@@ -133,7 +133,7 @@ describe('stays', () => {
 
     await expect(
       client.stay.move({ id: stay.id, roomId: place.rooms[1]?.id ?? '' }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'ROOM_TAKEN' });
   });
 
   it('checks a guest out only when the folio is paid, then asks for cleaning', async () => {
@@ -145,7 +145,8 @@ describe('stays', () => {
     const { folio } = await client.reservation.get({ id: reservation.id });
 
     await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({
-      data: { code: 'BALANCE_DUE', balance: NIGHT },
+      code: 'BALANCE_DUE',
+      data: { balance: NIGHT },
     });
 
     await client.payment.record({
@@ -174,7 +175,10 @@ describe('stays', () => {
     expect((await eventsOf(org)).map((event) => event.type)).toEqual(
       expect.arrayContaining(['pms.stay.checked_out', 'pms.housekeeping.task_created']),
     );
-    await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({ code: 'CONFLICT' });
+    await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({
+      code: 'WRONG_STATUS',
+      data: { status: 'checked_out' },
+    });
   });
 
   it('charges only the nights stayed when a guest leaves early', async () => {
@@ -210,7 +214,7 @@ describe('stays', () => {
     expect(extended.folio.totals.charges).toBe(4 * NIGHT);
     await expect(
       client.stay.extend({ id: stay.id, checkOut: daysFromNow(5) }),
-    ).rejects.toMatchObject({ code: 'CONFLICT' });
+    ).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
   });
 
   it('lets only a member with the folio close permission check out with a balance', async () => {
@@ -227,7 +231,7 @@ describe('stays', () => {
 
     await expect(
       frontDesk.stay.checkOut({ id: stay.id, leaveBalance: true }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(client.stay.checkOut({ id: stay.id, leaveBalance: true })).resolves.toMatchObject({
       status: 'checked_out',
     });

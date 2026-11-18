@@ -11,8 +11,9 @@ import { inOrder } from '#/lib/sequence.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNotOversold, lockRoomType, reservationsInRoom } from '../inventory/availability.ts';
 import { loadProperty } from '../properties/properties.ts';
-import { conflict, Day, found, Id, invalid, Short } from '../shared.ts';
+import { Day, Id, Short } from '../shared.ts';
 import { loadRoom, type RoomRow, type RoomState, statusSummary } from './status.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(roomBlocks);
 
@@ -66,7 +67,8 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
   const fromDate = request.fromDate ?? today;
   const toDate = request.toDate ?? null;
 
-  if (toDate !== null && toDate <= fromDate) throw invalid('The block must end after it starts');
+  if (toDate !== null && toDate <= fromDate)
+    throw fail('ENDS_BEFORE_START', 'The block must end after it starts');
 
   const roomType = await lockRoomType(tx, room.roomTypeId);
 
@@ -77,9 +79,9 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
   });
 
   if (taken) {
-    throw conflict(`Move ${taken.number} out of room ${room.number} first`, {
-      code: 'ROOM_TAKEN',
+    throw fail('ROOM_TAKEN', `Move ${taken.number} out of room ${room.number} first`, {
       reservationId: taken.id,
+      number: taken.number,
     });
   }
 
@@ -97,7 +99,7 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
     })
     .returning(columns);
 
-  const block = found(saved, 'The block was not saved');
+  const block = found(saved, 'block');
 
   await assertNotOversold(tx, {
     propertyId: room.propertyId,
@@ -158,7 +160,7 @@ export const releaseBlock = async (tx: Tx, member: PluginMember, block: BlockRow
     });
   }
 
-  return found(saved, 'No such block');
+  return found(saved, 'block');
 };
 
 export const releaseBlocksOf = async (tx: Tx, member: PluginMember, maintenanceOrderId: string) => {
@@ -191,7 +193,7 @@ const unblock = writes(PERMISSIONS.roomStatus)
   .handler(async ({ input, context: { tx, member } }) => {
     const [row] = await tx.select(columns).from(roomBlocks).where(eq(roomBlocks.id, input.id));
 
-    return releaseBlock(tx, member, found(row, 'No such block'));
+    return releaseBlock(tx, member, found(row, 'block'));
   });
 
 const blocks = reads(PERMISSIONS.view)

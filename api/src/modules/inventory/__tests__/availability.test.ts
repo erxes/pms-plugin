@@ -12,7 +12,7 @@ import {
   stayOf,
 } from '#/test/helpers.ts';
 
-const full = { code: 'CONFLICT', data: { code: 'NO_AVAILABILITY' } };
+const full = { code: 'NO_AVAILABILITY' };
 
 const freeOn = async (client: Client, place: Hotel, checkIn: number, checkOut: number) => {
   const { items } = await client.availability.search(stayOf(place, checkIn, checkOut));
@@ -112,7 +112,7 @@ describe('availability', () => {
 
     expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
     expect(results.find((result) => result.status === 'rejected')?.reason).toMatchObject({
-      data: { code: 'ROOM_TAKEN' },
+      code: 'ROOM_TAKEN',
     });
   });
 
@@ -134,7 +134,7 @@ describe('availability', () => {
     expect(await freeOn(client, place, 5, 7)).toBe(1);
     await expect(
       client.reservation.create({ ...dates, ratePlanId, holdId: hold.id }),
-    ).rejects.toMatchObject({ data: { code: 'HOLD_GONE' } });
+    ).rejects.toMatchObject({ code: 'HOLD_GONE' });
   });
 
   it('turns a hold into a reservation without taking a second room', async () => {
@@ -198,14 +198,14 @@ describe('availability', () => {
     expect(await freeOn(client, place, 6, 7)).toBe(2);
     await expect(
       client.reservation.create({ ...stayOf(place, 5, 6), roomId: second?.id, confirm: true }),
-    ).rejects.toMatchObject({ data: { code: 'ROOM_BLOCKED' } });
+    ).rejects.toMatchObject({ code: 'ROOM_BLOCKED' });
   });
 
   it('will not take off sale a room that bookings without a room still need', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
     const roomId = place.rooms[0]?.id ?? '';
-    const needed = { ...full, data: { ...full.data, nights: [daysFromNow(6)] } };
+    const needed = { ...full, data: { nights: [daysFromNow(6)] } };
 
     await client.reservation.create({ ...stayOf(place, 5, 7), confirm: true });
 
@@ -274,10 +274,7 @@ describe('availability', () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
 
-    const past = {
-      code: 'BAD_REQUEST',
-      message: `Check-in can't be before today (${daysFromNow(0)})`,
-    };
+    const past = { code: 'CHECK_IN_PAST', data: { today: daysFromNow(0) } };
 
     await expect(client.availability.search(stayOf(place, -1, 1))).rejects.toMatchObject(past);
     await expect(client.accommodation.quote(stayOf(place, -2, -1))).rejects.toMatchObject(past);

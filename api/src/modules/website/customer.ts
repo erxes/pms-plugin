@@ -1,14 +1,13 @@
 import type { CustomerSignIn } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
 import { and, desc, eq, inArray, ne, or } from 'drizzle-orm';
 import { z } from 'zod';
-import { type Tx, withOrg } from '#/db/client.ts';
+import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reservationColumns } from '../reservations/model.ts';
-import { conflict, Short } from '../shared.ts';
+import { Short } from '../shared.ts';
 import {
   cancelOnline,
   payOnline,
@@ -17,10 +16,11 @@ import {
   shownReservation,
 } from './reservations.ts';
 import { guest, guestCallsCore } from './site.ts';
+import { fail } from '#/errors.ts';
 
 const ByNumber = z.object({ number: z.string().trim().min(1).max(30) });
 
-const notFound = () => new ORPCError('NOT_FOUND', { message: 'No such booking' });
+const notFound = () => fail('NOT_FOUND', 'No such booking', { record: 'booking' });
 
 /**
  * The guest's own bookings: they are the booker, and a website booking was made while
@@ -60,13 +60,13 @@ const bookedOnline = async (tx: Tx, customer: CustomerSignIn, number: string) =>
   const reservation = await ownReservation(tx, customer, number);
 
   if (reservation.channel !== 'website') {
-    throw conflict('Ask the hotel to change this booking', { code: 'NOT_BOOKED_ONLINE' });
+    throw fail('NOT_BOOKED_ONLINE', 'Ask the hotel to change this booking');
   }
 
   return reservation;
 };
 
-const me = guest
+const me = guest()
   .route({ method: 'GET', path: '/me', tags: ['Customer'] })
   .output(
     z.object({
@@ -85,7 +85,7 @@ const me = guest
     return { id: customer.customerId, ...(row ?? { name: '', email: null, phone: null }) };
   });
 
-const list = guest
+const list = guest()
   .route({ method: 'GET', path: '/reservations', tags: ['Customer'] })
   .output(z.array(PublicReservation))
   .handler(async ({ context: { tx, customer } }) => {
@@ -105,7 +105,7 @@ const list = guest
     return shown;
   });
 
-const get = guest
+const get = guest()
   .route({ method: 'GET', path: '/reservations/{number}', tags: ['Customer'] })
   .input(ByNumber)
   .output(PublicReservation)
@@ -118,19 +118,15 @@ const pay = guestCallsCore
   .input(ByNumber)
   .output(Payment)
   .handler(({ input, context: { customer, member } }) =>
-    withOrg(customer.orgId, async (tx) =>
-      payOnline(tx, member, await bookedOnline(tx, customer, input.number)),
-    ),
+    payOnline(member, (tx) => bookedOnline(tx, customer, input.number)),
   );
 
-const cancel = guestCallsCore
+const cancel = guest('booking')
   .route({ method: 'POST', path: '/reservations/{number}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
-  .handler(({ input, context: { customer, member } }) =>
-    withOrg(customer.orgId, async (tx) =>
-      cancelOnline(tx, member, await bookedOnline(tx, customer, input.number), input.reason),
-    ),
+  .handler(async ({ input, context: { tx, customer, member } }) =>
+    cancelOnline(tx, member, await bookedOnline(tx, customer, input.number), input.reason),
   );
 
 /** `/customer`: a guest signed in through core, from the hotel's own app or site. */

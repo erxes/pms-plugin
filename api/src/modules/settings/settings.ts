@@ -15,7 +15,14 @@ import {
 import { reads, signedIn, writes } from '#/orpc.ts';
 import { GuestRules, guestRulesOf } from '../notifications/guestRules.ts';
 import { NoticeRules, rulesOf } from '../notifications/notices.ts';
-import { CancellationPolicy, found, Percent, TimeOfDay } from '../shared.ts';
+import {
+  CancellationPolicy,
+  changesSomething,
+  NOTHING_TO_CHANGE,
+  Percent,
+  TimeOfDay,
+} from '../shared.ts';
+import { found } from '#/errors.ts';
 
 const {
   orgId,
@@ -47,7 +54,7 @@ export type SettingsRow = z.infer<typeof Settings>;
 export const settingsOf = async (tx: Tx, org: string) => {
   await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
 
-  return found((await tx.select(columns).from(settings))[0], 'No settings');
+  return found((await tx.select(columns).from(settings))[0], 'settings');
 };
 
 const COUNTERS = {
@@ -78,7 +85,7 @@ export const nextNumber = async (tx: Tx, org: string, kind: keyof typeof COUNTER
     .set(bump)
     .returning({ prefix, number: sql<number>`${counter} - 1` });
 
-  const taken = found(row, 'No settings');
+  const taken = found(row, 'settings');
 
   return `${taken.prefix}-${String(taken.number).padStart(6, '0')}`;
 };
@@ -106,31 +113,33 @@ const get = reads(PERMISSIONS.view)
 
 const update = writes(PERMISSIONS.settingsManage)
   .input(
-    z.object({
-      reservationPrefix: Prefix.optional(),
-      folioPrefix: Prefix.optional(),
-      maintenancePrefix: Prefix.optional(),
-      holdMinutes: z
-        .int()
-        .min(1)
-        .max(60 * 24 * 14)
-        .optional(),
-      checkInTime: TimeOfDay.optional(),
-      checkOutTime: TimeOfDay.optional(),
-      taxPercent: Percent.optional(),
-      taxIncluded: z.boolean().optional(),
-      requireInspection: z.boolean().optional(),
-      settleAtCheckOut: z.boolean().optional(),
-      noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
-      occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
-      cancellationPolicy: CancellationPolicy.optional(),
-      paymentMethods: OneEach(PAYMENT_METHODS)
-        .min(1, 'Keep at least one payment method on')
-        .optional(),
-      requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
-      notifications: NoticeRules.optional(),
-      guestMessages: GuestRules.optional(),
-    }),
+    z
+      .object({
+        reservationPrefix: Prefix.optional(),
+        folioPrefix: Prefix.optional(),
+        maintenancePrefix: Prefix.optional(),
+        holdMinutes: z
+          .int()
+          .min(1)
+          .max(60 * 24 * 14)
+          .optional(),
+        checkInTime: TimeOfDay.optional(),
+        checkOutTime: TimeOfDay.optional(),
+        taxPercent: Percent.optional(),
+        taxIncluded: z.boolean().optional(),
+        requireInspection: z.boolean().optional(),
+        settleAtCheckOut: z.boolean().optional(),
+        noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
+        occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
+        cancellationPolicy: CancellationPolicy.optional(),
+        paymentMethods: OneEach(PAYMENT_METHODS)
+          .min(1, 'Keep at least one payment method on')
+          .optional(),
+        requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
+        notifications: NoticeRules.optional(),
+        guestMessages: GuestRules.optional(),
+      })
+      .refine(changesSomething(), NOTHING_TO_CHANGE),
   )
   .output(Settings)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -146,7 +155,7 @@ const update = writes(PERMISSIONS.settingsManage)
       changes: { before, after: input },
     });
 
-    return shown(found(saved, 'No settings'));
+    return shown(found(saved, 'settings'));
   });
 
 const OVERRIDABLE = [
@@ -200,7 +209,7 @@ const usage = reads(PERMISSIONS.view)
         .map((place) => ({ id: place.id, name: place.name }));
 
     return {
-      next: found(counters, 'No settings'),
+      next: found(counters, 'settings'),
       overrides: {
         holdMinutes: setting('holdMinutes'),
         checkInTime: setting('checkInTime'),

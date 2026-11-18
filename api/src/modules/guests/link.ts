@@ -6,27 +6,28 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { coreUnavailable, fail, found } from '#/errors.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Email, found, Id, Short, Text } from '../shared.ts';
+import { Email, Id, Short, Text } from '../shared.ts';
 import { customerCopy } from '../sync/copies.ts';
 
-const { orgId, syncedAt, birthDate, ...columns } = getTableColumns(customers);
+const { orgId, syncedAt, ...columns } = getTableColumns(customers);
 
 export const guestColumns = columns;
 
-export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt' | 'birthDate'>;
+export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt'>;
 
 export const Guest = createSelectSchema(customers)
-  .omit({ orgId: true, syncedAt: true, birthDate: true })
+  .omit({ orgId: true, syncedAt: true })
   .extend({ personalHidden: z.boolean() });
 
 export const Profile = z.object({
-  nationality: Short.default(''),
-  documentType: Short.default(''),
-  documentNumber: Short.default(''),
-  preferences: Text.default(''),
-  notes: Text.default(''),
+  nationality: Short.optional(),
+  documentType: Short.optional(),
+  documentNumber: Short.optional(),
+  preferences: Text.optional(),
+  notes: Text.optional(),
 });
 
 export type Profile = z.infer<typeof Profile>;
@@ -58,31 +59,24 @@ export const assertProfileAllowed = (member: PluginMember, input: Partial<Profil
   const sent = PERSONAL.filter((field) => Boolean(input[field]));
 
   if (sent.length && !member.can(PERMISSIONS.guestPersonal)) {
-    throw new ORPCError('FORBIDDEN', {
-      message: `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
-    });
+    throw fail(
+      'NOT_ALLOWED',
+      `You need the ${PERMISSIONS.guestPersonal} permission to set ${sent.join(', ')}`,
+      { permission: PERMISSIONS.guestPersonal },
+    );
   }
 };
 
 const fromCore = (error: unknown): never => {
   if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-    throw new ORPCError('NOT_FOUND', { message: 'No such customer in erxes' });
+    throw fail('NOT_FOUND', 'No such customer in erxes', { record: 'customer' });
   }
 
-  throw new ORPCError('SERVICE_UNAVAILABLE', {
-    message: 'erxes customers could not be reached. Try again shortly.',
-    cause: error,
-  });
+  throw coreUnavailable('customers', error);
 };
 
 export const getCustomer = (org: string, id: string) =>
   core.forOrg(org).customers.get({ id }).catch(fromCore);
-
-export const giveBirthDate = async (org: string, customer: Customer, known: string | null) => {
-  if (!known || customer.birthDate) return;
-
-  await core.forOrg(org).customers.update({ id: customer.id, birthDate: known }).catch(fromCore);
-};
 
 export const customerOf = async (
   org: string,
@@ -135,7 +129,7 @@ export const linkCustomer = async (
     .onConflictDoUpdate({ target: [customers.orgId, customers.customerId], set: fields })
     .returning(columns);
 
-  return found(row, 'The guest was not saved');
+  return found(row, 'guest');
 };
 
 export interface Linked {

@@ -20,7 +20,8 @@ import {
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label, nightsBetween, useOptions } from '~/lib/format.ts';
+import { daysBetween } from '@pms/api/dates';
+import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyField } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
@@ -94,6 +95,7 @@ const useFields = (): TListFilterField[] => {
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationListed>[] => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const col = column<ReservationListed>;
 
   return [
@@ -116,10 +118,10 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
       </TextCell>
     )),
     col('nights', t('Nights'), FIELD_ICONS.date, 90, (row) => (
-      <TextCell align="end">{nightsBetween(row.checkIn, row.checkOut)}</TextCell>
+      <TextCell align="end">{daysBetween(row.checkIn, row.checkOut)}</TextCell>
     )),
     col('channel', t('Channel'), FIELD_ICONS.type, 110, (row) => (
-      <TextCell>{t(label(row.channel))}</TextCell>
+      <TextCell>{valueName(row.channel)}</TextCell>
     )),
     col('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />

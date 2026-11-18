@@ -108,6 +108,9 @@ export const properties = table(
   ],
 );
 
+/** A new room type's occupancy when none is given: two people, both adults. */
+export const ROOM_TYPE_OCCUPANCY = { baseOccupancy: 2, maxAdults: 2, maxOccupancy: 2 } as const;
+
 export const roomTypes = table(
   'room_types',
   {
@@ -116,10 +119,10 @@ export const roomTypes = table(
     code: text().notNull(),
     name: text().notNull(),
     description: text().notNull().default(''),
-    baseOccupancy: integer().notNull().default(2),
-    maxAdults: integer().notNull().default(2),
+    baseOccupancy: integer().notNull().default(ROOM_TYPE_OCCUPANCY.baseOccupancy),
+    maxAdults: integer().notNull().default(ROOM_TYPE_OCCUPANCY.maxAdults),
     maxChildren: integer().notNull().default(0),
-    maxOccupancy: integer().notNull().default(2),
+    maxOccupancy: integer().notNull().default(ROOM_TYPE_OCCUPANCY.maxOccupancy),
     bedConfiguration: text().notNull().default(''),
     amenities: text().array().notNull().default([]),
     status: text({ enum: ROOM_TYPE_STATUSES }).notNull().default('active'),
@@ -197,27 +200,5 @@ export const roomBlocks = table(
       columns: [t.orgId, t.roomId],
       foreignColumns: [rooms.orgId, rooms.id],
     }),
-  ],
-);
-
-export const history = table(
-  'history',
-  {
-    ...base(),
-    entityType: text().notNull(),
-    entityId: text().notNull(),
-    type: text().notNull(),
-    summary: text().notNull().default(''),
-    details: jsonb().$type<Record<string, unknown>>().notNull().default({}),
-    createdBy: text(),
-  },
-  (t) => [
-    index('pms_history_org_entity_idx').on(
-      t.orgId,
-      t.entityType,
-      t.entityId,
-      t.createdAt.desc(),
-      t.id.desc(),
-    ),
   ],
 );

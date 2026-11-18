@@ -4,6 +4,7 @@ import { Button, buttonVariants, Empty } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
+import { ErrorMessage } from '~/lib/errors.ts';
 import { orpc } from '~/orpc.ts';
 
 export type Action = `pms.${string}`;
@@ -92,7 +93,11 @@ const AccessFailed = () => {
         <Button onClick={retry} disabled={retrying}>
           {t('Retry')}
         </Button>
-        {error && <p className="text-xs text-muted-foreground">{error.message}</p>}
+        {error && (
+          <p className="text-xs text-muted-foreground">
+            <ErrorMessage error={error} />
+          </p>
+        )}
       </Empty.Content>
     </Empty>
   );

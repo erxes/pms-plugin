@@ -1,10 +1,10 @@
 import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError, os } from '@orpc/server';
+import { os } from '@orpc/server';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
-import { ensureMoved } from '../sync/move.ts';
+import { ERRORS, fail } from '#/errors.ts';
 import type { WebsiteGroup } from './access.ts';
 
 /** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
@@ -36,11 +36,11 @@ export const websiteMember = (orgId: string): PluginMember => ({
   canChange: () => true,
 });
 
-const base = os.$context<{ site: Site }>();
+const base = os.$context<{ site: Site }>().errors(ERRORS);
 
 const allowed = (current: Site, group: WebsiteGroup) => {
   if (!current.access.includes(group)) {
-    throw new ORPCError('FORBIDDEN', { message: 'This API is turned off for your website' });
+    throw fail('API_OFF', 'This API is turned off for your website');
   }
 };
 
@@ -49,19 +49,20 @@ export const site = (group: WebsiteGroup) =>
   base.use(async ({ context: { site: current }, next }) => {
     allowed(current, group);
 
-    return withOrg(current.orgId, async (tx) => next({ context: { tx } }));
+    return withOrg(current.orgId, async (tx) =>
+      next({ context: { tx, member: websiteMember(current.orgId) } }),
+    );
   });
 
 /** As `site`, with no transaction open, for procedures that call core first. */
 export const siteCallsCore = (group: WebsiteGroup) =>
-  base.use(async ({ context: { site: current }, next }) => {
+  base.use(({ context: { site: current }, next }) => {
     allowed(current, group);
-    await ensureMoved(current.orgId);
 
     return next({ context: { member: websiteMember(current.orgId) } });
   });
 
-const customerBase = os.$context<{ customer: CustomerSignIn }>();
+const customerBase = os.$context<{ customer: CustomerSignIn }>().errors(ERRORS);
 
 /** Guests are served while the hotel's website API is on, and change bookings while booking is. */
 const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
@@ -70,23 +71,23 @@ const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
     .from(websiteAccess);
 
   if (!row?.enabled || (group && !row.access.includes(group))) {
-    throw new ORPCError('FORBIDDEN', { message: 'This hotel has turned off online booking' });
+    throw fail('BOOKING_OFF', 'This hotel has turned off online booking');
   }
 };
 
-/** A signed-in guest's procedure, in the organisation core signed them in to. */
-export const guest = customerBase.use(async ({ context: { customer }, next }) =>
-  withOrg(customer.orgId, async (tx) => {
-    await websiteOn(tx);
+/** A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on too. */
+export const guest = (group?: WebsiteGroup) =>
+  customerBase.use(async ({ context: { customer }, next }) =>
+    withOrg(customer.orgId, async (tx) => {
+      await websiteOn(tx, group);
 
-    return next({ context: { tx } });
-  }),
-);
+      return next({ context: { tx, member: websiteMember(customer.orgId) } });
+    }),
+  );
 
-/** As `guest`, with no transaction open, for procedures that call core first. */
+/** As `guest('booking')`, with no transaction open, for procedures that call core first. */
 export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
   await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
-  await ensureMoved(customer.orgId);
 
   return next({ context: { member: websiteMember(customer.orgId) } });
 });

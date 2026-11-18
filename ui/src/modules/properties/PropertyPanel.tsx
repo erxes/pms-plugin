@@ -10,6 +10,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { PropertyForm } from './PropertyForm.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.property.get.queryOptions({ input: { id } }));
 
@@ -31,6 +32,7 @@ export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const property = useOne(contentId);
   const archive = useMutation(orpc.property.setArchived.mutationOptions(useAfterChange()));
   const name = property.data?.name ?? '';
@@ -52,6 +54,7 @@ export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
               message: t('archive-property', 'Archive {{name}}? It takes no new reservations.', {
                 name,
               }),
+              options: confirmLabels,
             }).then(() => archive.mutate({ id: contentId, archived: true })),
         },
         {

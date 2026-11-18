@@ -9,6 +9,7 @@ import { optional, text } from '~/lib/form.ts';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { useChargeName } from './chargeName.ts';
 import { ProductField, type ProductPick } from './ProductField.tsx';
 import type { Item } from './types.ts';
 
@@ -162,6 +163,7 @@ export const ReasonRow = () => {
 
 export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
   const { t } = useTranslation('pms');
+  const chargeName = useChargeName();
   const voidItem = useMutation(orpc.folio.voidItem.mutationOptions(useAfterChange(done)));
 
   return (
@@ -173,7 +175,7 @@ export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
       submit={t('Void')}
     >
       <DetailRow label={t('Charge')} icon={FIELD_ICONS.description}>
-        {item.description}
+        {chargeName(item)}
       </DetailRow>
       <ReasonRow />
     </PanelForm>
@@ -182,6 +184,7 @@ export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
 
 export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
   const { t } = useTranslation('pms');
+  const chargeName = useChargeName();
   const transfer = useMutation(orpc.folio.transfer.mutationOptions(useAfterChange(done)));
 
   const folios = useQuery(
@@ -203,10 +206,9 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
       submit={t('Move')}
     >
       <DetailRow label={t('Charge')} icon={FIELD_ICONS.description}>
-        {item.description}
+        {chargeName(item)}
       </DetailRow>
       <RowSelect
-        key={targets.length}
         label={t('To folio')}
         icon={FIELD_ICONS.folio}
         name="toFolioId"
@@ -214,6 +216,7 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         names={Object.fromEntries(
           targets.map((other) => [other.id, `${other.number} · ${other.customerName ?? ''}`]),
         )}
+        loading={folios.isPending}
         required
       />
     </PanelForm>

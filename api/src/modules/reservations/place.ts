@@ -10,8 +10,8 @@ import {
   type RoomTypeRow,
 } from '../inventory/availability.ts';
 import { loadRoom, type RoomRow } from '../rooms/status.ts';
-import { found, invalid } from '../shared.ts';
 import { assertBefore, reservationColumns, type ReservationRow } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 export interface Place {
   booked: RoomTypeRow;
@@ -29,20 +29,20 @@ export const placeOf = async (tx: Tx, placed: Placed): Promise<Place> => {
   const room = placed.roomId ? await loadRoom(tx, placed.roomId) : null;
 
   if (room && room.propertyId !== placed.propertyId) {
-    throw invalid('That room is in another property');
+    throw fail('WRONG_PROPERTY', 'That room is in another property', { field: 'roomId' });
   }
 
   const types = await lockRoomTypes(tx, [placed.roomTypeId, room?.roomTypeId]);
   const byId = (id: string) => types.find((type) => type.id === id);
-  const booked = found(byId(placed.roomTypeId), 'No such room type');
+  const booked = found(byId(placed.roomTypeId), 'room_type');
 
   if (booked.propertyId !== placed.propertyId) {
-    throw invalid('That room type is in another property');
+    throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
   }
 
   return {
     booked,
-    inventory: found(byId(room?.roomTypeId ?? booked.id), 'No such room type'),
+    inventory: found(byId(room?.roomTypeId ?? booked.id), 'room_type'),
     room,
   };
 };
@@ -110,7 +110,7 @@ export const confirmReservation = async (
     .where(eq(reservations.id, reservation.id))
     .returning(reservationColumns);
 
-  const confirmed = found(saved, 'No such reservation');
+  const confirmed = found(saved, 'reservation');
 
   await publishEvent(tx, {
     orgId: member.orgId,

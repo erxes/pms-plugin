@@ -22,13 +22,14 @@ import {
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
 import { ChangeForm, type OrderRecord } from './OrderForm.tsx';
 import { CancelForm, CompleteForm, useCurrency } from './OrderForms.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.maintenance.get.queryOptions({ input: { id } }));
 
@@ -48,6 +49,7 @@ export const OrderActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const after = useAfterChange();
   const start = useMutation(orpc.maintenance.start.mutationOptions(after));
   const close = useMutation(orpc.maintenance.close.mutationOptions(after));
@@ -89,9 +91,10 @@ export const OrderActions = ({ contentId }: TRecordSlotProps) => {
           icon: IconCircleCheck,
           hidden: status !== 'completed' || !can('pms.maintenance.close'),
           onClick: () =>
-            void confirm({ message: t('Close this order and release the room?') }).then(() =>
-              close.mutate({ id: contentId }),
-            ),
+            void confirm({
+              message: t('Close this order and release the room?'),
+              options: confirmLabels,
+            }).then(() => close.mutate({ id: contentId })),
         },
       ]}
     />
@@ -145,6 +148,7 @@ const RoomLink = ({ order }: { order: OrderRecord }) => {
 
 const Facts = ({ order }: { order: OrderRecord }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return (
     <PanelSection title={t('Order')}>
@@ -158,7 +162,7 @@ const Facts = ({ order }: { order: OrderRecord }) => {
         {order.asset}
       </DetailRow>
       <DetailRow label={t('Category')} icon={FIELD_ICONS.category}>
-        {t(label(order.category))}
+        {valueName(order.category)}
       </DetailRow>
       <DetailRow label={t('Priority')} icon={FIELD_ICONS.priority}>
         <StatusBadge status={order.priority} />

@@ -6,7 +6,7 @@ import { DetailRow, PanelForm, RowInput, RowSelect, RowSwitch } from '~/componen
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optionalInt, text } from '~/lib/form.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
@@ -162,11 +162,12 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
 
 const PaymentRow = ({ payment, currency }: { payment: Payment; currency: string }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return (
     <DetailRow label={t('Payment')} icon={FIELD_ICONS.amount}>
       <Money amount={payment.amount} currency={currency} />
-      {` · ${t(label(payment.method))}`}
+      {` · ${valueName(payment.method)}`}
     </DetailRow>
   );
 };

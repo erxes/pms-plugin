@@ -7,8 +7,9 @@ import { ActionsMenu, Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { MoveForm, VoidForm } from './ChargeForms.tsx';
+import { useChargeName } from './chargeName.ts';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
 import type { Item } from './types.ts';
@@ -17,8 +18,9 @@ type Active = { kind: 'void' | 'move'; item: Item };
 
 const ItemDetail = ({ item }: { item: Item }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const format = useFormat();
-  const kind = `${t(label(item.kind))} · ${format.number(item.quantity)}`;
+  const kind = `${valueName(item.kind)} · ${format.number(item.quantity)}`;
 
   return item.voidedAt ? `${kind} · ${t('Voided')}: ${item.voidReason ?? ''}` : kind;
 };
@@ -54,6 +56,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
   const { can } = useAccess();
   const [active, setActive] = useState<Active | null>(null);
   const adjust = folio.status === 'open' && can('pms.folio.adjust');
+  const chargeName = useChargeName();
 
   if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
 
@@ -63,7 +66,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
         {folio.items.map((item) => (
           <LineRow
             key={item.id}
-            name={item.description}
+            name={chargeName(item)}
             amount={<Money amount={item.amount} currency={folio.currency} />}
             detail={<ItemDetail item={item} />}
             date={<DayText value={item.serviceDate} />}

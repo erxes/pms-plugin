@@ -7,7 +7,7 @@ import { customers } from '#/db/schema/customers.ts';
 import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
-import { conflict, found, Id, Page, pageOf } from '../shared.ts';
+import { Id, Page, pageOf } from '../shared.ts';
 import { chargeProcedures } from './charges.ts';
 import {
   Folio,
@@ -21,6 +21,7 @@ import {
   totalOf,
   totalsOf,
 } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const Listed = Folio.extend({
   reservationNumber: z.string(),
@@ -115,7 +116,7 @@ const get = reads(PERMISSIONS.folioView)
       .where(eq(folios.id, input.id));
 
     return {
-      ...found(folio, 'No such folio'),
+      ...found(folio, 'folio'),
       totals: await totalOf(tx, input.id),
       items: await tx
         .select(itemColumns)
@@ -138,9 +139,9 @@ const setClosed = writes(PERMISSIONS.folioClose)
     const { balance } = await totalOf(tx, folio.id);
 
     if (input.closed && balance !== 0) {
-      throw conflict(`Folio ${folio.number} is not settled: its balance must be zero`, {
-        code: 'BALANCE_DUE',
+      throw fail('BALANCE_DUE', `Folio ${folio.number} is not settled: its balance must be zero`, {
         balance,
+        folioId: folio.id,
       });
     }
 
@@ -164,7 +165,7 @@ const setClosed = writes(PERMISSIONS.folioClose)
       changes: { balance },
     });
 
-    return found(saved, 'No such folio');
+    return found(saved, 'folio');
   });
 
 export const folioProcedures = { list, get, setClosed, ...chargeProcedures };

@@ -22,7 +22,7 @@ import {
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
@@ -35,6 +35,7 @@ import {
   ReopenForm,
   type TaskRecord,
 } from './TaskForms.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.housekeeping.get.queryOptions({ input: { id } }));
 
@@ -42,12 +43,13 @@ const isActive = (task: TaskRecord) => task.status === 'open' || task.status ===
 
 export const TaskTitle = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const task = useOne(contentId);
 
   return (
     <PanelTitle loading={task.isPending} error={task.error} status={task.data?.status}>
       {task.data &&
-        `${t('Room {{number}}', { number: task.data.roomNumber })} · ${t(label(task.data.type))}`}
+        `${t('Room {{number}}', { number: task.data.roomNumber })} · ${valueName(task.data.type)}`}
     </PanelTitle>
   );
 };
@@ -56,6 +58,7 @@ export const TaskActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const after = useAfterChange();
   const start = useMutation(orpc.housekeeping.start.mutationOptions(after));
   const cancel = useMutation(orpc.housekeeping.cancel.mutationOptions(after));
@@ -81,7 +84,7 @@ export const TaskActions = ({ contentId }: TRecordSlotProps) => {
           destructive: true,
           hidden: !active || !can('pms.housekeeping.manage'),
           onClick: () =>
-            void confirm({ message: t('Cancel this task?') }).then(() =>
+            void confirm({ message: t('Cancel this task?'), options: confirmLabels }).then(() =>
               cancel.mutate({ id: contentId }),
             ),
         },
@@ -181,6 +184,7 @@ const Times = ({ task }: { task: TaskRecord }) => {
 
 const Facts = ({ task }: { task: TaskRecord }) => {
   const { t } = useTranslation('pms');
+  const valueName = useLabel();
   const { open } = useOpenRecord();
 
   return (
@@ -194,7 +198,7 @@ const Facts = ({ task }: { task: TaskRecord }) => {
         {task.propertyName}
       </DetailRow>
       <DetailRow label={t('Type')} icon={FIELD_ICONS.type}>
-        {t(label(task.type))}
+        {valueName(task.type)}
       </DetailRow>
       <DetailRow label={t('Priority')} icon={FIELD_ICONS.priority}>
         <StatusBadge status={task.priority} />

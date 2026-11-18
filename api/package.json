@@ -11,7 +11,10 @@
   "imports": {
     "#/*": "./src/*"
   },
-  "exports": "./src/router.ts",
+  "exports": {
+    ".": "./src/router.ts",
+    "./dates": "./src/lib/dates.ts"
+  },
   "scripts": {
     "dev": "node --env-file-if-exists=../.env --import ./src/telemetry.ts --watch-path=src src/main.ts",
     "build": "vp pack src/main.ts src/telemetry.ts --format esm --sourcemap --no-dts",

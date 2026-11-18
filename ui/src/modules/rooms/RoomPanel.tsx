@@ -14,13 +14,8 @@ import type { Room } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomForm } from './RoomForm.tsx';
-import {
-  BlockForm,
-  currentBlock,
-  RoomBlocksList,
-  StatusForm,
-  useRoomBlocks,
-} from './RoomStatus.tsx';
+import { BlockForm, RoomBlocksList, StatusForm, useRoomBlocks } from './RoomStatus.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const useOne = (id: string) => useQuery(orpc.room.get.queryOptions({ input: { id } }));
 
@@ -43,10 +38,11 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const room = useOne(contentId);
   const blocks = useRoomBlocks(room.data, true);
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
-  const block = currentBlock(blocks.items);
+  const block = blocks.current;
 
   if (!room.data || !can('pms.room.status')) return null;
 
@@ -69,6 +65,7 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
                   number,
                 },
               ),
+              options: confirmLabels,
             }).then(() => block && release.mutate({ id: block.id })),
         },
       ]}

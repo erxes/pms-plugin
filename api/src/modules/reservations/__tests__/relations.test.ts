@@ -93,7 +93,7 @@ const seed = async (orgId: string) => {
           customerId: agent.id,
           channel,
         })),
-        { ...base, number: 'WALK-IN', contactName: 'Walk-in' },
+        { ...base, number: 'WALK-IN' },
       ])
       .returning({ id: reservations.id });
 

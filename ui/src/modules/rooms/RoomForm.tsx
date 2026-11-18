@@ -77,7 +77,7 @@ const Place = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
         />
       )}
       <RowSelect
-        key={`${propertyId ?? ''}-${shown.length}`}
+        key={propertyId}
         label={t('Room type')}
         icon={FIELD_ICONS.roomType}
         name="roomTypeId"
@@ -85,6 +85,7 @@ const Place = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
         options={shown.map((type) => type.id)}
         names={Object.fromEntries(shown.map((type) => [type.id, type.name]))}
         defaultValue={shown.find((type) => type.id === preferred)?.id ?? shown[0]?.id}
+        loading={roomTypes.isPending}
         hint={
           roomTypes.data && !shown.length
             ? t('no-room-types-in-property', 'Add a room type to the property first.')

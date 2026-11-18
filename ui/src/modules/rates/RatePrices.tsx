@@ -13,6 +13,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { RateForm, useWeekdayName } from './RateForm.tsx';
 import { type Plan, useRatePlan } from './ratePlanRecord.ts';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 
 const adjusted = (amount: number, adjust: number) =>
   Math.max(Math.round(amount * (1 + adjust / 100)), 0);
@@ -52,6 +53,7 @@ const Extras = ({ rate, currency }: { rate: Rate; currency: string }) => {
 const RateActions = ({ rate, onEdit }: { rate: Rate; onEdit: () => void }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
   const remove = useMutation(orpc.rate.remove.mutationOptions(useAfterChange()));
 
   return (
@@ -65,7 +67,7 @@ const RateActions = ({ rate, onEdit }: { rate: Rate; onEdit: () => void }) => {
           destructive: true,
           hidden: remove.isPending,
           onClick: () =>
-            void confirm({ message: t('Remove this price?') }).then(() =>
+            void confirm({ message: t('Remove this price?'), options: confirmLabels }).then(() =>
               remove.mutate({ id: rate.id }),
             ),
         },

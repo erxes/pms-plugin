@@ -266,6 +266,14 @@ export const coreProducts = (org: string) => [...dataOf(org).products.values()];
 export const editProduct = (org: string, id: string, fields: ProductFields) =>
   products(dataOf(org)).update({ id, ...fields });
 
+/** A customer or product someone deleted in erxes. */
+export const deleteInCore = (org: string, id: string) => {
+  const data = dataOf(org);
+
+  data.customers.delete(id);
+  data.products.delete(id);
+};
+
 export const setCoreDown = (org: string, down: boolean) => {
   dataOf(org).down = down;
 };

@@ -12,8 +12,9 @@ import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { RoomType } from '../properties/roomTypes.ts';
 import { PriceSnapshot, quote, type RatePlanRow, ratePlanColumns } from '../rates/quote.ts';
 import { assertDates } from '../reservations/model.ts';
-import { Day, found, Id, invalid, Money } from '../shared.ts';
+import { Day, Id, Money } from '../shared.ts';
 import { type Night, nightsOfProperty, roomTypeColumns, type RoomTypeRow } from './availability.ts';
+import { fail, found } from '#/errors.ts';
 
 const Stay = z.object({
   propertyId: Id,
@@ -44,9 +45,9 @@ const Offer = z.object({
 const assertStay = (stay: { checkIn: string; checkOut: string }) => {
   const nights = daysBetween(stay.checkIn, stay.checkOut);
 
-  if (nights < 1) throw invalid('Check-out must be after check-in');
+  if (nights < 1) throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
 
-  if (nights > 365) throw invalid('A stay is at most 365 nights');
+  if (nights > 365) throw fail('TOO_MANY_DAYS', 'A stay is at most 365 nights', { max: 365 });
 };
 
 const freeOf = (nights: Night[]) =>
@@ -185,7 +186,7 @@ const quoteStay = reads(PERMISSIONS.view)
       .from(ratePlans)
       .where(and(eq(ratePlans.id, input.ratePlanId), eq(ratePlans.propertyId, property.id)));
 
-    const type = found(roomType, 'No such room type');
+    const type = found(roomType, 'room_type');
 
     const nights = await nightsOfProperty(tx, {
       propertyId: property.id,
@@ -200,7 +201,7 @@ const quoteStay = reads(PERMISSIONS.view)
       price: await quote(tx, {
         ...input,
         ...rules,
-        plan: found(plan, 'No such rate plan'),
+        plan: found(plan, 'rate_plan'),
         roomType: type,
       }),
     };

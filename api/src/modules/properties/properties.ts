@@ -10,19 +10,20 @@ import { reads, writes } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { settingsOf } from '../settings/settings.ts';
 import {
+  changesSomething,
   Code,
-  conflict,
   Currency,
   Email,
-  found,
   Id,
   Labels,
   Name,
+  NOTHING_TO_CHANGE,
   Percent,
   Short,
   Text,
   TimeOfDay,
 } from '../shared.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -39,41 +40,40 @@ const Timezone = z
 const Fields = z.object({
   code: Code,
   name: Name,
-  type: z.enum(PROPERTY_TYPES).default('hotel'),
-  description: Text.default(''),
-  address: Short.default(''),
-  city: Short.default(''),
-  country: Short.default(''),
-  phone: Short.default(''),
-  email: Email.default(''),
+  type: z.enum(PROPERTY_TYPES).optional(),
+  description: Text.optional(),
+  address: Short.optional(),
+  city: Short.optional(),
+  country: Short.optional(),
+  phone: Short.optional(),
+  email: Email.optional(),
   timezone: Timezone,
   currency: Currency,
-  amenities: Labels.default([]),
-  policies: Text.default(''),
+  amenities: Labels.optional(),
+  policies: Text.optional(),
   holdMinutes: z
     .int()
     .min(1)
     .max(60 * 24 * 14)
     .nullable()
-    .default(null),
-  checkInTime: TimeOfDay.nullable().default(null),
-  checkOutTime: TimeOfDay.nullable().default(null),
-  taxPercent: Percent.nullable().default(null),
-  taxIncluded: z.boolean().nullable().default(null),
-  requireInspection: z.boolean().nullable().default(null),
+    .optional(),
+  checkInTime: TimeOfDay.nullable().optional(),
+  checkOutTime: TimeOfDay.nullable().optional(),
+  taxPercent: Percent.nullable().optional(),
+  taxIncluded: z.boolean().nullable().optional(),
+  requireInspection: z.boolean().nullable().optional(),
 });
 
 export const loadProperty = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(columns).from(properties).where(eq(properties.id, id)))[0],
-    'No such property',
-  );
+  found((await tx.select(columns).from(properties).where(eq(properties.id, id)))[0], 'property');
 
 export const openProperty = async (tx: Tx, id: string) => {
   const property = await loadProperty(tx, id);
 
   if (property.status === 'archived') {
-    throw conflict(`${property.name} is archived: it takes no new reservations`);
+    throw fail('WRONG_STATUS', `${property.name} is archived: it takes no new reservations`, {
+      status: property.status,
+    });
   }
 
   return property;
@@ -98,7 +98,7 @@ export type Rules = Awaited<ReturnType<typeof rulesFor>>;
 
 const codeTaken = (code: string) => (error: unknown) => {
   if (uniqueViolation(error) === 'pms_properties_org_code_key') {
-    throw conflict(`Another property has the code ${code}`, { code: 'CODE_TAKEN' });
+    throw fail('TAKEN', `Another property has the code ${code}`, { field: 'code' });
   }
 
   throw error;
@@ -155,7 +155,7 @@ const create = writes(PERMISSIONS.propertyManage)
       .returning(columns)
       .catch(codeTaken(input.code));
 
-    const property = found(saved, 'The property was not saved');
+    const property = found(saved, 'property');
 
     await publishChange(tx, member, {
       entityType: 'property',
@@ -167,7 +167,7 @@ const create = writes(PERMISSIONS.propertyManage)
   });
 
 const update = writes(PERMISSIONS.propertyManage)
-  .input(Fields.partial().extend({ id: Id }))
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Property)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
     const [saved] = await tx
@@ -177,7 +177,7 @@ const update = writes(PERMISSIONS.propertyManage)
       .returning(columns)
       .catch(codeTaken(fields.code ?? ''));
 
-    const property = found(saved, 'No such property');
+    const property = found(saved, 'property');
 
     await publishChange(tx, member, {
       entityType: 'property',
@@ -202,7 +202,7 @@ const setArchived = writes(PERMISSIONS.propertyManage)
       .where(eq(properties.id, input.id))
       .returning(columns);
 
-    const property = found(saved, 'No such property');
+    const property = found(saved, 'property');
 
     await recordAudit(tx, {
       orgId: member.orgId,

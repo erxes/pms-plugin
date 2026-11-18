@@ -171,7 +171,7 @@ describe('customer API', () => {
       });
 
       expect(refused.status).toBe(409);
-      expect(refused.body).toMatchObject({ data: { code: 'NOT_BOOKED_ONLINE' } });
+      expect(refused.body).toMatchObject({ code: 'NOT_BOOKED_ONLINE' });
     }
 
     expect((await signed.client.reservation.get({ id: desk.id })).status).toBe(desk.status);

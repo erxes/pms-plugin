@@ -1,6 +1,6 @@
 import type { Icon } from '@tabler/icons-react';
 import { DatePicker, PanelFormRow, Select, toIsoDay } from 'erxes-ui';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowSelect } from './Panel.tsx';
 
@@ -27,6 +27,13 @@ export const rangeOf = (value: unknown): DayRange => {
 };
 
 const dateOf = (day?: string) => (day ? new Date(`${day}T00:00:00`) : undefined);
+
+/** erxes-ui's picker writes its empty text and clear button in English unless told. */
+export const usePickerText = () => {
+  const { t } = useTranslation('pms');
+
+  return { placeholder: t('Pick a date'), clearLabel: t('Clear') };
+};
 
 const useValue = <T,>(value: T | undefined, initial: T, onChange?: (next: T) => void) => {
   const [own, setOwn] = useState(initial);
@@ -62,6 +69,7 @@ export const RowDate = ({
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
       <DatePicker
+        {...usePickerText()}
         variant="outline"
         value={day || null}
         minDate={dateOf(min)}
@@ -102,6 +110,7 @@ export const RowRange = ({
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
       <DatePicker
+        {...usePickerText()}
         mode="range"
         variant="outline"
         value={range.from ? { from: range.from, to: range.to || null } : null}
@@ -123,19 +132,19 @@ const HALF_HOURS = Array.from(
 const timesWith = (time: string) =>
   time && !HALF_HOURS.includes(time) ? [...HALF_HOURS, time].toSorted() : HALF_HOURS;
 
+/** A half-hour picker. The rest of the props (a form label's id) go to the button. */
 export const TimeSelect = ({
   value,
   onChange,
   placeholder,
-  className,
+  ...trigger
 }: {
   value: string;
   onChange: (time: string) => void;
   placeholder?: string;
-  className?: string;
-}) => (
+} & Omit<ComponentProps<typeof Select.Trigger>, 'children' | 'value' | 'onChange'>) => (
   <Select value={value} onValueChange={(next) => onChange(next ?? '')}>
-    <Select.Trigger className={className}>
+    <Select.Trigger {...trigger}>
       <Select.Value>
         {(time: string) => time || <span className="text-muted-foreground">{placeholder}</span>}
       </Select.Value>
@@ -202,6 +211,7 @@ export const RowDateTime = ({
     <PanelFormRow label={label} icon={icon} hint={hint}>
       <div className="flex gap-1">
         <DatePicker
+          {...usePickerText()}
           variant="outline"
           value={day || null}
           clearable

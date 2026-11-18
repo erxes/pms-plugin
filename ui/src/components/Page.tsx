@@ -7,11 +7,13 @@ import {
   InfoCard,
   PageContainer,
   PageHeader,
+  ScrollArea,
 } from 'erxes-ui';
 import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
+import { ErrorMessage } from '~/lib/errors.ts';
 import { PropertySelect, useProperty } from '~/lib/property.tsx';
 
 export interface Crumb {
@@ -70,7 +72,13 @@ export const Page = ({
 }) => (
   <PageContainer>
     <Header icon={icon} crumbs={crumbs} actions={actions} />
-    <div className="min-h-0 flex-1 overflow-auto">{children}</div>
+    {/* Its viewport takes focus, so the keyboard scrolls a page with nothing else to focus. */}
+    <ScrollArea
+      className="min-h-0 flex-1"
+      viewportClassName="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+    >
+      {children}
+    </ScrollArea>
   </PageContainer>
 );
 
@@ -104,7 +112,7 @@ export const ScopedPage = ({
       <ErrorText error={error} />
       {property && children(property)}
       {!property && !loading && !error && (
-        <Empty className="h-full">
+        <Empty className="flex-1">
           <Empty.Header>
             <Empty.Media variant="icon">
               <IconBuilding />
@@ -143,10 +151,10 @@ export const Section = ({
   </section>
 );
 
-export const ErrorText = ({ error }: { error: { message: string } | null | undefined }) =>
+export const ErrorText = ({ error }: { error: unknown }) =>
   error ? (
     <p role="alert" className="p-4 text-sm text-destructive">
-      {error.message}
+      <ErrorMessage error={error} />
     </p>
   ) : null;
 

@@ -1,7 +1,7 @@
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
-import { label } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { CalendarRow, DayCell } from './CalendarRow.tsx';
 import { type Bar, spanOf } from './lanes.ts';
 
@@ -35,7 +35,7 @@ const reservationBars = (grid: Grid, range: Range, roomId: string | null, typeId
     });
 
 const useBlockBars = (grid: Grid, range: Range) => {
-  const { t } = useTranslation('pms');
+  const valueName = useLabel();
 
   return (roomId: string) =>
     grid.blocks
@@ -47,7 +47,7 @@ const useBlockBars = (grid: Grid, range: Range) => {
           block.toDate,
         );
 
-        const name = t(label(block.kind));
+        const name = valueName(block.kind);
 
         return span
           ? [

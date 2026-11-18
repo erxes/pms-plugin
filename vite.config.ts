@@ -29,6 +29,7 @@ export default defineConfig({
       '**/node_modules/**',
       '**/dist/**',
       'coverage/**',
+      'e2e/test-results/**',
       'api/drizzle/**',
       'pnpm-lock.yaml',
     ],
@@ -37,7 +38,16 @@ export default defineConfig({
   // migration kit. Change them in core's packages/lint; a new @erxes/lint brings them here.
   lint: {
     ...preset,
-    ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**'],
+    ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**', 'e2e/test-results/**'],
+    overrides: [
+      ...preset.overrides,
+      {
+        // Playwright loads its config through the default export and reads the stack's
+        // address from the environment, as the preset allows vite.config.ts.
+        files: ['e2e/playwright.config.ts'],
+        rules: { 'import/no-default-export': 'off', 'node/no-process-env': 'off' },
+      },
+    ],
   },
   test: {
     reporters: [...configDefaults.reporters, noSkips()],

@@ -37,7 +37,7 @@ const usePlans = (reservation: ReservationDetail) => {
     (plan) => plan.status === 'active' || plan.id === reservation.ratePlanId,
   );
 
-  return { roomTypes, ratePlans };
+  return { roomTypes, ratePlans, loading: types.isPending || plans.isPending };
 };
 
 const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
@@ -75,27 +75,27 @@ const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
 const PlanRows = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { roomTypes, ratePlans } = usePlans(reservation);
+  const { roomTypes, ratePlans, loading } = usePlans(reservation);
 
   return (
     <>
       <RowSelect
-        key={`type-${roomTypes.length}`}
         label={t('Room type')}
         icon={FIELD_ICONS.roomType}
         name="roomTypeId"
         options={roomTypes.map((type) => type.id)}
         names={namesOf(roomTypes)}
         defaultValue={reservation.roomTypeId}
+        loading={loading}
       />
       <RowSelect
-        key={`plan-${ratePlans.length}`}
         label={t('Rate plan')}
         icon={FIELD_ICONS.ratePlan}
         name="ratePlanId"
         options={ratePlans.map((plan) => plan.id)}
         names={namesOf(ratePlans)}
         defaultValue={reservation.ratePlanId}
+        loading={loading}
       />
       {can('pms.reservation.price_override') && (
         <RowInput

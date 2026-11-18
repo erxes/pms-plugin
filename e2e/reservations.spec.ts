@@ -1,0 +1,193 @@
+import type { Page } from '@playwright/test';
+import { action, book, daysFromNow, openReservation, pickDays } from './desk.ts';
+import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+
+/** The new-reservation panel, from the list's button. */
+const newReservation = async (page: Page) => {
+  await page.goto('/pms/reservations');
+  await page.getByRole('button', { name: 'Шинэ захиалга' }).click();
+
+  const form = page.locator('form').filter({ hasText: 'Захиалга үүсгэх' });
+
+  // The first offer is chosen once the hotel's rooms and prices are in.
+  await expect(form.getByRole('button', { name: /Үндсэн үнэ/ })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+
+  return form;
+};
+
+test('the desk books a new guest into a room and the reservation opens', async ({
+  page,
+  hotel,
+}) => {
+  const form = await newReservation(page);
+
+  await form.getByRole('button', { name: /^Зочин/ }).click();
+  await page.keyboard.type('Болд Бат');
+  // A new person, though another run may have added a Болд Бат already.
+  await page.getByRole('option', { name: '"Болд Бат" шинэ зочин нэмэх' }).click();
+  await form.getByRole('textbox', { name: 'Утас' }).fill('99112233');
+  await form.getByRole('combobox', { name: /^Өрөө/ }).click();
+  await page.getByRole('option', { name: /^201/ }).click();
+  await form.getByRole('combobox', { name: /^Хадгалах төлөв/ }).click();
+  await page.getByRole('option', { name: 'Баталгаажсан' }).click();
+  await expectAccessible(page);
+  await expectMongolian(page);
+  await form.getByRole('button', { name: 'Захиалга үүсгэх' }).click();
+
+  const detail = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
+
+  await expect(detail).toContainText('Баталгаажсан');
+  await expect(detail).toContainText(hotel.property.name);
+  await expect(detail).toContainText('Болд Бат');
+  await expect(detail).toContainText('201');
+  await expect(detail).toContainText('MNT 150,000.00');
+  await expectAccessible(page);
+  await expectMongolian(page);
+});
+
+test('the desk extends a stay for two adults, and the price follows', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 3 });
+  const detail = await openReservation(page, reservation);
+
+  await action(detail, 'Байрлалт өөрчлөх').click();
+  await expectMongolian(detail);
+  // A day after the arrival moves the departure: three nights.
+  await pickDays(page, detail.getByRole('button', { name: /оны/ }), daysFromNow(6));
+  await detail.getByRole('spinbutton', { name: 'Насанд хүрэгч' }).fill('2');
+  await detail.getByRole('button', { name: 'Хадгалах' }).click();
+
+  await expect(detail).toContainText(/Шөнө\s*3/);
+  await expect(detail).toContainText(/Насанд хүрэгч\s*2/);
+  await expect(detail).toContainText(/Нийт\s*MNT\s450,000\.00/);
+  await expectAccessible(page);
+});
+
+test('the stay form shows no ids while its room types and plans load', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 3 });
+  const detail = await openReservation(page, reservation);
+  const held: (() => Promise<void>)[] = [];
+
+  await page.route(/\/rpc\/(roomType|ratePlan)\/list/, (route) => {
+    held.push(() => route.continue());
+  });
+  await action(detail, 'Байрлалт өөрчлөх').click();
+  await expect.poll(() => held.length).toBe(2);
+  // A raw value is capitalised like a word, so case is ignored.
+  await expect(detail).not.toContainText(hotel.roomType.id, { ignoreCase: true });
+  await expect(detail).not.toContainText(hotel.plan.id, { ignoreCase: true });
+
+  await Promise.all(held.map((release) => release()));
+  await expect(detail.getByRole('combobox', { name: /^Өрөөний төрөл/ })).toHaveText('Стандарт');
+  await expect(detail.getByRole('combobox', { name: /^Үнийн төлөвлөгөө/ })).toHaveText(
+    'Үндсэн үнэ',
+  );
+});
+
+test('the desk gives a booking a room, then changes it', async ({ page, pms, hotel }) => {
+  const reservation = await book(pms, hotel, { from: 3, room: null });
+  const detail = await openReservation(page, reservation);
+
+  await action(detail, 'Өрөө оноох').click();
+  await detail.getByRole('combobox', { name: /^Өрөө/ }).click();
+  await page.getByRole('option', { name: /^202/ }).click();
+  await detail.getByRole('button', { name: 'Өрөө оноох' }).click();
+  await expect(detail).toContainText(/Өрөө\s*202/);
+
+  await action(detail, 'Өрөө солих').click();
+  await detail.getByRole('combobox', { name: /^Өрөө/ }).click();
+  await page.getByRole('option', { name: /^203/ }).click();
+  await detail.getByRole('button', { name: 'Өрөө оноох' }).click();
+  await expect(detail).toContainText(/Өрөө\s*203/);
+  await expectMongolian(detail);
+});
+
+test('the desk checks a guest in, moves them, and checks them out once paid', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel);
+  const detail = await openReservation(page, reservation);
+
+  await action(detail, 'Бүртгэх').click();
+  await detail.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
+  await expectMongolian(detail);
+  await detail.getByRole('button', { name: 'Бүртгэх', exact: true }).click();
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Бүртгэгдсэн');
+
+  await action(detail, 'Өрөө шилжүүлэх').click();
+  await detail.getByRole('combobox', { name: /^Шинэ өрөө/ }).click();
+  await page.getByRole('option', { name: /^202/ }).click();
+  await detail.getByRole('textbox', { name: 'Шалтгаан' }).fill('Агааржуулалт ажиллахгүй');
+  await expectMongolian(detail);
+  await detail.getByRole('button', { name: 'Шилжүүлэх' }).click();
+  await expect(detail).toContainText(/Өрөө\s*202/);
+
+  // The desk sees what is owed before checking out, and checks out once it is paid.
+  await action(detail, 'Гаргах').click();
+  await expect(detail).toContainText(/Төлөх үлдэгдэл:\s*MNT\s150,000\.00/);
+  await expectMongolian(detail);
+
+  const { folio } = await pms.reservation.get({ id: reservation.id });
+
+  await pms.payment.record({ folioId: folio.id, method: 'cash', amount: 15_000_000 });
+
+  const paid = await openReservation(page, reservation);
+
+  await action(paid, 'Гаргах').click();
+  await expect(paid).not.toContainText('Төлөх үлдэгдэл');
+  await paid.getByRole('button', { name: 'Гаргах', exact: true }).click();
+  await expect(paid.getByRole('heading', { level: 2 })).toContainText('Гарсан');
+  await expectAccessible(page);
+
+  // The room the guest left needs cleaning.
+  await page.goto(`/pms/rooms/${hotel.rooms[1]?.id ?? ''}`);
+  await expect(page.getByRole('main')).toContainText('Сул, бохир');
+});
+
+test('the desk cancels a booking without a fee and the room is free again', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 3 });
+  const detail = await openReservation(page, reservation);
+
+  await action(detail, 'Цуцлах').click();
+  await detail.getByRole('switch', { name: 'Төлбөрөөс чөлөөлөх' }).click();
+  await detail.getByRole('textbox', { name: 'Шалтгаан' }).fill('Аялал хойшилсон');
+  await expectMongolian(detail);
+  await detail.getByRole('button', { name: 'Захиалга цуцлах' }).click();
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Цуцлагдсан');
+
+  const search = await pms.availability.search({
+    propertyId: hotel.property.id,
+    checkIn: daysFromNow(3),
+    checkOut: daysFromNow(4),
+  });
+
+  expect(search.items[0]?.available).toBe(3);
+});
+
+test('the desk marks a guest who never came as a no-show', async ({ page, pms, hotel }) => {
+  const reservation = await book(pms, hotel);
+  const detail = await openReservation(page, reservation);
+
+  await action(detail, 'Ирээгүй').click();
+  await detail.getByRole('switch', { name: 'Төлбөрөөс чөлөөлөх' }).click();
+  await expectMongolian(detail);
+  await detail.getByRole('button', { name: 'Ирээгүй гэж тэмдэглэх' }).click();
+  await expect(detail.getByRole('heading', { level: 2 })).toContainText('Ирээгүй');
+  await expect(action(detail, 'Бүртгэх')).toBeHidden();
+});

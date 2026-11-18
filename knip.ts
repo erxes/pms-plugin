@@ -4,7 +4,7 @@ const config: KnipConfig = {
   workspaces: {
     '.': {
       entry: ['{tools,migration,scripts}/*.ts'],
-      project: ['*.ts', '{tools,migration,scripts}/**/*.ts'],
+      project: ['*.ts', '{tools,migration,scripts,e2e}/**/*.ts'],
       // Oxlint runs tsrs-lint through OXLINT_TSGOLINT_PATH in the check task.
       ignoreDependencies: ['tsrs'],
     },

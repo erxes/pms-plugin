@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { TRecordContacts } from 'erxes-ui';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
-import { isoDay } from '~/lib/format.ts';
+import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
 export const useReservation = (id: string) =>
@@ -22,6 +22,7 @@ export const reservationContacts = (id: string) => ({
 
 export const useAllowed = (reservation: ReservationDetail) => {
   const { can } = useAccess();
+  const today = useHotelToday(reservation.propertyId);
   const open = reservation.status === 'pending' || reservation.status === 'confirmed';
   const manage = open && can('pms.reservation.manage');
   const inHouse = reservation.status === 'checked_in' && reservation.stay?.status === 'in_house';
@@ -34,9 +35,9 @@ export const useAllowed = (reservation: ReservationDetail) => {
     cancel: open && can('pms.reservation.cancel'),
     noShow:
       reservation.status === 'confirmed' &&
-      reservation.checkIn <= isoDay() &&
+      reservation.checkIn <= today &&
       can('pms.reservation.cancel'),
-    checkIn: stay && reservation.status === 'confirmed' && reservation.checkIn <= isoDay(),
+    checkIn: stay && reservation.status === 'confirmed' && reservation.checkIn <= today,
     inHouse: stay && inHouse,
     guests: can('pms.reservation.manage'),
     folio: can('pms.folio.view'),

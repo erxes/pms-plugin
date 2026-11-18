@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/server';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -8,6 +7,7 @@ import { searchStay } from '../inventory/search.ts';
 import { rulesFor } from '../properties/properties.ts';
 import { Day, Id } from '../shared.ts';
 import { type Site, site } from './site.ts';
+import { fail } from '#/errors.ts';
 
 const Tier = z.object({ withinDays: z.int(), penaltyPercent: z.int() });
 
@@ -62,7 +62,7 @@ const PublicProperty = PropertySummary.extend({
   ratePlans: z.array(PublicRatePlan),
 });
 
-const noSuchProperty = () => new ORPCError('NOT_FOUND', { message: 'No such property' });
+const noSuchProperty = () => fail('NOT_FOUND', 'No such property', { record: 'property' });
 
 const allowedTo = (current: Site) =>
   and(

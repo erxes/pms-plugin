@@ -34,6 +34,6 @@ describe('settings usage', () => {
     await expect(clientAs(newOrg()).settings.usage()).resolves.toMatchObject({
       overrides: { checkInTime: [] },
     });
-    await expect(clientAs(org, []).settings.usage()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(clientAs(org, []).settings.usage()).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 });

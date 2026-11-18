@@ -9,7 +9,16 @@ import { maintenanceOrders, ORDER_STATUSES } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { reads, writes } from '#/orpc.ts';
 import { releaseBlocksOf } from '../rooms/blocks.ts';
-import { conflict, found, Id, Money, Page, pageOf, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  Id,
+  Money,
+  NOTHING_TO_CHANGE,
+  Page,
+  pageOf,
+  Short,
+  Text,
+} from '../shared.ts';
 import {
   blockFor,
   createOrder,
@@ -19,6 +28,7 @@ import {
   OrderInput,
   type OrderRow,
 } from './model.ts';
+import { fail, found } from '#/errors.ts';
 
 const Listed = Order.extend({ roomNumber: z.string().nullable(), propertyName: z.string() });
 
@@ -31,13 +41,12 @@ const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders
         .where(eq(maintenanceOrders.id, id))
         .returning(orderColumns)
     )[0],
-    'No such maintenance order',
+    'maintenance_order',
   );
 
 const assertIn = (order: OrderRow, statuses: OrderRow['status'][]) => {
   if (!statuses.includes(order.status)) {
-    throw conflict(`Maintenance ${order.number} is ${order.status.replace('_', ' ')}`, {
-      code: 'WRONG_STATUS',
+    throw fail('WRONG_STATUS', `Maintenance ${order.number} is ${order.status.replace('_', ' ')}`, {
       status: order.status,
     });
   }
@@ -89,7 +98,7 @@ const get = reads(PERMISSIONS.maintenanceView)
   .handler(async ({ input, context: { tx } }) =>
     found(
       (await selectListed(tx).where(eq(maintenanceOrders.id, input.id)))[0],
-      'No such maintenance order',
+      'maintenance_order',
     ),
   );
 
@@ -136,7 +145,8 @@ const update = writes(PERMISSIONS.maintenanceManage)
   .input(
     OrderInput.omit({ propertyId: true, roomId: true, outOfOrder: true })
       .partial()
-      .extend({ id: Id }),
+      .extend({ id: Id })
+      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
   .output(Order)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {

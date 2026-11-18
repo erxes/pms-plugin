@@ -7,9 +7,15 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
-import { balanceChanged, closeIfSettled, folioOfReservation, postItems } from '../folios/model.ts';
+import {
+  balanceChanged,
+  closeIfSettled,
+  folioOfReservation,
+  postItems,
+  SYSTEM_SOURCES,
+} from '../folios/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
-import { conflict, found, Id, Short } from '../shared.ts';
+import { Id, Short } from '../shared.ts';
 import {
   assertBefore,
   lockReservation,
@@ -19,6 +25,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { confirmReservation, payloadOf, placeOf } from './place.ts';
+import { fail, found } from '#/errors.ts';
 
 interface Ending {
   reservation: ReservationRow;
@@ -27,6 +34,7 @@ interface Ending {
   reason: string;
   fee: number;
   feeLabel: string;
+  feeSource: (typeof SYSTEM_SOURCES)['cancellationFee' | 'noShowFee'];
   today: string;
 }
 
@@ -44,7 +52,7 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
     .where(eq(reservations.id, reservation.id))
     .returning(reservationColumns);
 
-  const ended = found(saved, 'No such reservation');
+  const ended = found(saved, 'reservation');
   const folio = await folioOfReservation(tx, ended.id);
 
   if (fee > 0) {
@@ -52,6 +60,7 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
       {
         kind: 'fee',
         description: ending.feeLabel,
+        sourceType: ending.feeSource,
         serviceDate: ending.today,
         unitPrice: fee,
         amount: fee,
@@ -138,6 +147,7 @@ export const cancelReservation = async (
     reason: input.reason,
     fee: input.waiveFee ? 0 : due,
     feeLabel: 'Cancellation fee',
+    feeSource: SYSTEM_SOURCES.cancellationFee,
     today,
   });
 };
@@ -159,7 +169,11 @@ const noShow = writes(PERMISSIONS.reservationCancel)
     const rules = await rulesFor(tx, member, property);
 
     if (rules.today < reservation.checkIn) {
-      throw conflict(`${reservation.number} arrives on ${reservation.checkIn}: cancel it instead`);
+      throw fail(
+        'NOT_ARRIVED',
+        `${reservation.number} arrives on ${reservation.checkIn}: cancel it instead`,
+        { checkIn: reservation.checkIn },
+      );
     }
 
     const first = reservation.price.nights[0];
@@ -183,6 +197,7 @@ const noShow = writes(PERMISSIONS.reservationCancel)
       reason: 'The guest did not arrive',
       fee: input.waiveFee ? 0 : due,
       feeLabel: 'No-show fee',
+      feeSource: SYSTEM_SOURCES.noShowFee,
       today: rules.today,
     });
   });
