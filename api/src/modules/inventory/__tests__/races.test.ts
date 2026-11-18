@@ -1,4 +1,7 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
+import { reservations } from '#/db/schema/reservations.ts';
 import {
   clientAs,
   type Client,
@@ -103,5 +106,38 @@ describe('inventory races', () => {
 
     expect(outcomes(results)).toEqual(['fulfilled', 'rejected']);
     expect(refusal(results)).toMatchObject({ code: 'ROOM_TAKEN' });
+  });
+
+  it('has the database refuse two kept reservations in one room on the same night', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const [roomA, roomB] = place.rooms.map((room) => room.id);
+
+    const first = await client.reservation.create({
+      ...stayOf(place, 5, 8),
+      roomId: roomA,
+      confirm: true,
+    });
+
+    const second = await client.reservation.create({
+      ...stayOf(place, 7, 9),
+      roomId: roomB,
+      confirm: true,
+    });
+
+    // A write that skips the room type lock, as a bug would.
+    const moveSecond = () =>
+      withOrg(org, (tx) =>
+        tx.update(reservations).set({ roomId: roomA }).where(eq(reservations.id, second.id)),
+      );
+
+    await expect(moveSecond()).rejects.toMatchObject({
+      cause: { code: '23P01', constraint: 'pms_reservations_room_no_overlap' },
+    });
+
+    await client.reservation.cancel({ id: first.id, reason: 'Plans changed' });
+
+    await expect(moveSecond()).resolves.toBeDefined();
   });
 });

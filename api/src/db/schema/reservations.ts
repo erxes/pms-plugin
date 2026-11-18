@@ -80,6 +80,8 @@ export const holds = table(
   ],
 );
 
+// drizzle/0011 adds pms_reservations_room_no_overlap: no two confirmed or checked-in
+// reservations share a night in one room (EXCLUDE, which drizzle can't declare).
 export const reservations = table(
   'reservations',
   {
