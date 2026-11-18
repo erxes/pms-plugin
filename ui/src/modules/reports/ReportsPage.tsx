@@ -1,10 +1,9 @@
 import { IconChartBar } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { DatePicker } from 'erxes-ui';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
+import { type DayRange, RangePicker, rangeOf } from '~/components/DateRows.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
 import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
@@ -12,14 +11,15 @@ import { Count, Percent, ReportTables, type Summary } from './ReportTables.tsx';
 
 const Period = ({ range, onChange }: { range: DayRange; onChange: (range: DayRange) => void }) => {
   const { t } = useTranslation('pms');
+  const label = useId();
 
   return (
     <div className="w-72">
-      <DatePicker
-        {...usePickerText()}
-        mode="range"
-        variant="outline"
-        aria-label={t('Period')}
+      <span id={label} className="sr-only">
+        {t('Period')}
+      </span>
+      <RangePicker
+        labelledBy={label}
         value={{ from: range.from, to: range.to || null }}
         onChange={(picked) => onChange(rangeOf(picked))}
       />

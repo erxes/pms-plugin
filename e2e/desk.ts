@@ -48,54 +48,33 @@ export const openReservation = async (
 export const action = (detail: Locator, name: string) =>
   detail.getByRole('button', { name, exact: true });
 
-const ORDINAL: Record<Intl.LDMLPluralRule, string> = {
-  zero: 'th',
-  one: 'st',
-  two: 'nd',
-  few: 'rd',
-  many: 'th',
-  other: 'th',
-};
-
-const ordinal = new Intl.PluralRules('en-US', { type: 'ordinal' });
-
-/** erxes-ui's calendar names a day "Friday, November 20th, 2026", in English (a core gap). */
-const dayName = (day: string) => {
-  const date = new Date(`${day}T00:00:00Z`);
-  const month = date.toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
-  const number = date.getUTCDate();
-
-  return `${month} ${number}${ORDINAL[ordinal.select(number)]}, ${date.getUTCFullYear()}`;
-};
-
-/** The month the calendar shows, from its "November 2026" caption, as a count of months. */
-const shownMonth = async (calendar: Locator) => {
-  const caption = (await calendar.getByRole('status').textContent()) ?? '';
-  const date = new Date(`1 ${caption} UTC`);
-
-  return date.getUTCFullYear() * 12 + date.getUTCMonth();
-};
-
-const monthOf = (day: string) => Number(day.slice(0, 4)) * 12 + Number(day.slice(5, 7)) - 1;
+/** The calendar's buttons, named in the member's language (react-day-picker's Mongolian). */
+const MONTH_BUTTON = { next: 'Дараагийн сар руу очих', previous: 'Өмнөх сар руу очих' };
 
 /**
- * Clicks `days` in the date picker that `trigger` opens, as the desk would: erxes-ui
- * closes the picker once its range has an end, and the next day opens it again.
+ * Clicks `days` in the date picker that `trigger` opens, as the desk would. A day is found by
+ * its date (`data-day`), as its name is a sentence in the member's language. In a range, a
+ * click on a whole range starts a new one, and the picker closes once the range has an end.
  */
 export const pickDays = async (page: Page, trigger: Locator, ...days: string[]) => {
   const calendar = page.getByRole('dialog').last();
+  const inMonth = calendar.locator('[data-day]:not([data-outside])');
 
   for (const day of days) {
     if (!(await calendar.isVisible())) await trigger.click();
 
-    for (let shown = await shownMonth(calendar); shown !== monthOf(day);) {
-      const way = shown < monthOf(day) ? 'Next' : 'Previous';
+    await expect(inMonth.first()).toBeVisible();
 
-      await calendar.getByRole('button', { name: `Go to the ${way} Month` }).click();
-      shown += way === 'Next' ? 1 : -1;
+    const cell = calendar.locator(`[data-day="${day}"]:not([data-outside])`);
+
+    while (!(await cell.count())) {
+      const first = (await inMonth.first().getAttribute('data-day')) ?? '';
+      const way = first < day ? MONTH_BUTTON.next : MONTH_BUTTON.previous;
+
+      await calendar.getByRole('button', { name: way }).click();
     }
 
-    await calendar.getByRole('button', { name: new RegExp(dayName(day)) }).click();
+    await cell.getByRole('button').click();
   }
 
   await expect(calendar).toBeHidden();
