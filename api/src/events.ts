@@ -11,7 +11,12 @@ import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
 import { sendReminders } from '#/modules/notifications/reminders.ts';
 import { sendNotices } from '#/modules/notifications/send.ts';
-import { mergeCustomers, refreshCustomer, refreshRoomTypes } from '#/modules/sync/copies.ts';
+import {
+  forgetCustomer,
+  mergeCustomers,
+  refreshCustomer,
+  refreshRoomTypes,
+} from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
 
 const PaymentPayload = z.object({
@@ -75,6 +80,12 @@ export const applyEvent = async (event: DeliveredEvent) => {
     const { mergedIds } = MergePayload.parse(payload);
 
     await withOrg(org, (tx) => mergeCustomers(tx, subjectId, mergedIds));
+
+    return;
+  }
+
+  if (type === 'core.customer.deleted') {
+    await withOrg(org, (tx) => forgetCustomer(tx, subjectId));
 
     return;
   }

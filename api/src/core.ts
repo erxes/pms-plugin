@@ -117,6 +117,7 @@ export const manifest = {
     'core.payment.*',
     'core.customer.updated',
     'core.customer.merged',
+    'core.customer.deleted',
     'core.product.updated',
   ],
   jobs: [
