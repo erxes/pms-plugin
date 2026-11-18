@@ -4,6 +4,7 @@ import { EVENT_MANIFEST } from '#/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
 import { NOTIFICATION_KINDS } from '#/modules/notifications/notices.ts';
 import { RELATIONS } from '#/relations.ts';
+import { TRANSLATIONS } from '#/translations.ts';
 
 export const core = createCoreClient({
   coreUrl: config.coreUrl,
@@ -89,6 +90,7 @@ const FRONT_DESK: Permission[] = [
 
 export const manifest = {
   title: 'Property management',
+  translations: TRANSLATIONS,
   description:
     'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios',
   version: config.version,
