@@ -85,11 +85,12 @@ const signedIn =
 
 const anyOrigin = cors({ origin: true, credentials: false, maxAge: 600 });
 
-export const createApp = () => {
+/** The API; requests log to `log` (tests pass their own). */
+export const createApp = (log = logger) => {
   const app = express();
 
   app.disable('x-powered-by');
-  app.use(pinoHttp({ logger, redact: ['req.headers.authorization', 'req.headers["x-api-key"]'] }));
+  app.use(pinoHttp({ logger: log }));
 
   // Core's API reference fetches the documents from web at the organisation's own address.
   // They hold no secrets, so any origin may read them.
