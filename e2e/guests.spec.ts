@@ -1,5 +1,5 @@
 import { randomInt } from 'node:crypto';
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { daysFromNow } from './desk.ts';
 import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
 
@@ -72,7 +72,26 @@ test('a guest is found by name, and core’s customer panel shows their details 
   await expectMongolian(bookings);
 });
 
-test('a company’s Reservations tab says bookings belong to its people', async ({ page, api }) => {
+/** Every tab of a record panel, those under its More menu included. */
+const tabsOf = async (page: Page, panel: Locator) => {
+  const shown = await panel.getByRole('tab').allTextContents();
+  const more = panel.getByRole('button', { name: /бусад$/u });
+
+  if (!(await more.count())) return shown;
+
+  await more.click();
+
+  const hidden = await page.getByRole('menuitem').allTextContents();
+
+  await page.keyboard.press('Escape');
+
+  return [...shown, ...hidden];
+};
+
+test('a company’s panel has no Reservations tab, as bookings are a person’s', async ({
+  page,
+  api,
+}) => {
   const name = `Говь ${String(randomInt(100_000, 1_000_000))}`;
   const company = await api.companies.create({ primaryName: name });
 
@@ -80,14 +99,12 @@ test('a company’s Reservations tab says bookings belong to its people', async 
 
   const panel = page.getByRole('complementary').filter({ hasText: name });
 
-  await panel.getByRole('button', { name: /бусад$/u }).click();
-  await page.getByRole('menuitem', { name: 'Захиалга' }).click();
+  await expect(panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
 
-  const bookings = panel.getByRole('tabpanel', { name: 'Захиалга' });
+  const tabs = (await tabsOf(page, panel)).map((text) => text.trim());
 
-  await expect(bookings).toContainText('Захиалга хүнд бүртгэгддэг');
-  await expect(bookings.getByRole('button', { name: 'Шинэ захиалга' })).toHaveCount(0);
-  await expectMongolian(bookings);
+  expect(tabs).toContain('Дэлгэрэнгүй');
+  expect(tabs).not.toContain('Захиалга');
 });
 
 test('a filter that matches no guest says so and clears', async ({ page }) => {

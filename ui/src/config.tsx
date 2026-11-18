@@ -266,6 +266,8 @@ export const CONFIG: IUIConfig = {
       name: 'reservations',
       title: 'Reservations',
       icon: IconCalendarEvent,
+      // A reservation is a person's: a company has none.
+      hosts: [CUSTOMER_TYPE],
       component: slot(
         () => import('@/reservations/ReservationsTab.tsx'),
         (loaded) => loaded.ReservationsTab,
