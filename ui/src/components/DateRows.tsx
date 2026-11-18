@@ -1,6 +1,6 @@
 import type { Icon } from '@tabler/icons-react';
-import { DatePicker, PanelFormRow, Select, toIsoDay, useFieldControl } from 'erxes-ui';
-import { type ComponentProps, useId, useState } from 'react';
+import { DatePicker, PanelFormRow, Select, toIsoDay } from 'erxes-ui';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowSelect } from './Panel.tsx';
 
@@ -29,37 +29,11 @@ export const rangeOf = (value: unknown): DayRange => {
 const dateOf = (day?: string) => (day ? new Date(`${day}T00:00:00`) : undefined);
 
 /** erxes-ui's picker writes its empty text and clear button in English unless told. */
-const usePickerText = () => {
+export const usePickerText = () => {
   const { t } = useTranslation('pms');
 
   return { placeholder: t('Pick a date'), clearLabel: t('Clear') };
 };
-
-type PickerProps = ComponentProps<typeof DatePicker>;
-
-/**
- * A range picker's button shows the dates, so its name is `labelledBy`'s text, then those
- * dates: a name without the text on screen fails axe's label-content-name-mismatch.
- */
-export const RangePicker = ({ labelledBy, ...props }: PickerProps & { labelledBy?: string }) => {
-  const id = useId();
-
-  return (
-    <DatePicker
-      {...usePickerText()}
-      {...props}
-      mode="range"
-      variant="outline"
-      id={id}
-      aria-labelledby={labelledBy ? `${labelledBy} ${id}` : id}
-    />
-  );
-};
-
-/** `RangePicker` named by the form row it is in. */
-const RowRangePicker = (props: PickerProps) => (
-  <RangePicker {...props} labelledBy={useFieldControl()['aria-labelledby']} />
-);
 
 const useValue = <T,>(value: T | undefined, initial: T, onChange?: (next: T) => void) => {
   const [own, setOwn] = useState(initial);
@@ -135,7 +109,10 @@ export const RowRange = ({
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
-      <RowRangePicker
+      <DatePicker
+        {...usePickerText()}
+        mode="range"
+        variant="outline"
         value={range.from ? { from: range.from, to: range.to || null } : null}
         minDate={dateOf(min)}
         clearable={!required}
