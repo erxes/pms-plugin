@@ -1,3 +1,4 @@
+import { passCoreError } from '@erxes/plugin-sdk';
 import { type ErrorMap, ORPCError } from '@orpc/server';
 import { z } from 'zod';
 
@@ -48,7 +49,6 @@ export const ERRORS = {
   INVALID_FILTER: { status: 400 },
   WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
   INVALID_PARENT: { status: 400 },
-  CORE_UNAVAILABLE: { status: 503 },
   PRODUCT_ARCHIVED: { status: 409 },
 
   // Dates, lengths and amounts.
@@ -126,14 +126,20 @@ export const fail = <C extends ErrorCode>(
   ...[data]: DataOf<C> extends undefined ? [] : [data: DataOf<C>]
 ) => new ORPCError(code, { status: ERRORS[code].status, message, data, defined: true });
 
-/** Core did not answer; `cause` is its error, logged with the refusal. */
-export const coreUnavailable = (what: string, cause: unknown) =>
-  new ORPCError('CORE_UNAVAILABLE', {
-    status: ERRORS.CORE_UNAVAILABLE.status,
-    message: `erxes ${what} could not be reached. Try again shortly.`,
-    cause,
-    defined: true,
-  });
+/**
+ * For `.catch()` on a core call. Core's `NOT_FOUND` becomes the plugin's, naming `record`;
+ * its other refusals (4xx) go on with their status, code and data, and only core not
+ * answering becomes 503 `SERVICE_UNAVAILABLE` (`passCoreError`).
+ */
+export const fromCore =
+  (what: string, record: RecordKind) =>
+  (error: unknown): never => {
+    if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
+      throw fail('NOT_FOUND', `No such ${record.replaceAll('_', ' ')} in erxes`, { record });
+    }
+
+    return passCoreError(what)(error);
+  };
 
 /** `row`, or `NOT_FOUND` naming the record when there is none. */
 export const found = <T>(row: T | undefined, record: RecordKind): T => {

@@ -1,20 +1,13 @@
 import type { Product } from '@erxes/core-contract';
-import { ORPCError } from '@orpc/server';
 import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
-import { coreUnavailable, fail } from '#/errors.ts';
+import { fail, fromCore } from '#/errors.ts';
 import { logger } from '#/logger.ts';
 
-const fromCore = (error: unknown): never => {
-  if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-    throw fail('NOT_FOUND', 'No such product in erxes', { record: 'product' });
-  }
-
-  throw coreUnavailable('products', error);
-};
+const productsFailed = fromCore('products', 'product');
 
 export const getProduct = async (org: string, id: string) => {
-  const product = await core.forOrg(org).products.get({ id }).catch(fromCore);
+  const product = await core.forOrg(org).products.get({ id }).catch(productsFailed);
 
   if (product.archivedAt) {
     throw fail('PRODUCT_ARCHIVED', `${product.name} is archived in erxes`);
@@ -44,7 +37,7 @@ export const createRoomProduct = (org: string, room: RoomProduct) =>
   core
     .forOrg(org)
     .products.create({ ...room, kind: 'service', unit: 'night', price: 0 })
-    .catch(fromCore);
+    .catch(productsFailed);
 
 export const updateRoomProduct = (
   org: string,
@@ -54,4 +47,4 @@ export const updateRoomProduct = (
   core
     .forOrg(org)
     .products.update({ id, ...fields })
-    .catch(fromCore);
+    .catch(productsFailed);

@@ -1,12 +1,11 @@
 import type { Customer } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { ORPCError } from '@orpc/server';
 import { getTableColumns, inArray } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { coreUnavailable, fail, found } from '#/errors.ts';
+import { fail, found, fromCore } from '#/errors.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { Email, Id, Short, Text } from '../shared.ts';
@@ -67,16 +66,10 @@ export const assertProfileAllowed = (member: PluginMember, input: Partial<Profil
   }
 };
 
-const fromCore = (error: unknown): never => {
-  if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-    throw fail('NOT_FOUND', 'No such customer in erxes', { record: 'customer' });
-  }
-
-  throw coreUnavailable('customers', error);
-};
+const customersFailed = fromCore('customers', 'customer');
 
 export const getCustomer = (org: string, id: string) =>
-  core.forOrg(org).customers.get({ id }).catch(fromCore);
+  core.forOrg(org).customers.get({ id }).catch(customersFailed);
 
 export const customerOf = async (
   org: string,
@@ -91,7 +84,7 @@ export const customerOf = async (
     return core
       .forOrg(org)
       .customers.create({ ...name, state: 'customer' })
-      .catch(fromCore);
+      .catch(customersFailed);
   }
 
   const result = await core
@@ -102,7 +95,7 @@ export const customerOf = async (
       ...(person.email && { primaryEmail: person.email }),
       state: 'customer',
     })
-    .catch(fromCore);
+    .catch(customersFailed);
 
   return result.customer;
 };

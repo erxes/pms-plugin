@@ -6,6 +6,8 @@ import { teamFor } from './fake-team.ts';
 
 interface OrgData {
   down: boolean;
+  /** What core answers the next customer or product call with, once. */
+  refusal: ORPCError<string, unknown> | null;
   customers: Map<string, Customer>;
   merged: Map<string, string>;
   products: Map<string, Product>;
@@ -20,6 +22,7 @@ const dataOf = (org: string) => {
 
   const data: OrgData = {
     down: false,
+    refusal: null,
     customers: new Map(),
     merged: new Map(),
     products: new Map(),
@@ -67,6 +70,14 @@ const blankCustomer = (fields: Partial<Customer>): Customer => ({
 
 const assertUp = (data: OrgData) => {
   if (data.down) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+
+  const { refusal } = data;
+
+  if (refusal) {
+    data.refusal = null;
+
+    throw refusal;
+  }
 };
 
 const missing = () => new ORPCError('NOT_FOUND', { status: 404 });
@@ -276,4 +287,9 @@ export const deleteInCore = (org: string, id: string) => {
 
 export const setCoreDown = (org: string, down: boolean) => {
   dataOf(org).down = down;
+};
+
+/** Core refuses the organisation's next customer or product call with `refusal` (a 4xx). */
+export const refuseNextInCore = (org: string, refusal: ORPCError<string, unknown>) => {
+  dataOf(org).refusal = refusal;
 };
