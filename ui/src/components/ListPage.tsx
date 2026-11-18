@@ -5,14 +5,14 @@ import {
   ListFilter,
   PageContainer,
   type TListFilterField,
-  type TPluginListType,
+  type TCheckedListType,
   useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
 import type { ElementType, ReactNode } from 'react';
 import { Header } from './Page.tsx';
 
-export const ListPage = ({
+export const ListPage = <const T extends string>({
   icon,
   title,
   allLabel,
@@ -27,7 +27,7 @@ export const ListPage = ({
   icon: ElementType;
   title: string;
   allLabel: string;
-  recordType: TPluginListType;
+  recordType: TCheckedListType<T>;
   id: string;
   fields: TListFilterField[];
   count?: number;

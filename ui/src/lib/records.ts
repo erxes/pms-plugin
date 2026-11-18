@@ -1,6 +1,6 @@
 import { PLUGIN } from '~/orpc.ts';
 
-const record = (name: string, page: string) => ({
+const record = <const Name extends string>(name: Name, page: string) => ({
   type: `${PLUGIN}:${name}` as const,
   timeline: `${PLUGIN}.${name}`,
   path: (id: string) => `/${PLUGIN}/${page}/${encodeURIComponent(id)}`,

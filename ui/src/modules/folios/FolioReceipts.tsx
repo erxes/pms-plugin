@@ -1,5 +1,6 @@
-import { IconReceipt, IconSend } from '@tabler/icons-react';
+import { IconMail, IconPrinter, IconReceipt, IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
+import { printHtml, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
@@ -8,12 +9,13 @@ import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useErrorText } from '~/lib/errors.ts';
 import { checked, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { Payment } from './types.ts';
 
-type Receipt = Outputs['receipt']['list'][number];
+export type Receipt = Outputs['receipt']['list'][number];
 
 /**
  * The receipt a payment gets: none when "No eBarimt receipt" is on, otherwise
@@ -91,15 +93,58 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
   );
 };
 
-const ReceiptActions = ({ receipt, payment }: { receipt: Receipt; payment?: Payment }) => {
+/** An issued receipt still in force: core prints and emails only that one. */
+const inForce = (receipt: Receipt) =>
+  receipt.kind === 'put' && receipt.status === 'success' && !receipt.inactiveAt;
+
+/** Prints a receipt through the browser's print dialog, in the organisation's template. */
+const usePrint = () => {
+  const { t } = useTranslation('pms');
+  const errorText = useErrorText();
+
+  return useMutation(
+    orpc.receipt.print.mutationOptions({
+      onSuccess: ({ html }) =>
+        printHtml(html).catch(() => {
+          toast({ variant: 'destructive', title: t('The receipt didn’t print. Try again.') });
+        }),
+      onError: (error) => {
+        toast({ variant: 'destructive', title: errorText(error) });
+      },
+    }),
+  );
+};
+
+const ReceiptActions = ({
+  receipt,
+  payment,
+  onEmail,
+}: {
+  receipt: Receipt;
+  payment?: Payment;
+  onEmail: (receipt: Receipt) => void;
+}) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const resend = useMutation(orpc.receipt.resend.mutationOptions(useAfterChange()));
+  const print = usePrint();
 
   return (
     <ActionsMenu
       label={t('Receipt actions')}
       actions={[
+        {
+          label: t('Print'),
+          icon: IconPrinter,
+          hidden: !inForce(receipt) || print.isPending,
+          onClick: () => print.mutate({ id: receipt.id }),
+        },
+        {
+          label: t('Send by email'),
+          icon: IconMail,
+          hidden: !inForce(receipt) || !can('pms.payment.manage'),
+          onClick: () => onEmail(receipt),
+        },
         {
           label: t('Send again'),
           icon: IconSend,
@@ -115,8 +160,63 @@ const ReceiptActions = ({ receipt, payment }: { receipt: Receipt; payment?: Paym
   );
 };
 
+/** Emails a receipt; the address starts as the folio guest's. */
+export const EmailReceiptForm = ({
+  folio,
+  receipt,
+  done,
+}: {
+  folio: FolioDetail;
+  receipt: Receipt;
+  done: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+
+  const guest = useQuery({
+    ...orpc.guest.get.queryOptions({ input: { customerId: folio.customerId ?? '' } }),
+    enabled: Boolean(folio.customerId) && can('pms.guest.view'),
+  });
+
+  const email = useMutation(
+    orpc.receipt.email.mutationOptions(
+      useAfterChange(() => {
+        toast({ title: t('Receipt emailed') });
+        done();
+      }),
+    ),
+  );
+
+  return (
+    <PanelForm
+      save={(form) => email.mutate({ id: receipt.id, folioId: folio.id, to: text(form, 'to') })}
+      onCancel={done}
+      pending={email.isPending}
+      error={email.error}
+      submit={t('Send')}
+    >
+      <RowInput
+        key={guest.data?.email ?? ''}
+        label={t('Email')}
+        icon={FIELD_ICONS.email}
+        name="to"
+        type="email"
+        required
+        maxLength={320}
+        defaultValue={guest.data?.email ?? ''}
+      />
+    </PanelForm>
+  );
+};
+
 /** The folio's eBarimt receipts, which core issues once a payment request is paid. */
-export const FolioReceipts = ({ folio }: { folio: FolioDetail }) => {
+export const FolioReceipts = ({
+  folio,
+  onEmail,
+}: {
+  folio: FolioDetail;
+  onEmail: (receipt: Receipt) => void;
+}) => {
   const { t } = useTranslation('pms');
   const receipts = useQuery(orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }));
 
@@ -141,6 +241,7 @@ export const FolioReceipts = ({ folio }: { folio: FolioDetail }) => {
               <ReceiptActions
                 receipt={receipt}
                 payment={folio.payments.find((payment) => payment.invoiceId === receipt.invoiceId)}
+                onEmail={onEmail}
               />
             }
           />

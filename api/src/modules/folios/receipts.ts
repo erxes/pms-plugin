@@ -1,8 +1,10 @@
-import { EbarimtReceiptStatus, TaxBuyer } from '@erxes/core-contract';
+import { EbarimtReceiptStatus, PrintedReceipt, TaxBuyer } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
+import { coreUnavailable, fail } from '#/errors.ts';
 import { callsCore } from '#/orpc.ts';
 import { Id } from '../shared.ts';
 import { invoiceOf } from './payments.ts';
@@ -79,4 +81,58 @@ const resend = callsCore(PERMISSIONS.paymentManage)
     return core.forOrg(member.orgId).ebarimt.sync({ invoiceId });
   });
 
-export const receiptProcedures = { list, setBuyer, resend };
+/** Core's refusal of a printed or emailed receipt, as the member can act on it. */
+const fromCore = (error: unknown): never => {
+  if (error instanceof ORPCError) {
+    if (error.code === 'NOT_FOUND') {
+      throw fail('NOT_FOUND', 'No such receipt', { record: 'receipt' });
+    }
+
+    if (error.code === 'RECEIPT_NOT_PRINTABLE') {
+      throw fail('RECEIPT_NOT_PRINTABLE', 'Only an issued receipt that is still in force prints');
+    }
+
+    if (error.code === 'EBARIMT_NOT_SET_UP') {
+      throw fail('EBARIMT_NOT_SET_UP', 'eBarimt is not set up in erxes');
+    }
+  }
+
+  throw coreUnavailable('eBarimt', error);
+};
+
+/** An issued receipt as a whole HTML page, in the organisation's print template. */
+const print = callsCore(PERMISSIONS.folioView)
+  .input(z.object({ id: Id }))
+  .output(PrintedReceipt)
+  .handler(({ input, context: { member } }) =>
+    core.forOrg(member.orgId).ebarimt.printReceipt({ id: input.id }).catch(fromCore),
+  );
+
+/** Emails one of the folio's issued receipts, its QR code inline. */
+const email = callsCore(PERMISSIONS.paymentManage)
+  .input(z.object({ id: Id, folioId: Id, to: z.email().max(320) }))
+  .output(z.object({ ok: z.literal(true) }))
+  .handler(async ({ input, context: { member } }) => {
+    const ebarimt = core.forOrg(member.orgId).ebarimt;
+    const page = await ebarimt.receipts({ referenceId: input.folioId, limit: 100 });
+
+    if (!page.data.some((receipt) => receipt.id === input.id)) {
+      throw fail('NOT_FOUND', 'No such receipt on this folio', { record: 'receipt' });
+    }
+
+    await ebarimt.emailReceipt({ id: input.id, to: input.to }).catch(fromCore);
+    await withOrg(member.orgId, (tx) =>
+      recordAudit(tx, {
+        orgId: member.orgId,
+        userId: member.userId,
+        action: 'pms.folio.receipt_emailed',
+        targetType: 'folio',
+        targetId: input.folioId,
+        changes: { receiptId: input.id, to: input.to },
+      }),
+    );
+
+    return { ok: true as const };
+  });
+
+export const receiptProcedures = { list, setBuyer, resend, print, email };

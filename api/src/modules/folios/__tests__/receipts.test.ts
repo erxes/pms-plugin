@@ -1,6 +1,34 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { coreInvoice, issueReceipt } from '#/test/fake-payments.ts';
-import { clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { PERMISSIONS } from '#/core.ts';
+import { coreInvoice, emailedReceipts, issueReceipt } from '#/test/fake-payments.ts';
+import {
+  auditOf,
+  type Client,
+  clientAs,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+} from '#/test/helpers.ts';
+
+/** A checked-in stay's folio with a paid payment request: its core invoice id. */
+const paidFolio = async (client: Client) => {
+  const place = await hotel(client);
+
+  const reservation = await client.reservation.create({
+    ...stayOf(place, 0, 1),
+    roomId: place.rooms[0]?.id,
+    guests: [guest],
+    confirm: true,
+  });
+
+  await client.stay.checkIn({ reservationId: reservation.id });
+  const { folio } = await client.reservation.get({ id: reservation.id });
+  const payment = await client.payment.request({ folioId: folio.id, amount: NIGHT });
+
+  return { folioId: folio.id, invoiceId: payment.invoiceId ?? '' };
+};
 
 describe('folio eBarimt receipts', () => {
   it('asks core for a company receipt, lists it and changes who it is for', async () => {
@@ -92,5 +120,73 @@ describe('folio eBarimt receipts', () => {
     await expect(
       client.receipt.setBuyer({ paymentId: cash.id, taxBuyer: { consumerNo: '12345678' } }),
     ).rejects.toThrow('recorded by hand');
+  });
+
+  it('prints and emails an issued receipt', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { folioId, invoiceId } = await paidFolio(client);
+    const receipt = issueReceipt(org, invoiceId);
+
+    const printed = await client.receipt.print({ id: receipt.id });
+
+    expect(printed.paperSize).toBe('80mm');
+    expect(printed.html).toContain(receipt.billId);
+    await expect(
+      client.receipt.email({ id: receipt.id, folioId, to: 'guest@example.com' }),
+    ).resolves.toEqual({ ok: true });
+
+    expect(emailedReceipts(org)).toEqual([{ id: receipt.id, to: 'guest@example.com' }]);
+    expect(await auditOf(org)).toContainEqual({
+      org_id: org,
+      action: 'pms.folio.receipt_emailed',
+      target_id: folioId,
+    });
+  });
+
+  it('refuses to print a replaced, failed or another organisation’s receipt', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { folioId, invoiceId } = await paidFolio(client);
+    const replaced = issueReceipt(org, invoiceId, { inactiveAt: new Date().toISOString() });
+    const failed = issueReceipt(org, invoiceId, { status: 'failed', billId: null });
+
+    await expect(client.receipt.print({ id: replaced.id })).rejects.toMatchObject({
+      code: 'RECEIPT_NOT_PRINTABLE',
+      status: 409,
+      message: 'Only an issued receipt that is still in force prints',
+    });
+    await expect(
+      client.receipt.email({ id: failed.id, folioId, to: 'guest@example.com' }),
+    ).rejects.toMatchObject({ code: 'RECEIPT_NOT_PRINTABLE' });
+
+    const other = newOrg();
+    const theirs = issueReceipt(other, (await paidFolio(clientAs(other))).invoiceId);
+
+    await expect(client.receipt.print({ id: theirs.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'receipt' },
+    });
+    await expect(
+      client.receipt.email({ id: theirs.id, folioId, to: 'guest@example.com' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'receipt' } });
+    expect(emailedReceipts(org)).toEqual([]);
+  });
+
+  it('prints for a member who sees folios, emails only for one who manages payments', async () => {
+    const org = newOrg();
+    const { folioId, invoiceId } = await paidFolio(clientAs(org));
+    const receipt = issueReceipt(org, invoiceId);
+    const viewer = clientAs(org, [PERMISSIONS.view, PERMISSIONS.folioView]);
+
+    await expect(viewer.receipt.print({ id: receipt.id })).resolves.toMatchObject({
+      paperSize: '80mm',
+    });
+    await expect(
+      viewer.receipt.email({ id: receipt.id, folioId, to: 'guest@example.com' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      clientAs(org).receipt.email({ id: receipt.id, folioId, to: 'not an email' }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 });

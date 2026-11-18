@@ -22,6 +22,7 @@ export const RECORDS = [
   'hold',
   'block',
   'settings',
+  'receipt',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -108,6 +109,8 @@ export const ERRORS = {
   NOT_MOVABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },
+  EBARIMT_NOT_SET_UP: { status: 409 },
+  RECEIPT_NOT_PRINTABLE: { status: 409 },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

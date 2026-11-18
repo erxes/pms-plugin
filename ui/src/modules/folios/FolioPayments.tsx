@@ -1,4 +1,10 @@
-import { IconReceipt, IconReceiptRefund, IconRefresh, IconTrash } from '@tabler/icons-react';
+import {
+  IconMail,
+  IconReceipt,
+  IconReceiptRefund,
+  IconRefresh,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { PanelSection, type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
@@ -14,11 +20,18 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
-import { FolioReceipts, ReceiptBuyerForm } from './FolioReceipts.tsx';
+import {
+  EmailReceiptForm,
+  FolioReceipts,
+  type Receipt,
+  ReceiptBuyerForm,
+} from './FolioReceipts.tsx';
 import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from './types.ts';
 
-type Active = { kind: 'remove' | 'refund' | 'buyer'; payment: Payment };
+type Active =
+  | { kind: 'remove' | 'refund' | 'buyer'; payment: Payment }
+  | { kind: 'email'; receipt: Receipt };
 
 const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: string }) => {
   const { t } = useTranslation('pms');
@@ -104,6 +117,14 @@ const ActiveForm = ({
 }) => {
   const { t } = useTranslation('pms');
 
+  if (active.kind === 'email') {
+    return (
+      <PanelSection title={t('Email receipt')} icon={IconMail}>
+        <EmailReceiptForm folio={folio} receipt={active.receipt} done={done} />
+      </PanelSection>
+    );
+  }
+
   if (active.kind === 'buyer') {
     return (
       <PanelSection title={t('Receipt for')} icon={IconReceipt}>
@@ -153,7 +174,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
           />
         ))}
       </RecordRows>
-      <FolioReceipts folio={folio} />
+      <FolioReceipts folio={folio} onEmail={(receipt) => setActive({ kind: 'email', receipt })} />
     </div>
   );
 };

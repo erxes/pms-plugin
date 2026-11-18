@@ -49,8 +49,8 @@ standard is kept, where the build differs, and what is not built yet.
   Cash and card are recorded with the outside reference.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
-  (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts and
-  changes who one is for. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
+  (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
+  changes who one is for, and prints or emails one in force in the print template set in core. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
   none; turned off later, core returns an issued one. Cash and card recorded by hand get no receipt.
 - **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
   PMS through its events.

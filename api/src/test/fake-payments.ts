@@ -40,6 +40,7 @@ type FakeReceipt = Pick<
 interface PaymentData {
   invoices: Map<string, FakeInvoice>;
   receipts: FakeReceipt[];
+  emailed: { id: string; to: string }[];
 }
 
 const orgs = new Map<string, PaymentData>();
@@ -49,7 +50,7 @@ const dataOf = (org: string) => {
 
   if (known) return known;
 
-  const data: PaymentData = { invoices: new Map(), receipts: [] };
+  const data: PaymentData = { invoices: new Map(), receipts: [], emailed: [] };
 
   orgs.set(org, data);
 
@@ -64,6 +65,19 @@ const invoiceOf = (data: PaymentData, id: string) => {
   if (!invoice) throw missing();
 
   return invoice;
+};
+
+/** A receipt core prints or emails: issued, still in force and the organisation's. */
+const printable = (data: PaymentData, id: string) => {
+  const receipt = data.receipts.find((known) => known.id === id);
+
+  if (!receipt) throw missing();
+
+  if (receipt.kind !== 'put' || receipt.status !== 'success' || receipt.inactiveAt) {
+    throw new ORPCError('RECEIPT_NOT_PRINTABLE', { status: 409 });
+  }
+
+  return receipt;
 };
 
 export const fakePayments = (org: string) => {
@@ -151,8 +165,22 @@ export const fakeEbarimt = (org: string) => {
 
       return { ok: true as const };
     },
+    printReceipt: async ({ id }: { id: string }) => {
+      const receipt = printable(data, id);
+
+      return { paperSize: '80mm' as const, html: `<html><body>${receipt.billId}</body></html>` };
+    },
+    emailReceipt: async ({ id, to }: { id: string; to: string }) => {
+      printable(data, id);
+      data.emailed.push({ id, to });
+
+      return { ok: true as const };
+    },
   };
 };
+
+/** The receipts core emailed, and to whom. */
+export const emailedReceipts = (org: string) => dataOf(org).emailed;
 
 export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get(id);
 
