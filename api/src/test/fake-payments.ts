@@ -11,7 +11,6 @@ interface FakeInvoice {
   taxBuyer: TaxBuyer | null;
   taxReceipt: boolean;
   paid?: boolean;
-  cancelled?: boolean;
   expiresInMinutes: number | null;
 }
 
@@ -39,6 +38,7 @@ type FakeReceipt = Pick<
 
 interface PaymentData {
   invoices: Map<string, FakeInvoice>;
+  keyed: Map<string, FakeInvoice>;
   receipts: FakeReceipt[];
   emailed: { id: string; to: string }[];
 }
@@ -50,7 +50,7 @@ const dataOf = (org: string) => {
 
   if (known) return known;
 
-  const data: PaymentData = { invoices: new Map(), receipts: [], emailed: [] };
+  const data: PaymentData = { invoices: new Map(), keyed: new Map(), receipts: [], emailed: [] };
 
   orgs.set(org, data);
 
@@ -87,13 +87,15 @@ export const fakePayments = (org: string) => {
     createInvoice: async (input: {
       amount: number;
       referenceId: string;
+      dedupeKey?: string;
       taxBuyer?: TaxBuyer;
       taxReceipt?: boolean;
       expiresInMinutes?: number;
     }) => {
-      await new Promise((resolve) => setTimeout(resolve, 20));
+      // Core stores the first invoice of a dedupe key and answers every later call with it.
+      const known = input.dedupeKey ? data.keyed.get(input.dedupeKey) : undefined;
 
-      const invoice = {
+      const invoice = known ?? {
         id: randomUUID(),
         amount: input.amount,
         referenceId: input.referenceId,
@@ -104,26 +106,19 @@ export const fakePayments = (org: string) => {
 
       data.invoices.set(invoice.id, invoice);
 
-      return { ...shown(invoice), payment: { qrImage: null, shortUrl: null, links: [] } };
-    },
-    getInvoice: async ({ id }: { id: string }) => shown(invoiceOf(data, id)),
-    cancelInvoice: async ({ id }: { id: string }) => {
-      const invoice = invoiceOf(data, id);
+      if (input.dedupeKey) data.keyed.set(input.dedupeKey, invoice);
 
-      invoice.cancelled = !invoice.paid;
+      await new Promise((resolve) => setTimeout(resolve, 20));
 
       return shown(invoice);
     },
+    getInvoice: async ({ id }: { id: string }) => shown(invoiceOf(data, id)),
   };
 };
 
 const shown = (invoice: FakeInvoice) => ({
   ...invoice,
-  status: invoice.paid
-    ? ('paid' as const)
-    : invoice.cancelled
-      ? ('cancelled' as const)
-      : ('pending' as const),
+  status: invoice.paid ? ('paid' as const) : ('pending' as const),
   paidAmount: invoice.paid ? invoice.amount : null,
   refundedAmount: 0,
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
@@ -186,7 +181,7 @@ export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get
 
 /** The organisation's invoices a payer could still pay in core. */
 export const payableInvoices = (org: string) =>
-  [...dataOf(org).invoices.values()].filter((invoice) => !invoice.paid && !invoice.cancelled);
+  [...dataOf(org).invoices.values()].filter((invoice) => !invoice.paid);
 
 /** Core issued a receipt for the invoice, as its eBarimt sync does once it is paid. */
 export const issueReceipt = (org: string, invoiceId: string, fields: Partial<FakeReceipt> = {}) => {
