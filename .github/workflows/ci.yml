@@ -96,9 +96,12 @@ jobs:
           pnpm image:context
           docker build --build-arg VERSION=${{ github.sha }} -t "$PMS_IMAGE" .
       - name: No HIGH or CRITICAL vulnerabilities that have a fix
+        env:
+          TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
         run: |
+          docker pull "$TRIVY_IMAGE" || docker pull "$TRIVY_IMAGE"
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy \
-            aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb \
+            "$TRIVY_IMAGE" \
             image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$PMS_IMAGE"
       - name: Start core's stack with the plugin
         run: |
