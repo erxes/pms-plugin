@@ -11,6 +11,9 @@ import { needs, writes } from '#/orpc.ts';
 import {
   balanceChanged,
   closeIfSettled,
+  discountCharge,
+  discountLines,
+  type FolioRow,
   folioOfReservation,
   postItems,
   roomCharges,
@@ -200,25 +203,31 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
 const leaveEarly = async (
   tx: Tx,
   member: PluginMember,
-  leaving: { reservation: ReservationRow; folioId: string; today: string },
+  leaving: { reservation: ReservationRow; folio: FolioRow; today: string },
 ) => {
-  const { reservation, today } = leaving;
+  const { reservation, folio, today } = leaving;
   const firstMorning = addDays(reservation.checkIn, 1);
   const departure = today > firstMorning ? today : firstMorning;
 
   if (departure >= reservation.checkOut) return;
 
-  const unused = await roomNightsFrom(tx, leaving.folioId, departure);
   const price = shortened(reservation.price, departure);
+  const unused = await roomNightsFrom(tx, reservation.id, departure);
+  const discounts = await discountLines(tx, reservation.id, folio.id);
+  const reason = `Left on ${today}, before ${reservation.checkOut}`;
 
   await voidItems(tx, member, {
-    itemIds: unused.map((item) => item.id),
-    reason: `Left on ${today}, before ${reservation.checkOut}`,
+    itemIds: [...unused, ...discounts].map((item) => item.id),
+    reason,
   });
+
+  if (discounts.length) await postItems(tx, member, folio, discountCharge(reservation.id, price));
+
   await tx
     .update(reservations)
     .set({ checkOut: departure, price, totalAmount: price.total })
     .where(eq(reservations.id, reservation.id));
+  await balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 };
 
 const checkOut = writes(PERMISSIONS.stayManage)
@@ -238,7 +247,7 @@ const checkOut = writes(PERMISSIONS.stayManage)
     const rules = await rulesFor(tx, member, property);
     const folio = await folioOfReservation(tx, reservation.id);
 
-    await leaveEarly(tx, member, { reservation, folioId: folio.id, today: rules.today });
+    await leaveEarly(tx, member, { reservation, folio, today: rules.today });
 
     const { balance } = await totalOf(tx, folio.id);
 

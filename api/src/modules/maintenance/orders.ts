@@ -20,6 +20,7 @@ import {
   Text,
 } from '../shared.ts';
 import {
+  assertPlanned,
   blockFor,
   createOrder,
   lockOrder,
@@ -153,8 +154,18 @@ const update = writes(PERMISSIONS.maintenanceManage)
     const before = await lockOrder(tx, id);
 
     assertIn(before, ['open', 'in_progress']);
+    assertPlanned({ ...before, ...fields });
 
     const order = await save(tx, id, fields);
+
+    const moved =
+      order.plannedStart !== before.plannedStart || order.plannedEnd !== before.plannedEnd;
+
+    // The room's block follows the plan: new days, new block.
+    if (order.outOfOrder && moved) {
+      await releaseBlocksOf(tx, member, order.id);
+      await blockFor(tx, member, order);
+    }
 
     if (order.assigneeId && order.assigneeId !== before.assigneeId) {
       await publishEvent(tx, {
@@ -184,7 +195,11 @@ const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
 
-    assertIn(order, ['open', 'in_progress', 'completed']);
+    // A finished repair can only give the room back, never take it again.
+    assertIn(
+      order,
+      input.outOfOrder ? ['open', 'in_progress'] : ['open', 'in_progress', 'completed'],
+    );
 
     if (order.outOfOrder === input.outOfOrder) return order;
 

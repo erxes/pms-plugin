@@ -147,4 +147,32 @@ describe('overview', () => {
       outstanding: { folios: 1, balance: 2 * NIGHT },
     });
   });
+
+  it('counts a discount against room revenue and shows what the hotel owes back', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      discount: NIGHT,
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const { folio } = await client.reservation.get({ id: reservation.id });
+
+    await client.payment.record({ folioId: folio.id, method: 'cash', amount: NIGHT + 50_000 });
+
+    const summary = await client.report.summary({
+      propertyId: place.property.id,
+      from: daysFromNow(0),
+      to: daysFromNow(1),
+    });
+
+    expect(summary.total).toMatchObject({ sold: 2, roomRevenue: NIGHT });
+    expect(summary.outstanding).toEqual({ folios: 0, balance: 0, creditFolios: 1, credit: 50_000 });
+  });
 });

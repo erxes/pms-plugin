@@ -1,4 +1,3 @@
-import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { publishEvent, WEBSITE_ACTOR } from '#/db/outbox.ts';
@@ -8,6 +7,7 @@ import { totalOf } from '../folios/model.ts';
 import { lockReservation } from '../reservations/model.ts';
 import { confirmReservation, payloadOf, placeOf } from '../reservations/place.ts';
 import { websiteMember } from './site.ts';
+import { isConflict } from '#/errors.ts';
 
 /**
  * A website booking waits, pending, for its deposit. Once the folio has it, the
@@ -36,7 +36,7 @@ export const confirmPaidDeposit = (orgId: string, folioId: string) =>
         }),
       );
     } catch (error) {
-      if (!(error instanceof ORPCError) || error.code !== 'CONFLICT') throw error;
+      if (!isConflict(error)) throw error;
 
       logger.warn(
         { orgId, reservationId: reservation.id, reason: error.message },

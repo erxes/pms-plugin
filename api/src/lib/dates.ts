@@ -5,6 +5,9 @@ const utc = (day: string) => new Date(`${day}T00:00:00Z`);
 export const addDays = (day: string, days: number) =>
   new Date(utc(day).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 
+/** The longest stay, hold or search. */
+export const MAX_NIGHTS = 365;
+
 export const daysBetween = (from: string, to: string) =>
   Math.round((utc(to).getTime() - utc(from).getTime()) / DAY_MS);
 

@@ -62,7 +62,10 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
       group by n.night
     ),
     sold as (
-      select n.night, count(*)::int as sold, coalesce(sum(p.price), 0)::float8 as room_revenue
+      select n.night, count(*)::int as sold,
+        coalesce(round(sum(p.price * (1 - coalesce(
+          (s.price->>'discount')::numeric / nullif((s.price->>'roomTotal')::numeric, 0), 0)))), 0)::float8
+          as room_revenue
       from pms_reservations s
       join nights n on s.check_in <= n.night and n.night < s.check_out
       left join lateral (
@@ -96,9 +99,25 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
   });
 };
 
+export const Outstanding = z.object({
+  folios: z.int(),
+  balance: z.number(),
+  creditFolios: z.int(),
+  credit: z.number(),
+});
+
+const NOTHING_OPEN = { folios: 0, balance: 0, creditFolios: 0, credit: 0 };
+
+/**
+ * What open folios still owe (`balance`) and what the hotel owes back on folios paid or
+ * discounted past their charges (`credit`). The two are kept apart, so neither hides the other.
+ */
 export const outstandingOf = async (tx: Tx, propertyId: string) => {
-  const { rows } = await tx.execute<{ folios: number; balance: number }>(sql`
-    select count(*)::int as folios, coalesce(sum(b.balance), 0)::float8 as balance
+  const { rows } = await tx.execute<z.infer<typeof Outstanding>>(sql`
+    select (count(*) filter (where b.balance > 0))::int as folios,
+      coalesce(sum(b.balance) filter (where b.balance > 0), 0)::float8 as balance,
+      (count(*) filter (where b.balance < 0))::int as "creditFolios",
+      coalesce(-sum(b.balance) filter (where b.balance < 0), 0)::float8 as credit
     from (
       select f.id,
         coalesce((select sum(i.amount) from pms_folio_items i
@@ -108,8 +127,7 @@ export const outstandingOf = async (tx: Tx, propertyId: string) => {
       from pms_folios f
       where f.property_id = ${propertyId} and f.status = 'open'
     ) b
-    where b.balance > 0
   `);
 
-  return rows[0] ?? { folios: 0, balance: 0 };
+  return rows[0] ?? NOTHING_OPEN;
 };

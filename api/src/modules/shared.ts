@@ -15,11 +15,14 @@ export const Labels = z.array(z.string().trim().min(1).max(100)).max(50);
 
 export const Money = z.int().min(0).max(1_000_000_000_00);
 
-export const Percent = z
-  .number()
-  .min(0)
-  .max(100)
-  .refine((value) => Number.isInteger(Math.round(value * 100)), 'at most 2 decimals');
+/** True when `value` has at most `places` decimals, allowing for float noise (0.1 + 0.2). */
+export const hasDecimals = (places: number) => (value: number) => {
+  const scaled = value * 10 ** places;
+
+  return Math.abs(scaled - Math.round(scaled)) < 1e-6;
+};
+
+export const Percent = z.number().min(0).max(100).refine(hasDecimals(2), 'at most 2 decimals');
 
 export const Currency = z
   .string()

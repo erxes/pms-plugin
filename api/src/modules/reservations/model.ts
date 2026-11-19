@@ -6,6 +6,7 @@ import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { type CancellationTier, rooms, roomTypes } from '#/db/schema/property.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { daysBetween, MAX_NIGHTS } from '#/lib/dates.ts';
 import { PriceSnapshot } from '../rates/quote.ts';
 import { CancellationPolicy } from '../shared.ts';
 import { fail, found } from '#/errors.ts';
@@ -83,6 +84,9 @@ export const assertDates = (stay: { checkIn: string; checkOut: string }, today: 
 
   if (stay.checkIn < today)
     throw fail('CHECK_IN_PAST', `Check-in can't be before today (${today})`, { today });
+
+  if (daysBetween(stay.checkIn, stay.checkOut) > MAX_NIGHTS)
+    throw fail('TOO_MANY_DAYS', `A stay is at most ${MAX_NIGHTS} nights`, { max: MAX_NIGHTS });
 };
 
 export const assertBefore = (reservation: ReservationRow, statuses: ReservationRow['status'][]) => {

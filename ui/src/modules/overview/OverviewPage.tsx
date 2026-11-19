@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
+import { OutstandingStats } from '~/components/OutstandingStats.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Section, Stat } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -47,13 +48,7 @@ const Figures = ({ overview }: { overview: Overview }) => {
       <Stat label={t('Without a room')} value={format.number(overview.unassigned)} />
       <Stat label={t('Housekeeping open')} value={format.number(overview.housekeepingOpen)} />
       <Stat label={t('Maintenance open')} value={format.number(overview.maintenanceOpen)} />
-      {outstanding && (
-        <Stat
-          label={t('Outstanding balance')}
-          value={<Money amount={Math.round(outstanding.balance)} currency={currency} />}
-          hint={t('open-folios', { defaultValue: '{{count}} folios', count: outstanding.folios })}
-        />
-      )}
+      <OutstandingStats outstanding={outstanding} currency={currency} />
     </div>
   );
 };

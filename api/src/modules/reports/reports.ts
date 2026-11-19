@@ -11,7 +11,7 @@ import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { stateOn } from '../rooms/status.ts';
 import { Day as DayInput, Id } from '../shared.ts';
-import { dailyOf, Day, figuresOf, outstandingOf, type Period } from './daily.ts';
+import { dailyOf, Day, figuresOf, Outstanding, outstandingOf, type Period } from './daily.ts';
 import { fail } from '#/errors.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
@@ -66,7 +66,7 @@ const overview = reads(PERMISSIONS.view)
       roomStates: z.array(Counted),
       housekeepingOpen: z.int(),
       maintenanceOpen: z.int(),
-      outstanding: z.object({ folios: z.int(), balance: z.number() }).nullable(),
+      outstanding: Outstanding.nullable(),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -238,8 +238,7 @@ const summary = reads(PERMISSIONS.reportView)
       revenue: z.array(Revenue),
       housekeeping: z.object({ done: z.int(), averageMinutes: z.int(), reopened: z.int() }),
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
-      outstandingFolios: z.int(),
-      outstandingBalance: z.number(),
+      outstanding: Outstanding.nullable(),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -264,8 +263,6 @@ const summary = reads(PERMISSIONS.reportView)
       { rooms: 0, outOfOrder: 0, sold: 0, roomRevenue: 0 },
     );
 
-    const outstanding = await outstandingOf(tx, property.id);
-
     return {
       currency: property.currency,
       days,
@@ -285,8 +282,7 @@ const summary = reads(PERMISSIONS.reportView)
         )
         .groupBy(folioItems.kind),
       ...(await workOf(tx, period, property.timezone)),
-      outstandingFolios: outstanding.folios,
-      outstandingBalance: outstanding.balance,
+      outstanding: member.can(PERMISSIONS.folioView) ? await outstandingOf(tx, property.id) : null,
     };
   });
 

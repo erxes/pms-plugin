@@ -9,6 +9,24 @@ export const text = (form: FormData, name: string) => {
 
 export const optional = (form: FormData, name: string) => text(form, name) || null;
 
+/**
+ * A plain textarea's text as the editor content a description field stores: one paragraph a
+ * line. Saved as typed, the editor would read `<b>` or `&` in it as HTML.
+ */
+export const editorContent = (form: FormData, name: string) => {
+  const lines = text(form, name).split('\n');
+
+  if (lines.every((line) => !line.trim())) return '';
+
+  return JSON.stringify(
+    lines.map((line, index) => ({
+      id: `line-${index}`,
+      type: 'paragraph',
+      content: [{ type: 'text', text: line, styles: {} }],
+    })),
+  );
+};
+
 export const int = (form: FormData, name: string) => Number.parseInt(text(form, name) || '0', 10);
 
 export const optionalInt = (form: FormData, name: string) => {

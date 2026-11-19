@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
+import { OutstandingStats } from '~/components/OutstandingStats.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
 import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
@@ -41,11 +42,7 @@ const Figures = ({ summary }: { summary: Summary }) => {
         label={t('Room revenue')}
         value={<Money amount={total.roomRevenue} currency={currency} />}
       />
-      <Stat
-        label={t('Outstanding balance')}
-        value={<Money amount={summary.outstandingBalance} currency={currency} />}
-        hint={`${t('Open folios')}: ${summary.outstandingFolios}`}
-      />
+      <OutstandingStats outstanding={summary.outstanding} currency={currency} />
     </div>
   );
 };

@@ -1,11 +1,10 @@
-import { ORPCError } from '@orpc/server';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
-import { daysBetween } from '#/lib/dates.ts';
+
 import { inOrder } from '#/lib/sequence.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
@@ -14,7 +13,7 @@ import { PriceSnapshot, quote, type RatePlanRow, ratePlanColumns } from '../rate
 import { assertDates } from '../reservations/model.ts';
 import { Day, Id, Money } from '../shared.ts';
 import { type Night, nightsOfProperty, roomTypeColumns, type RoomTypeRow } from './availability.ts';
-import { fail, found } from '#/errors.ts';
+import { found, isConflict } from '#/errors.ts';
 
 const Stay = z.object({
   propertyId: Id,
@@ -42,19 +41,11 @@ const Offer = z.object({
   unavailable: z.string().nullable(),
 });
 
-const assertStay = (stay: { checkIn: string; checkOut: string }) => {
-  const nights = daysBetween(stay.checkIn, stay.checkOut);
-
-  if (nights < 1) throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
-
-  if (nights > 365) throw fail('TOO_MANY_DAYS', 'A stay is at most 365 nights', { max: 365 });
-};
-
 const freeOf = (nights: Night[]) =>
   nights.length ? Math.max(Math.min(...nights.map((night) => night.available)), 0) : 0;
 
 const refusal = (error: unknown) => {
-  if (error instanceof ORPCError && error.code === 'CONFLICT') return error.message;
+  if (isConflict(error)) return error.message;
 
   throw error;
 };
@@ -95,8 +86,6 @@ export const searchStay = async (
   owner: { orgId: string },
   input: z.infer<typeof SearchStay>,
 ) => {
-  assertStay(input);
-
   const property = await loadProperty(tx, input.propertyId);
   const rules = await rulesFor(tx, owner, property);
 
@@ -169,8 +158,6 @@ const quoteStay = reads(PERMISSIONS.view)
   .input(Stay.extend({ roomTypeId: Id, ratePlanId: Id, discount: Money.default(0) }))
   .output(z.object({ currency: z.string(), available: z.int(), price: PriceSnapshot }))
   .handler(async ({ input, context: { tx, member } }) => {
-    assertStay(input);
-
     const property = await loadProperty(tx, input.propertyId);
     const rules = await rulesFor(tx, member, property);
 

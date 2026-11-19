@@ -1,0 +1,39 @@
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { ORDER_CATEGORIES, PRIORITIES } from '#/db/schema/operations.ts';
+import { needs, writes } from '#/orpc.ts';
+import { createOrder, Order } from '../maintenance/model.ts';
+import { Id, Text } from '../shared.ts';
+import { lockTask } from './model.ts';
+
+/**
+ * A cleaner reports what is broken in the room they are cleaning. Taking the room off sale is
+ * maintenance's call, so `outOfOrder` needs that permission too.
+ */
+export const reportIssue = writes(PERMISSIONS.housekeepingWork)
+  .input(
+    z.object({
+      id: Id,
+      description: Text.min(1),
+      category: z.enum(ORDER_CATEGORIES).default('other'),
+      priority: z.enum(PRIORITIES).default('normal'),
+      outOfOrder: z.boolean().default(false),
+    }),
+  )
+  .output(Order)
+  .handler(async ({ input: { id, ...issue }, context: { tx, member } }) => {
+    if (issue.outOfOrder) needs(member, PERMISSIONS.maintenanceManage, 'take a room out of order');
+
+    const task = await lockTask(tx, id);
+
+    return createOrder(tx, member, {
+      ...issue,
+      propertyId: task.propertyId,
+      roomId: task.roomId,
+      asset: '',
+      assigneeId: null,
+      plannedStart: null,
+      plannedEnd: null,
+      housekeepingTaskId: task.id,
+    });
+  });
