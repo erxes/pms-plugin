@@ -2,7 +2,6 @@ import { orpc as core } from '@erxes/core-contract/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   NumberField,
-  PanelDescriptionEditor,
   PanelDescriptionField,
   PanelField,
   PanelFormRow,
@@ -12,7 +11,6 @@ import {
   fromAmountInput,
   type TRecordSlotProps,
   useMoney,
-  usePanelExpanded,
 } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -111,7 +109,6 @@ const Pricing = ({ service, save }: { service: MenuLine; save: SaveService }) =>
 /** Each field is saved as it changes, as erxes products are edited. */
 const Detail = ({ service }: { service: MenuLine }) => {
   const { t } = useTranslation('pms');
-  const expanded = usePanelExpanded();
   const save = useSave(service);
   // A member who may not see erxes products edits the menu line alone.
   const product = useServiceProduct(service.productId).data;
@@ -133,24 +130,13 @@ const Detail = ({ service }: { service: MenuLine }) => {
         </DetailRow>
       </PanelSection>
       <Pricing service={service} save={save} />
-      {!expanded && (
-        <div className="px-3 pb-3">
-          <PanelDescriptionField {...descriptionOf(service, save)} label={t('Description')} />
-        </div>
-      )}
+      <div className="px-3 pb-3">
+        <PanelDescriptionField {...descriptionOf(service, save)} label={t('Description')} />
+      </div>
     </>
   );
 };
 
 export const ServiceDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOne(contentId)}>{(service) => <Detail service={service} />}</Loaded>
-);
-
-const Description = ({ service }: { service: MenuLine }) => (
-  <PanelDescriptionEditor {...descriptionOf(service, useSave(service))} />
-);
-
-/** The description as a full-size tab: what guests read before they order. */
-export const ServiceDescription = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useOne(contentId)}>{(service) => <Description service={service} />}</Loaded>
 );

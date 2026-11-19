@@ -1,4 +1,4 @@
-import { IconAlignLeft, IconBellRinging, IconChecklist } from '@tabler/icons-react';
+import { IconBellRinging, IconChecklist } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { RECORDS } from '~/lib/records.ts';
 import { slot } from '~/lib/slot.ts';
@@ -20,12 +20,6 @@ export const SERVICE_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
       (loaded) => loaded.ServiceNew,
     ),
     tabs: [
-      {
-        value: 'description',
-        label: 'Description',
-        icon: IconAlignLeft,
-        component: slot(service, (loaded) => loaded.ServiceDescription),
-      },
       {
         value: 'orders',
         label: 'Orders',
