@@ -246,7 +246,7 @@ describe('team notifications', () => {
         userIds: [ids.admin],
         title: 'Service ordered: Massage ×2, room 101',
         body: 'Test Hotel · for 20 Nov, 10:00 · Strong pressure',
-        link: `/pms/services/${order.id}`,
+        link: `/pms/service-orders/${order.id}`,
         actorUserId: ids.owner,
       }),
     ]);

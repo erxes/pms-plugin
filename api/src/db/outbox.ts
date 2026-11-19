@@ -46,7 +46,7 @@ const PAGES: Partial<Record<EntityType, string>> = {
   room: 'rooms',
   housekeeping_task: 'housekeeping',
   maintenance_order: 'maintenance',
-  service_order: 'services',
+  service_order: 'service-orders',
   rate_plan: 'rates',
   property: 'properties',
   room_type: 'room-types',
