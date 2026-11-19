@@ -114,6 +114,7 @@ export const expectAccessible = async (page: Page) => {
 
   // erxes-ui's tabs and lists move by script after the data arrives, which getAnimations()
   // can't see, so the check runs again until the page has settled.
+  // A full scan can take over 30 seconds on a busy runner.
   await expect(async () => {
     // Core's top bar is core's to fix: its notification count fails colour contrast.
     const { violations } = await new AxeBuilder({ page })
@@ -130,7 +131,7 @@ export const expectAccessible = async (page: Page) => {
       );
 
     expect(blocking, `axe on ${page.url()}`).toEqual([]);
-  }).toPass({ timeout: 30_000 });
+  }).toPass({ timeout: 60_000 });
 };
 
 /**

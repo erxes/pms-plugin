@@ -40,9 +40,13 @@ const useSave = (service: MenuLine): SaveService => {
 
   // The code, category and pictures are read from erxes, so they are read again.
   const update = useMutation(
-    orpc.service.update.mutationOptions(
-      useAfterChange(() => void queryClient.invalidateQueries({ queryKey: core.products.key() })),
-    ),
+    orpc.service.update.mutationOptions({
+      ...useAfterChange(
+        () => void queryClient.invalidateQueries({ queryKey: core.products.key() }),
+      ),
+      // Each image save replaces the list, so send saves for the same product in order.
+      scope: { id: `pms-service-product-${service.productId}` },
+    }),
   );
 
   return can('pms.service.manage')
