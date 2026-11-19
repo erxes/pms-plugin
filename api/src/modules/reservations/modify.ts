@@ -136,6 +136,14 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
       price,
       totalAmount: price.total,
       depositAmount: Math.round((price.total * plan.depositPercent) / 100),
+      // A new plan brings its own terms; the same plan keeps the ones agreed at booking.
+      ...(plan.id === before.ratePlanId
+        ? {}
+        : {
+            cancellationPolicy: plan.cancellationPolicy.length
+              ? plan.cancellationPolicy
+              : rules.cancellationPolicy,
+          }),
     })
     .where(eq(reservations.id, before.id))
     .returning(reservationColumns);

@@ -198,6 +198,7 @@ const EVENT_FIELDS = {
     CATEGORY,
     PRIORITY,
     OUT_OF_ORDER,
+    ASSIGNEE,
   ],
   'pms.maintenance.order_completed': [
     ORDER,

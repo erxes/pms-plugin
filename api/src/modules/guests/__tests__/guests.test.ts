@@ -124,4 +124,33 @@ describe('guests', () => {
 
     await expect(client.reservation.list({})).resolves.toMatchObject({ items: [] });
   });
+
+  it('will not let a member who cannot see passport details clear them', async () => {
+    const org = newOrg();
+
+    const saved = await clientAs(org).guest.create({
+      firstName: 'Bat',
+      documentType: 'passport',
+      documentNumber: 'E1234567',
+    });
+
+    const withoutPersonal = clientAs(
+      org,
+      Object.values(PERMISSIONS).filter((action) => action !== PERMISSIONS.guestPersonal),
+    );
+
+    await expect(
+      withoutPersonal.guest.update({
+        customerId: saved.customerId,
+        documentType: '',
+        documentNumber: '',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      withoutPersonal.guest.update({ customerId: saved.customerId, notes: 'Late arrival' }),
+    ).resolves.toMatchObject({ notes: 'Late arrival', personalHidden: true });
+    await expect(clientAs(org).guest.get({ customerId: saved.customerId })).resolves.toMatchObject({
+      documentNumber: 'E1234567',
+    });
+  });
 });

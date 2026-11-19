@@ -1,0 +1,126 @@
+import { PluginJobDelivery } from '@erxes/core-contract';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { eventsTo } from '#/test/core-events.ts';
+import { payableInvoices, payInvoice } from '#/test/fake-payments.ts';
+import { Booked, booker, depositPlan, guest as onlineGuest } from '#/test/booking.ts';
+import { type Client, clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
+import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
+
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
+  const sdk = await importOriginal<typeof Sdk>();
+
+  return {
+    ...sdk,
+    verifyCoreJob: async (authorization: string | undefined, body: string) => {
+      if (authorization !== `Bearer ${JOB_TOKEN}`) throw new Error('invalid signature');
+
+      return PluginJobDelivery.parse(JSON.parse(body));
+    },
+    verifyCoreEvent: (authorization: string | undefined, body: string) =>
+      authorization === 'Bearer event'
+        ? Promise.resolve(sdk.DeliveredEvent.parse(JSON.parse(body)))
+        : Promise.reject(new Error('invalid signature')),
+  };
+});
+
+serveApi();
+
+const address = servedApp();
+const deliver = eventsTo(address);
+const call = websiteCaller(address);
+const book = booker(call);
+
+const booked = async (client: Client, nights = 1) => {
+  const place = await hotel(client);
+
+  const reservation = await client.reservation.create({
+    ...stayOf(place, 0, nights),
+    roomId: place.rooms[0]?.id,
+    guests: [guest],
+    confirm: true,
+  });
+
+  const { folio } = await client.reservation.get({ id: reservation.id });
+
+  return { reservation, folioId: folio.id };
+};
+
+const statuses = async (client: Client, folioId: string) =>
+  (await client.folio.get({ id: folioId })).payments.map((payment) => payment.status);
+
+describe('pending gateway invoices', () => {
+  it('cancels the QR invoice once the guest has paid in cash', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    await client.payment.request({ folioId });
+    await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
+    await runQueuedJobs(org);
+
+    expect(payableInvoices(org)).toHaveLength(0);
+    expect(await statuses(client, folioId)).toEqual(['cancelled', 'paid']);
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { paid: NIGHT, balance: 0 },
+    });
+  });
+
+  it('leaves the QR invoice payable while part of the folio is still owed', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client, 2);
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    await client.payment.request({ folioId, amount: NIGHT });
+    await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
+    await runQueuedJobs(org);
+
+    expect(payableInvoices(org)).toHaveLength(1);
+  });
+
+  it('cancels the deposit invoice of an online booking the desk cancels', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const plan = await depositPlan(client, place, 50);
+    const key = await websiteKey(client);
+    const made = Booked.parse((await book(key, place, plan.id, 'void')).body);
+
+    await call('/reservations/pay', key, { code: made.code, email: onlineGuest.email });
+    expect(payableInvoices(org)).toHaveLength(1);
+
+    const { items } = await client.reservation.list({});
+
+    await client.reservation.cancel({ id: items[0]?.id ?? '', reason: 'Plans changed' });
+    await runQueuedJobs(org);
+
+    expect(payableInvoices(org)).toHaveLength(0);
+  });
+
+  it('reopens a closed folio when a payment lands after all, so the money is seen', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+    const { invoiceId } = await client.payment.request({ folioId });
+
+    await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
+    await client.stay.checkOut({ id: stay.id });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({ status: 'closed' });
+
+    // The guest's bank app pays the old QR before core is asked to cancel it.
+    payInvoice(org, invoiceId ?? '');
+    await deliver(org, 'core.payment.paid', {
+      payload: { invoiceId, referenceType: 'pms_folio' },
+    });
+    await runQueuedJobs(org);
+
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      status: 'open',
+      totals: { paid: 2 * NIGHT, balance: -NIGHT },
+    });
+  });
+});

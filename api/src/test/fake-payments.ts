@@ -11,6 +11,7 @@ interface FakeInvoice {
   taxBuyer: TaxBuyer | null;
   taxReceipt: boolean;
   paid?: boolean;
+  cancelled?: boolean;
   expiresInMinutes: number | null;
 }
 
@@ -113,12 +114,26 @@ export const fakePayments = (org: string) => {
       return shown(invoice);
     },
     getInvoice: async ({ id }: { id: string }) => shown(invoiceOf(data, id)),
+    // Core cancels only what is still waiting to be paid.
+    cancelInvoice: async ({ id }: { id: string }) => {
+      const invoice = invoiceOf(data, id);
+
+      if (invoice.paid) throw new ORPCError('WRONG_STATUS', { status: 409 });
+
+      invoice.cancelled = true;
+
+      return shown(invoice);
+    },
   };
 };
 
 const shown = (invoice: FakeInvoice) => ({
   ...invoice,
-  status: invoice.paid ? ('paid' as const) : ('pending' as const),
+  status: invoice.paid
+    ? ('paid' as const)
+    : invoice.cancelled
+      ? ('cancelled' as const)
+      : ('pending' as const),
   paidAmount: invoice.paid ? invoice.amount : null,
   refundedAmount: 0,
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
@@ -181,7 +196,7 @@ export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get
 
 /** The organisation's invoices a payer could still pay in core. */
 export const payableInvoices = (org: string) =>
-  [...dataOf(org).invoices.values()].filter((invoice) => !invoice.paid);
+  [...dataOf(org).invoices.values()].filter((invoice) => !invoice.paid && !invoice.cancelled);
 
 /** Core issued a receipt for the invoice, as its eBarimt sync does once it is paid. */
 export const issueReceipt = (org: string, invoiceId: string, fields: Partial<FakeReceipt> = {}) => {

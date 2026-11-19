@@ -4,12 +4,13 @@ import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
-import { core, NOTIFY_JOB, REMIND_JOB } from '#/core.ts';
+import { core, NOTIFY_JOB, REMIND_JOB, VOID_INVOICES_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { services } from '#/db/schema/services.ts';
 import { logger } from '#/logger.ts';
-import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
+import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/invoices.ts';
+import { cancelPendingInvoices } from '#/modules/folios/pending.ts';
 import { sendReminders } from '#/modules/notifications/reminders.ts';
 import { sendNotices } from '#/modules/notifications/send.ts';
 import {
@@ -98,9 +99,19 @@ export const applyEvent = async (event: DeliveredEvent) => {
   if (subjectType !== 'customer' || !subjectId) return;
 
   if (type === 'core.customer.merged') {
-    const { mergedIds } = MergePayload.parse(payload);
+    const merged = MergePayload.safeParse(payload);
 
-    await withOrg(org, (tx) => mergeCustomers(tx, subjectId, mergedIds));
+    // Redelivery cannot mend a payload core sent wrong, so it is logged and dropped.
+    if (!merged.success) {
+      logger.error(
+        { orgId: org, subjectId, issues: merged.error.issues },
+        'Unreadable merge event',
+      );
+
+      return;
+    }
+
+    await withOrg(org, (tx) => mergeCustomers(tx, subjectId, merged.data.mergedIds));
 
     return;
   }
@@ -182,4 +193,5 @@ export const eventsRouter = (): Router => {
 const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
   [NOTIFY_JOB]: sendNotices,
   [REMIND_JOB]: (orgId) => sendReminders(orgId),
+  [VOID_INVOICES_JOB]: cancelPendingInvoices,
 };

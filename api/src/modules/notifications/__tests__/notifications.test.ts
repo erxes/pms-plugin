@@ -251,4 +251,23 @@ describe('team notifications', () => {
       }),
     ]);
   });
+
+  it('tells the member a new maintenance order is given to', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const place = await hotel(clientAs(org), 1);
+
+    const order = await clientAs(org).maintenance.create({
+      propertyId: place.property.id,
+      roomId: place.rooms[0]?.id,
+      description: 'Tap drips',
+      assigneeId: ids.maid,
+    });
+
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.maintenance.assigned')).toEqual([
+      expect.objectContaining({ userIds: [ids.maid], link: `/pms/maintenance/${order.id}` }),
+    ]);
+  });
 });
