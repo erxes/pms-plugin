@@ -31,7 +31,7 @@ import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../room
 import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
 import { assertNoOpenOrders } from '../services/model.ts';
-import { voidPendingInvoices } from '../folios/invoices.ts';
+import { reopened, voidPendingInvoices } from '../folios/invoices.ts';
 import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
@@ -96,7 +96,14 @@ const checkIn = writes(PERMISSIONS.stayManage)
 
     if (!place.room) throw fail('ROOM_REQUIRED', 'Assign a room first');
 
-    await assertPlaceFree(tx, reservation, place);
+    // A late arrival takes the room from today: a block that ended before does not refuse it.
+    const late = rules.today > reservation.checkIn && rules.today < reservation.checkOut;
+
+    await assertPlaceFree(
+      tx,
+      { ...reservation, checkIn: late ? rules.today : reservation.checkIn },
+      place,
+    );
     await assertReady(tx, place.room, rules.today);
 
     const guestId = await primaryGuestOf(tx, reservation);
@@ -206,7 +213,7 @@ const leaveEarly = async (
   member: PluginMember,
   leaving: { reservation: ReservationRow; folio: FolioRow; today: string },
 ) => {
-  const { reservation, folio, today } = leaving;
+  const { reservation, today } = leaving;
   const firstMorning = addDays(reservation.checkIn, 1);
   const departure = today > firstMorning ? today : firstMorning;
 
@@ -214,8 +221,12 @@ const leaveEarly = async (
 
   const price = shortened(reservation.price, departure);
   const unused = await roomNightsFrom(tx, reservation.id, departure);
-  const discounts = await discountLines(tx, reservation.id, folio.id);
+  const discounts = await discountLines(tx, reservation.id, leaving.folio.id);
   const reason = `Left on ${today}, before ${reservation.checkOut}`;
+
+  // Nights come off a folio closed during the stay too: it opens again, so the refund is seen.
+  const folio =
+    unused.length || discounts.length ? await reopened(tx, leaving.folio) : leaving.folio;
 
   await voidItems(tx, member, {
     itemIds: [...unused, ...discounts].map((item) => item.id),

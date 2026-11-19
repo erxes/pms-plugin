@@ -13,7 +13,10 @@ export const Short = z.string().trim().max(200);
 export const Email = z.union([z.email(), z.literal('')]);
 export const Labels = z.array(z.string().trim().min(1).max(100)).max(50);
 
-export const Money = z.int().min(0).max(1_000_000_000_00);
+/** The largest amount a line, a price or a payment holds, in the currency's smallest unit. */
+export const MAX_MONEY = 1_000_000_000_00;
+
+export const Money = z.int().min(0).max(MAX_MONEY);
 
 /** True when `value` has at most `places` decimals, allowing for float noise (0.1 + 0.2). */
 export const hasDecimals = (places: number) => (value: number) => {

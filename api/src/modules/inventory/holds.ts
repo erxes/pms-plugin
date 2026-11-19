@@ -3,7 +3,7 @@ import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { lockKey, type Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { holds } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
@@ -13,18 +13,22 @@ import { Day, Id, IdempotencyKey, Short } from '../shared.ts';
 import { assertAvailable, lockRoomType } from './availability.ts';
 import { fail, found } from '#/errors.ts';
 
-const { orgId, idempotencyKey, ...columns } = getTableColumns(holds);
+const { orgId, idempotencyKey, ...fields } = getTableColumns(holds);
+
+/**
+ * `live` is told by the database's clock, the one availability counts holds with, so a hold is
+ * never shown live after it stopped keeping its room.
+ */
+const columns = {
+  ...fields,
+  live: sql<boolean>`${holds.status} = 'active' and ${holds.expiresAt} > now()`,
+};
 
 const Hold = createSelectSchema(holds)
   .omit({ orgId: true, idempotencyKey: true })
   .extend({ live: z.boolean() });
 
-export type HoldRow = Omit<typeof holds.$inferSelect, 'orgId' | 'idempotencyKey'>;
-
-export const isLive = (hold: Pick<HoldRow, 'status' | 'expiresAt'>) =>
-  hold.status === 'active' && hold.expiresAt.getTime() > Date.now();
-
-const shown = (hold: HoldRow) => ({ ...hold, live: isLive(hold) });
+export type HoldRow = z.infer<typeof Hold>;
 
 export const loadHold = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(holds).where(eq(holds.id, id)))[0], 'hold');
@@ -50,6 +54,8 @@ const payloadOf = (hold: HoldRow) => ({
 });
 
 export const placeHold = async (tx: Tx, member: PluginMember, request: HoldRequest) => {
+  if (request.idempotencyKey) await lockKey(tx, member.orgId, request.idempotencyKey);
+
   const property = await openProperty(tx, request.propertyId);
   const roomType = await lockRoomType(tx, request.roomTypeId);
 
@@ -133,7 +139,7 @@ export const holdToUse = async (tx: Tx, id: string, use: HoldUse) => {
     hold.checkIn === use.checkIn &&
     hold.checkOut === use.checkOut;
 
-  if (!isLive(hold) || !matches) {
+  if (!hold.live || !matches) {
     throw fail('HOLD_GONE', 'That hold has expired, was released or is for another room or dates');
   }
 
@@ -176,12 +182,12 @@ const create = writes(PERMISSIONS.reservationManage)
     }),
   )
   .output(Hold)
-  .handler(async ({ input, context: { tx, member } }) => shown(await placeHold(tx, member, input)));
+  .handler(async ({ input, context: { tx, member } }) => placeHold(tx, member, input));
 
 const get = reads(PERMISSIONS.reservationView)
   .input(z.object({ id: Id }))
   .output(Hold)
-  .handler(async ({ input, context: { tx } }) => shown(await loadHold(tx, input.id)));
+  .handler(async ({ input, context: { tx } }) => loadHold(tx, input.id));
 
 const release = writes(PERMISSIONS.reservationManage)
   .input(z.object({ id: Id }))
@@ -195,7 +201,7 @@ const release = writes(PERMISSIONS.reservationManage)
       });
     }
 
-    return shown(await releaseHold(tx, member, hold.id));
+    return releaseHold(tx, member, hold.id);
   });
 
 export const holdProcedures = { create, get, release };

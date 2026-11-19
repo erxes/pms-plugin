@@ -93,9 +93,15 @@ export const folioPayments = table(
     paidAmount: money().notNull().default(0),
     refundedAmount: money().notNull().default(0),
     status: text({ enum: PAYMENT_STATUSES }).notNull().default('pending'),
+    idempotencyKey: text(),
     createdBy: text().notNull(),
   },
   (t) => [
+    uniqueIndex('pms_folio_payments_org_folio_idempotency_key').on(
+      t.orgId,
+      t.folioId,
+      t.idempotencyKey,
+    ),
     uniqueIndex('pms_folio_payments_org_invoice_key')
       .on(t.orgId, t.invoiceId)
       .where(sql`${t.invoiceId} is not null`),

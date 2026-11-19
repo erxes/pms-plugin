@@ -51,9 +51,11 @@ standard is kept, where the build differs, and what is not built yet.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
   An unpaid invoice is cancelled in core (the `void_invoices` job) once nothing is owed: the folio
-  closes, the reservation ends, or the guest pays another way or through another invoice. A payment that still lands on a
-  closed folio reopens it.
-  Cash and card are recorded with the outside reference.
+  closes, the reservation ends, or the guest pays another way or through another invoice. Whatever leaves a closed folio unsettled reopens it: a late
+  payment, a refund, nights taken off by an early check-out. Core's answers can arrive out of
+  order; one older than what is kept changes nothing, and a paid invoice that was never kept
+  here is kept when core reports it.
+  Cash and card are recorded with the outside reference, once for one `idempotencyKey`.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,

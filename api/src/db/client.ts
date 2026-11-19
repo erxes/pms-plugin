@@ -28,6 +28,13 @@ export const uniqueViolation = (error: unknown) => {
  * shows and accepts only that organisation's rows, so queries carry no org
  * filter, and every query that touches a table goes through here.
  */
+/**
+ * Makes the transactions that carry one idempotency key take turns, so the second finds what
+ * the first made. Take it before any row lock.
+ */
+export const lockKey = (tx: Tx, orgId: string, key: string) =>
+  tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${orgId}:${key}`}, 0))`);
+
 export const withOrg = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
   db.transaction(async (tx) => {
     await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
 import { Booking, createReservation, resolveParty } from '../reservations/create.ts';
-import { isLive, loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
+import { loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
 import { NewGuest } from '../guests/link.ts';
 import { loadRatePlan } from '../rates/quote.ts';
 import { Day, Id, IdempotencyKey, Text } from '../shared.ts';
@@ -24,7 +24,6 @@ const PublicHold = z.object({
 const shownHold = (hold: Awaited<ReturnType<typeof loadHold>>) => ({
   ...hold,
   expiresAt: hold.expiresAt.toISOString(),
-  live: isLive(hold),
 });
 
 /** Website keys never meet the desk's: each is stored with this prefix. */
@@ -108,7 +107,7 @@ const reserve = siteCallsCore('booking')
     await withOrg(current.orgId, async (tx) => {
       const hold = await holdOfSite(tx, current, input.holdId);
 
-      if (hold.status !== 'confirmed' && !isLive(hold)) {
+      if (hold.status !== 'confirmed' && !hold.live) {
         throw fail('HOLD_GONE', 'That hold has expired or was released');
       }
     });

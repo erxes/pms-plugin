@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button, fromAmountInput, toAmountInput } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { DetailRow, PanelForm, RowInput, RowSelect, RowSwitch } from '~/components/Panel.tsx';
@@ -33,6 +34,8 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterChange(done)));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
+  // One key for this form: a double press records the payment once.
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
 
   const save = (form: FormData) => {
     const method = recorded.find((on) => on === text(form, 'method'));
@@ -44,6 +47,7 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
       method,
       amount: fromAmountInput(text(form, 'amount'), folio.currency),
       reference: text(form, 'reference'),
+      idempotencyKey,
     });
   };
 
