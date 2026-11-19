@@ -7,7 +7,12 @@ import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail, found } from '#/errors.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(services);
-const { orgId: _orderOrg, ...orderColumns } = getTableColumns(serviceOrders);
+
+const {
+  orgId: _orderOrg,
+  idempotencyKey: _orderKey,
+  ...orderColumns
+} = getTableColumns(serviceOrders);
 
 export { orderColumns };
 
@@ -32,9 +37,12 @@ export const selectServices = (tx: Tx) =>
 export const loadService = async (tx: Tx, id: string) =>
   found((await selectServices(tx).where(eq(services.id, id)))[0], 'service');
 
-export type OrderRow = Omit<typeof serviceOrders.$inferSelect, 'orgId'>;
+export type OrderRow = Omit<typeof serviceOrders.$inferSelect, 'orgId' | 'idempotencyKey'>;
 
-export const ServiceOrder = createSelectSchema(serviceOrders).omit({ orgId: true });
+export const ServiceOrder = createSelectSchema(serviceOrders).omit({
+  orgId: true,
+  idempotencyKey: true,
+});
 
 /** Locks an order to change it; `reservationId` finds it only when it is that stay's. */
 export const lockOrder = async (tx: Tx, id: string, reservationId?: string) =>
@@ -80,15 +88,18 @@ export const assertIn = (order: OrderRow, statuses: OrderRow['status'][]) => {
   }
 };
 
-/** A stay ends with its orders settled: one left open could not be charged to a closed folio. */
-export const assertNoOpenOrders = async (tx: Tx, reservation: { id: string; number: string }) => {
-  const count = await tx.$count(
+export const openOrders = (tx: Tx, reservationId: string) =>
+  tx.$count(
     serviceOrders,
     and(
-      eq(serviceOrders.reservationId, reservation.id),
+      eq(serviceOrders.reservationId, reservationId),
       inArray(serviceOrders.status, ['requested', 'accepted']),
     ),
   );
+
+/** A stay ends with its orders settled: one left open could not be charged to a closed folio. */
+export const assertNoOpenOrders = async (tx: Tx, reservation: { id: string; number: string }) => {
+  const count = await openOrders(tx, reservation.id);
 
   if (count) {
     throw fail(

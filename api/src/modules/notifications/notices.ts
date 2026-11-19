@@ -40,6 +40,7 @@ const KEYS = [
   'pms.maintenance.assigned',
   'pms.maintenance.done',
   'pms.service.ordered',
+  'pms.service.guest_cancelled',
   'pms.reminder.today',
   'pms.reminder.not_arrived',
   'pms.reminder.late_checkout',
@@ -164,6 +165,13 @@ const NOTICES: Record<NoticeKey, Notice> = {
   'pms.service.ordered': {
     label: 'Service ordered',
     triggers: ['pms.service.ordered'],
+    on: true,
+    roles: MANAGERS,
+  },
+  'pms.service.guest_cancelled': {
+    label: 'Guest cancelled a service',
+    triggers: ['pms.service.cancelled'],
+    when: (payload) => payload.by === 'guest',
     on: true,
     roles: MANAGERS,
   },

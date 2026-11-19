@@ -16,6 +16,12 @@ beforeAll(async () => {
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;
 
+/** What a guest's app sends: the service, and a key so sending it twice orders once. */
+const asked = (serviceId: string, idempotencyKey = `first-${serviceId}`) => ({
+  serviceId,
+  idempotencyKey,
+});
+
 /** What a guest sees of an order: nothing else, so no internal field leaks. */
 const GuestOrder = z.strictObject({
   id: z.string(),
@@ -108,7 +114,7 @@ describe('guest service orders', () => {
     const ordered = await send(`${path}/orders`, {
       token,
       body: {
-        serviceId: massage.id,
+        ...asked(massage.id),
         quantity: 2,
         wantedAt: '2026-11-20T10:00:00.000Z',
         note: 'After the pool',
@@ -149,9 +155,9 @@ describe('guest service orders', () => {
     const { token, massage, path } = await signedInGuest();
 
     expect((await send(`${path}/services`, { token })).status).toBe(200);
-    await expect(
-      send(`${path}/orders`, { token, body: { serviceId: massage.id } }),
-    ).resolves.toMatchObject({ status: 409, body: { code: 'NOT_IN_HOUSE' } });
+    await expect(send(`${path}/orders`, { token, body: asked(massage.id) })).resolves.toMatchObject(
+      { status: 409, body: { code: 'NOT_IN_HOUSE' } },
+    );
   });
 
   it("keeps out other guests, other hotels' guests and other stays' orders", async () => {
@@ -168,7 +174,7 @@ describe('guest service orders', () => {
       for (const [route, body] of [
         ['/services', undefined],
         ['/orders', undefined],
-        ['/orders', { serviceId: massage.id }],
+        ['/orders', asked(massage.id)],
       ] as const) {
         await expect(send(`${path}${route}`, { token: other, body })).resolves.toMatchObject({
           status: 404,
@@ -200,15 +206,15 @@ describe('guest service orders', () => {
 
     await client.service.update({ id: massage.id, active: false });
 
-    await expect(
-      send(`${path}/orders`, { token, body: { serviceId: massage.id } }),
-    ).resolves.toMatchObject({ status: 404, body: { data: { record: 'service' } } });
+    await expect(send(`${path}/orders`, { token, body: asked(massage.id) })).resolves.toMatchObject(
+      { status: 404, body: { data: { record: 'service' } } },
+    );
     await expect(send(`${path}/services`, { token })).resolves.toEqual({ status: 200, body: [] });
   });
 
   it('leaves an order staff accepted to the hotel', async () => {
     const { client, token, massage, path } = await inHouse();
-    const ordered = await send(`${path}/orders`, { token, body: { serviceId: massage.id } });
+    const ordered = await send(`${path}/orders`, { token, body: asked(massage.id) });
     const { id } = GuestOrder.parse(ordered.body);
 
     await client.serviceOrder.accept({ id });
@@ -225,9 +231,7 @@ describe('guest service orders', () => {
     await client.website.update({ enabled: false, access: [], propertyIds: [] });
 
     expect((await send(`${path}/services`, { token })).status).toBe(403);
-    expect((await send(`${path}/orders`, { token, body: { serviceId: massage.id } })).status).toBe(
-      403,
-    );
+    expect((await send(`${path}/orders`, { token, body: asked(massage.id) })).status).toBe(403);
   });
 
   it('tells the guest when tax comes on top of the price', async () => {
@@ -238,9 +242,80 @@ describe('guest service orders', () => {
     const tax = { taxPercent: 10, taxIncluded: false };
 
     await expect(send(`${path}/services`, { token })).resolves.toMatchObject({ body: [tax] });
+    await expect(send(`${path}/orders`, { token, body: asked(massage.id) })).resolves.toMatchObject(
+      { status: 200, body: tax },
+    );
+    await expect(send(`${path}/orders`, { token })).resolves.toMatchObject({ body: [tax] });
+  });
+
+  it('orders once when the app sends an order twice', async () => {
+    const { org, client, place, token, massage, reservation, path } = await inHouse();
+    const first = await send(`${path}/orders`, { token, body: asked(massage.id) });
+    const again = await send(`${path}/orders`, { token, body: asked(massage.id) });
+
+    expect(first.status).toBe(200);
+    expect(again).toEqual(first);
+    await expect(
+      client.serviceOrder.list({ reservationId: reservation.id }),
+    ).resolves.toMatchObject({ items: [{ id: GuestOrder.parse(first.body).id }] });
+
+    const pool = await client.service.create({
+      propertyId: place.property.id,
+      productId: (await addProduct(org, { name: 'Pool', kind: 'service', price: 100 })).id,
+    });
+
+    await expect(
+      send(`${path}/orders`, { token, body: asked(pool.id, asked(massage.id).idempotencyKey) }),
+    ).resolves.toMatchObject({
+      status: 409,
+      body: { code: 'TAKEN', data: { field: 'idempotencyKey' } },
+    });
     await expect(
       send(`${path}/orders`, { token, body: { serviceId: massage.id } }),
-    ).resolves.toMatchObject({ status: 200, body: tax });
-    await expect(send(`${path}/orders`, { token })).resolves.toMatchObject({ body: [tax] });
+    ).resolves.toMatchObject({ status: 400 });
+  });
+
+  it('stops a stay at twenty open orders, and takes more once some are settled', async () => {
+    const { client, token, massage, reservation, path } = await inHouse();
+    const open = [];
+
+    for (let count = 0; count < 20; count += 1) {
+      open.push(
+        await client.serviceOrder.create({ reservationId: reservation.id, serviceId: massage.id }),
+      );
+    }
+
+    await expect(send(`${path}/orders`, { token, body: asked(massage.id) })).resolves.toMatchObject(
+      { status: 409, body: { code: 'TOO_MANY_ORDERS', data: { max: 20 } } },
+    );
+    await expect(
+      client.serviceOrder.create({ reservationId: reservation.id, serviceId: massage.id }),
+    ).rejects.toMatchObject({ code: 'TOO_MANY_ORDERS' });
+
+    await client.serviceOrder.complete({ id: open[0]?.id ?? '' });
+
+    expect((await send(`${path}/orders`, { token, body: asked(massage.id) })).status).toBe(200);
+  });
+
+  it('takes no orders for a property the website does not serve', async () => {
+    const { client, token, massage, path } = await inHouse();
+    const other = await hotel(client);
+
+    await client.website.update({
+      enabled: true,
+      access: ['catalog'],
+      propertyIds: [other.property.id],
+    });
+
+    for (const body of [undefined, asked(massage.id)]) {
+      await expect(send(`${path}/orders`, { token, body })).resolves.toMatchObject(
+        body ? { status: 403, body: { code: 'BOOKING_OFF' } } : { status: 200 },
+      );
+    }
+
+    await expect(send(`${path}/services`, { token })).resolves.toMatchObject({
+      status: 403,
+      body: { code: 'BOOKING_OFF' },
+    });
   });
 });

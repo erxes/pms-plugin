@@ -51,7 +51,7 @@ standard is kept, where the build differs, and what is not built yet.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
   An unpaid invoice is cancelled in core (the `void_invoices` job) once nothing is owed: the folio
-  closes, the reservation ends, or the guest pays another way. A payment that still lands on a
+  closes, the reservation ends, or the guest pays another way or through another invoice. A payment that still lands on a
   closed folio reopens it.
   Cash and card are recorded with the outside reference.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
@@ -78,7 +78,11 @@ standard is kept, where the build differs, and what is not built yet.
   service, whatever the order's status. A wanted time is a
   request: no slot or staff is booked. Marking an order done posts one folio charge whose source
   is the order (`service_order`), so doing it twice charges once, and a closed folio refuses it.
-  A guest checks out only once every order is done or cancelled (`ORDERS_OPEN`).
+  A guest checks out only once every order is done or cancelled (`ORDERS_OPEN`), so a stay holds
+  at most 20 open orders (`TOO_MANY_ORDERS`). A guest's app sends an `idempotencyKey`, so an order
+  sent twice is one order. A guest may take back an order staff have not accepted; managers are
+  told, since staff may have served it without accepting. Service staff find the guest with
+  `serviceOrder.inHouse`, their only view of reservations.
 
 ## Lifecycles
 
@@ -127,7 +131,7 @@ Settings › Notifications lists 21 things the team can hear about, in six group
 (new, confirmed, changed, cancelled, no-show, paid but no room free), money (payment received,
 refunded), availability (a room type running out or sold out on a night), rooms and work (room
 out of order, cleaning given, room ready to inspect, maintenance opened, given, done), services
-(a service ordered) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
+(a service ordered, a guest cancelling one) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
 or off and goes to picked members, roles and, where it fits, the person responsible (who made the
 reservation, the person given the task, who opened it). A notice not saved there keeps its
 default. The member who did the action is never told.
@@ -166,6 +170,9 @@ which uses the email or phone core has for them.
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
+  A guest still in house after their check-out day keeps the room off sale for that night, and
+  the late check-out reminder names them, but the extra nights are charged only when the desk
+  extends the stay.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
 - Split folios, city ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an

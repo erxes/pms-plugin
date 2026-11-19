@@ -97,6 +97,7 @@ const useDetailActions = (order: ServiceOrderRecord): DetailAction[] => {
 const Facts = ({ order }: Props) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const { can } = useAccess();
   const valueName = useLabel();
   const duration = useDurationText();
 
@@ -137,13 +138,17 @@ const Facts = ({ order }: Props) => {
         {order.note}
       </DetailRow>
       <DetailRow label={t('Reservation')} icon={FIELD_ICONS.reservation}>
-        <RowButton
-          onClick={() =>
-            open({ contentType: RECORDS.reservation.type, contentId: order.reservationId })
-          }
-        >
-          {order.reservationNumber}
-        </RowButton>
+        {can('pms.reservation.view') ? (
+          <RowButton
+            onClick={() =>
+              open({ contentType: RECORDS.reservation.type, contentId: order.reservationId })
+            }
+          >
+            {order.reservationNumber}
+          </RowButton>
+        ) : (
+          order.reservationNumber
+        )}
       </DetailRow>
       <DetailRow label={t('Guest')} icon={FIELD_ICONS.customer}>
         <GuestName name={order.guestName} />

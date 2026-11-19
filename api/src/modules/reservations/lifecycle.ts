@@ -25,7 +25,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { confirmReservation, payloadOf, placeOf } from './place.ts';
-import { voidPendingInvoices } from '../folios/pending.ts';
+import { voidPendingInvoices } from '../folios/invoices.ts';
 import { fail, found } from '#/errors.ts';
 
 interface Ending {

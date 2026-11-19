@@ -248,7 +248,10 @@ const serviceMessage = async (
   const where = order.room ? `room ${order.room}` : order.number;
 
   return {
-    title: `Service ordered: ${labelOf(order)}, ${where}`,
+    title:
+      notice === 'pms.service.guest_cancelled'
+        ? `Guest cancelled: ${labelOf(order)}, ${where}`
+        : `Service ordered: ${labelOf(order)}, ${where}`,
     body: [
       order.property,
       order.wantedAt

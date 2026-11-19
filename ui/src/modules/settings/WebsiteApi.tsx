@@ -123,6 +123,9 @@ const PropertyRows = ({
   const { t } = useTranslation('pms');
   const { properties } = useProperty();
   const all = chosen.length === 0;
+  // An empty list means every property, so the last one chosen can't be unticked by itself:
+  // that would open them all. Tick another one first, or choose All properties.
+  const last = chosen.length === 1 ? chosen[0] : undefined;
 
   const toggle = (id: string, on: boolean) =>
     save({ propertyIds: on ? [...chosen, id] : chosen.filter((other) => other !== id) });
@@ -142,11 +145,19 @@ const PropertyRows = ({
             key={property.id}
             label={property.name}
             checked={!all && chosen.includes(property.id)}
-            disabled={saving}
+            disabled={saving || property.id === last}
             onChange={(on) => toggle(property.id, on)}
           />
         ))}
       </ul>
+      {last && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'website-last-property-hint',
+            'The website shows this property only. To take it off, tick another one or choose All properties.',
+          )}
+        </p>
+      )}
     </div>
   );
 };

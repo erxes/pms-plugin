@@ -67,21 +67,30 @@ const customerBase = os.$context<{ customer: CustomerSignIn }>().errors(ERRORS);
 /** Guests are served while the hotel's website API is on, and change bookings while booking is. */
 const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
   const [row] = await tx
-    .select({ enabled: websiteAccess.enabled, access: websiteAccess.access })
+    .select({
+      enabled: websiteAccess.enabled,
+      access: websiteAccess.access,
+      propertyIds: websiteAccess.propertyIds,
+    })
     .from(websiteAccess);
 
   if (!row?.enabled || (group && !row.access.includes(group))) {
     throw fail('BOOKING_OFF', 'This hotel has turned off online booking');
   }
+
+  return row.propertyIds;
 };
 
-/** A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on too. */
+/**
+ * A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on
+ * too. `propertyIds` are the properties the hotel's website serves, none meaning all.
+ */
 export const guest = (group?: WebsiteGroup) =>
   customerBase.use(async ({ context: { customer }, next }) =>
     withOrg(customer.orgId, async (tx) => {
-      await websiteOn(tx, group);
+      const propertyIds = await websiteOn(tx, group);
 
-      return next({ context: { tx, member: websiteMember(customer.orgId) } });
+      return next({ context: { tx, member: websiteMember(customer.orgId), propertyIds } });
     }),
   );
 

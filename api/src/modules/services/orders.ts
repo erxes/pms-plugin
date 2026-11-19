@@ -23,6 +23,7 @@ import {
   ServiceOrder,
 } from './model.ts';
 import { cancelOrder, eventOf, OrderFields, placeOrder } from './place.ts';
+import { inHouse } from './stays.ts';
 import { found } from '#/errors.ts';
 
 /**
@@ -188,7 +189,7 @@ const cancel = writes(PERMISSIONS.serviceWork)
 
     assertIn(order, ['requested', 'accepted']);
 
-    return cancelOrder(tx, member, order, input.reason);
+    return cancelOrder(tx, member, order, input.reason, 'desk');
   });
 
-export const serviceOrderProcedures = { list, get, create, accept, complete, cancel };
+export const serviceOrderProcedures = { list, get, inHouse, create, accept, complete, cancel };
