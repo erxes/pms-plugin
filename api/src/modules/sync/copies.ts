@@ -107,6 +107,10 @@ export const mergeCustomers = async (tx: Tx, keepId: string, mergedIds: string[]
     .update(reservations)
     .set({ customerId: keepId })
     .where(inArray(reservations.customerId, mergedIds));
+  await tx
+    .update(websiteBookings)
+    .set({ customerId: keepId })
+    .where(inArray(websiteBookings.customerId, mergedIds));
 };
 
 /**

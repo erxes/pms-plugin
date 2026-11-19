@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -242,22 +242,27 @@ export const roomCharges = ({
       sourceId: `${reservationId}:${night.date}`,
     }));
 
+  return withDiscount ? [...nights, ...discountCharge(reservationId, price)] : nights;
+};
+
+/** The reservation's discount as a folio line, or nothing when it has none. */
+export const discountCharge = (reservationId: string, price: PriceSnapshot): Charge[] => {
   const first = price.nights[0]?.date;
 
-  if (!withDiscount || !price.discount || first === undefined) return nights;
+  if (!price.discount || first === undefined) return [];
 
   const tax = taxOn(price.discount, price.taxPercent, price.taxIncluded);
 
   return [
-    ...nights,
     {
-      kind: 'discount' as const,
+      kind: 'discount',
       description: 'Discount',
       sourceType: SYSTEM_SOURCES.discount,
+      sourceId: reservationId,
       serviceDate: first,
       unitPrice: -price.discount,
       taxAmount: -tax,
-      amount: -gross(price.discount, tax),
+      amount: -(price.taxIncluded ? price.discount : price.discount + tax),
     },
   ];
 };
@@ -276,15 +281,32 @@ export const voidItems = async (
     .returning(itemFields);
 };
 
-export const roomNightsFrom = (tx: Tx, folioId: string, from: string) =>
+/** A reservation's room-night lines from `from` on, on whichever folio they now sit. */
+export const roomNightsFrom = (tx: Tx, reservationId: string, from: string) =>
   tx
     .select({ id: folioItems.id })
     .from(folioItems)
     .where(
       and(
-        eq(folioItems.folioId, folioId),
         eq(folioItems.sourceType, SYSTEM_SOURCES.roomNight),
+        like(folioItems.sourceId, `${reservationId}:%`),
         isNull(folioItems.voidedAt),
         sql`${folioItems.serviceDate} >= ${from}`,
+      ),
+    );
+
+/** A reservation's live discount lines. One posted before lines named the reservation sits on its folio. */
+export const discountLines = (tx: Tx, reservationId: string, folioId: string) =>
+  tx
+    .select({ id: folioItems.id })
+    .from(folioItems)
+    .where(
+      and(
+        eq(folioItems.sourceType, SYSTEM_SOURCES.discount),
+        isNull(folioItems.voidedAt),
+        or(
+          eq(folioItems.sourceId, reservationId),
+          and(isNull(folioItems.sourceId), eq(folioItems.folioId, folioId)),
+        ),
       ),
     );

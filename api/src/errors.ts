@@ -145,6 +145,13 @@ export const fromCore =
     return passCoreError(what)(error);
   };
 
+/**
+ * A refusal the state of the hotel caused (409: sold out, no rate, too many guests), as opposed
+ * to a bad request or a fault. The caller may report it and carry on.
+ */
+export const isConflict = (error: unknown): error is ORPCError<ErrorCode, unknown> =>
+  error instanceof ORPCError && error.defined && error.status === 409;
+
 /** `row`, or `NOT_FOUND` naming the record when there is none. */
 export const found = <T>(row: T | undefined, record: RecordKind): T => {
   if (row === undefined) {

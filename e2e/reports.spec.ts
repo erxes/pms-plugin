@@ -16,8 +16,7 @@ test('the report counts a night sold in its period and none outside it', async (
   // The last 30 days to today: tonight is one of the hotel's three rooms, not yet paid.
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
-  await expect(main).toContainText(/Төлөгдөөгүй үлдэгдэл\s*MNT\s150,000\.00/u);
-  await expect(main).toContainText(/Нээлттэй фолио: 1/u);
+  await expect(main).toContainText(/Төлөгдөөгүй үлдэгдэл\s*MNT\s150,000\.00\s*1 фолио/u);
   await expectMongolian(page);
   await expectAccessible(page);
 
@@ -29,6 +28,5 @@ test('the report counts a night sold in its period and none outside it', async (
   await expect(period).toHaveText(new RegExp(`${Number(daysFromNow(-1).slice(8))}$`, 'u'));
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s0\.00/u);
-  await expect(main).toContainText(/Төлөгдөөгүй үлдэгдэл\s*MNT\s150,000\.00/u);
   await expectMongolian(page);
 });

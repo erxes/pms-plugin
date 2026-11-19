@@ -6,7 +6,9 @@ import { RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
+import { sql } from 'drizzle-orm';
 import { config, PLUGIN } from '#/config.ts';
+import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { logger } from '#/logger.ts';
@@ -109,8 +111,15 @@ export const createApp = (log = logger) => {
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.
   app.use(['/api/rpc', '/api/v1', '/ui'], anyOrigin);
 
-  app.get('/health', (_req, res) => {
-    res.json({ ok: true });
+  // Answers 503 while Postgres is unreachable, so the container is restarted or taken out.
+  app.get('/health', async (_req, res) => {
+    try {
+      await db.execute(sql`select 1`);
+      res.json({ ok: true });
+    } catch (error) {
+      logger.error({ err: error }, 'Health check: the database did not answer');
+      res.status(503).json({ ok: false });
+    }
   });
 
   app.use('/api', eventsRouter());

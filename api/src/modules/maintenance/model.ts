@@ -60,14 +60,18 @@ export const blockFor = async (tx: Tx, member: PluginMember, order: OrderRow) =>
   });
 };
 
+export const assertPlanned = (order: Pick<OrderInput, 'plannedStart' | 'plannedEnd'>) => {
+  if (order.plannedStart && order.plannedEnd && order.plannedEnd < order.plannedStart) {
+    throw fail('ENDS_BEFORE_START', 'The repair must end on or after the day it starts');
+  }
+};
+
 export const createOrder = async (
   tx: Tx,
   member: PluginMember,
   request: OrderInput & { housekeepingTaskId?: string | null },
 ) => {
-  if (request.plannedStart && request.plannedEnd && request.plannedEnd < request.plannedStart) {
-    throw fail('ENDS_BEFORE_START', 'The repair must end on or after the day it starts');
-  }
+  assertPlanned(request);
 
   const room = request.roomId ? await loadRoom(tx, request.roomId) : null;
 

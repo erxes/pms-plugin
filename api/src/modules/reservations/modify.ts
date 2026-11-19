@@ -94,6 +94,9 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
 
   if (next.checkIn !== before.checkIn) assertDates(next, rules.today);
 
+  if (!sameType && place.booked.status !== 'active')
+    throw fail('WRONG_STATUS', `${place.booked.name} is not sold`, { status: place.booked.status });
+
   if (plan.propertyId !== property.id)
     throw fail('WRONG_PROPERTY', 'That rate plan is in another property', { field: 'ratePlanId' });
 

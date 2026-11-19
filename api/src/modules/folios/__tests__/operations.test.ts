@@ -301,4 +301,18 @@ describe('reports', () => {
     expect(summary.total).toMatchObject({ sold: 3, roomRevenue: 3 * NIGHT, occupancy: 37.5 });
     expect(summary.channels).toMatchObject([{ channel: 'direct', reservations: 2, nights: 3 }]);
   });
+
+  it('refuses a quantity with more than three decimals', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { folioId } = await inHouse(client, await hotel(client), 1);
+    const minibar = await addProduct(org, { name: 'Minibar', price: 5000 });
+
+    await expect(
+      client.folio.addCharge({ folioId, productId: minibar.id, quantity: 1.0004 }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      client.folio.addCharge({ folioId, productId: minibar.id, quantity: 1.5 }),
+    ).resolves.toMatchObject({ quantity: 1.5, amount: 7500 });
+  });
 });

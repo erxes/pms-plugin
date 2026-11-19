@@ -13,7 +13,7 @@ import { Day, Id } from '../shared.ts';
 import { nightsOfProperty, roomTypeColumns } from './availability.ts';
 import { fail } from '#/errors.ts';
 
-const grid = reads(PERMISSIONS.view)
+const grid = reads(PERMISSIONS.reservationView)
   .input(z.object({ propertyId: Id, from: Day, to: Day }))
   .output(
     z.object({

@@ -85,6 +85,7 @@ const FRONT_DESK: Permission[] = [
   P.stayManage,
   P.guestView,
   P.guestManage,
+  P.guestPersonal,
   P.housekeepingView,
   P.maintenanceView,
   P.serviceView,

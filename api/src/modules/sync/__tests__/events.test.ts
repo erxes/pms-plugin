@@ -1,7 +1,6 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { DeliveredEvent } from '@erxes/plugin-sdk';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
-import { createApp } from '#/server.ts';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { z } from 'zod';
 import {
   addCustomer,
   addProduct,
@@ -11,7 +10,11 @@ import {
   editProduct,
   mergeInCore,
 } from '#/test/fake-core.ts';
+import { guest, Hold, holdFor } from '#/test/booking.ts';
 import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { fakeCustomerTokens } from '#/test/session.ts';
+import { eventsTo } from '#/test/core-events.ts';
+import { servedApp, websiteKey } from '#/test/website.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   const sdk = await importOriginal<typeof Sdk>();
@@ -25,75 +28,8 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
   };
 });
 
-let base = '';
-let server: ReturnType<ReturnType<typeof createApp>['listen']>;
-
-beforeAll(async () => {
-  await new Promise<void>((resolve) => {
-    server = createApp().listen(0, () => resolve());
-  });
-
-  const address = server.address();
-
-  if (!address || typeof address === 'string') throw new Error('not listening on a port');
-
-  base = `http://127.0.0.1:${address.port}`;
-});
-
-afterAll(() => {
-  server.close();
-});
-
-let serial = 0;
-
-interface About {
-  subjectId?: string;
-  entityId?: string;
-  payload?: Record<string, unknown>;
-  token?: string;
-}
-
-const deliver = async (org: string, type: string, about: About) => {
-  serial += 1;
-
-  const at = new Date().toISOString();
-  const id = `event-${serial}`;
-
-  const event = DeliveredEvent.parse({
-    id,
-    type,
-    organizationId: org,
-    createdAt: at,
-    data: {
-      id,
-      source: 'core',
-      type,
-      version: 1,
-      payload: about.payload ?? {},
-      summary: null,
-      link: null,
-      subjectType: about.subjectId ? 'customer' : null,
-      subjectId: about.subjectId ?? null,
-      entityType: about.entityId ? 'product' : null,
-      entityId: about.entityId ?? null,
-      actorType: 'user',
-      actorId: 'someone',
-      occurredAt: at,
-      createdAt: at,
-    },
-  });
-
-  const response = await fetch(`${base}/api/events`, {
-    method: 'POST',
-    headers: {
-      authorization: `Bearer ${about.token ?? 'event'}`,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify(event),
-  });
-
-  return response.status;
-};
+const address = servedApp();
+const deliver = eventsTo(address);
 
 describe('events from core', () => {
   it("shows a customer's new name and phone after erxes changes them", async () => {
@@ -359,5 +295,50 @@ describe('events from core', () => {
     await expect(client.guest.list({})).resolves.toMatchObject({
       items: [{ customerId: kept.id, notes: 'Vegan' }],
     });
+  });
+
+  it("keeps a merged customer's online bookings under the one erxes kept", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const key = await websiteKey(client);
+    const tokenFor = await fakeCustomerTokens();
+    const twin = addCustomer(org, { firstName: 'Saraa', primaryEmail: guest.email });
+    const kept = addCustomer(org, { firstName: 'Saraa', primaryPhone: '99110022' });
+
+    const post = (path: string, body: unknown, token?: string) =>
+      fetch(`${address()}${path}`, {
+        method: 'POST',
+        headers: {
+          'x-api-key': key,
+          'content-type': 'application/json',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      }).then((response) => response.json());
+
+    const hold = Hold.parse(await post('/public/v1/holds', holdFor(place, 'hold-merge')));
+
+    const booked = z
+      .object({ number: z.string() })
+      .parse(
+        await post(
+          '/public/v1/reservations',
+          { holdId: hold.id, ratePlanId: place.plan.id, guest, idempotencyKey: 'book-merge' },
+          await tokenFor(org, twin.id),
+        ),
+      );
+
+    mergeInCore(org, kept.id, [twin.id]);
+    await deliver(org, 'core.customer.merged', {
+      subjectId: kept.id,
+      payload: { mergedIds: [twin.id] },
+    });
+
+    const mine = await fetch(`${address()}/customer/reservations`, {
+      headers: { authorization: `Bearer ${await tokenFor(org, kept.id)}` },
+    }).then((response) => response.json());
+
+    expect(mine).toMatchObject([{ number: booked.number }]);
   });
 });

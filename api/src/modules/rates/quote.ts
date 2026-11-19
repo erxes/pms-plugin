@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { ratePlans, rates } from '#/db/schema/rates.ts';
 import type { PriceSnapshot as Snapshot } from '#/db/schema/reservations.ts';
-import { daysBetween, nightsOf, weekdayOf } from '#/lib/dates.ts';
+import { daysBetween, MAX_NIGHTS, nightsOf, weekdayOf } from '#/lib/dates.ts';
 import type { RoomTypeRow } from '../inventory/availability.ts';
 import { fail, found } from '#/errors.ts';
 
@@ -122,8 +122,18 @@ const totalled = (price: Omit<Snapshot, 'roomTotal' | 'tax' | 'total' | 'quotedA
   };
 };
 
-export const shortened = (price: Snapshot, checkOut: string) =>
-  totalled({ ...price, nights: price.nights.filter((night) => night.date < checkOut) });
+/**
+ * The price of a stay cut short at `checkOut`. The discount shrinks with the room total, so a
+ * guest who leaves early keeps the same share off, not the whole amount.
+ */
+export const shortened = (price: Snapshot, checkOut: string) => {
+  const nights = price.nights.filter((night) => night.date < checkOut);
+  const kept = nights.reduce((sum, night) => sum + night.price, 0);
+
+  const discount = price.roomTotal > 0 ? Math.round((price.discount * kept) / price.roomTotal) : 0;
+
+  return totalled({ ...price, nights, discount });
+};
 
 export interface QuoteRequest extends Party {
   plan: RatePlanRow;
@@ -139,7 +149,8 @@ export interface QuoteRequest extends Party {
 const assertLength = (plan: RatePlanRow, nights: number) => {
   if (nights < 1) throw fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out must be after check-in');
 
-  if (nights > 365) throw fail('TOO_MANY_DAYS', 'A stay is at most 365 nights', { max: 365 });
+  if (nights > MAX_NIGHTS)
+    throw fail('TOO_MANY_DAYS', `A stay is at most ${MAX_NIGHTS} nights`, { max: MAX_NIGHTS });
 
   if (nights < plan.minStay) {
     throw fail('STAY_LENGTH', `${plan.name} needs at least ${plan.minStay} nights`, {

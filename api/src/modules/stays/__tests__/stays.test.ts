@@ -239,4 +239,28 @@ describe('stays', () => {
       folio: { status: 'open', totals: { balance: NIGHT } },
     });
   });
+
+  it('keeps the same share of the discount when a guest leaves early', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 3),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      discount: 150_000,
+      confirm: true,
+    });
+
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    const after = await client.reservation.get({ id: reservation.id });
+
+    expect(after.checkOut).toBe(daysFromNow(1));
+    expect(after.price).toMatchObject({ roomTotal: NIGHT, discount: 50_000 });
+    expect(after.totalAmount).toBe(50_000);
+    expect(after.folio.totals).toMatchObject({ charges: 50_000, balance: 50_000 });
+  });
 });

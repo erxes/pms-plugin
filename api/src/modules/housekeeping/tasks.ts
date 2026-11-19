@@ -7,14 +7,13 @@ import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import {
   housekeepingTasks,
-  ORDER_CATEGORIES,
   PRIORITIES,
   TASK_STATUSES,
   TASK_TYPES,
 } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { reads, writes } from '#/orpc.ts';
-import { createOrder, Order } from '../maintenance/model.ts';
+import { reportIssue } from './issues.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { changeRoomStatus, loadRoom, type RoomStatus } from '../rooms/status.ts';
 import { Id, Page, pageOf, Text } from '../shared.ts';
@@ -298,32 +297,6 @@ const cancel = writes(PERMISSIONS.housekeepingManage)
     assertIn(await lockTask(tx, input.id), ['open', 'in_progress']);
 
     return save(tx, input.id, { status: 'cancelled' });
-  });
-
-const reportIssue = writes(PERMISSIONS.housekeepingWork)
-  .input(
-    z.object({
-      id: Id,
-      description: Text.min(1),
-      category: z.enum(ORDER_CATEGORIES).default('other'),
-      priority: z.enum(PRIORITIES).default('normal'),
-      outOfOrder: z.boolean().default(false),
-    }),
-  )
-  .output(Order)
-  .handler(async ({ input: { id, ...issue }, context: { tx, member } }) => {
-    const task = await lockTask(tx, id);
-
-    return createOrder(tx, member, {
-      ...issue,
-      propertyId: task.propertyId,
-      roomId: task.roomId,
-      asset: '',
-      assigneeId: null,
-      plannedStart: null,
-      plannedEnd: null,
-      housekeepingTaskId: task.id,
-    });
   });
 
 export const housekeepingProcedures = {

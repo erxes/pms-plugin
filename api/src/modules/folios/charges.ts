@@ -9,7 +9,7 @@ import { folioItems } from '#/db/schema/folios.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { taxOn } from '../rates/quote.ts';
-import { Day, Id, Money, Short } from '../shared.ts';
+import { Day, hasDecimals, Id, Money, Short } from '../shared.ts';
 import { getProduct, markUsed, productPriceIn } from '../sync/core-products.ts';
 import {
   assertOpen,
@@ -24,11 +24,7 @@ import {
 } from './model.ts';
 import { fail, found } from '#/errors.ts';
 
-const Quantity = z
-  .number()
-  .positive()
-  .max(1_000_000)
-  .refine((value) => Number.isInteger(Math.round(value * 1000)), 'at most 3 decimals');
+const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
 const audit = (
   tx: Tx,

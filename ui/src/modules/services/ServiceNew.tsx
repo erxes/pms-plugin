@@ -11,7 +11,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { optional, stringOf, text } from '~/lib/form.ts';
+import { editorContent, optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -44,7 +44,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       propertyId: chosen.id,
       name: text(form, 'name'),
       price: fromAmountInput(text(form, 'price'), currency),
-      description: text(form, 'description'),
+      description: editorContent(form, 'description'),
       code: optional(form, 'code'),
       categoryId,
       imageIds,
