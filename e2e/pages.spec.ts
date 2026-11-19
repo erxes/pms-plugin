@@ -41,6 +41,7 @@ const PAGES = [
   'housekeeping',
   'maintenance',
   'services',
+  'service-orders',
   'folios',
   'rates',
   'reports',

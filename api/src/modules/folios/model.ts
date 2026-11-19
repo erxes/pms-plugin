@@ -44,6 +44,7 @@ export const SYSTEM_SOURCES = {
   discount: 'discount',
   cancellationFee: 'cancellation_fee',
   noShowFee: 'no_show_fee',
+  serviceOrder: 'service_order',
 } as const;
 
 export const lockFolio = async (tx: Tx, id: string) =>

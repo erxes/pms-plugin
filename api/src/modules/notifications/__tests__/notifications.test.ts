@@ -2,6 +2,7 @@ import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { NOTIFY_JOB } from '#/core.ts';
+import { addProduct } from '#/test/fake-core.ts';
 import { payInvoice } from '#/test/fake-payments.ts';
 import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
 import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
@@ -207,5 +208,47 @@ describe('team notifications', () => {
     expect(more).toEqual([]);
     expect(soldOut?.userIds).toEqual([ids.owner, ids.admin]);
     expect(soldOut?.title).toMatch(/^Standard sold out: /);
+  });
+
+  it('tells managers what a guest in the house ordered, but not the one who took the order', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const product = await addProduct(org, { name: 'Massage', kind: 'service', price: 8_000_000 });
+
+    const massage = await client.service.create({
+      propertyId: place.property.id,
+      productId: product.id,
+    });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const order = await clientAs(org, undefined, ids.owner).serviceOrder.create({
+      reservationId: reservation.id,
+      serviceId: massage.id,
+      quantity: 2,
+      wantedAt: new Date('2026-11-20T10:00:00Z'),
+      note: 'Strong pressure',
+    });
+
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.service.ordered')).toEqual([
+      expect.objectContaining({
+        userIds: [ids.admin],
+        title: 'Service ordered: Massage ×2, room 101',
+        body: 'Test Hotel · for 20 Nov, 10:00 · Strong pressure',
+        link: `/pms/service-orders/${order.id}`,
+        actorUserId: ids.owner,
+      }),
+    ]);
   });
 });

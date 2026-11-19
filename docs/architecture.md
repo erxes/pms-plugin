@@ -13,7 +13,7 @@ standard is kept, where the build differs, and what is not built yet.
 | Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
-| Services     | `pms_services`                                                     | `service`                                                       |
+| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`                                       |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                            |
@@ -67,10 +67,15 @@ standard is kept, where the build differs, and what is not built yet.
   (`pms_website_bookings.customer_id`): an email or phone typed in on the website by someone
   else gives no access. Desk bookings show to the booker the desk chose. Guests pay and cancel
   only website bookings, and only while the website API and its booking group are on.
-
-A property's service menu sells core products at the property's price. Staff can create the
-core product from the menu and set optional daily hours and a session duration for each line.
-Turning a line off keeps its details and price.
+- **A service is ordered during the stay.** A property's menu (`pms_services`) sells core
+  products at the property's own price; a line is turned off, never deleted. Adding a service
+  with a name and a price makes its core product, and renaming it renames the product; its code and category are the product's too. The desk orders only while the
+  reservation is `checked_in`, else
+  `NOT_IN_HOUSE`. The order keeps the menu's price as it was. Its name follows the
+  service, whatever the order's status. A wanted time is a
+  request: no slot or staff is booked. Marking an order done posts one folio charge whose source
+  is the order (`service_order`), so doing it twice charges once, and a closed folio refuses it.
+  A guest checks out only once every order is done or cancelled (`ORDERS_OPEN`).
 
 ## Lifecycles
 
@@ -82,6 +87,8 @@ Turning a line off keeps its details and price.
 - Housekeeping task: `open` → `in_progress` → (`awaiting_inspection`) → `done`, or `cancelled`.
 - Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
   returns an out-of-order room, dirty, to be cleaned.
+- Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
+  order done without accepting it and can cancel a requested or accepted order.
 - Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance.
 
 ## Money
@@ -99,7 +106,8 @@ of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
 `pms.room.status_changed`, `pms.housekeeping.task_created/task_completed`,
 `pms.maintenance.order_completed`, `pms.folio.balance_changed`. Reservation and stay events carry
 the customer who booked as their subject. Four more feed the Activity tab:
-`pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`.
+`pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`. Service orders
+add `pms.service.ordered/done/cancelled`, with the stay's booker as their subject.
 
 `api/src/activity.ts` lists each event's data fields. The manifest declares them, so core's
 automation builder offers them in conditions and Insert data. `publishEvent` takes its payload
@@ -111,11 +119,11 @@ Activity tab. A stay's events sit on its reservation.
 
 ## Notifications
 
-Settings › Notifications lists 20 things the team can hear about, in five groups: reservations
+Settings › Notifications lists 21 things the team can hear about, in six groups: reservations
 (new, confirmed, changed, cancelled, no-show, paid but no room free), money (payment received,
-refunded), availability (a room type running out or sold out on a night) and rooms and work (room
-out of order, cleaning given, room ready to inspect, maintenance opened, given, done) and
-reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
+refunded), availability (a room type running out or sold out on a night), rooms and work (room
+out of order, cleaning given, room ready to inspect, maintenance opened, given, done), services
+(a service ordered) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
 or off and goes to picked members, roles and, where it fits, the person responsible (who made the
 reservation, the person given the task, who opened it). A notice not saved there keeps its
 default. The member who did the action is never told.
@@ -156,5 +164,7 @@ which uses the email or phone core has for them.
 - Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
 - Split folios, city ledger and tax invoices.
+- Booked time slots and staff capacity for services, and paying for a service when ordering: an
+  order is a request, charged to the folio when done.
 - Drag and drop on the calendar; a checklist editor for housekeeping.
 - Deleting a room type or a rate plan (they are made inactive).

@@ -227,6 +227,51 @@ describe('events from core', () => {
     ]);
   });
 
+  it('renames a menu line’s orders with it, whatever their status', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const massage = await addProduct(org, { name: 'Massage', price: 8_000_000 });
+
+    const line = await client.service.create({
+      propertyId: place.property.id,
+      productId: massage.id,
+    });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [{ firstName: 'Bat', lastName: 'Bold' }],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const order = () =>
+      client.serviceOrder.create({ reservationId: reservation.id, serviceId: line.id });
+
+    const delivered = await order();
+    const dropped = await order();
+    const requested = await order();
+    const accepted = await order();
+
+    await client.serviceOrder.complete({ id: delivered.id });
+    await client.serviceOrder.cancel({ id: dropped.id, reason: 'Not needed' });
+    await client.serviceOrder.accept({ id: accepted.id });
+    await editProduct(org, massage.id, { name: 'Thai massage' });
+
+    await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
+
+    const { items } = await client.serviceOrder.list({ reservationId: reservation.id });
+
+    expect(Object.fromEntries(items.map((row) => [row.id, row.name]))).toEqual({
+      [delivered.id]: 'Thai massage',
+      [dropped.id]: 'Thai massage',
+      [requested.id]: 'Thai massage',
+      [accepted.id]: 'Thai massage',
+    });
+  });
+
   // Core retries a refused delivery for hours and then lists it as failed; a record that
   // is gone leaves nothing to copy, so the event is done.
   it('takes an update to a customer or product erxes has since deleted as done', async () => {

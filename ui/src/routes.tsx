@@ -108,6 +108,16 @@ export const ROUTES: { path: string; action: Action; Component: ComponentType }[
     Component: recordPage(RECORDS.service.type),
   },
   {
+    path: 'service-orders',
+    action: 'pms.service.view',
+    Component: page(() => import('@/services/ServiceOrdersPage.tsx'), 'ServiceOrdersPage'),
+  },
+  {
+    path: 'service-orders/:id',
+    action: 'pms.service.view',
+    Component: recordPage(RECORDS.serviceOrder.type),
+  },
+  {
     path: 'folios',
     action: 'pms.folio.view',
     Component: page(() => import('@/folios/FoliosPage.tsx'), 'FoliosPage'),

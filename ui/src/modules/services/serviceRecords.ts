@@ -1,9 +1,10 @@
-import { IconAlignLeft, IconBellRinging } from '@tabler/icons-react';
+import { IconAlignLeft, IconBellRinging, IconChecklist } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { RECORDS } from '~/lib/records.ts';
 import { slot } from '~/lib/slot.ts';
 
 const service = () => import('./ServicePanel.tsx');
+const serviceOrder = () => import('./ServiceOrderPanel.tsx');
 
 const descriptionTab = {
   value: 'description',
@@ -13,7 +14,7 @@ const descriptionTab = {
   expandedOnly: true,
 };
 
-/** A property's menu line, as core's record panel opens it. */
+/** A property's menu line and a guest's order of one, as core's record panel opens them. */
 export const SERVICE_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
   {
     contentType: RECORDS.service.type,
@@ -26,6 +27,30 @@ export const SERVICE_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
       () => import('./ServiceNew.tsx'),
       (loaded) => loaded.ServiceNew,
     ),
-    tabs: [descriptionTab],
+    tabs: [
+      descriptionTab,
+      {
+        value: 'orders',
+        label: 'Orders',
+        icon: IconChecklist,
+        component: slot(
+          () => import('./ServiceOrdersOf.tsx'),
+          (loaded) => loaded.ServiceOrdersOf,
+        ),
+      },
+    ],
+  },
+  {
+    contentType: RECORDS.serviceOrder.type,
+    title: 'Service order',
+    icon: IconChecklist,
+    detailPath: RECORDS.serviceOrder.path,
+    Title: slot(serviceOrder, (loaded) => loaded.ServiceOrderTitle),
+    Detail: slot(serviceOrder, (loaded) => loaded.ServiceOrderDetail),
+    New: slot(
+      () => import('./ServiceOrderNew.tsx'),
+      (loaded) => loaded.ServiceOrderNew,
+    ),
+    activity: RECORDS.serviceOrder.timeline,
   },
 ];

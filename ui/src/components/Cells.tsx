@@ -1,4 +1,5 @@
 import { useFormat, useMoney } from 'erxes-ui';
+import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 
@@ -35,10 +36,18 @@ export const DayText = ({ value }: { value: string | null }) => {
   return value ? format.date(`${value}T00:00:00`) : '';
 };
 
-export const DateTimeText = ({ value }: { value: Date | string | null }) => {
+export const DateTimeText = ({
+  value,
+  timezone,
+}: {
+  value: Date | string | null;
+  timezone?: string;
+}) => {
   const format = useFormat();
 
-  return value ? format.dateTime(value) : '';
+  if (!value) return '';
+
+  return format.dateTime(timezone ? new TZDate(new Date(value).getTime(), timezone) : value);
 };
 
 export const Stay = ({ checkIn, checkOut }: { checkIn: string; checkOut: string }) => {
