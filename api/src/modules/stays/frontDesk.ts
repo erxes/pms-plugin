@@ -27,6 +27,7 @@ import { assertPlaceFree, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../rooms/status.ts';
 import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
+import { assertNoOpenOrders } from '../services/model.ts';
 import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
@@ -230,6 +231,9 @@ const checkOut = writes(PERMISSIONS.stayManage)
       throw fail('WRONG_STATUS', 'This guest has already checked out', { status: stay.status });
 
     const reservation = await lockReservation(tx, stay.reservationId);
+
+    await assertNoOpenOrders(tx, reservation);
+
     const property = await loadProperty(tx, stay.propertyId);
     const rules = await rulesFor(tx, member, property);
     const folio = await folioOfReservation(tx, reservation.id);

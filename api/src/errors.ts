@@ -25,6 +25,7 @@ export const RECORDS = [
   'settings',
   'receipt',
   'service',
+  'service_order',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -97,6 +98,8 @@ export const ERRORS = {
   TOO_EARLY: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
   TOO_LATE: { status: 409, data: z.object({ checkOut: z.iso.date() }) },
   NOT_ARRIVED: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
+  NOT_IN_HOUSE: { status: 409 },
+  ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
   HOLD_GONE: { status: 409 },
 
   // Folios and payments.

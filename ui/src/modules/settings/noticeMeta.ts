@@ -83,6 +83,10 @@ export const META: Record<NoticeKey, Meta> = {
     hint: 'A maintenance order is completed.',
     responsible: 'Who opened the order',
   },
+  'pms.service.ordered': {
+    label: 'Service ordered',
+    hint: 'A guest in the house orders a service, or the desk orders one for them.',
+  },
   'pms.reminder.today': {
     label: 'Today at the hotel',
     hint: 'At 7:00 hotel time: arrivals, departures and rooms to clean.',
@@ -127,6 +131,7 @@ export const GROUPS: { title: string; notices: NoticeKey[] }[] = [
       'pms.maintenance.done',
     ],
   },
+  { title: 'Services', notices: ['pms.service.ordered'] },
   {
     title: 'Reminders',
     notices: [

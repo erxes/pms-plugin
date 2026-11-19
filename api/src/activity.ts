@@ -26,6 +26,9 @@ export const EVENTS = [
   ['pms.maintenance.order_created', 'Maintenance order opened', 'IconTool', YELLOW],
   ['pms.maintenance.order_assigned', 'Maintenance order assigned', 'IconTool', BLUE],
   ['pms.maintenance.order_completed', 'Maintenance order completed', 'IconTool', GREEN],
+  ['pms.service.ordered', 'Service ordered', 'IconBellRinging', YELLOW],
+  ['pms.service.done', 'Service delivered', 'IconBellRinging', GREEN],
+  ['pms.service.cancelled', 'Service order cancelled', 'IconBellRinging', RED],
   ['pms.folio.balance_changed', 'Folio balance changed', 'IconReceipt', BLUE],
   ['pms.folio.payment_received', 'Payment received', 'IconCash', GREEN],
   ['pms.folio.payment_refunded', 'Payment refunded', 'IconCash', RED],
@@ -99,6 +102,20 @@ const HOLD_FIELDS = [
 ];
 
 const STAY_FIELDS = [STAY, RESERVATION, NUMBER, PROPERTY];
+
+const SERVICE_ORDER_FIELDS = [
+  field('serviceOrderId', 'Service order'),
+  field('serviceId', 'Service'),
+  field('name', 'Service name'),
+  field('quantity', 'Quantity', 'number'),
+  field('unitPrice', 'Unit price', 'number'),
+  CURRENCY,
+  PROPERTY,
+  RESERVATION,
+  NUMBER,
+  ROOM_NUMBER,
+  field('channel', 'Channel'),
+];
 
 const PAYMENT_FIELDS = [
   field('paymentId', 'Payment'),
@@ -193,6 +210,17 @@ const EVENT_FIELDS = {
     field('costReference', 'Cost reference'),
     field('completedAt', 'Completed at', 'date'),
   ],
+  'pms.service.ordered': [
+    ...SERVICE_ORDER_FIELDS,
+    field('wantedAt', 'Wanted at', 'date'),
+    field('note', 'Note'),
+  ],
+  'pms.service.done': [
+    ...SERVICE_ORDER_FIELDS,
+    field('amount', 'Amount', 'number'),
+    field('doneAt', 'Done at', 'date'),
+  ],
+  'pms.service.cancelled': [...SERVICE_ORDER_FIELDS, REASON],
   'pms.folio.balance_changed': [
     field('folioId', 'Folio'),
     field('number', 'Folio number'),
@@ -233,7 +261,7 @@ export type PayloadOf<Type extends EventType> = Record<
   unknown
 >;
 
-const CUSTOMER_EVENTS = ['pms.reservation.', 'pms.stay.'];
+const CUSTOMER_EVENTS = ['pms.reservation.', 'pms.stay.', 'pms.service.'];
 
 export const EVENT_MANIFEST = {
   events: EVENTS.map(([type, label]) => ({
