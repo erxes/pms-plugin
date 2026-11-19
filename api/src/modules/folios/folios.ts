@@ -21,6 +21,7 @@ import {
   totalOf,
   totalsOf,
 } from './model.ts';
+import { assertNoOpenOrders } from '../services/model.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { fail, found } from '#/errors.ts';
 
@@ -144,6 +145,16 @@ const setClosed = writes(PERMISSIONS.folioClose)
         balance,
         folioId: folio.id,
       });
+    }
+
+    // An open order is charged to this folio when staff mark it done: it stays open for it.
+    if (input.closed) {
+      const [stay] = await tx
+        .select({ id: reservations.id, number: reservations.number })
+        .from(reservations)
+        .where(eq(reservations.id, folio.reservationId));
+
+      await assertNoOpenOrders(tx, found(stay, 'reservation'));
     }
 
     const [saved] = await tx

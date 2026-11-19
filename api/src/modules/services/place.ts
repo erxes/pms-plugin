@@ -6,6 +6,7 @@ import { publishEvent } from '#/db/outbox.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
+import { dayIn, timeIn } from '#/lib/dates.ts';
 import { lockReservation } from '../reservations/model.ts';
 import { Id, Text } from '../shared.ts';
 import {
@@ -23,7 +24,12 @@ import { fail, found } from '#/errors.ts';
 export const OrderFields = z.object({
   serviceId: Id,
   quantity: z.int().min(1).max(99).default(1),
-  wantedAt: z.coerce.date().nullable().default(null),
+  // A time, as the typed client sends it or as ISO text: nothing else is read as a date.
+  wantedAt: z
+    .union([z.date(), z.iso.datetime({ offset: true })])
+    .pipe(z.coerce.date())
+    .nullable()
+    .default(null),
   durationMinutes: DurationMinutes,
   note: Text.default(''),
 });
@@ -100,6 +106,34 @@ export const eventOf = async (tx: Tx, member: PluginMember, order: OrderRow) => 
   };
 };
 
+/** A wanted time is a request, but one the hotel could meet: during the stay, in the line's hours. */
+const assertWanted = (
+  wantedAt: Date,
+  stay: { checkIn: string; checkOut: string },
+  service: { name: string; timezone: string; opensAt: string | null; closesAt: string | null },
+) => {
+  const { checkIn, checkOut } = stay;
+  const day = dayIn(service.timezone, wantedAt);
+
+  if (day < checkIn || day > checkOut) {
+    throw fail('OUTSIDE_STAY', `The stay runs from ${checkIn} to ${checkOut}`, {
+      checkIn,
+      checkOut,
+    });
+  }
+
+  const { opensAt, closesAt } = service;
+  const time = timeIn(service.timezone, wantedAt);
+  const after = opensAt === null || time >= opensAt;
+  const before = closesAt === null || time <= closesAt;
+  // Hours that pass midnight (18:00 to 02:00) are open after the one or before the other.
+  const overnight = opensAt !== null && closesAt !== null && closesAt < opensAt;
+
+  if (overnight ? !(after || before) : !(after && before)) {
+    throw fail('SERVICE_CLOSED', `${service.name} is not open then`, { opensAt, closesAt });
+  }
+};
+
 /**
  * Orders a service for a guest in the house, at its menu price then. The reservation's lock
  * keeps a check-out from passing the order.
@@ -140,6 +174,8 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       { currency: reservation.currency },
     );
   }
+
+  if (request.wantedAt) assertWanted(request.wantedAt, reservation, service);
 
   const [saved] = await tx
     .insert(serviceOrders)

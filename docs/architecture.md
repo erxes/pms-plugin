@@ -78,7 +78,8 @@ standard is kept, where the build differs, and what is not built yet.
   (`/customer`) or the desk orders only while the reservation is `checked_in`, else
   `NOT_IN_HOUSE`. The order keeps the menu's price as it was. Its name follows the
   service, whatever the order's status. A wanted time is a
-  request: no slot or staff is booked. Marking an order done posts one folio charge whose source
+  request: no slot or staff is booked, but it falls in the stay and in the line's hours
+  (`OUTSIDE_STAY`, `SERVICE_CLOSED`). A folio closes only once its stay's orders are settled. Marking an order done posts one folio charge whose source
   is the order (`service_order`), so doing it twice charges once, and a closed folio refuses it.
   A guest checks out only once every order is done or cancelled (`ORDERS_OPEN`), so a stay holds
   at most 20 open orders (`TOO_MANY_ORDERS`). A guest's app sends an `idempotencyKey`, so an order

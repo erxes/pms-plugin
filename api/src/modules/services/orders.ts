@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -56,7 +56,11 @@ const selectListed = (tx: Tx) =>
     .innerJoin(properties, eq(properties.id, serviceOrders.propertyId))
     .innerJoin(reservations, eq(reservations.id, serviceOrders.reservationId))
     .leftJoin(rooms, eq(rooms.id, reservations.roomId))
-    .leftJoin(folioItems, eq(folioItems.id, serviceOrders.folioItemId))
+    // A charge voided on the folio is no longer what the order charged.
+    .leftJoin(
+      folioItems,
+      and(eq(folioItems.id, serviceOrders.folioItemId), isNull(folioItems.voidedAt)),
+    )
     .leftJoin(
       reservationGuests,
       and(

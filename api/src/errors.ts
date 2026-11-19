@@ -101,6 +101,14 @@ export const ERRORS = {
   TOO_LATE: { status: 409, data: z.object({ checkOut: z.iso.date() }) },
   NOT_ARRIVED: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
   NOT_IN_HOUSE: { status: 409 },
+  OUTSIDE_STAY: {
+    status: 400,
+    data: z.object({ checkIn: z.iso.date(), checkOut: z.iso.date() }),
+  },
+  SERVICE_CLOSED: {
+    status: 409,
+    data: z.object({ opensAt: z.string().nullable(), closesAt: z.string().nullable() }),
+  },
   ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
   HOLD_GONE: { status: 409 },
 

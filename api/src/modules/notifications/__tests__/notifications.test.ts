@@ -5,7 +5,7 @@ import { NOTIFY_JOB } from '#/core.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { payInvoice } from '#/test/fake-payments.ts';
 import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
-import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -35,6 +35,13 @@ const team = (org: string) => {
 
   return ids;
 };
+
+/** A day as notices write it: `20 Nov`. */
+const shortDay = new Intl.DateTimeFormat('en-GB', {
+  day: 'numeric',
+  month: 'short',
+  timeZone: 'UTC',
+});
 
 const sent = (org: string, kind: string) =>
   sentNotifications(org).filter((notification) => notification.kind === kind);
@@ -231,11 +238,13 @@ describe('team notifications', () => {
 
     await client.stay.checkIn({ reservationId: reservation.id });
 
+    const wantedAt = new Date(`${daysFromNow(0)}T10:00:00Z`);
+
     const order = await clientAs(org, undefined, ids.owner).serviceOrder.create({
       reservationId: reservation.id,
       serviceId: massage.id,
       quantity: 2,
-      wantedAt: new Date('2026-11-20T10:00:00Z'),
+      wantedAt,
       note: 'Strong pressure',
     });
 
@@ -245,7 +254,7 @@ describe('team notifications', () => {
       expect.objectContaining({
         userIds: [ids.admin],
         title: 'Service ordered: Massage ×2, room 101',
-        body: 'Test Hotel · for 20 Nov, 10:00 · Strong pressure',
+        body: `Test Hotel · for ${shortDay.format(wantedAt)}, 10:00 · Strong pressure`,
         link: `/pms/service-orders/${order.id}`,
         actorUserId: ids.owner,
       }),
