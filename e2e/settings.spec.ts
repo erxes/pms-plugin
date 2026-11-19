@@ -9,7 +9,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
   const { holdMinutes } = await pms.settings.get();
 
   try {
-    await page.goto('/pms/settings');
+    await page.goto('/pms/settings/arrivals');
 
     const hold = page.getByRole('spinbutton', { name: 'Хүлээгдэж буй захиалгыг барих' });
 
@@ -18,8 +18,13 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
       page.getByRole('status').filter({ hasText: 'Хадгалаагүй өөрчлөлт' }),
     ).toBeVisible();
 
+    await page.getByRole('link', { name: 'Татвар', exact: true }).click();
+    await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
+    await page.locator('a[href="/pms/settings/arrivals"]').click();
+    await expect(hold).toHaveValue(String(holdMinutes + 15));
+
     // Leaving asks first; staying keeps what was typed.
-    await page.getByRole('link', { name: 'Тойм' }).click();
+    await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
 
     const leave = page.getByRole('alertdialog', { name: 'Хадгалахгүйгээр гарах уу?' });
 

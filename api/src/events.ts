@@ -7,6 +7,7 @@ import { config, PLUGIN } from '#/config.ts';
 import { core, NOTIFY_JOB, REMIND_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
+import { services } from '#/db/schema/services.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/payments.ts';
 import { sendReminders } from '#/modules/notifications/reminders.ts';
@@ -16,6 +17,7 @@ import {
   mergeCustomers,
   refreshCustomer,
   refreshRoomTypes,
+  refreshServices,
 } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
 
@@ -46,16 +48,35 @@ const stillInCore = <T>(read: Promise<T>) =>
     throw error;
   });
 
-const applyProduct = async (org: string, id: string) => {
-  const [sold] = await withOrg(org, (tx) =>
-    tx.select({ id: roomTypes.id }).from(roomTypes).where(eq(roomTypes.productId, id)),
-  );
+/** Whether a room type or a menu line sells the product, so its name is copied here. */
+const sells = (org: string, id: string) =>
+  withOrg(org, async (tx) => {
+    const [roomType] = await tx
+      .select({ id: roomTypes.id })
+      .from(roomTypes)
+      .where(eq(roomTypes.productId, id))
+      .limit(1);
 
-  if (!sold) return;
+    const [line] = await tx
+      .select({ id: services.id })
+      .from(services)
+      .where(eq(services.productId, id))
+      .limit(1);
+
+    return Boolean(roomType ?? line);
+  });
+
+const applyProduct = async (org: string, id: string) => {
+  if (!(await sells(org, id))) return;
 
   const product = await stillInCore(core.forOrg(org).products.get({ id }));
 
-  if (product) await withOrg(org, (tx) => refreshRoomTypes(tx, product));
+  if (!product) return;
+
+  await withOrg(org, async (tx) => {
+    await refreshRoomTypes(tx, product);
+    await refreshServices(tx, product);
+  });
 };
 
 export const applyEvent = async (event: DeliveredEvent) => {

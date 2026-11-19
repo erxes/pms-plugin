@@ -85,6 +85,27 @@
       "when": 1795006718904,
       "tag": "0011_reservations_room_no_overlap",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1795018699755,
+      "tag": "0012_greedy_rocket_raccoon",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1795074491095,
+      "tag": "0013_service_hours",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1795074613831,
+      "tag": "0014_service_order_duration",
+      "breakpoints": true
     }
   ]
 }

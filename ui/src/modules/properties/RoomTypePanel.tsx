@@ -13,7 +13,7 @@ import { RowsNameCode } from '~/components/NameCode.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { int, list, text } from '~/lib/form.ts';
+import { int, list, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -194,7 +194,7 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
 
 export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => (
   <RoomTypeForm
-    propertyId={typeof defaults.propertyId === 'string' ? defaults.propertyId : undefined}
+    propertyId={stringOf(defaults.propertyId)}
     onSaved={(roomType) => onCreated(roomType.id)}
     onCancel={onCancel}
   />

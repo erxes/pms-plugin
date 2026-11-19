@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
+import { addProduct, coreProduct } from '#/test/fake-core.ts';
+import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
+
+/** ₮80,000 in the currency's smallest unit. */
+const MASSAGE = 8_000_000;
+
+const withMassage = async () => {
+  const org = newOrg();
+  const client = clientAs(org);
+  const place = await hotel(client);
+
+  const massage = addProduct(org, {
+    name: 'Massage',
+    kind: 'service',
+    price: MASSAGE,
+    currency: 'MNT',
+  });
+
+  return { org, client, place, propertyId: place.property.id, massage: await massage };
+};
+
+describe('service menu', () => {
+  it("puts an erxes product on a property's menu under its name and price", async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+
+    expect(line).toMatchObject({
+      propertyId,
+      productId: massage.id,
+      name: 'Massage',
+      description: '',
+      price: MASSAGE,
+      currency: 'MNT',
+      active: true,
+      opensAt: null,
+      closesAt: null,
+      durationMinutes: null,
+    });
+    await expect(client.service.list({ propertyId })).resolves.toEqual([line]);
+  });
+
+  it("takes the hotel's own price and description", async () => {
+    const { client, propertyId, massage } = await withMassage();
+
+    await expect(
+      client.service.create({
+        propertyId,
+        productId: massage.id,
+        price: 6_000_000,
+        description: 'Sixty minutes, oils included',
+      }),
+    ).resolves.toMatchObject({ price: 6_000_000, description: 'Sixty minutes, oils included' });
+  });
+
+  it('stores service hours and duration per property and lets the desk clear them', async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const hours = { opensAt: '09:00', closesAt: '18:30', durationMinutes: 90 };
+    const line = await client.service.create({ propertyId, productId: massage.id, ...hours });
+
+    expect(line).toMatchObject(hours);
+    await expect(client.service.update({ id: line.id, closesAt: '24:60' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await client.service.update({ id: line.id, durationMinutes: 45 });
+    await expect(client.service.list({ propertyId })).resolves.toMatchObject([
+      { ...hours, durationMinutes: 45 },
+    ]);
+    const cleared = { opensAt: null, closesAt: null, durationMinutes: null };
+    await client.service.update({ id: line.id, ...cleared });
+    await expect(client.service.get({ id: line.id })).resolves.toMatchObject(cleared);
+  });
+
+  it('refuses a product priced in another currency, unless the hotel prices it', async () => {
+    const { org, client, propertyId } = await withMassage();
+    const spa = await addProduct(org, { name: 'Spa day', price: 5000, currency: 'USD' });
+
+    await expect(client.service.create({ propertyId, productId: spa.id })).rejects.toMatchObject({
+      code: 'CURRENCY_MISMATCH',
+      data: { currency: 'MNT' },
+    });
+    await expect(
+      client.service.create({ propertyId, productId: spa.id, price: 15_000_000 }),
+    ).resolves.toMatchObject({ price: 15_000_000, currency: 'MNT' });
+  });
+
+  it('refuses the same product twice on one menu', async () => {
+    const { client, propertyId, massage } = await withMassage();
+
+    await client.service.create({ propertyId, productId: massage.id });
+
+    await expect(
+      client.service.create({ propertyId, productId: massage.id }),
+    ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'productId' } });
+  });
+
+  it('changes a price and takes a line off the menu without losing it', async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+
+    await expect(
+      client.service.update({ id: line.id, price: 9_000_000, active: false }),
+    ).resolves.toMatchObject({ price: 9_000_000, active: false });
+    await expect(client.service.list({ propertyId, active: true })).resolves.toEqual([]);
+    await expect(client.service.list({ propertyId })).resolves.toMatchObject([
+      { id: line.id, active: false },
+    ]);
+  });
+
+  it('adds a service by name and price, and erxes gets its product', async () => {
+    const { org, client, propertyId } = await withMassage();
+
+    const sauna = await client.service.create({
+      propertyId,
+      name: 'Sauna',
+      price: 5_000_000,
+      description: 'One hour',
+    });
+
+    expect(sauna).toMatchObject({
+      name: 'Sauna',
+      price: 5_000_000,
+      currency: 'MNT',
+      description: 'One hour',
+      propertyName: 'Test Hotel',
+      active: true,
+    });
+    expect(coreProduct(org, sauna.productId)).toMatchObject({
+      name: 'Sauna',
+      kind: 'service',
+      code: null,
+      categoryId: null,
+      imageIds: [],
+      price: 5_000_000,
+      currency: 'MNT',
+      plugins: ['pms'],
+    });
+    await expect(client.service.get({ id: sauna.id })).resolves.toEqual(sauna);
+  });
+
+  it('needs a name and a price, or a product, to add a service', async () => {
+    const { client, propertyId } = await withMassage();
+
+    await expect(client.service.create({ propertyId })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(client.service.create({ propertyId, name: 'Sauna' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
+  it('creates the core product with the optional details from the service draft', async () => {
+    const { client, propertyId, org } = await withMassage();
+    const details = { code: 'SPA-1', categoryId: 'spa', imageIds: ['front', 'room'] };
+    const line = await client.service.create({ propertyId, name: 'Sauna', price: 100, ...details });
+
+    expect(coreProduct(org, line.productId)).toMatchObject(details);
+  });
+
+  it('renames a service and its erxes product together', async () => {
+    const { org, client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+
+    await expect(
+      client.service.update({ id: line.id, name: 'Thai massage' }),
+    ).resolves.toMatchObject({ name: 'Thai massage', price: MASSAGE });
+    expect(coreProduct(org, massage.id)?.name).toBe('Thai massage');
+
+    await expect(client.service.list({ propertyId })).resolves.toMatchObject([
+      { id: line.id, name: 'Thai massage' },
+    ]);
+  });
+
+  it('gives the erxes product a code and a category, and takes them off again', async () => {
+    const { org, client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+
+    await client.service.update({ id: line.id, code: 'SPA-1', categoryId: 'spa' });
+    expect(coreProduct(org, massage.id)).toMatchObject({ code: 'SPA-1', categoryId: 'spa' });
+
+    await client.service.update({ id: line.id, code: null, categoryId: null });
+    expect(coreProduct(org, massage.id)).toMatchObject({ code: null, categoryId: null });
+
+    await client.service.update({ id: line.id, imageIds: ['front', 'room'] });
+    expect(coreProduct(org, massage.id)?.imageIds).toEqual(['front', 'room']);
+  });
+
+  it('lists every property’s services, or one property’s, and finds them by name', async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const elsewhere = await hotel(client);
+
+    await client.service.create({ propertyId, productId: massage.id });
+    await client.service.create({ propertyId: elsewhere.property.id, name: 'Pool', price: 100 });
+
+    await expect(client.service.list()).resolves.toMatchObject([
+      { name: 'Massage' },
+      { name: 'Pool' },
+    ]);
+    await expect(client.service.list({ propertyId })).resolves.toMatchObject([{ name: 'Massage' }]);
+    await expect(client.service.list({ search: 'poo' })).resolves.toMatchObject([{ name: 'Pool' }]);
+  });
+
+  it('shows another organisation nothing and lets only menu managers change it', async () => {
+    const { org, client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+    const viewer = clientAs(org, [PERMISSIONS.view, PERMISSIONS.serviceView]);
+
+    await expect(clientAs(newOrg()).service.list({ propertyId })).resolves.toEqual([]);
+    await expect(viewer.service.list({ propertyId })).resolves.toEqual([line]);
+    await expect(viewer.service.update({ id: line.id, active: false })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    await expect(viewer.service.update({ id: line.id, opensAt: '10:00' })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+  });
+});

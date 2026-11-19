@@ -15,7 +15,7 @@ import { MemberField } from '~/components/MemberField.tsx';
 import { CATEGORIES, pick, PRIORITIES } from '@/housekeeping/options.ts';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { checked, optional, text } from '~/lib/form.ts';
+import { checked, optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -162,8 +162,6 @@ const NewOrderForm = ({
     </PanelForm>
   );
 };
-
-const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 const ForRoom = ({
   roomId,

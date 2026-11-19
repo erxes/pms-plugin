@@ -2,6 +2,7 @@ import { useConfirm } from 'erxes-ui';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
+import { SETTINGS_SECTIONS } from './sections.ts';
 
 export const useLeaveGuard = (dirty: boolean) => {
   const { t } = useTranslation('pms');
@@ -30,7 +31,8 @@ export const useLeaveGuard = (dirty: boolean) => {
       if (
         !href?.startsWith('/') ||
         href.startsWith('//') ||
-        link?.getAttribute('target') === '_blank'
+        link?.getAttribute('target') === '_blank' ||
+        SETTINGS_SECTIONS.some(({ id }) => href === `/pms/settings/${id}`)
       )
         return;
 

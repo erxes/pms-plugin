@@ -1,19 +1,9 @@
-import {
-  IconBell,
-  IconBuilding,
-  IconCalendarX,
-  IconChartBar,
-  IconClock,
-  IconCreditCard,
-  IconHash,
-  IconReceiptTax,
-  IconSparkles,
-  IconUserCheck,
-  IconWorld,
-} from '@tabler/icons-react';
+import { IconBuilding } from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
-import type { ComponentType, ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useParams } from 'react-router-dom';
+import { type SectionId, sectionOf } from './sections.ts';
 
 export type Own = { label: string; places: { id: string; name: string }[] | undefined }[];
 
@@ -46,19 +36,7 @@ const OwnValues = ({ own }: { own: Own }) => {
   );
 };
 
-export const SECTIONS = {
-  numbering: IconHash,
-  arrivals: IconClock,
-  tax: IconReceiptTax,
-  payments: IconCreditCard,
-  cancellations: IconCalendarX,
-  guests: IconUserCheck,
-  housekeeping: IconSparkles,
-  reports: IconChartBar,
-  website: IconWorld,
-  notifications: IconBell,
-} satisfies Record<string, ComponentType<{ className?: string }>>;
-
+/** One settings page. The others stay mounted, hidden, so one Save sends what every page changed. */
 export const Section = ({
   id,
   title,
@@ -66,16 +44,17 @@ export const Section = ({
   own = [],
   children,
 }: {
-  id: keyof typeof SECTIONS;
+  id: SectionId;
   title: string;
   description: string;
   own?: Own;
   children: ReactNode;
 }) => {
-  const Icon = SECTIONS[id];
+  const { section } = useParams();
+  const Icon = sectionOf(id)?.icon ?? IconBuilding;
 
   return (
-    <div id={id} className="scroll-mt-16 lg:scroll-mt-6">
+    <div data-settings-section={id} hidden={section !== id}>
       <Form.Section
         title={
           <span className="flex items-center gap-2">

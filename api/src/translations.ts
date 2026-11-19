@@ -145,6 +145,8 @@ const mn = {
   'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарьлах',
   'Start and complete maintenance orders': 'Засварын захиалга эхлүүлэх, дуусгах',
   'Verify and close maintenance orders': 'Засварын захиалга шалгаж хаах',
+  'View the service menu': 'Үйлчилгээний цэс харах',
+  'Change the service menu': 'Үйлчилгээний цэс өөрчлөх',
   'View folios': 'Фолио харах',
   'Add charges to folios': 'Фолиод төлбөр нэмэх',
   'Adjust, void and move folio charges':

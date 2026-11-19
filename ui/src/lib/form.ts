@@ -1,3 +1,6 @@
+/** A draft's default as its opener passed it, when it is text. */
+export const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
+
 export const text = (form: FormData, name: string) => {
   const value = form.get(name);
 

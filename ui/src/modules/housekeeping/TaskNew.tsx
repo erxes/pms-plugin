@@ -4,15 +4,13 @@ import { useTranslation } from 'react-i18next';
 import { RowDateTime } from '~/components/DateRows.tsx';
 import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { optional, text } from '~/lib/form.ts';
+import { optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
 import { MemberField } from '~/components/MemberField.tsx';
 import { pick, PRIORITIES, TASK_TYPES, whenOf } from './options.ts';
-
-const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
