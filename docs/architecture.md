@@ -13,7 +13,7 @@ standard is kept, where the build differs, and what is not built yet.
 | Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
-| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`                                       |
+| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/customer` for guests' orders       |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                            |
@@ -69,8 +69,8 @@ standard is kept, where the build differs, and what is not built yet.
   only website bookings, and only while the website API and its booking group are on.
 - **A service is ordered during the stay.** A property's menu (`pms_services`) sells core
   products at the property's own price; a line is turned off, never deleted. Adding a service
-  with a name and a price makes its core product, and renaming it renames the product; its code and category are the product's too. The desk orders only while the
-  reservation is `checked_in`, else
+  with a name and a price makes its core product, and renaming it renames the product; its code and category are the product's too. A guest
+  (`/customer`) or the desk orders only while the reservation is `checked_in`, else
   `NOT_IN_HOUSE`. The order keeps the menu's price as it was. Its name follows the
   service, whatever the order's status. A wanted time is a
   request: no slot or staff is booked. Marking an order done posts one folio charge whose source
@@ -88,7 +88,8 @@ standard is kept, where the build differs, and what is not built yet.
 - Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
   returns an out-of-order room, dirty, to be cleaned.
 - Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
-  order done without accepting it and can cancel a requested or accepted order.
+  order done without accepting it. A guest cancels only a requested order; staff cancel a
+  requested or accepted one.
 - Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance.
 
 ## Money

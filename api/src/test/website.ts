@@ -44,6 +44,27 @@ export const websiteCaller =
     return { status: response.status, body: Body.parse(await response.json()) };
   };
 
+/** Calls the app at `base()` with a guest's token or a website key; a body makes it a POST. */
+export const sender =
+  (base: () => string) =>
+  async (
+    path: string,
+    options: { token?: string; key?: string; body?: unknown; origin?: string } = {},
+  ) => {
+    const response = await fetch(`${base()}${path}`, {
+      method: options.body === undefined ? 'GET' : 'POST',
+      headers: {
+        ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
+        ...(options.key ? { 'x-api-key': options.key } : {}),
+        ...(options.origin ? { origin: options.origin } : {}),
+        ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
+      },
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+
+    return { status: response.status, body: z.unknown().parse(await response.json()) };
+  };
+
 export const ALL_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
 /** A key for the organisation, turned on with `access` for `propertyIds` (all when empty). */

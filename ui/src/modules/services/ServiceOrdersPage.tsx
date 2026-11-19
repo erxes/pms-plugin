@@ -162,7 +162,7 @@ export const ServiceOrdersPage = () => {
         records={t('records-service-orders', 'service orders')}
         empty={t(
           'no-service-orders',
-          'No service orders yet. The desk takes orders for guests from their reservations.',
+          'No service orders yet. Guests order from the hotel’s app while they stay; the desk orders for them from the reservation.',
         )}
       />
     </ListPage>

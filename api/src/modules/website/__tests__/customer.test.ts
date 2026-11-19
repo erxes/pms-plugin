@@ -4,7 +4,7 @@ import { addCustomer } from '#/test/fake-core.ts';
 import { depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 import { clientAs, type Client, type Hotel, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
-import { Body, servedApp, websiteKey } from '#/test/website.ts';
+import { Body, sender, servedApp, websiteKey } from '#/test/website.ts';
 
 const address = servedApp();
 
@@ -14,23 +14,7 @@ beforeAll(async () => {
   tokenFor = await fakeCustomerTokens();
 });
 
-const send = async (
-  path: string,
-  options: { token?: string; key?: string; body?: unknown; origin?: string } = {},
-) => {
-  const response = await fetch(`${address()}${path}`, {
-    method: options.body === undefined ? 'GET' : 'POST',
-    headers: {
-      ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
-      ...(options.key ? { 'x-api-key': options.key } : {}),
-      ...(options.origin ? { origin: options.origin } : {}),
-      ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
-    },
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
-
-  return { status: response.status, body: z.unknown().parse(await response.json()) };
-};
+const send = sender(address);
 
 const Mine = z.array(z.object({ number: z.string(), status: z.string() }));
 const Booked = z.object({ number: z.string() });
@@ -255,6 +239,9 @@ describe('customer API', () => {
         '/customer/reservations/{number}',
         '/customer/reservations/{number}/pay',
         '/customer/reservations/{number}/cancel',
+        '/customer/reservations/{number}/services',
+        '/customer/reservations/{number}/orders',
+        '/customer/reservations/{number}/orders/{id}/cancel',
       ]),
     );
   });
