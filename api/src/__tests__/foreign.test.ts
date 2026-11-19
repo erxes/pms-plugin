@@ -7,6 +7,7 @@ import {
 } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
+import { addProduct } from '#/test/fake-core.ts';
 import { ALL, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const procedures: [string, AnyProcedure][] = [];
@@ -60,6 +61,18 @@ const theirs = async () => {
     reason: 'Painting',
   });
 
+  const massage = await addProduct(orgId, { name: 'Massage', kind: 'service', price: 8000 });
+
+  const line = await client.service.create({
+    propertyId: place.property.id,
+    productId: massage.id,
+  });
+
+  const serviceOrder = await client.serviceOrder.create({
+    reservationId: reservation.id,
+    serviceId: line.id,
+  });
+
   const ids = {
     propertyId: place.property.id,
     roomTypeId: place.roomType.id,
@@ -73,6 +86,8 @@ const theirs = async () => {
     taskId: task.id,
     orderId: order.id,
     blockId: block.id,
+    serviceId: line.id,
+    serviceOrderId: serviceOrder.id,
     customerId: guests[0]?.customerId ?? '',
   };
 
@@ -82,6 +97,8 @@ const theirs = async () => {
     rooms: await client.room.list({ propertyId: place.property.id }),
     task: await client.housekeeping.get({ id: task.id }),
     order: await client.maintenance.get({ id: order.id }),
+    services: await client.service.list({ propertyId: place.property.id }),
+    serviceOrder: await client.serviceOrder.get({ id: serviceOrder.id }),
   });
 
   return { ids, state };

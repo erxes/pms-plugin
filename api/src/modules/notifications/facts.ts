@@ -5,6 +5,7 @@ import { folios } from '#/db/schema/folios.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { properties, rooms, roomTypes } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
+import { serviceOrders } from '#/db/schema/services.ts';
 
 export const amount = (minor: number, currency: string) => {
   const format = new Intl.NumberFormat('en', {
@@ -104,4 +105,26 @@ export const orderFacts = async (tx: Tx, id: string) => {
   const room = row.roomId ? await roomFacts(tx, row.roomId) : undefined;
 
   return { ...row, place: room ? `room ${room.number}` : row.property };
+};
+
+export const serviceOrderFacts = async (tx: Tx, id: string) => {
+  const [row] = await tx
+    .select({
+      id: serviceOrders.id,
+      name: serviceOrders.name,
+      quantity: serviceOrders.quantity,
+      wantedAt: serviceOrders.wantedAt,
+      note: serviceOrders.note,
+      number: reservations.number,
+      room: rooms.number,
+      property: properties.name,
+      timezone: properties.timezone,
+    })
+    .from(serviceOrders)
+    .innerJoin(properties, eq(properties.id, serviceOrders.propertyId))
+    .innerJoin(reservations, eq(reservations.id, serviceOrders.reservationId))
+    .leftJoin(rooms, eq(rooms.id, reservations.roomId))
+    .where(eq(serviceOrders.id, id));
+
+  return row;
 };

@@ -1,0 +1,194 @@
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent } from '#/db/outbox.ts';
+import { customers } from '#/db/schema/customers.ts';
+import { folioItems } from '#/db/schema/folios.ts';
+import { properties, rooms } from '#/db/schema/property.ts';
+import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { SERVICE_ORDER_STATUSES, serviceOrders } from '#/db/schema/services.ts';
+import { reads, writes } from '#/orpc.ts';
+import { postCharge } from '../folios/charges.ts';
+import { folioOfReservation, SYSTEM_SOURCES } from '../folios/model.ts';
+import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
+import { Id, Page, pageOf, Short } from '../shared.ts';
+import {
+  assertIn,
+  labelOf,
+  loadService,
+  lockOrder,
+  orderColumns,
+  saveOrder,
+  ServiceOrder,
+} from './model.ts';
+import { cancelOrder, eventOf, OrderFields, placeOrder } from './place.ts';
+import { found } from '#/errors.ts';
+
+/**
+ * An order with the stay it is for: where, whose and which room, its price's currency and,
+ * once done, what its folio line charged (tax on top where the property adds it).
+ */
+const Listed = ServiceOrder.extend({
+  propertyName: z.string(),
+  timezone: z.string(),
+  reservationNumber: z.string(),
+  roomNumber: z.string().nullable(),
+  guestName: z.string().nullable(),
+  currency: z.string(),
+  chargedAmount: z.int().nullable(),
+});
+
+const selectListed = (tx: Tx) =>
+  tx
+    .select({
+      ...orderColumns,
+      propertyName: properties.name,
+      timezone: properties.timezone,
+      reservationNumber: reservations.number,
+      roomNumber: rooms.number,
+      guestName: customers.name,
+      currency: reservations.currency,
+      chargedAmount: folioItems.amount,
+    })
+    .from(serviceOrders)
+    .innerJoin(properties, eq(properties.id, serviceOrders.propertyId))
+    .innerJoin(reservations, eq(reservations.id, serviceOrders.reservationId))
+    .leftJoin(rooms, eq(rooms.id, reservations.roomId))
+    .leftJoin(folioItems, eq(folioItems.id, serviceOrders.folioItemId))
+    .leftJoin(
+      reservationGuests,
+      and(
+        eq(reservationGuests.reservationId, reservations.id),
+        eq(reservationGuests.isPrimary, true),
+      ),
+    )
+    .leftJoin(customers, eq(customers.customerId, reservationGuests.customerId));
+
+const FILTER: FilterFields = {
+  'subject.name': { expr: serviceOrders.name, type: 'text' },
+  'subject.propertyId': { expr: serviceOrders.propertyId, type: 'select' },
+  'subject.status': { expr: serviceOrders.status, type: 'select' },
+  'subject.channel': { expr: serviceOrders.channel, type: 'select' },
+  'subject.assigneeId': { expr: serviceOrders.assigneeId, type: 'member' },
+  'subject.roomNumber': { expr: rooms.number, type: 'text' },
+  'subject.wantedAt': { expr: serviceOrders.wantedAt, type: 'date' },
+  'subject.createdAt': { expr: serviceOrders.createdAt, type: 'date' },
+};
+
+const get = reads(PERMISSIONS.serviceView)
+  .input(z.object({ id: Id }))
+  .output(Listed)
+  .handler(async ({ input, context: { tx } }) =>
+    found((await selectListed(tx).where(eq(serviceOrders.id, input.id)))[0], 'service_order'),
+  );
+
+const list = reads(PERMISSIONS.serviceView)
+  .input(
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id.optional(),
+      reservationId: Id.optional(),
+      serviceId: Id.optional(),
+      statuses: z.array(z.enum(SERVICE_ORDER_STATUSES)).max(4).optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rows = await selectListed(tx)
+      .where(
+        and(
+          input.propertyId ? eq(serviceOrders.propertyId, input.propertyId) : undefined,
+          input.reservationId ? eq(serviceOrders.reservationId, input.reservationId) : undefined,
+          input.serviceId ? eq(serviceOrders.serviceId, input.serviceId) : undefined,
+          input.statuses?.length ? inArray(serviceOrders.status, input.statuses) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [serviceOrders.name, reservations.number, rooms.number, customers.name],
+            userId: member.userId,
+          }),
+          input.cursor
+            ? sql`(${serviceOrders.createdAt}, ${serviceOrders.id}) < (select o.created_at, o.id from pms_service_orders o where o.id = ${input.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(serviceOrders.createdAt), desc(serviceOrders.id))
+      .limit(input.limit + 1);
+
+    return pageOf(rows, input.limit);
+  });
+
+const create = writes(PERMISSIONS.serviceWork)
+  .input(OrderFields.extend({ reservationId: Id }))
+  .output(ServiceOrder)
+  .handler(({ input, context: { tx, member } }) =>
+    placeOrder(tx, member, { ...input, channel: 'desk' }),
+  );
+
+const accept = writes(PERMISSIONS.serviceWork)
+  .input(z.object({ id: Id }))
+  .output(ServiceOrder)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const order = await lockOrder(tx, input.id);
+
+    assertIn(order, ['requested']);
+
+    return saveOrder(tx, order.id, {
+      status: 'accepted',
+      acceptedAt: new Date(),
+      assigneeId: member.userId,
+    });
+  });
+
+/** Marks an order done and charges its folio, once: the charge's source is the order. */
+const complete = writes(PERMISSIONS.serviceWork)
+  .input(z.object({ id: Id }))
+  .output(ServiceOrder)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const order = await lockOrder(tx, input.id);
+
+    assertIn(order, ['requested', 'accepted']);
+
+    const folio = await folioOfReservation(tx, order.reservationId);
+    const { productId } = await loadService(tx, order.serviceId);
+
+    const item = await postCharge(tx, member, {
+      folioId: folio.id,
+      kind: 'service',
+      productId,
+      description: order.name,
+      quantity: order.quantity,
+      sourceType: SYSTEM_SOURCES.serviceOrder,
+      sourceId: order.id,
+      priceIn: () => order.unitPrice,
+    });
+
+    const done = await saveOrder(tx, order.id, {
+      status: 'done',
+      doneAt: new Date(),
+      folioItemId: item.id,
+    });
+
+    const { facts, ...event } = await eventOf(tx, member, done);
+
+    await publishEvent(tx, {
+      ...event,
+      type: 'pms.service.done',
+      payload: { ...facts, amount: item.amount, doneAt: done.doneAt?.toISOString() ?? null },
+      summary: labelOf(done),
+    });
+
+    return done;
+  });
+
+const cancel = writes(PERMISSIONS.serviceWork)
+  .input(z.object({ id: Id, reason: Short.default('') }))
+  .output(ServiceOrder)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const order = await lockOrder(tx, input.id);
+
+    assertIn(order, ['requested', 'accepted']);
+
+    return cancelOrder(tx, member, order, input.reason);
+  });
+
+export const serviceOrderProcedures = { list, get, create, accept, complete, cancel };

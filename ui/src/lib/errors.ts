@@ -16,6 +16,7 @@ const Facts = z
     method: z.string(),
     field: z.string(),
     max: z.number(),
+    count: z.number(),
     minStay: z.number(),
     maxStay: z.number(),
     maxAdults: z.number(),

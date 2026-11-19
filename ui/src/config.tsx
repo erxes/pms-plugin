@@ -67,6 +67,15 @@ export const CONFIG: IUIConfig = {
           icon: IconReceipt,
           component: slot(reservationTabs, (loaded) => loaded.ReservationFolio),
         },
+        {
+          value: 'services',
+          label: 'Services',
+          icon: IconBellRinging,
+          component: slot(
+            () => import('@/services/ReservationServices.tsx'),
+            (loaded) => loaded.ReservationServices,
+          ),
+        },
       ],
       contacts: reservationContacts,
       activity: RECORDS.reservation.timeline,

@@ -18,7 +18,7 @@ export const hoursFrom = (form: FormData): Hours => ({
   durationMinutes: optionalNumber(form, 'durationMinutes'),
 });
 
-const DurationInput = ({ minutes }: { minutes?: number | null }) => {
+export const DurationInput = ({ minutes }: { minutes?: number | null }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -62,7 +62,7 @@ export const ServiceHoursFields = ({ service }: { service?: Hours }) => {
   );
 };
 
-const useDurationText = () => {
+export const useDurationText = () => {
   const { t } = useTranslation('pms');
 
   return (durationMinutes: number | null) => {

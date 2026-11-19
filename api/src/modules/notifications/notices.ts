@@ -39,6 +39,7 @@ const KEYS = [
   'pms.maintenance.opened',
   'pms.maintenance.assigned',
   'pms.maintenance.done',
+  'pms.service.ordered',
   'pms.reminder.today',
   'pms.reminder.not_arrived',
   'pms.reminder.late_checkout',
@@ -159,6 +160,12 @@ const NOTICES: Record<NoticeKey, Notice> = {
     responsible: 'creator',
     on: true,
     roles: [],
+  },
+  'pms.service.ordered': {
+    label: 'Service ordered',
+    triggers: ['pms.service.ordered'],
+    on: true,
+    roles: MANAGERS,
   },
   'pms.reminder.today': {
     label: 'Today at the hotel',

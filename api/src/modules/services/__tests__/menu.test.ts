@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addProduct, coreProduct } from '#/test/fake-core.ts';
-import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;
@@ -184,6 +184,27 @@ describe('service menu', () => {
 
     await client.service.update({ id: line.id, imageIds: ['front', 'room'] });
     expect(coreProduct(org, massage.id)?.imageIds).toEqual(['front', 'room']);
+  });
+
+  it('lists the orders of one service', async () => {
+    const { client, place, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+    const pool = await client.service.create({ propertyId, name: 'Pool', price: 100 });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    await client.serviceOrder.create({ reservationId: reservation.id, serviceId: line.id });
+    await client.serviceOrder.create({ reservationId: reservation.id, serviceId: pool.id });
+
+    const { items } = await client.serviceOrder.list({ serviceId: pool.id });
+
+    expect(items).toMatchObject([{ name: 'Pool', serviceId: pool.id }]);
   });
 
   it('lists every property’s services, or one property’s, and finds them by name', async () => {

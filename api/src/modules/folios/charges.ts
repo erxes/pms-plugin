@@ -10,7 +10,7 @@ import { callsCore, writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { taxOn } from '../rates/quote.ts';
 import { Day, Id, Money, Short } from '../shared.ts';
-import { getProduct, markUsed } from '../sync/core-products.ts';
+import { getProduct, markUsed, productPriceIn } from '../sync/core-products.ts';
 import {
   assertOpen,
   balanceChanged,
@@ -68,18 +68,6 @@ const ChargeInput = z.object({
 
 type ChargeInput = z.infer<typeof ChargeInput>;
 
-const catalogPrice = (folio: FolioRow, product: Product) => {
-  if (product.currency && product.currency !== folio.currency) {
-    throw fail(
-      'CURRENCY_MISMATCH',
-      `Enter a price in ${folio.currency}: ${product.name} is in ${product.currency}`,
-      { currency: folio.currency },
-    );
-  }
-
-  return product.price;
-};
-
 const lineOf = (input: ChargeInput, product: Product | null) => {
   const { unitPrice, description = product?.name, ...line } = input;
 
@@ -93,10 +81,17 @@ const lineOf = (input: ChargeInput, product: Product | null) => {
 
   if (!product) throw fail('PRICE_REQUIRED', 'Enter a price');
 
-  return { ...line, description, priceIn: (folio: FolioRow) => catalogPrice(folio, product) };
+  return {
+    ...line,
+    description,
+    priceIn: (folio: FolioRow) => productPriceIn(folio.currency, product),
+  };
 };
 
-const post = async (tx: Tx, member: PluginMember, line: ReturnType<typeof lineOf>) => {
+type ChargeLine = ReturnType<typeof lineOf>;
+
+/** Posts one charge; one with a source posts once, so posting it again returns the first. */
+export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine) => {
   const { folioId, quantity, priceIn, ...charge } = line;
   const folio = await lockFolio(tx, folioId);
 
@@ -138,7 +133,7 @@ const addCharge = callsCore(PERMISSIONS.folioCharge)
   .handler(async ({ input, context: { member } }) => {
     const product = input.productId ? await getProduct(member.orgId, input.productId) : null;
     const line = lineOf(input, product);
-    const item = await withOrg(member.orgId, (tx) => post(tx, member, line));
+    const item = await withOrg(member.orgId, (tx) => postCharge(tx, member, line));
 
     if (product) await markUsed(member.orgId, product);
 
