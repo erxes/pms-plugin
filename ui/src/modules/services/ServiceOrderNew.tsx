@@ -10,6 +10,7 @@ import { whenOf } from '@/housekeeping/options.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { int, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { useReservation } from '@/reservations/reservation.ts';
 
@@ -61,6 +62,26 @@ const OrderDetails = () => {
   );
 };
 
+/**
+ * What can be ordered: the menu of the guest's property, and every property's until a guest
+ * is picked, so the desk sees what there is before it asks who it is for.
+ */
+const useMenu = (stay: Stay | undefined) => {
+  const { properties } = useProperty();
+  const input = { propertyId: stay?.propertyId, active: true };
+  const menu = useQuery(orpc.service.list.queryOptions({ input }));
+  const lines = menu.data ?? [];
+  const several = !stay && properties.length > 1;
+
+  const nameOf = (line: (typeof lines)[number]) => {
+    const property = properties.find((candidate) => candidate.id === line.propertyId)?.name;
+
+    return several && property ? `${line.name} · ${property}` : line.name;
+  };
+
+  return { menu, lines, names: Object.fromEntries(lines.map((line) => [line.id, nameOf(line)])) };
+};
+
 const OrderForm = ({
   stay,
   picker,
@@ -69,14 +90,9 @@ const OrderForm = ({
 }: Draft & { stay: Stay | undefined; picker?: ReactNode }) => {
   const { t } = useTranslation('pms');
 
-  const menu = useQuery(
-    orpc.service.list.queryOptions({
-      input: { propertyId: stay?.propertyId ?? '', active: true },
-      enabled: stay !== undefined,
-    }),
-  );
-
-  const lines = menu.data ?? [];
+  const { menu, lines, names } = useMenu(stay);
+  // A service picked before the guest stays picked when their property sells it.
+  const [serviceId, setServiceId] = useState('');
 
   const create = useMutation(
     orpc.serviceOrder.create.mutationOptions(useAfterChange((order) => onCreated(order.id))),
@@ -123,7 +139,9 @@ const OrderForm = ({
         icon={FIELD_ICONS.name}
         name="serviceId"
         options={lines.map((line) => line.id)}
-        names={Object.fromEntries(lines.map((line) => [line.id, line.name]))}
+        names={names}
+        defaultValue={lines.some((line) => line.id === serviceId) ? serviceId : undefined}
+        onChange={setServiceId}
         loading={menu.isLoading}
         required
       />
