@@ -1,5 +1,5 @@
-import { type Invoice, TaxBuyer } from '@erxes/core-contract';
-import { count, eq } from 'drizzle-orm';
+import { TaxBuyer } from '@erxes/core-contract';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -13,15 +13,14 @@ import {
   assertOpen,
   balanceChanged,
   FolioPayment,
-  type FolioRow,
   lockFolio,
   paymentColumns,
   totalOf,
 } from './model.ts';
 import { announcePayment } from './announce.ts';
+import { createFolioInvoice, invoiceKey, payable, saveInvoice, syncInvoice } from './invoices.ts';
+import { voidPendingInvoices } from './pending.ts';
 import { fail, found } from '#/errors.ts';
-
-export const INVOICE_REFERENCE = 'pms_folio';
 
 const PaymentRequest = FolioPayment.extend({
   qrImage: z.string().nullable(),
@@ -54,127 +53,6 @@ const loadPayment = async (tx: Tx, id: string) =>
     (await tx.select(paymentColumns).from(folioPayments).where(eq(folioPayments.id, id)))[0],
     'payment',
   );
-
-export const syncInvoice = async (
-  orgOf: string,
-  invoice: Invoice,
-  actorUserId: string | null = null,
-) =>
-  withOrg(orgOf, async (tx) => {
-    const settled = invoice.status === 'paid' || invoice.status === 'refunded';
-
-    const [before] = await tx
-      .select({ refundedAmount: folioPayments.refundedAmount })
-      .from(folioPayments)
-      .where(eq(folioPayments.invoiceId, invoice.id));
-
-    const [payment] = await tx
-      .update(folioPayments)
-      .set({
-        status: invoice.status,
-        paidAmount: settled ? (invoice.paidAmount ?? 0) : 0,
-        refundedAmount: invoice.refundedAmount,
-      })
-      .where(eq(folioPayments.invoiceId, invoice.id))
-      .returning(paymentColumns);
-
-    if (!payment) return undefined;
-
-    const folio = await lockFolio(tx, payment.folioId);
-
-    await balanceChanged(tx, folio, {
-      orgId: orgOf,
-      reason: `Payment ${payment.status}`,
-      actorUserId,
-      dedupeKey: `payment:${payment.id}:${payment.status}:${payment.paidAmount}:${payment.refundedAmount}`,
-    });
-    await announcePayment(tx, folio, payment, {
-      orgId: orgOf,
-      receivedBy: null,
-      refundedBy: actorUserId,
-      refundedBefore: before?.refundedAmount ?? 0,
-    });
-
-    return payment;
-  });
-
-interface InvoiceAsked {
-  amount: number;
-  /** The same for a double press or a retry of one attempt (`invoiceKey`): core returns its invoice. */
-  dedupeKey: string;
-  expiresInMinutes?: number;
-  taxBuyer?: z.infer<typeof TaxBuyer>;
-  taxReceipt?: boolean;
-}
-
-type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
-
-/**
- * The dedupe key of the next invoice for `amount` on a locked folio: its payments so far name
- * the attempt. Presses before the invoice is saved share it; once it is saved, or it ends,
- * the next request is a new attempt.
- */
-export const invoiceKey = async (tx: Tx, folio: Pick<FolioRow, 'id'>, amount: number) => {
-  const [made] = await tx
-    .select({ payments: count() })
-    .from(folioPayments)
-    .where(eq(folioPayments.folioId, folio.id));
-
-  return `${INVOICE_REFERENCE}:${folio.id}:${made?.payments ?? 0}:${amount}`;
-};
-
-/** A core invoice for `amount` on the folio. Call it outside any transaction. */
-export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: InvoiceAsked) =>
-  core.forOrg(orgId).payments.createInvoice({
-    amount: asked.amount,
-    currency: folio.currency,
-    description: `Folio ${folio.number}`,
-    referenceType: INVOICE_REFERENCE,
-    referenceId: folio.id,
-    dedupeKey: asked.dedupeKey,
-    metadata: { folioId: folio.id, number: folio.number, reservationId: folio.reservationId },
-    expiresInMinutes: asked.expiresInMinutes,
-    taxBuyer: asked.taxBuyer,
-    taxReceipt: asked.taxReceipt,
-  });
-
-/**
- * Keeps a core invoice as a pending payment on the folio until core says it is paid. Core
- * answers a repeated attempt with the same invoice, which is kept once.
- */
-export const saveInvoice = async (
-  tx: Tx,
-  member: { orgId: string; userId: string },
-  folioId: string,
-  invoice: Pick<Invoice, 'id' | 'amount'>,
-) => {
-  await tx
-    .insert(folioPayments)
-    .values({
-      orgId: member.orgId,
-      folioId,
-      method: 'invoice',
-      invoiceId: invoice.id,
-      amount: invoice.amount,
-      createdBy: member.userId,
-    })
-    .onConflictDoNothing();
-
-  const [saved] = await tx
-    .select(paymentColumns)
-    .from(folioPayments)
-    .where(eq(folioPayments.invoiceId, invoice.id));
-
-  return found(saved, 'payment');
-};
-
-/** What the payer sees of an invoice: how to pay it and until when. */
-export const payable = (invoice: Pick<Invoice, 'expiresAt' | 'payment'>) => ({
-  expiresAt: invoice.expiresAt,
-  qrImage: invoice.payment.qrImage,
-  shortUrl: invoice.payment.shortUrl,
-  links: invoice.payment.links,
-});
 
 const request = callsCore(PERMISSIONS.paymentManage)
   .input(
@@ -245,11 +123,14 @@ const record = writes(PERMISSIONS.paymentManage)
 
     const payment = found(saved, 'payment');
 
-    await balanceChanged(tx, folio, {
+    const { balance } = await balanceChanged(tx, folio, {
       orgId: member.orgId,
       reason: `Payment recorded (${input.method.replace('_', ' ')})`,
       actorUserId: member.userId,
     });
+
+    if (balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);
+
     await announcePayment(tx, folio, payment, {
       orgId: member.orgId,
       receivedBy: member.userId,

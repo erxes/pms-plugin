@@ -55,7 +55,8 @@ export const shownTo = (member: PluginMember) => (guest: GuestRow) => {
 };
 
 export const assertProfileAllowed = (member: PluginMember, input: Partial<Profile>) => {
-  const sent = PERSONAL.filter((field) => Boolean(input[field]));
+  // An empty value counts too: clearing a document is a change to it.
+  const sent = PERSONAL.filter((field) => input[field] !== undefined);
 
   if (sent.length && !member.can(PERMISSIONS.guestPersonal)) {
     throw fail(

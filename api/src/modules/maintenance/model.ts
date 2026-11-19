@@ -107,6 +107,7 @@ export const createOrder = async (
       category: order.category,
       priority: order.priority,
       outOfOrder: order.outOfOrder,
+      assigneeId: order.assigneeId,
     },
     summary: `Maintenance ${order.number}: ${order.description.slice(0, 150)}`,
     actorUserId: member.userId,

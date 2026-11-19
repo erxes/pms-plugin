@@ -21,6 +21,7 @@ import {
   totalOf,
   totalsOf,
 } from './model.ts';
+import { voidPendingInvoices } from './pending.ts';
 import { fail, found } from '#/errors.ts';
 
 const Listed = Folio.extend({
@@ -154,6 +155,8 @@ const setClosed = writes(PERMISSIONS.folioClose)
       })
       .where(eq(folios.id, folio.id))
       .returning(folioColumns);
+
+    if (input.closed) await voidPendingInvoices(tx, member.orgId, folio.id);
 
     await recordAudit(tx, {
       orgId: member.orgId,

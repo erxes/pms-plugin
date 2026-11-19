@@ -25,6 +25,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { confirmReservation, payloadOf, placeOf } from './place.ts';
+import { voidPendingInvoices } from '../folios/pending.ts';
 import { fail, found } from '#/errors.ts';
 
 interface Ending {
@@ -75,6 +76,8 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
   });
 
   await closeIfSettled(tx, member, folio);
+  // The stay is off, so nothing more is to be paid online for it.
+  await voidPendingInvoices(tx, member.orgId, folio.id);
   await publishEvent(tx, {
     orgId: member.orgId,
     type: ending.type,
@@ -110,8 +113,30 @@ const confirm = writes(PERMISSIONS.reservationConfirm)
     const reservation = await lockReservation(tx, input.id);
     const place = await placeOf(tx, reservation);
 
+    const property = await loadProperty(tx, reservation.propertyId);
+    const { today } = await rulesFor(tx, member, property);
+
+    if (reservation.checkOut <= today) {
+      throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
+        checkOut: reservation.checkOut,
+      });
+    }
+
     return confirmReservation(tx, member, { reservation, place });
   });
+
+/** What a guest who never came owes, by the property's rule. */
+const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' | 'full') => {
+  const first = reservation.price.nights[0];
+
+  const firstNight = first
+    ? reservation.price.taxIncluded
+      ? first.price
+      : first.price + first.tax
+    : 0;
+
+  return { none: 0, first_night: firstNight, full: reservation.totalAmount }[charge];
+};
 
 const Cancelling = z.object({ id: Id, reason: Short.min(1), waiveFee: z.boolean().default(false) });
 
@@ -125,9 +150,9 @@ export const cancelReservation = async (
   assertBefore(reservation, ['pending', 'confirmed']);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const { today } = await rulesFor(tx, member, property);
+  const { today, noShowCharge } = await rulesFor(tx, member, property);
 
-  const due =
+  const penalty =
     reservation.status === 'confirmed'
       ? penaltyOf(
           reservation.cancellationPolicy,
@@ -135,6 +160,12 @@ export const cancelReservation = async (
           reservation.totalAmount,
         )
       : 0;
+
+  // Once the arrival day has passed, cancelling costs no less than not arriving does.
+  const due =
+    reservation.status === 'confirmed' && today > reservation.checkIn
+      ? Math.max(penalty, noShowFee(reservation, noShowCharge))
+      : penalty;
 
   if (input.waiveFee && due > 0) {
     needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
@@ -176,16 +207,7 @@ const noShow = writes(PERMISSIONS.reservationCancel)
       );
     }
 
-    const first = reservation.price.nights[0];
-
-    const firstNight = first
-      ? reservation.price.taxIncluded
-        ? first.price
-        : first.price + first.tax
-      : 0;
-
-    const fees = { none: 0, first_night: firstNight, full: reservation.totalAmount };
-    const due = fees[rules.noShowCharge];
+    const due = noShowFee(reservation, rules.noShowCharge);
 
     if (input.waiveFee && due > 0)
       needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');

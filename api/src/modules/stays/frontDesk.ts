@@ -31,6 +31,7 @@ import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../room
 import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
 import { assertNoOpenOrders } from '../services/model.ts';
+import { voidPendingInvoices } from '../folios/pending.ts';
 import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
@@ -309,6 +310,9 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
     stayId: stay.id,
   });
   await closeIfSettled(tx, member, folio);
+
+  if (departure.balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);
+
   await publishEvent(tx, {
     orgId: member.orgId,
     type: 'pms.stay.checked_out',
