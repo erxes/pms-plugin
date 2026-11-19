@@ -31,6 +31,7 @@ import { found } from '#/errors.ts';
  */
 const Listed = ServiceOrder.extend({
   propertyName: z.string(),
+  timezone: z.string(),
   reservationNumber: z.string(),
   roomNumber: z.string().nullable(),
   guestName: z.string().nullable(),
@@ -43,6 +44,7 @@ const selectListed = (tx: Tx) =>
     .select({
       ...orderColumns,
       propertyName: properties.name,
+      timezone: properties.timezone,
       reservationNumber: reservations.number,
       roomNumber: rooms.number,
       guestName: customers.name,

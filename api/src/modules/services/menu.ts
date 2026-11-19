@@ -6,7 +6,15 @@ import { services } from '#/db/schema/services.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
-import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  Id,
+  Money,
+  NOTHING_TO_CHANGE,
+  Short,
+  Text,
+  TimeOfDay,
+} from '../shared.ts';
 import {
   createProduct,
   getProduct,
@@ -15,7 +23,7 @@ import {
   updateProduct,
 } from '../sync/core-products.ts';
 import { refreshServices } from '../sync/copies.ts';
-import { loadService, Service, selectServices } from './model.ts';
+import { DurationMinutes, loadService, Service, selectServices } from './model.ts';
 import { fail, found } from '#/errors.ts';
 
 const onMenuAlready = (error: unknown): never => {
@@ -67,8 +75,15 @@ const ProductDetails = z.object({
 
 const OfProduct = ProductDetails.extend({ name: Short.min(1).optional() });
 
+const serviceHours = {
+  opensAt: TimeOfDay.nullable().optional(),
+  closesAt: TimeOfDay.nullable().optional(),
+  durationMinutes: DurationMinutes,
+};
+
 /** A service is new (a name and a price: erxes gets its product) or sells a product erxes has. */
 const Added = OfProduct.extend({
+  ...serviceHours,
   propertyId: Id,
   productId: Id.optional(),
   price: Money.optional(),
@@ -113,6 +128,9 @@ const create = callsCore(PERMISSIONS.serviceManage)
           productId: product.id,
           name: product.name,
           description: input.description,
+          opensAt: input.opensAt,
+          closesAt: input.closesAt,
+          durationMinutes: input.durationMinutes,
           price: input.price ?? productPriceIn(property.currency, product),
           syncedAt: new Date(product.updatedAt),
         })
@@ -137,6 +155,7 @@ const productChanges = (before: { name: string }, input: z.infer<typeof OfProduc
 const update = callsCore(PERMISSIONS.serviceManage)
   .input(
     OfProduct.extend({
+      ...serviceHours,
       id: Id,
       price: Money.optional(),
       description: Text.optional(),
@@ -144,22 +163,27 @@ const update = callsCore(PERMISSIONS.serviceManage)
     }).refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
   .output(Service)
-  .handler(async ({ input: { id, price, description, active, ...ofProduct }, context }) => {
-    const { orgId } = context.member;
-    const before = await withOrg(orgId, (tx) => loadService(tx, id));
-    const changes = productChanges(before, ofProduct);
-    const product = changes ? await updateProduct(orgId, before.productId, changes) : null;
-    const fields = { price, description, active };
+  .handler(
+    async ({
+      input: { id, opensAt, closesAt, durationMinutes, price, description, active, ...ofProduct },
+      context,
+    }) => {
+      const { orgId } = context.member;
+      const before = await withOrg(orgId, (tx) => loadService(tx, id));
+      const changes = productChanges(before, ofProduct);
+      const product = changes ? await updateProduct(orgId, before.productId, changes) : null;
+      const fields = { price, description, active, opensAt, closesAt, durationMinutes };
 
-    return withOrg(orgId, async (tx) => {
-      if (product) await refreshServices(tx, product);
+      return withOrg(orgId, async (tx) => {
+        if (product) await refreshServices(tx, product);
 
-      if (Object.values(fields).some((value) => value !== undefined)) {
-        await tx.update(services).set(fields).where(eq(services.id, id));
-      }
+        if (Object.values(fields).some((value) => value !== undefined)) {
+          await tx.update(services).set(fields).where(eq(services.id, id));
+        }
 
-      return loadService(tx, id);
-    });
-  });
+        return loadService(tx, id);
+      });
+    },
+  );
 
 export const serviceProcedures = { list, get, create, update };

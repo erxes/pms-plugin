@@ -139,6 +139,9 @@ importers:
 
   ui:
     dependencies:
+      '@date-fns/tz':
+        specifier: 1.5.0
+        version: 1.5.0
       '@erxes/core-contract':
         specifier: 0.1.0-v2.28
         version: 0.1.0-v2.28(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)

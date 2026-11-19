@@ -25,6 +25,7 @@ import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyField } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { useDurationText } from './ServiceHours.tsx';
 import {
   ORDER_CHANNELS,
   orderName,
@@ -57,7 +58,7 @@ const useFields = (): TListFilterField[] => {
       icon: FIELD_ICONS.type,
     },
     { path: 'subject.assigneeId', label: t('Assignee'), type: 'member', icon: FIELD_ICONS.member },
-    { path: 'subject.wantedAt', label: t('Wanted at'), type: 'date', icon: FIELD_ICONS.time },
+    { path: 'subject.wantedAt', label: t('Requested start'), type: 'date', icon: FIELD_ICONS.time },
     { path: 'subject.createdAt', label: t('Ordered'), type: 'date', icon: FIELD_ICONS.date },
   ];
 };
@@ -67,6 +68,7 @@ type Row = ServiceOrderRecord;
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
+  const duration = useDurationText();
 
   return [
     moreColumn<Row>(onOpen),
@@ -84,10 +86,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Row>('wantedAt', t('Wanted at'), FIELD_ICONS.time, 170, (row) => (
+    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 170, (row) => (
       <TextCell>
-        <DateTimeText value={row.wantedAt} />
+        <DateTimeText value={row.wantedAt} timezone={row.timezone} />
       </TextCell>
+    )),
+    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 140, (row) => (
+      <TextCell>{duration(row.durationMinutes) || '—'}</TextCell>
     )),
     column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 130, (row) => (
       <TextCell align="end">

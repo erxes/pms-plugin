@@ -6,13 +6,14 @@ import { RowDateTime } from '~/components/DateRows.tsx';
 import { PickerField } from '~/components/PickerField.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { Loaded, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
-import { whenOf } from '@/housekeeping/options.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { int, stringOf, text } from '~/lib/form.ts';
+import { int, optionalNumber, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { useReservation } from '@/reservations/reservation.ts';
+import { DurationInput, useServiceHoursText } from './ServiceHours.tsx';
+import { type MenuLine, requestedStart } from './serviceOrder.ts';
 
 /** The stay an order is for: its reservation, and the property whose menu it orders from. */
 interface Stay {
@@ -26,7 +27,7 @@ interface Draft {
 }
 
 /** How many, when and what staff should know. */
-const OrderDetails = () => {
+const OrderDetails = ({ service }: { service?: MenuLine }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -43,11 +44,12 @@ const OrderDetails = () => {
         required
       />
       <RowDateTime
-        label={t('Wanted at')}
-        hint={t('wanted-hint', 'When the guest would like it. It books no slot.')}
+        label={t('Requested start')}
+        hint={t('service-local-time', 'In the property’s local time.')}
         icon={FIELD_ICONS.time}
         name="wantedAt"
       />
+      <DurationInput key={service?.id} minutes={service?.durationMinutes} />
       <RowTextarea
         label={t('Note')}
         icon={FIELD_ICONS.note}
@@ -93,24 +95,34 @@ const OrderForm = ({
   const { menu, lines, names } = useMenu(stay);
   // A service picked before the guest stays picked when their property sells it.
   const [serviceId, setServiceId] = useState('');
+  const hoursText = useServiceHoursText();
+  const service = lines.find((line) => line.id === serviceId);
 
   const create = useMutation(
     orpc.serviceOrder.create.mutationOptions(useAfterChange((order) => onCreated(order.id))),
   );
 
   const [asked, setAsked] = useState(false);
+  const [timeError, setTimeError] = useState(false);
   const missing = asked && !stay ? { message: t('Pick a guest in the house') } : null;
 
   const save = (form: FormData) => {
     setAsked(true);
 
-    if (!stay) return;
+    if (!stay || !service) return;
+
+    const local = text(form, 'wantedAt');
+    const wantedAt = local ? requestedStart(local, service.timezone) : null;
+    setTimeError(Boolean(local && !wantedAt));
+
+    if (local && !wantedAt) return;
 
     create.mutate({
       reservationId: stay.id,
       serviceId: text(form, 'serviceId'),
       quantity: int(form, 'quantity') || 1,
-      wantedAt: whenOf(form, 'wantedAt'),
+      wantedAt,
+      durationMinutes: optionalNumber(form, 'durationMinutes'),
       note: text(form, 'note'),
     });
   };
@@ -120,7 +132,12 @@ const OrderForm = ({
       save={save}
       onCancel={onCancel}
       pending={create.isPending}
-      error={create.error ?? menu.error ?? missing}
+      error={
+        create.error ??
+        menu.error ??
+        missing ??
+        (timeError ? { message: t('Invalid local time') } : null)
+      }
       submit={t('Order a service')}
       next={t(
         'service-order-next',
@@ -134,7 +151,7 @@ const OrderForm = ({
         hint={
           menu.data && !lines.length
             ? t('menu-empty-hint', 'The menu is empty: add services on the property first')
-            : undefined
+            : service && hoursText(service)
         }
         icon={FIELD_ICONS.name}
         name="serviceId"
@@ -145,7 +162,7 @@ const OrderForm = ({
         loading={menu.isLoading}
         required
       />
-      <OrderDetails />
+      <OrderDetails service={service} />
     </PanelForm>
   );
 };

@@ -1,15 +1,54 @@
-import { action, book, detailOf, openReservation, saves, statusIs } from './desk.ts';
+import { action, book, daysFromNow, detailOf, openReservation, saves, statusIs } from './desk.ts';
 import { expect, expectAccessible, expectMongolian, expectRefused, test } from './fixtures.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;
+
+test.use({ timezoneId: 'UTC' });
+
+test('the desk sets daily service hours and edits the duration after reopening the service', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  await page.goto('/pms/services');
+  await page.getByRole('button', { name: 'Үйлчилгээ нэмэх' }).click();
+  const form = page.locator('form').filter({ hasText: 'Үйлчилгээ нэмэх' });
+  await form.getByRole('textbox', { name: 'Нэр', exact: true }).fill('Саун');
+  await form.getByRole('spinbutton', { name: 'Үнэ' }).fill('80000');
+  await form.getByRole('combobox', { name: 'Эхлэх цаг' }).click();
+  await page.getByRole('option', { name: '09:00', exact: true }).click();
+  await expect(page.getByRole('listbox')).toBeHidden();
+  await form.getByRole('combobox', { name: 'Дуусах цаг' }).click();
+  await page.getByRole('option', { name: '18:00', exact: true }).click();
+  await form.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' }).fill('90');
+  await saves(page, 'service/create', form.getByRole('button', { name: 'Үйлчилгээ нэмэх' }));
+
+  const [service] = await pms.service.list({ propertyId: hotel.property.id });
+  expect(service).toMatchObject({ opensAt: '09:00', closesAt: '18:00', durationMinutes: 90 });
+  await page.goto(`/pms/services/${service?.id}`);
+  await expect(page.getByText('09:00–18:00 · 1 цаг 30 минут', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Үйлчилгээний цаг засах' }).click();
+  const edit = page.locator('form').filter({ hasText: 'Үргэлжлэх хугацаа' });
+  await edit.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' }).fill('45');
+  await saves(page, 'service/update', edit.getByRole('button', { name: 'Хадгалах' }));
+  await page.reload();
+  await expect(page.getByText('09:00–18:00 · 45 минут', { exact: true })).toBeVisible();
+});
 
 test('the desk orders a service for a guest in the house, staff deliver it and the folio is charged', async ({
   page,
   pms,
   hotel,
 }) => {
-  await pms.service.create({ propertyId: hotel.property.id, name: 'Массаж', price: MASSAGE });
+  await pms.service.create({
+    propertyId: hotel.property.id,
+    name: 'Массаж',
+    price: MASSAGE,
+    opensAt: '09:00',
+    closesAt: '18:00',
+    durationMinutes: 90,
+  });
 
   const reservation = await book(pms, hotel);
 
@@ -35,6 +74,14 @@ test('the desk orders a service for a guest in the house, staff deliver it and t
 
   await form.getByRole('combobox', { name: /^Үйлчилгээ/ }).click();
   await page.getByRole('option', { name: 'Массаж' }).click();
+  const duration = form.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' });
+  await expect(duration).toHaveValue('90');
+  await duration.fill('75');
+  const day = daysFromNow(0);
+  await form.getByPlaceholder('Огноо сонгох').fill(day);
+  await form.getByPlaceholder('Огноо сонгох').press('Tab');
+  await form.getByRole('combobox').filter({ hasText: /^Цаг$/ }).click();
+  await page.getByRole('option', { name: '15:00', exact: true }).click();
   await form.getByRole('spinbutton', { name: 'Тоо хэмжээ' }).fill('2');
   await form.getByRole('textbox', { name: 'Тэмдэглэл' }).fill('Усан сангийн дараа');
   await expectMongolian(page);
@@ -48,11 +95,19 @@ test('the desk orders a service for a guest in the house, staff deliver it and t
   const { items } = await pms.serviceOrder.list({ reservationId: reservation.id });
   const order = items[0];
 
-  expect(order).toMatchObject({ name: 'Массаж', quantity: 2, status: 'requested' });
+  expect(order).toMatchObject({
+    name: 'Массаж',
+    quantity: 2,
+    status: 'requested',
+    durationMinutes: 75,
+  });
+  expect(new Date(order?.wantedAt ?? 0).toISOString()).toBe(`${day}T07:00:00.000Z`);
 
   // Staff accept it and mark it done; the price reaches the folio then.
   await page.goto(`/pms/service-orders/${order?.id ?? ''}`);
   await statusIs(page, 'Хүсэлт ирсэн');
+  await expect(detailOf(page)).toContainText('1 цаг 15 минут');
+  await expect(detailOf(page)).toContainText('16:15');
   await expectMongolian(page);
   await expectAccessible(page);
   await saves(

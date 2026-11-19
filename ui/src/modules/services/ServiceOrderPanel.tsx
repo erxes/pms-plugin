@@ -22,6 +22,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { isOpen, orderName, type ServiceOrderRecord, useServiceOrder } from './serviceOrder.ts';
+import { useDurationText } from './ServiceHours.tsx';
 
 interface Props {
   order: ServiceOrderRecord;
@@ -97,6 +98,7 @@ const Facts = ({ order }: Props) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
   const valueName = useLabel();
+  const duration = useDurationText();
 
   return (
     <PanelSection title={t('Service order')}>
@@ -117,9 +119,20 @@ const Facts = ({ order }: Props) => {
           <Money amount={order.chargedAmount} currency={order.currency} />
         </DetailRow>
       )}
-      <DetailRow label={t('Wanted at')} icon={FIELD_ICONS.time}>
-        {order.wantedAt && <DateTimeText value={order.wantedAt} />}
+      <DetailRow label={t('Requested start')} icon={FIELD_ICONS.time}>
+        <DateTimeText value={order.wantedAt} timezone={order.timezone} />
       </DetailRow>
+      <DetailRow label={t('Duration')} icon={FIELD_ICONS.time}>
+        {duration(order.durationMinutes)}
+      </DetailRow>
+      {order.wantedAt && order.durationMinutes && (
+        <DetailRow label={t('Expected end')} icon={FIELD_ICONS.time}>
+          <DateTimeText
+            value={new Date(order.wantedAt.getTime() + order.durationMinutes * 60_000)}
+            timezone={order.timezone}
+          />
+        </DetailRow>
+      )}
       <DetailRow label={t('Note')} icon={FIELD_ICONS.note}>
         {order.note}
       </DetailRow>

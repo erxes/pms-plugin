@@ -8,7 +8,14 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { lockReservation } from '../reservations/model.ts';
 import { Id, Text } from '../shared.ts';
-import { labelOf, orderColumns, type OrderRow, saveOrder, selectServices } from './model.ts';
+import {
+  DurationMinutes,
+  labelOf,
+  orderColumns,
+  type OrderRow,
+  saveOrder,
+  selectServices,
+} from './model.ts';
 import { fail, found } from '#/errors.ts';
 
 /** What the desk or a guest asks for; the guest's routes name the stay by its number. */
@@ -16,6 +23,7 @@ export const OrderFields = z.object({
   serviceId: Id,
   quantity: z.int().min(1).max(99).default(1),
   wantedAt: z.coerce.date().nullable().default(null),
+  durationMinutes: DurationMinutes,
   note: Text.default(''),
 });
 
@@ -104,6 +112,8 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       quantity: request.quantity,
       unitPrice: service.price,
       wantedAt: request.wantedAt,
+      durationMinutes:
+        request.durationMinutes === undefined ? service.durationMinutes : request.durationMinutes,
       note: request.note,
       channel: request.channel,
       createdBy: member.userId,

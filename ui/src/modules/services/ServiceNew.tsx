@@ -1,6 +1,12 @@
 import { useMutation } from '@tanstack/react-query';
 import { IconPhoto } from '@tabler/icons-react';
-import { fromAmountInput, PanelFormRow, type TRecordDraftProps, useUpload } from 'erxes-ui';
+import {
+  fromAmountInput,
+  PanelFormRow,
+  PanelSection,
+  type TRecordDraftProps,
+  useUpload,
+} from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
@@ -12,6 +18,7 @@ import { orpc } from '~/orpc.ts';
 import { PropertyRow } from '@/rooms/Pickers.tsx';
 import { CategoryRow } from './ServiceProduct.tsx';
 import { ImagesField } from './ServiceImages.tsx';
+import { hoursFrom, ServiceHoursFields } from './ServiceHours.tsx';
 
 /** A new service is named and priced here; erxes gets its product, so nobody adds one there first. */
 export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
@@ -41,6 +48,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       code: optional(form, 'code'),
       categoryId,
       imageIds,
+      ...hoursFrom(form),
     });
   };
 
@@ -80,7 +88,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
         icon={FIELD_ICONS.description}
         name="description"
         rows={3}
-        placeholder={t('service-description-example', 'What the guest gets and how long it takes')}
+        placeholder={t('service-description-example', 'What the service includes')}
       />
       <PanelFormRow label={t('Images')} icon={IconPhoto}>
         <ImagesField
@@ -91,6 +99,9 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
           multiple={false}
         />
       </PanelFormRow>
+      <PanelSection nested title={t('Service hours')}>
+        <ServiceHoursFields />
+      </PanelSection>
     </PanelForm>
   );
 };

@@ -34,6 +34,9 @@ describe('service menu', () => {
       price: MASSAGE,
       currency: 'MNT',
       active: true,
+      opensAt: null,
+      closesAt: null,
+      durationMinutes: null,
     });
     await expect(client.service.list({ propertyId })).resolves.toEqual([line]);
   });
@@ -49,6 +52,24 @@ describe('service menu', () => {
         description: 'Sixty minutes, oils included',
       }),
     ).resolves.toMatchObject({ price: 6_000_000, description: 'Sixty minutes, oils included' });
+  });
+
+  it('stores service hours and duration per property and lets the desk clear them', async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const hours = { opensAt: '09:00', closesAt: '18:30', durationMinutes: 90 };
+    const line = await client.service.create({ propertyId, productId: massage.id, ...hours });
+
+    expect(line).toMatchObject(hours);
+    await expect(client.service.update({ id: line.id, closesAt: '24:60' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await client.service.update({ id: line.id, durationMinutes: 45 });
+    await expect(client.service.list({ propertyId })).resolves.toMatchObject([
+      { ...hours, durationMinutes: 45 },
+    ]);
+    const cleared = { opensAt: null, closesAt: null, durationMinutes: null };
+    await client.service.update({ id: line.id, ...cleared });
+    await expect(client.service.get({ id: line.id })).resolves.toMatchObject(cleared);
   });
 
   it('refuses a product priced in another currency, unless the hotel prices it', async () => {
@@ -209,6 +230,9 @@ describe('service menu', () => {
     await expect(clientAs(newOrg()).service.list({ propertyId })).resolves.toEqual([]);
     await expect(viewer.service.list({ propertyId })).resolves.toEqual([line]);
     await expect(viewer.service.update({ id: line.id, active: false })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    await expect(viewer.service.update({ id: line.id, opensAt: '10:00' })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });
   });

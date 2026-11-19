@@ -8,6 +8,7 @@ import {
   lockOrder,
   orderColumns,
   type OrderRow,
+  Service,
   selectServices,
 } from '../services/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '../services/place.ts';
@@ -38,11 +39,16 @@ const pricingOf = async (
   return { currency: reservation.currency, taxPercent, taxIncluded };
 };
 
-const MenuLine = z.object({
-  id: z.string(),
-  name: z.string(),
-  description: z.string(),
-  price: z.int(),
+const MenuLine = Service.pick({
+  id: true,
+  name: true,
+  description: true,
+  price: true,
+  opensAt: true,
+  closesAt: true,
+  timezone: true,
+  durationMinutes: true,
+}).extend({
   ...Pricing.shape,
 });
 
@@ -53,6 +59,7 @@ const GuestOrder = z.object({
   unitPrice: z.int(),
   ...Pricing.shape,
   wantedAt: z.iso.datetime().nullable(),
+  durationMinutes: z.int().nullable(),
   note: z.string(),
   status: z.enum(SERVICE_ORDER_STATUSES),
   createdAt: z.iso.datetime(),
@@ -65,6 +72,7 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
   unitPrice: order.unitPrice,
   ...pricing,
   wantedAt: order.wantedAt?.toISOString() ?? null,
+  durationMinutes: order.durationMinutes,
   note: order.note,
   status: order.status,
   createdAt: order.createdAt.toISOString(),
@@ -82,13 +90,19 @@ const menu = guest()
       .where(and(eq(services.propertyId, reservation.propertyId), eq(services.active, true)))
       .orderBy(asc(services.name), asc(services.id));
 
-    return lines.map(({ id, name, description, price }) => ({
-      id,
-      name,
-      description,
-      price,
-      ...pricing,
-    }));
+    return lines.map(
+      ({ id, name, description, price, opensAt, closesAt, durationMinutes, timezone }) => ({
+        id,
+        name,
+        description,
+        price,
+        opensAt,
+        timezone,
+        closesAt,
+        durationMinutes,
+        ...pricing,
+      }),
+    );
   });
 
 const orders = guest()

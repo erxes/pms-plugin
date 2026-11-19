@@ -11,14 +11,21 @@ const { orgId: _orderOrg, ...orderColumns } = getTableColumns(serviceOrders);
 
 export { orderColumns };
 
+export const DurationMinutes = z.int32().positive().nullable().optional();
+
 /** A menu line with its property: its name, and its currency, which the price is in. */
 export const Service = createSelectSchema(services)
   .omit({ orgId: true, syncedAt: true })
-  .extend({ currency: z.string(), propertyName: z.string() });
+  .extend({ currency: z.string(), propertyName: z.string(), timezone: z.string() });
 
 export const selectServices = (tx: Tx) =>
   tx
-    .select({ ...columns, currency: properties.currency, propertyName: properties.name })
+    .select({
+      ...columns,
+      currency: properties.currency,
+      propertyName: properties.name,
+      timezone: properties.timezone,
+    })
     .from(services)
     .innerJoin(properties, eq(properties.id, services.propertyId));
 

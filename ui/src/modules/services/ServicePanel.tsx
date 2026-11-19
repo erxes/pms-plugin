@@ -23,6 +23,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { MenuLine } from './serviceOrder.ts';
+import { ServiceHoursSection } from './ServiceHours.tsx';
 import {
   ProductRows,
   type SaveService,
@@ -133,6 +134,7 @@ const Detail = ({ service }: { service: MenuLine }) => {
         </DetailRow>
       </PanelSection>
       <Pricing service={service} save={save} />
+      <ServiceHoursSection key={service.id} service={service} editable={Boolean(save)} />
       {!expanded && (
         <div className="px-3 pb-3">
           <PanelDescriptionField {...descriptionOf(service, save)} label={t('Description')} />

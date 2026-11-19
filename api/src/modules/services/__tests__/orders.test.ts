@@ -61,6 +61,31 @@ const serviceItems = async (client: Client, reservationId: string) =>
   );
 
 describe('service orders', () => {
+  it('keeps the requested time and duration even when the menu duration changes', async () => {
+    const { client, reservation, massage } = await inHouse();
+    const wantedAt = new Date('2026-11-20T07:00:00Z');
+    const request = { reservationId: reservation.id, serviceId: massage.id, wantedAt };
+    await client.service.update({ id: massage.id, durationMinutes: 90 });
+    const order = await client.serviceOrder.create(request);
+    await client.service.update({ id: massage.id, durationMinutes: 45 });
+
+    await expect(client.serviceOrder.get({ id: order.id })).resolves.toMatchObject({
+      wantedAt,
+      durationMinutes: 90,
+    });
+    await expect(
+      client.serviceOrder.create({ ...request, durationMinutes: 30 }),
+    ).resolves.toMatchObject({
+      wantedAt,
+      durationMinutes: 30,
+    });
+    await expect(
+      client.serviceOrder.create({ ...request, durationMinutes: 0 }),
+    ).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+  });
+
   it('takes an order from the desk for a guest in the house', async () => {
     const { org, client, place, massage, reservation } = await inHouse();
 

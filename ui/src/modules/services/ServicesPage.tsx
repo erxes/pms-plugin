@@ -24,6 +24,7 @@ import { usePropertyField } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import type { MenuLine } from './serviceOrder.ts';
+import { useServiceHoursText } from './ServiceHours.tsx';
 
 const TYPE = RECORDS.service.type;
 
@@ -46,6 +47,7 @@ const useFields = (): TListFilterField[] => {
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<MenuLine>[] => {
   const { t } = useTranslation('pms');
+  const hoursText = useServiceHoursText();
 
   return [
     moreColumn<MenuLine>(onOpen),
@@ -56,6 +58,9 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<MenuLine
       <TextCell align="end">
         <Money amount={row.price} currency={row.currency} />
       </TextCell>
+    )),
+    column<MenuLine>('hours', t('Service hours'), FIELD_ICONS.time, 200, (row) => (
+      <TextCell>{hoursText(row) || '—'}</TextCell>
     )),
     column<MenuLine>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
       <TextCell>{row.propertyName}</TextCell>

@@ -29,7 +29,9 @@ export const OrderRows = ({
           name={nameOf(order)}
           amount={<Money amount={order.quantity * order.unitPrice} currency={order.currency} />}
           status={<StatusBadge status={order.status} />}
-          date={<DateTimeText value={order.wantedAt ?? order.createdAt} />}
+          date={
+            <DateTimeText value={order.wantedAt ?? order.createdAt} timezone={order.timezone} />
+          }
         />
       ))}
     </RecordRows>

@@ -26,6 +26,7 @@ const GuestOrder = z.strictObject({
   taxPercent: z.number(),
   taxIncluded: z.boolean(),
   wantedAt: z.string().nullable(),
+  durationMinutes: z.number().nullable(),
   note: z.string(),
   status: z.string(),
   createdAt: z.string(),
@@ -53,6 +54,9 @@ const signedInGuest = async () => {
     propertyId: place.property.id,
     productId: product.id,
     description: 'Sixty minutes',
+    opensAt: '08:00',
+    closesAt: '18:30',
+    durationMinutes: 60,
   });
 
   const reservation = await client.reservation.create({
@@ -89,6 +93,10 @@ describe('guest service orders', () => {
           id: massage.id,
           name: 'Massage',
           description: 'Sixty minutes',
+          opensAt: '08:00',
+          timezone: 'UTC',
+          closesAt: '18:30',
+          durationMinutes: 60,
           price: MASSAGE,
           currency: 'MNT',
           taxPercent: 0,
@@ -119,6 +127,7 @@ describe('guest service orders', () => {
       wantedAt: '2026-11-20T10:00:00.000Z',
       note: 'After the pool',
       status: 'requested',
+      durationMinutes: 60,
     });
     await expect(
       client.serviceOrder.list({ reservationId: reservation.id }),
