@@ -31,7 +31,7 @@ import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../room
 import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
 import { assertNoOpenOrders } from '../services/model.ts';
-import { voidPendingInvoices } from '../folios/pending.ts';
+import { voidPendingInvoices } from '../folios/invoices.ts';
 import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {

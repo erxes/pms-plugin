@@ -123,4 +123,26 @@ describe('pending gateway invoices', () => {
       totals: { paid: 2 * NIGHT, balance: -NIGHT },
     });
   });
+
+  it('cancels a second QR invoice for the same debt once the first is paid', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const first = await client.payment.request({ folioId });
+
+    await client.payment.request({ folioId });
+    expect(payableInvoices(org)).toHaveLength(2);
+
+    payInvoice(org, first.invoiceId ?? '');
+    await deliver(org, 'core.payment.paid', {
+      payload: { invoiceId: first.invoiceId, referenceType: 'pms_folio' },
+    });
+    await runQueuedJobs(org);
+
+    expect(payableInvoices(org)).toHaveLength(0);
+    expect(await statuses(client, folioId)).toEqual(['paid', 'cancelled']);
+  });
 });

@@ -11,6 +11,7 @@ import { Id, Text } from '../shared.ts';
 import {
   DurationMinutes,
   labelOf,
+  openOrders,
   orderColumns,
   type OrderRow,
   saveOrder,
@@ -30,7 +31,34 @@ export const OrderFields = z.object({
 interface OrderRequest extends z.infer<typeof OrderFields> {
   reservationId: string;
   channel: OrderRow['channel'];
+  /** A guest's app sends one, so an order sent twice is one order. */
+  idempotencyKey?: string;
 }
+
+/** Every open order holds a check-out back until staff settle it, so a stay keeps this many. */
+const MAX_OPEN_ORDERS = 20;
+
+const sentBefore = async (tx: Tx, request: OrderRequest) => {
+  if (!request.idempotencyKey) return null;
+
+  const [order] = await tx
+    .select(orderColumns)
+    .from(serviceOrders)
+    .where(
+      and(
+        eq(serviceOrders.reservationId, request.reservationId),
+        eq(serviceOrders.idempotencyKey, request.idempotencyKey),
+      ),
+    );
+
+  if (order && order.serviceId !== request.serviceId) {
+    throw fail('TAKEN', 'That idempotencyKey was used for another order', {
+      field: 'idempotencyKey',
+    });
+  }
+
+  return order ?? null;
+};
 
 /**
  * What every event about an order shares: it shows on the order's timeline and on its guest's,
@@ -83,6 +111,18 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
     throw fail('NOT_IN_HOUSE', `Reservation ${reservation.number} is not checked in`);
   }
 
+  const repeated = await sentBefore(tx, request);
+
+  if (repeated) return repeated;
+
+  if ((await openOrders(tx, reservation.id)) >= MAX_OPEN_ORDERS) {
+    throw fail(
+      'TOO_MANY_ORDERS',
+      `Reservation ${reservation.number} already has ${MAX_OPEN_ORDERS} open service orders`,
+      { max: MAX_OPEN_ORDERS },
+    );
+  }
+
   const [line] = await selectServices(tx).where(
     and(
       eq(services.id, request.serviceId),
@@ -116,6 +156,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
         request.durationMinutes === undefined ? service.durationMinutes : request.durationMinutes,
       note: request.note,
       channel: request.channel,
+      idempotencyKey: request.idempotencyKey,
       createdBy: member.userId,
     })
     .returning(orderColumns);
@@ -133,11 +174,13 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
   return order;
 };
 
+/** `by` says who took it back: staff are told when it was the guest, who may have been served. */
 export const cancelOrder = async (
   tx: Tx,
   member: PluginMember,
   order: OrderRow,
   reason: string,
+  by: OrderRow['channel'],
 ) => {
   const cancelled = await saveOrder(tx, order.id, {
     status: 'cancelled',
@@ -150,7 +193,7 @@ export const cancelOrder = async (
   await publishEvent(tx, {
     ...event,
     type: 'pms.service.cancelled',
-    payload: { ...facts, reason },
+    payload: { ...facts, reason, by },
     summary: labelOf(cancelled),
   });
 

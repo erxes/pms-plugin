@@ -21,7 +21,7 @@ import {
   totalOf,
   totalsOf,
 } from './model.ts';
-import { voidPendingInvoices } from './pending.ts';
+import { voidPendingInvoices } from './invoices.ts';
 import { fail, found } from '#/errors.ts';
 
 const Listed = Folio.extend({

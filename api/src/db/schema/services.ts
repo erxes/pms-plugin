@@ -73,6 +73,7 @@ export const serviceOrders = table(
     cancelledAt: timestamp({ withTimezone: true }),
     cancelReason: text().notNull().default(''),
     folioItemId: text(),
+    idempotencyKey: text(),
     createdBy: text().notNull(),
   },
   (t) => [
@@ -88,6 +89,11 @@ export const serviceOrders = table(
       t.createdAt.desc(),
     ),
     unique('pms_service_orders_org_id_key').on(t.orgId, t.id),
+    uniqueIndex('pms_service_orders_org_reservation_idempotency_key').on(
+      t.orgId,
+      t.reservationId,
+      t.idempotencyKey,
+    ),
     foreignKey({
       name: 'pms_service_orders_property_fk',
       columns: [t.orgId, t.propertyId],

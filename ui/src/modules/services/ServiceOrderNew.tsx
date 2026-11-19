@@ -173,7 +173,7 @@ const ForReservation = ({ reservationId, ...draft }: Draft & { reservationId: st
   </Loaded>
 );
 
-type InHouse = Outputs['reservation']['list']['items'][number];
+type InHouse = Outputs['serviceOrder']['inHouse'][number];
 
 const stayName = (stay: InHouse) =>
   [stay.roomNumber, stay.guestName ?? stay.customerName, stay.number].filter(Boolean).join(' · ');
@@ -183,9 +183,9 @@ const StayList = ({ value, onPick }: { value?: InHouse; onPick: (stay?: InHouse)
   const { t } = useTranslation('pms');
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim());
-  const input = { statuses: ['checked_in' as const], search: term || undefined, limit: 20 };
-  const inHouse = useQuery(orpc.reservation.list.queryOptions({ input }));
-  const stays = inHouse.data?.items ?? [];
+  const input = { search: term || undefined };
+  const inHouse = useQuery(orpc.serviceOrder.inHouse.queryOptions({ input }));
+  const stays = inHouse.data ?? [];
 
   return (
     <EntityPicker

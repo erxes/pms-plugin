@@ -12,7 +12,8 @@ import {
   selectServices,
 } from '../services/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '../services/place.ts';
-import { Id, Short } from '../shared.ts';
+import { Id, IdempotencyKey, Short } from '../shared.ts';
+import { fail } from '#/errors.ts';
 import { ByNumber, ownReservation } from './own.ts';
 import { guest } from './site.ts';
 
@@ -78,12 +79,22 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
   createdAt: order.createdAt.toISOString(),
 });
 
+/** Ordering is for the properties the hotel's website serves; a stay elsewhere asks the desk. */
+const served = (propertyIds: string[], reservation: { propertyId: string }) => {
+  if (propertyIds.length && !propertyIds.includes(reservation.propertyId)) {
+    throw fail('BOOKING_OFF', 'This hotel takes no online orders for this property');
+  }
+};
+
 const menu = guest()
   .route({ method: 'GET', path: '/reservations/{number}/services', tags: ['Customer'] })
   .input(ByNumber)
   .output(z.array(MenuLine))
-  .handler(async ({ input, context: { tx, customer } }) => {
+  .handler(async ({ input, context: { tx, customer, propertyIds } }) => {
     const reservation = await ownReservation(tx, customer, input.number, false);
+
+    served(propertyIds, reservation);
+
     const pricing = await pricingOf(tx, reservation, customer.orgId);
 
     const lines = await selectServices(tx)
@@ -125,19 +136,23 @@ const orders = guest()
 
 const order = guest()
   .route({ method: 'POST', path: '/reservations/{number}/orders', tags: ['Customer'] })
-  .input(ByNumber.extend(OrderFields.shape))
+  .input(ByNumber.extend(OrderFields.shape).extend({ idempotencyKey: IdempotencyKey }))
   .output(GuestOrder)
-  .handler(async ({ input: { number, ...request }, context: { tx, customer, member } }) => {
-    const reservation = await ownReservation(tx, customer, number);
+  .handler(
+    async ({ input: { number, ...request }, context: { tx, customer, member, propertyIds } }) => {
+      const reservation = await ownReservation(tx, customer, number);
 
-    const placed = await placeOrder(tx, member, {
-      ...request,
-      reservationId: reservation.id,
-      channel: 'guest',
-    });
+      served(propertyIds, reservation);
 
-    return shown(placed, await pricingOf(tx, reservation, customer.orgId));
-  });
+      const placed = await placeOrder(tx, member, {
+        ...request,
+        reservationId: reservation.id,
+        channel: 'guest',
+      });
+
+      return shown(placed, await pricingOf(tx, reservation, customer.orgId));
+    },
+  );
 
 /** A guest takes back an order staff have not taken on yet; after that, they ask the hotel. */
 const cancelOne = guest()
@@ -152,7 +167,7 @@ const cancelOne = guest()
     assertIn(mine, ['requested']);
 
     return shown(
-      await cancelOrder(tx, member, mine, input.reason),
+      await cancelOrder(tx, member, mine, input.reason, 'guest'),
       await pricingOf(tx, reservation, customer.orgId),
     );
   });

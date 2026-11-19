@@ -1,0 +1,2 @@
+ALTER TABLE "pms_service_orders" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "pms_service_orders_org_reservation_idempotency_key" ON "pms_service_orders" USING btree ("org_id","reservation_id","idempotency_key");

@@ -221,7 +221,7 @@ const EVENT_FIELDS = {
     field('amount', 'Amount', 'number'),
     field('doneAt', 'Done at', 'date'),
   ],
-  'pms.service.cancelled': [...SERVICE_ORDER_FIELDS, REASON],
+  'pms.service.cancelled': [...SERVICE_ORDER_FIELDS, REASON, field('by', 'Cancelled by')],
   'pms.folio.balance_changed': [
     field('folioId', 'Folio'),
     field('number', 'Folio number'),

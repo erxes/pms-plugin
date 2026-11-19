@@ -1,6 +1,8 @@
 import type { Invoice, TaxBuyer } from '@erxes/core-contract';
-import { count, eq } from 'drizzle-orm';
-import { core } from '#/core.ts';
+import { randomUUID } from 'node:crypto';
+import { enqueueJob } from '@erxes/plugin-sdk';
+import { and, count, eq } from 'drizzle-orm';
+import { core, VOID_INVOICES_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { announcePayment } from './announce.ts';
@@ -10,6 +12,34 @@ import { found } from '#/errors.ts';
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
 
 export const INVOICE_REFERENCE = 'pms_folio';
+
+export const pendingOf = (tx: Tx, folioId: string) =>
+  tx
+    .select({ invoiceId: folioPayments.invoiceId })
+    .from(folioPayments)
+    .where(
+      and(
+        eq(folioPayments.folioId, folioId),
+        eq(folioPayments.method, 'invoice'),
+        eq(folioPayments.status, 'pending'),
+      ),
+    );
+
+/**
+ * Asks for the folio's unpaid gateway invoices to be cancelled, once nothing is owed on it: the
+ * folio closed, its reservation ended, or the guest paid another way. Core is called by the job,
+ * after this transaction, so a QR code the guest still holds stops taking money.
+ */
+export const voidPendingInvoices = async (tx: Tx, orgId: string, folioId: string) => {
+  if (!(await pendingOf(tx, folioId)).length) return;
+
+  await enqueueJob(tx, {
+    orgId,
+    name: VOID_INVOICES_JOB,
+    payload: { folioId },
+    dedupeKey: `${VOID_INVOICES_JOB}:${folioId}:${randomUUID()}`,
+  });
+};
 
 const reopen = async (tx: Tx, folio: FolioRow) =>
   found(
@@ -56,12 +86,16 @@ export const syncInvoice = async (
         ? await reopen(tx, closed)
         : closed;
 
-    await balanceChanged(tx, folio, {
+    const { balance } = await balanceChanged(tx, folio, {
       orgId: orgOf,
       reason: `Payment ${payment.status}`,
       actorUserId,
       dedupeKey: `payment:${payment.id}:${payment.status}:${payment.paidAmount}:${payment.refundedAmount}`,
     });
+
+    // Paid in full: any other invoice asked for the same debt must stop taking money.
+    if (payment.status === 'paid' && balance <= 0) await voidPendingInvoices(tx, orgOf, folio.id);
+
     await announcePayment(tx, folio, payment, {
       orgId: orgOf,
       receivedBy: null,
