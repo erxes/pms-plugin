@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { addCustomer, addProduct } from '#/test/fake-core.ts';
-import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
 import { sender, servedApp, websiteKey } from '#/test/website.ts';
 
@@ -12,6 +12,9 @@ let tokenFor: Awaited<ReturnType<typeof fakeCustomerTokens>>;
 beforeAll(async () => {
   tokenFor = await fakeCustomerTokens();
 });
+
+/** Ten in the morning on the stay's second day, inside the massage's hours. */
+const WANTED = `${daysFromNow(1)}T10:00:00.000Z`;
 
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;
@@ -116,7 +119,7 @@ describe('guest service orders', () => {
       body: {
         ...asked(massage.id),
         quantity: 2,
-        wantedAt: '2026-11-20T10:00:00.000Z',
+        wantedAt: WANTED,
         note: 'After the pool',
       },
     });
@@ -130,7 +133,7 @@ describe('guest service orders', () => {
       quantity: 2,
       unitPrice: MASSAGE,
       currency: 'MNT',
-      wantedAt: '2026-11-20T10:00:00.000Z',
+      wantedAt: WANTED,
       note: 'After the pool',
       status: 'requested',
       durationMinutes: 60,

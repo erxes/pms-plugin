@@ -136,7 +136,12 @@ const orders = guest()
 
 const order = guest()
   .route({ method: 'POST', path: '/reservations/{number}/orders', tags: ['Customer'] })
-  .input(ByNumber.extend(OrderFields.shape).extend({ idempotencyKey: IdempotencyKey }))
+  // A guest asks for the menu's own duration: only the desk overrides it.
+  .input(
+    ByNumber.extend(OrderFields.omit({ durationMinutes: true }).shape).extend({
+      idempotencyKey: IdempotencyKey,
+    }),
+  )
   .output(GuestOrder)
   .handler(
     async ({ input: { number, ...request }, context: { tx, customer, member, propertyIds } }) => {

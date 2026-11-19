@@ -28,7 +28,7 @@ export const DurationInput = ({ minutes }: { minutes?: number | null }) => {
       icon={FIELD_ICONS.time}
       type="number"
       min={1}
-      max={2147483647}
+      max={1440}
       step={1}
       unit={t('minutes')}
       defaultValue={minutes ?? ''}

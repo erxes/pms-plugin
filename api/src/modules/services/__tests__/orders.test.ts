@@ -3,6 +3,7 @@ import { addProduct } from '#/test/fake-core.ts';
 import {
   clientAs,
   type Client,
+  daysFromNow,
   eventsOf,
   guest,
   hotel,
@@ -63,7 +64,7 @@ const serviceItems = async (client: Client, reservationId: string) =>
 describe('service orders', () => {
   it('keeps the requested time and duration even when the menu duration changes', async () => {
     const { client, reservation, massage } = await inHouse();
-    const wantedAt = new Date('2026-11-20T07:00:00Z');
+    const wantedAt = new Date(`${daysFromNow(1)}T07:00:00Z`);
     const request = { reservationId: reservation.id, serviceId: massage.id, wantedAt };
     await client.service.update({ id: massage.id, durationMinutes: 90 });
     const order = await client.serviceOrder.create(request);
@@ -213,7 +214,7 @@ describe('service orders', () => {
     expect((await folioOf(client, reservation.id)).totals.charges).toBe(2 * NIGHT + 2 * MASSAGE);
   });
 
-  it('keeps an order accepted when the folio it would charge is closed', async () => {
+  it('keeps a folio open while an order could still be charged to it', async () => {
     const { client, massage, reservation } = await inHouse();
     const folio = await folioOf(client, reservation.id);
 
@@ -224,14 +225,16 @@ describe('service orders', () => {
 
     await client.serviceOrder.accept({ id: order.id });
     await client.payment.record({ folioId: folio.id, method: 'cash', amount: 2 * NIGHT });
-    await client.folio.setClosed({ id: folio.id, closed: true });
 
-    await expect(client.serviceOrder.complete({ id: order.id })).rejects.toMatchObject({
-      code: 'FOLIO_CLOSED',
+    await expect(client.folio.setClosed({ id: folio.id, closed: true })).rejects.toMatchObject({
+      code: 'ORDERS_OPEN',
+      data: { count: 1 },
     });
-    await expect(client.serviceOrder.get({ id: order.id })).resolves.toMatchObject({
-      status: 'accepted',
-      folioItemId: null,
+
+    await client.serviceOrder.cancel({ id: order.id });
+
+    await expect(client.folio.setClosed({ id: folio.id, closed: true })).resolves.toMatchObject({
+      status: 'closed',
     });
     await expect(serviceItems(client, reservation.id)).resolves.toEqual([]);
   });

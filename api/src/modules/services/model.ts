@@ -16,7 +16,8 @@ const {
 
 export { orderColumns };
 
-export const DurationMinutes = z.int32().positive().nullable().optional();
+/** How long an order takes: a day at most. */
+export const DurationMinutes = z.int().positive().max(1440).nullable().optional();
 
 /** A menu line with its property: its name, and its currency, which the price is in. */
 export const Service = createSelectSchema(services)
