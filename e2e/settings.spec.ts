@@ -19,7 +19,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
     ).toBeVisible();
 
     // Leaving asks first; staying keeps what was typed.
-    await page.getByRole('link', { name: 'Тойм' }).click();
+    await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
 
     const leave = page.getByRole('alertdialog', { name: 'Хадгалахгүйгээр гарах уу?' });
 

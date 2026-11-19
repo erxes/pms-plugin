@@ -1,5 +1,5 @@
 import { action, book, detailOf, openReservation, saves, statusIs } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, expectAccessible, expectMongolian, expectRefused, test } from './fixtures.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;
@@ -77,6 +77,7 @@ test('the desk is told why a guest with an open order cannot check out', async (
   page,
   pms,
   hotel,
+  errors,
 }) => {
   const service = await pms.service.create({
     propertyId: hotel.property.id,
@@ -97,4 +98,5 @@ test('the desk is told why a guest with an open order cannot check out', async (
   await detail.getByRole('button', { name: 'Гаргах', exact: true }).click();
   await expect(detail).toContainText('Дуусаагүй 1 үйлчилгээний захиалга байна');
   await expectMongolian(detail);
+  expectRefused(errors, 409);
 });

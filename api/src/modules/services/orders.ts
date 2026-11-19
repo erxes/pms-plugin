@@ -172,7 +172,7 @@ const complete = writes(PERMISSIONS.serviceWork)
       ...event,
       type: 'pms.service.done',
       payload: { ...facts, amount: item.amount, doneAt: done.doneAt?.toISOString() ?? null },
-      summary: `${labelOf(done)} delivered`,
+      summary: labelOf(done),
     });
 
     return done;

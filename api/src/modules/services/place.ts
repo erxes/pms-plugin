@@ -117,7 +117,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
     ...event,
     type: 'pms.service.ordered',
     payload: { ...facts, wantedAt: order.wantedAt?.toISOString() ?? null, note: order.note },
-    summary: `${labelOf(order)} ordered`,
+    summary: labelOf(order),
   });
 
   return order;
@@ -141,7 +141,7 @@ export const cancelOrder = async (
     ...event,
     type: 'pms.service.cancelled',
     payload: { ...facts, reason },
-    summary: `${labelOf(cancelled)} cancelled`,
+    summary: labelOf(cancelled),
   });
 
   return cancelled;
