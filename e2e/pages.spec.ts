@@ -21,7 +21,7 @@ const opensThroughSidebar = async (page: Page, href: string) => {
 
   expect(label).not.toBe('');
   await link.click();
-  await expect(page).toHaveURL(href);
+  await expect(page).toHaveURL(href === '/pms/settings' ? '/pms/settings/numbering' : href);
   await expect(page.locator('header').nth(1)).toContainText(label);
   await expectAccessible(page);
   await expectMongolian(page);
@@ -40,6 +40,7 @@ const PAGES = [
   'guests',
   'housekeeping',
   'maintenance',
+  'services',
   'folios',
   'rates',
   'reports',
@@ -52,12 +53,12 @@ test('the sidebar lists every page the specs open', async ({ page }) => {
   expect(sorted(await sidebarLinks(page))).toEqual(sorted(PAGES));
 });
 
-for (const [index, href] of PAGES.entries()) {
+for (const href of PAGES) {
   test(`${href} opens through the sidebar, names itself, passes axe and is Mongolian`, async ({
     page,
   }) => {
     // Starts on another page, so the click is what opens this one.
-    await page.goto(PAGES[(index + 1) % PAGES.length] ?? href);
+    await page.goto(href === '/pms/overview' ? '/pms/calendar' : '/pms/overview');
     await opensThroughSidebar(page, href);
   });
 }

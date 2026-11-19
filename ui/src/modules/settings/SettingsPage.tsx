@@ -2,17 +2,17 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Empty, Form, Skeleton, toast } from 'erxes-ui';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useForm, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { Navigate, useNavigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
 import type { Settings } from '~/lib/api.ts';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { SECTIONS } from './Section.tsx';
-import { type SectionLink, SettingsNav } from './SettingsNav.tsx';
+import { sectionOf, SETTINGS_HOME } from './sections.ts';
 import {
   Arrivals,
   Cancellations,
@@ -59,7 +59,20 @@ const SettingsForm = ({ settings, usage }: { settings: Settings; usage: Usage | 
     ),
   );
 
-  const submit = form.handleSubmit((values) => update.mutate(inputOf(values)));
+  const navigate = useNavigate();
+
+  // A value that is not valid may be on another page: Save opens the page it is on.
+  const showInvalid = () =>
+    requestAnimationFrame(() => {
+      const page = document
+        .querySelector('[data-settings-section] [aria-invalid="true"]')
+        ?.closest('[data-settings-section]')
+        ?.getAttribute('data-settings-section');
+
+      if (page) void navigate(`/pms/settings/${page}`);
+    });
+
+  const submit = form.handleSubmit((values) => update.mutate(inputOf(values)), showInvalid);
 
   return (
     <Form {...form}>
@@ -97,25 +110,15 @@ export const SettingsPage = () => {
   const settings = useSettings();
   const usage = useQuery(orpc.settings.usage.queryOptions());
 
-  const sections = useMemo<SectionLink[]>(
-    () => [
-      { id: 'numbering', title: t('Numbering'), icon: SECTIONS.numbering },
-      { id: 'arrivals', title: t('Arrivals and departures'), icon: SECTIONS.arrivals },
-      { id: 'guests', title: t('Guests'), icon: SECTIONS.guests },
-      { id: 'tax', title: t('Tax'), icon: SECTIONS.tax },
-      { id: 'payments', title: t('Payments'), icon: SECTIONS.payments },
-      { id: 'cancellations', title: t('Cancellations'), icon: SECTIONS.cancellations },
-      { id: 'housekeeping', title: t('Housekeeping'), icon: SECTIONS.housekeeping },
-      { id: 'reports', title: t('Reports'), icon: SECTIONS.reports },
-      { id: 'notifications', title: t('Notifications'), icon: SECTIONS.notifications },
-      { id: 'website', title: t('Website API'), icon: SECTIONS.website },
-    ],
-    [t],
-  );
+  const section = sectionOf(useParams().section);
+
+  if (!section) return <Navigate to={SETTINGS_HOME} replace />;
+
+  const crumbs = [{ label: t('Settings') }, { label: t(section.name) }];
 
   if (settings.error && !settings.data) {
     return (
-      <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
+      <Page icon={IconSettings} crumbs={crumbs}>
         <Empty className="flex-1">
           <Empty.Header>
             <Empty.Media variant="icon">
@@ -137,10 +140,9 @@ export const SettingsPage = () => {
   }
 
   return (
-    <Page icon={IconSettings} crumbs={[{ label: t('Settings') }]}>
-      <div className="mx-auto grid w-full max-w-5xl grid-cols-1 gap-4 px-4 pb-6 sm:px-6 lg:grid-cols-4 lg:gap-8 lg:pt-6">
-        <SettingsNav key={settings.data ? 'ready' : 'loading'} sections={sections} />
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
+    <Page icon={IconSettings} crumbs={crumbs}>
+      <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-6 sm:px-6 lg:pt-6">
+        <div className="flex min-w-0 flex-col gap-4">
           <p className="text-sm text-muted-foreground">
             {t(
               'settings-intro',

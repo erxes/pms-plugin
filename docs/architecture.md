@@ -13,6 +13,7 @@ standard is kept, where the build differs, and what is not built yet.
 | Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
 | Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
+| Services     | `pms_services`                                                     | `service`                                                       |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                            |
@@ -66,6 +67,10 @@ standard is kept, where the build differs, and what is not built yet.
   (`pms_website_bookings.customer_id`): an email or phone typed in on the website by someone
   else gives no access. Desk bookings show to the booker the desk chose. Guests pay and cancel
   only website bookings, and only while the website API and its booking group are on.
+
+A property's service menu sells core products at the property's price. Staff can create the
+core product from the menu and set optional daily hours and a session duration for each line.
+Turning a line off keeps its details and price.
 
 ## Lifecycles
 

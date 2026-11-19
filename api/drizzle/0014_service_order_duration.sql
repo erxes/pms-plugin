@@ -1,0 +1,1 @@
+ALTER TABLE "pms_service_orders" ADD COLUMN "duration_minutes" integer;

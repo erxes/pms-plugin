@@ -8,6 +8,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { RatePlanForm } from './RatePlanForm.tsx';
 import { useRatePlan } from './ratePlanRecord.ts';
+import { stringOf } from '~/lib/form.ts';
 
 export const RatePlanTitle = ({ contentId }: TRecordSlotProps) => {
   const plan = useRatePlan(contentId);
@@ -63,7 +64,7 @@ export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
 
 export const RatePlanNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => (
   <RatePlanForm
-    propertyId={typeof defaults.propertyId === 'string' ? defaults.propertyId : undefined}
+    propertyId={stringOf(defaults.propertyId)}
     onSaved={(plan) => onCreated(plan.id)}
     onCancel={onCancel}
   />

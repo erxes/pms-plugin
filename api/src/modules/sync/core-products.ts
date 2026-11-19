@@ -16,6 +16,19 @@ export const getProduct = async (org: string, id: string) => {
   return product;
 };
 
+/** The product's own price, when it is in `currency`; a price in another one must be entered. */
+export const productPriceIn = (currency: string, product: Product) => {
+  if (product.currency && product.currency !== currency) {
+    throw fail(
+      'CURRENCY_MISMATCH',
+      `Enter a price in ${currency}: ${product.name} is in ${product.currency}`,
+      { currency },
+    );
+  }
+
+  return product.price;
+};
+
 export const markUsed = async (org: string, product: Product) => {
   if (product.plugins.includes(PLUGIN)) return;
 
@@ -27,22 +40,32 @@ export const markUsed = async (org: string, product: Product) => {
     });
 };
 
-interface RoomProduct {
-  name: string;
-  description?: string;
-  currency: string;
-}
-
-export const createRoomProduct = (org: string, room: RoomProduct) =>
+/**
+ * What PMS sells is a service in erxes: a menu line by the piece at its price, a room type by
+ * the night at no price, since rate plans price the nights.
+ */
+export const createProduct = (
+  org: string,
+  product: {
+    name: string;
+    description?: string;
+    price: number;
+    currency: string;
+    unit?: string;
+  } & Partial<Pick<Product, 'code' | 'categoryId' | 'imageIds'>>,
+) =>
   core
     .forOrg(org)
-    .products.create({ ...room, kind: 'service', unit: 'night', price: 0 })
+    .products.create({ ...product, kind: 'service' })
     .catch(productsFailed);
 
-export const updateRoomProduct = (
+/** Changes what erxes keeps of the product a room type or a menu line sells. */
+export const updateProduct = (
   org: string,
   id: string,
-  fields: Partial<Pick<RoomProduct, 'name' | 'description'>>,
+  fields: Partial<Pick<Product, 'name' | 'code' | 'categoryId' | 'imageIds'>> & {
+    description?: string;
+  },
 ) =>
   core
     .forOrg(org)

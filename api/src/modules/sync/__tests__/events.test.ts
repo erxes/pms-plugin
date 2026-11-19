@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createApp } from '#/server.ts';
 import {
   addCustomer,
+  addProduct,
   coreProduct,
   deleteInCore,
   editCustomer,
@@ -205,6 +206,25 @@ describe('events from core', () => {
     await expect(client.roomType.list({ propertyId: place.property.id })).resolves.toMatchObject({
       items: [{ id: place.roomType.id, name: 'Classic double' }],
     });
+  });
+
+  it('renames a menu line when erxes renames its product', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const massage = await addProduct(org, { name: 'Massage', price: 8_000_000 });
+
+    const line = await client.service.create({
+      propertyId: place.property.id,
+      productId: massage.id,
+    });
+
+    await editProduct(org, massage.id, { name: 'Thai massage' });
+
+    await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
+    await expect(client.service.list({ propertyId: place.property.id })).resolves.toMatchObject([
+      { id: line.id, name: 'Thai massage' },
+    ]);
   });
 
   // Core retries a refused delivery for hours and then lists it as failed; a record that
