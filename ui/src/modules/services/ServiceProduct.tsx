@@ -2,7 +2,7 @@ import type { Product, ProductCategory } from '@erxes/core-contract';
 import { orpc as core } from '@erxes/core-contract/client';
 import { IconCategory, IconPhoto } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Combobox, EntityPicker, PanelField, PanelSection, Popover } from 'erxes-ui';
+import { Combobox, EntityPicker, PanelField, PanelSection, Popover, useUpload } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailRow } from '~/components/Panel.tsx';
@@ -25,7 +25,13 @@ const pathOf = (category: ProductCategory, all: ProductCategory[]): string => {
   return parent ? `${pathOf(parent, all)} › ${category.name}` : category.name;
 };
 
-const CategoryRow = ({ value, save }: { value: string | null; save: SaveService }) => {
+export const CategoryRow = ({
+  value,
+  onChange,
+}: {
+  value: string | null;
+  onChange: ((id: string | null) => void) | null;
+}) => {
   const { t } = useTranslation('pms');
   const [open, setOpen] = useState(false);
   const categories = useQuery(core.productCategories.list.queryOptions());
@@ -33,7 +39,7 @@ const CategoryRow = ({ value, save }: { value: string | null; save: SaveService 
   const chosen = all.find((category) => category.id === value);
   const shown = chosen ? pathOf(chosen, all) : undefined;
 
-  if (!save) {
+  if (!onChange) {
     return (
       <DetailRow label={t('Category')} icon={IconCategory}>
         {shown ?? t('No category')}
@@ -55,7 +61,7 @@ const CategoryRow = ({ value, save }: { value: string | null; save: SaveService 
               renderItem={(category) => <span>{pathOf(category, all)}</span>}
               value={value ? [value] : []}
               onValueChange={([id]) => {
-                save({ categoryId: id ?? null });
+                onChange(id ?? null);
                 setOpen(false);
               }}
               loading={categories.isPending}
@@ -75,6 +81,7 @@ const CategoryRow = ({ value, save }: { value: string | null; save: SaveService 
 export const ServiceImages = ({ product, save }: { product: Product; save: SaveService }) => {
   const { t } = useTranslation('pms');
   const [shown, setShown] = useState(product.imageIds);
+  const uploader = useUpload();
   // The list each save builds on, read in handlers only.
   const latest = useRef(product.imageIds);
 
@@ -91,6 +98,7 @@ export const ServiceImages = ({ product, save }: { product: Product; save: SaveS
       <div className="px-1 pb-2">
         {save ? (
           <ImagesField
+            uploader={uploader}
             value={shown}
             onChange={apply}
             onAdd={(id) => apply([...latest.current, id])}
@@ -115,7 +123,10 @@ export const ProductRows = ({ product, save }: { product: Product; save: SaveSer
         value={product.code ?? ''}
         onSave={save && ((code) => save({ code: code || null }))}
       />
-      <CategoryRow value={product.categoryId} save={save} />
+      <CategoryRow
+        value={product.categoryId}
+        onChange={save && ((categoryId) => save({ categoryId }))}
+      />
     </>
   );
 };

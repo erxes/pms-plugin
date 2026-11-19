@@ -108,6 +108,9 @@ describe('service menu', () => {
     expect(coreProduct(org, sauna.productId)).toMatchObject({
       name: 'Sauna',
       kind: 'service',
+      code: null,
+      categoryId: null,
+      imageIds: [],
       price: 5_000_000,
       currency: 'MNT',
       plugins: ['pms'],
@@ -124,6 +127,14 @@ describe('service menu', () => {
     await expect(client.service.create({ propertyId, name: 'Sauna' })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
+  });
+
+  it('creates the core product with the optional details from the service draft', async () => {
+    const { client, propertyId, org } = await withMassage();
+    const details = { code: 'SPA-1', categoryId: 'spa', imageIds: ['front', 'room'] };
+    const line = await client.service.create({ propertyId, name: 'Sauna', price: 100, ...details });
+
+    expect(coreProduct(org, line.productId)).toMatchObject(details);
   });
 
   it('renames a service and its erxes product together', async () => {

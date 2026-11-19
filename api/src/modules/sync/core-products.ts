@@ -46,7 +46,13 @@ export const markUsed = async (org: string, product: Product) => {
  */
 export const createProduct = (
   org: string,
-  product: { name: string; description?: string; price: number; currency: string; unit?: string },
+  product: {
+    name: string;
+    description?: string;
+    price: number;
+    currency: string;
+    unit?: string;
+  } & Partial<Pick<Product, 'code' | 'categoryId' | 'imageIds'>>,
 ) =>
   core
     .forOrg(org)

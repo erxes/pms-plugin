@@ -58,15 +58,22 @@ const get = reads(PERMISSIONS.serviceView)
   .output(Service)
   .handler(({ input, context: { tx } }) => loadService(tx, input.id));
 
+const ProductDetails = z.object({
+  code: z.string().trim().min(1).max(100).nullable().optional(),
+  categoryId: Id.nullable().optional(),
+  /** Core file ids; the first is the main image. */
+  imageIds: z.array(Id).max(20).optional(),
+});
+
+const OfProduct = ProductDetails.extend({ name: Short.min(1).optional() });
+
 /** A service is new (a name and a price: erxes gets its product) or sells a product erxes has. */
-const Added = z
-  .object({
-    propertyId: Id,
-    productId: Id.optional(),
-    name: Short.min(1).optional(),
-    price: Money.optional(),
-    description: Text.default(''),
-  })
+const Added = OfProduct.extend({
+  propertyId: Id,
+  productId: Id.optional(),
+  price: Money.optional(),
+  description: Text.default(''),
+})
   .refine((input) => input.productId !== undefined || input.name !== undefined, {
     path: ['name'],
     message: 'Name the service',
@@ -82,6 +89,7 @@ const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
   const { currency } = await withOrg(orgId, (tx) => loadProperty(tx, input.propertyId));
 
   return createProduct(orgId, {
+    ...ProductDetails.parse(input),
     name: input.name ?? '',
     price: input.price ?? 0,
     currency,
@@ -118,15 +126,6 @@ const create = callsCore(PERMISSIONS.serviceManage)
 
     return line;
   });
-
-/** What erxes keeps of a service: a change to any of it goes to the product there first. */
-const OfProduct = z.object({
-  name: Short.min(1).optional(),
-  code: z.string().trim().min(1).max(100).nullable().optional(),
-  categoryId: Id.nullable().optional(),
-  /** Core file ids; the first is the main image. */
-  imageIds: z.array(Id).max(20).optional(),
-});
 
 const productChanges = (before: { name: string }, input: z.infer<typeof OfProduct>) => {
   const { name, ...rest } = OfProduct.parse(input);

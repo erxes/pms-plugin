@@ -1,14 +1,17 @@
 import { useMutation } from '@tanstack/react-query';
-import { fromAmountInput, type TRecordDraftProps } from 'erxes-ui';
+import { IconPhoto } from '@tabler/icons-react';
+import { fromAmountInput, PanelFormRow, type TRecordDraftProps, useUpload } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { stringOf, text } from '~/lib/form.ts';
+import { optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { CategoryRow } from './ServiceProduct.tsx';
+import { ImagesField } from './ServiceImages.tsx';
 
 /** A new service is named and priced here; erxes gets its product, so nobody adds one there first. */
 export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
@@ -16,6 +19,9 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
   const { property, properties } = useProperty();
   const given = stringOf(defaults.propertyId) ?? property?.id;
   const [propertyId, setPropertyId] = useState(given);
+  const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [imageIds, setImageIds] = useState<string[]>([]);
+  const uploader = useUpload();
   const [only] = properties.length === 1 ? properties : [];
   const chosen = properties.find((one) => one.id === propertyId) ?? only;
   const currency = chosen?.currency ?? '';
@@ -25,13 +31,16 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
   );
 
   const save = (form: FormData) => {
-    if (!chosen) return;
+    if (!chosen || uploader.isLoading || create.isPending) return;
 
     create.mutate({
       propertyId: chosen.id,
       name: text(form, 'name'),
       price: fromAmountInput(text(form, 'price'), currency),
       description: text(form, 'description'),
+      code: optional(form, 'code'),
+      categoryId,
+      imageIds,
     });
   };
 
@@ -39,7 +48,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
     <PanelForm
       save={save}
       onCancel={onCancel}
-      pending={create.isPending}
+      pending={create.isPending || uploader.isLoading}
       error={create.error}
       submit={t('Add service')}
       next={t('menu-next', 'Guests who are checked in can order it from the hotel’s app.')}
@@ -53,6 +62,8 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
         maxLength={200}
         placeholder={t('service-name-example', 'Massage, sauna, laundry')}
       />
+      <RowInput label={t('Code')} icon={FIELD_ICONS.code} name="code" maxLength={100} />
+      <CategoryRow value={categoryId} onChange={setCategoryId} />
       <RowInput
         label={t('Price')}
         unit={currency}
@@ -71,6 +82,15 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
         rows={3}
         placeholder={t('service-description-example', 'What the guest gets and how long it takes')}
       />
+      <PanelFormRow label={t('Images')} icon={IconPhoto}>
+        <ImagesField
+          value={imageIds}
+          onChange={setImageIds}
+          onAdd={(id) => setImageIds((ids) => [...ids, id])}
+          uploader={uploader}
+          multiple={false}
+        />
+      </PanelFormRow>
     </PanelForm>
   );
 };

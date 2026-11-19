@@ -1,5 +1,5 @@
 import { IconPhotoPlus, IconX } from '@tabler/icons-react';
-import { Button, useToast, useUpload } from 'erxes-ui';
+import { Button, useToast, type useUpload } from 'erxes-ui';
 import { type ChangeEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -77,7 +77,11 @@ export const ImagesField = ({
   value,
   onChange,
   onAdd,
+  uploader: { upload, isLoading },
+  multiple = true,
 }: {
+  uploader: ReturnType<typeof useUpload>;
+  multiple?: boolean;
   value: string[];
   onChange: (ids: string[]) => void;
   /** Uploads finish one by one, so each is added to the list as it stands then. */
@@ -85,7 +89,6 @@ export const ImagesField = ({
 }) => {
   const { t } = useTranslation('pms');
   const { toast } = useToast();
-  const { upload, isLoading } = useUpload();
   const input = useRef<HTMLInputElement>(null);
 
   const addFiles = (event: ChangeEvent<HTMLInputElement>) => {
@@ -104,7 +107,7 @@ export const ImagesField = ({
       });
     }
 
-    for (const file of accepted) transfer.items.add(file);
+    for (const file of accepted.slice(0, MAX_IMAGES - value.length)) transfer.items.add(file);
 
     event.target.value = '';
     upload({
@@ -144,7 +147,7 @@ export const ImagesField = ({
         ref={input}
         type="file"
         accept="image/*"
-        multiple
+        multiple={multiple}
         hidden
         aria-label={t('Add images')}
         onChange={addFiles}
