@@ -6,7 +6,6 @@ import {
   amount,
   day,
   folioFacts,
-  hotelTime,
   orderFacts,
   reservationFacts,
   roomFacts,
@@ -14,7 +13,9 @@ import {
   stayLine,
   taskFacts,
 } from './facts.ts';
+import { labelOf } from '../services/model.ts';
 import type { NoticeKey } from './notices.ts';
+import { dayIn, timeIn } from '#/lib/dates.ts';
 
 export const NoticeEvent = z.object({
   key: z.string().min(1),
@@ -247,10 +248,12 @@ const serviceMessage = async (
   const where = order.room ? `room ${order.room}` : order.number;
 
   return {
-    title: `Service ordered: ${order.name} ×${order.quantity}, ${where}`,
+    title: `Service ordered: ${labelOf(order)}, ${where}`,
     body: [
       order.property,
-      order.wantedAt ? `for ${hotelTime(order.wantedAt, order.timezone)}` : null,
+      order.wantedAt
+        ? `for ${day(dayIn(order.timezone, order.wantedAt))}, ${timeIn(order.timezone, order.wantedAt)}`
+        : null,
       order.note.slice(0, 300),
     ]
       .filter(Boolean)

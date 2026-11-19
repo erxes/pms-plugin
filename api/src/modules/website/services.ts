@@ -3,12 +3,17 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { SERVICE_ORDER_STATUSES, serviceOrders, services } from '#/db/schema/services.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
-import { assertIn, orderColumns, type OrderRow, selectServices } from '../services/model.ts';
+import {
+  assertIn,
+  lockOrder,
+  orderColumns,
+  type OrderRow,
+  selectServices,
+} from '../services/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '../services/place.ts';
 import { Id, Short } from '../shared.ts';
 import { ByNumber, ownReservation } from './own.ts';
 import { guest } from './site.ts';
-import { found } from '#/errors.ts';
 
 /** How to read a price: its currency, and whether the property's tax is in it or comes on top. */
 const Pricing = z.object({
@@ -128,13 +133,7 @@ const cancelOne = guest()
   .handler(async ({ input, context: { tx, customer, member } }) => {
     const reservation = await ownReservation(tx, customer, input.number);
 
-    const [row] = await tx
-      .select(orderColumns)
-      .from(serviceOrders)
-      .where(and(eq(serviceOrders.id, input.id), eq(serviceOrders.reservationId, reservation.id)))
-      .for('update');
-
-    const mine = found(row, 'service_order');
+    const mine = await lockOrder(tx, input.id, reservation.id);
 
     assertIn(mine, ['requested']);
 

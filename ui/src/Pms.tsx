@@ -24,9 +24,9 @@ import {
   Skeleton,
   Spinner,
 } from 'erxes-ui';
-import { type ComponentType, lazy, Suspense } from 'react';
+import { type ComponentType, Suspense } from 'react';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
-import { ROUTES } from './routes.tsx';
+import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { type Action, AccessGuard, useAccess } from '~/lib/access.tsx';
@@ -105,9 +105,7 @@ const PmsSidebar = () => {
 
 const SETTINGS = { name: 'Settings', action: 'pms.settings.manage' } as const;
 
-const SettingsPage = lazy(async () => ({
-  default: (await import('@/settings/SettingsPage.tsx')).SettingsPage,
-}));
+const SettingsPage = page(() => import('@/settings/SettingsPage.tsx'), 'SettingsPage');
 
 interface Home {
   to: string;

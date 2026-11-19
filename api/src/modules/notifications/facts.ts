@@ -128,14 +128,3 @@ export const serviceOrderFacts = async (tx: Tx, id: string) => {
 
   return row;
 };
-
-/** A moment as the hotel's clock shows it: `20 Nov, 10:00`. */
-export const hotelTime = (at: Date, timeZone: string) =>
-  new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-    timeZone,
-  }).format(at);

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { text } from '~/lib/form.ts';
+import { stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -14,7 +14,7 @@ import { PropertyRow } from '@/rooms/Pickers.tsx';
 export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const { property, properties } = useProperty();
-  const given = typeof defaults.propertyId === 'string' ? defaults.propertyId : property?.id;
+  const given = stringOf(defaults.propertyId) ?? property?.id;
   const [propertyId, setPropertyId] = useState(given);
   const [only] = properties.length === 1 ? properties : [];
   const chosen = properties.find((one) => one.id === propertyId) ?? only;

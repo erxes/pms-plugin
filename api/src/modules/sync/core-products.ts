@@ -40,26 +40,17 @@ export const markUsed = async (org: string, product: Product) => {
     });
 };
 
-/** A service the hotel sells by the piece: erxes keeps its name and price, the menu line the rest. */
-export const createServiceProduct = (
+/**
+ * What PMS sells is a service in erxes: a menu line by the piece at its price, a room type by
+ * the night at no price, since rate plans price the nights.
+ */
+export const createProduct = (
   org: string,
-  service: { name: string; price: number; currency: string },
+  product: { name: string; description?: string; price: number; currency: string; unit?: string },
 ) =>
   core
     .forOrg(org)
-    .products.create({ ...service, kind: 'service' })
-    .catch(productsFailed);
-
-interface RoomProduct {
-  name: string;
-  description?: string;
-  currency: string;
-}
-
-export const createRoomProduct = (org: string, room: RoomProduct) =>
-  core
-    .forOrg(org)
-    .products.create({ ...room, kind: 'service', unit: 'night', price: 0 })
+    .products.create({ ...product, kind: 'service' })
     .catch(productsFailed);
 
 /** Changes what erxes keeps of the product a room type or a menu line sells. */

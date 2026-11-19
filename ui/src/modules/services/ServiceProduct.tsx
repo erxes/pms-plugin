@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Combobox, EntityPicker, PanelField, PanelSection, Popover } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { DetailRow } from '~/components/Panel.tsx';
 import { TextRow } from '~/components/TextRow.tsx';
 import type { Inputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -32,9 +33,17 @@ const CategoryRow = ({ value, save }: { value: string | null; save: SaveService 
   const chosen = all.find((category) => category.id === value);
   const shown = chosen ? pathOf(chosen, all) : undefined;
 
+  if (!save) {
+    return (
+      <DetailRow label={t('Category')} icon={IconCategory}>
+        {shown ?? t('No category')}
+      </DetailRow>
+    );
+  }
+
   return (
     <PanelField label={t('Category')} icon={IconCategory}>
-      {save ? (
+      {
         <Popover open={open} onOpenChange={setOpen}>
           <Combobox.Trigger variant="ghost" className="h-7 w-full">
             <Combobox.Value value={shown} placeholder={t('No category')} />
@@ -54,9 +63,7 @@ const CategoryRow = ({ value, save }: { value: string | null; save: SaveService 
             />
           </Combobox.Content>
         </Popover>
-      ) : (
-        <span className="flex min-h-7 items-center px-2">{shown ?? t('No category')}</span>
-      )}
+      }
     </PanelField>
   );
 };

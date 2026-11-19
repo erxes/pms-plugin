@@ -16,12 +16,11 @@ import { orpc } from '~/orpc.ts';
 import { RoomForm } from './RoomForm.tsx';
 import { BlockForm, RoomBlocksList, StatusForm, useRoomBlocks } from './RoomStatus.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
+import { stringOf } from '~/lib/form.ts';
 
 const useOne = (id: string) => useQuery(orpc.room.get.queryOptions({ input: { id } }));
 
 const OUT: string[] = ['out_of_order', 'out_of_service'];
-
-const stringOf = (value: unknown) => (typeof value === 'string' ? value : undefined);
 
 export const RoomTitle = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');

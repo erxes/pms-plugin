@@ -4,7 +4,7 @@ import { useParams } from 'react-router-dom';
 import type { Action } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
-const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
+export const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
   lazy(async () => ({ default: (await loader())[name] }));
 
 const recordPage = (contentType: string) => {

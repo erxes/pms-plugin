@@ -8,7 +8,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { Loaded, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { whenOf } from '@/housekeeping/options.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { int, text } from '~/lib/form.ts';
+import { int, stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -218,9 +218,9 @@ const ForGuestInHouse = (draft: Draft) => {
 
 /** A service order is for a stay: a reservation's Services tab names it, the Service orders page asks. */
 export const ServiceOrderNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
-  const { reservationId } = defaults;
+  const reservationId = stringOf(defaults.reservationId);
 
-  return typeof reservationId === 'string' ? (
+  return reservationId ? (
     <ForReservation reservationId={reservationId} onCreated={onCreated} onCancel={onCancel} />
   ) : (
     <ForGuestInHouse onCreated={onCreated} onCancel={onCancel} />

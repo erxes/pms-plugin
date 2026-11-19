@@ -8,7 +8,7 @@ import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
 import {
-  createServiceProduct,
+  createProduct,
   getProduct,
   markUsed,
   productPriceIn,
@@ -81,7 +81,7 @@ const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
 
   const { currency } = await withOrg(orgId, (tx) => loadProperty(tx, input.propertyId));
 
-  return createServiceProduct(orgId, {
+  return createProduct(orgId, {
     name: input.name ?? '',
     price: input.price ?? 0,
     currency,

@@ -7,7 +7,9 @@ import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail, found } from '#/errors.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(services);
-const { orgId: _orderOrg, ...orderFields } = getTableColumns(serviceOrders);
+const { orgId: _orderOrg, ...orderColumns } = getTableColumns(serviceOrders);
+
+export { orderColumns };
 
 /** A menu line with its property: its name, and its currency, which the price is in. */
 export const Service = createSelectSchema(services)
@@ -23,16 +25,24 @@ export const selectServices = (tx: Tx) =>
 export const loadService = async (tx: Tx, id: string) =>
   found((await selectServices(tx).where(eq(services.id, id)))[0], 'service');
 
-export const orderColumns = orderFields;
-
 export type OrderRow = Omit<typeof serviceOrders.$inferSelect, 'orgId'>;
 
 export const ServiceOrder = createSelectSchema(serviceOrders).omit({ orgId: true });
 
-export const lockOrder = async (tx: Tx, id: string) =>
+/** Locks an order to change it; `reservationId` finds it only when it is that stay's. */
+export const lockOrder = async (tx: Tx, id: string, reservationId?: string) =>
   found(
     (
-      await tx.select(orderFields).from(serviceOrders).where(eq(serviceOrders.id, id)).for('update')
+      await tx
+        .select(orderColumns)
+        .from(serviceOrders)
+        .where(
+          and(
+            eq(serviceOrders.id, id),
+            reservationId ? eq(serviceOrders.reservationId, reservationId) : undefined,
+          ),
+        )
+        .for('update')
     )[0],
     'service_order',
   );
@@ -48,7 +58,7 @@ export const saveOrder = async (
         .update(serviceOrders)
         .set(fields)
         .where(eq(serviceOrders.id, id))
-        .returning(orderFields)
+        .returning(orderColumns)
     )[0],
     'service_order',
   );
