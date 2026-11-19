@@ -52,6 +52,10 @@ const Settings = createSelectSchema(settings, {
 export type SettingsRow = z.infer<typeof Settings>;
 
 export const settingsOf = async (tx: Tx, org: string) => {
+  const [kept] = await tx.select(columns).from(settings);
+
+  if (kept) return kept;
+
   await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
 
   return found((await tx.select(columns).from(settings))[0], 'settings');

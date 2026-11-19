@@ -1,0 +1,2 @@
+ALTER TABLE "pms_folio_payments" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "pms_folio_payments_org_folio_idempotency_key" ON "pms_folio_payments" USING btree ("org_id","folio_id","idempotency_key");

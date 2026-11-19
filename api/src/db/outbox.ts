@@ -63,8 +63,11 @@ export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
 /** Who acts for a hotel's website: no member, so core records the plugin as the actor. */
 export const WEBSITE_ACTOR = 'website';
 
+/** Who acts when core's own word changes a record, with no member and no website behind it. */
+export const CORE_ACTOR = 'core';
+
 export const staffUserOf = (id: string | null | undefined) =>
-  !id || id === WEBSITE_ACTOR ? null : id;
+  !id || id === WEBSITE_ACTOR || id === CORE_ACTOR ? null : id;
 
 export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEvent<Type>) => {
   const { rows } = await tx.execute<{ id: string | null }>(sql`

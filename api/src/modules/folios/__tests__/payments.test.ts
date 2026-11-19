@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { payableInvoices } from '#/test/fake-payments.ts';
-import { type Client, clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { payableInvoices, payInvoice } from '#/test/fake-payments.ts';
+import {
+  type Client,
+  clientAs,
+  eventsOf,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+} from '#/test/helpers.ts';
 
 const stayingFolio = async (client: Client) => {
   const place = await hotel(client);
@@ -44,6 +53,90 @@ describe('payment requests', () => {
     expect(second.invoiceId).not.toBe(first.invoiceId);
     await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
       payments: [{ amount: NIGHT }, { amount: NIGHT }],
+    });
+  });
+
+  it('lets only a member who manages payments refresh one from core', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folioId = await stayingFolio(client);
+    const asked = await client.payment.request({ folioId });
+
+    payInvoice(org, asked.invoiceId ?? '');
+
+    await expect(
+      clientAs(org, ['pms.folio.view']).payment.refresh({ paymentId: asked.id }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.payment.manage' } });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      payments: [{ status: 'pending' }],
+      totals: { paid: 0 },
+    });
+
+    await expect(client.payment.refresh({ paymentId: asked.id })).resolves.toMatchObject({
+      status: 'paid',
+      paidAmount: 2 * NIGHT,
+    });
+  });
+});
+
+describe('recorded payments', () => {
+  it('records a payment once when its idempotency key is sent twice at once, and again later', async () => {
+    const client = clientAs(newOrg());
+    const folioId = await stayingFolio(client);
+
+    const cash = {
+      folioId,
+      method: 'cash' as const,
+      amount: NIGHT,
+      idempotencyKey: 'till-7-0001',
+    };
+
+    const [first, second] = await Promise.all([
+      client.payment.record(cash),
+      client.payment.record(cash),
+    ]);
+
+    const third = await client.payment.record(cash);
+
+    expect([second.id, third.id]).toEqual([first.id, first.id]);
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      payments: [{ id: first.id, status: 'paid' }],
+      totals: { paid: NIGHT, balance: NIGHT },
+    });
+
+    // Another key is another payment.
+    await client.payment.record({ ...cash, idempotencyKey: 'till-7-0002' });
+
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { paid: 2 * NIGHT, balance: 0 },
+    });
+  });
+
+  it('removes a recorded payment once', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folioId = await stayingFolio(client);
+    const payment = await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
+    const remove = { paymentId: payment.id, reason: 'Entered twice' };
+
+    const removals = async () =>
+      (await eventsOf(org)).filter(
+        (event) =>
+          event.type === 'pms.folio.balance_changed' &&
+          event.payload.reason === 'Recorded payment removed: Entered twice',
+      ).length;
+
+    await expect(client.payment.cancelRecorded(remove)).resolves.toMatchObject({
+      status: 'cancelled',
+    });
+    await expect(client.payment.cancelRecorded(remove)).rejects.toMatchObject({
+      code: 'WRONG_STATUS',
+      data: { status: 'cancelled' },
+    });
+
+    expect(await removals()).toBe(1);
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { paid: 0, balance: 2 * NIGHT },
     });
   });
 });

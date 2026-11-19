@@ -6,6 +6,7 @@ import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { maintenanceOrders, ORDER_CATEGORIES, PRIORITIES } from '#/db/schema/operations.ts';
 import { addDays } from '#/lib/dates.ts';
+import { lockRoomType } from '../inventory/availability.ts';
 import { blockRoom } from '../rooms/blocks.ts';
 import { loadRoom } from '../rooms/status.ts';
 import { nextNumber } from '../settings/settings.ts';
@@ -78,6 +79,9 @@ export const createOrder = async (
   if (room && room.propertyId !== request.propertyId) {
     throw fail('WRONG_PROPERTY', 'That room is in another property', { field: 'roomId' });
   }
+
+  // The room type first, the counter after, as a booking takes them: the other order deadlocks.
+  if (room && request.outOfOrder) await lockRoomType(tx, room.roomTypeId);
 
   const [saved] = await tx
     .insert(maintenanceOrders)

@@ -7,10 +7,12 @@ import { ORPCError } from '@orpc/server';
 interface FakeInvoice {
   id: string;
   amount: number;
+  referenceType: string | null;
   referenceId: string;
   taxBuyer: TaxBuyer | null;
   taxReceipt: boolean;
   paid?: boolean;
+  refunded?: number;
   cancelled?: boolean;
   expiresInMinutes: number | null;
 }
@@ -87,6 +89,7 @@ export const fakePayments = (org: string) => {
   return {
     createInvoice: async (input: {
       amount: number;
+      referenceType?: string;
       referenceId: string;
       dedupeKey?: string;
       taxBuyer?: TaxBuyer;
@@ -99,6 +102,7 @@ export const fakePayments = (org: string) => {
       const invoice = known ?? {
         id: randomUUID(),
         amount: input.amount,
+        referenceType: input.referenceType ?? null,
         referenceId: input.referenceId,
         taxBuyer: input.taxBuyer ?? null,
         taxReceipt: input.taxReceipt ?? true,
@@ -124,18 +128,34 @@ export const fakePayments = (org: string) => {
 
       return shown(invoice);
     },
+    // Core gives back what is left of a paid invoice, or `amount` of it.
+    refund: async ({ id, amount }: { id: string; amount?: number }) => {
+      const invoice = invoiceOf(data, id);
+      const before = invoice.refunded ?? 0;
+      const back = amount ?? invoice.amount - before;
+
+      if (!invoice.paid || back < 1 || before + back > invoice.amount) {
+        throw new ORPCError('NOT_REFUNDABLE', { status: 409 });
+      }
+
+      invoice.refunded = before + back;
+
+      return { invoice: shown(invoice) };
+    },
   };
+};
+
+const statusOf = (invoice: FakeInvoice) => {
+  if (invoice.paid) return invoice.refunded === invoice.amount ? 'refunded' : 'paid';
+
+  return invoice.cancelled ? 'cancelled' : 'pending';
 };
 
 const shown = (invoice: FakeInvoice) => ({
   ...invoice,
-  status: invoice.paid
-    ? ('paid' as const)
-    : invoice.cancelled
-      ? ('cancelled' as const)
-      : ('pending' as const),
+  status: statusOf(invoice),
   paidAmount: invoice.paid ? invoice.amount : null,
-  refundedAmount: 0,
+  refundedAmount: invoice.refunded ?? 0,
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
   payment: { qrImage: null, shortUrl: null, links: [] },
 });

@@ -69,6 +69,12 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
       'A plan derives from another plan of the same property that has its own prices',
     );
   }
+
+  const derived = plan.id ? await tx.$count(ratePlans, eq(ratePlans.parentId, plan.id)) : 0;
+
+  if (derived) {
+    throw fail('INVALID_PARENT', 'Other plans derive from this one, so it keeps its own prices');
+  }
 };
 
 const FILTER: FilterFields = {

@@ -1,6 +1,6 @@
 import type { Product } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -9,7 +9,7 @@ import { folioItems } from '#/db/schema/folios.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { taxOn } from '../rates/quote.ts';
-import { Day, hasDecimals, Id, Money, Short } from '../shared.ts';
+import { Day, hasDecimals, Id, MAX_MONEY, Money, Short } from '../shared.ts';
 import { getProduct, markUsed, productPriceIn } from '../sync/core-products.ts';
 import {
   assertOpen,
@@ -96,8 +96,16 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
       .select(itemColumns)
       .from(folioItems)
       .where(
-        and(eq(folioItems.sourceType, charge.sourceType), eq(folioItems.sourceId, charge.sourceId)),
+        and(
+          eq(folioItems.sourceType, charge.sourceType),
+          eq(folioItems.sourceId, charge.sourceId),
+          isNull(folioItems.voidedAt),
+        ),
       );
+
+    if (posted && posted.folioId !== folio.id) {
+      throw fail('TAKEN', 'That source is already charged to another folio', { field: 'sourceId' });
+    }
 
     if (posted) return posted;
   }
@@ -105,6 +113,13 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
   const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
   const unitPrice = priceIn(folio);
   const net = Math.round(quantity * unitPrice);
+
+  if (net > MAX_MONEY) {
+    throw fail('AMOUNT_TOO_LARGE', 'That quantity at that price is more than a line can hold', {
+      max: MAX_MONEY,
+    });
+  }
+
   const tax = taxOn(net, rules.taxPercent, rules.taxIncluded);
 
   const [item] = await postItems(tx, member, folio, [
@@ -178,12 +193,26 @@ const adjust = writes(PERMISSIONS.folioAdjust)
 const loadItem = async (tx: Tx, id: string) =>
   found((await tx.select(itemColumns).from(folioItems).where(eq(folioItems.id, id)))[0], 'charge');
 
+/**
+ * A line with the folio it is on, locked. The line is read again under the lock: a transfer
+ * that ran meanwhile has moved it, and its change belongs to the other folio.
+ */
+const lockedItem = async (tx: Tx, id: string) => {
+  const folio = await lockFolio(tx, (await loadItem(tx, id)).folioId);
+  const item = await loadItem(tx, id);
+
+  if (item.folioId !== folio.id) {
+    throw fail('NOT_MOVABLE', 'This charge was moved to another folio just now');
+  }
+
+  return { item, folio };
+};
+
 const voidItem = writes(PERMISSIONS.folioAdjust)
   .input(z.object({ itemId: Id, reason: Short.min(1) }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
-    const item = await loadItem(tx, input.itemId);
-    const folio = await lockFolio(tx, item.folioId);
+    const { item, folio } = await lockedItem(tx, input.itemId);
 
     assertOpen(folio);
 
@@ -205,9 +234,15 @@ const transfer = writes(PERMISSIONS.folioAdjust)
   .input(z.object({ itemId: Id, toFolioId: Id }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
-    const item = await loadItem(tx, input.itemId);
-    const [first, second] = [item.folioId, input.toFolioId].toSorted();
+    const seen = await loadItem(tx, input.itemId);
+    const [first, second] = [seen.folioId, input.toFolioId].toSorted();
     const locked = [await lockFolio(tx, first ?? ''), await lockFolio(tx, second ?? '')];
+    // Read again under the locks: a void or another move may have run meanwhile.
+    const item = await loadItem(tx, input.itemId);
+
+    if (item.folioId !== seen.folioId) {
+      throw fail('NOT_MOVABLE', 'This charge was moved to another folio just now');
+    }
 
     const from = found(
       locked.find((folio) => folio.id === item.folioId),

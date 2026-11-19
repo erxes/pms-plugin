@@ -4,9 +4,18 @@ import { enqueueJob } from '@erxes/plugin-sdk';
 import { and, count, eq } from 'drizzle-orm';
 import { core, VOID_INVOICES_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { CORE_ACTOR } from '#/db/outbox.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
+import { logger } from '#/logger.ts';
 import { announcePayment } from './announce.ts';
-import { balanceChanged, folioColumns, type FolioRow, lockFolio, paymentColumns } from './model.ts';
+import {
+  balanceChanged,
+  folioColumns,
+  type FolioRow,
+  lockFolio,
+  paymentColumns,
+  totalOf,
+} from './model.ts';
 import { found } from '#/errors.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
@@ -41,17 +50,66 @@ export const voidPendingInvoices = async (tx: Tx, orgId: string, folioId: string
   });
 };
 
-const reopen = async (tx: Tx, folio: FolioRow) =>
-  found(
-    (
-      await tx
-        .update(folios)
-        .set({ status: 'open', closedAt: null, closedBy: null })
-        .where(eq(folios.id, folio.id))
-        .returning(folioColumns)
-    )[0],
-    'folio',
+/** A closed folio whose money is about to change is open again, so what is owed is seen. */
+export const reopened = async (tx: Tx, folio: FolioRow) =>
+  folio.status === 'closed'
+    ? found(
+        (
+          await tx
+            .update(folios)
+            .set({ status: 'open', closedAt: null, closedBy: null })
+            .where(eq(folios.id, folio.id))
+            .returning(folioColumns)
+        )[0],
+        'folio',
+      )
+    : folio;
+
+const SETTLED: Invoice['status'][] = ['paid', 'refunded'];
+
+/**
+ * The payment an invoice is kept as, with its folio locked first, as every change of a folio's
+ * money does. An invoice core made for a folio that was never kept here (core answered, the
+ * save did not happen) is kept now, so its money is not lost.
+ */
+const keptPayment = async (tx: Tx, orgId: string, invoice: Invoice, actorUserId: string | null) => {
+  const [kept] = await tx
+    .select({ folioId: folioPayments.folioId })
+    .from(folioPayments)
+    .where(eq(folioPayments.invoiceId, invoice.id));
+
+  const [owner] =
+    kept || invoice.referenceType !== INVOICE_REFERENCE || !invoice.referenceId
+      ? []
+      : await tx
+          .select({ folioId: folios.id })
+          .from(folios)
+          .where(eq(folios.id, invoice.referenceId));
+
+  const folioId = kept?.folioId ?? owner?.folioId;
+
+  if (!folioId) {
+    logger.warn({ orgId, invoiceId: invoice.id, status: invoice.status }, 'invoice of no folio');
+
+    return null;
+  }
+
+  const folio = await lockFolio(tx, folioId);
+
+  const payment = await saveInvoice(
+    tx,
+    { orgId, userId: actorUserId ?? CORE_ACTOR },
+    folio.id,
+    invoice,
   );
+
+  return { folio, payment };
+};
+
+/** Core's answers can arrive out of order: one older than what is kept changes nothing. */
+const stale = (payment: { status: Invoice['status']; refundedAmount: number }, invoice: Invoice) =>
+  invoice.refundedAmount < payment.refundedAmount ||
+  (SETTLED.includes(payment.status) && !SETTLED.includes(invoice.status));
 
 export const syncInvoice = async (
   orgOf: string,
@@ -59,32 +117,30 @@ export const syncInvoice = async (
   actorUserId: string | null = null,
 ) =>
   withOrg(orgOf, async (tx) => {
-    const settled = invoice.status === 'paid' || invoice.status === 'refunded';
+    const kept = await keptPayment(tx, orgOf, invoice, actorUserId);
 
-    const [before] = await tx
-      .select({ refundedAmount: folioPayments.refundedAmount })
-      .from(folioPayments)
-      .where(eq(folioPayments.invoiceId, invoice.id));
+    if (!kept) return undefined;
 
-    const [payment] = await tx
+    const before = kept.payment;
+
+    if (stale(before, invoice)) return before;
+
+    const [saved] = await tx
       .update(folioPayments)
       .set({
         status: invoice.status,
-        paidAmount: settled ? (invoice.paidAmount ?? 0) : 0,
+        paidAmount: SETTLED.includes(invoice.status) ? (invoice.paidAmount ?? 0) : 0,
         refundedAmount: invoice.refundedAmount,
       })
-      .where(eq(folioPayments.invoiceId, invoice.id))
+      .where(eq(folioPayments.id, before.id))
       .returning(paymentColumns);
 
-    if (!payment) return undefined;
+    const payment = found(saved, 'payment');
 
-    const closed = await lockFolio(tx, payment.folioId);
-
-    // Money that lands on a closed folio reopens it, so what is owed back is seen and settled.
-    const folio =
-      closed.status === 'closed' && payment.paidAmount > payment.refundedAmount
-        ? await reopen(tx, closed)
-        : closed;
+    // Money that leaves a closed folio unsettled reopens it, so what is owed is seen.
+    const folio = (await totalOf(tx, kept.folio.id)).balance
+      ? await reopened(tx, kept.folio)
+      : kept.folio;
 
     const { balance } = await balanceChanged(tx, folio, {
       orgId: orgOf,
@@ -100,7 +156,7 @@ export const syncInvoice = async (
       orgId: orgOf,
       receivedBy: null,
       refundedBy: actorUserId,
-      refundedBefore: before?.refundedAmount ?? 0,
+      refundedBefore: before.refundedAmount,
     });
 
     return payment;

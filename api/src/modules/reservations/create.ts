@@ -3,7 +3,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { CHANNELS, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
@@ -127,6 +127,8 @@ export const createReservation = async (
   input: Booking,
   party: Party,
 ) => {
+  if (input.idempotencyKey) await lockKey(tx, member.orgId, input.idempotencyKey);
+
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);
 
@@ -232,7 +234,6 @@ const duplicate = writes(PERMISSIONS.reservationManage)
         checkOut: original.checkOut,
         adults: original.adults,
         children: original.children,
-        channel: original.channel,
         groupId,
         groupName,
       }),

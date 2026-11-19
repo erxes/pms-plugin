@@ -1,5 +1,5 @@
 import { TaxBuyer } from '@erxes/core-contract';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -8,7 +8,7 @@ import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { settingsOf } from '../settings/settings.ts';
-import { Id, Money, Short } from '../shared.ts';
+import { Id, IdempotencyKey, Money, Short } from '../shared.ts';
 import {
   assertOpen,
   balanceChanged,
@@ -107,6 +107,8 @@ const record = writes(PERMISSIONS.paymentManage)
       method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
       reference: Short.default(''),
+      // The same for a double press of one payment: it is recorded once.
+      idempotencyKey: IdempotencyKey.optional(),
     }),
   )
   .output(FolioPayment)
@@ -115,6 +117,20 @@ const record = writes(PERMISSIONS.paymentManage)
 
     assertOpen(folio);
     await assertMethodOn(tx, member.orgId, input.method);
+
+    if (input.idempotencyKey) {
+      const [recorded] = await tx
+        .select(paymentColumns)
+        .from(folioPayments)
+        .where(
+          and(
+            eq(folioPayments.folioId, folio.id),
+            eq(folioPayments.idempotencyKey, input.idempotencyKey),
+          ),
+        );
+
+      if (recorded) return recorded;
+    }
 
     const [saved] = await tx
       .insert(folioPayments)
@@ -160,13 +176,17 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
   .input(z.object({ paymentId: Id, reason: Short.min(1) }))
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
+    const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
     const payment = await loadPayment(tx, input.paymentId);
-    const folio = await lockFolio(tx, payment.folioId);
 
     assertOpen(folio);
 
     if (payment.method === 'invoice') {
       throw fail('USE_REFUND', 'A gateway payment is refunded, not removed');
+    }
+
+    if (payment.status !== 'paid') {
+      throw fail('WRONG_STATUS', 'This payment was already removed', { status: payment.status });
     }
 
     const [saved] = await tx
@@ -230,7 +250,7 @@ const refund = callsCore(PERMISSIONS.paymentManage)
     return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
   });
 
-const refresh = callsCore(PERMISSIONS.folioView)
+const refresh = callsCore(PERMISSIONS.paymentManage)
   .input(z.object({ paymentId: Id }))
   .output(FolioPayment)
   .handler(async ({ input, context: { member } }) => {

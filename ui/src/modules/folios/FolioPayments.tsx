@@ -98,7 +98,7 @@ const PaymentActions = ({
         {
           label: t('Refresh'),
           icon: IconRefresh,
-          hidden: !(invoice && payment.status === 'pending') || refresh.isPending,
+          hidden: !(manage && invoice && payment.status === 'pending') || refresh.isPending,
           onClick: () => refresh.mutate({ paymentId: payment.id }),
         },
       ]}

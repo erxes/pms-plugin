@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clientAs, type Client, daysFromNow, type Hotel, hotel, newOrg } from '#/test/helpers.ts';
+import {
+  clientAs,
+  type Client,
+  daysFromNow,
+  type Hotel,
+  hotel,
+  newOrg,
+  stayOf,
+} from '#/test/helpers.ts';
 
 const freeOn = async (client: Client, place: Hotel, day: number) => {
   const { items } = await client.availability.search({
@@ -65,5 +73,20 @@ describe('maintenance orders', () => {
     await expect(
       client.maintenance.setOutOfOrder({ id: order.id, outOfOrder: true }),
     ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'completed' } });
+  });
+
+  it('takes a room out of order while a booking of its room type is being made', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+
+    // Both lock the room type and take a number: in the same order, so neither waits on the other.
+    for (let round = 0; round < 10; round += 1) {
+      const results = await Promise.allSettled([
+        repair(client, place, 200 + round, 200 + round),
+        client.reservation.create({ ...stayOf(place, 5, 6), hold: false }),
+      ]);
+
+      expect(results).toMatchObject([{ status: 'fulfilled' }, { status: 'fulfilled' }]);
+    }
   });
 });

@@ -221,6 +221,21 @@ describe('website booking', () => {
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: 'HOLD_GONE' });
   });
+
+  it('puts the copy of a website booking on channel direct', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const key = await websiteKey(client);
+
+    expect((await book(key, place, place.plan.id, 'copy0001')).status).toBe(200);
+
+    const [original] = (await client.reservation.list({})).items;
+
+    expect(original?.channel).toBe('website');
+    await expect(client.reservation.duplicate({ id: original?.id ?? '' })).resolves.toMatchObject({
+      channel: 'direct',
+    });
+  });
 });
 
 describe('website lookup and cancel', () => {

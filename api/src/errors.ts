@@ -47,7 +47,7 @@ export const ERRORS = {
 
   // Input another record or core refuses.
   NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
-  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey', 'productId') },
+  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey', 'productId', 'sourceId') },
   INVALID_FILTER: { status: 400 },
   WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
   INVALID_PARENT: { status: 400 },
@@ -59,6 +59,7 @@ export const ERRORS = {
   ENDS_BEFORE_START: { status: 400 },
   TOO_MANY_DAYS: { status: 400, data: z.object({ max: z.int() }) },
   TOO_MANY_ORDERS: { status: 409, data: z.object({ max: z.int() }) },
+  AMOUNT_TOO_LARGE: { status: 400, data: z.object({ max: z.int() }) },
   STAY_LENGTH: {
     status: 409,
     data: z.object({ minStay: z.int().optional(), maxStay: z.int().optional() }),

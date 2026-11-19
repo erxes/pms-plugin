@@ -10,6 +10,7 @@ import {
   type Hotel,
   hotel,
   newOrg,
+  NIGHT,
   stayOf,
 } from '#/test/helpers.ts';
 
@@ -34,6 +35,26 @@ const inHouse = async (client: Client, place: Hotel, roomIndex: number) => {
 
   return client.stay.checkIn({ reservationId: reservation.id });
 };
+
+/** A second room type with one room and a price, so one key can be sent for two types. */
+const secondType = async (client: Client, place: Hotel) => {
+  const roomType = await client.roomType.create({
+    propertyId: place.property.id,
+    code: 'DLX',
+    name: 'Deluxe',
+  });
+
+  await client.room.create({
+    propertyId: place.property.id,
+    roomTypeId: roomType.id,
+    number: '201',
+  });
+  await client.rate.create({ ratePlanId: place.plan.id, roomTypeId: roomType.id, amount: NIGHT });
+
+  return roomType;
+};
+
+const ROUNDS = 8;
 
 describe('inventory races', () => {
   it('gives the last room to a new booking or to a date change, never both', async () => {
@@ -139,5 +160,52 @@ describe('inventory races', () => {
     await client.reservation.cancel({ id: first.id, reason: 'Plans changed' });
 
     await expect(moveSecond()).resolves.toBeDefined();
+  });
+
+  it('answers one reservation when one idempotency key is sent at once for two room types', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const other = await secondType(client, place);
+
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const booking = {
+        ...stayOf(place, 5 + round, 6 + round),
+        idempotencyKey: `cart-000${round}`,
+      };
+
+      const [first, second] = await Promise.all([
+        client.reservation.create(booking),
+        client.reservation.create({ ...booking, roomTypeId: other.id }),
+      ]);
+
+      expect(second.id).toBe(first.id);
+    }
+
+    await expect(client.reservation.list({})).resolves.toMatchObject({
+      items: { length: ROUNDS },
+    });
+  });
+
+  it('answers one hold when one idempotency key is sent at once for two room types', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const other = await secondType(client, place);
+
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const { ratePlanId, roomTypeId, ...dates } = stayOf(place, 5 + round, 6 + round);
+      const hold = { ...dates, idempotencyKey: `cart-000${round}` };
+
+      const [first, second] = await Promise.all([
+        client.inventoryHold.create({ ...hold, roomTypeId }),
+        client.inventoryHold.create({ ...hold, roomTypeId: other.id }),
+      ]);
+
+      expect(second.id).toBe(first.id);
+
+      // One room of the two types is kept, not one of each.
+      const { items } = await client.availability.search(dates);
+
+      expect(items.map((item) => item.available).toSorted((a, b) => a - b)).toEqual([0, 1]);
+    }
   });
 });

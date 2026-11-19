@@ -1,5 +1,8 @@
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { reservations } from '#/db/schema/reservations.ts';
 import {
   ALL,
   clientAs,
@@ -262,5 +265,55 @@ describe('stays', () => {
     expect(after.price).toMatchObject({ roomTotal: NIGHT, discount: 50_000 });
     expect(after.totalAmount).toBe(50_000);
     expect(after.folio.totals).toMatchObject({ charges: 50_000, balance: 50_000 });
+  });
+
+  it('reopens a folio closed during the stay when leaving early takes nights off it', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const reservation = await arriving(client, place, 3);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+    const { folio } = await client.reservation.get({ id: reservation.id });
+
+    await client.payment.record({ folioId: folio.id, method: 'cash', amount: 3 * NIGHT });
+    await client.folio.setClosed({ id: folio.id, closed: true });
+
+    await client.stay.checkOut({ id: stay.id });
+
+    const after = await client.folio.get({ id: folio.id });
+
+    // Two nights are owed back, on a folio the desk sees as open.
+    expect(after.status).toBe('open');
+    expect(after.totals).toMatchObject({ charges: NIGHT, paid: 3 * NIGHT, balance: -2 * NIGHT });
+    expect(after.items.filter((item) => item.voidedAt)).toHaveLength(2);
+  });
+
+  it('checks a late arrival into a room whose block ended before today', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      guests: [guest],
+      confirm: true,
+    });
+
+    // The guest was due yesterday. The API takes no check-in in the past, so the row is moved.
+    await withOrg(org, (tx) =>
+      tx
+        .update(reservations)
+        .set({ checkIn: daysFromNow(-1) })
+        .where(eq(reservations.id, reservation.id)),
+    );
+
+    // Out of order yesterday only, and never released by hand.
+    await expect(
+      client.room.block({ roomId, fromDate: daysFromNow(-1), toDate: daysFromNow(0) }),
+    ).resolves.toMatchObject({ toDate: daysFromNow(0), releasedAt: null });
+
+    await expect(
+      client.stay.checkIn({ reservationId: reservation.id, roomId }),
+    ).resolves.toMatchObject({ status: 'in_house', roomId });
   });
 });
