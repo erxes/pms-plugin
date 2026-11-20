@@ -59,6 +59,18 @@ export const createProduct = (
     .products.create({ ...product, kind: 'service' })
     .catch(productsFailed);
 
+/**
+ * Takes back a product made for a record PMS then could not save, so erxes keeps no product
+ * nothing sells. A failure here is logged: the save's own error is the one the member sees.
+ */
+export const withdrawProduct = async (org: string, id: string) => {
+  try {
+    await core.forOrg(org).products.archive({ id });
+  } catch (error) {
+    logger.error({ orgId: org, productId: id, error }, 'An unused product was left in erxes');
+  }
+};
+
 /** Changes what erxes keeps of the product a room type or a menu line sells. */
 export const updateProduct = (
   org: string,

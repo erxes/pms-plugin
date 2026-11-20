@@ -99,8 +99,12 @@ standard is kept, where the build differs, and what is not built yet.
   The standard's `draft` is a pending reservation created with `hold: false`: it keeps no room.
 - Hold: `active` → `confirmed` (became a reservation) or `released`; expired by time.
 - Room: stored status `vacant_clean`, `vacant_dirty`, `occupied`, `inspected`. The state a member
-  sees adds `out_of_order` and `out_of_service` from the block that covers today.
+  sees adds `out_of_order` and `out_of_service` from the block that covers today. The hourly
+  `remind` job announces a block on its first day and releases one whose dates ran out; a block
+  that had begun gives the room back dirty.
 - Housekeeping task: `open` → `in_progress` → (`awaiting_inspection`) → `done`, or `cancelled`.
+  Whoever starts or completes a task becomes its assignee. Completing cleans a dirty room and
+  leaves any other status alone.
 - Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
   returns an out-of-order room, dirty, to be cleaned.
 - Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
@@ -143,7 +147,12 @@ out of order, cleaning given, room ready to inspect, maintenance opened, given, 
 (a service ordered, a guest cancelling one) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
 or off and goes to picked members, roles and, where it fits, the person responsible (who made the
 reservation, the person given the task, who opened it). A notice not saved there keeps its
-default. The member who did the action is never told.
+default. The member who did the action is never told. A notice for the person responsible goes
+to owners and admins when there is nobody (overdue cleaning nobody was given).
+
+Each notification carries its English text and values in `data.text`
+(`api/src/modules/notifications/words.ts`), and its Mongolian is in `api/src/translations.ts`,
+so core shows it in the member's language. Guest messages are English only.
 
 An event queues a `notify` job in its transaction (`api/src/modules/notifications/queue.ts`). The
 job reads the rule, finds active members through core and sends core's notification, keyed so a

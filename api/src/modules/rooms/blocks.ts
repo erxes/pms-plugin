@@ -1,10 +1,11 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, desc, eq, getTableColumns, isNull } from 'drizzle-orm';
+import { and, desc, eq, getTableColumns, isNull, ne, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
+import { maintenanceOrders } from '#/db/schema/operations.ts';
 import { BLOCK_KINDS, roomBlocks, rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
@@ -12,10 +13,19 @@ import { reads, writes } from '#/orpc.ts';
 import { assertNotOversold, lockRoomType, reservationsInRoom } from '../inventory/availability.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { Day, Id, Short } from '../shared.ts';
-import { loadRoom, type RoomRow, type RoomState, statusSummary } from './status.ts';
+import {
+  loadRoom,
+  lockRoom,
+  type RoomRow,
+  type RoomState,
+  roomWithState,
+  statusSummary,
+} from './status.ts';
 import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(roomBlocks);
+
+export const blockColumns = columns;
 
 export const Block = createSelectSchema(roomBlocks).omit({ orgId: true });
 
@@ -35,12 +45,38 @@ export interface BlockRequest {
 const coversToday = (block: Pick<BlockRow, 'fromDate' | 'toDate'>, today: string) =>
   block.fromDate <= today && (block.toDate === null || block.toDate > today);
 
-const announce = async (
+/** Whether another block on the room, still in force, covers that day. */
+export const blockedBesides = async (tx: Tx, block: BlockRow, today: string) => {
+  const [other] = await tx
+    .select({ id: roomBlocks.id })
+    .from(roomBlocks)
+    .where(
+      and(
+        eq(roomBlocks.roomId, block.roomId),
+        ne(roomBlocks.id, block.id),
+        isNull(roomBlocks.releasedAt),
+        sql`${roomBlocks.fromDate} <= ${today}`,
+        sql`(${roomBlocks.toDate} is null or ${roomBlocks.toDate} > ${today})`,
+      ),
+    )
+    .limit(1);
+
+  return other !== undefined;
+};
+
+interface Actor {
+  orgId: string;
+  userId: string | null;
+}
+
+export const announce = async (
   tx: Tx,
-  member: PluginMember,
+  member: Actor,
   change: { room: RoomRow; from: RoomState; to: RoomState; reason: string },
 ) => {
   const { room, from, to, reason } = change;
+
+  if (from === to) return;
 
   await publishEvent(tx, {
     orgId: member.orgId,
@@ -71,6 +107,9 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
     throw fail('ENDS_BEFORE_START', 'The block must end after it starts');
 
   const roomType = await lockRoomType(tx, room.roomTypeId);
+  // What the room is today before this block: another block may already hold it.
+  const { state } = await roomWithState(tx, room.id, today);
+  const starts = coversToday({ fromDate, toDate }, today);
 
   const [taken] = await reservationsInRoom(tx, {
     room,
@@ -95,6 +134,7 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
       toDate,
       reason: request.reason,
       maintenanceOrderId: request.maintenanceOrderId,
+      announcedAt: starts ? new Date() : null,
       createdBy: member.userId,
     })
     .returning(columns);
@@ -108,10 +148,10 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
     to: toDate,
   });
 
-  if (coversToday(block, today)) {
+  if (starts) {
     await announce(tx, member, {
       room,
-      from: room.status,
+      from: state,
       to: block.kind,
       reason: block.reason || 'Blocked',
     });
@@ -130,10 +170,15 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
   return block;
 };
 
-export const releaseBlock = async (tx: Tx, member: PluginMember, block: BlockRow) => {
+/**
+ * A block that has begun gives its room back dirty, to be cleaned before it sells: also one
+ * whose dates ran out before anyone released it. While another block still holds the room it
+ * stays as it is.
+ */
+export const releaseBlock = async (tx: Tx, member: Actor, block: BlockRow) => {
   if (block.releasedAt) return block;
 
-  const room = await loadRoom(tx, block.roomId);
+  const room = await lockRoom(tx, block.roomId);
   const property = await loadProperty(tx, room.propertyId);
   const today = todayIn(property.timezone);
   const endsLater = block.toDate === null || block.toDate > today;
@@ -148,19 +193,29 @@ export const releaseBlock = async (tx: Tx, member: PluginMember, block: BlockRow
     .where(eq(roomBlocks.id, block.id))
     .returning(columns);
 
-  if (coversToday(block, today)) {
+  if (block.fromDate <= today && !(await blockedBesides(tx, block, today))) {
     const status = room.status === 'occupied' ? room.status : 'vacant_dirty';
 
     await tx.update(rooms).set({ status }).where(eq(rooms.id, room.id));
     await announce(tx, member, {
       room,
-      from: block.kind,
+      from: coversToday(block, today) ? block.kind : room.status,
       to: status,
       reason: 'Back in service: clean before selling',
     });
   }
 
   return found(saved, 'block');
+};
+
+/** A block released without its repair: the order no longer keeps the room, and says so. */
+export const orderLetGo = async (tx: Tx, block: BlockRow) => {
+  if (!block.maintenanceOrderId) return;
+
+  await tx
+    .update(maintenanceOrders)
+    .set({ outOfOrder: false })
+    .where(eq(maintenanceOrders.id, block.maintenanceOrderId));
 };
 
 export const releaseBlocksOf = async (tx: Tx, member: PluginMember, maintenanceOrderId: string) => {
@@ -192,8 +247,11 @@ const unblock = writes(PERMISSIONS.roomStatus)
   .output(Block)
   .handler(async ({ input, context: { tx, member } }) => {
     const [row] = await tx.select(columns).from(roomBlocks).where(eq(roomBlocks.id, input.id));
+    const released = await releaseBlock(tx, member, found(row, 'block'));
 
-    return releaseBlock(tx, member, found(row, 'block'));
+    await orderLetGo(tx, released);
+
+    return released;
   });
 
 const blocks = reads(PERMISSIONS.view)

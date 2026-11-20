@@ -13,7 +13,7 @@ import {
 } from './facts.ts';
 import { type GuestKey, type GuestRule, guestMessagesFor } from './guestRules.ts';
 import { savedGuestRules } from './queue.ts';
-import type { NoticeEvent } from './messages.ts';
+import type { NoticeEvent } from './model.ts';
 import { refusedIsDone } from './refused.ts';
 
 const Facts = z.object({

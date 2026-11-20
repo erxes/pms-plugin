@@ -130,6 +130,7 @@ export const manifest = {
     'core.customer.merged',
     'core.customer.deleted',
     'core.product.updated',
+    'core.product.archived',
   ],
   jobs: [
     { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },

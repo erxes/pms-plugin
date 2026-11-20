@@ -147,6 +147,13 @@ export const refreshRoomTypes = (tx: Tx, product: Product) =>
  * Its orders follow it, so the list reads the same as the menu. A folio line already
  * charged keeps the name it was charged under.
  */
+/** A product erxes archived or removed is no longer sold: its menu lines go off. */
+export const retireServices = (tx: Tx, productId: string) =>
+  tx
+    .update(services)
+    .set({ active: false })
+    .where(and(eq(services.productId, productId), eq(services.active, true)));
+
 export const refreshServices = async (tx: Tx, product: Product) => {
   const renamed = await tx
     .update(services)

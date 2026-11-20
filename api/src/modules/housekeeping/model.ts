@@ -3,7 +3,7 @@ import { eq, getTableColumns } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
-import { publishEvent } from '#/db/outbox.ts';
+import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
 import { found } from '#/errors.ts';
 
@@ -32,6 +32,22 @@ export const lockTask = async (tx: Tx, id: string) =>
     )[0],
     'task',
   );
+
+/** A step of the work that publishes no event, kept for the record: who, when, what. */
+export const noteTask = (
+  tx: Tx,
+  member: PluginMember,
+  task: TaskRow,
+  step: 'started' | 'cancelled' | 'reopened' | 'inspection_failed',
+) =>
+  recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: `pms.housekeeping.task_${step}`,
+    targetType: 'housekeeping_task',
+    targetId: task.id,
+    changes: { roomId: task.roomId, type: task.type, status: task.status },
+  });
 
 export interface TaskRequest {
   propertyId: string;

@@ -1,6 +1,6 @@
 import type { Customer } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { getTableColumns, inArray } from 'drizzle-orm';
+import { eq, getTableColumns, inArray } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
@@ -101,6 +101,8 @@ export const customerOf = async (
   return result.customer;
 };
 
+const IDENTITY = ['nationality', 'documentType', 'documentNumber'] as const;
+
 const given = (own: Partial<Profile>): Partial<Profile> => ({
   ...(own.nationality && { nationality: own.nationality }),
   ...(own.documentType && { documentType: own.documentType }),
@@ -115,7 +117,20 @@ export const linkCustomer = async (
   customer: Customer,
   own: Partial<Profile> = {},
 ) => {
-  const fields = { ...customerCopy(customer), ...given(own) };
+  const [known] = await tx
+    .select(columns)
+    .from(customers)
+    .where(eq(customers.customerId, customer.id));
+
+  // Someone typed as a new guest with a known customer's phone or email is that customer. Their
+  // identity on file stays: only `guest.update` changes a nationality or a document.
+  const typed = Object.entries(given(own)).filter(
+    ([field]) =>
+      !IDENTITY.some((name) => name === field) ||
+      !Object.entries(known ?? {}).some(([name, value]) => name === field && value),
+  );
+
+  const fields = { ...customerCopy(customer), ...Object.fromEntries(typed) };
 
   const [row] = await tx
     .insert(customers)

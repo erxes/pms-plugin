@@ -14,7 +14,7 @@ interface Notice {
   roles: readonly string[];
 }
 
-const MANAGERS = ['owner', 'admin'] as const;
+export const MANAGERS = ['owner', 'admin'] as const;
 
 const ROOMS_TAKEN = [
   'pms.reservation.created',
@@ -137,9 +137,8 @@ const NOTICES: Record<NoticeKey, Notice> = {
     label: 'Room ready to inspect',
     triggers: ['pms.housekeeping.task_completed'],
     when: (payload) => payload.awaitingInspection === true,
-    responsible: 'creator',
     on: true,
-    roles: [],
+    roles: MANAGERS,
   },
   'pms.maintenance.opened': {
     label: 'New maintenance order',

@@ -254,7 +254,7 @@ describe('team notifications', () => {
       expect.objectContaining({
         userIds: [ids.admin],
         title: 'Service ordered: Massage ×2, room 101',
-        body: `Test Hotel · for ${shortDay.format(wantedAt)}, 10:00 · Strong pressure`,
+        body: `Test Hotel · ${shortDay.format(wantedAt)}, 10:00 · Strong pressure`,
         link: `/pms/service-orders/${order.id}`,
         actorUserId: ids.owner,
       }),

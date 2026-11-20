@@ -1,26 +1,26 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, gt, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
-import {
-  housekeepingTasks,
-  PRIORITIES,
-  TASK_STATUSES,
-  TASK_TYPES,
-} from '#/db/schema/operations.ts';
-import { properties, rooms } from '#/db/schema/property.ts';
-import { reads, writes } from '#/orpc.ts';
+import { housekeepingTasks, PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
+import { writes } from '#/orpc.ts';
+import { get, list } from './list.ts';
 import { reportIssue } from './issues.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
-import { changeRoomStatus, loadRoom, type RoomStatus } from '../rooms/status.ts';
-import { Id, Page, pageOf, Text } from '../shared.ts';
-import { Checklist, createTask, lockTask, Task, taskColumns, type TaskRow } from './model.ts';
+import { changeRoomStatus, loadRoom, lockRoom, type RoomStatus } from '../rooms/status.ts';
+import { Id, Text } from '../shared.ts';
+import {
+  Checklist,
+  createTask,
+  lockTask,
+  noteTask,
+  Task,
+  taskColumns,
+  type TaskRow,
+} from './model.ts';
 import { fail, found } from '#/errors.ts';
-
-const Listed = Task.extend({ roomNumber: z.string(), propertyName: z.string() });
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof housekeepingTasks.$inferInsert>) =>
   found(
@@ -42,74 +42,38 @@ const assertIn = (task: TaskRow, statuses: TaskRow['status'][]) => {
   }
 };
 
-const setVacantRoom = async (
+/**
+ * Moves a room's status for cleaning work, only from the statuses that work may leave: a room a
+ * guest has taken since, or one already past this step, stays as it is.
+ */
+const setRoom = async (
   tx: Tx,
   member: PluginMember,
-  change: { roomId: string; status: RoomStatus; reason: string },
+  change: { roomId: string; from: RoomStatus[]; status: RoomStatus; reason: string },
 ) => {
-  const room = await loadRoom(tx, change.roomId);
+  const room = await lockRoom(tx, change.roomId);
 
-  if (room.status !== 'occupied') await changeRoomStatus(tx, member, room, change);
+  if (change.from.includes(room.status)) await changeRoomStatus(tx, member, room, change);
 };
 
-const FILTER: FilterFields = {
-  'subject.roomNumber': { expr: rooms.number, type: 'text' },
-  'subject.propertyId': { expr: housekeepingTasks.propertyId, type: 'select' },
-  'subject.type': { expr: housekeepingTasks.type, type: 'select' },
-  'subject.status': { expr: housekeepingTasks.status, type: 'select' },
-  'subject.priority': { expr: housekeepingTasks.priority, type: 'select' },
-  'subject.assigneeId': { expr: housekeepingTasks.assigneeId, type: 'member' },
-  'subject.dueAt': { expr: housekeepingTasks.dueAt, type: 'date' },
-  'subject.createdAt': { expr: housekeepingTasks.createdAt, type: 'date' },
-};
+/** Whether the room was cleaned again after this task was finished. */
+const cleanedSince = async (tx: Tx, task: TaskRow) => {
+  if (!task.completedAt) return false;
 
-const selectListed = (tx: Tx) =>
-  tx
-    .select({ ...taskColumns, roomNumber: rooms.number, propertyName: properties.name })
+  const [later] = await tx
+    .select({ id: housekeepingTasks.id })
     .from(housekeepingTasks)
-    .innerJoin(rooms, eq(rooms.id, housekeepingTasks.roomId))
-    .innerJoin(properties, eq(properties.id, housekeepingTasks.propertyId));
+    .where(
+      and(
+        eq(housekeepingTasks.roomId, task.roomId),
+        ne(housekeepingTasks.id, task.id),
+        gt(housekeepingTasks.completedAt, task.completedAt),
+      ),
+    )
+    .limit(1);
 
-const get = reads(PERMISSIONS.housekeepingView)
-  .input(z.object({ id: Id }))
-  .output(Listed)
-  .handler(async ({ input, context: { tx } }) =>
-    found((await selectListed(tx).where(eq(housekeepingTasks.id, input.id)))[0], 'task'),
-  );
-
-const list = reads(PERMISSIONS.housekeepingView)
-  .input(
-    Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
-      statuses: z.array(z.enum(TASK_STATUSES)).max(5).optional(),
-      assigneeId: Id.optional(),
-      roomId: Id.optional(),
-    }),
-  )
-  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await selectListed(tx)
-      .where(
-        and(
-          input.propertyId ? eq(housekeepingTasks.propertyId, input.propertyId) : undefined,
-          narrowed(input, {
-            fields: FILTER,
-            search: [rooms.number, housekeepingTasks.notes],
-            userId: member.userId,
-          }),
-          input.statuses?.length ? inArray(housekeepingTasks.status, input.statuses) : undefined,
-          input.assigneeId ? eq(housekeepingTasks.assigneeId, input.assigneeId) : undefined,
-          input.roomId ? eq(housekeepingTasks.roomId, input.roomId) : undefined,
-          input.cursor
-            ? sql`(${housekeepingTasks.createdAt}, ${housekeepingTasks.id}) < (select t.created_at, t.id from pms_housekeeping_tasks t where t.id = ${input.cursor})`
-            : undefined,
-        ),
-      )
-      .orderBy(desc(housekeepingTasks.createdAt), desc(housekeepingTasks.id))
-      .limit(input.limit + 1);
-
-    return pageOf(rows, input.limit);
-  });
+  return later !== undefined;
+};
 
 const create = writes(PERMISSIONS.housekeepingManage)
   .input(
@@ -181,11 +145,16 @@ const start = writes(PERMISSIONS.housekeepingWork)
 
     assertIn(task, ['open']);
 
-    return save(tx, task.id, {
+    // Whoever does the work is on the task, whoever it was given to.
+    const started = await save(tx, task.id, {
       status: 'in_progress',
       startedAt: new Date(),
-      assigneeId: task.assigneeId ?? member.userId,
+      assigneeId: member.userId,
     });
+
+    await noteTask(tx, member, started, 'started');
+
+    return started;
   });
 
 const complete = writes(PERMISSIONS.housekeepingWork)
@@ -202,14 +171,15 @@ const complete = writes(PERMISSIONS.housekeepingWork)
     const done = await save(tx, id, {
       ...result,
       status: requireInspection ? 'awaiting_inspection' : 'done',
-      startedAt: task.startedAt ?? new Date(),
+      // No start means the time it took is not known, which the report must not read as zero.
       completedAt: new Date(),
-      assigneeId: task.assigneeId ?? member.userId,
+      assigneeId: member.userId,
     });
 
     if (!requireInspection) {
-      await setVacantRoom(tx, member, {
+      await setRoom(tx, member, {
         roomId: task.roomId,
+        from: ['vacant_dirty'],
         status: 'vacant_clean',
         reason: 'Cleaned',
       });
@@ -245,16 +215,22 @@ const inspect = writes(PERMISSIONS.housekeepingInspect)
     assertIn(task, ['awaiting_inspection']);
 
     if (!input.passed) {
-      return save(tx, task.id, {
+      const failed = await save(tx, task.id, {
         status: 'open',
+        startedAt: null,
         completedAt: null,
         notes: input.notes,
         reopenedCount: task.reopenedCount + 1,
       });
+
+      await noteTask(tx, member, failed, 'inspection_failed');
+
+      return failed;
     }
 
-    await setVacantRoom(tx, member, {
+    await setRoom(tx, member, {
       roomId: task.roomId,
+      from: ['vacant_dirty', 'vacant_clean'],
       status: 'inspected',
       reason: 'Cleaned and inspected',
     });
@@ -274,29 +250,43 @@ const reopen = writes(PERMISSIONS.housekeepingInspect)
     const task = await lockTask(tx, input.id);
 
     assertIn(task, ['done', 'awaiting_inspection']);
-    await setVacantRoom(tx, member, {
-      roomId: task.roomId,
-      status: 'vacant_dirty',
-      reason: 'Cleaning reopened',
-    });
 
-    return save(tx, task.id, {
+    // An old task reopened says nothing about a room that was cleaned again after it.
+    if (!(await cleanedSince(tx, task))) {
+      await setRoom(tx, member, {
+        roomId: task.roomId,
+        from: ['vacant_clean', 'inspected'],
+        status: 'vacant_dirty',
+        reason: 'Cleaning reopened',
+      });
+    }
+
+    const reopened = await save(tx, task.id, {
       status: 'open',
+      startedAt: null,
       completedAt: null,
       inspectedAt: null,
       inspectedBy: null,
       notes: input.notes,
       reopenedCount: task.reopenedCount + 1,
     });
+
+    await noteTask(tx, member, reopened, 'reopened');
+
+    return reopened;
   });
 
 const cancel = writes(PERMISSIONS.housekeepingManage)
   .input(z.object({ id: Id }))
   .output(Task)
-  .handler(async ({ input, context: { tx } }) => {
+  .handler(async ({ input, context: { tx, member } }) => {
     assertIn(await lockTask(tx, input.id), ['open', 'in_progress']);
 
-    return save(tx, input.id, { status: 'cancelled' });
+    const cancelled = await save(tx, input.id, { status: 'cancelled' });
+
+    await noteTask(tx, member, cancelled, 'cancelled');
+
+    return cancelled;
   });
 
 export const housekeepingProcedures = {

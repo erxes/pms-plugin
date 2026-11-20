@@ -220,7 +220,8 @@ const start = writes(PERMISSIONS.maintenanceWork)
     return save(tx, order.id, {
       status: 'in_progress',
       startedAt: new Date(),
-      assigneeId: order.assigneeId ?? member.userId,
+      // Whoever does the repair is on the order, whoever it was given to.
+      assigneeId: member.userId,
     });
   });
 
@@ -239,7 +240,12 @@ const complete = writes(PERMISSIONS.maintenanceWork)
 
     assertIn(order, ['open', 'in_progress']);
 
-    const done = await save(tx, id, { ...result, status: 'completed', completedAt: new Date() });
+    const done = await save(tx, id, {
+      ...result,
+      status: 'completed',
+      completedAt: new Date(),
+      assigneeId: member.userId,
+    });
 
     await publishEvent(tx, {
       orgId: member.orgId,

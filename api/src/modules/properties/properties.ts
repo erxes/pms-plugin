@@ -24,6 +24,7 @@ import {
   TimeOfDay,
 } from '../shared.ts';
 import { fail, found } from '#/errors.ts';
+import { assertCurrencyFree, assertNothingAhead } from './guards.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -170,6 +171,8 @@ const update = writes(PERMISSIONS.propertyManage)
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Property)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    if (fields.currency) await assertCurrencyFree(tx, await loadProperty(tx, id), fields.currency);
+
     const [saved] = await tx
       .update(properties)
       .set(fields)
@@ -193,6 +196,8 @@ const setArchived = writes(PERMISSIONS.propertyManage)
   .input(z.object({ id: Id, archived: z.boolean() }))
   .output(Property)
   .handler(async ({ input, context: { tx, member } }) => {
+    if (input.archived) await assertNothingAhead(tx, await loadProperty(tx, input.id));
+
     const [saved] = await tx
       .update(properties)
       .set({

@@ -67,7 +67,6 @@ export const META: Record<NoticeKey, Meta> = {
   'pms.housekeeping.inspection_due': {
     label: 'Room ready to inspect',
     hint: 'A cleaned room waits for inspection.',
-    responsible: 'Who made the task',
   },
   'pms.maintenance.opened': {
     label: 'New maintenance order',

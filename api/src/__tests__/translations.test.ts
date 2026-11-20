@@ -1,6 +1,7 @@
 import { PluginManifest } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { manifest } from '#/core.ts';
+import { NOTICE_TEXTS } from '#/translations.ts';
 
 const declared = PluginManifest.parse(manifest);
 
@@ -33,6 +34,8 @@ describe('manifest translations', () => {
     const texts = [...new Set(shownTexts().filter(Boolean))];
 
     expect(texts.filter((text) => !mn[text])).toEqual([]);
-    expect(Object.keys(mn).filter((text) => !texts.includes(text))).toEqual([]);
+    expect(
+      Object.keys(mn).filter((text) => !texts.includes(text) && !(text in NOTICE_TEXTS)),
+    ).toEqual([]);
   });
 });

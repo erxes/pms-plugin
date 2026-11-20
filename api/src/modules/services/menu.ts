@@ -21,6 +21,7 @@ import {
   markUsed,
   productPriceIn,
   updateProduct,
+  withdrawProduct,
 } from '../sync/core-products.ts';
 import { refreshServices } from '../sync/copies.ts';
 import { DurationMinutes, loadService, Service, selectServices } from './model.ts';
@@ -93,6 +94,10 @@ const Added = OfProduct.extend({
     path: ['name'],
     message: 'Name the service',
   })
+  .refine((input) => input.productId === undefined || input.name === undefined, {
+    path: ['name'],
+    message: 'A product erxes has keeps its own name',
+  })
   .refine((input) => input.productId !== undefined || input.price !== undefined, {
     path: ['price'],
     message: 'A new service needs a price',
@@ -138,6 +143,11 @@ const create = callsCore(PERMISSIONS.serviceManage)
         .catch(onMenuAlready);
 
       return loadService(tx, found(saved, 'service').id);
+    }).catch(async (error: unknown) => {
+      // A product made for this line and not put on the menu is taken back.
+      if (!input.productId) await withdrawProduct(member.orgId, product.id);
+
+      throw error;
     });
 
     await markUsed(member.orgId, product);

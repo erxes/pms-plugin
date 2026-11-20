@@ -12,6 +12,7 @@ import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/invoices.ts';
 import { cancelPendingInvoices } from '#/modules/folios/pending.ts';
 import { sendReminders } from '#/modules/notifications/reminders.ts';
+import { settleBlocks } from '#/modules/rooms/blockClock.ts';
 import { sendNotices } from '#/modules/notifications/send.ts';
 import {
   forgetCustomer,
@@ -19,6 +20,7 @@ import {
   refreshCustomer,
   refreshRoomTypes,
   refreshServices,
+  retireServices,
 } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
 
@@ -72,6 +74,8 @@ const applyProduct = async (org: string, id: string) => {
 
   const product = await stillInCore(core.forOrg(org).products.get({ id }));
 
+  if (!product || product.archivedAt) await withOrg(org, (tx) => retireServices(tx, id));
+
   if (!product) return;
 
   await withOrg(org, async (tx) => {
@@ -112,6 +116,11 @@ export const applyEvent = async (event: DeliveredEvent) => {
     }
 
     await withOrg(org, (tx) => mergeCustomers(tx, subjectId, merged.data.mergedIds));
+
+    // The copy may have been the merged customer's: it takes the kept one's name and contacts.
+    const kept = await stillInCore(core.forOrg(org).customers.get({ id: subjectId }));
+
+    if (kept) await withOrg(org, (tx) => refreshCustomer(tx, kept));
 
     return;
   }
@@ -192,6 +201,6 @@ export const eventsRouter = (): Router => {
 
 const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
   [NOTIFY_JOB]: sendNotices,
-  [REMIND_JOB]: (orgId) => sendReminders(orgId),
+  [REMIND_JOB]: async (orgId) => (await settleBlocks(orgId)) + (await sendReminders(orgId)),
   [VOID_INVOICES_JOB]: cancelPendingInvoices,
 };
