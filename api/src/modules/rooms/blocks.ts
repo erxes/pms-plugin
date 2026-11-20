@@ -255,7 +255,7 @@ const unblock = writes(PERMISSIONS.roomStatus)
   });
 
 const blocks = reads(PERMISSIONS.view)
-  .input(z.object({ propertyId: Id, open: z.boolean().default(true) }))
+  .input(z.object({ propertyId: Id, roomId: Id.optional(), open: z.boolean().default(true) }))
   .output(z.object({ items: z.array(Block.extend({ roomNumber: z.string() })) }))
   .handler(async ({ input, context: { tx } }) => ({
     items: await tx
@@ -265,6 +265,7 @@ const blocks = reads(PERMISSIONS.view)
       .where(
         and(
           eq(rooms.propertyId, input.propertyId),
+          input.roomId ? eq(roomBlocks.roomId, input.roomId) : undefined,
           input.open ? isNull(roomBlocks.releasedAt) : undefined,
         ),
       )

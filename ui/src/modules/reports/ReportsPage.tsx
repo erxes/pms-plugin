@@ -1,6 +1,6 @@
 import { IconChartBar } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { DatePicker } from 'erxes-ui';
+import { DatePicker, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
@@ -68,6 +68,8 @@ const Work = ({ summary }: { summary: Summary }) => {
 };
 
 const Report = ({ property }: { property: ActiveProperty }) => {
+  const { t } = useTranslation('pms');
+
   const [range, setRange] = useState<DayRange>(() => ({
     from: hotelDay(property.timezone, -30),
     to: hotelDay(property.timezone),
@@ -86,6 +88,12 @@ const Report = ({ property }: { property: ActiveProperty }) => {
     <div className="flex flex-col gap-6 p-4">
       <Period range={range} onChange={setRange} />
       <ErrorText error={summary.error} />
+      {!(from && to) && (
+        <p className="text-sm text-muted-foreground">
+          {t('report-pick-both', 'Pick the first and the last day to see the report.')}
+        </p>
+      )}
+      {summary.isLoading && <Spinner area="lg" />}
       {summary.data && (
         <>
           <Figures summary={summary.data} />
@@ -102,7 +110,7 @@ export const ReportsPage = () => {
 
   return (
     <ScopedPage icon={IconChartBar} crumbs={[{ label: t('Reports') }]}>
-      {(property) => <Report property={property} />}
+      {(property) => <Report key={property.id} property={property} />}
     </ScopedPage>
   );
 };

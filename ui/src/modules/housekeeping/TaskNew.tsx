@@ -1,23 +1,27 @@
 import { useMutation } from '@tanstack/react-query';
 import type { TRecordDraftProps } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowDateTime } from '~/components/DateRows.tsx';
 import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, stringOf, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useAfterSave } from '~/lib/mutate.ts';
+import { useProperty, useTimezone } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
+import { PropertyRow, RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
 import { MemberField } from '~/components/MemberField.tsx';
 import { pick, PRIORITIES, TASK_TYPES, whenOf } from './options.ts';
 
 export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
+  const [propertyId, setPropertyId] = useState(stringOf(defaults.propertyId) ?? property?.id);
+
+  const timezone = useTimezone(propertyId ?? property?.id);
 
   const create = useMutation(
-    orpc.housekeeping.create.mutationOptions(useAfterChange((task) => onCreated(task.id))),
+    orpc.housekeeping.create.mutationOptions(useAfterSave((task) => onCreated(task.id))),
   );
 
   const save = (form: FormData) =>
@@ -26,7 +30,7 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       type: pick(TASK_TYPES, text(form, 'type'), 'stayover'),
       priority: pick(PRIORITIES, text(form, 'priority'), 'normal'),
       assigneeId: optional(form, 'assigneeId'),
-      dueAt: whenOf(form, 'dueAt'),
+      dueAt: whenOf(form, 'dueAt', timezone),
       notes: text(form, 'notes'),
     });
 
@@ -39,8 +43,12 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       submit={t('Create task')}
       next={t('task-next', 'It shows on the Housekeeping board for the assignee.')}
     >
+      {!defaults.roomId && (
+        <PropertyRow value={propertyId ?? property?.id} onChange={setPropertyId} />
+      )}
       <RoomSelect
-        propertyId={stringOf(defaults.propertyId) ?? property?.id}
+        key={propertyId}
+        propertyId={propertyId ?? property?.id}
         defaultValue={stringOf(defaults.roomId)}
       />
       <RowSelect

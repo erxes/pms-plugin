@@ -163,7 +163,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
             name={valueName(payment.method)}
             amount={<Money amount={payment.amount} currency={folio.currency} />}
             detail={<PaymentDetail payment={payment} currency={folio.currency} />}
-            date={<DateTimeText value={payment.createdAt} />}
+            date={<DateTimeText propertyId={folio.propertyId} value={payment.createdAt} />}
             actions={
               <PaymentActions
                 payment={payment}

@@ -114,7 +114,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     column<FolioListed>('charges', t('Charges'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.charges, row),
     ),
-    column<FolioListed>('paid', t('Paid'), FIELD_ICONS.amount, 130, (row) =>
+    column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.paid - row.totals.refunded, row),
     ),
     column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 130, (row) =>
@@ -122,7 +122,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     ),
     column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 170, (row) => (
       <TextCell>
-        <DateTimeText value={row.createdAt} />
+        <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
       </TextCell>
     )),
   ];

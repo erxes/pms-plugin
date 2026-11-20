@@ -70,7 +70,11 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       </DetailRow>
       {reservation.status === 'pending' && (
         <DetailRow label={t('Held until')} icon={FIELD_ICONS.time}>
-          {reservation.heldUntil ? <DateTimeText value={reservation.heldUntil} /> : t('Not held')}
+          {reservation.heldUntil ? (
+            <DateTimeText propertyId={reservation.propertyId} value={reservation.heldUntil} />
+          ) : (
+            t('Not held')
+          )}
         </DetailRow>
       )}
       {reservation.cancelReason && (
@@ -155,10 +159,12 @@ const StaySummary = ({ stay }: { stay: NonNullable<ReservationDetail['stay']> })
         <StatusBadge status={stay.status} />
       </DetailRow>
       <DetailRow label={t('Checked in')} icon={FIELD_ICONS.time}>
-        {stay.checkedInAt && <DateTimeText value={stay.checkedInAt} />}
+        {stay.checkedInAt && <DateTimeText propertyId={stay.propertyId} value={stay.checkedInAt} />}
       </DetailRow>
       <DetailRow label={t('Checked out')} icon={FIELD_ICONS.time}>
-        {stay.checkedOutAt && <DateTimeText value={stay.checkedOutAt} />}
+        {stay.checkedOutAt && (
+          <DateTimeText propertyId={stay.propertyId} value={stay.checkedOutAt} />
+        )}
       </DetailRow>
       <DetailRow label={t('ID checked')} icon={FIELD_ICONS.document}>
         <YesNo value={stay.idVerified} />

@@ -162,16 +162,16 @@ const Times = ({ task }: { task: TaskRecord }) => {
   return (
     <PanelSection title={t('Progress')}>
       <DetailRow label={t('Due')} icon={FIELD_ICONS.date}>
-        {task.dueAt && <DateTimeText value={task.dueAt} />}
+        {task.dueAt && <DateTimeText propertyId={task.propertyId} value={task.dueAt} />}
       </DetailRow>
       <DetailRow label={t('Started')} icon={time}>
-        {task.startedAt && <DateTimeText value={task.startedAt} />}
+        {task.startedAt && <DateTimeText propertyId={task.propertyId} value={task.startedAt} />}
       </DetailRow>
       <DetailRow label={t('Completed')} icon={time}>
-        {task.completedAt && <DateTimeText value={task.completedAt} />}
+        {task.completedAt && <DateTimeText propertyId={task.propertyId} value={task.completedAt} />}
       </DetailRow>
       <DetailRow label={t('Inspected')} icon={time}>
-        {task.inspectedAt && <DateTimeText value={task.inspectedAt} />}
+        {task.inspectedAt && <DateTimeText propertyId={task.propertyId} value={task.inspectedAt} />}
       </DetailRow>
       {task.inspectedBy && (
         <DetailRow label={t('Inspected by')} icon={FIELD_ICONS.member}>

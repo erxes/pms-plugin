@@ -1,3 +1,4 @@
+import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { Button, fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useState } from 'react';
@@ -8,7 +9,7 @@ import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optionalInt, text } from '~/lib/form.ts';
 import { useLabel } from '~/lib/format.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
@@ -31,7 +32,7 @@ interface FormProps {
 
 export const RecordPaymentForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const record = useMutation(orpc.payment.record.mutationOptions(useAfterChange(done)));
+  const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave(done)));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
   // One key for this form: a double press records the payment once.
@@ -66,14 +67,11 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
         options={recorded}
         defaultValue={first}
       />
-      <RowInput
+      <RowAmount
         label={t('Amount')}
-        unit={folio.currency}
-        icon={FIELD_ICONS.amount}
+        currency={folio.currency}
+        range="positive"
         name="amount"
-        type="number"
-        min={0.01}
-        step="0.01"
         required
         defaultValue={dueOf(folio)}
       />
@@ -121,7 +119,7 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
 
 export const RequestPaymentForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const request = useMutation(orpc.payment.request.mutationOptions(useAfterChange()));
+  const request = useMutation(orpc.payment.request.mutationOptions(useAfterSave()));
 
   const save = (form: FormData) =>
     request.mutate({
@@ -141,14 +139,11 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
       error={request.error}
       submit={t('Request')}
     >
-      <RowInput
+      <RowAmount
         label={t('Amount')}
-        unit={folio.currency}
-        icon={FIELD_ICONS.amount}
+        currency={folio.currency}
+        range="positive"
         name="amount"
-        type="number"
-        min={0.01}
-        step="0.01"
         defaultValue={dueOf(folio)}
       />
       <RowInput
@@ -186,7 +181,7 @@ export const RemovePaymentForm = ({
   done: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const remove = useMutation(orpc.payment.cancelRecorded.mutationOptions(useAfterChange(done)));
+  const remove = useMutation(orpc.payment.cancelRecorded.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -212,7 +207,7 @@ export const RefundForm = ({
   done: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const refund = useMutation(orpc.payment.refund.mutationOptions(useAfterChange(done)));
+  const refund = useMutation(orpc.payment.refund.mutationOptions(useAfterSave(done)));
   const left = toAmountInput(payment.paidAmount - payment.refundedAmount, currency);
 
   const save = (form: FormData) =>
@@ -232,15 +227,12 @@ export const RefundForm = ({
       submit={t('Refund')}
     >
       <PaymentRow payment={payment} currency={currency} />
-      <RowInput
+      <RowAmount
         label={t('Amount')}
-        unit={currency}
-        icon={FIELD_ICONS.amount}
+        currency={currency}
+        range="positive"
         name="amount"
-        type="number"
-        min={0.01}
         max={left}
-        step="0.01"
         defaultValue={left}
       />
       <RowSwitch

@@ -32,7 +32,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await balanceIs(detail, 'MNT 150,000.00');
 
   // A minibar fee: two at ₮25,000.
-  await detail.getByRole('button', { name: 'Төлбөр нэмэх', exact: true }).click();
+  await detail.getByRole('button', { name: 'Тооцоо нэмэх', exact: true }).click();
   await expectMongolian(page);
   await detail.getByRole('combobox', { name: /^Төрөл/ }).click();
   await page.getByRole('option', { name: 'Хураамж' }).click();
@@ -40,7 +40,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('spinbutton', { name: 'Тоо хэмжээ' }).fill('2');
   await detail.getByRole('spinbutton', { name: 'Нэгжийн үнэ' }).fill('25000');
   await expectAccessible(page);
-  await detail.getByRole('button', { name: 'Төлбөр нэмэх', exact: true }).click();
+  await detail.getByRole('button', { name: 'Тооцоо нэмэх', exact: true }).click();
   await balanceIs(detail, 'MNT 200,000.00');
 
   // A ₮10,000 discount.
@@ -54,9 +54,9 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await balanceIs(detail, 'MNT 190,000.00');
 
   // The minibar was a mistake: void it with a reason.
-  await page.getByRole('tab', { name: 'Төлбөрүүд' }).click();
+  await page.getByRole('tab', { name: 'Тооцоо' }).click();
 
-  const charges = page.getByRole('tabpanel', { name: 'Төлбөрүүд' });
+  const charges = page.getByRole('tabpanel', { name: 'Тооцоо' });
 
   // The room night the system posted is named in Mongolian, beside what the desk typed.
   await expect(charges.getByRole('listitem').filter({ hasText: 'Байрлах шөнө' })).toBeVisible();
@@ -76,7 +76,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   await expect(detail.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('140000.00');
   await expectMongolian(page);
-  await detail.getByRole('button', { name: 'Бүртгэх', exact: true }).click();
+  await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
   await balanceIs(detail, 'MNT 0.00');
 
   await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();

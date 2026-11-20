@@ -121,7 +121,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
       </DetailRow>
       {folio.closedAt && (
         <DetailRow label={t('Closed')} icon={FIELD_ICONS.date}>
-          {folio.closedAt && <DateTimeText value={folio.closedAt} />}
+          {folio.closedAt && <DateTimeText propertyId={folio.propertyId} value={folio.closedAt} />}
         </DetailRow>
       )}
       {folio.closedBy && (

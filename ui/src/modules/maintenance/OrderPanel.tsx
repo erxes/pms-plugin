@@ -194,13 +194,15 @@ const Progress = ({ order }: { order: OrderRecord }) => {
         {order.plannedEnd && <DayText value={order.plannedEnd} />}
       </DetailRow>
       <DetailRow label={t('Started')} icon={time}>
-        {order.startedAt && <DateTimeText value={order.startedAt} />}
+        {order.startedAt && <DateTimeText propertyId={order.propertyId} value={order.startedAt} />}
       </DetailRow>
       <DetailRow label={t('Completed')} icon={time}>
-        {order.completedAt && <DateTimeText value={order.completedAt} />}
+        {order.completedAt && (
+          <DateTimeText propertyId={order.propertyId} value={order.completedAt} />
+        )}
       </DetailRow>
       <DetailRow label={t('Closed')} icon={time}>
-        {order.closedAt && <DateTimeText value={order.closedAt} />}
+        {order.closedAt && <DateTimeText propertyId={order.propertyId} value={order.closedAt} />}
       </DetailRow>
       <DetailRow label={t('Resolution')} icon={FIELD_ICONS.note}>
         {order.resolution}

@@ -70,6 +70,12 @@ const SettingsForm = ({ settings, usage }: { settings: Settings; usage: Usage | 
         ?.getAttribute('data-settings-section');
 
       if (page) void navigate(`/pms/settings/${page}`);
+
+      // Said always: a value that is wrong may have no mark to scroll to.
+      toast({
+        variant: 'destructive',
+        title: t('settings-invalid', 'Some values are not valid. Check them and save again.'),
+      });
     });
 
   const submit = form.handleSubmit((values) => update.mutate(inputOf(values)), showInvalid);

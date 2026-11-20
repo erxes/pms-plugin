@@ -18,7 +18,7 @@ import { useConfirmLabels } from '~/lib/confirm.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { useLabel } from '~/lib/format.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { isOpen, orderName, type ServiceOrderRecord, useServiceOrder } from './serviceOrder.ts';
@@ -40,7 +40,7 @@ export const ServiceOrderTitle = ({ contentId }: TRecordSlotProps) => {
 
 const CancelForm = ({ order, done }: Props & { done: () => void }) => {
   const { t } = useTranslation('pms');
-  const cancel = useMutation(orpc.serviceOrder.cancel.mutationOptions(useAfterChange(done)));
+  const cancel = useMutation(orpc.serviceOrder.cancel.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -173,21 +173,25 @@ const Progress = ({ order }: Props) => {
   return (
     <PanelSection title={t('Progress')}>
       <DetailRow label={t('Ordered')} icon={time}>
-        <DateTimeText value={order.createdAt} />
+        <DateTimeText propertyId={order.propertyId} value={order.createdAt} />
       </DetailRow>
       <DetailRow label={t('Assignee')} icon={FIELD_ICONS.member}>
         <MemberName id={order.assigneeId} />
       </DetailRow>
       <DetailRow label={t('Accepted')} icon={time}>
-        {order.acceptedAt && <DateTimeText value={order.acceptedAt} />}
+        {order.acceptedAt && (
+          <DateTimeText propertyId={order.propertyId} value={order.acceptedAt} />
+        )}
       </DetailRow>
       <DetailRow label={t('Done')} icon={time}>
-        {order.doneAt && <DateTimeText value={order.doneAt} />}
+        {order.doneAt && <DateTimeText propertyId={order.propertyId} value={order.doneAt} />}
       </DetailRow>
       {order.status === 'cancelled' && (
         <>
           <DetailRow label={t('Cancelled')} icon={time}>
-            {order.cancelledAt && <DateTimeText value={order.cancelledAt} />}
+            {order.cancelledAt && (
+              <DateTimeText propertyId={order.propertyId} value={order.cancelledAt} />
+            )}
           </DetailRow>
           <DetailRow label={t('Reason')} icon={FIELD_ICONS.note}>
             {order.cancelReason}

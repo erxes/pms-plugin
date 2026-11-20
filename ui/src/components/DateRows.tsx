@@ -47,6 +47,35 @@ const useValue = <T,>(value: T | undefined, initial: T, onChange?: (next: T) => 
   ] as const;
 };
 
+/**
+ * A picked day as a form value. A required one is a real field kept out of sight, so the
+ * browser refuses to send the form without it and says so at the picker.
+ */
+const Held = ({
+  name,
+  value,
+  label,
+  required,
+}: {
+  name: string;
+  value: string;
+  label: string;
+  required?: boolean;
+}) =>
+  required ? (
+    <input
+      className="sr-only"
+      tabIndex={-1}
+      aria-label={label}
+      name={name}
+      value={value}
+      required
+      onChange={() => undefined}
+    />
+  ) : (
+    <input type="hidden" name={name} value={value} />
+  );
+
 export const RowDate = ({
   label,
   icon,
@@ -76,7 +105,7 @@ export const RowDate = ({
         clearable={!required}
         onChange={(picked) => setDay(dayOf(picked))}
       />
-      <input type="hidden" name={name} value={day} />
+      <Held name={name} value={day} label={label} required={required} />
     </PanelFormRow>
   );
 };
@@ -92,8 +121,11 @@ export const RowRange = ({
   onChange,
   min,
   nights,
+  openEnded,
 }: Row & {
   names: [string, string];
+  /** The second day may stay empty, as for a block that lasts until released. */
+  openEnded?: boolean;
   value?: DayRange;
   defaultValue?: DayRange;
   onChange?: (range: DayRange) => void;
@@ -118,8 +150,8 @@ export const RowRange = ({
         clearable={!required}
         onChange={pick}
       />
-      <input type="hidden" name={names[0]} value={range.from} />
-      <input type="hidden" name={names[1]} value={range.to} />
+      <Held name={names[0]} value={range.from} label={label} required={required} />
+      <Held name={names[1]} value={range.to} label={label} required={required && !openEnded} />
     </PanelFormRow>
   );
 };

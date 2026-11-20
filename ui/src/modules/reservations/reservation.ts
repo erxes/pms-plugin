@@ -29,7 +29,10 @@ export const useAllowed = (reservation: ReservationDetail) => {
   const stay = can('pms.stay.manage');
 
   return {
-    confirm: reservation.status === 'pending' && can('pms.reservation.confirm'),
+    confirm:
+      reservation.status === 'pending' &&
+      today < reservation.checkOut &&
+      can('pms.reservation.confirm'),
     manage,
     clearRoom: manage && reservation.roomId !== null,
     cancel: open && can('pms.reservation.cancel'),
@@ -37,7 +40,11 @@ export const useAllowed = (reservation: ReservationDetail) => {
       reservation.status === 'confirmed' &&
       reservation.checkIn <= today &&
       can('pms.reservation.cancel'),
-    checkIn: stay && reservation.status === 'confirmed' && reservation.checkIn <= today,
+    checkIn:
+      stay &&
+      reservation.status === 'confirmed' &&
+      reservation.checkIn <= today &&
+      today < reservation.checkOut,
     inHouse: stay && inHouse,
     guests: can('pms.reservation.manage'),
     folio: can('pms.folio.view'),

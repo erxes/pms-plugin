@@ -113,7 +113,7 @@ test('the desk orders a service for a guest in the house, staff deliver it and t
   await saves(
     page,
     'serviceOrder/accept',
-    detailOf(page).getByRole('button', { name: 'Хүлээн авах', exact: true }),
+    detailOf(page).getByRole('button', { name: 'Зөвшөөрөх', exact: true }),
   );
   await statusIs(page, 'Хүлээн авсан');
   await detailOf(page).getByRole('button', { name: 'Гүйцэтгэсэн гэж тэмдэглэх' }).click();

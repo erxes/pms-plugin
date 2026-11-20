@@ -29,6 +29,13 @@ export const useHotelToday = (propertyId: string | undefined) => {
   return hotelDay(data?.items.find((property) => property.id === propertyId)?.timezone);
 };
 
+/** The property's time zone, in which its times are shown and typed. */
+export const useTimezone = (propertyId: string | undefined) => {
+  const { data } = useQuery(orpc.property.list.queryOptions());
+
+  return data?.items.find((property) => property.id === propertyId)?.timezone;
+};
+
 export const usePropertyField = (): TListFilterField => {
   const { t } = useTranslation('pms');
   const { data } = useQuery(orpc.property.list.queryOptions());

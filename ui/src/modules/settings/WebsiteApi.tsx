@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Checkbox, CopyText, Label, Skeleton, Switch, useConfirm } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ErrorText } from '~/components/Page.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
@@ -252,6 +253,8 @@ export const WebsiteApi = () => {
           <KeyRow access={access.data} />
           <AccessRows access={access.data} />
         </>
+      ) : access.error ? (
+        <ErrorText error={access.error} />
       ) : (
         <Skeleton className="h-40 w-full" />
       )}

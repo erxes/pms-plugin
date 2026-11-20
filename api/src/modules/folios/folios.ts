@@ -1,3 +1,4 @@
+import { inMajorUnits } from '#/lib/money.ts';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -51,7 +52,7 @@ const FILTER: FilterFields = {
   'subject.customerName': { expr: customers.name, type: 'text' },
   'subject.propertyId': { expr: folios.propertyId, type: 'select' },
   'subject.status': { expr: folios.status, type: 'select' },
-  'subject.balance': { expr: BALANCE, type: 'number' },
+  'subject.balance': { expr: inMajorUnits(BALANCE, folios.currency), type: 'number' },
   'subject.unsettled': { expr: sql`(${BALANCE} <> 0)`, type: 'boolean' },
   'subject.createdAt': { expr: folios.createdAt, type: 'date' },
   'subject.closedAt': { expr: folios.closedAt, type: 'date' },

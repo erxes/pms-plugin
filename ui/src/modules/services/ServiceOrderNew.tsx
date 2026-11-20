@@ -8,7 +8,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { Loaded, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { int, optionalNumber, stringOf, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { useReservation } from '@/reservations/reservation.ts';
@@ -99,7 +99,7 @@ const OrderForm = ({
   const service = lines.find((line) => line.id === serviceId);
 
   const create = useMutation(
-    orpc.serviceOrder.create.mutationOptions(useAfterChange((order) => onCreated(order.id))),
+    orpc.serviceOrder.create.mutationOptions(useAfterSave((order) => onCreated(order.id))),
   );
 
   const [asked, setAsked] = useState(false);

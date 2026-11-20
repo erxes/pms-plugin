@@ -16,7 +16,7 @@ import { CATEGORIES, pick, PRIORITIES } from '@/housekeeping/options.ts';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optional, stringOf, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyRow, RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
@@ -88,7 +88,7 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
 
 export const ChangeForm = ({ order, done }: { order: OrderRecord; done: () => void }) => {
   const { t } = useTranslation('pms');
-  const update = useMutation(orpc.maintenance.update.mutationOptions(useAfterChange(done)));
+  const update = useMutation(orpc.maintenance.update.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -121,7 +121,7 @@ const NewOrderForm = ({
   const [room, setRoom] = useState(roomId ?? null);
 
   const create = useMutation(
-    orpc.maintenance.create.mutationOptions(useAfterChange((order) => onCreated(order.id))),
+    orpc.maintenance.create.mutationOptions(useAfterSave((order) => onCreated(order.id))),
   );
 
   const save = (form: FormData) =>
@@ -141,7 +141,13 @@ const NewOrderForm = ({
       submit={t('Create order')}
       next={t('order-next', 'The assignee sees it in Maintenance and starts it from there.')}
     >
-      <PropertyRow value={current} onChange={setChosen} />
+      <PropertyRow
+        value={current}
+        onChange={(id) => {
+          setChosen(id);
+          setRoom(null);
+        }}
+      />
       {current && (
         <RoomSelect
           propertyId={current}

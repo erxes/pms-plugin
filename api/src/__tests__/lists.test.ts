@@ -48,6 +48,38 @@ describe('every list takes the filter bar', () => {
     expect(guests.items.map((person) => person.name)).toEqual(['Saraa Dorj']);
   });
 
+  it('compares a balance as the member types it, in whole units of the currency', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const owing = await client.reservation.create({
+      ...stayOf(place, 1, 3),
+      guests: [guest],
+      confirm: true,
+    });
+
+    const { folio } = await client.reservation.get({ id: owing.id });
+
+    // 200,000 in minor units: 2,000.00 as MNT is written.
+    await client.folio.adjust({
+      folioId: folio.id,
+      kind: 'adjustment',
+      description: 'Minibar',
+      amount: 200_000,
+    });
+
+    const balanceOver = async (value: number) =>
+      (
+        await client.folio.list({
+          filter: filter({ path: 'subject.balance', op: 'gt', value }),
+        })
+      ).items.map((listed) => listed.reservationId);
+
+    await expect(balanceOver(1999)).resolves.toEqual([owing.id]);
+    await expect(balanceOver(2000)).resolves.toEqual([]);
+  });
+
   it('narrows rooms, housekeeping, maintenance and rate plans across properties', async () => {
     const client = clientAs(newOrg(), undefined, 'cleaner-1');
     const first = await hotel(client);

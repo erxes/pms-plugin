@@ -1,3 +1,4 @@
+import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { IconPhoto } from '@tabler/icons-react';
 import {
@@ -12,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { editorContent, optional, stringOf, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyRow } from '@/rooms/Pickers.tsx';
@@ -34,7 +35,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
   const currency = chosen?.currency ?? '';
 
   const create = useMutation(
-    orpc.service.create.mutationOptions(useAfterChange((service) => onCreated(service.id))),
+    orpc.service.create.mutationOptions(useAfterSave((service) => onCreated(service.id))),
   );
 
   const save = (form: FormData) => {
@@ -72,17 +73,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       />
       <RowInput label={t('Code')} icon={FIELD_ICONS.code} name="code" maxLength={100} />
       <CategoryRow value={categoryId} onChange={setCategoryId} />
-      <RowInput
-        label={t('Price')}
-        unit={currency}
-        icon={FIELD_ICONS.amount}
-        name="price"
-        type="number"
-        min={0}
-        step="0.01"
-        required
-        placeholder="0.00"
-      />
+      <RowAmount label={t('Price')} currency={currency} name="price" required />
       <RowTextarea
         label={t('Description')}
         icon={FIELD_ICONS.description}

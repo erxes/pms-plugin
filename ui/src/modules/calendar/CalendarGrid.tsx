@@ -73,7 +73,11 @@ const HeaderRow = ({ days, today }: { days: string[]; today: string }) => {
       <div className="pms-label" />
       {days.map((day, index) => (
         <DayCell key={day} index={index} today={day === today}>
-          {format.date(`${day}T00:00:00`, 'EEE d')}
+          {/* The first day shown and each first of a month name the month. */}
+          {format.date(
+            `${day}T00:00:00`,
+            index === 0 || day.endsWith('-01') ? 'EEE d MMM' : 'EEE d',
+          )}
         </DayCell>
       ))}
     </div>

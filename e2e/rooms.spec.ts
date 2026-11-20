@@ -42,7 +42,7 @@ test('housekeeping marks a room dirty, and maintenance takes it out and back', a
   await expect(detail.getByRole('combobox', { name: /^Төрөл/ })).toHaveText('Эвдрэлтэй');
   await detail.getByRole('textbox', { name: /^Шалтгаан/ }).fill('Ус гоожиж байна');
   await expectMongolian(detail);
-  await detail.getByRole('button', { name: 'Гаргах', exact: true }).click();
+  await detail.getByRole('button', { name: 'Ашиглалтаас гаргах', exact: true }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Эвдрэлтэй');
 
   // Back in service: core's confirm dialog asks first, in Mongolian too.

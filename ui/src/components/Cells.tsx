@@ -1,3 +1,4 @@
+import { useTimezone } from '~/lib/property.tsx';
 import { useFormat, useMoney } from 'erxes-ui';
 import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
@@ -36,14 +37,18 @@ export const DayText = ({ value }: { value: string | null }) => {
   return value ? format.date(`${value}T00:00:00`) : '';
 };
 
+/** A time at the hotel: in `timezone`, or the time zone of the property `propertyId` names. */
 export const DateTimeText = ({
   value,
-  timezone,
+  timezone: given,
+  propertyId,
 }: {
   value: Date | string | null;
   timezone?: string;
+  propertyId?: string;
 }) => {
   const format = useFormat();
+  const timezone = useTimezone(propertyId) ?? given;
 
   if (!value) return '';
 
