@@ -1,4 +1,4 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { inArray } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -10,6 +10,7 @@ import { properties } from '#/db/schema/property.ts';
 import { WEBSITE_GROUPS, websiteAccess } from '#/db/schema/website.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '../shared.ts';
+import { forgetKeysOf, hashKey } from './keys.ts';
 import { fail } from '#/errors.ts';
 
 export type WebsiteGroup = (typeof WEBSITE_GROUPS)[number];
@@ -27,15 +28,6 @@ const withParents = (group: WebsiteGroup): WebsiteGroup[] => {
 
 const withNeeds = (groups: WebsiteGroup[]) =>
   WEBSITE_GROUPS.filter((group) => groups.flatMap(withParents).includes(group));
-
-const hashKey = (key: string) => createHash('sha256').update(key).digest();
-
-const KEY = /^sk_([\w-]{1,100})_[0-9a-f]{64}$/;
-
-export const orgOfKey = (key: string) => KEY.exec(key)?.[1] ?? null;
-
-export const keyMatches = (key: string, hash: string | null) =>
-  hash !== null && timingSafeEqual(hashKey(key), Buffer.from(hash, 'hex'));
 
 const Access = createSelectSchema(websiteAccess).pick({
   enabled: true,
@@ -109,6 +101,7 @@ const update = writes(PERMISSIONS.settingsManage)
       targetId: 'website',
       changes: { enabled: input.enabled, access, propertyIds },
     });
+    forgetKeysOf(member.orgId);
 
     return readAccess(tx);
   });
@@ -131,6 +124,7 @@ const replaceKey = writes(PERMISSIONS.settingsManage)
       targetType: 'settings',
       targetId: 'website',
     });
+    forgetKeysOf(member.orgId);
 
     return { key, keyPreview };
   });

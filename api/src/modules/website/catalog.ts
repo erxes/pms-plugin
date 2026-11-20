@@ -81,6 +81,9 @@ export const propertyFor = async (tx: Tx, current: Site, id: string) => {
   return row;
 };
 
+/** As many as a website's list of properties may name. */
+const MOST_PROPERTIES = 200;
+
 const list = site('catalog')
   .route({ method: 'GET', path: '/properties', tags: ['Catalog'] })
   .output(z.object({ items: z.array(PropertySummary) }))
@@ -89,7 +92,8 @@ const list = site('catalog')
       .select()
       .from(properties)
       .where(allowedTo(current))
-      .orderBy(asc(properties.name)),
+      .orderBy(asc(properties.name))
+      .limit(MOST_PROPERTIES),
   }));
 
 const get = site('catalog')

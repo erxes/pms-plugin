@@ -1,6 +1,7 @@
 import type { Tx } from '#/db/client.ts';
 import type { CHANNELS } from '#/db/schema/reservations.ts';
 import { nightsOfProperty } from '../inventory/availability.ts';
+import { CANCELLED_ONLINE } from '../reservations/model.ts';
 import { amount, day, folioFacts, reservationFacts, stayLine } from './facts.ts';
 import { Facts, type Message, type NoticeEvent } from './model.ts';
 import type { NoticeKey } from './notices.ts';
@@ -60,11 +61,16 @@ const reservationMessage = async (
   const created = notice === 'pms.reservation.created';
   const [changeTitle, changeValues] = changed(facts.change);
 
+  // The website's own reason is words, so the title says it and the member's language applies.
+  const online = facts.reason === CANCELLED_ONLINE;
+
   const title = created
     ? CREATED[reservation.channel]
     : notice === 'pms.reservation.changed'
       ? changeTitle
-      : TITLES[notice];
+      : online
+        ? 'Reservation {{number}} cancelled by the guest on the website'
+        : TITLES[notice];
 
   if (!title) return null;
 
@@ -73,7 +79,7 @@ const reservationMessage = async (
     body: joined([
       stayLine(reservation),
       created ? amount(reservation.total, reservation.currency) : undefined,
-      facts.reason,
+      online ? undefined : facts.reason,
     ]),
     entity: { entityType: 'reservation', entityId: reservation.id },
     dedupeKey: `${notice}:${event.key}`,

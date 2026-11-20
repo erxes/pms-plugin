@@ -1,8 +1,8 @@
 import { bearerOf, verifyPluginSession } from '@erxes/plugin-sdk';
 import { pluginOpenApi } from '@erxes/plugin-sdk/openapi';
 import { OpenAPIHandler } from '@orpc/openapi/node';
-import { onError, ORPCError } from '@orpc/server';
-import { RPCHandler } from '@orpc/server/node';
+import { onError } from '@orpc/server';
+import { BodyLimitPlugin, RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
 import express from 'express';
 import { pinoHttp } from 'pino-http';
@@ -11,18 +11,25 @@ import { config, PLUGIN } from '#/config.ts';
 import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
+import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { logger } from '#/logger.ts';
 import { customerRouter } from '#/modules/website/customer.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http.ts';
 import { router } from '#/router.ts';
 
-const logFailure = (error: unknown) => {
-  if (!(error instanceof ORPCError) || error.status >= 500) logger.error(error);
-};
+/** No member call needs more: a larger body is refused (413) before it is read. */
+const MAX_BODY = 1024 * 1024;
 
 // The same procedures twice: RPC for the plugin UI, REST (documented below) for scripts.
-const rpc = new RPCHandler(router, { interceptors: [onError(logFailure)] });
-const rest = new OpenAPIHandler(router, { interceptors: [onError(logFailure)] });
+const rpc = new RPCHandler(router, {
+  interceptors: [onError(logFailure)],
+  plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
+});
+
+const rest = new OpenAPIHandler(router, {
+  interceptors: [onError(logFailure)],
+  plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
+});
 
 /** Settings › Developer › API reference in core shows it (the manifest's `api.docs`). */
 const memberDoc = pluginOpenApi(router, {
@@ -65,7 +72,9 @@ const memberOf = async (authorization: string | undefined) => {
 
   if (!token) return null;
 
-  return verifyPluginSession(token, { coreUrl: config.coreUrl, plugin: PLUGIN }).catch(() => null);
+  return verifyPluginSession(token, { coreUrl: config.coreUrl, plugin: PLUGIN }).catch(
+    notVerified('A session token'),
+  );
 };
 
 /** Runs `handler`'s procedures at `prefix` for the member a session token signs in. */
@@ -92,6 +101,7 @@ export const createApp = (log = logger) => {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', config.trustProxy);
   app.use(pinoHttp({ logger: log }));
 
   // Core's API reference fetches the documents from web at the organisation's own address.
@@ -130,6 +140,8 @@ export const createApp = (log = logger) => {
   app.use('/api/v1', signedIn('/api/v1', rest));
 
   if (config.uiDir) app.use('/ui', express.static(config.uiDir));
+
+  app.use(lastResort);
 
   return app;
 };

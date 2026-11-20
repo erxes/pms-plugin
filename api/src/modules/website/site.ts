@@ -6,6 +6,7 @@ import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { ERRORS, fail } from '#/errors.ts';
 import type { WebsiteGroup } from './access.ts';
+import { accessOf } from './plan.ts';
 
 /** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
 export interface Site {
@@ -25,16 +26,33 @@ const WEBSITE_CAN: Permission[] = [
 ];
 
 /** What the desk's code sees when a website books: it may book and cancel, nothing more. */
-export const websiteMember = (orgId: string): PluginMember => ({
+export const websiteMember = (
+  orgId: string,
+  access: PluginMember['access'] = 'full',
+): PluginMember => ({
   userId: WEBSITE_ACTOR,
   orgId,
   role: 'member',
   permissions: WEBSITE_CAN,
   can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
   tier: 'pro',
-  access: 'full',
-  canChange: () => true,
+  access,
+  canChange: () => access !== 'read_only',
 });
+
+/** The website's member for a call that changes something: refused while the plan reads only. */
+const changing = async (orgId: string) => {
+  const member = websiteMember(orgId, await accessOf(orgId));
+
+  if (!member.canChange()) {
+    throw fail('READ_ONLY', 'Read-only: this plugin left the hotel’s plan');
+  }
+
+  return member;
+};
+
+const memberFor = (orgId: string, changes: boolean) =>
+  changes ? changing(orgId) : websiteMember(orgId);
 
 const base = os.$context<{ site: Site }>().errors(ERRORS);
 
@@ -44,22 +62,25 @@ const allowed = (current: Site, group: WebsiteGroup) => {
   }
 };
 
-/** A website procedure in `group`, which the hotel must have turned on, in the key's organisation. */
-export const site = (group: WebsiteGroup) =>
+/**
+ * A website procedure in `group`, which the hotel must have turned on, in the key's
+ * organisation. One that `changes` something is refused while the plan reads only.
+ */
+export const site = (group: WebsiteGroup, changes = false) =>
   base.use(async ({ context: { site: current }, next }) => {
     allowed(current, group);
 
-    return withOrg(current.orgId, async (tx) =>
-      next({ context: { tx, member: websiteMember(current.orgId) } }),
-    );
+    const member = await memberFor(current.orgId, changes);
+
+    return withOrg(current.orgId, async (tx) => next({ context: { tx, member } }));
   });
 
-/** As `site`, with no transaction open, for procedures that call core first. */
+/** As a `site` that changes, with no transaction open, for procedures that call core first. */
 export const siteCallsCore = (group: WebsiteGroup) =>
-  base.use(({ context: { site: current }, next }) => {
+  base.use(async ({ context: { site: current }, next }) => {
     allowed(current, group);
 
-    return next({ context: { member: websiteMember(current.orgId) } });
+    return next({ context: { member: await changing(current.orgId) } });
   });
 
 const customerBase = os.$context<{ customer: CustomerSignIn }>().errors(ERRORS);
@@ -85,18 +106,20 @@ const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
  * A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on
  * too. `propertyIds` are the properties the hotel's website serves, none meaning all.
  */
-export const guest = (group?: WebsiteGroup) =>
-  customerBase.use(async ({ context: { customer }, next }) =>
-    withOrg(customer.orgId, async (tx) => {
+export const guest = (group?: WebsiteGroup, changes = false) =>
+  customerBase.use(async ({ context: { customer }, next }) => {
+    const member = await memberFor(customer.orgId, changes);
+
+    return withOrg(customer.orgId, async (tx) => {
       const propertyIds = await websiteOn(tx, group);
 
-      return next({ context: { tx, member: websiteMember(customer.orgId), propertyIds } });
-    }),
-  );
+      return next({ context: { tx, member, propertyIds } });
+    });
+  });
 
-/** As `guest('booking')`, with no transaction open, for procedures that call core first. */
+/** As a `guest('booking')` that changes, with no transaction open, for procedures that call core first. */
 export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
-  await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
+  const propertyIds = await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
 
-  return next({ context: { member: websiteMember(customer.orgId) } });
+  return next({ context: { member: await changing(customer.orgId), propertyIds } });
 });

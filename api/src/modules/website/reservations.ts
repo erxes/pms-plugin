@@ -13,10 +13,16 @@ import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../folios/
 import { assertMethodOn } from '../folios/payments.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { cancelReservation } from '../reservations/lifecycle.ts';
-import { penaltyOf, reservationColumns, type ReservationRow } from '../reservations/model.ts';
+import {
+  CANCELLED_ONLINE,
+  penaltyOf,
+  reservationColumns,
+  type ReservationRow,
+} from '../reservations/model.ts';
 import { Short } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
 import { BookingCode, hashOf } from './codes.ts';
+import { hideCoreRefusal } from './own.ts';
 import { site, siteCallsCore, type Site } from './site.ts';
 import { fail } from '#/errors.ts';
 
@@ -56,10 +62,13 @@ const feeIfCancelledNow = async (tx: Tx, orgId: string, reservation: Reservation
   );
 };
 
+/** What the hotel holds of the guest's money: paid, less what was given back. */
+const kept = (total: { paid: number; refunded: number }) => total.paid - total.refunded;
+
 const paidOn = async (tx: Tx, reservationId: string) => {
   const folio = await folioOfReservation(tx, reservationId);
 
-  return folio ? (await totalOf(tx, folio.id)).paid : 0;
+  return folio ? kept(await totalOf(tx, folio.id)) : 0;
 };
 
 export const shownReservation = async (tx: Tx, orgId: string, reservation: ReservationRow) => ({
@@ -127,12 +136,12 @@ export const cancelOnline = async (
     member.orgId,
     await cancelReservation(tx, member, {
       id: reservation.id,
-      reason: reason || 'Cancelled by the guest on the website',
+      reason: reason || CANCELLED_ONLINE,
       waiveFee: false,
     }),
   );
 
-const cancel = site('booking')
+const cancel = site('booking', true)
   .route({ method: 'POST', path: '/reservations/cancel', tags: ['Booking'] })
   .input(Lookup.extend({ reason: Short.default('') }))
   .output(PublicReservation)
@@ -202,7 +211,7 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
   const target =
     reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
 
-  const amount = target - (await totalOf(tx, folio.id)).paid;
+  const amount = target - kept(await totalOf(tx, folio.id));
 
   if (amount < 1) throw fail('NOTHING_DUE', 'Nothing is due', { due: 0 });
 
@@ -218,7 +227,10 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
 const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
   if (!invoiceId) return null;
 
-  const invoice = await core.forOrg(orgId).payments.getInvoice({ id: invoiceId });
+  const invoice = await core
+    .forOrg(orgId)
+    .payments.getInvoice({ id: invoiceId })
+    .catch(hideCoreRefusal);
 
   return invoice.status === 'pending' ? invoice : null;
 };
@@ -243,7 +255,7 @@ export const payOnline = async (
     amount: due.amount,
     expiresInMinutes: due.expiresInMinutes,
     dedupeKey: due.dedupeKey,
-  });
+  }).catch(hideCoreRefusal);
 
   await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
 

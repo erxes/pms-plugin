@@ -232,6 +232,8 @@ export const NOTICE_TEXTS = {
     '{{number}} захиалга: {{room}} өрөө оноогдлоо',
   'Reservation {{number}} changed: room unassigned': '{{number}} захиалга: өрөөг чөлөөллөө',
   'Reservation {{number}} cancelled': '{{number}} захиалга цуцлагдлаа',
+  'Reservation {{number}} cancelled by the guest on the website':
+    '{{number}} захиалгыг зочин вэбсайтаас цуцаллаа',
   'Guest did not arrive: {{number}}': 'Зочин ирээгүй: {{number}}',
   '{{number}} paid, but no room is free': '{{number}} төлбөрөө төлсөн ч сул өрөө алга',
   '{{sum}} paid on {{on}}': '{{on}}: {{sum}} төлөгдлөө',

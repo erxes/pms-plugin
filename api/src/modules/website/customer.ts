@@ -7,7 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reservationColumns } from '../reservations/model.ts';
 import { Short } from '../shared.ts';
-import { ByNumber, ownedBy, ownReservation } from './own.ts';
+import { ByNumber, ownedBy, ownReservation, served } from './own.ts';
 import {
   cancelOnline,
   payOnline,
@@ -20,8 +20,15 @@ import { guest, guestCallsCore } from './site.ts';
 import { fail } from '#/errors.ts';
 
 /** Paying or cancelling here is for bookings made online; the hotel changes the others. */
-const bookedOnline = async (tx: Tx, customer: CustomerSignIn, number: string) => {
+const bookedOnline = async (
+  tx: Tx,
+  customer: CustomerSignIn,
+  number: string,
+  propertyIds: string[],
+) => {
   const reservation = await ownReservation(tx, customer, number);
+
+  served(propertyIds, reservation);
 
   if (reservation.channel !== 'website') {
     throw fail('NOT_BOOKED_ONLINE', 'Ask the hotel to change this booking');
@@ -51,14 +58,22 @@ const me = guest()
 
 const list = guest()
   .route({ method: 'GET', path: '/reservations', tags: ['Customer'] })
+  // Newest stay first, 100 at a time: `offset` reaches the older ones.
+  .input(
+    z.object({
+      limit: z.coerce.number().int().min(1).max(100).default(100),
+      offset: z.coerce.number().int().min(0).max(10_000).default(0),
+    }),
+  )
   .output(z.array(PublicReservation))
-  .handler(async ({ context: { tx, customer } }) => {
+  .handler(async ({ input, context: { tx, customer } }) => {
     const rows = await tx
       .select(reservationColumns)
       .from(reservations)
       .where(ownedBy(tx, customer.customerId))
       .orderBy(desc(reservations.checkIn), desc(reservations.number))
-      .limit(100);
+      .limit(input.limit)
+      .offset(input.offset);
 
     const shown: z.infer<typeof PublicReservation>[] = [];
 
@@ -81,16 +96,21 @@ const pay = guestCallsCore
   .route({ method: 'POST', path: '/reservations/{number}/pay', tags: ['Customer'] })
   .input(ByNumber)
   .output(Payment)
-  .handler(({ input, context: { customer, member } }) =>
-    payOnline(member, (tx) => bookedOnline(tx, customer, input.number)),
+  .handler(({ input, context: { customer, member, propertyIds } }) =>
+    payOnline(member, (tx) => bookedOnline(tx, customer, input.number, propertyIds)),
   );
 
-const cancel = guest('booking')
+const cancel = guest('booking', true)
   .route({ method: 'POST', path: '/reservations/{number}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
-  .handler(async ({ input, context: { tx, customer, member } }) =>
-    cancelOnline(tx, member, await bookedOnline(tx, customer, input.number), input.reason),
+  .handler(async ({ input, context: { tx, customer, member, propertyIds } }) =>
+    cancelOnline(
+      tx,
+      member,
+      await bookedOnline(tx, customer, input.number, propertyIds),
+      input.reason,
+    ),
   );
 
 /** `/customer`: a guest signed in through core, from the hotel's own app or site. */

@@ -2,6 +2,7 @@ import { PluginJobDelivery, PluginManifest } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import { CANCELLED_ONLINE } from '#/modules/reservations/model.ts';
 import { manifest, REMIND_JOB } from '#/core.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
@@ -76,6 +77,28 @@ describe('who a notification reaches, and in what words', () => {
     expect(created?.title).toBe(`New reservation ${reservation.number}, from the website`);
     expect(inMongolian(created ?? {})).toBe(`Шинэ захиалга ${reservation.number}, вэбсайтаас`);
     expect(inMongolian(cancelled ?? {})).toBe(`${reservation.number} захиалга цуцлагдлаа`);
+  });
+
+  it('says in the title that the guest cancelled on the website, with dates in numbers', async () => {
+    const org = newOrg();
+    const ids = team(org);
+    const client = clientAs(org, undefined, ids.desk);
+    const place = await hotel(clientAs(org), 2);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 3, 5),
+      guests: [guest],
+    });
+
+    await client.reservation.cancel({ id: reservation.id, reason: CANCELLED_ONLINE });
+    await runQueuedJobs(org);
+
+    const [cancelled] = sent(org, 'pms.reservation.cancelled');
+
+    expect(inMongolian(cancelled ?? {})).toBe(
+      `${reservation.number} захиалгыг зочин вэбсайтаас цуцаллаа`,
+    );
+    expect(cancelled?.body).toMatch(/ · \d{1,2}\/\d{1,2} – \d{1,2}\/\d{1,2}$/);
   });
 
   it('tells owners and admins that a cleaned room waits for inspection', async () => {

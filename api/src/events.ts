@@ -8,6 +8,7 @@ import { core, NOTIFY_JOB, REMIND_JOB, VOID_INVOICES_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { services } from '#/db/schema/services.ts';
+import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/invoices.ts';
 import { cancelPendingInvoices } from '#/modules/folios/pending.ts';
@@ -147,7 +148,7 @@ export const eventsRouter = (): Router => {
     const event = await verifyCoreEvent(req.headers.authorization, body, {
       coreUrl: config.coreUrl,
       plugin: PLUGIN,
-    }).catch(() => null);
+    }).catch(notVerified('An event delivery'));
 
     if (!event) {
       res.sendStatus(401);
@@ -174,7 +175,7 @@ export const eventsRouter = (): Router => {
         const job = await verifyCoreJob(req.headers.authorization, body, {
           coreUrl: config.coreUrl,
           plugin: PLUGIN,
-        }).catch(() => null);
+        }).catch(notVerified('A job delivery'));
 
         if (!job) {
           res.sendStatus(401);

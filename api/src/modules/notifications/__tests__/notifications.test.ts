@@ -36,10 +36,10 @@ const team = (org: string) => {
   return ids;
 };
 
-/** A day as notices write it: `20 Nov`. */
-const shortDay = new Intl.DateTimeFormat('en-GB', {
+/** A day as notices write it: `11/20`. */
+const shortDay = new Intl.DateTimeFormat('en-US', {
+  month: 'numeric',
   day: 'numeric',
-  month: 'short',
   timeZone: 'UTC',
 });
 
