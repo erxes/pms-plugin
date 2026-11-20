@@ -4,7 +4,16 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { REMIND_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { type Client, clientAs, daysFromNow, eventsOf, hotel, newOrg } from '#/test/helpers.ts';
+import {
+  type Client,
+  clientAs,
+  daysFromNow,
+  eventsOf,
+  guest,
+  hotel,
+  newOrg,
+  stayOf,
+} from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -52,7 +61,9 @@ describe('room blocks', () => {
     // One change out of order, none back: the second block said nothing new.
     expect(await statusChanges(org)).toEqual([{ from: 'vacant_clean', to: 'out_of_order' }]);
 
-    await client.room.unblock({ id: second.id });
+    await expect(client.room.unblock({ id: second.id })).resolves.toMatchObject({
+      toDate: daysFromNow(0),
+    });
 
     expect(await stateOf(client, roomId)).toBe('vacant_dirty');
   });
@@ -103,6 +114,103 @@ describe('room blocks', () => {
     expect(await runJob(org, REMIND_JOB)).toBe(204);
     expect(await runJob(org, REMIND_JOB)).toBe(204);
     expect(await statusChanges(org)).toEqual([{ from: 'vacant_clean', to: 'out_of_order' }]);
+  });
+
+  it('cancels tomorrow’s block without dirtying the room or hiding another room’s block', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const roomId = place.rooms[0]?.id ?? '';
+    const otherId = place.rooms[1]?.id ?? '';
+    const fromDate = daysFromNow(1);
+
+    const planned = await client.room.block({
+      roomId,
+      fromDate,
+      toDate: daysFromNow(3),
+      reason: 'Paint',
+    });
+
+    const active = await client.room.block({ roomId: otherId, reason: 'Boiler' });
+    const propertyId = place.property.id;
+
+    await expect(client.room.blocks({ propertyId, roomId })).resolves.toMatchObject({
+      items: [{ id: planned.id, roomId, roomNumber: '101', fromDate }],
+    });
+    const released = await client.room.unblock({ id: planned.id });
+
+    expect(released.toDate).toBe(fromDate);
+    expect(released.releasedAt).toBeInstanceOf(Date);
+    expect(released.releasedBy).toBe(`user-${org}`);
+    await expect(client.room.unblock({ id: planned.id })).resolves.toEqual(released);
+    expect(await stateOf(client, roomId)).toBe('vacant_clean');
+    expect(await statusChanges(org)).toEqual([{ from: 'vacant_clean', to: 'out_of_order' }]);
+    await expect(client.room.blocks({ propertyId })).resolves.toMatchObject({
+      items: [{ id: active.id, roomNumber: '102' }],
+    });
+    await expect(client.room.blocks({ propertyId, roomId, open: false })).resolves.toMatchObject({
+      items: [released],
+    });
+  });
+
+  it('refuses a block that ends on its start date, and gives the room back when a block ends today', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+    const today = daysFromNow(0);
+
+    await expect(
+      client.room.block({ roomId, fromDate: today, toDate: today, reason: 'Invalid dates' }),
+    ).rejects.toMatchObject({ code: 'ENDS_BEFORE_START' });
+    await expect(client.room.blocks({ propertyId: place.property.id })).resolves.toEqual({
+      items: [],
+    });
+
+    const block = await client.room.block({ roomId, reason: 'Paint' });
+
+    await redate(org, block.id, -1, 0);
+    await client.room.unblock({ id: block.id });
+
+    expect(await stateOf(client, roomId)).toBe('vacant_dirty');
+    expect(await statusChanges(org)).toEqual([
+      { from: 'vacant_clean', to: 'out_of_order' },
+      { from: 'vacant_clean', to: 'vacant_dirty' },
+    ]);
+  });
+
+  it('keeps a guest checked in when the desk withdraws a maintenance block after their planned departure', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const block = await client.room.block({
+      roomId,
+      fromDate: daysFromNow(1),
+      toDate: daysFromNow(3),
+    });
+
+    // The block's start arrives while the guest is still checked in.
+    await redate(org, block.id, 0, 2);
+    await client.room.unblock({ id: block.id });
+
+    await expect(client.room.get({ id: roomId })).resolves.toMatchObject({
+      status: 'occupied',
+      state: 'occupied',
+    });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      status: 'checked_in',
+    });
   });
 
   it('gives a room back dirty when its block runs out, and when a late repair is closed', async () => {

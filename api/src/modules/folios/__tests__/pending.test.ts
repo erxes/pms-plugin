@@ -4,7 +4,16 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { eventsTo } from '#/test/core-events.ts';
 import { payableInvoices, payInvoice } from '#/test/fake-payments.ts';
 import { Booked, booker, depositPlan, guest as onlineGuest } from '#/test/booking.ts';
-import { type Client, clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import {
+  auditOf,
+  type Client,
+  clientAs,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+} from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
@@ -79,6 +88,46 @@ describe('pending gateway invoices', () => {
     await runQueuedJobs(org);
 
     expect(payableInvoices(org)).toHaveLength(1);
+  });
+
+  it('cancels a pending invoice only on close and lets the desk reopen the folio', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    await client.payment.request({ folioId });
+    await client.folio.adjust({
+      folioId,
+      kind: 'discount',
+      amount: NIGHT,
+      description: 'Complimentary stay',
+    });
+
+    await client.folio.setClosed({ id: folioId, closed: false });
+    await runQueuedJobs(org);
+    expect(await statuses(client, folioId)).toEqual(['pending']);
+
+    const closed = await client.folio.setClosed({ id: folioId, closed: true });
+
+    expect(closed).toMatchObject({ status: 'closed', closedBy: `user-${org}` });
+    expect(closed.closedAt).toBeInstanceOf(Date);
+    await runQueuedJobs(org);
+    expect(payableInvoices(org)).toHaveLength(0);
+    expect(await statuses(client, folioId)).toEqual(['cancelled']);
+
+    await client.folio.setClosed({ id: folioId, closed: false });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      status: 'open',
+      closedAt: null,
+      closedBy: null,
+      totals: { balance: 0 },
+    });
+    expect(await auditOf(org)).toContainEqual({
+      org_id: org,
+      action: 'pms.folio.reopened',
+      target_id: folioId,
+    });
   });
 
   it('cancels the deposit invoice of an online booking the desk cancels', async () => {
