@@ -12,7 +12,9 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { ImagesField, ImagesShown } from './ServiceImages.tsx';
 
 /** What a row saves of the service; null when the member may not change the menu. */
-export type SaveService = ((fields: Omit<Inputs['service']['update'], 'id'>) => void) | null;
+export type SaveService =
+  | ((fields: Omit<Inputs['service']['update'], 'id'>, onFailed?: () => void) => void)
+  | null;
 
 /** The erxes product a service sells: it keeps the code, the category and the pictures. */
 export const useServiceProduct = (productId: string) =>
@@ -86,9 +88,15 @@ export const ServiceImages = ({ product, save }: { product: Product; save: SaveS
   const latest = useRef(product.imageIds);
 
   const apply = (imageIds: string[]) => {
+    const before = latest.current;
+
     latest.current = imageIds;
     setShown(imageIds);
-    save?.({ imageIds });
+    // A save that fails puts back the pictures the product still has.
+    save?.({ imageIds }, () => {
+      latest.current = before;
+      setShown(before);
+    });
   };
 
   if (!save && !shown.length) return null;

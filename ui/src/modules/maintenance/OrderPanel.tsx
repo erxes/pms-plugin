@@ -11,14 +11,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, DayText, Money, RowButton, YesNo } from '~/components/Cells.tsx';
-import {
-  ActionsMenu,
-  type DetailAction,
-  DetailRow,
-  Loaded,
-  PanelTitle,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';

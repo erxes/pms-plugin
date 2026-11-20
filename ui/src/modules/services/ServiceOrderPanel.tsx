@@ -4,15 +4,8 @@ import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from '
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money, RowButton } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
-import {
-  type DetailAction,
-  DetailRow,
-  Loaded,
-  PanelForm,
-  PanelTitle,
-  RowTextarea,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { DetailRow, Loaded, PanelForm, PanelTitle, RowTextarea } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';

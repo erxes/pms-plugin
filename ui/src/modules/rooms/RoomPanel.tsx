@@ -2,13 +2,8 @@ import { IconBarrierBlock, IconCircleDot, IconPlayerPlay } from '@tabler/icons-r
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { type TRecordDraftProps, type TRecordSlotProps, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import {
-  ActionsMenu,
-  type DetailAction,
-  Loaded,
-  PanelTitle,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Room } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';

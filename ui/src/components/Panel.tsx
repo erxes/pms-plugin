@@ -1,20 +1,17 @@
-import { type Icon, IconDots } from '@tabler/icons-react';
+import type { Icon } from '@tabler/icons-react';
 import {
-  Button,
-  DropdownMenu,
   Input,
   InputGroup,
   PanelField,
   PanelFormLayout,
   PanelFormRow,
-  PanelSection,
   Select,
   Skeleton,
   Spinner,
   Switch,
   Textarea,
 } from 'erxes-ui';
-import { type ComponentProps, type ReactNode, useId, useRef, useState } from 'react';
+import { type ComponentProps, Fragment, type ReactNode, useId, useRef, useState } from 'react';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useLabel } from '~/lib/format.ts';
 import { ErrorText } from './Page.tsx';
@@ -69,88 +66,6 @@ export const Loaded = <T,>({
   return query.error ? <ErrorText error={query.error} /> : <Spinner area="lg" />;
 };
 
-export interface PanelAction {
-  label: string;
-  icon: Icon;
-  onClick: () => void;
-  destructive?: boolean;
-  hidden?: boolean;
-}
-
-export const ActionsMenu = ({ label, actions }: { label: string; actions: PanelAction[] }) => {
-  const shown = actions.filter((action) => !action.hidden);
-
-  if (!shown.length) return null;
-
-  return (
-    <DropdownMenu>
-      <DropdownMenu.Trigger render={<Button variant="ghost" size="icon" aria-label={label} />}>
-        <IconDots className="size-4" />
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Content align="end">
-        {shown.map(({ label: name, icon: ActionIcon, onClick, destructive }) => (
-          <DropdownMenu.Item
-            key={name}
-            variant={destructive ? 'destructive' : undefined}
-            onClick={onClick}
-          >
-            <ActionIcon />
-            {name}
-          </DropdownMenu.Item>
-        ))}
-      </DropdownMenu.Content>
-    </DropdownMenu>
-  );
-};
-
-export type DetailAction = {
-  key: string;
-  label: string;
-  icon: Icon;
-  hidden?: boolean;
-} & ({ form: (done: () => void) => ReactNode } | { run: () => void });
-
-export const WithActions = ({
-  actions,
-  children,
-}: {
-  actions: DetailAction[];
-  children: ReactNode;
-}) => {
-  const [active, setActive] = useState<string | null>(null);
-  const shown = actions.filter((action) => !action.hidden);
-  const current = shown.find((action) => action.key === active);
-
-  if (current && 'form' in current) {
-    return (
-      <PanelSection title={current.label} icon={current.icon}>
-        {current.form(() => setActive(null))}
-      </PanelSection>
-    );
-  }
-
-  return (
-    <>
-      {shown.length > 0 && (
-        <div className="flex flex-wrap gap-1 border-b p-3">
-          {shown.map((action) => (
-            <Button
-              key={action.key}
-              variant="outline"
-              size="sm"
-              onClick={() => ('run' in action ? action.run() : setActive(action.key))}
-            >
-              <action.icon />
-              {action.label}
-            </Button>
-          ))}
-        </div>
-      )}
-      {children}
-    </>
-  );
-};
-
 export const PanelForm = ({
   save,
   onCancel,
@@ -171,6 +86,9 @@ export const PanelForm = ({
   children: ReactNode;
 }) => {
   const formRef = useRef<HTMLFormElement>(null);
+  // Cancel starts the rows again: a date, a picker or a switch keeps its value in state,
+  // which the form's own reset does not reach.
+  const [round, setRound] = useState(0);
 
   if (readOnly) {
     return (
@@ -190,11 +108,17 @@ export const PanelForm = ({
       }}
     >
       <PanelFormLayout
-        onCancel={onCancel ?? (() => formRef.current?.reset())}
+        onCancel={
+          onCancel ??
+          (() => {
+            formRef.current?.reset();
+            setRound(round + 1);
+          })
+        }
         saving={pending}
         saveLabel={submit}
       >
-        {children}
+        <Fragment key={round}>{children}</Fragment>
         {next && <p className="pt-2 text-xs text-muted-foreground">{next}</p>}
         <ErrorText error={error} />
       </PanelFormLayout>

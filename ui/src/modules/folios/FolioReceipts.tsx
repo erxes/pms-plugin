@@ -4,7 +4,8 @@ import { printHtml, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
-import { ActionsMenu, PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -36,7 +37,7 @@ export const receiptOf = (form: FormData) => {
   };
 };
 
-export const ReceiptRows = () => {
+export const ReceiptRows = ({ buyer }: { buyer?: string }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -50,6 +51,7 @@ export const ReceiptRows = () => {
         icon={FIELD_ICONS.folio}
         name="receiptFor"
         maxLength={14}
+        defaultValue={buyer}
       />
       <RowSwitch
         label={t('No eBarimt receipt')}
@@ -65,6 +67,15 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
   const { t } = useTranslation('pms');
   const setBuyer = useMutation(orpc.receipt.setBuyer.mutationOptions(useAfterSave(done)));
 
+  // The buyer the receipt in force names, so saving unchanged keeps a company's receipt.
+  const receipts = useQuery(
+    orpc.receipt.list.queryOptions({ input: { folioId: payment.folioId } }),
+  );
+
+  const current = receipts.data?.find(
+    (receipt) => receipt.invoiceId === payment.invoiceId && inForce(receipt),
+  );
+
   return (
     <PanelForm
       save={(form) => setBuyer.mutate({ paymentId: payment.id, ...receiptOf(form) })}
@@ -73,7 +84,9 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
       error={setBuyer.error}
       submit={t('Save')}
     >
-      <ReceiptRows />
+      {!receipts.isLoading && (
+        <ReceiptRows buyer={current?.customerTin ?? current?.consumerNo ?? undefined} />
+      )}
     </PanelForm>
   );
 };

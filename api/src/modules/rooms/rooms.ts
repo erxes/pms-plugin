@@ -74,11 +74,14 @@ const FILTER: FilterFields = {
 
 const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() });
 
+const MOST_ROOMS = 2000;
+
 const list = reads(PERMISSIONS.view)
   .input(Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() }).default({}))
-  .output(z.object({ items: z.array(Listed) }))
-  .handler(async ({ input, context: { tx, member } }) => ({
-    items: await tx
+  .output(z.object({ items: z.array(Listed), capped: z.boolean() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    // One more than is shown, to say when there are more rooms than the list holds.
+    const listed = await tx
       .select({
         ...roomColumns,
         state: stateOn(TODAY),
@@ -100,8 +103,10 @@ const list = reads(PERMISSIONS.view)
         ),
       )
       .orderBy(asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number))
-      .limit(2000),
-  }));
+      .limit(MOST_ROOMS + 1);
+
+    return { items: listed.slice(0, MOST_ROOMS), capped: listed.length > MOST_ROOMS };
+  });
 
 const get = reads(PERMISSIONS.view)
   .input(z.object({ id: Id }))

@@ -1,7 +1,7 @@
 import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
 import { useParams } from 'react-router-dom';
-import type { Action } from '~/lib/access.tsx';
+import type { Need } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
 export const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -16,7 +16,7 @@ const recordPage = (contentType: string) => {
 };
 
 /** The pages under `/pms`, but for settings, which have a layout of their own. */
-export const ROUTES: { path: string; action: Action; Component: ComponentType }[] = [
+export const ROUTES: { path: string; action: Need; Component: ComponentType }[] = [
   {
     path: 'overview',
     action: 'pms.property.view',
@@ -24,22 +24,22 @@ export const ROUTES: { path: string; action: Action; Component: ComponentType }[
   },
   {
     path: 'calendar',
-    action: 'pms.reservation.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
     Component: page(() => import('@/calendar/CalendarPage.tsx'), 'CalendarPage'),
   },
   {
     path: 'reservations',
-    action: 'pms.reservation.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
     Component: page(() => import('@/reservations/ReservationsPage.tsx'), 'ReservationsPage'),
   },
   {
     path: 'reservations/:id',
-    action: 'pms.reservation.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
     Component: recordPage(RECORDS.reservation.type),
   },
   {
     path: 'front-desk',
-    action: 'pms.reservation.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
     Component: page(() => import('@/frontdesk/FrontDeskPage.tsx'), 'FrontDeskPage'),
   },
   {

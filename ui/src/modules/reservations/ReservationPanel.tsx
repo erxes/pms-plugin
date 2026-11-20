@@ -13,13 +13,8 @@ import {
 import { useMutation } from '@tanstack/react-query';
 import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import {
-  ActionsMenu,
-  type DetailAction,
-  Loaded,
-  PanelTitle,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { CheckInForm, CheckOutForm, ExtendForm, MoveForm } from '@/frontdesk/StayForms.tsx';
 import type { ReservationDetail as Reservation } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';

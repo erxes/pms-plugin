@@ -4,7 +4,8 @@ import { Button, PanelSection, type TRecordSlotProps, useConfirm } from 'erxes-u
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
-import { ActionsMenu, Loaded } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
 import { useAccess } from '~/lib/access.tsx';

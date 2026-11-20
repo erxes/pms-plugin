@@ -7,7 +7,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { orpc } from '~/orpc.ts';
 
-export type Action = `pms.${string}`;
+type Action = `pms.${string}`;
+
+/** What a page needs: one permission, or every one of several. */
+export type Need = Action | readonly Action[];
 
 export const useAccess = () => {
   const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
@@ -20,7 +23,8 @@ export const useAccess = () => {
     retry: () => void me.refetch(),
     userId: me.data?.userId ?? null,
     readOnly: me.data?.readOnly ?? false,
-    can: (action: Action) => granted.has(action),
+    can: (need: Need) =>
+      (typeof need === 'string' ? [need] : need).every((action) => granted.has(action)),
   };
 };
 
@@ -127,7 +131,7 @@ export const AccessGuard = ({
   wayOut,
   children,
 }: {
-  action: Action;
+  action: Need;
   page: string;
   wayOut: WayOut | null;
   children: ReactNode;
