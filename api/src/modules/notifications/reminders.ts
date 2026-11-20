@@ -1,12 +1,13 @@
 import { and, asc, count, desc, eq, gt, inArray, isNotNull, isNull, lt, lte } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { housekeepingTasks } from '#/db/schema/operations.ts';
-import { properties, rooms } from '#/db/schema/property.ts';
+import { properties, rooms, roomTypes } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { addDays, timeIn, todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { rulesFor } from '../properties/properties.ts';
-import { reservationFacts, stayLine } from './facts.ts';
+import { stayLine } from './facts.ts';
+import { said } from './words.ts';
 import type { GuestRule } from './guestRules.ts';
 import { type GuestNote, sendGuestNote } from './guests.ts';
 import type { NoticeKey, NoticeRule } from './notices.ts';
@@ -19,6 +20,7 @@ const GUEST = ['10:00', '14:00'] as const;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OPEN_TASKS = ['open', 'in_progress'] as const;
 const MOST = 50;
+const GUESTS_AT_ONCE = 500;
 const FRONT_DESK = '/pms/front-desk';
 
 type Property = typeof properties.$inferSelect;
@@ -35,8 +37,6 @@ interface Place {
 }
 
 const within = (time: string, [from, to]: readonly [string, string]) => from <= time && time < to;
-
-const plural = (amount: number, word: string) => `${amount} ${word}${amount === 1 ? '' : 's'}`;
 
 const numbers = (rows: { number: string }[]) =>
   rows
@@ -69,7 +69,7 @@ const brief = async (place: Place): Promise<Due[]> => {
     tx
       .select({ value: count() })
       .from(reservations)
-      .where(and(ofProperty, eq(reservations.checkIn, day), eq(reservations.status, 'confirmed'))),
+      .where(and(ofProperty, lte(reservations.checkIn, day), eq(reservations.status, 'confirmed'))),
   );
 
   const departures = await countOf(
@@ -77,7 +77,7 @@ const brief = async (place: Place): Promise<Due[]> => {
       .select({ value: count() })
       .from(reservations)
       .where(
-        and(ofProperty, eq(reservations.checkOut, day), eq(reservations.status, 'checked_in')),
+        and(ofProperty, lte(reservations.checkOut, day), eq(reservations.status, 'checked_in')),
       ),
   );
 
@@ -99,8 +99,11 @@ const brief = async (place: Place): Promise<Due[]> => {
     place,
     'pms.reminder.today',
     {
-      title: `${property.name} today: ${plural(arrivals, 'arrival')}, ${plural(departures, 'departure')}`,
-      body: `${plural(toClean, 'room')} to clean`,
+      ...said(
+        '{{property}} today: arrivals {{arrivals}}, departures {{departures}}',
+        { property: property.name, arrivals, departures, toClean },
+        'Rooms to clean: {{toClean}}',
+      ),
       entity: { entityType: 'property', entityId: property.id },
       link: FRONT_DESK,
       dedupeKey: `pms.reminder.today:${property.id}:${day}`,
@@ -109,8 +112,7 @@ const brief = async (place: Place): Promise<Due[]> => {
   );
 };
 
-const guestsLine = (rows: unknown[]) =>
-  rows.length > MOST ? `${MOST}+ guests` : plural(rows.length, 'guest');
+const howMany = (rows: unknown[]) => (rows.length > MOST ? `${MOST}+` : rows.length);
 
 const notArrived = async (place: Place): Promise<Due[]> => {
   if (!within(place.time, NOT_ARRIVED) || !isOn(place, 'pms.reminder.not_arrived')) return [];
@@ -122,7 +124,7 @@ const notArrived = async (place: Place): Promise<Due[]> => {
       and(
         eq(reservations.propertyId, place.property.id),
         eq(reservations.status, 'confirmed'),
-        eq(reservations.checkIn, place.day),
+        lte(reservations.checkIn, place.day),
       ),
     )
     .orderBy(asc(reservations.number))
@@ -136,7 +138,10 @@ const notArrived = async (place: Place): Promise<Due[]> => {
     place,
     'pms.reminder.not_arrived',
     {
-      title: `${place.property.name}: ${guestsLine(rows)} not arrived yet`,
+      ...said('{{property}}: not arrived yet, {{guests}}', {
+        property: place.property.name,
+        guests: howMany(rows),
+      }),
       body: numbers(rows),
       entity: { entityType: 'reservation', entityId: first.id },
       link: FRONT_DESK,
@@ -170,7 +175,11 @@ const lateCheckOut = async (place: Place): Promise<Due[]> => {
     place,
     'pms.reminder.late_checkout',
     {
-      title: `${place.property.name}: ${guestsLine(rows)} past check-out (${place.checkOutTime})`,
+      ...said('{{property}}: past check-out ({{time}}), {{guests}}', {
+        property: place.property.name,
+        time: place.checkOutTime,
+        guests: howMany(rows),
+      }),
       body: numbers(rows),
       entity: { entityType: 'reservation', entityId: first.id },
       link: FRONT_DESK,
@@ -208,7 +217,7 @@ const cleaningOverdue = async (place: Place): Promise<Due[]> => {
       place,
       'pms.reminder.cleaning_overdue',
       {
-        title: `Cleaning overdue: room ${task.room}`,
+        ...said('Cleaning overdue: room {{room}}', { room: task.room }),
         body: place.property.name,
         entity: { entityType: 'housekeeping_task', entityId: task.id },
         dedupeKey: `pms.reminder.cleaning_overdue:${task.id}:${task.dueAt?.toISOString()}`,
@@ -222,8 +231,16 @@ const arrivingTomorrow = async (place: Place, rule: GuestRule): Promise<GuestNot
   if (!within(place.time, GUEST)) return [];
 
   const rows = await place.tx
-    .select({ id: reservations.id })
+    .select({
+      id: reservations.id,
+      number: reservations.number,
+      checkIn: reservations.checkIn,
+      checkOut: reservations.checkOut,
+      customerId: reservations.customerId,
+      roomType: roomTypes.name,
+    })
     .from(reservations)
+    .innerJoin(roomTypes, eq(roomTypes.id, reservations.roomTypeId))
     .where(
       and(
         eq(reservations.propertyId, place.property.id),
@@ -232,27 +249,24 @@ const arrivingTomorrow = async (place: Place, rule: GuestRule): Promise<GuestNot
         isNotNull(reservations.customerId),
       ),
     )
-    .limit(500);
+    .orderBy(asc(reservations.number))
+    .limit(GUESTS_AT_ONCE);
 
-  const notes: GuestNote[] = [];
-
-  await inOrder(rows, async ({ id }) => {
-    const reservation = await reservationFacts(place.tx, id);
-
-    if (!reservation?.customerId) return;
-
-    notes.push({
-      key: 'pms.guest.arriving',
-      dedupeKey: `pms.guest.arriving:${id}:${reservation.checkIn}`,
-      rule,
-      customerId: reservation.customerId,
-      reservationId: id,
-      title: `${reservation.property}: see you tomorrow, booking ${reservation.number}`,
-      body: `${stayLine(reservation)} · Check-in from ${place.checkInTime}`,
-    });
-  });
-
-  return notes;
+  return rows.flatMap((row) =>
+    row.customerId
+      ? [
+          {
+            key: 'pms.guest.arriving' as const,
+            dedupeKey: `pms.guest.arriving:${row.id}:${row.checkIn}`,
+            rule,
+            customerId: row.customerId,
+            reservationId: row.id,
+            title: `${place.property.name}: see you tomorrow, booking ${row.number}`,
+            body: `${stayLine({ ...row, property: place.property.name })} · Check-in from ${place.checkInTime}`,
+          },
+        ]
+      : [],
+  );
 };
 
 const dueNow = (orgId: string, now: Date) =>

@@ -64,7 +64,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.today')).toEqual([
       expect.objectContaining({
         userIds: people,
-        title: 'Test Hotel today: 1 arrival, 0 departures',
+        title: 'Test Hotel today: arrivals 1, departures 0',
         link: '/pms/front-desk',
       }),
     ]);
@@ -89,7 +89,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.today')).toEqual([
       expect.objectContaining({
         userIds: people,
-        title: 'Test Hotel today: 1 arrival, 0 departures',
+        title: 'Test Hotel today: arrivals 1, departures 0',
       }),
     ]);
   });
@@ -137,7 +137,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.not_arrived')).toEqual([
       expect.objectContaining({
         userIds: people,
-        title: 'Test Hotel: 1 guest not arrived yet',
+        title: 'Test Hotel: not arrived yet, 1',
         body: late.number,
       }),
     ]);
@@ -153,9 +153,10 @@ describe('reminders', () => {
     at(1, '20:00');
     await remind(org);
 
+    // The guest due yesterday is still expected, so the next evening names both.
     expect(told(org, 'pms.reminder.not_arrived').map(({ body }) => body)).toEqual([
       late.number,
-      tomorrow.number,
+      `${late.number}, ${tomorrow.number}`,
     ]);
   });
 
@@ -193,7 +194,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.late_checkout')).toEqual([
       expect.objectContaining({
         userIds: people,
-        title: 'Test Hotel: 1 guest past check-out (12:00)',
+        title: 'Test Hotel: past check-out (12:00), 1',
         body: reservation.number,
       }),
     ]);

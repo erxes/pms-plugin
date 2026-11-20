@@ -49,8 +49,10 @@ export const reservationFacts = async (tx: Tx, id: string) => {
 
 export type ReservationFacts = NonNullable<Awaited<ReturnType<typeof reservationFacts>>>;
 
-export const stayLine = (reservation: ReservationFacts) =>
-  `${reservation.property} · ${reservation.roomType} · ${day(reservation.checkIn)} to ${day(reservation.checkOut)}`;
+export const stayLine = (
+  reservation: Pick<ReservationFacts, 'property' | 'roomType' | 'checkIn' | 'checkOut'>,
+) =>
+  `${reservation.property} · ${reservation.roomType} · ${day(reservation.checkIn)} – ${day(reservation.checkOut)}`;
 
 export const folioFacts = async (tx: Tx, id: string) => {
   const [row] = await tx
@@ -104,7 +106,7 @@ export const orderFacts = async (tx: Tx, id: string) => {
 
   const room = row.roomId ? await roomFacts(tx, row.roomId) : undefined;
 
-  return { ...row, place: room ? `room ${room.number}` : row.property };
+  return { ...row, room: room?.number };
 };
 
 export const serviceOrderFacts = async (tx: Tx, id: string) => {

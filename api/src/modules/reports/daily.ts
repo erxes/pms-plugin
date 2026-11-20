@@ -54,7 +54,7 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
       select n.night, count(*)::int as rooms,
         (count(*) filter (where exists (
           select 1 from pms_room_blocks b
-          where b.room_id = r.id and b.from_date <= n.night
+          where b.room_id = r.id and b.kind = 'out_of_order' and b.from_date <= n.night
             and (b.to_date is null or n.night < b.to_date)
         )))::int as out_of_order
       from pms_rooms r cross join nights n

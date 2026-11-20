@@ -4,8 +4,9 @@ import { withOrg } from '#/db/client.ts';
 import { linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
 import { hashed } from './facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { type Message, messageOf, NoticeEvent } from './messages.ts';
-import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from './notices.ts';
+import { messageOf } from './messages.ts';
+import { type Message, NoticeEvent } from './model.ts';
+import { MANAGERS, type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from './notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
 import { refusedIsDone } from './refused.ts';
@@ -84,9 +85,13 @@ const chunks = (ids: string[]) =>
 const recipientsOf = async (orgId: string, { rule, people }: Due) => {
   const named = [...new Set([...rule.userIds, ...people])];
 
+  // A notice for the person responsible, when there is nobody (a task nobody was given), goes
+  // to the owners and admins instead of to nobody.
+  const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
+
   const groups = await Promise.all([
     ...chunks(named).map((ids) => activeMembers(orgId, { ids: ids.join(',') })),
-    ...rule.roles.map((role) => activeMembers(orgId, { role })),
+    ...roles.map((role) => activeMembers(orgId, { role })),
   ]);
 
   return [...new Set(groups.flat())].slice(0, MAX_RECIPIENTS);
@@ -106,6 +111,7 @@ const send = async (orgId: string, due: Due, actorUserId: string | null) => {
     title: message.title.slice(0, 200),
     body: message.body?.slice(0, 2000),
     link: message.link ?? linkOf(message.entity),
+    data: { text: message.text },
     dedupeKey: hashed(message.dedupeKey),
     entityType: timelineOf(message.entity.entityType),
     entityId: message.entity.entityId,

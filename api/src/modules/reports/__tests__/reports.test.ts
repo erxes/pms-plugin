@@ -172,7 +172,10 @@ describe('overview', () => {
       to: daysFromNow(1),
     });
 
+    const { outstanding } = await client.report.overview({ propertyId: place.property.id });
+
     expect(summary.total).toMatchObject({ sold: 2, roomRevenue: NIGHT });
-    expect(summary.outstanding).toEqual({ folios: 0, balance: 0, creditFolios: 1, credit: 50_000 });
+    expect(summary).not.toHaveProperty('outstanding');
+    expect(outstanding).toEqual({ folios: 0, balance: 0, creditFolios: 1, credit: 50_000 });
   });
 });

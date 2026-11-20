@@ -1,4 +1,4 @@
-import { and, count, eq, gt, gte, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
+import { and, count, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -197,20 +197,18 @@ const workOf = async (
       ),
     );
 
+  // Opened counts the orders reported in the period; completed and cost, the ones finished in it.
+  const openedIn = sql`${maintenanceOrders.createdAt} >= ${from} and ${maintenanceOrders.createdAt} < ${to}`;
+  const completedIn = sql`${maintenanceOrders.completedAt} >= ${from} and ${maintenanceOrders.completedAt} < ${to}`;
+
   const [repairs] = await tx
     .select({
-      opened: count(),
-      completed: sql<number>`(count(*) filter (where ${maintenanceOrders.completedAt} is not null))::int`,
-      cost: amount(maintenanceOrders.costAmount),
+      opened: sql<number>`(count(*) filter (where ${openedIn}))::int`,
+      completed: sql<number>`(count(*) filter (where ${completedIn}))::int`,
+      cost: sql<number>`coalesce(sum(${maintenanceOrders.costAmount}) filter (where ${completedIn}), 0)::float8`,
     })
     .from(maintenanceOrders)
-    .where(
-      and(
-        eq(maintenanceOrders.propertyId, propertyId),
-        gte(maintenanceOrders.createdAt, from),
-        lt(maintenanceOrders.createdAt, to),
-      ),
-    );
+    .where(and(eq(maintenanceOrders.propertyId, propertyId), or(openedIn, completedIn)));
 
   return {
     housekeeping: {
@@ -238,7 +236,6 @@ const summary = reads(PERMISSIONS.reportView)
       revenue: z.array(Revenue),
       housekeeping: z.object({ done: z.int(), averageMinutes: z.int(), reopened: z.int() }),
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
-      outstanding: Outstanding.nullable(),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -282,7 +279,6 @@ const summary = reads(PERMISSIONS.reportView)
         )
         .groupBy(folioItems.kind),
       ...(await workOf(tx, period, property.timezone)),
-      outstanding: member.can(PERMISSIONS.folioView) ? await outstandingOf(tx, property.id) : null,
     };
   });
 

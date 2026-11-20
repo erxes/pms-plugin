@@ -208,4 +208,61 @@ const mn = {
   API: 'API',
 };
 
-export const TRANSLATIONS = { mn } satisfies PluginTranslations;
+/**
+ * What a notification says, in Mongolian. The English is sent with each notification as
+ * `data.text` and core fills in the `{{values}}` in the member's language.
+ */
+export const NOTICE_TEXTS = {
+  'New reservation {{number}}': 'Шинэ захиалга {{number}}',
+  'New reservation {{number}}, walk-in': 'Шинэ захиалга {{number}}, шууд ирсэн',
+  'New reservation {{number}}, by phone': 'Шинэ захиалга {{number}}, утсаар',
+  'New reservation {{number}}, from the website': 'Шинэ захиалга {{number}}, вэбсайтаас',
+  'New reservation {{number}}, from an OTA': 'Шинэ захиалга {{number}}, OTA-аас',
+  'New reservation {{number}}, from an agent': 'Шинэ захиалга {{number}}, агентаас',
+  'New reservation {{number}}, through the API': 'Шинэ захиалга {{number}}, API-аар',
+  'Reservation {{number}} confirmed': '{{number}} захиалга баталгаажлаа',
+  'Reservation {{number}} changed': '{{number}} захиалга өөрчлөгдлөө',
+  'Reservation {{number}} changed: {{change}}': '{{number}} захиалга өөрчлөгдлөө: {{change}}',
+  'Reservation {{number}} changed: stay changed':
+    '{{number}} захиалга: байрлах хугацаа өөрчлөгдлөө',
+  'Reservation {{number}} changed: stay extended': '{{number}} захиалга: байрлалт сунгагдлаа',
+  'Reservation {{number}} changed: details changed': '{{number}} захиалга: мэдээлэл өөрчлөгдлөө',
+  'Reservation {{number}} changed: customer changed': '{{number}} захиалга: харилцагч солигдлоо',
+  'Reservation {{number}} changed: room {{room}} assigned':
+    '{{number}} захиалга: {{room}} өрөө оноогдлоо',
+  'Reservation {{number}} changed: room unassigned': '{{number}} захиалга: өрөөг чөлөөллөө',
+  'Reservation {{number}} cancelled': '{{number}} захиалга цуцлагдлаа',
+  'Guest did not arrive: {{number}}': 'Зочин ирээгүй: {{number}}',
+  '{{number}} paid, but no room is free': '{{number}} төлбөрөө төлсөн ч сул өрөө алга',
+  '{{sum}} paid on {{on}}': '{{on}}: {{sum}} төлөгдлөө',
+  'Refunded {{sum}} on {{on}}': '{{on}}: {{sum}} буцаан олголоо',
+  '{{roomType}} sold out: {{dates}}': '{{roomType}} дууслаа: {{dates}}',
+  '{{roomType}} running out: {{left}} left on {{date}}':
+    '{{roomType}} дуусаж байна: {{date}}-нд {{left}} үлдлээ',
+  'Room {{room}} out of order': '{{room}} өрөө ашиглалтаас гарлаа',
+  'Cleaning for you: room {{room}}, check-out clean':
+    'Танд цэвэрлэгээ: {{room}} өрөө, гарсны дараах',
+  'Cleaning for you: room {{room}}, stayover clean': 'Танд цэвэрлэгээ: {{room}} өрөө, өдөр тутмын',
+  'Cleaning for you: room {{room}}, deep clean': 'Танд цэвэрлэгээ: {{room}} өрөө, их цэвэрлэгээ',
+  'Cleaning for you: room {{room}}, touch-up': 'Танд цэвэрлэгээ: {{room}} өрөө, хөнгөн цэвэрлэгээ',
+  'Room {{room}} ready to inspect': '{{room}} өрөө шалгахад бэлэн',
+  'New maintenance {{number}}: room {{room}}': 'Шинэ засвар {{number}}: {{room}} өрөө',
+  'New maintenance {{number}}: {{property}}': 'Шинэ засвар {{number}}: {{property}}',
+  'Maintenance for you: {{number}}, room {{room}}': 'Танд засвар: {{number}}, {{room}} өрөө',
+  'Maintenance for you: {{number}}, {{property}}': 'Танд засвар: {{number}}, {{property}}',
+  'Repair done: {{number}}, room {{room}}': 'Засвар дууслаа: {{number}}, {{room}} өрөө',
+  'Repair done: {{number}}, {{property}}': 'Засвар дууслаа: {{number}}, {{property}}',
+  'Service ordered: {{service}}, room {{room}}': 'Үйлчилгээ захиаллаа: {{service}}, {{room}} өрөө',
+  'Service ordered: {{service}}, {{number}}': 'Үйлчилгээ захиаллаа: {{service}}, {{number}}',
+  'Guest cancelled: {{service}}, room {{room}}': 'Зочин цуцаллаа: {{service}}, {{room}} өрөө',
+  'Guest cancelled: {{service}}, {{number}}': 'Зочин цуцаллаа: {{service}}, {{number}}',
+  '{{property}} today: arrivals {{arrivals}}, departures {{departures}}':
+    '{{property}} өнөөдөр: ирэх {{arrivals}}, гарах {{departures}}',
+  'Rooms to clean: {{toClean}}': 'Цэвэрлэх өрөө: {{toClean}}',
+  '{{property}}: not arrived yet, {{guests}}': '{{property}}: ирээгүй байгаа захиалга {{guests}}',
+  '{{property}}: past check-out ({{time}}), {{guests}}':
+    '{{property}}: гарах цаг ({{time}}) өнгөрсөн захиалга {{guests}}',
+  'Cleaning overdue: room {{room}}': 'Цэвэрлэгээ хоцорлоо: {{room}} өрөө',
+};
+
+export const TRANSLATIONS = { mn: { ...mn, ...NOTICE_TEXTS } } satisfies PluginTranslations;
