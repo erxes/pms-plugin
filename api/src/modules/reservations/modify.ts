@@ -20,6 +20,7 @@ import {
   type ReservationRow,
 } from './model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from './place.ts';
+import { chargeShortening } from './shorten.ts';
 import { fail, found } from '#/errors.ts';
 
 const ModifyInput = z.object({
@@ -36,9 +37,10 @@ const ModifyInput = z.object({
   specialRequests: Text.optional(),
   notes: Text.optional(),
   externalReference: Short.nullable().optional(),
+  waiveFee: z.boolean().default(false),
 });
 
-type Changes = Omit<z.infer<typeof ModifyInput>, 'id'>;
+type Changes = Omit<z.infer<typeof ModifyInput>, 'id' | 'waiveFee'>;
 
 const STAY_FIELDS = [
   'checkIn',
@@ -52,9 +54,9 @@ const STAY_FIELDS = [
 const announce = async (
   tx: Tx,
   member: PluginMember,
-  change: { before: ReservationRow; after: ReservationRow; what: string },
+  change: { before: ReservationRow; after: ReservationRow; what: string; fee?: number },
 ) => {
-  const { before, after, what } = change;
+  const { before, after, what, fee = 0 } = change;
 
   await publishEvent(tx, {
     orgId: member.orgId,
@@ -62,7 +64,7 @@ const announce = async (
     entityType: 'reservation',
     entityId: after.id,
     customerId: after.customerId,
-    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what },
+    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what, fee },
     summary: `Reservation ${after.number}: ${what}`,
     actorUserId: member.userId,
   });
@@ -75,12 +77,17 @@ const announce = async (
       targetType: 'reservation',
       targetId: after.id,
       targetLabel: after.number,
-      changes: { from: before.totalAmount, to: after.totalAmount, change: what },
+      changes: { from: before.totalAmount, to: after.totalAmount, change: what, fee },
     });
   }
 };
 
-const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, changes: Changes) => {
+const restay = async (
+  tx: Tx,
+  member: PluginMember,
+  before: ReservationRow,
+  { waiveFee, ...changes }: Changes & { waiveFee: boolean },
+) => {
   const next = { ...before, ...changes };
   const property = await loadProperty(tx, before.propertyId);
   const rules = await rulesFor(tx, member, property);
@@ -148,13 +155,23 @@ const restay = async (tx: Tx, member: PluginMember, before: ReservationRow, chan
     .where(eq(reservations.id, before.id))
     .returning(reservationColumns);
 
-  return found(saved, 'reservation');
+  const after = found(saved, 'reservation');
+
+  return {
+    after,
+    fee: await chargeShortening(tx, member, { before, after, today: rules.today, waive: waiveFee }),
+  };
 };
 
 const modify = writes(PERMISSIONS.reservationManage)
-  .input(ModifyInput.refine(changesSomething('id'), NOTHING_TO_CHANGE))
+  .input(
+    ModifyInput.refine(
+      ({ waiveFee: _waiveFee, ...input }) => changesSomething('id')(input),
+      NOTHING_TO_CHANGE,
+    ),
+  )
   .output(Reservation)
-  .handler(async ({ input: { id, ...changes }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, waiveFee, ...changes }, context: { tx, member } }) => {
     const before = await lockReservation(tx, id);
 
     assertBefore(before, ['pending', 'confirmed']);
@@ -166,9 +183,9 @@ const modify = writes(PERMISSIONS.reservationManage)
       (changes.discount !== undefined && changes.discount !== before.price.discount);
 
     if (restayed) {
-      const after = await restay(tx, member, before, changes);
+      const { after, fee } = await restay(tx, member, before, { ...changes, waiveFee });
 
-      await announce(tx, member, { before, after, what: 'stay changed' });
+      await announce(tx, member, { before, after, what: 'stay changed', fee });
 
       return after;
     }

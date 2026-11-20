@@ -11,7 +11,6 @@ import {
   balanceChanged,
   closeIfSettled,
   folioOfReservation,
-  postItems,
   SYSTEM_SOURCES,
 } from '../folios/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
@@ -26,6 +25,7 @@ import {
 } from './model.ts';
 import { confirmReservation, payloadOf, placeOf } from './place.ts';
 import { voidPendingInvoices } from '../folios/invoices.ts';
+import { postFee } from './terms.ts';
 import { fail, found } from '#/errors.ts';
 
 interface Ending {
@@ -56,18 +56,12 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
   const ended = found(saved, 'reservation');
   const folio = await folioOfReservation(tx, ended.id);
 
-  if (fee > 0) {
-    await postItems(tx, member, folio, [
-      {
-        kind: 'fee',
-        description: ending.feeLabel,
-        sourceType: ending.feeSource,
-        serviceDate: ending.today,
-        unitPrice: fee,
-        amount: fee,
-      },
-    ]);
-  }
+  await postFee(tx, member, folio, {
+    amount: fee,
+    label: ending.feeLabel,
+    source: ending.feeSource,
+    today: ending.today,
+  });
 
   const totals = await balanceChanged(tx, folio, {
     orgId: member.orgId,

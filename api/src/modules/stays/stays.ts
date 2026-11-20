@@ -177,6 +177,7 @@ const extend = writes(PERMISSIONS.stayManage)
         ...payloadOf(extended),
         previousTotal: reservation.totalAmount,
         change: 'stay extended',
+        fee: 0,
       },
       summary: `Reservation ${extended.number}: stay extended to ${input.checkOut}`,
       actorUserId: member.userId,

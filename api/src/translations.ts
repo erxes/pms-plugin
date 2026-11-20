@@ -79,6 +79,8 @@ const mn = {
   'Checked in at': 'Бүртгэгдсэн цаг',
   'Late check-out': 'Оройтсон гаралт',
   'Balance left': 'Үлдсэн үлдэгдэл',
+  'Early departure fee': 'Эрт гарсны хураамж',
+  'Fee waived': 'Чөлөөлсөн хураамж',
   'Checked out at': 'Гарсан цаг',
   'Old room': 'Өмнөх өрөө',
   'Old room number': 'Өмнөх өрөөний дугаар',

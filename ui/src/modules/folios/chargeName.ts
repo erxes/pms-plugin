@@ -7,6 +7,8 @@ const SYSTEM: Partial<Record<string, string>> = {
   discount: 'Discount',
   cancellation_fee: 'Cancellation fee',
   no_show_fee: 'No-show fee',
+  early_departure_fee: 'Early departure fee',
+  shortening_fee: 'Shortened stay fee',
 };
 
 /**

@@ -6,32 +6,27 @@ import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { READY_STATUSES } from '#/db/schema/property.ts';
 import { reservationGuests, reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
-import { addDays, timeIn } from '#/lib/dates.ts';
+import { timeIn } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
 import {
   balanceChanged,
   closeIfSettled,
-  discountCharge,
-  discountLines,
-  type FolioRow,
   folioOfReservation,
   postItems,
   roomCharges,
-  roomNightsFrom,
   totalOf,
-  voidItems,
 } from '../folios/model.ts';
 import { assertDetailsGiven } from '../guests/required.ts';
 import { createTask } from '../housekeeping/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
-import { shortened } from '../rates/quote.ts';
 import { assertBefore, lockReservation, type ReservationRow } from '../reservations/model.ts';
 import { assertPlaceFree, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom, type RoomRow, roomWithState } from '../rooms/status.ts';
 import { Id, Text } from '../shared.ts';
 import { lockStay, Stay, stayColumns } from './model.ts';
 import { assertNoOpenOrders } from '../services/model.ts';
-import { reopened, voidPendingInvoices } from '../folios/invoices.ts';
+import { voidPendingInvoices } from '../folios/invoices.ts';
+import { leaveEarly } from './leaveEarly.ts';
 import { fail, found } from '#/errors.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
@@ -208,42 +203,14 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   return stay;
 };
 
-const leaveEarly = async (
-  tx: Tx,
-  member: PluginMember,
-  leaving: { reservation: ReservationRow; folio: FolioRow; today: string },
-) => {
-  const { reservation, today } = leaving;
-  const firstMorning = addDays(reservation.checkIn, 1);
-  const departure = today > firstMorning ? today : firstMorning;
-
-  if (departure >= reservation.checkOut) return;
-
-  const price = shortened(reservation.price, departure);
-  const unused = await roomNightsFrom(tx, reservation.id, departure);
-  const discounts = await discountLines(tx, reservation.id, leaving.folio.id);
-  const reason = `Left on ${today}, before ${reservation.checkOut}`;
-
-  // Nights come off a folio closed during the stay too: it opens again, so the refund is seen.
-  const folio =
-    unused.length || discounts.length ? await reopened(tx, leaving.folio) : leaving.folio;
-
-  await voidItems(tx, member, {
-    itemIds: [...unused, ...discounts].map((item) => item.id),
-    reason,
-  });
-
-  if (discounts.length) await postItems(tx, member, folio, discountCharge(reservation.id, price));
-
-  await tx
-    .update(reservations)
-    .set({ checkOut: departure, price, totalAmount: price.total })
-    .where(eq(reservations.id, reservation.id));
-  await balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
-};
-
 const checkOut = writes(PERMISSIONS.stayManage)
-  .input(z.object({ id: Id, leaveBalance: z.boolean().default(false) }))
+  .input(
+    z.object({
+      id: Id,
+      leaveBalance: z.boolean().default(false),
+      waiveFee: z.boolean().default(false),
+    }),
+  )
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
     const stay = await lockStay(tx, input.id);
@@ -259,7 +226,12 @@ const checkOut = writes(PERMISSIONS.stayManage)
     const rules = await rulesFor(tx, member, property);
     const folio = await folioOfReservation(tx, reservation.id);
 
-    await leaveEarly(tx, member, { reservation, folio, today: rules.today });
+    const early = await leaveEarly(tx, member, {
+      reservation,
+      folio,
+      today: rules.today,
+      waiveFee: input.waiveFee,
+    });
 
     const { balance } = await totalOf(tx, folio.id);
 
@@ -278,7 +250,7 @@ const checkOut = writes(PERMISSIONS.stayManage)
       rules.today > reservation.checkOut ||
       (rules.today === reservation.checkOut && timeIn(property.timezone) > rules.checkOutTime);
 
-    return depart(tx, member, { stayId: stay.id, reservation, balance, late });
+    return depart(tx, member, { stayId: stay.id, reservation, balance, late, early });
   });
 
 interface Departure {
@@ -286,6 +258,7 @@ interface Departure {
   reservation: ReservationRow;
   balance: number;
   late: boolean;
+  early: { fee: number; waived: number };
 }
 
 const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
@@ -339,6 +312,8 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
       roomNumber: room.number,
       late: departure.late,
       balance: departure.balance,
+      earlyDepartureFee: departure.early.fee,
+      feeWaived: departure.early.waived,
       checkedOutAt: stay.checkedOutAt?.toISOString() ?? null,
     },
     summary: `Checked out of room ${room.number} (${reservation.number})`,

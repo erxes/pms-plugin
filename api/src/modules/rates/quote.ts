@@ -126,8 +126,8 @@ const totalled = (price: Omit<Snapshot, 'roomTotal' | 'tax' | 'total' | 'quotedA
  * The price of a stay cut short at `checkOut`. The discount shrinks with the room total, so a
  * guest who leaves early keeps the same share off, not the whole amount.
  */
-export const shortened = (price: Snapshot, checkOut: string) => {
-  const nights = price.nights.filter((night) => night.date < checkOut);
+export const shortened = (price: Snapshot, checkOut: string, checkIn = '') => {
+  const nights = price.nights.filter((night) => night.date >= checkIn && night.date < checkOut);
   const kept = nights.reduce((sum, night) => sum + night.price, 0);
 
   const discount = price.roomTotal > 0 ? Math.round((price.discount * kept) / price.roomTotal) : 0;

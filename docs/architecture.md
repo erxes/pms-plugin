@@ -90,6 +90,12 @@ standard is kept, where the build differs, and what is not built yet.
 ## Lifecycles
 
 - Reservation: `pending` → `confirmed` → `checked_in` → `checked_out`, or `cancelled`, `no_show`.
+  Its cancellation terms are copied from the rate plan at booking and price every booked night
+  given up, not only a full cancellation. Fewer nights on a confirmed reservation post a
+  `Shortened stay fee`. A guest who leaves early always checks out and the room is free from
+  that day; the nights not stayed come off the folio and the terms' arrival-day share of them is
+  posted as an `Early departure fee`. `waiveFee` drops either fee and needs
+  `pms.reservation.price_override`.
   The standard's `draft` is a pending reservation created with `hold: false`: it keeps no room.
 - Hold: `active` → `confirmed` (became a reservation) or `released`; expired by time.
 - Room: stored status `vacant_clean`, `vacant_dirty`, `occupied`, `inspected`. The state a member
