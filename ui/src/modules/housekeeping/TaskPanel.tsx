@@ -11,14 +11,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, RowButton, YesNo } from '~/components/Cells.tsx';
-import {
-  ActionsMenu,
-  type DetailAction,
-  DetailRow,
-  Loaded,
-  PanelTitle,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -162,16 +156,16 @@ const Times = ({ task }: { task: TaskRecord }) => {
   return (
     <PanelSection title={t('Progress')}>
       <DetailRow label={t('Due')} icon={FIELD_ICONS.date}>
-        {task.dueAt && <DateTimeText value={task.dueAt} />}
+        {task.dueAt && <DateTimeText propertyId={task.propertyId} value={task.dueAt} />}
       </DetailRow>
       <DetailRow label={t('Started')} icon={time}>
-        {task.startedAt && <DateTimeText value={task.startedAt} />}
+        {task.startedAt && <DateTimeText propertyId={task.propertyId} value={task.startedAt} />}
       </DetailRow>
       <DetailRow label={t('Completed')} icon={time}>
-        {task.completedAt && <DateTimeText value={task.completedAt} />}
+        {task.completedAt && <DateTimeText propertyId={task.propertyId} value={task.completedAt} />}
       </DetailRow>
       <DetailRow label={t('Inspected')} icon={time}>
-        {task.inspectedAt && <DateTimeText value={task.inspectedAt} />}
+        {task.inspectedAt && <DateTimeText propertyId={task.propertyId} value={task.inspectedAt} />}
       </DetailRow>
       {task.inspectedBy && (
         <DetailRow label={t('Inspected by')} icon={FIELD_ICONS.member}>

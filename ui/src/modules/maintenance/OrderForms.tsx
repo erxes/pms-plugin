@@ -1,10 +1,11 @@
+import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { fromAmountInput } from 'erxes-ui';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { OrderRecord } from './OrderForm.tsx';
 
@@ -19,10 +20,13 @@ export const useCurrency = (order: OrderRecord) =>
 export const CompleteForm = ({ order, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const currency = useCurrency(order) ?? '';
-  const complete = useMutation(orpc.maintenance.complete.mutationOptions(useAfterChange(done)));
+  const complete = useMutation(orpc.maintenance.complete.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) => {
     const cost = text(form, 'cost');
+
+    // The cost is in the property's currency: wait for it instead of saving a wrong amount.
+    if (cost && !currency) return;
 
     complete.mutate({
       id: order.id,
@@ -36,7 +40,7 @@ export const CompleteForm = ({ order, done }: FormProps) => {
     <PanelForm
       save={save}
       onCancel={done}
-      pending={complete.isPending}
+      pending={complete.isPending || !currency}
       error={complete.error}
       submit={t('Complete')}
     >
@@ -46,14 +50,7 @@ export const CompleteForm = ({ order, done }: FormProps) => {
         name="resolution"
         rows={3}
       />
-      <RowInput
-        label={currency ? `${t('Cost')} (${currency})` : t('Cost')}
-        icon={FIELD_ICONS.amount}
-        name="cost"
-        type="number"
-        min={0}
-        step="0.01"
-      />
+      <RowAmount label={t('Cost')} currency={currency} name="cost" />
       <RowInput
         label={t('Reference')}
         hint={t('reference-hint', 'Invoice or order number')}
@@ -66,7 +63,7 @@ export const CompleteForm = ({ order, done }: FormProps) => {
 
 export const CancelForm = ({ order, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const cancel = useMutation(orpc.maintenance.cancel.mutationOptions(useAfterChange(done)));
+  const cancel = useMutation(orpc.maintenance.cancel.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm

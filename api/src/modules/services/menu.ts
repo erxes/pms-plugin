@@ -1,7 +1,9 @@
+import { inMajorUnits } from '#/lib/money.ts';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { uniqueViolation, withOrg } from '#/db/client.ts';
+import { properties } from '#/db/schema/property.ts';
 import { services } from '#/db/schema/services.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
@@ -40,7 +42,7 @@ const FILTER: FilterFields = {
   'subject.description': { expr: services.description, type: 'text' },
   'subject.propertyId': { expr: services.propertyId, type: 'select' },
   'subject.active': { expr: services.active, type: 'boolean' },
-  'subject.price': { expr: services.price, type: 'number' },
+  'subject.price': { expr: inMajorUnits(services.price, properties.currency), type: 'number' },
 };
 
 const list = reads(PERMISSIONS.serviceView)

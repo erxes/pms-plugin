@@ -8,7 +8,7 @@ import { PanelForm, RowInput } from '~/components/Panel.tsx';
 import type { GuestPick } from '@/guests/GuestField.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { addDays } from '@pms/api/dates';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyRow } from '@/rooms/Pickers.tsx';
@@ -53,7 +53,7 @@ const SearchRows = ({
         name="adults"
         min={1}
         required
-        value={search.adults}
+        defaultValue={search.adults}
         onChange={(event) => onSearch({ ...search, adults: count(event.target.value, 1) })}
       />
       <RowInput
@@ -61,7 +61,7 @@ const SearchRows = ({
         label={t('Children')}
         name="children"
         min={0}
-        value={search.children}
+        defaultValue={search.children}
         onChange={(event) => onSearch({ ...search, children: count(event.target.value, 0) })}
       />
     </>
@@ -130,7 +130,7 @@ export const ReservationNew = ({ defaults, onCreated, onCancel }: TRecordDraftPr
   const [unchosen, setUnchosen] = useState(false);
 
   const create = useMutation(
-    orpc.reservation.create.mutationOptions(useAfterChange((saved) => onCreated(saved.id))),
+    orpc.reservation.create.mutationOptions(useAfterSave((saved) => onCreated(saved.id))),
   );
 
   const { propertyId, choice, availability } = draft;
@@ -148,7 +148,10 @@ export const ReservationNew = ({ defaults, onCreated, onCancel }: TRecordDraftPr
       save={save}
       onCancel={onCancel}
       pending={create.isPending}
-      error={create.error ?? (unchosen ? { message: t('Choose a room and rate') } : null)}
+      error={
+        create.error ??
+        (unchosen && (!choice || !propertyId) ? { message: t('Choose a room and rate') } : null)
+      }
       submit={t('Create reservation')}
       next={t(
         'reservation-next',

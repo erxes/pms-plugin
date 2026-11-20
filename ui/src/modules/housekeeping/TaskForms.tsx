@@ -1,3 +1,5 @@
+import { TZDate } from '@date-fns/tz';
+import { useTimezone } from '~/lib/property.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -6,7 +8,7 @@ import { PanelForm, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optional, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { MemberField } from '~/components/MemberField.tsx';
 import { CATEGORIES, LOCAL_TIME, pick, PRIORITIES, whenOf } from './options.ts';
@@ -21,14 +23,16 @@ interface FormProps {
 export const AssignForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const assign = useMutation(orpc.housekeeping.assign.mutationOptions(useAfterChange(done)));
+  const assign = useMutation(orpc.housekeeping.assign.mutationOptions(useAfterSave(done)));
+  const timezone = useTimezone(task.propertyId);
+  const due = task.dueAt ? new Date(task.dueAt).getTime() : null;
 
   const save = (form: FormData) =>
     assign.mutate({
       id: task.id,
       assigneeId: optional(form, 'assigneeId'),
       priority: pick(PRIORITIES, text(form, 'priority'), task.priority),
-      dueAt: whenOf(form, 'dueAt'),
+      dueAt: whenOf(form, 'dueAt', timezone),
     });
 
   return (
@@ -51,7 +55,10 @@ export const AssignForm = ({ task, done }: FormProps) => {
         label={t('Due')}
         icon={FIELD_ICONS.date}
         name="dueAt"
-        defaultValue={task.dueAt ? format.date(task.dueAt, LOCAL_TIME) : ''}
+        key={timezone}
+        defaultValue={
+          due === null ? '' : format.date(timezone ? new TZDate(due, timezone) : due, LOCAL_TIME)
+        }
       />
     </PanelForm>
   );
@@ -59,7 +66,7 @@ export const AssignForm = ({ task, done }: FormProps) => {
 
 export const CompleteForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const complete = useMutation(orpc.housekeeping.complete.mutationOptions(useAfterChange(done)));
+  const complete = useMutation(orpc.housekeeping.complete.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     complete.mutate({
@@ -103,7 +110,7 @@ const RESULTS = ['pass', 'fail'] as const;
 
 export const InspectForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const inspect = useMutation(orpc.housekeeping.inspect.mutationOptions(useAfterChange(done)));
+  const inspect = useMutation(orpc.housekeeping.inspect.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     inspect.mutate({
@@ -141,7 +148,7 @@ export const InspectForm = ({ task, done }: FormProps) => {
 
 export const ReopenForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const reopen = useMutation(orpc.housekeeping.reopen.mutationOptions(useAfterChange(done)));
+  const reopen = useMutation(orpc.housekeeping.reopen.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -158,7 +165,7 @@ export const ReopenForm = ({ task, done }: FormProps) => {
 
 export const IssueForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const report = useMutation(orpc.housekeeping.reportIssue.mutationOptions(useAfterChange(done)));
+  const report = useMutation(orpc.housekeeping.reportIssue.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     report.mutate({

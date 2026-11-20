@@ -1,3 +1,4 @@
+import { requestedStart } from '@/services/serviceOrder.ts';
 import type { Inputs } from '~/lib/api.ts';
 import { text } from '~/lib/form.ts';
 
@@ -32,10 +33,13 @@ export const CATEGORIES = [
 export const pick = <T extends string>(options: readonly T[], value: string, fallback: T) =>
   options.find((option) => option === value) ?? fallback;
 
-export const whenOf = (form: FormData, name: string) => {
+/** A typed day and time, read as the clock of the property in `timezone`. */
+export const whenOf = (form: FormData, name: string, timezone: string | undefined) => {
   const value = text(form, name);
 
-  return value ? new Date(value) : null;
+  if (!value) return null;
+
+  return timezone ? requestedStart(value, timezone) : new Date(value);
 };
 
 export const LOCAL_TIME = "yyyy-MM-dd'T'HH:mm";

@@ -109,6 +109,7 @@ export const RoomsPage = () => {
       id="pms-rooms"
       fields={useFields()}
       count={rooms.data ? rows.length : undefined}
+      capped={rooms.data?.capped}
       action={can('pms.room.manage') && <AddButton recordType={TYPE}>{t('New room')}</AddButton>}
     >
       <CursorTable

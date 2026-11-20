@@ -70,7 +70,7 @@ export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
           name="holdMinutes"
           label={t('Hold pending bookings')}
           unit={t('minutes')}
-          hint={t('hold-hint', 'Then the room is free to sell again.')}
+          hint={t('hold-then-hint', 'Then the room is free to sell again.')}
         />
       </div>
       <SwitchRow
@@ -193,7 +193,7 @@ export const Housekeeping = ({ usage }: { usage: Usage | undefined }) => {
         name="requireInspection"
         label={t('Inspect rooms after cleaning')}
         hint={t(
-          'inspection-hint',
+          'inspection-rule-hint',
           'On: a cleaned room waits for a supervisor to inspect it before it’s ready. Off: it’s ready once cleaned.',
         )}
       />

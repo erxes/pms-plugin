@@ -1,6 +1,6 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Badge, Button, PanelSection, type TRecordSlotProps } from 'erxes-ui';
+import { Badge, Button, PanelSection, type TRecordSlotProps, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
@@ -9,9 +9,10 @@ import { RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { GuestField, type GuestPick, NewGuestFields, newGuestOf } from '@/guests/GuestField.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { Customer } from './ReservationFacts.tsx';
@@ -32,6 +33,15 @@ const GuestLine = ({
   const after = useAfterChange();
   const primary = useMutation(orpc.reservation.setPrimaryGuest.mutationOptions(after));
   const remove = useMutation(orpc.reservation.removeGuest.mutationOptions(after));
+  const { confirm } = useConfirm();
+  const options = useConfirmLabels();
+
+  const removing = () =>
+    void confirm({
+      message: t('remove-guest', 'Remove {{name}} from this reservation?', { name: guest.name }),
+      options,
+    }).then(() => remove.mutate(ids));
+
   const ids = { reservationId, customerId: guest.customerId };
 
   return (
@@ -51,12 +61,7 @@ const GuestLine = ({
         </Button>
       )}
       {manage && (
-        <Button
-          variant="ghost"
-          size="xs"
-          disabled={remove.isPending}
-          onClick={() => remove.mutate(ids)}
-        >
+        <Button variant="ghost" size="xs" disabled={remove.isPending} onClick={removing}>
           {t('Remove')}
         </Button>
       )}
@@ -67,9 +72,13 @@ const GuestLine = ({
 const AddGuestForm = ({ reservationId, done }: { reservationId: string; done: () => void }) => {
   const { t } = useTranslation('pms');
   const [guest, setGuest] = useState<GuestPick>(null);
-  const add = useMutation(orpc.reservation.addGuest.mutationOptions(useAfterChange(done)));
+  const add = useMutation(orpc.reservation.addGuest.mutationOptions(useAfterSave(done)));
+
+  const [missing, setMissing] = useState(false);
 
   const save = (form: FormData) => {
+    setMissing(!guest);
+
     if (!guest) return;
 
     add.mutate({
@@ -86,7 +95,7 @@ const AddGuestForm = ({ reservationId, done }: { reservationId: string; done: ()
       save={save}
       onCancel={done}
       pending={add.isPending}
-      error={add.error}
+      error={add.error ?? (missing && !guest ? { message: t('Choose a guest') } : null)}
       submit={t('Add guest')}
     >
       <GuestField label={t('Guest')} value={guest} onChange={setGuest} />

@@ -1,8 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { sql } from 'drizzle-orm';
+import { withOrg } from '#/db/client.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const filter = (...rules: { path: string; op: string; value?: unknown }[]) =>
   JSON.stringify({ match: 'all', rules });
+
+const by = (field: string, op: string, value: unknown) => ({
+  filter: filter({ path: `subject.${field}`, op, value }),
+});
 
 describe('every list takes the filter bar', () => {
   it('narrows reservations, folios and guests', async () => {
@@ -46,6 +52,161 @@ describe('every list takes the filter bar', () => {
     });
 
     expect(guests.items.map((person) => person.name)).toEqual(['Saraa Dorj']);
+  });
+
+  it('compares a balance as the member types it, in whole units of the currency', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    const owing = await client.reservation.create({
+      ...stayOf(place, 1, 3),
+      guests: [guest],
+      confirm: true,
+    });
+
+    const { folio } = await client.reservation.get({ id: owing.id });
+
+    // 200,000 in minor units: 2,000.00 as MNT is written.
+    await client.folio.adjust({
+      folioId: folio.id,
+      kind: 'adjustment',
+      description: 'Minibar',
+      amount: 200_000,
+    });
+
+    const balanceOver = async (value: number) =>
+      (
+        await client.folio.list({
+          filter: filter({ path: 'subject.balance', op: 'gt', value }),
+        })
+      ).items.map((listed) => listed.reservationId);
+
+    await expect(balanceOver(1999)).resolves.toEqual([owing.id]);
+    await expect(balanceOver(2000)).resolves.toEqual([]);
+  });
+
+  it('finds folios by number, reservation or customer and keeps their totals across pages', async () => {
+    const client = clientAs(newOrg());
+    const first = await hotel(client);
+    const second = await hotel(client);
+    const owing = await client.reservation.create({ ...stayOf(first, 0, 1), guests: [guest] });
+    const settled = await client.reservation.create({ ...stayOf(second, 0, 1) });
+    const open = (await client.reservation.get({ id: owing.id })).folio;
+    const closed = (await client.reservation.get({ id: settled.id })).folio;
+
+    const minibar = await client.folio.adjust({
+      folioId: open.id,
+      description: 'Minibar',
+      amount: 250_000,
+    });
+
+    await client.folio.adjust({ folioId: open.id, description: 'Taxi', amount: 200_000 });
+    await client.folio.voidItem({ itemId: minibar.id, reason: 'Posted to the wrong room' });
+    await client.payment.record({ folioId: open.id, method: 'cash', amount: 50_000 });
+    await client.folio.setClosed({ id: closed.id, closed: true });
+
+    const ids = async (input: Parameters<typeof client.folio.list>[0]) =>
+      (await client.folio.list(input)).items.map((folio) => folio.id);
+
+    for (const search of [open.number, owing.number, 'bold']) {
+      await expect(ids({ search })).resolves.toEqual([open.id]);
+    }
+
+    await expect(ids(by('number', 'eq', open.number))).resolves.toEqual([open.id]);
+    await expect(ids(by('customerName', 'contains', 'bold'))).resolves.toEqual([open.id]);
+    await expect(ids(by('propertyId', 'in', [first.property.id]))).resolves.toEqual([open.id]);
+    await expect(ids(by('status', 'in', ['closed']))).resolves.toEqual([closed.id]);
+    await expect(ids(by('balance', 'eq', 1500))).resolves.toEqual([open.id]);
+    await expect(ids(by('unsettled', 'eq', true))).resolves.toEqual([open.id]);
+    await expect(ids(by('unsettled', 'eq', false))).resolves.toEqual([closed.id]);
+    await expect(ids(by('closedAt', 'gte', daysFromNow(-1)))).resolves.toEqual([closed.id]);
+    await expect(ids(by('createdAt', 'gte', daysFromNow(1)))).resolves.toEqual([]);
+    await expect(ids({ propertyId: first.property.id })).resolves.toEqual([open.id]);
+    await expect(ids({ status: 'closed' })).resolves.toEqual([closed.id]);
+    await expect(ids({ unsettled: true })).resolves.toEqual([open.id]);
+
+    const page = await client.folio.list({ limit: 1 });
+
+    expect(page.items).toMatchObject([
+      { id: closed.id, totals: { charges: 0, paid: 0, refunded: 0, balance: 0 } },
+    ]);
+    expect(page.nextCursor).toBe(closed.id);
+    await expect(
+      client.folio.list({ limit: 1, cursor: page.nextCursor ?? '' }),
+    ).resolves.toMatchObject({
+      items: [
+        { id: open.id, totals: { charges: 200_000, paid: 50_000, refunded: 0, balance: 150_000 } },
+      ],
+      nextCursor: null,
+    });
+  });
+
+  it('finds rooms by building and floor and filters out other types and unsellable rooms', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const other = await hotel(client, 1);
+
+    const suite = await client.roomType.create({
+      propertyId: place.property.id,
+      code: 'STE',
+      name: 'Suite',
+    });
+
+    const room = await client.room.create({
+      propertyId: place.property.id,
+      roomTypeId: suite.id,
+      number: '210',
+      floor: 'Mezzanine',
+      building: 'West wing',
+      sellable: false,
+    });
+
+    const ids = async (input: Parameters<typeof client.room.list>[0]) =>
+      (await client.room.list(input)).items.map((listed) => listed.id);
+
+    for (const search of ['210', 'mezzanine', 'west wing']) {
+      await expect(ids({ search })).resolves.toEqual([room.id]);
+    }
+
+    await expect(ids(by('number', 'eq', '210'))).resolves.toEqual([room.id]);
+    await expect(ids(by('building', 'eq', 'West wing'))).resolves.toEqual([room.id]);
+    await expect(ids(by('floor', 'eq', 'Mezzanine'))).resolves.toEqual([room.id]);
+    await expect(ids(by('sellable', 'eq', false))).resolves.toEqual([room.id]);
+    await expect(ids(by('roomTypeId', 'in', [suite.id]))).resolves.toEqual([room.id]);
+    await expect(ids(by('propertyId', 'in', [other.property.id]))).resolves.toEqual([
+      other.rooms[0]?.id,
+    ]);
+    await expect(ids({ propertyId: other.property.id })).resolves.toEqual([other.rooms[0]?.id]);
+    await expect(ids({ roomTypeId: suite.id })).resolves.toEqual([room.id]);
+  });
+
+  it('flags the room list as capped only if another room matches the search', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 0);
+
+    await withOrg(org, (tx) =>
+      tx.execute(sql`
+        insert into pms_rooms (id, org_id, property_id, room_type_id, number)
+        select gen_random_uuid(), ${org}, ${place.property.id}, ${place.roomType.id}, 'East-' || lpad(n::text, 4, '0')
+        from generate_series(1, 2000) as generated(n)
+      `),
+    );
+    await client.room.create({
+      propertyId: place.property.id,
+      roomTypeId: place.roomType.id,
+      number: 'West-0001',
+    });
+
+    const exact = await client.room.list({ search: 'East-' });
+    const over = await client.room.list();
+
+    expect(exact.capped).toBe(false);
+    expect(exact.items).toHaveLength(2000);
+    expect(exact.items.at(-1)?.number).toBe('East-2000');
+    expect(over.capped).toBe(true);
+    expect(over.items.map((room) => room.id)).toEqual(exact.items.map((room) => room.id));
   });
 
   it('narrows rooms, housekeeping, maintenance and rate plans across properties', async () => {

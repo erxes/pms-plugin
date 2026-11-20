@@ -7,7 +7,10 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { orpc } from '~/orpc.ts';
 
-export type Action = `pms.${string}`;
+type Action = `pms.${string}`;
+
+/** What a page needs: one permission, or every one of several. */
+export type Need = Action | readonly Action[];
 
 export const useAccess = () => {
   const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
@@ -20,7 +23,8 @@ export const useAccess = () => {
     retry: () => void me.refetch(),
     userId: me.data?.userId ?? null,
     readOnly: me.data?.readOnly ?? false,
-    can: (action: Action) => granted.has(action),
+    can: (need: Need) =>
+      (typeof need === 'string' ? [need] : need).every((action) => granted.has(action)),
   };
 };
 
@@ -71,6 +75,24 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
   );
 };
 
+/** Said on every page while the organisation's plan lets the plugin read only. */
+export const ReadOnlyNotice = () => {
+  const { t } = useTranslation('pms');
+  const { readOnly } = useAccess();
+
+  if (!readOnly) return null;
+
+  return (
+    <output className="flex items-center gap-2 border-b bg-muted px-4 py-2 text-sm">
+      <IconLock className="size-4 shrink-0" />
+      {t(
+        'read-only-notice',
+        'Property management is read-only on your plan: you can look, but changes are refused.',
+      )}
+    </output>
+  );
+};
+
 const AccessFailed = () => {
   const { t } = useTranslation('pms');
   const { error, retry, retrying } = useAccess();
@@ -109,14 +131,17 @@ export const AccessGuard = ({
   wayOut,
   children,
 }: {
-  action: Action;
+  action: Need;
   page: string;
   wayOut: WayOut | null;
   children: ReactNode;
 }) => {
   const { can, loading, error } = useAccess();
 
-  if (loading || can(action)) return children;
+  // Nothing until the answer is in: a page shown first would flash, and ask for what is refused.
+  if (loading) return null;
+
+  if (can(action)) return children;
 
   if (error) return <AccessFailed />;
 

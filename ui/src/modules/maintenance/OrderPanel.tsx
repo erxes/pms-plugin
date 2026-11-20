@@ -11,14 +11,8 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, DayText, Money, RowButton, YesNo } from '~/components/Cells.tsx';
-import {
-  ActionsMenu,
-  type DetailAction,
-  DetailRow,
-  Loaded,
-  PanelTitle,
-  WithActions,
-} from '~/components/Panel.tsx';
+import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -194,13 +188,15 @@ const Progress = ({ order }: { order: OrderRecord }) => {
         {order.plannedEnd && <DayText value={order.plannedEnd} />}
       </DetailRow>
       <DetailRow label={t('Started')} icon={time}>
-        {order.startedAt && <DateTimeText value={order.startedAt} />}
+        {order.startedAt && <DateTimeText propertyId={order.propertyId} value={order.startedAt} />}
       </DetailRow>
       <DetailRow label={t('Completed')} icon={time}>
-        {order.completedAt && <DateTimeText value={order.completedAt} />}
+        {order.completedAt && (
+          <DateTimeText propertyId={order.propertyId} value={order.completedAt} />
+        )}
       </DetailRow>
       <DetailRow label={t('Closed')} icon={time}>
-        {order.closedAt && <DateTimeText value={order.closedAt} />}
+        {order.closedAt && <DateTimeText propertyId={order.propertyId} value={order.closedAt} />}
       </DetailRow>
       <DetailRow label={t('Resolution')} icon={FIELD_ICONS.note}>
         {order.resolution}

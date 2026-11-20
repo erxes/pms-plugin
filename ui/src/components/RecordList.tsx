@@ -35,7 +35,8 @@ export const CursorTable = <T extends { id: string }>({
   records: string;
   empty: ReactNode;
 }) => {
-  if (error) return <ErrorText error={error} />;
+  // A failed first page has nothing to show. A failed later page keeps the rows already here.
+  if (error && !rows.length) return <ErrorText error={error} />;
 
   return (
     <RecordTable.Provider
@@ -54,6 +55,7 @@ export const CursorTable = <T extends { id: string }>({
           </RecordTable.Body>
         </RecordTable>
       </RecordTable.CursorProvider>
+      {error && <ErrorText error={error} />}
       {!loading && rows.length === 0 && (
         <ListFilterEmpty
           records={records}

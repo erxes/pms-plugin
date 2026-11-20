@@ -4,7 +4,8 @@ import { Button, PanelSection, type TRecordSlotProps, useConfirm } from 'erxes-u
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
-import { ActionsMenu, Loaded } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -37,15 +38,25 @@ const Season = ({ rate }: { rate: Rate }) => {
   );
 };
 
-const Extras = ({ rate, currency }: { rate: Rate; currency: string }) => {
+/** A derived plan's extras are adjusted as its nights are: `adjust` is its percent. */
+const Extras = ({
+  rate,
+  currency,
+  adjust,
+}: {
+  rate: Rate;
+  currency: string;
+  adjust: number | null;
+}) => {
   const { t } = useTranslation('pms');
+  const shown = (amount: number) => (adjust === null ? amount : adjusted(amount, adjust));
 
   return (
     <>
       {`${t('Extra adult')} `}
-      <Money amount={rate.extraAdult} currency={currency} />
+      <Money amount={shown(rate.extraAdult)} currency={currency} />
       {` · ${t('Extra child')} `}
-      <Money amount={rate.extraChild} currency={currency} />
+      <Money amount={shown(rate.extraChild)} currency={currency} />
     </>
   );
 };
@@ -137,7 +148,13 @@ const Prices = ({
               />
             }
             detail={<Season rate={rate} />}
-            date={<Extras rate={rate} currency={currency} />}
+            date={
+              <Extras
+                rate={rate}
+                currency={currency}
+                adjust={plan.parentId ? plan.adjustPercent : null}
+              />
+            }
             actions={manage && <RateActions rate={rate} onEdit={() => setEditing(rate)} />}
           />
         ))}

@@ -2,7 +2,8 @@ import { IconCircleCheck, IconCircleOff, IconPencilMinus } from '@tabler/icons-r
 import { useMutation } from '@tanstack/react-query';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { ActionsMenu, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';

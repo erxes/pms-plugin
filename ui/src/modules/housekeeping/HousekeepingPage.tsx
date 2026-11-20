@@ -95,7 +95,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] 
     )),
     column<Task>('due', t('Due'), FIELD_ICONS.date, 160, (row) => (
       <TextCell>
-        <DateTimeText value={row.dueAt} />
+        <DateTimeText propertyId={row.propertyId} value={row.dueAt} />
       </TextCell>
     )),
     column<Task>('notes', t('Notes'), FIELD_ICONS.note, 220, (row) => (

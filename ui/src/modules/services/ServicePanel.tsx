@@ -50,7 +50,7 @@ const useSave = (service: MenuLine): SaveService => {
   );
 
   return can('pms.service.manage')
-    ? (fields) => update.mutate({ id: service.id, ...fields })
+    ? (fields, onFailed) => update.mutate({ id: service.id, ...fields }, { onError: onFailed })
     : null;
 };
 

@@ -124,7 +124,7 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
         <RowInput
           label={t('Adjust by')}
           unit="%"
-          hint={t('adjust-hint', 'Negative for a discount, such as -10')}
+          hint={t('adjust-by-hint', 'Negative for a discount, such as -10')}
           icon={FIELD_ICONS.percent}
           name="adjustPercent"
           type="number"
@@ -201,7 +201,7 @@ export const RatePlanForm = ({
       <RowsNameCode name={plan?.name} code={plan?.code} />
       {!plan && <PropertyRow value={scope} onChange={setChosen} />}
       <Details plan={plan} />
-      <Derivation plan={plan} propertyId={scope} />
+      <Derivation key={scope} plan={plan} propertyId={scope} />
       <Policy plan={plan} />
     </PanelForm>
   );

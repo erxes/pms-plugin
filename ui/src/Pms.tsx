@@ -29,7 +29,7 @@ import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes } from 'react-router-dom';
-import { type Action, AccessGuard, useAccess } from '~/lib/access.tsx';
+import { AccessGuard, type Need, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
 
@@ -39,14 +39,24 @@ registerTranslations();
 
 const NAV = [
   { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
-  { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: 'pms.reservation.view' },
+  {
+    name: 'Calendar',
+    path: 'calendar',
+    icon: IconCalendar,
+    action: ['pms.reservation.view', 'pms.property.view'],
+  },
   {
     name: 'Reservations',
     path: 'reservations',
     icon: IconCalendarEvent,
-    action: 'pms.reservation.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
   },
-  { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: 'pms.reservation.view' },
+  {
+    name: 'Front desk',
+    path: 'front-desk',
+    icon: IconDoor,
+    action: ['pms.reservation.view', 'pms.property.view'],
+  },
   { name: 'Properties', path: 'properties', icon: IconBuilding, action: 'pms.property.view' },
   { name: 'Room types', path: 'room-types', icon: IconBedFlat, action: 'pms.property.view' },
   { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
@@ -68,7 +78,7 @@ const NAV = [
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
-] as const satisfies { name: string; path: string; icon: ComponentType; action: Action }[];
+] as const satisfies { name: string; path: string; icon: ComponentType; action: Need }[];
 
 const Loading = () => (
   <div className="flex h-full items-center justify-center">

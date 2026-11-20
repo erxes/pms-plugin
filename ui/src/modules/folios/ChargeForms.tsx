@@ -1,3 +1,4 @@
+import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +8,7 @@ import type { FolioDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, text } from '~/lib/form.ts';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useChargeName } from './chargeName.ts';
 import { ProductField, type ProductPick } from './ProductField.tsx';
@@ -33,7 +34,7 @@ const useRoomProducts = (propertyId: string) => {
 
 export const AddChargeForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const add = useMutation(orpc.folio.addCharge.mutationOptions(useAfterChange(done)));
+  const add = useMutation(orpc.folio.addCharge.mutationOptions(useAfterSave(done)));
   const [kind, setKind] = useState<(typeof CHARGE_KINDS)[number]>('service');
   const [product, setProduct] = useState<ProductPick | null>(null);
   const listed = product?.currency === folio.currency ? product.price : null;
@@ -95,15 +96,11 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
         defaultValue={1}
         required
       />
-      <RowInput
+      <RowAmount
         key={`${kind}-${product?.id ?? ''}`}
         label={t('Unit price')}
-        unit={folio.currency}
-        icon={FIELD_ICONS.amount}
+        currency={folio.currency}
         name="unitPrice"
-        type="number"
-        min={0}
-        step="0.01"
         defaultValue={listed === null ? undefined : toAmountInput(listed, folio.currency)}
         required={kind === 'fee' || listed === null}
       />
@@ -114,18 +111,33 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
 
 export const AdjustForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const adjust = useMutation(orpc.folio.adjust.mutationOptions(useAfterChange(done)));
+  const adjust = useMutation(orpc.folio.adjust.mutationOptions(useAfterSave(done)));
+  const [nothing, setNothing] = useState(false);
 
-  const save = (form: FormData) =>
+  const save = (form: FormData) => {
+    const amount = fromAmountInput(text(form, 'amount'), folio.currency);
+
+    setNothing(amount === 0);
+
+    if (amount === 0) return;
+
     adjust.mutate({
       folioId: folio.id,
       kind: oneOf(ADJUST_KINDS, text(form, 'kind'), 'adjustment'),
       description: text(form, 'description'),
-      amount: fromAmountInput(text(form, 'amount'), folio.currency),
+      amount,
     });
+  };
+
+  const zero = { message: t('adjust-zero', 'Enter an amount other than 0') };
 
   return (
-    <PanelForm save={save} onCancel={done} pending={adjust.isPending} error={adjust.error}>
+    <PanelForm
+      save={save}
+      onCancel={done}
+      pending={adjust.isPending}
+      error={nothing ? zero : adjust.error}
+    >
       <RowSelect
         label={t('Kind')}
         icon={FIELD_ICONS.type}
@@ -139,13 +151,11 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
         name="description"
         required
       />
-      <RowInput
+      <RowAmount
         label={t('Amount')}
-        unit={folio.currency}
-        icon={FIELD_ICONS.amount}
+        currency={folio.currency}
+        range="signed"
         name="amount"
-        type="number"
-        step="0.01"
         required
         hint={t('adjust-hint', 'A negative adjustment lowers the balance. A discount always does.')}
       />
@@ -164,7 +174,7 @@ export const ReasonRow = () => {
 export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
   const { t } = useTranslation('pms');
   const chargeName = useChargeName();
-  const voidItem = useMutation(orpc.folio.voidItem.mutationOptions(useAfterChange(done)));
+  const voidItem = useMutation(orpc.folio.voidItem.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -185,7 +195,7 @@ export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
 export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
   const { t } = useTranslation('pms');
   const chargeName = useChargeName();
-  const transfer = useMutation(orpc.folio.transfer.mutationOptions(useAfterChange(done)));
+  const transfer = useMutation(orpc.folio.transfer.mutationOptions(useAfterSave(done)));
 
   const folios = useQuery(
     orpc.folio.list.queryOptions({

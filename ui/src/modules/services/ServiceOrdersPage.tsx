@@ -115,7 +115,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     )),
     column<Row>('createdAt', t('Ordered'), FIELD_ICONS.date, 170, (row) => (
       <TextCell>
-        <DateTimeText value={row.createdAt} />
+        <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
       </TextCell>
     )),
   ];

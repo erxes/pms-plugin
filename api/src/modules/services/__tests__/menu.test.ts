@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
-import { addProduct, coreProduct } from '#/test/fake-core.ts';
+import { addProduct, coreProduct, coreProducts, setCoreDown } from '#/test/fake-core.ts';
 import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
@@ -86,13 +86,31 @@ describe('service menu', () => {
   });
 
   it('refuses the same product twice on one menu', async () => {
-    const { client, propertyId, massage } = await withMassage();
+    const { client, org, propertyId, massage } = await withMassage();
 
     await client.service.create({ propertyId, productId: massage.id });
 
     await expect(
       client.service.create({ propertyId, productId: massage.id }),
     ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'productId' } });
+    expect(coreProduct(org, massage.id)?.archivedAt).toBeNull();
+  });
+
+  it('takes back a newly created core product if PostgreSQL refuses the menu line', async () => {
+    const { client, org, propertyId, massage } = await withMassage();
+    const description = 'Embedded\u0000null';
+
+    // Core's product has no PMS description. PostgreSQL rejects that description at the next step.
+    await expect(
+      client.service.create({ propertyId, name: 'Sauna', price: 100, description }),
+    ).rejects.toMatchObject({ cause: { code: '22021' } });
+
+    await expect(client.service.list({ propertyId })).resolves.toEqual([]);
+
+    const sauna = coreProducts(org).find((product) => product.name === 'Sauna');
+
+    expect(sauna?.archivedAt).toBeTruthy();
+    expect(coreProduct(org, massage.id)?.archivedAt).toBeNull();
   });
 
   it('changes a price and takes a line off the menu without losing it', async () => {
@@ -106,6 +124,35 @@ describe('service menu', () => {
     await expect(client.service.list({ propertyId })).resolves.toMatchObject([
       { id: line.id, active: false },
     ]);
+  });
+
+  it('keeps local price and description edits available when erxes products cannot be reached', async () => {
+    const { org, client, propertyId, massage } = await withMassage();
+    const line = await client.service.create({ propertyId, productId: massage.id });
+
+    setCoreDown(org, true);
+
+    try {
+      await expect(
+        client.service.update({
+          id: line.id,
+          name: line.name,
+          price: 7_000_000,
+          description: 'Includes towels',
+        }),
+      ).resolves.toMatchObject({
+        name: line.name,
+        price: 7_000_000,
+        description: 'Includes towels',
+      });
+      await expect(
+        client.service.update({ id: line.id, description: 'Towels can be requested' }),
+      ).resolves.toMatchObject({ description: 'Towels can be requested' });
+    } finally {
+      setCoreDown(org, false);
+    }
+
+    expect(coreProduct(org, massage.id)).toMatchObject({ name: line.name, price: MASSAGE });
   });
 
   it('adds a service by name and price, and erxes gets its product', async () => {
@@ -146,6 +193,9 @@ describe('service menu', () => {
       code: 'BAD_REQUEST',
     });
     await expect(client.service.create({ propertyId, name: 'Sauna' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(client.service.create({ propertyId, price: 100 })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
   });

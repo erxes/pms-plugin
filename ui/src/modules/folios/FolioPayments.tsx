@@ -10,7 +10,8 @@ import { PanelSection, type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
-import { ActionsMenu, Loaded } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -163,7 +164,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
             name={valueName(payment.method)}
             amount={<Money amount={payment.amount} currency={folio.currency} />}
             detail={<PaymentDetail payment={payment} currency={folio.currency} />}
-            date={<DateTimeText value={payment.createdAt} />}
+            date={<DateTimeText propertyId={folio.propertyId} value={payment.createdAt} />}
             actions={
               <PaymentActions
                 payment={payment}

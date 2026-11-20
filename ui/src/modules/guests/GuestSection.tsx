@@ -9,7 +9,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Guest } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 
@@ -52,7 +52,7 @@ const Personal = ({ guest }: { guest: Guest }) => {
 const GuestForm = ({ guest }: { guest: Guest }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const update = useMutation(orpc.guest.update.mutationOptions(useAfterChange()));
+  const update = useMutation(orpc.guest.update.mutationOptions(useAfterSave()));
   const personal = can('pms.guest.personal') && !guest.personalHidden;
 
   const save = (form: FormData) =>
@@ -97,7 +97,7 @@ const GuestForm = ({ guest }: { guest: Guest }) => {
 const AddAsGuest = ({ customerId }: { customerId: string }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const create = useMutation(orpc.guest.create.mutationOptions(useAfterChange()));
+  const create = useMutation(orpc.guest.create.mutationOptions(useAfterSave()));
 
   if (!can('pms.guest.manage')) {
     return <p className="px-2 py-1 text-xs text-muted-foreground">{t('Not a guest yet')}</p>;

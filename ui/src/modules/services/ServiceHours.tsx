@@ -6,7 +6,7 @@ import { RowTime, timeOf } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optionalNumber } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { MenuLine } from './serviceOrder.ts';
 
@@ -105,7 +105,7 @@ export const ServiceHoursSection = ({
   const [editing, setEditing] = useState(false);
 
   const update = useMutation(
-    orpc.service.update.mutationOptions(useAfterChange(() => setEditing(false))),
+    orpc.service.update.mutationOptions(useAfterSave(() => setEditing(false))),
   );
 
   return (

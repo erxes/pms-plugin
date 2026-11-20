@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clientAs, eventsOf, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, eventsOf, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('room timeline', () => {
   it('names room states in words on the room, as the rest of the UI does', async () => {
@@ -31,6 +31,20 @@ describe('room timeline', () => {
     ]);
   });
 
+  it('explains an unlabelled manual status change and an unlabelled room block', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+
+    await client.room.setStatus({ id: roomId, status: 'inspected' });
+    await client.room.block({ roomId, kind: 'out_of_service', reason: '' });
+
+    const changes = (await eventsOf(org)).filter(({ type }) => type === 'pms.room.status_changed');
+
+    expect(changes.map(({ payload }) => payload.reason)).toEqual(['Set by hand', 'Blocked']);
+  });
+
   it('puts a change to a property or a room type on its own timeline', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -53,5 +67,85 @@ describe('room timeline', () => {
         .filter((event) => event.type === 'pms.room_type.changed')
         .map((event) => event.entity_type),
     ).toEqual(['pms.room_type']);
+  });
+});
+
+describe('room details', () => {
+  it('keeps an assigned room sellable and occupied while allowing a room number edit', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const roomId = place.rooms[0]?.id ?? '';
+    const propertyId = place.property.id;
+
+    const suite = await client.roomType.create({ propertyId, code: 'STE', name: 'Suite' });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId,
+      guests: [guest],
+      confirm: true,
+    });
+
+    const taken = { code: 'ROOM_TAKEN', data: { reservationId: reservation.id } };
+
+    await expect(client.room.update({ id: roomId, sellable: false })).rejects.toMatchObject(taken);
+    await expect(client.room.update({ id: roomId, roomTypeId: suite.id })).rejects.toMatchObject(
+      taken,
+    );
+    await expect(
+      client.room.update({
+        id: roomId,
+        roomTypeId: place.roomType.id,
+        sellable: true,
+        number: ' A-101 ',
+      }),
+    ).resolves.toMatchObject({ number: 'A-101', roomTypeId: place.roomType.id, sellable: true });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    await expect(
+      client.room.setStatus({ id: roomId, status: 'vacant_clean' }),
+    ).rejects.toMatchObject({ code: 'ROOM_OCCUPIED' });
+    await expect(client.room.get({ id: roomId })).resolves.toMatchObject({
+      status: 'occupied',
+      state: 'occupied',
+      number: 'A-101',
+    });
+  });
+
+  it('rejects blank, too-long and duplicate room numbers without changing the room', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const roomId = place.rooms[0]?.id ?? '';
+    const fields = { propertyId: place.property.id, roomTypeId: place.roomType.id };
+
+    await expect(client.room.create({ ...fields, number: '  ' })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(client.room.update({ id: roomId, number: 'A'.repeat(31) })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(client.room.update({ id: roomId, number: ' 102 ' })).rejects.toMatchObject({
+      code: 'TAKEN',
+      data: { field: 'number' },
+    });
+    await expect(client.room.get({ id: roomId })).resolves.toMatchObject({ number: '101' });
+  });
+
+  it('rejects room types belonging to another property for creation and edits', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const other = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+    const roomTypeId = other.roomType.id;
+    const refusal = { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } };
+
+    await expect(
+      client.room.create({ propertyId: place.property.id, roomTypeId, number: '102' }),
+    ).rejects.toMatchObject(refusal);
+    await expect(client.room.update({ id: roomId, roomTypeId })).rejects.toMatchObject(refusal);
+    await expect(client.room.get({ id: roomId })).resolves.toMatchObject({
+      roomTypeId: place.roomType.id,
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { addDays } from '@pms/api/dates';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +11,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Outputs, Room } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
@@ -22,7 +23,7 @@ const KINDS = ['out_of_order', 'out_of_service'] as const;
 
 export const StatusForm = ({ room, onDone }: { room: Room; onDone: () => void }) => {
   const { t } = useTranslation('pms');
-  const setStatus = useMutation(orpc.room.setStatus.mutationOptions(useAfterChange(onDone)));
+  const setStatus = useMutation(orpc.room.setStatus.mutationOptions(useAfterSave(onDone)));
   const allowed = STATUSES.filter((status) => status !== room.status);
 
   const save = (form: FormData) =>
@@ -56,7 +57,7 @@ export const StatusForm = ({ room, onDone }: { room: Room; onDone: () => void })
 export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) => {
   const { t } = useTranslation('pms');
   const today = useHotelToday(room.propertyId);
-  const block = useMutation(orpc.room.block.mutationOptions(useAfterChange(onDone)));
+  const block = useMutation(orpc.room.block.mutationOptions(useAfterSave(onDone)));
 
   const save = (form: FormData) =>
     block.mutate({
@@ -89,6 +90,7 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
         icon={FIELD_ICONS.date}
         names={['fromDate', 'toDate']}
         required
+        openEnded
         hint={t('until-released-end', 'No end date: until released')}
         defaultValue={{ from: today, to: '' }}
       />
@@ -99,19 +101,24 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
 
 export const useRoomBlocks = (room: Room | undefined, open: boolean) => {
   const blocks = useQuery({
-    ...orpc.room.blocks.queryOptions({ input: { propertyId: room?.propertyId ?? '', open } }),
+    ...orpc.room.blocks.queryOptions({
+      input: { propertyId: room?.propertyId ?? '', roomId: room?.id, open },
+    }),
     enabled: Boolean(room),
   });
 
   const today = useHotelToday(room?.propertyId);
-  const items = (blocks.data?.items ?? []).filter((block) => block.roomId === room?.id);
+  const items = blocks.data?.items ?? [];
 
   return {
     ...blocks,
     items,
     // The block in force at the hotel today, the newest when several overlap.
     current: items
-      .filter((block) => !block.releasedAt && block.fromDate <= today)
+      .filter(
+        (block) =>
+          !block.releasedAt && block.fromDate <= today && (!block.toDate || block.toDate > today),
+      )
       .toSorted((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())[0],
   };
 };
@@ -127,7 +134,8 @@ const BlockLine = ({ block, release }: { block: Block; release?: () => void }) =
           <span className="text-muted-foreground">
             <DayText value={block.fromDate} />
             {' – '}
-            {block.toDate ? <DayText value={block.toDate} /> : t('Until released')}
+            {/* `toDate` is the day the room is back: the block's last day is the one before. */}
+            {block.toDate ? <DayText value={addDays(block.toDate, -1)} /> : t('Until released')}
           </span>
         </span>
         <span className="truncate">{block.reason}</span>

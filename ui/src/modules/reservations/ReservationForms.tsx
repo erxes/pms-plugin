@@ -8,7 +8,7 @@ import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, int, text } from '~/lib/form.ts';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { CHANNELS, channelOf } from './options.ts';
 import { Hint, WaiveFee } from './Terms.tsx';
@@ -112,7 +112,7 @@ const PlanRows = ({ reservation }: { reservation: ReservationDetail }) => {
 export const StayForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterChange(done)));
+  const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterSave(done)));
   const override = can('pms.reservation.price_override');
 
   const save = (form: FormData) =>
@@ -152,7 +152,7 @@ export const StayForm = ({ reservation, done }: FormProps) => {
 
 export const DetailsForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterChange(done)));
+  const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     modify.mutate({
@@ -205,7 +205,7 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
 
 export const RoomForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const assign = useMutation(orpc.reservation.assignRoom.mutationOptions(useAfterChange(done)));
+  const assign = useMutation(orpc.reservation.assignRoom.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
@@ -227,7 +227,7 @@ export const RoomForm = ({ reservation, done }: FormProps) => {
 
 export const CancelForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const cancel = useMutation(orpc.reservation.cancel.mutationOptions(useAfterChange(done)));
+  const cancel = useMutation(orpc.reservation.cancel.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     cancel.mutate({
@@ -257,7 +257,7 @@ export const CancelForm = ({ reservation, done }: FormProps) => {
 
 export const NoShowForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const noShow = useMutation(orpc.reservation.noShow.mutationOptions(useAfterChange(done)));
+  const noShow = useMutation(orpc.reservation.noShow.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm

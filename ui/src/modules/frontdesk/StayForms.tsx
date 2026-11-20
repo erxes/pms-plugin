@@ -12,7 +12,7 @@ import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
 import { addDays } from '@pms/api/dates';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
@@ -53,7 +53,7 @@ const detailsMissing = (error: unknown) =>
 
 export const CheckInForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const checkIn = useMutation(orpc.stay.checkIn.mutationOptions(useAfterChange(done)));
+  const checkIn = useMutation(orpc.stay.checkIn.mutationOptions(useAfterSave(done)));
   const panel = useRecordPanel();
   const guest = reservation.guests.find((linked) => linked.isPrimary);
   const missing = useMissingDetails(guest);
@@ -179,7 +179,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
 
 export const MoveForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const move = useMutation(orpc.stay.move.mutationOptions(useAfterChange(done)));
+  const move = useMutation(orpc.stay.move.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
     move.mutate({
@@ -209,7 +209,7 @@ export const MoveForm = ({ reservation, done }: FormProps) => {
 
 export const ExtendForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const extend = useMutation(orpc.stay.extend.mutationOptions(useAfterChange(done)));
+  const extend = useMutation(orpc.stay.extend.mutationOptions(useAfterSave(done)));
   const earliest = addDays(reservation.checkOut, 1);
 
   return (

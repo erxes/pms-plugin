@@ -4,14 +4,16 @@ import { printHtml, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
-import { ActionsMenu, PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
+import { ErrorText } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useErrorText } from '~/lib/errors.ts';
 import { checked, text } from '~/lib/form.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { Payment } from './types.ts';
 
@@ -35,7 +37,7 @@ export const receiptOf = (form: FormData) => {
   };
 };
 
-export const ReceiptRows = () => {
+export const ReceiptRows = ({ buyer }: { buyer?: string }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -49,6 +51,7 @@ export const ReceiptRows = () => {
         icon={FIELD_ICONS.folio}
         name="receiptFor"
         maxLength={14}
+        defaultValue={buyer}
       />
       <RowSwitch
         label={t('No eBarimt receipt')}
@@ -62,7 +65,16 @@ export const ReceiptRows = () => {
 
 export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: () => void }) => {
   const { t } = useTranslation('pms');
-  const setBuyer = useMutation(orpc.receipt.setBuyer.mutationOptions(useAfterChange(done)));
+  const setBuyer = useMutation(orpc.receipt.setBuyer.mutationOptions(useAfterSave(done)));
+
+  // The buyer the receipt in force names, so saving unchanged keeps a company's receipt.
+  const receipts = useQuery(
+    orpc.receipt.list.queryOptions({ input: { folioId: payment.folioId } }),
+  );
+
+  const current = receipts.data?.find(
+    (receipt) => receipt.invoiceId === payment.invoiceId && inForce(receipt),
+  );
 
   return (
     <PanelForm
@@ -72,7 +84,9 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
       error={setBuyer.error}
       submit={t('Save')}
     >
-      <ReceiptRows />
+      {!receipts.isLoading && (
+        <ReceiptRows buyer={current?.customerTin ?? current?.consumerNo ?? undefined} />
+      )}
     </PanelForm>
   );
 };
@@ -180,7 +194,7 @@ export const EmailReceiptForm = ({
 
   const email = useMutation(
     orpc.receipt.email.mutationOptions(
-      useAfterChange(() => {
+      useAfterSave(() => {
         toast({ title: t('Receipt emailed') });
         done();
       }),
@@ -195,16 +209,18 @@ export const EmailReceiptForm = ({
       error={email.error}
       submit={t('Send')}
     >
-      <RowInput
-        key={guest.data?.email ?? ''}
-        label={t('Email')}
-        icon={FIELD_ICONS.email}
-        name="to"
-        type="email"
-        required
-        maxLength={320}
-        defaultValue={guest.data?.email ?? ''}
-      />
+      {/* Shown once the guest's address is known, so it never replaces what was typed. */}
+      {!guest.isLoading && (
+        <RowInput
+          label={t('Email')}
+          icon={FIELD_ICONS.email}
+          name="to"
+          type="email"
+          required
+          maxLength={320}
+          defaultValue={guest.data?.email ?? ''}
+        />
+      )}
     </PanelForm>
   );
 };
@@ -219,6 +235,9 @@ export const FolioReceipts = ({
 }) => {
   const { t } = useTranslation('pms');
   const receipts = useQuery(orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }));
+
+  // A refusal is said: receipts come through core, which a read-only plan does not allow.
+  if (receipts.error) return <ErrorText error={receipts.error} />;
 
   if (!receipts.data?.length) return null;
 
@@ -236,7 +255,7 @@ export const FolioReceipts = ({
             name={receipt.kind === 'return' ? t('Return') : (receipt.billId ?? t('Receipt'))}
             amount={<Money amount={receipt.totalAmount} currency={folio.currency} />}
             detail={<ReceiptDetail receipt={receipt} />}
-            date={<DateTimeText value={receipt.createdAt} />}
+            date={<DateTimeText propertyId={folio.propertyId} value={receipt.createdAt} />}
             actions={
               <ReceiptActions
                 receipt={receipt}
