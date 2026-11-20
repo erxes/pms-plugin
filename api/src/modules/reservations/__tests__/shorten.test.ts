@@ -75,6 +75,52 @@ describe('giving up booked nights', () => {
     });
   });
 
+  it('prices the nights given up as they were booked, whatever the stay costs afterwards', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const reservation = await booked(client, place, 100);
+
+    const dearer = await client.ratePlan.create({
+      propertyId: place.property.id,
+      code: 'LUX',
+      name: 'Three times the price',
+    });
+
+    await client.rate.create({
+      ratePlanId: dearer.id,
+      roomTypeId: place.roomType.id,
+      amount: 3 * NIGHT,
+    });
+    await client.ratePlan.setStatus({ id: dearer.id, status: 'active' });
+
+    const shorter = await client.reservation.modify({
+      id: reservation.id,
+      checkOut: daysFromNow(8),
+      ratePlanId: dearer.id,
+    });
+
+    expect(shorter.totalAmount).toBe(3 * NIGHT);
+    await expect(folioOf(client, reservation.id)).resolves.toMatchObject({
+      fees: [{ sourceType: 'shortening_fee', amount: 4 * NIGHT }],
+    });
+  });
+
+  it('counts only the nights given up when the dates move as well', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const reservation = await booked(client, place, 100);
+
+    await client.reservation.modify({
+      id: reservation.id,
+      checkIn: daysFromNow(20),
+      checkOut: daysFromNow(23),
+    });
+
+    await expect(folioOf(client, reservation.id)).resolves.toMatchObject({
+      fees: [{ sourceType: 'shortening_fee', amount: 2 * NIGHT }],
+    });
+  });
+
   it('charges nothing for a longer stay, a free plan or a booking not confirmed yet', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 3);

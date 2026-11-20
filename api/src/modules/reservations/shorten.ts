@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { reopened } from '../folios/invoices.ts';
 import { balanceChanged, folioOfReservation, SYSTEM_SOURCES } from '../folios/model.ts';
+import { shortened } from '../rates/quote.ts';
 import type { ReservationRow } from './model.ts';
 import { feeForDropped, postFee } from './terms.ts';
 
@@ -17,6 +18,21 @@ const nightsOf = (reservation: ReservationRow) =>
   daysBetween(reservation.checkIn, reservation.checkOut);
 
 /**
+ * What the nights given up were worth at the price agreed at booking, whatever the reservation
+ * costs now. Dates that moved leave more old nights outside the new stay than were given up, so
+ * only that share of them counts.
+ */
+const valueDropped = (before: ReservationRow, after: ReservationRow) => {
+  const kept = shortened(before.price, after.checkOut, after.checkIn);
+  const outside = before.price.nights.length - kept.nights.length;
+  const dropped = nightsOf(before) - nightsOf(after);
+
+  return outside > 0
+    ? Math.round(((before.price.total - kept.total) * Math.min(dropped, outside)) / outside)
+    : 0;
+};
+
+/**
  * Fewer nights on a confirmed reservation is a cancellation of the nights given up: they cost
  * what the booking's terms say for that day, as a fee on the folio. Returns the fee charged.
  */
@@ -27,7 +43,7 @@ export const chargeShortening = async (tx: Tx, member: PluginMember, change: Sho
 
   const { fee } = feeForDropped(member, {
     reservation: before,
-    value: before.totalAmount - after.totalAmount,
+    value: valueDropped(before, after),
     daysUntil: daysBetween(today, before.checkIn),
     waive: change.waive,
     what: 'waive the fee for a shorter stay',
