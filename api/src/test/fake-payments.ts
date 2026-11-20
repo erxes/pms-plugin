@@ -105,7 +105,10 @@ export const fakePayments = (org: string) => {
     }) => {
       const refusal = refusals.get(org);
 
-      if (refusal) throw new ORPCError('GATEWAY_REFUSED', { status: 400, message: refusal });
+      // Core's client marks a refusal its contract declares as defined.
+      if (refusal) {
+        throw new ORPCError('GATEWAY_REFUSED', { status: 400, message: refusal, defined: true });
+      }
 
       // Core stores the first invoice of a dedupe key and answers every later call with it.
       const known = input.dedupeKey ? data.keyed.get(input.dedupeKey) : undefined;

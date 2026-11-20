@@ -17,15 +17,14 @@ export const served = (propertyIds: string[], reservation: { propertyId: string 
 };
 
 /**
- * For `.catch()` on a website or guest call that reaches core. What core refused (its code,
- * message and data: a payment gateway's own words) is logged and not passed on; the caller
- * hears to ask the hotel. The plugin's own refusals and a core that is down go on as they are.
+ * For `.catch()` on a core call a website or guest caused, and on nothing else: every refusal
+ * (its code, message and data: a payment gateway's own words) is logged and not passed on, and
+ * the caller hears to ask the hotel. A core that is down goes on as it is.
  */
 export const hideCoreRefusal = (error: unknown): never => {
-  const fromCore =
-    error instanceof ORPCError && !error.defined && error.status >= 400 && error.status < 500;
+  const refused = error instanceof ORPCError && error.status >= 400 && error.status < 500;
 
-  if (!fromCore) throw error;
+  if (!refused) throw error;
 
   logger.warn({ err: error }, 'core refused a website call');
 

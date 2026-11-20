@@ -7,7 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reservationColumns } from '../reservations/model.ts';
 import { Short } from '../shared.ts';
-import { ByNumber, hideCoreRefusal, ownedBy, ownReservation, served } from './own.ts';
+import { ByNumber, ownedBy, ownReservation, served } from './own.ts';
 import {
   cancelOnline,
   payOnline,
@@ -97,9 +97,7 @@ const pay = guestCallsCore
   .input(ByNumber)
   .output(Payment)
   .handler(({ input, context: { customer, member, propertyIds } }) =>
-    payOnline(member, (tx) => bookedOnline(tx, customer, input.number, propertyIds)).catch(
-      hideCoreRefusal,
-    ),
+    payOnline(member, (tx) => bookedOnline(tx, customer, input.number, propertyIds)),
   );
 
 const cancel = guest('booking', true)

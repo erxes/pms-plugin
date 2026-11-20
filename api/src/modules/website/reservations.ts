@@ -227,7 +227,10 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
 const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
   if (!invoiceId) return null;
 
-  const invoice = await core.forOrg(orgId).payments.getInvoice({ id: invoiceId });
+  const invoice = await core
+    .forOrg(orgId)
+    .payments.getInvoice({ id: invoiceId })
+    .catch(hideCoreRefusal);
 
   return invoice.status === 'pending' ? invoice : null;
 };
@@ -252,7 +255,7 @@ export const payOnline = async (
     amount: due.amount,
     expiresInMinutes: due.expiresInMinutes,
     dedupeKey: due.dedupeKey,
-  });
+  }).catch(hideCoreRefusal);
 
   await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
 
@@ -264,7 +267,7 @@ const pay = siteCallsCore('booking')
   .input(Lookup)
   .output(Payment)
   .handler(({ input, context: { site: current, member } }) =>
-    payOnline(member, (tx) => reservationOf(tx, current, input)).catch(hideCoreRefusal),
+    payOnline(member, (tx) => reservationOf(tx, current, input)),
   );
 
 export const websiteReservations = { lookup: lookUp, cancel, pay };
