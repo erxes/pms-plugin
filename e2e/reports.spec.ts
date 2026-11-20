@@ -13,10 +13,11 @@ test('the report counts a night sold in its period and none outside it', async (
 
   const main = page.getByRole('main');
 
-  // The last 30 days to today: tonight is one of the hotel's three rooms, not yet paid.
+  // The last 30 days to today: tonight is one of the hotel's three rooms.
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
-  await expect(main).toContainText(/Төлөгдөөгүй үлдэгдэл\s*MNT\s150,000\.00\s*1 фолио/u);
+  // What is owed today is on the overview, not in a report of a period.
+  await expect(main).not.toContainText('Төлөгдөөгүй үлдэгдэл');
   await expectMongolian(page);
   await expectAccessible(page);
 
