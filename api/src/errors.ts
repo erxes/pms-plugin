@@ -72,6 +72,8 @@ export const ERRORS = {
   },
   DISCOUNT_TOO_BIG: { status: 400 },
   CURRENCY_MISMATCH: { status: 400, data: z.object({ currency: z.string() }) },
+  CURRENCY_IN_USE: { status: 409, data: z.object({ currency: z.string() }) },
+  PROPERTY_IN_USE: { status: 409, data: z.object({ reservations: z.int() }) },
   PRODUCT_REQUIRED: { status: 400 },
   DESCRIPTION_REQUIRED: { status: 400 },
   PRICE_REQUIRED: { status: 400 },

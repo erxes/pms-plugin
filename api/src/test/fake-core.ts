@@ -213,6 +213,19 @@ const products = (data: OrgData) => ({
 
     return changed(data.products, id, input);
   },
+  archive: async ({ id }: { id: string }) => {
+    assertUp(data);
+
+    const product = data.products.get(id);
+
+    if (!product) throw missing();
+
+    const archived = { ...product, archivedAt: now(), updatedAt: now() };
+
+    data.products.set(id, archived);
+
+    return archived;
+  },
   use: async ({ ids, used }: { ids: string[]; used: boolean }) => {
     for (const id of ids) {
       const product = data.products.get(id);
@@ -276,6 +289,9 @@ export const coreProducts = (org: string) => [...dataOf(org).products.values()];
 
 export const editProduct = (org: string, id: string, fields: ProductFields) =>
   products(dataOf(org)).update({ id, ...fields });
+
+/** A product someone archived in erxes. */
+export const archiveInCore = (org: string, id: string) => products(dataOf(org)).archive({ id });
 
 /** A customer or product someone deleted in erxes. */
 export const deleteInCore = (org: string, id: string) => {

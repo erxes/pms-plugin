@@ -67,6 +67,38 @@ describe('guests', () => {
     await expect(client.guest.list({})).resolves.toMatchObject({ items: [{ name: 'Bat Bold' }] });
   });
 
+  it("keeps a known customer's passport when someone else is typed with their phone", async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+
+    const dorj = await client.guest.create({
+      firstName: 'Dorj',
+      phone: '88003344',
+      nationality: 'MN',
+      documentType: 'passport',
+      documentNumber: 'E1111111',
+    });
+
+    await client.reservation.create({
+      ...stayOf(place, 3, 4),
+      guests: [
+        {
+          firstName: 'Bat',
+          phone: '88003344',
+          nationality: 'US',
+          documentType: 'id_card',
+          documentNumber: 'X9999999',
+        },
+      ],
+    });
+
+    await expect(client.guest.get({ customerId: dorj.customerId })).resolves.toMatchObject({
+      nationality: 'MN',
+      documentType: 'passport',
+      documentNumber: 'E1111111',
+    });
+  });
+
   it('hides passport details from a member without the permission', async () => {
     const org = newOrg();
     const client = clientAs(org);

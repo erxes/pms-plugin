@@ -39,6 +39,10 @@ export const statusSummary = (number: string, from: RoomState, to: RoomState, re
 export const loadRoom = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)))[0], 'room');
 
+/** The room as it is now, kept from changing until the transaction ends. */
+export const lockRoom = async (tx: Tx, id: string) =>
+  found((await tx.select(columns).from(rooms).where(eq(rooms.id, id)).for('update'))[0], 'room');
+
 export const roomWithState = async (tx: Tx, id: string, today: string) =>
   found(
     (
@@ -53,9 +57,12 @@ export const roomWithState = async (tx: Tx, id: string, today: string) =>
 export const changeRoomStatus = async (
   tx: Tx,
   member: PluginMember,
-  room: RoomRow,
+  { id }: Pick<RoomRow, 'id'>,
   change: { status: RoomStatus; reason: string },
 ) => {
+  // What the caller read may be old: the status in the row decides, under its lock.
+  const room = await lockRoom(tx, id);
+
   if (room.status === change.status) return room;
 
   const [saved] = await tx

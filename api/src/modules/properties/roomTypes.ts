@@ -24,7 +24,7 @@ import {
   Text,
 } from '../shared.ts';
 import { productCopy } from '../sync/copies.ts';
-import { createProduct, updateProduct } from '../sync/core-products.ts';
+import { createProduct, updateProduct, withdrawProduct } from '../sync/core-products.ts';
 import { loadProperty } from './properties.ts';
 import { fail, found } from '#/errors.ts';
 
@@ -142,7 +142,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
       currency: property.currency,
     });
 
-    return withOrg(member.orgId, async (tx) => {
+    const saving = withOrg(member.orgId, async (tx) => {
       const [saved] = await tx
         .insert(roomTypes)
         .values({ ...input, ...productCopy(product), productId: product.id, orgId: member.orgId })
@@ -158,6 +158,13 @@ const create = callsCore(PERMISSIONS.propertyManage)
       });
 
       return type;
+    });
+
+    // The night product was made first: a room type that was not saved must not leave it behind.
+    return saving.catch(async (error: unknown) => {
+      await withdrawProduct(member.orgId, product.id);
+
+      throw error;
     });
   });
 

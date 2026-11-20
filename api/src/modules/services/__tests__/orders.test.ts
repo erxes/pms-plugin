@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import {
   clientAs,
@@ -167,9 +169,12 @@ describe('service orders', () => {
   });
 
   it('refuses an order when the menu’s currency is no longer the stay’s', async () => {
-    const { client, place, massage, reservation } = await inHouse();
+    const { org, client, place, massage, reservation } = await inHouse();
 
-    await client.property.update({ id: place.property.id, currency: 'USD' });
+    // A property in use cannot change currency any more; older data may still disagree.
+    await withOrg(org, (tx) =>
+      tx.execute(sql`update pms_properties set currency = 'USD' where id = ${place.property.id}`),
+    );
 
     await expect(
       client.serviceOrder.create({ reservationId: reservation.id, serviceId: massage.id }),

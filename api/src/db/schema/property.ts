@@ -189,6 +189,8 @@ export const roomBlocks = table(
     toDate: date({ mode: 'string' }),
     reason: text().notNull().default(''),
     maintenanceOrderId: text(),
+    /** When the block's start was put on the room's timeline; unset while it lies ahead. */
+    announcedAt: timestamp({ withTimezone: true }),
     releasedAt: timestamp({ withTimezone: true }),
     releasedBy: text(),
     createdBy: text().notNull(),
