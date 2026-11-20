@@ -44,6 +44,8 @@ export const SYSTEM_SOURCES = {
   discount: 'discount',
   cancellationFee: 'cancellation_fee',
   noShowFee: 'no_show_fee',
+  earlyDepartureFee: 'early_departure_fee',
+  shorteningFee: 'shortening_fee',
   serviceOrder: 'service_order',
 } as const;
 

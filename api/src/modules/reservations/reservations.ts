@@ -252,6 +252,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
             ...payloadOf(after),
             previousTotal: before.totalAmount,
             change: 'customer changed',
+            fee: 0,
           },
           summary: `Reservation ${after.number}: customer changed`,
           actorUserId: member.userId,

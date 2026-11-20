@@ -16,6 +16,8 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
+import { Hint, WaiveFee } from '@/reservations/Terms.tsx';
+import { hotelDay } from '~/lib/format.ts';
 
 interface FormProps {
   reservation: ReservationDetail;
@@ -131,6 +133,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
     checkOut.mutate({
       id: stayIdOf(reservation),
       leaveBalance: leave && checked(form, 'leaveBalance'),
+      waiveFee: checked(form, 'waiveFee'),
     });
 
   return (
@@ -141,6 +144,17 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       error={balanceDueOf(checkOut.error) ? null : checkOut.error}
       submit={t('Check out')}
     >
+      {reservation.checkOut > hotelDay(undefined) && (
+        <>
+          <Hint>
+            {t(
+              'early-departure-hint',
+              'The guest leaves before the booked day. The nights not stayed come off the folio, and the cancellation policy may charge an early departure fee.',
+            )}
+          </Hint>
+          <WaiveFee />
+        </>
+      )}
       {due && (
         <div className="flex flex-col items-start gap-1 px-2 py-1 text-xs">
           <span>

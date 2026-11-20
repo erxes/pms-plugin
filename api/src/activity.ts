@@ -132,6 +132,7 @@ const EVENT_FIELDS = {
     ...RESERVATION_FIELDS,
     field('previousTotal', 'Previous total', 'number'),
     field('change', 'What changed'),
+    field('fee', 'Fee', 'number'),
   ],
   'pms.reservation.confirmed': RESERVATION_FIELDS,
   'pms.reservation.cancelled': ENDED_FIELDS,
@@ -153,6 +154,8 @@ const EVENT_FIELDS = {
     ROOM_NUMBER,
     field('late', 'Late check-out', 'boolean'),
     field('balance', 'Balance left', 'number'),
+    field('earlyDepartureFee', 'Early departure fee', 'number'),
+    field('feeWaived', 'Fee waived', 'number'),
     field('checkedOutAt', 'Checked out at', 'date'),
   ],
   'pms.stay.room_moved': [

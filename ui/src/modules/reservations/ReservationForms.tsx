@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { RowRange } from '~/components/DateRows.tsx';
-import { PanelForm, RowInput, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
+import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RoomSelect } from '@/rooms/Pickers.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
@@ -11,15 +11,12 @@ import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { CHANNELS, channelOf } from './options.ts';
+import { Hint, WaiveFee } from './Terms.tsx';
 
 interface FormProps {
   reservation: ReservationDetail;
   done: () => void;
 }
-
-const Hint = ({ children }: { children: string }) => (
-  <p className="px-2 py-1 text-xs text-muted-foreground">{children}</p>
-);
 
 const namesOf = (items: { id: string; name: string }[]) =>
   Object.fromEntries(items.map((item) => [item.id, item.name]));
@@ -127,6 +124,7 @@ export const StayForm = ({ reservation, done }: FormProps) => {
       children: Math.max(int(form, 'children'), 0),
       roomTypeId: text(form, 'roomTypeId') || reservation.roomTypeId,
       ratePlanId: text(form, 'ratePlanId') || reservation.ratePlanId,
+      waiveFee: checked(form, 'waiveFee'),
       ...(override
         ? { discount: fromAmountInput(text(form, 'discount'), reservation.currency) }
         : {}),
@@ -137,6 +135,17 @@ export const StayForm = ({ reservation, done }: FormProps) => {
       <StayRows reservation={reservation} />
       <PlanRows reservation={reservation} />
       <Hint>{t('modify-hint', 'A new room type or new dates may release the assigned room.')}</Hint>
+      {reservation.status === 'confirmed' && (
+        <>
+          <Hint>
+            {t(
+              'shorten-fee-hint',
+              'Fewer nights are charged a fee by the cancellation policy, as cancelling them would be.',
+            )}
+          </Hint>
+          <WaiveFee />
+        </>
+      )}
     </PanelForm>
   );
 };
@@ -214,15 +223,6 @@ export const RoomForm = ({ reservation, done }: FormProps) => {
       />
     </PanelForm>
   );
-};
-
-const WaiveFee = () => {
-  const { t } = useTranslation('pms');
-  const { can } = useAccess();
-
-  return can('pms.reservation.price_override') ? (
-    <RowSwitch label={t('Waive the fee')} icon={FIELD_ICONS.amount} name="waiveFee" />
-  ) : null;
 };
 
 export const CancelForm = ({ reservation, done }: FormProps) => {
