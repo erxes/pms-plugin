@@ -19,8 +19,9 @@ export const amount = (minor: number, currency: string) => {
 
 export const hashed = (key: string) => createHash('sha256').update(key).digest('hex');
 
+/** A day as month/day in numbers (`12/10`), so it reads the same in every language. */
 export const day = (date: string) =>
-  new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(
+  new Intl.DateTimeFormat('en-US', { month: 'numeric', day: 'numeric', timeZone: 'UTC' }).format(
     new Date(`${date}T00:00:00Z`),
   );
 

@@ -125,6 +125,7 @@ export const ERRORS = {
   NOT_MOVABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },
+  CONTACT_HOTEL: { status: 409 },
   EBARIMT_NOT_SET_UP: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
 } satisfies ErrorMap;

@@ -13,8 +13,7 @@ import {
 } from '../services/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '../services/place.ts';
 import { Id, IdempotencyKey, Short } from '../shared.ts';
-import { fail } from '#/errors.ts';
-import { ByNumber, ownReservation } from './own.ts';
+import { ByNumber, ownReservation, served } from './own.ts';
 import { guest } from './site.ts';
 
 /** How to read a price: its currency, and whether the property's tax is in it or comes on top. */
@@ -79,13 +78,6 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
   createdAt: order.createdAt.toISOString(),
 });
 
-/** Ordering is for the properties the hotel's website serves; a stay elsewhere asks the desk. */
-const served = (propertyIds: string[], reservation: { propertyId: string }) => {
-  if (propertyIds.length && !propertyIds.includes(reservation.propertyId)) {
-    throw fail('BOOKING_OFF', 'This hotel takes no online orders for this property');
-  }
-};
-
 const menu = guest()
   .route({ method: 'GET', path: '/reservations/{number}/services', tags: ['Customer'] })
   .input(ByNumber)
@@ -134,7 +126,7 @@ const orders = guest()
     return rows.map((row) => shown(row, pricing));
   });
 
-const order = guest()
+const order = guest(undefined, true)
   .route({ method: 'POST', path: '/reservations/{number}/orders', tags: ['Customer'] })
   // A guest asks for the menu's own duration: only the desk overrides it.
   .input(
@@ -160,7 +152,7 @@ const order = guest()
   );
 
 /** A guest takes back an order staff have not taken on yet; after that, they ask the hotel. */
-const cancelOne = guest()
+const cancelOne = guest(undefined, true)
   .route({ method: 'POST', path: '/reservations/{number}/orders/{id}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ id: Id, reason: Short.default('') }))
   .output(GuestOrder)

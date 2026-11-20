@@ -5,7 +5,32 @@ import type { Tx } from '#/db/client.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { reservationColumns } from '../reservations/model.ts';
+import { ORPCError } from '@orpc/server';
 import { fail } from '#/errors.ts';
+import { logger } from '#/logger.ts';
+
+/** Changing a booking online is for the properties the hotel's website serves. */
+export const served = (propertyIds: string[], reservation: { propertyId: string }) => {
+  if (propertyIds.length && !propertyIds.includes(reservation.propertyId)) {
+    throw fail('BOOKING_OFF', 'This hotel takes no online requests for this property');
+  }
+};
+
+/**
+ * For `.catch()` on a website or guest call that reaches core. What core refused (its code,
+ * message and data: a payment gateway's own words) is logged and not passed on; the caller
+ * hears to ask the hotel. The plugin's own refusals and a core that is down go on as they are.
+ */
+export const hideCoreRefusal = (error: unknown): never => {
+  const fromCore =
+    error instanceof ORPCError && !error.defined && error.status >= 400 && error.status < 500;
+
+  if (!fromCore) throw error;
+
+  logger.warn({ err: error }, 'core refused a website call');
+
+  throw fail('CONTACT_HOTEL', 'This could not be done online: contact the hotel');
+};
 
 export const ByNumber = z.object({ number: z.string().trim().min(1).max(30) });
 

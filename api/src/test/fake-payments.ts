@@ -83,6 +83,13 @@ const printable = (data: PaymentData, id: string) => {
   return receipt;
 };
 
+const refusals = new Map<string, string>();
+
+/** Core refuses the organisation's next invoices with `message`, as when its gateway does. */
+export const refuseInvoices = (org: string, message: string) => {
+  refusals.set(org, message);
+};
+
 export const fakePayments = (org: string) => {
   const data = dataOf(org);
 
@@ -96,6 +103,10 @@ export const fakePayments = (org: string) => {
       taxReceipt?: boolean;
       expiresInMinutes?: number;
     }) => {
+      const refusal = refusals.get(org);
+
+      if (refusal) throw new ORPCError('GATEWAY_REFUSED', { status: 400, message: refusal });
+
       // Core stores the first invoice of a dedupe key and answers every later call with it.
       const known = input.dedupeKey ? data.keyed.get(input.dedupeKey) : undefined;
 

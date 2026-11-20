@@ -49,9 +49,9 @@ export const fakeCoreSessions = async () => {
 export const fakeCustomerTokens = async () => {
   const sign = await fakeCoreKey();
 
-  return (orgId: string, customerId: string, expires: string | number = '15m') =>
+  return (orgId: string, customerId: string, expires: string | number = '15m', clientId = 'pms') =>
     sign({ typ: 'customer+jwt', audience: 'erxes-customer', subject: customerId, expires })({
       org: orgId,
-      client_id: 'hotel-app',
+      client_id: clientId,
     });
 };

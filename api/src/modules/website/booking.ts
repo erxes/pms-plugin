@@ -1,12 +1,13 @@
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
-import { Booking, createReservation, resolveParty } from '../reservations/create.ts';
+import { Booking, createReservation, priceBooking, resolveParty } from '../reservations/create.ts';
 import { loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
 import { NewGuest } from '../guests/link.ts';
-import { loadRatePlan } from '../rates/quote.ts';
 import { Day, Id, IdempotencyKey, Text } from '../shared.ts';
 import { propertyFor } from './catalog.ts';
 import { codeOf, rememberBooking } from './codes.ts';
+import { hideCoreRefusal } from './own.ts';
+import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { PublicReservation, shownReservation } from './reservations.ts';
 import { site, siteCallsCore } from './site.ts';
 import { fail } from '#/errors.ts';
@@ -29,7 +30,7 @@ const shownHold = (hold: Awaited<ReturnType<typeof loadHold>>) => ({
 /** Website keys never meet the desk's: each is stored with this prefix. */
 const ownKey = (key: string) => `website:${key}`;
 
-const createHold = site('booking')
+const createHold = site('booking', true)
   .route({ method: 'POST', path: '/holds', tags: ['Booking'] })
   .input(
     z.object({
@@ -44,9 +45,25 @@ const createHold = site('booking')
   .handler(async ({ input, context: { tx, site: current, member } }) => {
     await propertyFor(tx, current, input.propertyId);
 
-    return shownHold(
-      await placeHold(tx, member, { ...input, idempotencyKey: ownKey(input.idempotencyKey) }),
-    );
+    const hold = await placeHold(tx, member, {
+      ...input,
+      idempotencyKey: ownKey(input.idempotencyKey),
+    });
+
+    // The key's first hold is answered again only for the same room type and nights.
+    const repeated =
+      hold.propertyId === input.propertyId &&
+      hold.roomTypeId === input.roomTypeId &&
+      hold.checkIn === input.checkIn &&
+      hold.checkOut === input.checkOut;
+
+    if (!repeated) {
+      throw fail('TAKEN', 'That idempotencyKey was used for another hold', {
+        field: 'idempotencyKey',
+      });
+    }
+
+    return shownHold(hold);
   });
 
 const holdOfSite = async (
@@ -55,6 +72,9 @@ const holdOfSite = async (
   id: string,
 ) => {
   const hold = await loadHold(tx, id);
+
+  // A hold the desk placed is not the website's to read, release or book.
+  if (hold.createdBy !== WEBSITE_ACTOR) throw fail('NOT_FOUND', 'No such hold', { record: 'hold' });
 
   await propertyFor(tx, current, hold.propertyId);
 
@@ -69,7 +89,7 @@ const getHold = site('booking')
     shownHold(await holdOfSite(tx, current, input.id)),
   );
 
-const releaseOwnHold = site('booking')
+const releaseOwnHold = site('booking', true)
   .route({ method: 'POST', path: '/holds/{id}/release', tags: ['Booking'] })
   .input(z.object({ id: Id }))
   .output(PublicHold)
@@ -104,43 +124,44 @@ const reserve = siteCallsCore('booking')
   )
   .output(PublicReservation.extend({ code: z.string() }))
   .handler(async ({ input, context: { site: current, member } }) => {
-    await withOrg(current.orgId, async (tx) => {
+    const bookingOn = (hold: Awaited<ReturnType<typeof loadHold>>, confirm: boolean) =>
+      Booking.parse({
+        propertyId: hold.propertyId,
+        roomTypeId: hold.roomTypeId,
+        ratePlanId: input.ratePlanId,
+        checkIn: hold.checkIn,
+        checkOut: hold.checkOut,
+        adults: input.adults,
+        children: input.children,
+        channel: 'website',
+        specialRequests: input.specialRequests,
+        holdId: hold.id,
+        hold: true,
+        confirm,
+        idempotencyKey: ownKey(input.idempotencyKey),
+      });
+
+    // Checked before core is asked for a customer: a booking that cannot be made leaves none.
+    // A booking that asks no deposit (a free plan, or a total of nothing) is confirmed at once.
+    const depositFree = await withOrg(current.orgId, async (tx) => {
       const hold = await holdOfSite(tx, current, input.holdId);
 
-      if (hold.status !== 'confirmed' && !hold.live) {
-        throw fail('HOLD_GONE', 'That hold has expired or was released');
-      }
+      // A repeated call: the reservation is there, and is answered below as it was made.
+      if (hold.status === 'confirmed') return false;
+
+      if (!hold.live) throw fail('HOLD_GONE', 'That hold has expired or was released');
+
+      return (await priceBooking(tx, member, bookingOn(hold, false))).deposit === 0;
     });
 
     const party = await resolveParty(member, {
       customerId: current.customer?.customerId ?? null,
       guests: [NewGuest.parse(input.guest)],
-    });
+    }).catch(hideCoreRefusal);
 
     return withOrg(current.orgId, async (tx) => {
       const hold = await holdOfSite(tx, current, input.holdId);
-      const plan = await loadRatePlan(tx, input.ratePlanId);
-
-      const reservation = await createReservation(
-        tx,
-        member,
-        Booking.parse({
-          propertyId: hold.propertyId,
-          roomTypeId: hold.roomTypeId,
-          ratePlanId: input.ratePlanId,
-          checkIn: hold.checkIn,
-          checkOut: hold.checkOut,
-          adults: input.adults,
-          children: input.children,
-          channel: 'website',
-          specialRequests: input.specialRequests,
-          holdId: hold.id,
-          hold: true,
-          confirm: plan.depositPercent === 0,
-          idempotencyKey: ownKey(input.idempotencyKey),
-        }),
-        party,
-      );
+      const reservation = await createReservation(tx, member, bookingOn(hold, depositFree), party);
 
       const used = await loadHold(tx, hold.id);
 

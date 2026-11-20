@@ -4,7 +4,17 @@ import { DatabaseError, Pool } from 'pg';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/logger.ts';
 
-export const pool = new Pool({ connectionString: config.dataUrl, application_name: PLUGIN });
+/**
+ * A request waits 5 s for a connection and a statement runs 30 s at most, so a flood or a slow
+ * query fails those calls instead of holding every other one; a transaction left idle is ended.
+ */
+export const pool = new Pool({
+  connectionString: config.dataUrl,
+  application_name: PLUGIN,
+  connectionTimeoutMillis: 5000,
+  statement_timeout: 30_000,
+  idle_in_transaction_session_timeout: 60_000,
+});
 
 // An idle connection that breaks (Postgres restarted, a failover) is dropped and replaced. Without
 // a listener, its error would end the process.

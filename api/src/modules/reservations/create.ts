@@ -121,6 +121,36 @@ const announce = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
     actorUserId: member.userId,
   });
 
+type Sold = { property: Awaited<ReturnType<typeof openProperty>>; place: Place };
+
+/** The rate plan and the hotel's rules for a booking that is on sale and in dates. */
+const termsOf = async (tx: Tx, member: PluginMember, input: Booking, { property, place }: Sold) => {
+  const plan = await loadRatePlan(tx, input.ratePlanId);
+  const rules = await rulesFor(tx, member, property);
+
+  assertOnSale(property.id, place, plan);
+  assertDates(input, rules.today);
+
+  return { plan, rules };
+};
+
+/**
+ * What a booking would cost and ask as a deposit, refusing what `createReservation` would
+ * refuse before it looks at who is booking. Writes nothing: for callers that must reach core
+ * (to make a customer) only for a booking that can be made.
+ */
+export const priceBooking = async (tx: Tx, member: PluginMember, input: Booking) => {
+  const property = await openProperty(tx, input.propertyId);
+  const place = await placeOf(tx, input);
+  const { plan, rules } = await termsOf(tx, member, input, { property, place });
+  const price = await quote(tx, { ...input, plan, roomType: place.booked, ...rules });
+
+  return { total: price.total, deposit: depositOf(price.total, plan) };
+};
+
+const depositOf = (total: number, plan: RatePlanRow) =>
+  Math.round((total * plan.depositPercent) / 100);
+
 export const createReservation = async (
   tx: Tx,
   member: PluginMember,
@@ -141,11 +171,7 @@ export const createReservation = async (
     if (same) return same;
   }
 
-  const plan = await loadRatePlan(tx, input.ratePlanId);
-  const rules = await rulesFor(tx, member, property);
-
-  assertOnSale(property.id, place, plan);
-  assertDates(input, rules.today);
+  const { plan, rules } = await termsOf(tx, member, input, { property, place });
 
   if (input.discount) needs(member, PERMISSIONS.priceOverride, 'give a discount');
 
@@ -171,7 +197,7 @@ export const createReservation = async (
       currency: property.currency,
       price,
       totalAmount: price.total,
-      depositAmount: Math.round((price.total * plan.depositPercent) / 100),
+      depositAmount: depositOf(price.total, plan),
       cancellationPolicy: plan.cancellationPolicy.length
         ? plan.cancellationPolicy
         : rules.cancellationPolicy,

@@ -1,14 +1,13 @@
 import { type CustomerSignIn, verifyCustomerToken } from '@erxes/plugin-sdk';
 import { OpenAPIHandler } from '@orpc/openapi/node';
-import { onError, ORPCError } from '@orpc/server';
+import { onError } from '@orpc/server';
+import { BodyLimitPlugin } from '@orpc/server/node';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { config } from '#/config.ts';
-import { withOrg } from '#/db/client.ts';
-import { websiteAccess } from '#/db/schema/website.ts';
-import { logger } from '#/logger.ts';
-import { keyMatches, orgOfKey } from './access.ts';
+import { config, PLUGIN } from '#/config.ts';
+import { logFailure, notVerified } from '#/lib/failures.ts';
+import { siteOfKey } from './keys.ts';
 import { websiteBooking } from './booking.ts';
 import { websiteCatalog } from './catalog.ts';
 import { customerRouter } from './customer.ts';
@@ -24,9 +23,8 @@ export const websiteRouter = {
 const PREFIX = '/public/v1';
 const CUSTOMER_PREFIX = '/customer';
 
-const logFailure = (error: unknown) => {
-  if (!(error instanceof ORPCError) || error.status >= 500) logger.error(error);
-};
+/** No website or guest call needs more: a larger body is refused (413) before it is read. */
+const MAX_BODY = 100 * 1024;
 
 const unauthorized = (res: Response, message: string) => {
   res.status(401).json({ code: 'UNAUTHORIZED', status: 401, message });
@@ -36,32 +34,31 @@ const noRoute = (_req: Request, res: Response) => {
   res.status(404).json({ code: 'NOT_FOUND', status: 404, message: 'No such route' });
 };
 
-const siteOf = async (key: string): Promise<Omit<Site, 'customer'> | null> => {
-  const orgId = orgOfKey(key);
-
-  if (!orgId) return null;
-
-  const [row] = await withOrg(orgId, (tx) => tx.select().from(websiteAccess));
-
-  return row?.enabled && keyMatches(key, row.keyHash)
-    ? { orgId, access: row.access, propertyIds: row.propertyIds }
-    : null;
-};
-
-/** The guest a customer token core issued signs in, if valid and, when given, for `orgId`. */
+/**
+ * The guest a customer token signs in: one core issued for this plugin's own app (the hotel's
+ * site), not for another plugin's, and, when given, for `orgId`.
+ */
 const customerOf = async (authorization: string | undefined, orgId?: string) => {
   const customer: CustomerSignIn | null = await verifyCustomerToken(authorization, {
     coreUrl: config.coreUrl,
-  }).catch(() => null);
+  }).catch(notVerified('A customer token'));
 
-  return customer && (!orgId || customer.orgId === orgId) ? customer : null;
+  const ours = customer?.clientId === PLUGIN && (!orgId || customer.orgId === orgId);
+
+  return customer && ours ? customer : null;
 };
 
 const sites = new WeakMap<Request, Site>();
 
 const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
   const key = req.header('x-api-key');
-  const found = key ? await siteOf(key) : null;
+  const found = key ? await siteOfKey(key, req.ip ?? 'unknown') : null;
+
+  if (found === 'flooding') {
+    res.status(429).json(TOO_MANY);
+
+    return;
+  }
 
   if (!found) return unauthorized(res, key ? 'Invalid API key' : 'API key required');
 
@@ -74,7 +71,20 @@ const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-const limit = (perMinute: number, keyOf: (req: Request) => string) =>
+const TOO_MANY = {
+  code: 'RATE_LIMITED',
+  status: 429,
+  message: 'Too many requests, try again in a minute',
+};
+
+/** The visitor a website says it is calling for (`x-visitor-id`): any id it keeps per visitor. */
+const visitorOf = (req: Request) => {
+  const visitor = req.header('x-visitor-id');
+
+  return visitor && /^[\w.:-]{1,64}$/.test(visitor) ? visitor : null;
+};
+
+const limit = (perMinute: number | ((req: Request) => number), keyOf: (req: Request) => string) =>
   rateLimit({
     windowMs: 60_000,
     limit: perMinute,
@@ -82,25 +92,38 @@ const limit = (perMinute: number, keyOf: (req: Request) => string) =>
     legacyHeaders: false,
     keyGenerator: keyOf,
     validate: { keyGeneratorIpFallback: false },
-    message: {
-      code: 'RATE_LIMITED',
-      status: 429,
-      message: 'Too many requests, try again in a minute',
-    },
+    message: TOO_MANY,
   });
 
 const perSite = (perMinute: number) =>
   limit(perMinute, (req) => sites.get(req)?.orgId ?? 'unknown');
 
+/**
+ * A limit of its own for one kind of call. A website that names its visitors is counted per
+ * visitor, so one of them cannot use up what the hotel's other guests need; one that does
+ * not shares `perMinute` between everyone.
+ */
+const perVisitor = (perMinute: number, eachVisitor: number) =>
+  limit(
+    (req) => (visitorOf(req) ? eachVisitor : perMinute),
+    (req) => `${sites.get(req)?.orgId ?? 'unknown'}:${visitorOf(req) ?? ''}`,
+  );
+
 /** `/public/v1`: what a hotel's website calls with its API key, server to server. */
 export const websiteApi = () => {
   const router = express.Router();
-  const handler = new OpenAPIHandler(websiteRouter, { interceptors: [onError(logFailure)] });
+
+  const handler = new OpenAPIHandler(websiteRouter, {
+    interceptors: [onError(logFailure)],
+    plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
+  });
 
   router.use(websiteKey);
   router.use(perSite(1200));
-  router.post(['/holds', '/reservations'], perSite(120));
-  router.post(['/reservations/lookup', '/reservations/pay', '/reservations/cancel'], perSite(60));
+  router.post(['/holds', '/reservations'], perVisitor(120, 10));
+  router.post('/reservations/lookup', perVisitor(60, 10));
+  router.post('/reservations/pay', perVisitor(60, 10));
+  router.post('/reservations/cancel', perVisitor(60, 10));
   router.use(async (req, res, next) => {
     const site = sites.get(req);
 
@@ -142,7 +165,11 @@ const perGuest = (perMinute: number) =>
 /** `/customer`: a guest signed in through core, from the hotel's own app or site. */
 export const customerApi = () => {
   const router = express.Router();
-  const handler = new OpenAPIHandler(customerRouter, { interceptors: [onError(logFailure)] });
+
+  const handler = new OpenAPIHandler(customerRouter, {
+    interceptors: [onError(logFailure)],
+    plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
+  });
 
   router.use(cors({ origin: config.customerAppOrigins.map(originPattern), maxAge: 600 }));
   router.use(signedInGuest);
