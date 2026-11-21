@@ -1,8 +1,47 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
+import { settings } from '#/db/schema/property.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('a property in use', () => {
+  it('adds and restores properties even when the organisation previously used single mode', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+
+    const add = (code: string) =>
+      client.property.create({ code, name: code, timezone: 'UTC', currency: 'MNT' });
+
+    await client.settings.get();
+    await withOrg(org, async (tx) => {
+      await tx.update(settings).set({ propertyMode: 'single' });
+    });
+
+    const [first] = await Promise.all([add('ONE'), add('TWO')]);
+    await client.property.setArchived({ id: first.id, archived: true });
+    await add('THREE');
+    await add('FOUR');
+    await expect(
+      client.property.setArchived({ id: first.id, archived: false }),
+    ).resolves.toMatchObject({ status: 'active' });
+    const { items } = await client.property.list();
+    expect(
+      items
+        .filter(({ status }) => status === 'active')
+        .map(({ code }) => code)
+        .toSorted(),
+    ).toEqual(['FOUR', 'ONE', 'THREE', 'TWO']);
+    await expect(clientAs(newOrg()).property.list()).resolves.toMatchObject({ items: [] });
+    await expect(
+      clientAs(org, ['pms.view']).property.create({
+        code: 'FIVE',
+        name: 'FIVE',
+        timezone: 'UTC',
+        currency: 'MNT',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+
   it('changes currency only while nothing is priced or booked in it', async () => {
     const client = clientAs(newOrg());
 

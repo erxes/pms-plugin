@@ -22,6 +22,26 @@ const withMassage = async () => {
 };
 
 describe('service menu', () => {
+  it('pages service records without changing the menu list', async () => {
+    const { client, propertyId, massage } = await withMassage();
+    const first = await client.service.create({ propertyId, productId: massage.id });
+    const next = await client.service.create({ propertyId, name: 'Sauna', price: MASSAGE });
+
+    await expect(client.service.page({ propertyId, limit: 1 })).resolves.toEqual({
+      items: [next],
+      nextCursor: next.id,
+    });
+    await expect(client.service.page({ propertyId, cursor: next.id, limit: 1 })).resolves.toEqual({
+      items: [first],
+      nextCursor: null,
+    });
+    await expect(client.service.list({ propertyId })).resolves.toEqual([first, next]);
+    await expect(clientAs(newOrg()).service.page({ propertyId })).resolves.toEqual({
+      items: [],
+      nextCursor: null,
+    });
+  });
+
   it("puts an erxes product on a property's menu under its name and price", async () => {
     const { client, propertyId, massage } = await withMassage();
     const line = await client.service.create({ propertyId, productId: massage.id });

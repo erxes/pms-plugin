@@ -13,7 +13,9 @@
   },
   "exports": {
     ".": "./src/router.ts",
-    "./dates": "./src/lib/dates.ts"
+    "./actors": "./src/lib/actors.ts",
+    "./dates": "./src/lib/dates.ts",
+    "./translations": "./src/translations.ts"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=../.env --import ./src/telemetry.ts --watch-path=src src/main.ts",

@@ -3,6 +3,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -16,6 +17,11 @@ export const SERVICE_ORDER_STATUSES = ['requested', 'accepted', 'done', 'cancell
 
 /** Who placed an order: the guest from the hotel's app, or the desk for them. */
 export const ORDER_CHANNELS = ['guest', 'desk'] as const;
+
+export interface ServiceWindow {
+  opensAt: string | null;
+  closesAt: string | null;
+}
 
 /**
  * A property's menu of services a guest can order during a stay: each line sells one core
@@ -31,6 +37,7 @@ export const services = table(
     description: text().notNull().default(''),
     opensAt: text(),
     closesAt: text(),
+    weeklyHours: jsonb().$type<(ServiceWindow | null)[]>(),
     durationMinutes: integer(),
     price: money().notNull(),
     active: boolean().notNull().default(true),

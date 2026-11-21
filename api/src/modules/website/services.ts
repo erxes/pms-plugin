@@ -49,6 +49,7 @@ const MenuLine = Service.pick({
   timezone: true,
   durationMinutes: true,
 }).extend({
+  weeklyHours: Service.shape.weeklyHours.unwrap().optional(),
   ...Pricing.shape,
 });
 
@@ -94,7 +95,17 @@ const menu = guest()
       .orderBy(asc(services.name), asc(services.id));
 
     return lines.map(
-      ({ id, name, description, price, opensAt, closesAt, durationMinutes, timezone }) => ({
+      ({
+        id,
+        name,
+        description,
+        price,
+        opensAt,
+        closesAt,
+        weeklyHours,
+        durationMinutes,
+        timezone,
+      }) => ({
         id,
         name,
         description,
@@ -102,6 +113,7 @@ const menu = guest()
         opensAt,
         timezone,
         closesAt,
+        ...(weeklyHours ? { weeklyHours } : {}),
         durationMinutes,
         ...pricing,
       }),

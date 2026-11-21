@@ -5,6 +5,36 @@ const filter = (rules: { path: string; op: string; value?: unknown }[], match = 
   JSON.stringify({ match, rules });
 
 describe('lists the filter bar narrows', () => {
+  it('pages the property, room, room-type and rate-plan records by cursor', async () => {
+    const client = clientAs(newOrg());
+    const first = await hotel(client);
+    const second = await hotel(client);
+
+    const lists = [
+      { list: client.property.list, expected: second.property.id },
+      { list: client.roomType.list, expected: second.roomType.id },
+      { list: client.ratePlan.list, expected: second.plan.id },
+      { list: client.room.list, expected: second.rooms.at(-1)?.id },
+    ];
+
+    for (const { list, expected } of lists) {
+      const page = await list({ limit: 1 });
+
+      expect(page.items.map(({ id }) => id)).toEqual([expected]);
+      expect(page.nextCursor).toBe(expected);
+
+      const next = await list({ cursor: page.nextCursor ?? '', limit: 20 });
+
+      expect(next.items).not.toContainEqual(page.items[0]);
+      expect(next.items.length).toBeGreaterThan(0);
+      expect(next.nextCursor).toBeNull();
+    }
+
+    await expect(
+      clientAs(newOrg()).property.list({ limit: 1, cursor: first.property.id }),
+    ).resolves.toMatchObject({ items: [], nextCursor: null });
+  });
+
   it('finds properties by search and by the conditions picked', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client);
