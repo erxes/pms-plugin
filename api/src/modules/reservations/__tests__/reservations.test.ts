@@ -227,6 +227,10 @@ describe('reservations', () => {
     await expect(agent.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       status: 'pending',
     });
+    await expect(seller.property.get({ id: place.property.id })).rejects.toMatchObject(forbidden);
+    await expect(seller.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      propertyTimezone: place.property.timezone,
+    });
   });
 
   it('shows no guest on a booking made without one, as check-in does', async () => {

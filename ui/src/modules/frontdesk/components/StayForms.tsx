@@ -11,7 +11,6 @@ import { checked, text } from '~/lib/form.ts';
 import { addDays, todayIn } from '@pms/api/dates';
 import { earlyDepartureDay } from '@pms/api/stay-dates';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
-import { useTimezone } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
@@ -83,8 +82,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const { onSuccess } = useAfterChange(done);
   const checkOut = useMutation(orpc.stay.checkOut.mutationOptions({ onSuccess }));
   const settle = useSettings().data?.settleAtCheckOut ?? true;
-  const timezone = useTimezone(reservation.propertyId);
-  const departure = timezone ? earlyDepartureDay(reservation, todayIn(timezone)) : null;
+  const departure = earlyDepartureDay(reservation, todayIn(reservation.propertyTimezone));
 
   // What is owed is known before the desk asks; the API's refusal covers a payment
   // that changed it since.
