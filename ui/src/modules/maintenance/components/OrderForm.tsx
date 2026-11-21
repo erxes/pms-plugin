@@ -1,0 +1,185 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import type { TRecordDraftProps } from 'erxes-ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  Loaded,
+  PanelForm,
+  RowInput,
+  RowSelect,
+  RowSwitch,
+  RowTextarea,
+} from '~/components/Panel.tsx';
+import { RowRange } from '~/components/DateRows.tsx';
+import { MemberField } from '~/components/MemberField.tsx';
+import { CATEGORIES } from '@/maintenance/constants/categories.ts';
+import { PRIORITIES } from '@/housekeeping/constants/tasks.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { checked, stringOf, text } from '~/lib/form.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
+import { useProperty } from '~/lib/property.tsx';
+import { orpc } from '~/orpc.ts';
+import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
+import { roomOf } from '@/rooms/utils/roomOf.ts';
+import type { OrderRecord } from '@/maintenance/types/order.ts';
+import { fieldsOf } from '@/maintenance/utils/orderValues.ts';
+
+const Fields = ({ order }: { order?: OrderRecord }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <>
+      <RowTextarea
+        label={t('Description')}
+        icon={FIELD_ICONS.description}
+        name="description"
+        required
+        rows={3}
+        defaultValue={order?.description}
+      />
+      <RowInput
+        label={t('Asset')}
+        icon={FIELD_ICONS.category}
+        name="asset"
+        defaultValue={order?.asset}
+      />
+      <RowSelect
+        label={t('Category')}
+        icon={FIELD_ICONS.category}
+        name="category"
+        options={CATEGORIES}
+        defaultValue={order?.category ?? 'other'}
+      />
+      <RowSelect
+        label={t('Priority')}
+        icon={FIELD_ICONS.priority}
+        name="priority"
+        options={PRIORITIES}
+        defaultValue={order?.priority ?? 'normal'}
+      />
+      <MemberField label={t('Assignee')} name="assigneeId" defaultValue={order?.assigneeId} />
+      <RowRange
+        label={t('Planned')}
+        hint={t('planned-hint', 'When the work should happen, if known')}
+        icon={FIELD_ICONS.date}
+        names={['plannedStart', 'plannedEnd']}
+        defaultValue={{ from: order?.plannedStart ?? '', to: order?.plannedEnd ?? '' }}
+      />
+    </>
+  );
+};
+
+export const ChangeForm = ({ order, done }: { order: OrderRecord; done: () => void }) => {
+  const { t } = useTranslation('pms');
+  const update = useMutation(orpc.maintenance.update.mutationOptions(useAfterSave(done)));
+
+  return (
+    <PanelForm
+      save={(form) => update.mutate({ id: order.id, ...fieldsOf(form) })}
+      onCancel={done}
+      pending={update.isPending}
+      error={update.error}
+      submit={t('Save')}
+    >
+      <Fields order={order} />
+    </PanelForm>
+  );
+};
+
+const NewOrderForm = ({
+  propertyId,
+  roomId,
+  onCreated,
+  onCancel,
+}: {
+  propertyId?: string;
+  roomId?: string;
+  onCreated: (id: string) => void;
+  onCancel: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const { property } = useProperty();
+  const [chosen, setChosen] = useState<string>();
+  const current = chosen ?? propertyId ?? property?.id;
+  const [room, setRoom] = useState(roomId ?? null);
+
+  const create = useMutation(
+    orpc.maintenance.create.mutationOptions(useAfterSave((order) => onCreated(order.id))),
+  );
+
+  const save = (form: FormData) =>
+    create.mutate({
+      propertyId: text(form, 'propertyId'),
+      roomId: roomOf(form),
+      outOfOrder: checked(form, 'outOfOrder'),
+      ...fieldsOf(form),
+    });
+
+  return (
+    <PanelForm
+      save={save}
+      onCancel={onCancel}
+      pending={create.isPending}
+      error={create.error}
+      submit={t('Create order')}
+      next={t('order-next', 'The assignee sees it in Maintenance and starts it from there.')}
+    >
+      <PropertyRow
+        value={current}
+        onChange={(id) => {
+          setChosen(id);
+          setRoom(null);
+        }}
+      />
+      {current && (
+        <RoomSelect
+          propertyId={current}
+          defaultValue={chosen ? undefined : roomId}
+          noneLabel={t('No room')}
+          onChange={setRoom}
+        />
+      )}
+      <Fields />
+      {room && (
+        <RowSwitch
+          label={t('Out of order')}
+          hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
+          icon={FIELD_ICONS.room}
+          name="outOfOrder"
+        />
+      )}
+    </PanelForm>
+  );
+};
+
+const ForRoom = ({
+  roomId,
+  ...props
+}: {
+  roomId: string;
+  onCreated: (id: string) => void;
+  onCancel: () => void;
+}) => {
+  const room = useQuery(orpc.room.get.queryOptions({ input: { id: roomId } }));
+
+  return (
+    <Loaded query={room}>
+      {(found) => <NewOrderForm propertyId={found.propertyId} roomId={found.id} {...props} />}
+    </Loaded>
+  );
+};
+
+export const OrderNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const roomId = stringOf(defaults.roomId);
+
+  return roomId ? (
+    <ForRoom roomId={roomId} onCreated={onCreated} onCancel={onCancel} />
+  ) : (
+    <NewOrderForm
+      propertyId={stringOf(defaults.propertyId)}
+      onCreated={onCreated}
+      onCancel={onCancel}
+    />
+  );
+};

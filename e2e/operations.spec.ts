@@ -1,5 +1,6 @@
 import { detailOf, saves, statusIs } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('housekeeping cleans a dirty room and it is clean again', async ({ page, pms, hotel }) => {
   const [room] = hotel.rooms;

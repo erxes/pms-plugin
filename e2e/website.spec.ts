@@ -1,7 +1,8 @@
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { daysFromNow, openReservation } from './desk.ts';
-import { expect, expectMongolian, test, WEBSITE_KEY } from './fixtures.ts';
+import { expect, test, WEBSITE_KEY } from './fixtures.ts';
+import { expectMongolian } from './screenChecks.ts';
 
 const Hold = z.object({ id: z.string() });
 const Booked = z.object({ number: z.string(), code: z.string() });

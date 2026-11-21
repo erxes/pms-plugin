@@ -1,5 +1,6 @@
 import { daysFromNow } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the desk opens a property and its contact details stay saved', async ({ page, pms }) => {
   const tag = String(Date.now()).slice(-6);

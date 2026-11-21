@@ -2,7 +2,7 @@ import { createElement } from 'react';
 import { renderToReadableStream } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { registerConfigWords } from '~/configWords.ts';
-import { SERVICE_RECORDS } from '~/modules/services/serviceRecords.ts';
+import { SERVICE_RECORDS } from '~/modules/services/records/serviceRecords.ts';
 import { descriptionTab, slot } from './slot.ts';
 
 const { addResourceBundle, getI18n } = vi.hoisted(() => {

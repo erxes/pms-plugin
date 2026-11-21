@@ -1,5 +1,6 @@
 import { book, daysFromNow } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the overview counts the hotel’s day and opens an arrival', async ({ page, pms, hotel }) => {
   // Three rooms: one guest in house, one arriving, and two bookings for tomorrow, one not

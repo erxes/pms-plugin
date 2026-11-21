@@ -1,0 +1,64 @@
+import type { Outputs } from '~/lib/api.ts';
+
+export interface Bar {
+  id: string;
+  label: string;
+  title: string;
+  tone: string;
+  to: string | null;
+  start: number;
+  span: number;
+}
+
+export interface Placed extends Bar {
+  lane: number;
+}
+
+export type DayKind = 'today' | 'weekend' | 'plain';
+
+/** A night's column: its day, its place in the range and how its cells are shaded. */
+export interface DayColumn {
+  day: string;
+  index: number;
+  kind: DayKind;
+  past: boolean;
+}
+
+type Grid = Outputs['calendar']['grid'];
+
+type GridRoomType = Grid['roomTypes'][number];
+
+export type GridRoom = Grid['rooms'][number];
+
+/** What every row of the chart reads: the data, the nights shown and what a free night opens. */
+export interface CalendarView {
+  grid: Grid;
+  from: string;
+  columns: DayColumn[];
+  onNew?: (room: GridRoom, day: string) => void;
+}
+
+export interface CalendarGridProps {
+  grid: Grid;
+  from: string;
+  days: string[];
+  type: string;
+  onNew?: CalendarView['onNew'];
+}
+
+export interface CalendarRoomTypeProps {
+  view: CalendarView;
+  roomType: GridRoomType;
+}
+
+export interface CalendarRoomRowProps {
+  view: CalendarView;
+  room: GridRoom;
+  bars: Bar[];
+}
+
+/** What a free night of a room does when picked: its button's name, and the action. */
+export interface Pick {
+  name: (day: string) => string;
+  open: (day: string) => void;
+}

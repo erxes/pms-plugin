@@ -3,6 +3,12 @@
 The plugin follows the erxes PMS Architecture Standard. This page says how each rule of the
 standard is kept, where the build differs, and what is not built yet.
 
+## UI module layout
+
+Each UI feature has a folder under `ui/src/modules/`. Put route screens in `pages/`, view pieces in
+`components/`, React orchestration in `hooks/`, and state definitions in `states/`. Use `types/`,
+`constants/`, and `utils/` for shared shapes, fixed choices, and pure helpers.
+
 ## What it owns
 
 | Area         | Tables                                                             | API group                                                       |

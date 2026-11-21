@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { action, book, daysFromNow, openReservation, pickDays } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** The new-reservation panel, from the list's button. */
 const newReservation = async (page: Page) => {

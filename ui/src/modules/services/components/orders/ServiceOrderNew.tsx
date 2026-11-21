@@ -1,0 +1,15 @@
+import type { TRecordDraftProps } from 'erxes-ui';
+import { stringOf } from '~/lib/form.ts';
+import { OrderForInHouseGuest } from './OrderForInHouseGuest.tsx';
+import { OrderForReservation } from './OrderForReservation.tsx';
+
+/** A service order is for a stay: a reservation's Services tab names it, the Service orders page asks. */
+export const ServiceOrderNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const reservationId = stringOf(defaults.reservationId);
+
+  return reservationId ? (
+    <OrderForReservation reservationId={reservationId} onCreated={onCreated} onCancel={onCancel} />
+  ) : (
+    <OrderForInHouseGuest onCreated={onCreated} onCancel={onCancel} />
+  );
+};

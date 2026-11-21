@@ -8,11 +8,14 @@ import { useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { PermissionsSettings } from './PermissionsSettings.tsx';
-import { PropertySettings, PropertySettingsActions } from './PropertySettings.tsx';
-import { sectionOf, sectionsFor } from './sections.ts';
-import { SettingsForm } from './SettingsForm.tsx';
-import { WebsiteApi } from './WebsiteApi.tsx';
+import { PermissionsSettings } from '@/settings/components/permissions/PermissionsSettings.tsx';
+import {
+  PropertySettings,
+  PropertySettingsActions,
+} from '@/settings/components/PropertySettings.tsx';
+import { sectionOf, sectionsFor } from '@/settings/utils/sections.ts';
+import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
+import { WebsiteApi } from '@/settings/components/WebsiteApi.tsx';
 
 const Loading = () => (
   <div className="flex flex-col gap-4">

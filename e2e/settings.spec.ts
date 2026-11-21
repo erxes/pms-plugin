@@ -1,4 +1,5 @@
-import { expect, expectAccessible, expectMongolian, expectRefused, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
 // Settings are the organisation's: the spec changes only how long a pending booking holds its
 // room, which no other spec reads, and puts it back.
