@@ -53,6 +53,11 @@ export default defineConfig({
     reporters: [...configDefaults.reporters, noSkips()],
     projects: [
       {
+        root: 'ui',
+        resolve: { alias: { '~': resolve(import.meta.dirname, 'ui/src') } },
+        test: { name: 'ui', include: ['src/**/*.test.ts'], environment: 'node' },
+      },
+      {
         root: 'api',
         test: {
           name: 'api',
