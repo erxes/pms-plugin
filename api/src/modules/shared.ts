@@ -48,10 +48,14 @@ export const CancellationPolicy = z
   .max(20)
   .transform((tiers) => tiers.toSorted((a, b) => a.withinDays - b.withinDays));
 
-export const Page = z.object({
+const PageLimit = z.int().min(1).max(200);
+
+export const OptionalPage = z.object({
   cursor: z.string().optional(),
-  limit: z.int().min(1).max(200).default(50),
+  limit: PageLimit.optional(),
 });
+
+export const Page = OptionalPage.extend({ limit: PageLimit.default(50) });
 
 /**
  * An update's check that it changes a field besides `key`, the one naming its record. A

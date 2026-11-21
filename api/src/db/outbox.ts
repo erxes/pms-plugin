@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
+import { CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
 import type { EventType, PayloadOf } from '#/activity.ts';
 import { queueNotices } from '#/modules/notifications/queue.ts';
 import type { Tx } from './client.ts';
@@ -60,11 +61,7 @@ export const linkOf = ({ entityType, entityId }: Entity) => {
 
 export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
 
-/** Who acts for a hotel's website: no member, so core records the plugin as the actor. */
-export const WEBSITE_ACTOR = 'website';
-
-/** Who acts when core's own word changes a record, with no member and no website behind it. */
-export const CORE_ACTOR = 'core';
+export { CORE_ACTOR, WEBSITE_ACTOR };
 
 export const staffUserOf = (id: string | null | undefined) =>
   !id || id === WEBSITE_ACTOR || id === CORE_ACTOR ? null : id;

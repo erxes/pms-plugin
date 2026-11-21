@@ -1,8 +1,8 @@
 import { inMajorUnits } from '#/lib/money.ts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { uniqueViolation, withOrg } from '#/db/client.ts';
+import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { services } from '#/db/schema/services.ts';
 import { callsCore, reads } from '#/orpc.ts';
@@ -13,6 +13,8 @@ import {
   Id,
   Money,
   NOTHING_TO_CHANGE,
+  Page,
+  pageOf,
   Short,
   Text,
   TimeOfDay,
@@ -26,7 +28,7 @@ import {
   withdrawProduct,
 } from '../sync/core-products.ts';
 import { refreshServices } from '../sync/copies.ts';
-import { DurationMinutes, loadService, Service, selectServices } from './model.ts';
+import { DurationMinutes, loadService, Service, selectServices, WeeklyHours } from './model.ts';
 import { fail, found } from '#/errors.ts';
 
 const onMenuAlready = (error: unknown): never => {
@@ -45,23 +47,37 @@ const FILTER: FilterFields = {
   'subject.price': { expr: inMajorUnits(services.price, properties.currency), type: 'number' },
 };
 
+const MenuFilter = Narrow.extend({ propertyId: Id.optional(), active: z.boolean().optional() });
+
+const menu = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, cursor?: string) =>
+  selectServices(tx).where(
+    and(
+      input.propertyId ? eq(services.propertyId, input.propertyId) : undefined,
+      input.active === undefined ? undefined : eq(services.active, input.active),
+      cursor
+        ? sql`(${services.createdAt}, ${services.id}) < (select s.created_at, s.id from pms_services s where s.id = ${cursor})`
+        : undefined,
+      narrowed(input, { fields: FILTER, search: [services.name, services.description], userId }),
+    ),
+  );
+
 const list = reads(PERMISSIONS.serviceView)
-  .input(Narrow.extend({ propertyId: Id.optional(), active: z.boolean().optional() }).default({}))
+  .input(MenuFilter.default({}))
   .output(z.array(Service))
   .handler(({ input, context: { tx, member } }) =>
-    selectServices(tx)
-      .where(
-        and(
-          input.propertyId ? eq(services.propertyId, input.propertyId) : undefined,
-          input.active === undefined ? undefined : eq(services.active, input.active),
-          narrowed(input, {
-            fields: FILTER,
-            search: [services.name, services.description],
-            userId: member.userId,
-          }),
-        ),
-      )
-      .orderBy(asc(services.name), asc(services.id)),
+    menu(tx, input, member.userId).orderBy(asc(services.name), asc(services.id)),
+  );
+
+const page = reads(PERMISSIONS.serviceView)
+  .input(MenuFilter.extend(Page.shape))
+  .output(z.object({ items: z.array(Service), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx, member } }) =>
+    pageOf(
+      await menu(tx, input, member.userId, input.cursor)
+        .orderBy(desc(services.createdAt), desc(services.id))
+        .limit(input.limit + 1),
+      input.limit,
+    ),
   );
 
 const get = reads(PERMISSIONS.serviceView)
@@ -82,6 +98,7 @@ const serviceHours = {
   opensAt: TimeOfDay.nullable().optional(),
   closesAt: TimeOfDay.nullable().optional(),
   durationMinutes: DurationMinutes,
+  weeklyHours: WeeklyHours.nullable().optional(),
 };
 
 /** A service is new (a name and a price: erxes gets its product) or sells a product erxes has. */
@@ -137,6 +154,7 @@ const create = callsCore(PERMISSIONS.serviceManage)
           description: input.description,
           opensAt: input.opensAt,
           closesAt: input.closesAt,
+          weeklyHours: input.weeklyHours,
           durationMinutes: input.durationMinutes,
           price: input.price ?? productPriceIn(property.currency, product),
           syncedAt: new Date(product.updatedAt),
@@ -177,14 +195,33 @@ const update = callsCore(PERMISSIONS.serviceManage)
   .output(Service)
   .handler(
     async ({
-      input: { id, opensAt, closesAt, durationMinutes, price, description, active, ...ofProduct },
+      input: {
+        id,
+        opensAt,
+        closesAt,
+        weeklyHours,
+        durationMinutes,
+        price,
+        description,
+        active,
+        ...ofProduct
+      },
       context,
     }) => {
       const { orgId } = context.member;
       const before = await withOrg(orgId, (tx) => loadService(tx, id));
       const changes = productChanges(before, ofProduct);
       const product = changes ? await updateProduct(orgId, before.productId, changes) : null;
-      const fields = { price, description, active, opensAt, closesAt, durationMinutes };
+
+      const fields = {
+        price,
+        description,
+        active,
+        opensAt,
+        closesAt,
+        weeklyHours,
+        durationMinutes,
+      };
 
       return withOrg(orgId, async (tx) => {
         if (product) await refreshServices(tx, product);
@@ -198,4 +235,4 @@ const update = callsCore(PERMISSIONS.serviceManage)
     },
   );
 
-export const serviceProcedures = { list, get, create, update };
+export const serviceProcedures = { list, page, get, create, update };

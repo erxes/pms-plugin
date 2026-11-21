@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -20,6 +20,8 @@ import {
   Labels,
   Name,
   NOTHING_TO_CHANGE,
+  OptionalPage,
+  pageOf,
   Short,
   Text,
 } from '../shared.ts';
@@ -80,12 +82,17 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
-  .input(Narrow.extend({ propertyId: Id.optional() }).default({}))
+  .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
   .output(
-    z.object({ items: z.array(RoomType.extend({ rooms: z.int(), propertyName: z.string() })) }),
+    z.object({
+      items: z.array(RoomType.extend({ rooms: z.int(), propertyName: z.string() })),
+      nextCursor: z.string().nullable().optional(),
+    }),
   )
-  .handler(async ({ input, context: { tx, member } }) => ({
-    items: await tx
+  .handler(async ({ input, context: { tx, member } }) => {
+    const paged = input.limit !== undefined || input.cursor !== undefined;
+
+    const query = tx
       .select({
         ...roomTypeColumns,
         propertyName: properties.name,
@@ -96,6 +103,9 @@ const list = reads(PERMISSIONS.view)
       .where(
         and(
           input.propertyId ? eq(roomTypes.propertyId, input.propertyId) : undefined,
+          input.cursor
+            ? sql`(${roomTypes.createdAt}, ${roomTypes.id}) < (select r.created_at, r.id from pms_room_types r where r.id = ${input.cursor})`
+            : undefined,
           narrowed(input, {
             fields: FILTER,
             search: [roomTypes.name, roomTypes.code],
@@ -103,8 +113,18 @@ const list = reads(PERMISSIONS.view)
           }),
         ),
       )
-      .orderBy(asc(properties.name), asc(roomTypes.name)),
-  }));
+      .orderBy(
+        ...(paged
+          ? [desc(roomTypes.createdAt), desc(roomTypes.id)]
+          : [asc(properties.name), asc(roomTypes.name)]),
+      );
+
+    if (!paged) return { items: await query };
+
+    const limit = input.limit ?? 50;
+
+    return pageOf(await query.limit(limit + 1), limit);
+  });
 
 const get = reads(PERMISSIONS.view)
   .input(z.object({ id: Id }))

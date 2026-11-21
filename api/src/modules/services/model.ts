@@ -5,6 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail, found } from '#/errors.ts';
+import { TimeOfDay } from '../shared.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(services);
 
@@ -19,8 +20,12 @@ export { orderColumns };
 /** How long an order takes: a day at most. */
 export const DurationMinutes = z.int().positive().max(1440).nullable().optional();
 
+export const WeeklyHours = z
+  .array(z.object({ opensAt: TimeOfDay.nullable(), closesAt: TimeOfDay.nullable() }).nullable())
+  .length(7);
+
 /** A menu line with its property: its name, and its currency, which the price is in. */
-export const Service = createSelectSchema(services)
+export const Service = createSelectSchema(services, { weeklyHours: WeeklyHours.nullable() })
   .omit({ orgId: true, syncedAt: true })
   .extend({ currency: z.string(), propertyName: z.string(), timezone: z.string() });
 

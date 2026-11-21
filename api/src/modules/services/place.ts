@@ -5,8 +5,8 @@ import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { serviceOrders, services } from '#/db/schema/services.ts';
-import { dayIn, timeIn } from '#/lib/dates.ts';
+import { serviceOrders, services, type ServiceWindow } from '#/db/schema/services.ts';
+import { dayIn, timeIn, weekdayOf } from '#/lib/dates.ts';
 import { lockReservation } from '../reservations/model.ts';
 import { Id, Text } from '../shared.ts';
 import {
@@ -106,11 +106,36 @@ export const eventOf = async (tx: Tx, member: PluginMember, order: OrderRow) => 
   };
 };
 
+const overnight = ({ opensAt, closesAt }: ServiceWindow) =>
+  opensAt !== null && closesAt !== null && closesAt < opensAt;
+
+const openInWeek = (weekly: (ServiceWindow | null)[], day: string, time: string) => {
+  const weekday = weekdayOf(day);
+  const current = weekly[weekday];
+  const previous = weekly[(weekday + 6) % 7];
+
+  return (
+    (current !== null &&
+      current !== undefined &&
+      (current.opensAt === null || time >= current.opensAt) &&
+      (overnight(current) || current.closesAt === null || time <= current.closesAt)) ||
+    (previous !== null &&
+      previous !== undefined &&
+      overnight(previous) &&
+      previous.closesAt !== null &&
+      time <= previous.closesAt)
+  );
+};
+
 /** A wanted time is a request, but one the hotel could meet: during the stay, in the line's hours. */
 const assertWanted = (
   wantedAt: Date,
   stay: { checkIn: string; checkOut: string },
-  service: { name: string; timezone: string; opensAt: string | null; closesAt: string | null },
+  service: ServiceWindow & {
+    name: string;
+    timezone: string;
+    weeklyHours: (ServiceWindow | null)[] | null;
+  },
 ) => {
   const { checkIn, checkOut } = stay;
   const day = dayIn(service.timezone, wantedAt);
@@ -126,11 +151,18 @@ const assertWanted = (
   const time = timeIn(service.timezone, wantedAt);
   const after = opensAt === null || time >= opensAt;
   const before = closesAt === null || time <= closesAt;
-  // Hours that pass midnight (18:00 to 02:00) are open after the one or before the other.
-  const overnight = opensAt !== null && closesAt !== null && closesAt < opensAt;
 
-  if (overnight ? !(after || before) : !(after && before)) {
-    throw fail('SERVICE_CLOSED', `${service.name} is not open then`, { opensAt, closesAt });
+  const open = service.weeklyHours
+    ? openInWeek(service.weeklyHours, day, time)
+    : overnight(service)
+      ? after || before
+      : after && before;
+
+  if (!open) {
+    throw fail('SERVICE_CLOSED', `${service.name} is not open then`, {
+      opensAt: service.weeklyHours ? null : opensAt,
+      closesAt: service.weeklyHours ? null : closesAt,
+    });
   }
 };
 

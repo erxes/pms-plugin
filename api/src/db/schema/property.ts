@@ -25,6 +25,7 @@ export const PROPERTY_TYPES = [
 ] as const;
 
 export const PROPERTY_STATUSES = ['active', 'archived'] as const;
+export const PROPERTY_MODES = ['single', 'multi'] as const;
 export const ROOM_TYPE_STATUSES = ['active', 'inactive'] as const;
 export const ROOM_STATUSES = ['vacant_clean', 'vacant_dirty', 'occupied', 'inspected'] as const;
 export const BLOCK_KINDS = ['out_of_order', 'out_of_service'] as const;
@@ -44,6 +45,7 @@ export const settings = table(
   'settings',
   {
     ...base(),
+    propertyMode: text({ enum: PROPERTY_MODES }),
     reservationPrefix: text().notNull().default('RS'),
     folioPrefix: text().notNull().default('FO'),
     maintenancePrefix: text().notNull().default('MO'),

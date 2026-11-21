@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { addProduct } from '#/test/fake-core.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { weekdayOf } from '#/lib/dates.ts';
 
 /** A hotel whose massage is open 08:00 to 18:30 and whose bar is open 18:00 to 02:00, one guest in. */
 const inHouse = async () => {
@@ -34,6 +35,38 @@ const inHouse = async () => {
 const at = (day: number, time: string) => new Date(`${daysFromNow(day)}T${time}:00Z`);
 
 describe('what an order may ask for', () => {
+  it('uses weekly hours and carries an overnight window into the next day', async () => {
+    const { org, client, bar, reservation } = await inHouse();
+    const window = { opensAt: '18:00', closesAt: '02:00' };
+
+    const weeklyHours = Array.from({ length: 7 }, (_, day) =>
+      day === weekdayOf(daysFromNow(1)) ? window : null,
+    );
+
+    const change = { id: bar.id, weeklyHours };
+
+    const order = (day: number, time: string) =>
+      client.serviceOrder.create({
+        reservationId: reservation.id,
+        serviceId: bar.id,
+        wantedAt: at(day, time),
+      });
+
+    await client.service.update(change);
+    await expect(client.service.get({ id: bar.id })).resolves.toMatchObject({ weeklyHours });
+    await expect(clientAs(newOrg()).service.get({ id: bar.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      clientAs(org, ['pms.view', 'pms.service.view']).service.update(change),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+
+    await expect(order(1, '01:30')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+    await expect(order(1, '22:00')).resolves.toMatchObject({ status: 'requested' });
+    await expect(order(2, '02:00')).resolves.toMatchObject({ status: 'requested' });
+    await expect(order(2, '18:00')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+  });
+
   it('takes a wanted time during the stay and in the service hours', async () => {
     const { client, massage, bar, reservation } = await inHouse();
 

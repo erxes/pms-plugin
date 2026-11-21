@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
@@ -9,7 +9,15 @@ import { assertNotOversold, lockRoomTypes, reservationsInRoom } from '../invento
 import { type FilterFields, Narrow, narrowed } from '../listFilter.ts';
 import { loadProperty } from '../properties/properties.ts';
 import { loadRoomType } from '../properties/roomTypes.ts';
-import { changesSomething, Id, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
+import {
+  changesSomething,
+  Id,
+  NOTHING_TO_CHANGE,
+  OptionalPage,
+  pageOf,
+  Short,
+  Text,
+} from '../shared.ts';
 import {
   changeRoomStatus,
   loadRoom,
@@ -77,11 +85,22 @@ const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() 
 const MOST_ROOMS = 2000;
 
 const list = reads(PERMISSIONS.view)
-  .input(Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() }).default({}))
-  .output(z.object({ items: z.array(Listed), capped: z.boolean() }))
+  .input(
+    Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() })
+      .extend(OptionalPage.shape)
+      .default({}),
+  )
+  .output(
+    z.object({
+      items: z.array(Listed),
+      capped: z.boolean(),
+      nextCursor: z.string().nullable().optional(),
+    }),
+  )
   .handler(async ({ input, context: { tx, member } }) => {
-    // One more than is shown, to say when there are more rooms than the list holds.
-    const listed = await tx
+    const paged = input.limit !== undefined || input.cursor !== undefined;
+
+    const query = tx
       .select({
         ...roomColumns,
         state: stateOn(TODAY),
@@ -95,6 +114,9 @@ const list = reads(PERMISSIONS.view)
         and(
           input.propertyId ? eq(rooms.propertyId, input.propertyId) : undefined,
           input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
+          input.cursor
+            ? sql`(${rooms.createdAt}, ${rooms.id}) < (select r.created_at, r.id from pms_rooms r where r.id = ${input.cursor})`
+            : undefined,
           narrowed(input, {
             fields: FILTER,
             search: [rooms.number, rooms.building, rooms.floor],
@@ -102,10 +124,17 @@ const list = reads(PERMISSIONS.view)
           }),
         ),
       )
-      .orderBy(asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number))
-      .limit(MOST_ROOMS + 1);
+      .orderBy(
+        ...(paged
+          ? [desc(rooms.createdAt), desc(rooms.id)]
+          : [asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number)]),
+      );
 
-    return { items: listed.slice(0, MOST_ROOMS), capped: listed.length > MOST_ROOMS };
+    const limit = paged ? (input.limit ?? 50) : MOST_ROOMS;
+    const rows = await query.limit(limit + 1);
+    const capped = rows.length > limit;
+
+    return paged ? { ...pageOf(rows, limit), capped } : { items: rows.slice(0, limit), capped };
   });
 
 const get = reads(PERMISSIONS.view)

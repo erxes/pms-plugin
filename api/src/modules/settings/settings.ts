@@ -32,6 +32,7 @@ const {
   nextReservationNumber: _reservations,
   nextFolioNumber: _folios,
   nextMaintenanceNumber: _orders,
+  propertyMode: _retiredMode,
   ...columns
 } = getTableColumns(settings);
 
@@ -47,6 +48,7 @@ const Settings = createSelectSchema(settings, {
   nextReservationNumber: true,
   nextFolioNumber: true,
   nextMaintenanceNumber: true,
+  propertyMode: true,
 });
 
 export type SettingsRow = z.infer<typeof Settings>;
