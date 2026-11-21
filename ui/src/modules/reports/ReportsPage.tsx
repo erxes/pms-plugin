@@ -4,13 +4,13 @@ import { Button, PageSubHeader, Skeleton, Tabs } from 'erxes-ui';
 import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { z } from 'zod';
 import { ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { hotelDay } from '~/lib/format.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
 import { ReportPeriod } from './ReportPeriod.tsx';
+import { reportRange } from './reportRange.ts';
 import { Breakdowns, DayTable, type Summary } from './ReportTables.tsx';
 
 const Occupancy = lazy(() =>
@@ -22,10 +22,6 @@ const reportParams = {
   to: parseAsString,
   section: parseAsStringLiteral(['daily', 'breakdown', 'operations']).withDefault('daily'),
 };
-
-const periodSchema = z
-  .object({ from: z.iso.date(), to: z.iso.date() })
-  .refine(({ from, to }) => from <= to);
 
 const ReportSections = () => {
   const { t } = useTranslation('pms');
@@ -74,10 +70,9 @@ export const ReportsPage = () => {
   const { t } = useTranslation('pms');
   const scope = useProperty();
   const property = scope.property;
-  const timezone = property?.timezone;
+  const today = hotelDay(property?.timezone);
   const [params, setParams] = useQueryStates(reportParams);
-  const period = periodSchema.safeParse(params).data;
-  const range = period ?? { from: hotelDay(timezone, -29), to: hotelDay(timezone) };
+  const range = reportRange(params, today);
   const { from, to } = range;
 
   const summary = useQuery(
@@ -109,11 +104,7 @@ export const ReportsPage = () => {
             >
               <IconRefresh />
             </Button>
-            <ReportPeriod
-              range={range}
-              timezone={timezone}
-              onApply={(next) => void setParams(next)}
-            />
+            <ReportPeriod range={range} today={today} onApply={(next) => void setParams(next)} />
           </>
         }
       >

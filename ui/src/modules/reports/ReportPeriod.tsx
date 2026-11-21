@@ -3,17 +3,17 @@ import { Button, DatePicker, Popover, ToggleGroup, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
-import { hotelDay } from '~/lib/format.ts';
+import { daysThrough } from './reportRange.ts';
 
 const PRESETS = [7, 30, 90];
 
 export const ReportPeriod = ({
   range,
-  timezone,
+  today,
   onApply,
 }: {
   range: DayRange;
-  timezone: string | undefined;
+  today: string;
   onApply: (range: DayRange) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -21,8 +21,7 @@ export const ReportPeriod = ({
   const [open, setOpen] = useState(false);
   const [startDay, setStartDay] = useState<string>();
   const pickerText = usePickerText();
-  const today = hotelDay(timezone);
-  const presets = PRESETS.map((days) => ({ days, from: hotelDay(timezone, 1 - days) }));
+  const presets = PRESETS.map((days) => ({ days, from: daysThrough(today, days).from }));
   const active = presets.find(({ from }) => from === range.from && range.to === today);
   const start = format.date(`${range.from}T00:00:00`, 'MMM d');
   const end = format.date(`${range.to}T00:00:00`, 'MMM d');
