@@ -1,8 +1,13 @@
-import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, or } from 'drizzle-orm';
+import { asc, getTableColumns, inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { roomBlocks, roomTypes } from '#/db/schema/property.ts';
+import { roomTypes } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { lastCheckOut, nightsOfProperty, reservationsInRoom } from './queries/availability.ts';
+import {
+  blocksInRoom,
+  lastCheckOut,
+  nightsOfProperty,
+  reservationsInRoom,
+} from './queries/availability.ts';
 import type { RoomsLeft, RoomTypeWanted, RoomWanted } from './types/availability.ts';
 
 const { orgId, syncedAt, ...typeColumns } = getTableColumns(roomTypes);
@@ -87,17 +92,7 @@ export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
     });
   }
 
-  const [block] = await tx
-    .select({ kind: roomBlocks.kind, fromDate: roomBlocks.fromDate })
-    .from(roomBlocks)
-    .where(
-      and(
-        eq(roomBlocks.roomId, room.id),
-        isNull(roomBlocks.releasedAt),
-        lt(roomBlocks.fromDate, wanted.checkOut),
-        or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, wanted.checkIn)),
-      ),
-    );
+  const [block] = await blocksInRoom(tx, wanted);
 
   if (block) {
     throw fail('ROOM_BLOCKED', `Room ${room.number} is out of order from ${block.fromDate}`);

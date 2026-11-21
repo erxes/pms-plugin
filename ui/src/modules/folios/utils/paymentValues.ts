@@ -1,9 +1,9 @@
 import { toAmountInput, fromAmountInput } from 'erxes-ui';
-import type { FolioDetail } from '~/lib/api.ts';
 import { text } from '~/lib/form.ts';
+import type { FormProps } from '@/folios/types/paymentForm.ts';
 
-export const dueOf = (folio: FolioDetail) =>
-  toAmountInput(Math.max(folio.totals.balance, 0), folio.currency);
+export const dueOf = (folio: FormProps['folio'], amountDue?: number) =>
+  toAmountInput(amountDue ?? Math.max(folio.totals.balance, 0), folio.currency);
 
 export const amountOf = (form: FormData, currency: string) => {
   const value = text(form, 'amount');

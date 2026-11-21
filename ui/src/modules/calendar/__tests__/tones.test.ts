@@ -27,6 +27,7 @@ it('uses the same category fills for the calendar legend and its bookings', () =
     { tone: 'checked_out', fill: 'bg-muted' },
     { tone: 'out_of_order', fill: 'bg-destructive/20' },
     { tone: 'out_of_service', fill: 'bg-muted' },
+    { tone: 'temporary_hold', fill: 'bg-primary/10' },
   ]);
 
   for (const { tone, fill } of fills) {

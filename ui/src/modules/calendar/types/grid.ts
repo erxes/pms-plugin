@@ -34,6 +34,7 @@ export type GridRoom = Grid['rooms'][number];
 export interface CalendarView {
   grid: Grid;
   from: string;
+  timezone: string;
   columns: DayColumn[];
   onNew?: (room: GridRoom, day: string) => void;
 }
@@ -41,6 +42,7 @@ export interface CalendarView {
 export interface CalendarGridProps {
   grid: Grid;
   from: string;
+  timezone: string;
   days: string[];
   type: string;
   onNew?: CalendarView['onNew'];

@@ -1,5 +1,7 @@
+import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useBlockBars } from '@/calendar/hooks/useBlockBars.ts';
+import { useHoldBars } from '@/calendar/hooks/useHoldBars.ts';
 import type { CalendarRoomTypeProps } from '@/calendar/types/grid.ts';
 import { reservationBars } from '@/calendar/utils/reservationBars.ts';
 import { CalendarRoomRow } from './CalendarRoomRow.tsx';
@@ -8,7 +10,9 @@ import { CalendarTypeRow } from './CalendarTypeRow.tsx';
 
 export const CalendarRoomTypeRows = ({ view, roomType }: CalendarRoomTypeProps) => {
   const { t } = useTranslation('pms');
+  const format = useFormat();
   const blockBars = useBlockBars(view);
+  const holds = useHoldBars(view, roomType.id);
   const rooms = view.grid.rooms.filter((room) => room.roomTypeId === roomType.id);
   const waiting = reservationBars(view, null, roomType.id);
   const cssVariables: Record<`--${string}`, string> = { '--lanes': '1' };
@@ -34,9 +38,22 @@ export const CalendarRoomTypeRows = ({ view, roomType }: CalendarRoomTypeProps) 
       )}
       {waiting.length > 0 && (
         <CalendarRow
-          label={<span className="truncate text-xs text-muted-foreground">{t('Unassigned')}</span>}
+          label={
+            <span className="truncate text-xs text-muted-foreground">
+              {t('Unassigned')} ({format.number(waiting.length)})
+            </span>
+          }
           columns={view.columns}
           bars={waiting}
+        />
+      )}
+      {holds.length > 0 && (
+        <CalendarRow
+          label={
+            <span className="truncate text-xs text-muted-foreground">{t('Temporary holds')}</span>
+          }
+          columns={view.columns}
+          bars={holds}
         />
       )}
     </>

@@ -1,4 +1,5 @@
 import type { Bar, CalendarView } from '@/calendar/types/grid.ts';
+import { RECORDS } from '~/lib/records.ts';
 import { spanOf } from './lanes.ts';
 
 export const reservationBars = (view: CalendarView, roomId: string | null, typeId: string) =>
@@ -18,7 +19,7 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
               label: row.guestName ?? row.number,
               title: row.guestName ? `${row.number} · ${row.guestName}` : row.number,
               tone: row.status,
-              to: `/pms/reservations/${row.id}`,
+              to: RECORDS.reservation.path(row.id),
               ...span,
             },
           ]

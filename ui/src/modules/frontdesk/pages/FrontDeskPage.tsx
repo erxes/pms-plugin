@@ -6,13 +6,17 @@ import {
   IconDoor,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { PageSubHeader, Skeleton, Tabs } from 'erxes-ui';
+import { Input, PageSubHeader, Skeleton, Tabs, useOpenRecord } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BookingList } from '~/modules/reservations/components/BookingList.tsx';
-import { DayText } from '~/components/Cells.tsx';
+import { DayText, Money } from '~/components/Cells.tsx';
+import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { reservationAdd } from '@/reservations/components/booking/ReservationAdd.tsx';
 import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { useProperty } from '~/lib/property.tsx';
+import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { Customer } from '@/reservations/components/ReservationFacts.tsx';
 import type { Board } from '@/frontdesk/types/board.ts';
@@ -29,33 +33,79 @@ const QUEUES = [
   { key: 'departures', name: 'Departures', empty: 'No departures today', icon: IconArrowUpRight },
 ] as const;
 
+const matches = (row: Board['arrivals'][number], term: string) =>
+  [row.number, row.guestName, row.customerName, row.roomNumber].some((value) =>
+    value?.toLowerCase().includes(term),
+  );
+
+const DeskBalance = ({ row }: { row: Board['arrivals'][number] }) => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+
+  return (
+    <div className="min-w-0 text-xs">
+      {row.balance !== null && row.balance !== 0 && (
+        <button
+          type="button"
+          className="text-start font-medium tabular-nums hover:underline"
+          onClick={() =>
+            open({ contentType: RECORDS.reservation.type, contentId: row.id, tab: 'folio' })
+          }
+        >
+          <span className="block font-normal text-muted-foreground">{t('Balance')}</span>
+          <Money amount={row.balance} currency={row.currency} />
+        </button>
+      )}
+    </div>
+  );
+};
+
 const DeskBoard = ({ board }: { board: Board }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const [search, setSearch] = useState('');
+  const term = search.trim().toLowerCase();
+  const canViewFolio = can('pms.folio.view');
+
+  const queues = QUEUES.map((queue) => ({
+    ...queue,
+    rows: term ? board[queue.key].filter((row) => matches(row, term)) : board[queue.key],
+  }));
 
   return (
     <Tabs defaultValue={board.overdue.length ? 'overdue' : 'arrivals'} className="min-w-0">
+      <Input
+        className="mb-2 max-w-sm"
+        type="search"
+        aria-label={t('Search by guest, room or booking number')}
+        placeholder={t('Search by guest, room or booking number')}
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+      />
       <PageSubHeader variant="flush" className="overflow-x-auto">
         <Tabs.List variant="flush" aria-label={t('Front desk')}>
-          {QUEUES.map(({ key, name, icon: Icon }) => (
+          {queues.map(({ key, name, icon: Icon, rows }) => (
             <Tabs.Trigger key={key} value={key}>
               <Icon className="size-4" aria-hidden />
               {t(name)}
               <span className="rounded-full bg-muted px-2 text-xs font-semibold tabular-nums">
-                {board[key].length}
+                {rows.length}
               </span>
             </Tabs.Trigger>
           ))}
         </Tabs.List>
       </PageSubHeader>
-      {QUEUES.map(({ key, name, empty }) => (
+      {queues.map(({ key, name, empty, rows }) => (
         <Tabs.Content key={key} value={key}>
           <div className="mt-2">
             <BookingList
-              rows={board[key]}
-              empty={t(empty)}
+              rows={rows}
+              empty={t(term ? 'No reservations match your search' : empty)}
               title={t(name)}
               day={key === 'arrivals' || key === 'overdue' ? 'checkIn' : 'checkOut'}
               renderGuest={(row) => <Customer id={row.guestId} name={row.guestName} />}
+              renderRoomState={(row) => row.roomState && <StatusBadge status={row.roomState} />}
+              renderBalance={canViewFolio ? (row) => <DeskBalance row={row} /> : undefined}
               late={key === 'overdue' ? () => true : undefined}
             />
           </div>

@@ -1,10 +1,11 @@
 import type { Bar, DayColumn, DayKind, Placed, Pick } from '@/calendar/types/grid.ts';
 import { IconPlus } from '@tabler/icons-react';
-import { Button } from 'erxes-ui';
+import { Button, useOpenRecord } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { coveredBy, lanesOf, placeAll } from '@/calendar/utils/lanes.ts';
 import { BAR_TONES, FALLBACK_TONE } from '@/calendar/constants/tones.ts';
+import { RECORDS } from '~/lib/records.ts';
 
 const CELL_KINDS: Record<DayKind, string> = {
   plain: 'pms-cell border-l',
@@ -13,6 +14,8 @@ const CELL_KINDS: Record<DayKind, string> = {
 };
 
 const CalendarBar = ({ bar }: { bar: Placed }) => {
+  const { canOpen, open } = useOpenRecord();
+
   const cssVariables: Record<`--${string}`, string> = {
     '--start': String(bar.start + 2),
     '--span': String(bar.span),
@@ -27,12 +30,27 @@ const CalendarBar = ({ bar }: { bar: Placed }) => {
       title={bar.title}
       className={`${className} focus-visible:ring-2 focus-visible:ring-ring`}
       style={cssVariables}
+      onClick={(event) => {
+        // Modified clicks keep the link's normal full-page behavior.
+        if (
+          canOpen &&
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey
+        ) {
+          event.preventDefault();
+          open({ contentType: RECORDS.reservation.type, contentId: bar.id });
+        }
+      }}
     >
       {bar.label}
     </Link>
   ) : (
     <div title={bar.title} className={className} style={cssVariables}>
-      {bar.label}
+      <span aria-hidden>{bar.label}</span>
+      <span className="sr-only">{bar.title}</span>
     </div>
   );
 };

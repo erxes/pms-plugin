@@ -194,12 +194,20 @@ export const RowSwitch = ({
   hint,
   name,
   defaultChecked,
-}: Row & { defaultChecked?: boolean }) => {
+  checked,
+  onCheckedChange,
+}: Row & Pick<ComponentProps<typeof Switch>, 'defaultChecked' | 'checked' | 'onCheckedChange'>) => {
   const id = useId();
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint} htmlFor={id}>
-      <Switch id={id} name={name} defaultChecked={defaultChecked} />
+      <Switch
+        id={id}
+        name={name}
+        defaultChecked={defaultChecked}
+        checked={checked}
+        onCheckedChange={onCheckedChange}
+      />
     </PanelFormRow>
   );
 };

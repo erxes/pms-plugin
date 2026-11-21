@@ -1,5 +1,6 @@
-import { and, eq, gt, inArray, lt, ne, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNull, lt, ne, or, type SQLWrapper, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import { roomBlocks } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import type { Night, NightsQuery, RoomWanted } from '../types/availability.ts';
 
@@ -106,7 +107,9 @@ const heldUntilDay = sql<string>`case
     then ${TODAY_THERE} + 1
   else ${reservations.checkOut} end`;
 
-export const reservationsInRoom = (tx: Tx, wanted: RoomWanted) =>
+type RoomNights = Omit<RoomWanted, 'room'> & { room: { id: string | SQLWrapper } };
+
+export const reservationsInRoom = (tx: Tx, wanted: RoomNights) =>
   tx
     .select({ id: reservations.id, number: reservations.number })
     .from(reservations)
@@ -114,8 +117,29 @@ export const reservationsInRoom = (tx: Tx, wanted: RoomWanted) =>
       and(
         eq(reservations.roomId, wanted.room.id),
         lt(reservations.checkIn, wanted.checkOut),
-        gt(heldUntilDay, wanted.checkIn),
-        keepsRoom(),
+        or(
+          and(gt(heldUntilDay, wanted.checkIn), keepsRoom()),
+          // The exclusion constraint uses the booked dates even when a guest arrives late.
+          wanted.originalCheckIn
+            ? and(
+                gt(reservations.checkOut, wanted.originalCheckIn),
+                inArray(reservations.status, ['confirmed', 'checked_in']),
+              )
+            : undefined,
+        ),
         wanted.exceptReservationId ? ne(reservations.id, wanted.exceptReservationId) : undefined,
+      ),
+    );
+
+export const blocksInRoom = (tx: Tx, wanted: RoomNights) =>
+  tx
+    .select({ fromDate: roomBlocks.fromDate })
+    .from(roomBlocks)
+    .where(
+      and(
+        eq(roomBlocks.roomId, wanted.room.id),
+        isNull(roomBlocks.releasedAt),
+        lt(roomBlocks.fromDate, wanted.checkOut),
+        or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, wanted.checkIn)),
       ),
     );

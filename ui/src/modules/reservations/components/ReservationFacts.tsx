@@ -1,11 +1,12 @@
-import { contactQueries } from '@erxes/core-contract/client';
+import { contactQueries, orpc as core } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { ContactLink, useFormat } from 'erxes-ui';
+import { ContactLink, useFormat, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
+import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { CUSTOMER_TYPE } from '~/lib/records.ts';
 import { daysBetween } from '@pms/api/dates';
@@ -18,12 +19,21 @@ const usePropertyName = (id: string) => {
   return data?.items.find((property) => property.id === id)?.name ?? '';
 };
 
-export const Customer = ({ id, name }: { id: string | null; name: string | null }) =>
-  id ? (
-    <ContactLink contentType={CUSTOMER_TYPE} contentId={id} contacts={contactQueries} />
+export const Customer = ({ id, name }: { id: string | null; name: string | null }) => {
+  const session = useQuery(core.auth.me.queryOptions({ staleTime: 60_000 }));
+  const permissions = session.data?.permissions ?? [];
+
+  return id && (permissions.includes('contacts.view') || permissions.includes('*')) ? (
+    <ContactLink
+      contentType={CUSTOMER_TYPE}
+      contentId={id}
+      contacts={contactQueries}
+      placeholder={name ?? undefined}
+    />
   ) : (
     <GuestName name={name} />
   );
+};
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
@@ -74,6 +84,14 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
 
 const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const panel = useRecordPanel();
+  const { roomId, roomNumber, folio, currency } = reservation;
+
+  const room = useQuery({
+    ...orpc.room.get.queryOptions({ input: { id: roomId ?? '' } }),
+    enabled: Boolean(roomId) && can('pms.property.view'),
+  });
 
   return (
     <DetailSection title={t('Stay')}>
@@ -87,8 +105,26 @@ const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
         {reservation.roomTypeName}
       </DetailRow>
       <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
-        {reservation.roomNumber ?? t('Not assigned')}
+        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
+          {roomNumber ?? t('Not assigned')}
+          {room.data && <StatusBadge status={room.data.state} />}
+        </span>
       </DetailRow>
+      {can('pms.folio.view') && (
+        <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
+          {panel ? (
+            <button
+              type="button"
+              onClick={() => panel.setTab('folio')}
+              className="font-medium hover:underline"
+            >
+              <Money amount={folio.totals.balance} currency={currency} />
+            </button>
+          ) : (
+            <Money amount={folio.totals.balance} currency={currency} />
+          )}
+        </DetailRow>
+      )}
       <DetailRow label={t('Adults')} icon={FIELD_ICONS.occupancy}>
         {String(reservation.adults)}
       </DetailRow>
@@ -192,10 +228,10 @@ const Notes = ({ reservation }: { reservation: ReservationDetail }) => {
 
 export const ReservationFacts = ({ reservation }: { reservation: ReservationDetail }) => (
   <>
-    <Booking reservation={reservation} />
     <Dates reservation={reservation} />
-    <Price reservation={reservation} />
+    <Booking reservation={reservation} />
+    {(reservation.specialRequests || reservation.notes) && <Notes reservation={reservation} />}
     {reservation.stay && <StaySummary stay={reservation.stay} />}
-    <Notes reservation={reservation} />
+    <Price reservation={reservation} />
   </>
 );

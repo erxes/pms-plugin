@@ -52,6 +52,7 @@ export interface Wanted {
   propertyId: string;
   checkIn: string;
   checkOut: string;
+  originalCheckIn?: string;
   exceptHoldId?: string | null;
 }
 
@@ -70,6 +71,7 @@ export const assertPlaceFree = async (tx: Tx, wanted: Wanted, place: Place) => {
       room: place.room,
       checkIn: wanted.checkIn,
       checkOut: wanted.checkOut,
+      originalCheckIn: wanted.originalCheckIn,
       exceptReservationId: wanted.id,
     });
   }

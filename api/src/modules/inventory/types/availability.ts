@@ -39,5 +39,6 @@ export interface RoomWanted {
   room: { id: string; number: string; sellable: boolean };
   checkIn: string;
   checkOut: string;
+  originalCheckIn?: string;
   exceptReservationId?: string | null;
 }

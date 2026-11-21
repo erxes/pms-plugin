@@ -18,11 +18,12 @@ import type { Payment } from '@/folios/types/folio.ts';
 import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
 import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
 
-export const RecordPaymentForm = ({ folio, done }: FormProps) => {
+export const RecordPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave(done)));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
+  const amount = dueOf(folio, amountDue);
   // One key for this form: a double press records the payment once.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
 
@@ -61,7 +62,8 @@ export const RecordPaymentForm = ({ folio, done }: FormProps) => {
         range="positive"
         name="amount"
         required
-        defaultValue={dueOf(folio)}
+        defaultValue={amount}
+        max={amountDue === undefined ? undefined : amount}
       />
       <RowInput label={t('Reference')} icon={FIELD_ICONS.code} name="reference" />
     </PanelForm>
@@ -100,9 +102,10 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
   );
 };
 
-export const RequestPaymentForm = ({ folio, done }: FormProps) => {
+export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const request = useMutation(orpc.payment.request.mutationOptions(useAfterSave()));
+  const amount = dueOf(folio, amountDue);
 
   const save = (form: FormData) =>
     request.mutate({
@@ -127,7 +130,9 @@ export const RequestPaymentForm = ({ folio, done }: FormProps) => {
         currency={folio.currency}
         range="positive"
         name="amount"
-        defaultValue={dueOf(folio)}
+        required={amountDue !== undefined}
+        defaultValue={amount}
+        max={amountDue === undefined ? undefined : amount}
       />
       <RowInput
         label={t('Expires in')}
