@@ -213,6 +213,23 @@ describe('customer API', () => {
     ).toMatchObject({ status: 'confirmed' });
   });
 
+  it("serves the website API to a core customer token with no key while the hotel's website API is on", async () => {
+    const signed = await signedInHotel();
+    const otherWebsite = await tokenFor(signed.org, signed.customer.id, '15m', 'shop');
+
+    expect(await send('/public/v1/properties', { token: signed.token })).toMatchObject({
+      status: 200,
+      body: { items: [{ id: signed.place.property.id }] },
+    });
+    expect((await send('/public/v1/properties')).status).toBe(401);
+    expect((await send('/public/v1/properties', { token: otherWebsite })).status).toBe(401);
+
+    await signed.client.website.update({ enabled: false, access: [], propertyIds: [] });
+
+    expect((await send('/public/v1/properties', { token: signed.token })).status).toBe(401);
+    expect((await send('/public/v1/properties', { key: signed.key })).status).toBe(401);
+  });
+
   it("serves a browser only on the website's own web addresses", async () => {
     const { token } = await signedInHotel();
 

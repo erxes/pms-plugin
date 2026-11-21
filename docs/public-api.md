@@ -6,6 +6,8 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 **Key:** create one in Settings › Website API and send it as `x-api-key`. Keep it on your server, never in browser or mobile app code. Replacing the key stops the old one at once; turning the API off stops every call and keeps the key.
 
+**Without a key:** a customer token core issued for the hotel's website (see Customers) also works alone, sent as `Authorization: Bearer <token>`, for core's agents. It acts as that website, answers 401 while its API is off or for another website's token, and each guest counts as one visitor in the limits.
+
 **What a key sees:** only its own organisation, only active properties, and only the properties staff chose (all when none are chosen). Another property answers 404, as if it did not exist. Each group of calls is turned on in Settings; a group that is off answers 403.
 
 **Errors** carry `code`, `status` and `message`. Branch on `code`; `message` is English, for logs. Bad input answers 400 `BAD_REQUEST` with `data.issues` naming each bad field. Other refusals have their own code and, where it helps, `data` (`NOT_FOUND` names the `record`, `TAKEN` the `field`); `/api/openapi/website.json` lists them. 401 no key, a wrong key or the API is off, 403 `API_OFF` group off, 429 too many calls, 413 a body over 100 KB. 402 `READ_ONLY` answers a call that changes something once the plugin left the hotel's plan; reading still works. 409 `CONTACT_HOTEL` means erxes refused the step (a customer, a payment): tell the guest to contact the hotel. Anything else that goes wrong on our side answers 500 in the same shape.

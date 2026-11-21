@@ -7,7 +7,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { rateLimit } from 'express-rate-limit';
 import { config } from '#/config.ts';
 import { logFailure, notVerified } from '#/lib/failures.ts';
-import { siteOfKey } from '../services/keys.ts';
+import { siteOfKey, siteOfOrg } from '../services/keys.ts';
 import { signedInWebsite } from '../services/coreWebsite.ts';
 import { websiteBooking } from '../procedures/booking.ts';
 import { websiteCatalog } from '../procedures/catalog.ts';
@@ -43,9 +43,30 @@ const customerOf = (authorization: string | undefined) =>
 
 const sites = new WeakMap<Request, Site>();
 
+/**
+ * With no key, a guest's token core issued (core's agents send one) stands for the hotel's
+ * website the guest signed in to. A wrong token costs no database read, so it needs no
+ * flooding guard.
+ */
+const guestSite = async (req: Request, res: Response, next: NextFunction) => {
+  const { authorization } = req.headers;
+  const customer = authorization ? await customerOf(authorization) : null;
+  const found = customer ? await siteOfOrg(customer.orgId) : null;
+
+  if (!customer || found?.websiteId !== customer.websiteId) {
+    return unauthorized(res, 'API key required');
+  }
+
+  sites.set(req, { ...found, customer });
+  next();
+};
+
 const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
   const key = req.header('x-api-key');
-  const found = key ? await siteOfKey(key, req.ip ?? 'unknown') : null;
+
+  if (!key) return guestSite(req, res, next);
+
+  const found = await siteOfKey(key, req.ip ?? 'unknown');
 
   if (found === 'flooding') {
     res.status(429).json(TOO_MANY);
@@ -53,7 +74,7 @@ const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
     return;
   }
 
-  if (!found) return unauthorized(res, key ? 'Invalid API key' : 'API key required');
+  if (!found) return unauthorized(res, 'Invalid API key');
 
   const { authorization } = req.headers;
   const signedIn = authorization ? await customerOf(authorization) : null;
@@ -74,8 +95,15 @@ const TOO_MANY = {
   message: 'Too many requests, try again in a minute',
 };
 
-/** The visitor a website says it is calling for (`x-visitor-id`): any id it keeps per visitor. */
+/**
+ * The visitor a website says it is calling for (`x-visitor-id`): any id it keeps per visitor.
+ * A call with a guest's token and no key is that guest's.
+ */
 const visitorOf = (req: Request) => {
+  const guest = req.header('x-api-key') ? null : sites.get(req)?.customer;
+
+  if (guest) return `customer:${guest.customerId}`;
+
   const visitor = req.header('x-visitor-id');
 
   return visitor && /^[\w.:-]{1,64}$/.test(visitor) ? visitor : null;
