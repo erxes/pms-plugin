@@ -1,3 +1,4 @@
+import { z } from 'zod';
 import type { RoomTypeRow } from '#/modules/inventory/availability.ts';
 
 export interface NightsQuery {
@@ -9,15 +10,18 @@ export interface NightsQuery {
   exceptHoldId?: string | null;
 }
 
-export interface Night {
-  roomTypeId: string;
-  night: string;
-  total: number;
-  blocked: number;
-  sold: number;
-  held: number;
-  available: number;
-}
+/** One room type on one night: its rooms and how many are blocked, sold, held and free. */
+export const Night = z.object({
+  roomTypeId: z.string(),
+  night: z.string(),
+  total: z.int(),
+  blocked: z.int(),
+  sold: z.int(),
+  held: z.int(),
+  available: z.int(),
+});
+
+export type Night = z.infer<typeof Night>;
 
 export interface RoomTypeWanted {
   propertyId: string;

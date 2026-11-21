@@ -12,6 +12,7 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { z } from 'zod';
 import { base, money, table } from '../table.ts';
 import { customers } from './customers.ts';
 import { type CancellationTier, properties, rooms, roomTypes } from './property.ts';
@@ -31,20 +32,22 @@ export const RESERVATION_STATUSES = [
 export const CHANNELS = ['direct', 'walk_in', 'phone', 'website', 'ota', 'agent', 'api'] as const;
 export const STAY_STATUSES = ['in_house', 'checked_out'] as const;
 
-export interface PriceSnapshot {
-  ratePlanId: string;
-  ratePlanCode: string;
-  ratePlanName: string;
-  mealPlan: string;
-  nights: { date: string; rateId: string; price: number; tax: number }[];
-  roomTotal: number;
-  discount: number;
-  taxPercent: number;
-  taxIncluded: boolean;
-  tax: number;
-  total: number;
-  quotedAt: string;
-}
+export const PriceSnapshot = z.object({
+  ratePlanId: z.string(),
+  ratePlanCode: z.string(),
+  ratePlanName: z.string(),
+  mealPlan: z.string(),
+  nights: z.array(z.object({ date: z.string(), rateId: z.string(), price: z.int(), tax: z.int() })),
+  roomTotal: z.int(),
+  discount: z.int(),
+  taxPercent: z.number(),
+  taxIncluded: z.boolean(),
+  tax: z.int(),
+  total: z.int(),
+  quotedAt: z.string(),
+});
+
+export type PriceSnapshot = z.infer<typeof PriceSnapshot>;
 
 export const holds = table(
   'holds',

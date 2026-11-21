@@ -33,15 +33,19 @@ export type HoldRow = z.infer<typeof Hold>;
 export const loadHold = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(holds).where(eq(holds.id, id)))[0], 'hold');
 
-export interface HoldRequest {
-  propertyId: string;
-  roomTypeId: string;
-  checkIn: string;
-  checkOut: string;
-  minutes?: number;
-  externalReference?: string | null;
-  idempotencyKey?: string;
-}
+const HoldRequest = z.object({
+  propertyId: Id,
+  roomTypeId: Id,
+  checkIn: Day,
+  checkOut: Day,
+  minutes: z
+    .int()
+    .min(1)
+    .max(60 * 24 * 14)
+    .optional(),
+  externalReference: Short.nullable().default(null),
+  idempotencyKey: IdempotencyKey.optional(),
+});
 
 const payloadOf = (hold: HoldRow) => ({
   holdId: hold.id,
@@ -53,7 +57,11 @@ const payloadOf = (hold: HoldRow) => ({
   externalReference: hold.externalReference,
 });
 
-export const placeHold = async (tx: Tx, member: PluginMember, request: HoldRequest) => {
+export const placeHold = async (
+  tx: Tx,
+  member: PluginMember,
+  request: z.input<typeof HoldRequest>,
+) => {
   if (request.idempotencyKey) await lockKey(tx, member.orgId, request.idempotencyKey);
 
   const property = await openProperty(tx, request.propertyId);
@@ -166,21 +174,7 @@ export const convertHold = async (
 };
 
 const create = writes(PERMISSIONS.reservationManage)
-  .input(
-    z.object({
-      propertyId: Id,
-      roomTypeId: Id,
-      checkIn: Day,
-      checkOut: Day,
-      minutes: z
-        .int()
-        .min(1)
-        .max(60 * 24 * 14)
-        .optional(),
-      externalReference: Short.nullable().default(null),
-      idempotencyKey: IdempotencyKey.optional(),
-    }),
-  )
+  .input(HoldRequest)
   .output(Hold)
   .handler(async ({ input, context: { tx, member } }) => placeHold(tx, member, input));
 
