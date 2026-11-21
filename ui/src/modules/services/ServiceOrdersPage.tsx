@@ -86,12 +86,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 170, (row) => (
+    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 230, (row) => (
       <TextCell>
         <DateTimeText value={row.wantedAt} timezone={row.timezone} />
       </TextCell>
     )),
-    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 140, (row) => (
+    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 180, (row) => (
       <TextCell>{duration(row.durationMinutes) || '—'}</TextCell>
     )),
     column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 130, (row) => (
@@ -99,12 +99,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
         <Money amount={row.quantity * row.unitPrice} currency={row.currency} />
       </TextCell>
     )),
-    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 170, (row) => (
+    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Row>('channel', t('Ordered by'), FIELD_ICONS.type, 120, (row) => (
+    column<Row>('channel', t('Ordered by'), FIELD_ICONS.type, 150, (row) => (
       <TextCell>{valueName(row.channel)}</TextCell>
     )),
     column<Row>('reservation', t('Reservation'), FIELD_ICONS.reservation, 140, (row) => (
@@ -113,7 +113,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('property', t('Property'), FIELD_ICONS.property, 180, (row) => (
       <TextCell>{row.propertyName}</TextCell>
     )),
-    column<Row>('createdAt', t('Ordered'), FIELD_ICONS.date, 170, (row) => (
+    column<Row>('createdAt', t('Ordered'), FIELD_ICONS.date, 230, (row) => (
       <TextCell>
         <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
       </TextCell>
@@ -160,10 +160,13 @@ export const ServiceOrdersPage = () => {
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
         records={t('records-service-orders', 'service orders')}
-        empty={t(
-          'no-service-orders',
-          'No service orders yet. Guests order from the hotel’s app while they stay; the desk orders for them from the reservation.',
-        )}
+        empty={{
+          title: t('no-service-orders', 'No service orders yet'),
+          hint: t(
+            'no-service-orders-hint',
+            'Guests order from the hotel’s app while they stay; the desk orders for them from the reservation.',
+          ),
+        }}
       />
     </ListPage>
   );

@@ -1,4 +1,4 @@
-import { PanelSection } from 'erxes-ui';
+import { Button, Collapsible } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RoomSelect, roomOf } from '@/rooms/Pickers.tsx';
@@ -37,12 +37,14 @@ export const BookingRows = ({
   propertyId,
   roomTypeId,
   roomId,
+  stayDates,
   guest,
   onGuest,
 }: {
   propertyId: string;
   roomTypeId: string;
   roomId?: string;
+  stayDates: string;
   guest: GuestPick;
   onGuest: (pick: GuestPick) => void;
 }) => {
@@ -51,7 +53,7 @@ export const BookingRows = ({
 
   return (
     <>
-      <PanelSection title={t('Guest and room')} nested>
+      <div className="flex flex-col gap-1">
         <GuestField
           label={t('Guest')}
           value={guest}
@@ -60,7 +62,7 @@ export const BookingRows = ({
         />
         {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
         <RoomSelect
-          key={roomTypeId}
+          key={`${propertyId}:${roomTypeId}:${stayDates}`}
           label={t('Room')}
           propertyId={propertyId}
           roomTypeId={roomTypeId}
@@ -73,29 +75,37 @@ export const BookingRows = ({
             icon={FIELD_ICONS.status}
             name="mode"
             options={MODES}
-            names={{ hold: t('Pending, room held'), confirm: t('Confirmed') }}
+            names={{ hold: t('Pending'), confirm: t('Confirmed') }}
             defaultValue="hold"
             hint={t('save-as-hint', 'Pending keeps the room only for the property’s hold time')}
           />
         )}
-      </PanelSection>
-      <PanelSection title={t('Details')} nested>
-        <RowSelect
-          label={t('Channel')}
-          icon={FIELD_ICONS.type}
-          name="channel"
-          options={CHANNELS}
-          defaultValue="direct"
-        />
-        <RowTextarea
-          label={t('Requests')}
-          hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
-          icon={FIELD_ICONS.description}
-          name="specialRequests"
-          rows={2}
-        />
-        <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
-      </PanelSection>
+      </div>
+      <Collapsible className="mt-3">
+        <Collapsible.Trigger render={<Button variant="ghost" size="sm" />}>
+          <Collapsible.TriggerIcon aria-hidden />
+          {t('Optional details')}
+        </Collapsible.Trigger>
+        <Collapsible.Panel keepMounted>
+          <div className="space-y-1">
+            <RowSelect
+              label={t('Channel')}
+              icon={FIELD_ICONS.type}
+              name="channel"
+              options={CHANNELS}
+              defaultValue="direct"
+            />
+            <RowTextarea
+              label={t('Requests')}
+              hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
+              icon={FIELD_ICONS.description}
+              name="specialRequests"
+              rows={2}
+            />
+            <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
+          </div>
+        </Collapsible.Panel>
+      </Collapsible>
     </>
   );
 };

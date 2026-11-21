@@ -7,15 +7,18 @@ const newReservation = async (page: Page) => {
   await page.goto('/pms/reservations');
   await page.getByRole('button', { name: 'Шинэ захиалга' }).click();
 
-  const form = page.locator('form').filter({ hasText: 'Захиалга үүсгэх' });
+  const form = page
+    .locator('form')
+    .filter({ has: page.getByRole('heading', { name: 'Хугацаа ба үнэ' }) });
 
   // The first offer is chosen once the hotel's rooms and prices are in.
-  await expect(form.getByRole('button', { name: /Үндсэн үнэ/ })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
+  await expect(form.getByRole('radio', { name: /Үндсэн үнэ/ })).toBeChecked();
 
-  return form;
+  await form.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+
+  return page
+    .locator('form')
+    .filter({ has: page.getByRole('button', { name: 'Захиалга үүсгэх' }) });
 };
 
 test('the desk books a new guest into a room and the reservation opens', async ({
@@ -29,10 +32,19 @@ test('the desk books a new guest into a room and the reservation opens', async (
   // A new person, though another run may have added a Болд Бат already.
   await page.getByRole('option', { name: '"Болд Бат" шинэ зочин нэмэх' }).click();
   await form.getByRole('textbox', { name: 'Утас' }).fill('99112233');
+  await form.getByRole('button', { name: 'Хугацаа, өрөө солих' }).click();
+  await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
+  await expect(form.getByRole('textbox', { name: 'Утас' })).toHaveValue('99112233');
   await form.getByRole('combobox', { name: /^Өрөө/ }).click();
   await page.getByRole('option', { name: /^201/ }).click();
   await form.getByRole('combobox', { name: /^Хадгалах төлөв/ }).click();
   await page.getByRole('option', { name: 'Баталгаажсан' }).click();
+  const optional = form.getByRole('button', { name: 'Нэмэлт мэдээлэл' });
+
+  await optional.click();
+  await form.getByRole('textbox', { name: 'Хүсэлт' }).fill('Орой ирнэ');
+  await optional.click();
+  await expect(form.getByRole('textbox', { name: 'Хүсэлт' })).toBeHidden();
   await expectAccessible(page);
   await expectMongolian(page);
   await form.getByRole('button', { name: 'Захиалга үүсгэх' }).click();
@@ -44,6 +56,7 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await expect(detail).toContainText('Болд Бат');
   await expect(detail).toContainText('201');
   await expect(detail).toContainText('MNT 150,000.00');
+  await expect(detail).toContainText('Орой ирнэ');
   await expectAccessible(page);
   await expectMongolian(page);
 });

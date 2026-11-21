@@ -1,5 +1,5 @@
 import { IconBellRinging } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   editorText,
   type RecordTableColumnDef,
@@ -80,8 +80,16 @@ export const ServicesPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const filters = useListFilterParams();
-  const services = useQuery(orpc.service.list.queryOptions({ input: filters }));
-  const rows = services.data ?? [];
+
+  const services = useInfiniteQuery(
+    orpc.service.page.infiniteOptions({
+      input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      initialPageParam: undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
+  const rows = services.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <ListPage
@@ -92,6 +100,7 @@ export const ServicesPage = () => {
       id="pms-service-menu"
       fields={useFields()}
       count={services.data ? rows.length : undefined}
+      capped={services.hasNextPage}
       action={
         can('pms.service.manage') && <AddButton recordType={TYPE}>{t('Add service')}</AddButton>
       }
@@ -102,11 +111,16 @@ export const ServicesPage = () => {
         rows={rows}
         loading={services.isPending}
         error={services.error}
+        hasNextPage={services.hasNextPage}
+        fetchNextPage={() => void services.fetchNextPage()}
         records={t('records-services', 'services')}
-        empty={t(
-          'no-services',
-          'No services yet. Add what guests can order during a stay: a massage, the pool, a sauna.',
-        )}
+        empty={{
+          title: t('no-services', 'No services yet'),
+          hint: t(
+            'no-services-hint',
+            'Add what guests can order during a stay: a massage, the pool, a sauna.',
+          ),
+        }}
       />
     </ListPage>
   );

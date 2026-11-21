@@ -23,63 +23,99 @@ export const Percent = ({ value }: { value: number }) => `${useFormat().number(v
 
 const daysOf = (currency: string): Column<Day>[] => [
   { header: 'Day', cell: (row) => <DayText value={row.day} /> },
-  { header: 'Rooms', cell: (row) => <Count value={row.rooms} /> },
-  { header: 'Out of order', cell: (row) => <Count value={row.outOfOrder} /> },
-  { header: 'Sold', cell: (row) => <Count value={row.sold} /> },
-  { header: 'Occupancy', cell: (row) => <Percent value={row.occupancy} /> },
-  { header: 'ADR', cell: (row) => <Money amount={row.adr} currency={currency} /> },
-  { header: 'RevPAR', cell: (row) => <Money amount={row.revPar} currency={currency} /> },
-  { header: 'Room revenue', cell: (row) => <Money amount={row.roomRevenue} currency={currency} /> },
+  { header: 'Rooms', align: 'end', cell: (row) => <Count value={row.rooms} /> },
+  { header: 'Out of order', align: 'end', cell: (row) => <Count value={row.outOfOrder} /> },
+  { header: 'Sold', align: 'end', cell: (row) => <Count value={row.sold} /> },
+  { header: 'Occupancy', align: 'end', cell: (row) => <Percent value={row.occupancy} /> },
+  { header: 'ADR', align: 'end', cell: (row) => <Money amount={row.adr} currency={currency} /> },
+  {
+    header: 'RevPAR',
+    align: 'end',
+    cell: (row) => <Money amount={row.revPar} currency={currency} />,
+  },
+  {
+    header: 'Room revenue',
+    align: 'end',
+    cell: (row) => <Money amount={row.roomRevenue} currency={currency} />,
+  },
 ];
 
 type Name = (value: string) => string;
 
 const channelsOf = (currency: string, valueName: Name): Column<Channel>[] => [
   { header: 'Channel', cell: (row) => valueName(row.channel) },
-  { header: 'Reservations', cell: (row) => <Count value={row.reservations} /> },
-  { header: 'Nights', cell: (row) => <Count value={row.nights} /> },
-  { header: 'Amount', cell: (row) => <Money amount={row.amount} currency={currency} /> },
+  { header: 'Reservations', align: 'end', cell: (row) => <Count value={row.reservations} /> },
+  { header: 'Nights', align: 'end', cell: (row) => <Count value={row.nights} /> },
+  {
+    header: 'Amount',
+    align: 'end',
+    cell: (row) => <Money amount={row.amount} currency={currency} />,
+  },
 ];
 
 const revenueOf = (currency: string, valueName: Name): Column<Revenue>[] => [
   { header: 'Kind', cell: (row) => valueName(row.kind) },
-  { header: 'Amount', cell: (row) => <Money amount={row.amount} currency={currency} /> },
+  {
+    header: 'Amount',
+    align: 'end',
+    cell: (row) => <Money amount={row.amount} currency={currency} />,
+  },
 ];
 
 const STATUSES: Column<Counted>[] = [
   { header: 'Status', cell: (row) => <StatusBadge status={row.key} /> },
-  { header: 'Reservations', cell: (row) => <Count value={row.count} /> },
+  { header: 'Reservations', align: 'end', cell: (row) => <Count value={row.count} /> },
 ];
 
-export const ReportTables = ({ summary }: { summary: Summary }) => {
+/** Each day's figures, in a box that scrolls so a long period keeps the page short. */
+export const DayTable = ({ summary }: { summary: Summary }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Section title={t('By day')}>
+      <DataList
+        rows={summary.days}
+        columns={daysOf(summary.currency)}
+        empty={t('No days')}
+        rowKey={(day) => day.day}
+        capped
+      />
+    </Section>
+  );
+};
+
+/** Where the period's reservations came from, how they stand and what the folios earned. */
+export const Breakdowns = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
   const { currency } = summary;
 
   return (
-    <>
-      <Section title={t('By day')}>
-        <DataList rows={summary.days} columns={daysOf(currency)} empty={t('No days')} />
+    <div className="grid items-start gap-4 xl:grid-cols-2">
+      <Section title={t('By channel')}>
+        <DataList
+          rows={summary.channels}
+          columns={channelsOf(currency, valueName)}
+          rowKey={(channel) => channel.channel}
+          empty={t('No reservations')}
+        />
       </Section>
-      <div className="grid gap-6 md:grid-cols-3">
-        <Section title={t('By channel')}>
-          <DataList
-            rows={summary.channels}
-            columns={channelsOf(currency, valueName)}
-            empty={t('No reservations')}
-          />
-        </Section>
-        <Section title={t('Reservations by status')}>
-          <DataList rows={summary.statuses} columns={STATUSES} empty={t('No reservations')} />
-        </Section>
-        <Section title={t('Folio revenue by kind')}>
-          <DataList
-            rows={summary.revenue}
-            columns={revenueOf(currency, valueName)}
-            empty={t('No revenue')}
-          />
-        </Section>
-      </div>
-    </>
+      <Section title={t('Reservations by status')}>
+        <DataList
+          rows={summary.statuses}
+          columns={STATUSES}
+          rowKey={(status) => status.key}
+          empty={t('No reservations')}
+        />
+      </Section>
+      <Section title={t('Folio revenue by kind')}>
+        <DataList
+          rows={summary.revenue}
+          columns={revenueOf(currency, valueName)}
+          rowKey={(revenue) => revenue.kind}
+          empty={t('No revenue')}
+        />
+      </Section>
+    </div>
   );
 };

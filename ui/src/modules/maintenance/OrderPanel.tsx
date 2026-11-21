@@ -1,3 +1,4 @@
+import { RecordDescription } from '~/components/RecordDescription.tsx';
 import {
   IconBarrierBlock,
   IconCheck,
@@ -8,11 +9,11 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
+import { type TRecordSlotProps, usePanelExpanded, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, DayText, Money, RowButton, YesNo } from '~/components/Cells.tsx';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
-import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -118,6 +119,7 @@ const useDetailActions = (order: OrderRecord): DetailAction[] => {
     },
     {
       key: 'cancel',
+      destructive: true,
       label: t('Cancel order'),
       icon: IconX,
       hidden: !manage,
@@ -142,10 +144,11 @@ const RoomLink = ({ order }: { order: OrderRecord }) => {
 
 const Facts = ({ order }: { order: OrderRecord }) => {
   const { t } = useTranslation('pms');
+  const expanded = usePanelExpanded();
   const valueName = useLabel();
 
   return (
-    <PanelSection title={t('Order')}>
+    <DetailSection title={t('Order')}>
       <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
         {order.propertyName}
       </DetailRow>
@@ -167,10 +170,12 @@ const Facts = ({ order }: { order: OrderRecord }) => {
       <DetailRow label={t('Out of order')} icon={FIELD_ICONS.status}>
         <YesNo value={order.outOfOrder} />
       </DetailRow>
-      <DetailRow label={t('Description')} icon={FIELD_ICONS.description}>
-        {order.description}
-      </DetailRow>
-    </PanelSection>
+      {!expanded && (
+        <DetailRow label={t('Description')} icon={FIELD_ICONS.description}>
+          {order.description}
+        </DetailRow>
+      )}
+    </DetailSection>
   );
 };
 
@@ -180,7 +185,7 @@ const Progress = ({ order }: { order: OrderRecord }) => {
   const time = FIELD_ICONS.time;
 
   return (
-    <PanelSection title={t('Progress')}>
+    <DetailSection title={t('Progress')}>
       <DetailRow label={t('Planned start')} icon={FIELD_ICONS.date}>
         {order.plannedStart && <DayText value={order.plannedStart} />}
       </DetailRow>
@@ -209,7 +214,7 @@ const Progress = ({ order }: { order: OrderRecord }) => {
       <DetailRow label={t('Cost reference')} icon={FIELD_ICONS.code}>
         {order.costReference}
       </DetailRow>
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -223,3 +228,30 @@ const OrderDetailOf = ({ order }: { order: OrderRecord }) => (
 export const OrderDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOne(contentId)}>{(order) => <OrderDetailOf order={order} />}</Loaded>
 );
+
+export const OrderDescription = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOne(contentId);
+  const update = useMutation(orpc.maintenance.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <RecordDescription
+          key={record.updatedAt.toString()}
+          value={record.description}
+          save={
+            can('pms.maintenance.manage') && isActive(record)
+              ? (description, onSuccess) =>
+                  update.mutate({ id: contentId, description }, { onSuccess })
+              : undefined
+          }
+          reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+          required
+        />
+      )}
+    </Loaded>
+  );
+};

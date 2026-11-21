@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -16,11 +17,16 @@ export const OrderRows = ({
   of: Pick<NonNullable<Inputs['serviceOrder']['list']>, 'reservationId' | 'serviceId'>;
   nameOf: (order: Order) => string;
 }) => {
+  const { t } = useTranslation('pms');
   const orders = useQuery(orpc.serviceOrder.list.queryOptions({ input: { ...of, limit: 100 } }));
   const items = orders.data?.items ?? [];
 
   return (
-    <RecordRows loading={orders.isPending} error={orders.error} empty={!items.length}>
+    <RecordRows
+      loading={orders.isPending}
+      error={orders.error}
+      empty={!items.length && t('No service orders yet')}
+    >
       {items.map((order) => (
         <RecordRow
           key={order.id}

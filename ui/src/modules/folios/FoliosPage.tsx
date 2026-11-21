@@ -1,10 +1,7 @@
-import { contactQueries } from '@erxes/core-contract/client';
 import { IconReceipt } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
-  ContactLink,
   type RecordTableColumnDef,
-  RecordTableInlineCell,
   type TListFilterField,
   useListFilterParams,
   useOpenRecord,
@@ -69,19 +66,19 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
-const CustomerCell = ({ row }: { row: FolioListed }) => (
-  <RecordTableInlineCell>
-    {row.customerId ? (
-      <ContactLink
-        contentType={CUSTOMER_TYPE}
-        contentId={row.customerId}
-        contacts={contactQueries}
-      />
-    ) : (
-      <span className="truncate">{row.customerName}</span>
-    )}
-  </RecordTableInlineCell>
-);
+const CustomerCell = ({ row }: { row: FolioListed }) => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+  const { customerId, customerName } = row;
+
+  return customerId ? (
+    <NameCell onOpen={() => open({ contentType: CUSTOMER_TYPE, contentId: customerId })}>
+      {customerName ?? t('Customer')}
+    </NameCell>
+  ) : (
+    <TextCell>{customerName}</TextCell>
+  );
+};
 
 const money = (amount: number, row: FolioListed) => (
   <TextCell align="end">
@@ -114,13 +111,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     column<FolioListed>('charges', t('Charges'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.charges, row),
     ),
-    column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 130, (row) =>
+    column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 220, (row) =>
       money(row.totals.paid - row.totals.refunded, row),
     ),
     column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.balance, row),
     ),
-    column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 170, (row) => (
+    column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 230, (row) => (
       <TextCell>
         <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
       </TextCell>
@@ -163,7 +160,10 @@ export const FoliosPage = () => {
         hasNextPage={folios.hasNextPage}
         fetchNextPage={() => void folios.fetchNextPage()}
         records={t('records-folios', 'folios')}
-        empty={t('no-folios', 'No folios yet. Each reservation gets one.')}
+        empty={{
+          title: t('no-folios', 'No folios yet'),
+          hint: t('no-folios-hint', 'Each reservation gets a folio for its charges and payments.'),
+        }}
       />
     </ListPage>
   );

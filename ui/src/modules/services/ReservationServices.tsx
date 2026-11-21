@@ -8,6 +8,7 @@ import { RECORDS } from '~/lib/records.ts';
 import { useReservation } from '@/reservations/reservation.ts';
 import { OrderRows } from './OrderRows.tsx';
 import { orderName } from './serviceOrder.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 const Orders = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
@@ -15,7 +16,7 @@ const Orders = ({ reservation }: { reservation: ReservationDetail }) => {
   const inHouse = reservation.status === 'checked_in';
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <TabBody>
       <OrderRows of={{ reservationId: reservation.id }} nameOf={orderName} />
       {can('pms.service.work') &&
         (inHouse ? (
@@ -28,7 +29,7 @@ const Orders = ({ reservation }: { reservation: ReservationDetail }) => {
         ) : (
           <Note>{t('Services are ordered while the guest is checked in')}</Note>
         ))}
-    </div>
+    </TabBody>
   );
 };
 

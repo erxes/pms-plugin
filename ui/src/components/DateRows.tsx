@@ -110,9 +110,13 @@ export const RowDate = ({
   );
 };
 
+/**
+ * Two dates in one picker, under its label rather than beside it: a range written out in
+ * Mongolian is wider than a panel's value column.
+ */
 export const RowRange = ({
   label,
-  icon,
+  icon: RowIcon,
   hint,
   required,
   names,
@@ -140,19 +144,30 @@ export const RowRange = ({
   };
 
   return (
-    <PanelFormRow label={label} icon={icon} hint={hint} required={required}>
+    <div className="flex min-w-0 flex-col gap-0.5 text-xs [&_button]:text-xs">
+      <span className="flex min-h-7 items-center gap-1.5 font-medium text-accent-foreground">
+        <RowIcon className="size-3.5 shrink-0" aria-hidden="true" />
+        {label}
+        {required && (
+          <span aria-hidden="true" className="text-destructive-text">
+            *
+          </span>
+        )}
+      </span>
       <DatePicker
         {...usePickerText()}
         mode="range"
         variant="outline"
+        aria-label={label}
         value={range.from ? { from: range.from, to: range.to || null } : null}
         minDate={dateOf(min)}
         clearable={!required}
         onChange={pick}
       />
+      {hint && <span className="text-muted-foreground">{hint}</span>}
       <Held name={names[0]} value={range.from} label={label} required={required} />
       <Held name={names[1]} value={range.to} label={label} required={required && !openEnded} />
-    </PanelFormRow>
+    </div>
   );
 };
 
@@ -169,11 +184,13 @@ export const TimeSelect = ({
   value,
   onChange,
   placeholder,
+  unsetLabel,
   ...trigger
 }: {
   value: string;
   onChange: (time: string) => void;
   placeholder?: string;
+  unsetLabel?: string;
 } & Omit<ComponentProps<typeof Select.Trigger>, 'children' | 'value' | 'onChange'>) => (
   <Select value={value} onValueChange={(next) => onChange(next ?? '')}>
     <Select.Trigger {...trigger}>
@@ -182,6 +199,7 @@ export const TimeSelect = ({
       </Select.Value>
     </Select.Trigger>
     <Select.Content>
+      {unsetLabel && <Select.Item value="">{unsetLabel}</Select.Item>}
       {timesWith(value).map((slot) => (
         <Select.Item key={slot} value={slot}>
           {slot}

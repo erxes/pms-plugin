@@ -42,12 +42,15 @@ export const Section = ({
   title,
   description,
   own = [],
+  action,
   children,
 }: {
   id: SectionId;
   title: string;
   description: string;
   own?: Own;
+  /** A button beside the title, such as New property. */
+  action?: ReactNode;
   children: ReactNode;
 }) => {
   const { section } = useParams();
@@ -63,6 +66,7 @@ export const Section = ({
           </span>
         }
         description={description}
+        action={action}
       >
         <OwnValues own={own} />
         {children}

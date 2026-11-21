@@ -106,7 +106,7 @@ const AddAsGuest = ({ customerId }: { customerId: string }) => {
   return (
     <div className="flex flex-col items-start gap-1 p-2">
       <Button
-        variant="outline"
+        variant="secondary"
         size="sm"
         disabled={create.isPending}
         onClick={() => create.mutate({ customerId })}

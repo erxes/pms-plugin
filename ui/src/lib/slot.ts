@@ -1,3 +1,5 @@
+import { IconAlignLeft } from '@tabler/icons-react';
+import type { TRecordSlotProps } from 'erxes-ui';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 
 // Each slot loads when a record or tab first shows it: web loads `./config` for every page.
@@ -13,3 +15,15 @@ export const slot = <M, P>(
 
     return { default: pick(loaded) };
   });
+
+/** Core shows a description in its own tab on a full-size record. */
+export const descriptionTab = <M>(
+  load: () => Promise<M>,
+  pick: (loaded: M) => ComponentType<TRecordSlotProps>,
+) => ({
+  value: 'description',
+  label: 'Description',
+  icon: IconAlignLeft,
+  component: slot(load, pick),
+  expandedOnly: true,
+});

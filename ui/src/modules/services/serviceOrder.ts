@@ -32,6 +32,9 @@ export const SERVICE_ORDER_STATUSES = [
 
 export const ORDER_CHANNELS = ['guest', 'desk'] as const;
 
+export const useService = (id: string) =>
+  useQuery(orpc.service.get.queryOptions({ input: { id } }));
+
 export const useServiceOrder = (id: string) =>
   useQuery(orpc.serviceOrder.get.queryOptions({ input: { id } }));
 

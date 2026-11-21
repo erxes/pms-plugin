@@ -1,5 +1,7 @@
 import { memberQueries } from '@erxes/core-contract/client';
-import { MemberLink, PanelFormRow, SelectMember } from 'erxes-ui';
+import { CORE_ACTOR, WEBSITE_ACTOR } from '@pms/api/actors';
+import { useQuery } from '@tanstack/react-query';
+import { MEMBER_CONTENT_TYPE, memberName, PanelFormRow, RecordChip, SelectMember } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -32,13 +34,49 @@ export const MemberField = ({
   );
 };
 
-/** A member as a chip that opens them in core's side panel; "Nobody" with none. */
+const Person = ({ id }: { id: string }) => {
+  const { t } = useTranslation('pms');
+  const team = useQuery({ ...memberQueries.team, retry: false });
+  const active = team.data?.data.find((member) => member.id === id);
+
+  const other = useQuery({
+    ...memberQueries.byIds([id]),
+    enabled: team.isSuccess && !active,
+    retry: false,
+  });
+
+  const member = active ?? other.data?.data.find((candidate) => candidate.id === id);
+  const loading = team.isPending || (team.isSuccess && !active && other.isPending);
+
+  if (!member && !loading) {
+    return <span className="text-muted-foreground">{t('Member unavailable')}</span>;
+  }
+
+  return (
+    <span className="min-w-0 [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal [&_button]:h-auto">
+      <RecordChip
+        record={{ contentType: MEMBER_CONTENT_TYPE, contentId: id }}
+        name={member ? memberName(member) : ''}
+        avatarUrl={member?.avatarUrl}
+        loading={loading}
+        failed={false}
+      />
+    </span>
+  );
+};
+
+/**
+ * Who did it, or who it is assigned to: a member as a chip that opens them in core's side
+ * panel, the website or erxes itself by name when no member acted, "Nobody" with none.
+ */
 export const MemberName = ({ id }: { id: string | null }) => {
   const { t } = useTranslation('pms');
 
-  return id ? (
-    <MemberLink memberId={id} members={memberQueries} />
-  ) : (
-    <span className="text-muted-foreground">{t('Nobody')}</span>
-  );
+  if (!id) return <span className="text-muted-foreground">{t('Nobody')}</span>;
+
+  if (id === WEBSITE_ACTOR) return t('Website');
+
+  if (id === CORE_ACTOR) return t('actor-core', 'erxes (system)');
+
+  return <Person id={id} />;
 };

@@ -1,5 +1,5 @@
 import { IconTag } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   type RecordTableColumnDef,
   type TListFilterField,
@@ -102,7 +102,7 @@ const useColumns = (
         <ParentText plan={row} names={names} />
       </TextCell>
     )),
-    column<RatePlan>('rates', t('Price rules'), FIELD_ICONS.amount, 110, (row) => (
+    column<RatePlan>('rates', t('Price rules'), FIELD_ICONS.amount, 140, (row) => (
       <TextCell align="end">{row.parentId ? '' : row.rates}</TextCell>
     )),
     column<RatePlan>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
@@ -116,8 +116,16 @@ export const RatesPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const filters = useListFilterParams();
-  const plans = useQuery(orpc.ratePlan.list.queryOptions({ input: filters }));
-  const rows = plans.data?.items ?? [];
+
+  const plans = useInfiniteQuery(
+    orpc.ratePlan.list.infiniteOptions({
+      input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      initialPageParam: undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
+  const rows = plans.data?.pages.flatMap((page) => page.items) ?? [];
   const all = useQuery(orpc.ratePlan.list.queryOptions({ input: {} }));
   const names = new Map((all.data?.items ?? []).map((plan) => [plan.id, plan.name]));
 
@@ -130,6 +138,7 @@ export const RatesPage = () => {
       id="pms-rates"
       fields={useFields()}
       count={plans.data ? rows.length : undefined}
+      capped={plans.hasNextPage}
       action={
         can('pms.rate.manage') && <AddButton recordType={TYPE}>{t('New rate plan')}</AddButton>
       }
@@ -140,8 +149,16 @@ export const RatesPage = () => {
         rows={rows}
         loading={plans.isPending}
         error={plans.error}
+        hasNextPage={plans.hasNextPage}
+        fetchNextPage={() => void plans.fetchNextPage()}
         records={t('records-rate-plans', 'rate plans')}
-        empty={t('no-rate-plans', 'No rate plans yet. A rate plan holds the prices guests pay.')}
+        empty={{
+          title: t('no-rate-plans', 'No rate plans yet'),
+          hint: t(
+            'no-rate-plans-hint',
+            'A rate plan holds the prices guests pay for each room type.',
+          ),
+        }}
       />
     </ListPage>
   );

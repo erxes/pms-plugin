@@ -1,12 +1,12 @@
 import { IconPencil, IconPlus, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, PanelSection, type TRecordSlotProps, useConfirm } from 'erxes-ui';
+import { Button, type TRecordSlotProps, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
-import { Loaded } from '~/components/Panel.tsx';
-import { RecordRows } from '~/components/RecordRows.tsx';
+import { DetailSection, Loaded } from '~/components/Panel.tsx';
+import { Note, RecordRows } from '~/components/RecordRows.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Rate, RoomType } from '~/lib/api.ts';
@@ -15,6 +15,7 @@ import { orpc } from '~/orpc.ts';
 import { RateForm, useWeekdayName } from './RateForm.tsx';
 import { type Plan, useRatePlan } from './ratePlanRecord.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 const adjusted = (amount: number, adjust: number) =>
   Math.max(Math.round(amount * (1 + adjust / 100)), 0);
@@ -92,12 +93,12 @@ const ParentNote = ({ parentId, adjust }: { parentId: string; adjust: number }) 
   const parent = useRatePlan(parentId);
 
   return (
-    <p className="px-2 py-1 text-xs text-muted-foreground">
+    <Note>
       {t('derived-from', 'From {{parent}}, {{adjust}}%', {
         parent: parent.data?.name ?? '',
         adjust: adjust > 0 ? `+${adjust}` : adjust,
       })}
-    </p>
+    </Note>
   );
 };
 
@@ -121,22 +122,28 @@ const Prices = ({
 
   if (editing) {
     return (
-      <PanelSection title={editing === 'new' ? t('New price') : t('Edit price')}>
-        <RateForm
-          ratePlanId={plan.id}
-          rate={editing === 'new' ? undefined : editing}
-          roomTypes={roomTypes}
-          currency={currency}
-          done={() => setEditing(null)}
-        />
-      </PanelSection>
+      <TabBody>
+        <DetailSection title={editing === 'new' ? t('New price') : t('Edit price')}>
+          <RateForm
+            ratePlanId={plan.id}
+            rate={editing === 'new' ? undefined : editing}
+            roomTypes={roomTypes}
+            currency={currency}
+            done={() => setEditing(null)}
+          />
+        </DetailSection>
+      </TabBody>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <TabBody>
       {plan.parentId && <ParentNote parentId={plan.parentId} adjust={plan.adjustPercent} />}
-      <RecordRows loading={rates.isPending} error={rates.error} empty={!items.length}>
+      <RecordRows
+        loading={rates.isPending}
+        error={rates.error}
+        empty={!items.length && t('No prices yet')}
+      >
         {items.map((rate) => (
           <LineRow
             key={rate.id}
@@ -165,7 +172,7 @@ const Prices = ({
           {t('Add price')}
         </Button>
       )}
-    </div>
+    </TabBody>
   );
 };
 

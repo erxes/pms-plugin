@@ -3,11 +3,13 @@ import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { SETTINGS_SECTIONS } from '@/settings/sections.ts';
+import { sectionsFor } from '@/settings/sections.ts';
+import { useAccess } from '~/lib/access.tsx';
 
 /** Settings have the sidebar to themselves: a way back, then one link per page. */
 export const SettingsLayout = ({ back, children }: { back: string; children: ReactNode }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
 
   return (
     <AppLayout
@@ -23,7 +25,7 @@ export const SettingsLayout = ({ back, children }: { back: string; children: Rea
                   <span>{t('Back to PMS')}</span>
                 </Sidebar.MenuButton>
               </Sidebar.MenuItem>
-              {SETTINGS_SECTIONS.map(({ id, name, icon }) => (
+              {sectionsFor(can).map(({ id, name, icon }) => (
                 <NavigationMenuLinkItem
                   key={id}
                   to={`/pms/settings/${id}`}

@@ -1,6 +1,7 @@
 import { type Icon, IconDots } from '@tabler/icons-react';
-import { Button, DropdownMenu, PanelSection } from 'erxes-ui';
+import { Button, DropdownMenu } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
+import { DetailSection } from './Panel.tsx';
 
 export interface PanelAction {
   label: string;
@@ -41,8 +42,20 @@ export type DetailAction = {
   label: string;
   icon: Icon;
   hidden?: boolean;
+  /** It ends or undoes the record, such as Cancel: never the filled button. */
+  destructive?: boolean;
 } & ({ form: (done: () => void) => ReactNode } | { run: () => void });
 
+const variantOf = (action: DetailAction, primary: DetailAction | undefined) => {
+  if (action === primary) return 'default';
+
+  return action.destructive ? 'ghost' : 'secondary';
+};
+
+/**
+ * A detail under its actions. The first action is what the member most likely does next and
+ * is the filled button; the rest are quiet and wrap. One with a form swaps the detail for it.
+ */
 export const WithActions = ({
   actions,
   children,
@@ -53,23 +66,24 @@ export const WithActions = ({
   const [active, setActive] = useState<string | null>(null);
   const shown = actions.filter((action) => !action.hidden);
   const current = shown.find((action) => action.key === active);
+  const primary = shown.find((action) => !action.destructive);
 
   if (current && 'form' in current) {
     return (
-      <PanelSection title={current.label} icon={current.icon}>
+      <DetailSection title={current.label} icon={current.icon}>
         {current.form(() => setActive(null))}
-      </PanelSection>
+      </DetailSection>
     );
   }
 
   return (
     <>
       {shown.length > 0 && (
-        <div className="flex flex-wrap gap-1 border-b p-3">
+        <div className="flex flex-wrap gap-1.5 px-3 pt-3">
           {shown.map((action) => (
             <Button
               key={action.key}
-              variant="outline"
+              variant={variantOf(action, primary)}
               size="sm"
               onClick={() => ('run' in action ? action.run() : setActive(action.key))}
             >

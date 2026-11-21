@@ -1,6 +1,12 @@
+import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { IconArchive, IconRestore } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { type TRecordDraftProps, type TRecordSlotProps, useConfirm } from 'erxes-ui';
+import {
+  type TRecordDraftProps,
+  type TRecordSlotProps,
+  usePanelExpanded,
+  useConfirm,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
@@ -12,6 +18,7 @@ import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { PropertyForm } from './PropertyForm.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 const useOne = (id: string) => useQuery(orpc.property.get.queryOptions({ input: { id } }));
 
@@ -71,6 +78,7 @@ export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
 
 export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();
+  const expanded = usePanelExpanded();
 
   return (
     <Loaded query={useOne(contentId)}>
@@ -78,6 +86,7 @@ export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
         <PropertyForm
           key={property.updatedAt.toString()}
           property={property}
+          hideDescription={expanded}
           readOnly={!can('pms.property.manage')}
         />
       )}
@@ -98,8 +107,12 @@ export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
   const items = roomTypes.data?.items ?? [];
 
   return (
-    <div className="flex flex-col gap-1 p-1">
-      <RecordRows loading={roomTypes.isPending} error={roomTypes.error} empty={!items.length}>
+    <TabBody>
+      <RecordRows
+        loading={roomTypes.isPending}
+        error={roomTypes.error}
+        empty={!items.length && t('No room types yet')}
+      >
         {items.map((roomType) => (
           <RecordRow
             key={roomType.id}
@@ -117,6 +130,32 @@ export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
           {t('New room type')}
         </AddRow>
       )}
-    </div>
+    </TabBody>
+  );
+};
+
+export const PropertyDescription = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOne(contentId);
+  const update = useMutation(orpc.property.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <RecordDescription
+          key={record.updatedAt.toString()}
+          value={record.description}
+          save={
+            can('pms.property.manage')
+              ? (description, onSuccess) =>
+                  update.mutate({ id: contentId, description }, { onSuccess })
+              : undefined
+          }
+          reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
   );
 };

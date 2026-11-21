@@ -7,9 +7,27 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '.';
 
+/* A list's table is as tall as its rows. erxes-ui's min-h-table is the window less 8rem, and
+   the bars above a list take more than that, so every list scrolled by the difference. */
+@utility pms-list-table {
+  --min-height-table: 0px;
+}
+
+/* The tape chart: a sticky room column, then one column per night. */
 @utility pms-calendar {
   display: grid;
-  grid-template-columns: 8rem repeat(var(--days), minmax(3rem, 1fr));
+  min-width: calc(10rem + var(--days) * 3.5rem);
+  grid-template-columns: 10rem repeat(var(--days), minmax(3.5rem, 1fr));
+}
+
+/* A room's row is one bar high at least, and grows by lane. */
+@utility pms-lanes {
+  grid-auto-rows: minmax(2.5rem, auto);
+}
+
+/* The chart scrolls both ways inside the page, so its day header and room column stay put. */
+@utility pms-calendar-frame {
+  overflow: auto;
 }
 
 @utility pms-label {
@@ -25,4 +43,14 @@
 @utility pms-bar {
   grid-column: var(--start) / span var(--span);
   grid-row: var(--lane);
+}
+
+/* A line of text across every night of a row. */
+@utility pms-across {
+  grid-column: 2 / -1;
+}
+
+/* A part of a segmented bar, as wide as its share of the whole. */
+@utility pms-share {
+  flex: var(--share) 1 0%;
 }

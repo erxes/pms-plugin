@@ -1,5 +1,11 @@
+import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection, type TRecordDraftProps, type TRecordSlotProps } from 'erxes-ui';
+import {
+  PanelSection,
+  type TRecordDraftProps,
+  type TRecordSlotProps,
+  usePanelExpanded,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import {
   Loaded,
@@ -26,7 +32,7 @@ export const ROOM_TYPE_STATUSES = ['active', 'inactive'] as const satisfies Room
 const fieldsOf = (form: FormData) => ({
   code: text(form, 'code'),
   name: text(form, 'name'),
-  description: text(form, 'description'),
+  description: form.has('description') ? text(form, 'description') : undefined,
   baseOccupancy: int(form, 'baseOccupancy'),
   maxAdults: int(form, 'maxAdults'),
   maxChildren: int(form, 'maxChildren'),
@@ -75,7 +81,15 @@ const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
   );
 };
 
-const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: string }) => {
+const Details = ({
+  roomType,
+  propertyId,
+  hideDescription,
+}: {
+  roomType?: RoomType;
+  propertyId?: string;
+  hideDescription?: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
 
@@ -105,13 +119,15 @@ const Details = ({ roomType, propertyId }: { roomType?: RoomType; propertyId?: s
         hint={t('comma-separated', 'Separate with commas')}
         defaultValue={roomType?.amenities.join(', ')}
       />
-      <RowTextarea
-        label={t('Description')}
-        icon={FIELD_ICONS.description}
-        name="description"
-        rows={2}
-        defaultValue={roomType?.description}
-      />
+      {!hideDescription && (
+        <RowTextarea
+          label={t('Description')}
+          icon={FIELD_ICONS.description}
+          name="description"
+          rows={2}
+          defaultValue={roomType?.description}
+        />
+      )}
     </>
   );
 };
@@ -122,12 +138,14 @@ const RoomTypeForm = ({
   readOnly,
   onSaved,
   onCancel,
+  hideDescription,
 }: {
   roomType?: RoomType;
   propertyId?: string;
   readOnly?: boolean;
   onSaved?: (roomType: RoomType) => void;
   onCancel?: () => void;
+  hideDescription?: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const after = useAfterChange(onSaved);
@@ -154,7 +172,7 @@ const RoomTypeForm = ({
           : t('room-type-next', 'Next: add its rooms and give it prices in a rate plan.')
       }
     >
-      <Details roomType={roomType} propertyId={propertyId} />
+      <Details roomType={roomType} propertyId={propertyId} hideDescription={hideDescription} />
       <Occupancy roomType={roomType} />
     </PanelForm>
   );
@@ -178,6 +196,7 @@ export const RoomTypeTitle = ({ contentId }: TRecordSlotProps) => {
 
 export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();
+  const expanded = usePanelExpanded();
 
   return (
     <Loaded query={useOne(contentId)}>
@@ -185,6 +204,7 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
         <RoomTypeForm
           key={roomType.updatedAt.toString()}
           roomType={roomType}
+          hideDescription={expanded}
           readOnly={!can('pms.property.manage')}
         />
       )}
@@ -199,3 +219,29 @@ export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps
     onCancel={onCancel}
   />
 );
+
+export const RoomTypeDescription = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOne(contentId);
+  const update = useMutation(orpc.roomType.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <RecordDescription
+          key={record.updatedAt.toString()}
+          value={record.description}
+          save={
+            can('pms.property.manage')
+              ? (description, onSuccess) =>
+                  update.mutate({ id: contentId, description }, { onSuccess })
+              : undefined
+          }
+          reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};

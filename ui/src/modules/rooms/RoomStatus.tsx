@@ -1,6 +1,6 @@
 import { addDays } from '@pms/api/dates';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
 import { RowRange } from '~/components/DateRows.tsx';
@@ -14,6 +14,7 @@ import { optional, text } from '~/lib/form.ts';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
+import { TabBody, tabRowSize } from '~/components/TabBody.tsx';
 
 type Block = Outputs['room']['blocks']['items'][number];
 
@@ -125,23 +126,33 @@ export const useRoomBlocks = (room: Room | undefined, open: boolean) => {
 
 const BlockLine = ({ block, release }: { block: Block; release?: () => void }) => {
   const { t } = useTranslation('pms');
+  const lastDay = block.toDate ? addDays(block.toDate, -1) : null;
 
   return (
-    <li className="flex items-center gap-2 px-2 py-1.5 text-xs">
+    <li className={cn('flex items-center gap-2 rounded-md', tabRowSize)}>
       <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-        <span className="flex items-center gap-2">
+        <span className="flex flex-wrap items-center gap-2">
           <StatusBadge status={block.releasedAt ? 'released' : block.kind} />
           <span className="text-muted-foreground">
             <DayText value={block.fromDate} />
-            {' – '}
-            {/* `toDate` is the day the room is back: the block's last day is the one before. */}
-            {block.toDate ? <DayText value={addDays(block.toDate, -1)} /> : t('Until released')}
+            {!lastDay && (
+              <>
+                {' '}
+                {'–'} {t('Until released')}
+              </>
+            )}
+            {lastDay && lastDay > block.fromDate && (
+              <>
+                {' '}
+                {'–'} <DayText value={lastDay} />
+              </>
+            )}
           </span>
         </span>
-        <span className="truncate">{block.reason}</span>
+        {block.reason && <span className="wrap-anywhere">{block.reason}</span>}
       </span>
       {release && (
-        <Button variant="outline" size="sm" onClick={release}>
+        <Button variant="secondary" size="sm" onClick={release}>
           {t('Release')}
         </Button>
       )}
@@ -150,14 +161,19 @@ const BlockLine = ({ block, release }: { block: Block; release?: () => void }) =
 };
 
 export const RoomBlocksList = ({ room }: { room: Room }) => {
+  const { t } = useTranslation('pms');
   const { can } = useAccess();
   const blocks = useRoomBlocks(room, false);
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
   const manage = can('pms.room.status');
 
   return (
-    <div className="flex flex-col gap-1 p-1">
-      <RecordRows loading={blocks.isPending} error={blocks.error} empty={!blocks.items.length}>
+    <TabBody>
+      <RecordRows
+        loading={blocks.isPending}
+        error={blocks.error}
+        empty={!blocks.items.length && t('No room blocks')}
+      >
         {blocks.items.map((block) => (
           <BlockLine
             key={block.id}
@@ -170,6 +186,6 @@ export const RoomBlocksList = ({ room }: { room: Room }) => {
           />
         ))}
       </RecordRows>
-    </div>
+    </TabBody>
   );
 };

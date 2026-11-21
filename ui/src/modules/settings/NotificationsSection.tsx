@@ -66,7 +66,7 @@ const Recipients = ({
             type="button"
             variant="outline"
             size="sm"
-            className="max-w-full justify-start sm:w-60"
+            className="h-auto min-h-7 max-w-full justify-start text-left sm:w-72"
           />
         }
       >
@@ -74,7 +74,7 @@ const Recipients = ({
         <span className="sr-only">
           {t('Who gets {{notice}}:', { notice: t(meta.label).toLowerCase() })}
         </span>
-        <span className="truncate">{summary}</span>
+        <span className="min-w-0 leading-snug wrap-anywhere whitespace-normal">{summary}</span>
       </Popover.Trigger>
       <Popover.Content align="end" className="w-80">
         <div className="flex flex-col gap-4">

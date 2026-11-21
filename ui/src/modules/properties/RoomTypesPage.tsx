@@ -1,5 +1,5 @@
 import { IconBedFlat } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   type RecordTableColumnDef,
   type TListFilterField,
@@ -69,13 +69,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
     column<RoomType>('occupancy', t('Occupancy'), FIELD_ICONS.occupancy, 120, (row) => (
       <TextCell align="end">{`${row.baseOccupancy} / ${row.maxOccupancy}`}</TextCell>
     )),
-    column<RoomType>('people', t('Adults / children'), FIELD_ICONS.guests, 150, (row) => (
+    column<RoomType>('people', t('Adults / children'), FIELD_ICONS.guests, 220, (row) => (
       <TextCell align="end">{`${row.maxAdults} / ${row.maxChildren}`}</TextCell>
     )),
     column<RoomType>('beds', t('Beds'), FIELD_ICONS.room, 160, (row) => (
       <TextCell>{row.bedConfiguration}</TextCell>
     )),
-    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 140, (row) => (
+    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 200, (row) => (
       <TextCell align="end">{row.rooms}</TextCell>
     )),
     column<RoomType>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
@@ -89,8 +89,16 @@ export const RoomTypesPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const filters = useListFilterParams();
-  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: filters }));
-  const rows = roomTypes.data?.items ?? [];
+
+  const roomTypes = useInfiniteQuery(
+    orpc.roomType.list.infiniteOptions({
+      input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      initialPageParam: undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
+  const rows = roomTypes.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <ListPage
@@ -101,6 +109,7 @@ export const RoomTypesPage = () => {
       id="pms-room-types"
       fields={useFields()}
       count={roomTypes.data ? rows.length : undefined}
+      capped={roomTypes.hasNextPage}
       action={
         can('pms.property.manage') && <AddButton recordType={TYPE}>{t('New room type')}</AddButton>
       }
@@ -111,8 +120,16 @@ export const RoomTypesPage = () => {
         rows={rows}
         loading={roomTypes.isPending}
         error={roomTypes.error}
+        hasNextPage={roomTypes.hasNextPage}
+        fetchNextPage={() => void roomTypes.fetchNextPage()}
         records={t('records-room-types', 'room types')}
-        empty={t('no-room-types', 'No room types yet. A room type is what guests book.')}
+        empty={{
+          title: t('no-room-types', 'No room types yet'),
+          hint: t(
+            'no-room-types-hint',
+            'A room type is what guests book: its beds, size and how many it sleeps.',
+          ),
+        }}
       />
     </ListPage>
   );

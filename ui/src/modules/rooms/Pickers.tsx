@@ -25,8 +25,8 @@ export const PropertyRow = ({
   onChange?: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { properties, loading } = useProperty();
-  const [only] = properties.length === 1 ? properties : [];
+  const { properties, multiple, loading } = useProperty();
+  const [only] = multiple ? [] : properties;
 
   if (only) return <input type="hidden" name="propertyId" value={only.id} />;
 

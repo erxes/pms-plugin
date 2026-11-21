@@ -1,11 +1,11 @@
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Badge, Button, PanelSection, type TRecordSlotProps, useConfirm } from 'erxes-ui';
+import { Badge, Button, cn, type TRecordSlotProps, useConfirm } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { DetailRow, Loaded, PanelForm, RowInput } from '~/components/Panel.tsx';
-import { RecordRow } from '~/components/RecordRows.tsx';
+import { DetailRow, DetailSection, Loaded, PanelForm, RowInput } from '~/components/Panel.tsx';
+import { Note, RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { GuestField, type GuestPick, NewGuestFields, newGuestOf } from '@/guests/GuestField.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
@@ -17,6 +17,7 @@ import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { Customer } from './ReservationFacts.tsx';
 import { useAllowed, useReservation } from './reservation.ts';
+import { TabBody, tabRowSize } from '~/components/TabBody.tsx';
 
 type Linked = ReservationDetail['guests'][number];
 
@@ -45,7 +46,7 @@ const GuestLine = ({
   const ids = { reservationId, customerId: guest.customerId };
 
   return (
-    <li className="flex min-h-8 items-center gap-2 px-2 text-xs">
+    <li className={cn('flex min-h-8 items-center gap-2 rounded-md', tabRowSize)}>
       <span className="min-w-0 flex-1 overflow-hidden">
         <Customer id={guest.customerId} name={guest.name} />
       </span>
@@ -116,14 +117,16 @@ const Guests = ({ reservation }: { reservation: ReservationDetail }) => {
 
   if (adding) {
     return (
-      <PanelSection title={t('Add guest')} icon={IconPlus}>
-        <AddGuestForm reservationId={reservation.id} done={() => setAdding(false)} />
-      </PanelSection>
+      <TabBody>
+        <DetailSection title={t('Add guest')} icon={IconPlus}>
+          <AddGuestForm reservationId={reservation.id} done={() => setAdding(false)} />
+        </DetailSection>
+      </TabBody>
     );
   }
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <TabBody>
       {reservation.guests.length ? (
         <ul className="flex flex-col">
           {reservation.guests.map((guest) => (
@@ -136,9 +139,7 @@ const Guests = ({ reservation }: { reservation: ReservationDetail }) => {
           ))}
         </ul>
       ) : (
-        <p className="px-2 py-1 text-xs text-muted-foreground">
-          {t('No guests on this reservation')}
-        </p>
+        <Note>{t('No guests on this reservation')}</Note>
       )}
       {manage && (
         <Button variant="ghost" size="sm" className="self-start" onClick={() => setAdding(true)}>
@@ -146,7 +147,7 @@ const Guests = ({ reservation }: { reservation: ReservationDetail }) => {
           {t('Add guest')}
         </Button>
       )}
-    </div>
+    </TabBody>
   );
 };
 
@@ -164,7 +165,7 @@ const Folio = ({ reservation }: { reservation: ReservationDetail }) => {
   const money = (amount: number) => <Money amount={amount} currency={folio.currency} />;
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <TabBody>
       {canOpen && (
         <ul className="flex flex-col">
           <RecordRow
@@ -176,7 +177,7 @@ const Folio = ({ reservation }: { reservation: ReservationDetail }) => {
           />
         </ul>
       )}
-      <PanelSection title={t('Totals')}>
+      <DetailSection title={t('Totals')}>
         <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
           <StatusBadge status={folio.status} />
         </DetailRow>
@@ -192,8 +193,8 @@ const Folio = ({ reservation }: { reservation: ReservationDetail }) => {
         <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
           {money(folio.totals.balance)}
         </DetailRow>
-      </PanelSection>
-    </div>
+      </DetailSection>
+    </TabBody>
   );
 };
 

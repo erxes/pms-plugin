@@ -5,32 +5,39 @@ import { TextCell } from './RecordList.tsx';
 
 export interface Column<T> {
   header: string;
+  align?: 'end';
   cell: (row: T) => ReactNode;
 }
 
-const defOf = <T extends object>(column: Column<T>, header: string): RecordTableColumnDef<T> => ({
+const defOf = <T extends object>(column: Column<T>, label: string): RecordTableColumnDef<T> => ({
   id: column.header,
-  header,
-  cell: ({ row }) => <TextCell>{column.cell(row.original)}</TextCell>,
+  header: () => (
+    <div className={column.align === 'end' ? 'flex justify-end' : undefined}>
+      <RecordTable.InlineHead label={label} />
+    </div>
+  ),
+  cell: ({ row }) => <TextCell align={column.align}>{column.cell(row.original)}</TextCell>,
 });
 
 export const DataList = <T extends object>({
   columns,
   rows,
   empty,
+  rowKey,
+  capped,
 }: {
   columns: Column<T>[];
   rows: T[];
   empty: string;
+  rowKey: (row: T) => string;
+  capped?: boolean;
 }) => {
   const { t } = useTranslation('pms');
 
   if (!rows.length) {
     return (
-      <Empty>
-        <Empty.Header>
-          <Empty.Description>{empty}</Empty.Description>
-        </Empty.Header>
+      <Empty variant="outline">
+        <Empty.Description>{empty}</Empty.Description>
       </Empty>
     );
   }
@@ -38,14 +45,17 @@ export const DataList = <T extends object>({
   return (
     <RecordTable.Provider
       columns={columns.map((column) => defOf(column, t(column.header)))}
-      data={rows}
+      data={rows.map((row) => ({ ...row, id: rowKey(row) }))}
+      variant="inset"
     >
-      <RecordTable>
-        <RecordTable.Header />
-        <RecordTable.Body>
-          <RecordTable.RowList />
-        </RecordTable.Body>
-      </RecordTable>
+      <RecordTable.Scroll className="h-auto" viewportClassName={capped ? 'max-h-96' : undefined}>
+        <RecordTable>
+          <RecordTable.Header />
+          <RecordTable.Body>
+            <RecordTable.RowList />
+          </RecordTable.Body>
+        </RecordTable>
+      </RecordTable.Scroll>
     </RecordTable.Provider>
   );
 };

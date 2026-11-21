@@ -159,6 +159,7 @@ const useDetailActions = (reservation: Reservation): DetailAction[] => {
     },
     {
       key: 'noShow',
+      destructive: true,
       label: t('No-show'),
       icon: IconUserOff,
       hidden: !allowed.noShow,
@@ -166,6 +167,7 @@ const useDetailActions = (reservation: Reservation): DetailAction[] => {
     },
     {
       key: 'cancel',
+      destructive: true,
       label: t('Cancel'),
       icon: IconBan,
       hidden: !allowed.cancel,

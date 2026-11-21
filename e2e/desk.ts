@@ -57,7 +57,7 @@ const MONTH_BUTTON = { next: 'Дараагийн сар руу очих', previo
  * click on a whole range starts a new one, and the picker closes once the range has an end.
  */
 export const pickDays = async (page: Page, trigger: Locator, ...days: string[]) => {
-  const calendar = page.getByRole('dialog').last();
+  const calendar = page.getByRole('dialog').and(page.locator(':not([data-ending-style])')).last();
   const inMonth = calendar.locator('[data-day]:not([data-outside])');
 
   for (const day of days) {

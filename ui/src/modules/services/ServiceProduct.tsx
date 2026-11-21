@@ -2,10 +2,10 @@ import type { Product, ProductCategory } from '@erxes/core-contract';
 import { orpc as core } from '@erxes/core-contract/client';
 import { IconCategory, IconPhoto } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Combobox, EntityPicker, PanelField, PanelSection, Popover, useUpload } from 'erxes-ui';
+import { Combobox, EntityPicker, PanelField, Popover, useUpload } from 'erxes-ui';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailRow } from '~/components/Panel.tsx';
+import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { TextRow } from '~/components/TextRow.tsx';
 import type { Inputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -102,7 +102,7 @@ export const ServiceImages = ({ product, save }: { product: Product; save: SaveS
   if (!save && !shown.length) return null;
 
   return (
-    <PanelSection title={t('Images')} icon={IconPhoto}>
+    <DetailSection title={t('Images')} icon={IconPhoto}>
       <div className="px-1 pb-2">
         {save ? (
           <ImagesField
@@ -115,7 +115,7 @@ export const ServiceImages = ({ product, save }: { product: Product; save: SaveS
           <ImagesShown value={shown} />
         )}
       </div>
-    </PanelSection>
+    </DetailSection>
   );
 };
 

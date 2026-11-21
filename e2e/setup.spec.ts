@@ -5,7 +5,9 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
   const tag = String(Date.now()).slice(-6);
   const name = `Тал ${tag}`;
 
-  await page.goto('/pms/properties');
+  // Every property starts from the same settings list.
+  await page.goto('/pms/settings/property');
+  await expect(page.getByRole('combobox', { name: 'Буудлын горим' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Шинэ буудал' }).click();
 
   const form = page.locator('form').filter({ hasText: 'Буудал үүсгэх' });
@@ -36,6 +38,16 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
   await page.goto(`/pms/properties/${property?.id ?? ''}`);
   await expect(page.getByRole('textbox', { name: 'Утас' })).toHaveValue('70112233');
   await expect(page.getByRole('textbox', { name: 'Хот' })).toHaveValue('Улаанбаатар');
+
+  await page.getByRole('tab', { name: 'Тайлбар' }).click();
+  const description = page.getByRole('tabpanel', { name: 'Тайлбар' });
+
+  await expect(description.getByRole('button', { name: 'Хадгалах' })).toHaveCount(0);
+  await description.getByRole('button', { name: 'Засах' }).click();
+  await description.getByRole('textbox', { name: 'Тайлбар' }).fill('Хотын төвд байрладаг.');
+  await description.getByRole('button', { name: 'Хадгалах' }).click();
+  await expect(description.getByText('Хотын төвд байрладаг.', { exact: true })).toBeVisible();
+  await expect(description.getByRole('button', { name: 'Хадгалах' })).toHaveCount(0);
 });
 
 test('a new room type gets a price in a new rate plan that goes live', async ({

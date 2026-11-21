@@ -10,7 +10,7 @@ import { list, optionalInt, optionalNumber, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 
-export const PROPERTY_TYPES = [
+const PROPERTY_TYPES = [
   'hotel',
   'resort',
   'camp',
@@ -19,8 +19,6 @@ export const PROPERTY_TYPES = [
   'guesthouse',
   'other',
 ] as const satisfies NonNullable<Inputs['property']['create']['type']>[];
-
-export const PROPERTY_STATUSES = ['active', 'archived'] as const satisfies Property['status'][];
 
 const INHERIT = ['inherit', 'yes', 'no'] as const;
 
@@ -36,20 +34,29 @@ const triOf = (value: boolean | null | undefined) => {
   return value ? 'yes' : 'no';
 };
 
-const fieldsOf = (form: FormData) => ({
+const identityOf = (form: FormData) => ({
   code: text(form, 'code'),
   name: text(form, 'name'),
   type: PROPERTY_TYPES.find((type) => type === text(form, 'type')) ?? 'hotel',
-  description: text(form, 'description'),
+  timezone: text(form, 'timezone'),
+  currency: text(form, 'currency').toUpperCase(),
+});
+
+const contactOf = (form: FormData) => ({
   address: text(form, 'address'),
   city: text(form, 'city'),
   country: text(form, 'country'),
   phone: text(form, 'phone'),
   email: text(form, 'email'),
-  timezone: text(form, 'timezone'),
-  currency: text(form, 'currency').toUpperCase(),
+});
+
+const aboutOf = (form: FormData) => ({
+  description: form.has('description') ? text(form, 'description') : undefined,
   amenities: list(form, 'amenities'),
   policies: text(form, 'policies'),
+});
+
+const rulesOf = (form: FormData) => ({
   holdMinutes: optionalInt(form, 'holdMinutes'),
   checkInTime: timeOf(form, 'checkInTime'),
   checkOutTime: timeOf(form, 'checkOutTime'),
@@ -197,7 +204,13 @@ const Rules = ({ property }: { property?: Property }) => {
   );
 };
 
-const About = ({ property }: { property?: Property }) => {
+const About = ({
+  property,
+  hideDescription,
+}: {
+  property?: Property;
+  hideDescription?: boolean;
+}) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -209,13 +222,15 @@ const About = ({ property }: { property?: Property }) => {
         hint={t('comma-separated', 'Separate with commas')}
         defaultValue={property?.amenities.join(', ')}
       />
-      <RowTextarea
-        label={t('Description')}
-        icon={FIELD_ICONS.description}
-        name="description"
-        rows={2}
-        defaultValue={property?.description}
-      />
+      {!hideDescription && (
+        <RowTextarea
+          label={t('Description')}
+          icon={FIELD_ICONS.description}
+          name="description"
+          rows={2}
+          defaultValue={property?.description}
+        />
+      )}
       <RowTextarea
         label={t('Policies')}
         icon={FIELD_ICONS.note}
@@ -232,11 +247,13 @@ export const PropertyForm = ({
   readOnly,
   onSaved,
   onCancel,
+  hideDescription,
 }: {
   property?: Property;
   readOnly?: boolean;
   onSaved?: (property: Property) => void;
   onCancel?: () => void;
+  hideDescription?: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const after = useAfterChange(onSaved);
@@ -245,8 +262,19 @@ export const PropertyForm = ({
   const { error, isPending } = property ? update : create;
 
   const save = (form: FormData) => {
-    if (property) update.mutate({ id: property.id, ...fieldsOf(form) });
-    else create.mutate(fieldsOf(form));
+    if (!property) {
+      create.mutate(identityOf(form));
+
+      return;
+    }
+
+    update.mutate({
+      id: property.id,
+      ...identityOf(form),
+      ...contactOf(form),
+      ...rulesOf(form),
+      ...aboutOf(form),
+    });
   };
 
   return (
@@ -267,13 +295,9 @@ export const PropertyForm = ({
       }
     >
       <Identity property={property} />
-      {property && (
-        <>
-          <Contact property={property} />
-          <Rules property={property} />
-          <About property={property} />
-        </>
-      )}
+      {property && <Contact property={property} />}
+      {property && <Rules property={property} />}
+      {property && <About property={property} hideDescription={hideDescription} />}
     </PanelForm>
   );
 };

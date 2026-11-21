@@ -6,11 +6,13 @@ import {
   PageContainer,
   type TListFilterField,
   type TCheckedListType,
+  useListFilterParams,
   useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
-import type { ElementType, ReactNode } from 'react';
+import { type ElementType, type ReactNode, useMemo } from 'react';
 import { Header } from './Page.tsx';
+import { ListPageContext } from './RecordList.tsx';
 
 export const ListPage = <const T extends string>({
   icon,
@@ -34,22 +36,30 @@ export const ListPage = <const T extends string>({
   capped?: boolean;
   action?: ReactNode;
   children: ReactNode;
-}) => (
-  <PageContainer>
-    <Header icon={icon} crumbs={[{ label: title }]} actions={action} />
-    <ViewBar recordType={recordType} allLabel={allLabel}>
-      <ListFilter
-        id={id}
-        recordType={recordType}
-        fields={fields}
-        members={memberQueries}
-        totalCount={count}
-        totalCapped={capped}
-      />
-    </ViewBar>
-    {children}
-  </PageContainer>
-);
+}) => {
+  const { filter, search } = useListFilterParams();
+  const empty = count === 0 && !filter && !search;
+
+  // The table's empty state shows the page's icon and offers the same action as its header.
+  const page = useMemo(() => ({ icon, action }), [icon, action]);
+
+  return (
+    <PageContainer>
+      <Header icon={icon} crumbs={[{ label: title }]} actions={empty ? undefined : action} />
+      <ViewBar recordType={recordType} allLabel={allLabel}>
+        <ListFilter
+          id={id}
+          recordType={recordType}
+          fields={fields}
+          members={memberQueries}
+          totalCount={count}
+          totalCapped={capped}
+        />
+      </ViewBar>
+      <ListPageContext value={page}>{children}</ListPageContext>
+    </PageContainer>
+  );
+};
 
 export const AddButton = ({
   recordType,

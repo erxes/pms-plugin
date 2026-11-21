@@ -7,6 +7,7 @@ import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 /** A property's menu of services guests can order during a stay. */
 export const PropertyServices = ({ contentId }: TRecordSlotProps) => {
@@ -17,8 +18,12 @@ export const PropertyServices = ({ contentId }: TRecordSlotProps) => {
   const lines = menu.data ?? [];
 
   return (
-    <div className="flex flex-col gap-1 p-1">
-      <RecordRows loading={menu.isPending} error={menu.error} empty={!lines.length}>
+    <TabBody>
+      <RecordRows
+        loading={menu.isPending}
+        error={menu.error}
+        empty={!lines.length && t('No services yet')}
+      >
         {lines.map((line) => (
           <RecordRow
             key={line.id}
@@ -36,6 +41,6 @@ export const PropertyServices = ({ contentId }: TRecordSlotProps) => {
           {t('Add service')}
         </AddRow>
       )}
-    </div>
+    </TabBody>
   );
 };

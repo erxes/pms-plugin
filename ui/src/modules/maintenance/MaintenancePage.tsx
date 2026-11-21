@@ -109,12 +109,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
     column<Order>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 170, (row) => (
+    column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Order>('planned', t('Planned'), FIELD_ICONS.date, 190, (row) => (
+    column<Order>('planned', t('Planned'), FIELD_ICONS.date, 230, (row) => (
       <TextCell>
         <Planned order={row} />
       </TextCell>
@@ -166,10 +166,10 @@ export const MaintenancePage = () => {
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
         records={t('records-maintenance-orders', 'maintenance orders')}
-        empty={t(
-          'no-maintenance',
-          'No maintenance orders yet. Report a problem here or from a housekeeping task.',
-        )}
+        empty={{
+          title: t('no-maintenance', 'No maintenance orders yet'),
+          hint: t('no-maintenance-hint', 'Report a problem here or from a housekeeping task.'),
+        }}
       />
     </ListPage>
   );
