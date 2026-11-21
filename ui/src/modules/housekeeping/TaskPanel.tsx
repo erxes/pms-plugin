@@ -8,11 +8,11 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
+import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, RowButton, YesNo } from '~/components/Cells.tsx';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
-import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -139,13 +139,13 @@ const Checklist = ({ task }: { task: TaskRecord }) => {
   if (!task.checklist.length) return null;
 
   return (
-    <PanelSection title={t('Checklist')}>
+    <DetailSection title={t('Checklist')}>
       {task.checklist.map((line) => (
         <DetailRow key={line.label} label={line.label} icon={FIELD_ICONS.status}>
           <YesNo value={line.done} />
         </DetailRow>
       ))}
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -154,7 +154,7 @@ const Times = ({ task }: { task: TaskRecord }) => {
   const time = FIELD_ICONS.time;
 
   return (
-    <PanelSection title={t('Progress')}>
+    <DetailSection title={t('Progress')}>
       <DetailRow label={t('Due')} icon={FIELD_ICONS.date}>
         {task.dueAt && <DateTimeText propertyId={task.propertyId} value={task.dueAt} />}
       </DetailRow>
@@ -172,7 +172,7 @@ const Times = ({ task }: { task: TaskRecord }) => {
           <MemberName id={task.inspectedBy} />
         </DetailRow>
       )}
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -182,7 +182,7 @@ const Facts = ({ task }: { task: TaskRecord }) => {
   const { open } = useOpenRecord();
 
   return (
-    <PanelSection title={t('Task')}>
+    <DetailSection title={t('Task')}>
       <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
         <RowButton onClick={() => open({ contentType: RECORDS.room.type, contentId: task.roomId })}>
           {t('Room {{number}}', { number: task.roomNumber })}
@@ -203,7 +203,7 @@ const Facts = ({ task }: { task: TaskRecord }) => {
       <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
         {task.notes}
       </DetailRow>
-    </PanelSection>
+    </DetailSection>
   );
 };
 

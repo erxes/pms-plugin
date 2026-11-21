@@ -25,6 +25,7 @@ export const registerConfigWords = () => {
       Folio: 'Фолио',
       Guest: 'Зочин',
       Guests: 'Зочид',
+      Hours: 'Цагийн хуваарь',
       'Housekeeping task': 'Цэвэрлэгээний даалгавар',
       'Maintenance order': 'Засварын захиалга',
       Description: 'Тайлбар',

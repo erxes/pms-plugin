@@ -1,73 +1,63 @@
-import { IconLayoutDashboard } from '@tabler/icons-react';
+import { IconArrowUpRight, IconBed, IconLayoutDashboard } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { useFormat } from 'erxes-ui';
+import { buttonVariants, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
-import { OutstandingStats } from '~/components/OutstandingStats.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage, Section, Stat } from '~/components/Page.tsx';
-import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { Link } from 'react-router-dom';
+import { DayText } from '~/components/Cells.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
-import type { Outputs } from '~/lib/api.ts';
+import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
+import { Headline, Operations, TodayFigures } from './OverviewFigures.tsx';
+import { RoomStates } from './RoomStates.tsx';
 import { TodayBoard } from './TodayBoard.tsx';
 
-type Overview = Outputs['report']['overview'];
-
-const Figures = ({ overview }: { overview: Overview }) => {
-  const { t } = useTranslation('pms');
-  const format = useFormat();
-  const { day, rates, outstanding, currency } = overview;
-
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-      <Stat label={t('Occupancy')} value={`${format.number(day.occupancy)}%`} />
-      {rates && (
-        <>
-          <Stat
-            label={t('ADR')}
-            value={<Money amount={Math.round(rates.adr)} currency={currency} />}
-          />
-          <Stat
-            label={t('RevPAR')}
-            value={<Money amount={Math.round(rates.revPar)} currency={currency} />}
-          />
-        </>
-      )}
-      <Stat
-        label={t('Rooms sold')}
-        value={`${format.number(day.sold)} / ${format.number(day.rooms)}`}
-        hint={t('out-of-order-count', {
-          defaultValue: '{{count}} out of order',
-          count: day.outOfOrder,
-        })}
-      />
-      <Stat label={t('Arrivals due')} value={format.number(overview.arrivalsDue)} />
-      <Stat label={t('Departures due')} value={format.number(overview.departuresDue)} />
-      <Stat label={t('In house')} value={format.number(overview.inHouse)} />
-      <Stat label={t('Pending reservations')} value={format.number(overview.pending)} />
-      <Stat label={t('Without a room')} value={format.number(overview.unassigned)} />
-      <Stat label={t('Housekeeping open')} value={format.number(overview.housekeepingOpen)} />
-      <Stat label={t('Maintenance open')} value={format.number(overview.maintenanceOpen)} />
-      <OutstandingStats outstanding={outstanding} currency={currency} />
+const Loading = () => (
+  <>
+    <Skeleton className="h-24" />
+    <div className="grid gap-4 lg:grid-cols-2">
+      <Skeleton className="h-40" />
+      <Skeleton className="h-40" />
     </div>
-  );
-};
+    <Skeleton className="h-24" />
+  </>
+);
 
-const RoomStates = ({ overview }: { overview: Overview }) => {
+const SETUP = [
+  { to: '/pms/room-types', name: 'Room types' },
+  { to: '/pms/rooms', name: 'Rooms' },
+  { to: '/pms/rates', name: 'Rates' },
+] as const;
+
+const GettingStarted = () => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
 
   return (
-    <Section title={t('Rooms today')}>
-      <ul className="flex flex-wrap gap-3">
-        {overview.roomStates.map((state) => (
-          <li key={state.key} className="flex items-center gap-2 rounded-lg border px-3 py-2">
-            <StatusBadge status={state.key} />
-            <span className="text-sm font-semibold">{format.number(state.count)}</span>
-          </li>
+    <Empty className="min-h-72">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <IconBed />
+        </Empty.Media>
+        <Empty.Title>{t('overview-no-rooms', 'This property has no rooms yet')}</Empty.Title>
+        <Empty.Description>
+          {t(
+            'overview-no-rooms-hint',
+            'Add room types, then rooms and their rates to start taking reservations.',
+          )}
+        </Empty.Description>
+      </Empty.Header>
+      <Empty.Content className="flex-row flex-wrap justify-center">
+        {SETUP.map(({ to, name }, index) => (
+          <Link
+            key={to}
+            to={to}
+            className={buttonVariants({ variant: index === 0 ? 'default' : 'outline' })}
+          >
+            {t(name)}
+          </Link>
         ))}
-      </ul>
-    </Section>
+      </Empty.Content>
+    </Empty>
   );
 };
 
@@ -79,13 +69,41 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
     orpc.report.overview.queryOptions({ input: { propertyId: property.id } }),
   );
 
+  const hasRooms = overview.data?.roomStates.some((state) => state.count > 0);
+
   return (
-    <div className="flex flex-col gap-8 p-4">
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+      <header className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-sm font-medium text-muted-foreground">
+            <DayText value={hotelDay(property.timezone)} />
+          </p>
+          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{property.name}</h1>
+        </div>
+        {hasRooms && can('pms.reservation.view') && (
+          <Link to="/pms/front-desk" className={buttonVariants({ variant: 'outline' })}>
+            {t('Front desk')} <IconArrowUpRight />
+          </Link>
+        )}
+      </header>
       <ErrorText error={overview.error} />
-      {overview.isPending && <p className="text-sm text-muted-foreground">{t('Loading…')}</p>}
-      {overview.data && <Figures overview={overview.data} />}
-      {overview.data && <RoomStates overview={overview.data} />}
-      {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
+      {overview.isPending && <Loading />}
+      {overview.data &&
+        (hasRooms ? (
+          <>
+            <Headline overview={overview.data} />
+            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
+              <div className="grid min-w-0 lg:col-span-2 xl:col-span-1">
+                <RoomStates states={overview.data.roomStates} />
+              </div>
+              <TodayFigures overview={overview.data} />
+              <Operations overview={overview.data} />
+            </div>
+            {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
+          </>
+        ) : (
+          <GettingStarted />
+        ))}
     </div>
   );
 };

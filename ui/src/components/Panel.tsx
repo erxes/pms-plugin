@@ -5,6 +5,7 @@ import {
   PanelField,
   PanelFormLayout,
   PanelFormRow,
+  PanelSection,
   Select,
   Skeleton,
   Spinner,
@@ -27,10 +28,26 @@ export const DetailRow = ({
   children: ReactNode;
 }) => (
   <PanelField label={label} icon={icon} cell={false}>
-    <span className="flex min-h-7 items-center px-2 text-xs wrap-break-word">
+    <span className="flex min-h-7 min-w-0 flex-wrap items-center gap-1 px-2 py-1 text-sm wrap-anywhere">
       {children || '—'}
     </span>
   </PanelField>
+);
+
+export const DetailSection = ({
+  title,
+  icon,
+  children,
+}: {
+  title: string;
+  icon?: Icon;
+  children: ReactNode;
+}) => (
+  <div className="min-w-0 px-3 py-2">
+    <PanelSection title={title} icon={icon} nested>
+      {children}
+    </PanelSection>
+  </div>
 );
 
 export const PanelTitle = ({

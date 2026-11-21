@@ -1,69 +1,111 @@
-import { IconChartBar } from '@tabler/icons-react';
+import { IconChartBar, IconChartPie, IconTable, IconTool } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { DatePicker, Spinner } from 'erxes-ui';
+import { Button, DatePicker, Skeleton, Tabs } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
 import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage, Stat } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { hotelDay } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
-import { Count, Percent, ReportTables, type Summary } from './ReportTables.tsx';
+import { OccupancyStrip } from './OccupancyStrip.tsx';
+import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
+import { Breakdowns, DayTable, type Summary } from './ReportTables.tsx';
 
-const Period = ({ range, onChange }: { range: DayRange; onChange: (range: DayRange) => void }) => {
+const PRESETS = [7, 30, 90];
+
+interface PeriodProps {
+  range: DayRange;
+  timezone: string | undefined;
+  onChange: (range: DayRange) => void;
+}
+
+/** The period's own picker, then the usual periods that end today. */
+const Toolbar = ({ range, timezone, onChange }: PeriodProps) => {
   const { t } = useTranslation('pms');
+  const today = hotelDay(timezone);
+  const pickerText = usePickerText();
 
   return (
-    <div className="w-72">
-      <DatePicker
-        {...usePickerText()}
-        mode="range"
-        variant="outline"
-        aria-label={t('Period')}
-        value={{ from: range.from, to: range.to || null }}
-        onChange={(picked) => onChange(rangeOf(picked))}
-      />
+    <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-wrap gap-1 rounded-md bg-muted p-1">
+        {PRESETS.map((days) => {
+          const from = hotelDay(timezone, 1 - days);
+          const active = range.from === from && range.to === today;
+
+          return (
+            <Button
+              key={days}
+              size="sm"
+              variant={active ? 'secondary' : 'ghost'}
+              aria-pressed={active}
+              onClick={() => onChange({ from, to: today })}
+            >
+              {t('last-days', { defaultValue: 'Last {{count}} days', count: days })}
+            </Button>
+          );
+        })}
+      </div>
+      <fieldset className="max-w-full">
+        <legend className="sr-only">{t('Period')}</legend>
+        <DatePicker
+          {...pickerText}
+          mode="range"
+          variant="outline"
+          aria-label={t('Period')}
+          clearable={false}
+          value={{ from: range.from, to: range.to || null }}
+          onChange={(picked) => onChange(rangeOf(picked))}
+        />
+      </fieldset>
     </div>
   );
 };
 
-const Figures = ({ summary }: { summary: Summary }) => {
+const Loading = () => (
+  <>
+    <Skeleton className="h-24" />
+    <Skeleton className="h-24" />
+    <Skeleton className="h-40" />
+  </>
+);
+
+const Body = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
-  const { total, currency } = summary;
 
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      <Stat label={t('Occupancy')} value={<Percent value={total.occupancy} />} />
-      <Stat label={t('ADR')} value={<Money amount={total.adr} currency={currency} />} />
-      <Stat label={t('RevPAR')} value={<Money amount={total.revPar} currency={currency} />} />
-      <Stat label={t('Room nights sold')} value={<Count value={total.sold} />} />
-      <Stat
-        label={t('Room revenue')}
-        value={<Money amount={total.roomRevenue} currency={currency} />}
-      />
-    </div>
-  );
-};
-
-const Work = ({ summary }: { summary: Summary }) => {
-  const { t } = useTranslation('pms');
-  const { housekeeping, maintenance, currency } = summary;
-
-  return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-      <Stat label={t('Rooms cleaned')} value={<Count value={housekeeping.done} />} />
-      <Stat
-        label={t('Average cleaning minutes')}
-        value={<Count value={housekeeping.averageMinutes} />}
-      />
-      <Stat label={t('Cleanings reopened')} value={<Count value={housekeeping.reopened} />} />
-      <Stat label={t('Repairs opened')} value={<Count value={maintenance.opened} />} />
-      <Stat label={t('Repairs completed')} value={<Count value={maintenance.completed} />} />
-      <Stat
-        label={t('Repair cost')}
-        value={<Money amount={maintenance.cost} currency={currency} />}
-      />
-    </div>
+    <>
+      <RoomFigures summary={summary} />
+      <OccupancyStrip days={summary.days} />
+      <Tabs defaultValue="daily">
+        <div className="overflow-x-auto">
+          <Tabs.List aria-label={t('Reports')}>
+            <Tabs.Trigger value="daily">
+              <IconTable />
+              {t('By day')}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="breakdown">
+              <IconChartPie />
+              {t('Report breakdown')}
+            </Tabs.Trigger>
+            <Tabs.Trigger value="operations">
+              <IconTool />
+              {t('Operations')}
+            </Tabs.Trigger>
+          </Tabs.List>
+        </div>
+        <div className="pt-4">
+          <Tabs.Content value="daily">
+            <DayTable summary={summary} />
+          </Tabs.Content>
+          <Tabs.Content value="breakdown">
+            <Breakdowns summary={summary} />
+          </Tabs.Content>
+          <Tabs.Content value="operations">
+            <WorkFigures summary={summary} />
+          </Tabs.Content>
+        </div>
+      </Tabs>
+    </>
   );
 };
 
@@ -71,7 +113,7 @@ const Report = ({ property }: { property: ActiveProperty }) => {
   const { t } = useTranslation('pms');
 
   const [range, setRange] = useState<DayRange>(() => ({
-    from: hotelDay(property.timezone, -30),
+    from: hotelDay(property.timezone, -29),
     to: hotelDay(property.timezone),
   }));
 
@@ -85,22 +127,19 @@ const Report = ({ property }: { property: ActiveProperty }) => {
   );
 
   return (
-    <div className="flex flex-col gap-6 p-4">
-      <Period range={range} onChange={setRange} />
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+        <h1 className="text-xl font-semibold tracking-tight">{property.name}</h1>
+        <Toolbar range={range} timezone={property.timezone} onChange={setRange} />
+      </header>
       <ErrorText error={summary.error} />
       {!(from && to) && (
         <p className="text-sm text-muted-foreground">
           {t('report-pick-both', 'Pick the first and the last day to see the report.')}
         </p>
       )}
-      {summary.isLoading && <Spinner area="lg" />}
-      {summary.data && (
-        <>
-          <Figures summary={summary.data} />
-          <Work summary={summary.data} />
-          <ReportTables summary={summary.data} />
-        </>
-      )}
+      {summary.isLoading && <Loading />}
+      {summary.data && <Body summary={summary.data} />}
     </div>
   );
 };

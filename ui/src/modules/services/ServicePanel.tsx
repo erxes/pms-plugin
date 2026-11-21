@@ -1,12 +1,11 @@
 import { orpc as core } from '@erxes/core-contract/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import {
   NumberField,
   PanelDescriptionEditor,
   PanelDescriptionField,
   PanelField,
   PanelFormRow,
-  PanelSection,
   Switch,
   toAmountInput,
   fromAmountInput,
@@ -16,22 +15,20 @@ import {
 } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { TextRow } from '~/components/TextRow.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import type { MenuLine } from './serviceOrder.ts';
-import { ServiceHoursSection } from './ServiceHours.tsx';
+import { type MenuLine, useService } from './serviceOrder.ts';
+import { useServiceHoursText } from './ServiceHours.tsx';
 import {
   ProductRows,
   type SaveService,
   ServiceImages,
   useServiceProduct,
 } from './ServiceProduct.tsx';
-
-const useOne = (id: string) => useQuery(orpc.service.get.queryOptions({ input: { id } }));
 
 /** Saves the fields a row changed, at once; null for a member who may not change the menu. */
 const useSave = (service: MenuLine): SaveService => {
@@ -55,7 +52,7 @@ const useSave = (service: MenuLine): SaveService => {
 };
 
 export const ServiceTitle = ({ contentId }: TRecordSlotProps) => {
-  const service = useOne(contentId);
+  const service = useService(contentId);
 
   return (
     <PanelTitle
@@ -83,7 +80,7 @@ const Pricing = ({ service, save }: { service: MenuLine; save: SaveService }) =>
   const { currency } = service;
 
   return (
-    <PanelSection title={t('Price and menu')}>
+    <DetailSection title={t('Price and menu')}>
       <PanelField label={t('Price')} icon={FIELD_ICONS.amount}>
         <NumberField
           value={Number(toAmountInput(service.price, currency))}
@@ -109,7 +106,7 @@ const Pricing = ({ service, save }: { service: MenuLine; save: SaveService }) =>
           onCheckedChange={(active) => save?.({ active })}
         />
       </PanelFormRow>
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -117,6 +114,7 @@ const Pricing = ({ service, save }: { service: MenuLine; save: SaveService }) =>
 const Detail = ({ service }: { service: MenuLine }) => {
   const { t } = useTranslation('pms');
   const expanded = usePanelExpanded();
+  const hoursText = useServiceHoursText();
   const save = useSave(service);
   // A member who may not see erxes products edits the menu line alone.
   const product = useServiceProduct(service.productId).data;
@@ -124,7 +122,7 @@ const Detail = ({ service }: { service: MenuLine }) => {
   return (
     <>
       {product && <ServiceImages key={product.id} product={product} save={save} />}
-      <PanelSection title={t('Service')}>
+      <DetailSection title={t('Service')}>
         <TextRow
           label={t('Name')}
           icon={FIELD_ICONS.name}
@@ -136,9 +134,11 @@ const Detail = ({ service }: { service: MenuLine }) => {
         <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
           {service.propertyName}
         </DetailRow>
-      </PanelSection>
+        <DetailRow label={t('Service hours')} icon={FIELD_ICONS.time}>
+          {hoursText(service) || t('Not specified')}
+        </DetailRow>
+      </DetailSection>
       <Pricing service={service} save={save} />
-      <ServiceHoursSection key={service.id} service={service} editable={Boolean(save)} />
       {!expanded && (
         <div className="px-3 pb-3">
           <PanelDescriptionField {...descriptionOf(service, save)} label={t('Description')} />
@@ -149,7 +149,7 @@ const Detail = ({ service }: { service: MenuLine }) => {
 };
 
 export const ServiceDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useOne(contentId)}>{(service) => <Detail service={service} />}</Loaded>
+  <Loaded query={useService(contentId)}>{(service) => <Detail service={service} />}</Loaded>
 );
 
 const Description = ({ service }: { service: MenuLine }) => (
@@ -158,5 +158,5 @@ const Description = ({ service }: { service: MenuLine }) => (
 
 /** The description as a full-size tab: what guests read before they order. */
 export const ServiceDescription = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useOne(contentId)}>{(service) => <Description service={service} />}</Loaded>
+  <Loaded query={useService(contentId)}>{(service) => <Description service={service} />}</Loaded>
 );

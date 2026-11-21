@@ -35,7 +35,7 @@ const fieldsOf = (form: FormData) => {
   return {
     code: text(form, 'code'),
     name: text(form, 'name'),
-    description: text(form, 'description'),
+    description: form.has('description') ? text(form, 'description') : undefined,
     mealPlan: MEAL_PLANS.find((meal) => meal === text(form, 'mealPlan')) ?? 'room_only',
     minStay: int(form, 'minStay') || 1,
     maxStay: optionalInt(form, 'maxStay'),
@@ -46,7 +46,7 @@ const fieldsOf = (form: FormData) => {
   };
 };
 
-const Details = ({ plan }: { plan?: Plan }) => {
+const Details = ({ plan, hideDescription }: { plan?: Plan; hideDescription?: boolean }) => {
   const { t } = useTranslation('pms');
   const stay = { icon: FIELD_ICONS.nights, type: 'number', min: 1, max: 365, unit: t('nights') };
 
@@ -78,13 +78,15 @@ const Details = ({ plan }: { plan?: Plan }) => {
         name="maxStay"
         defaultValue={plan?.maxStay ?? ''}
       />
-      <RowTextarea
-        label={t('Description')}
-        icon={FIELD_ICONS.description}
-        name="description"
-        rows={2}
-        defaultValue={plan?.description}
-      />
+      {!hideDescription && (
+        <RowTextarea
+          label={t('Description')}
+          icon={FIELD_ICONS.description}
+          name="description"
+          rows={2}
+          defaultValue={plan?.description}
+        />
+      )}
     </>
   );
 };
@@ -159,12 +161,14 @@ const Policy = ({ plan }: { plan?: Plan }) => {
 
 export const RatePlanForm = ({
   plan,
+  hideDescription,
   propertyId,
   readOnly,
   onSaved,
   onCancel,
 }: {
   plan?: Plan;
+  hideDescription?: boolean;
   propertyId?: string;
   readOnly?: boolean;
   onSaved?: (plan: Plan) => void;
@@ -200,7 +204,7 @@ export const RatePlanForm = ({
     >
       <RowsNameCode name={plan?.name} code={plan?.code} />
       {!plan && <PropertyRow value={scope} onChange={setChosen} />}
-      <Details plan={plan} />
+      <Details plan={plan} hideDescription={hideDescription} />
       <Derivation key={scope} plan={plan} propertyId={scope} />
       <Policy plan={plan} />
     </PanelForm>

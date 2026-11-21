@@ -1,4 +1,6 @@
+import { cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
+import { tabRowSize } from './TabBody.tsx';
 
 export const LineRow = ({
   name,
@@ -15,7 +17,7 @@ export const LineRow = ({
   muted?: boolean;
   actions?: ReactNode;
 }) => (
-  <li className="flex items-center gap-1 rounded-sm px-2 py-1.5 text-xs hover:bg-accent">
+  <li className={cn('flex items-center gap-1 rounded-md hover:bg-accent', tabRowSize)}>
     <span
       className={
         muted
@@ -27,9 +29,9 @@ export const LineRow = ({
         <span className="truncate font-medium">{name}</span>
         <span className="ml-auto flex-none tabular-nums">{amount}</span>
       </span>
-      <span className="flex w-full min-w-0 items-center gap-2 text-muted-foreground">
+      <span className="flex w-full min-w-0 flex-wrap items-center gap-x-2 text-muted-foreground">
         <span className="truncate">{detail}</span>
-        <span className="ml-auto flex-none">{date}</span>
+        <span className="ml-auto min-w-0 text-right wrap-break-word">{date}</span>
       </span>
     </span>
     <span className="w-8 flex-none">{actions}</span>

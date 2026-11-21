@@ -8,6 +8,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 const LIMIT = 30;
 
@@ -34,7 +35,7 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
   const error = lists.find((list) => list.error)?.error ?? null;
 
   return (
-    <div className="flex flex-col gap-1 p-1">
+    <TabBody>
       <RecordRows
         loading={loading || (allowed && lists.some((list) => list.isPending))}
         error={
@@ -43,7 +44,7 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
             ? { message: t('no-reservations-access', 'Your role doesn’t include reservations.') }
             : error)
         }
-        empty={!items.length}
+        empty={!items.length && t('No reservations')}
       >
         {items.map((reservation) => (
           <RecordRow
@@ -62,6 +63,6 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
           {t('New reservation')}
         </AddRow>
       )}
-    </div>
+    </TabBody>
   );
 };

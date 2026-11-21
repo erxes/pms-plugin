@@ -6,12 +6,12 @@ import {
   IconTrash,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { PanelSection, type TRecordSlotProps } from 'erxes-ui';
+import { type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
-import { Loaded } from '~/components/Panel.tsx';
+import { DetailSection, Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -29,6 +29,7 @@ import {
 } from './FolioReceipts.tsx';
 import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from './types.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 type Active =
   | { kind: 'remove' | 'refund' | 'buyer'; payment: Payment }
@@ -120,44 +121,55 @@ const ActiveForm = ({
 
   if (active.kind === 'email') {
     return (
-      <PanelSection title={t('Email receipt')} icon={IconMail}>
+      <DetailSection title={t('Email receipt')} icon={IconMail}>
         <EmailReceiptForm folio={folio} receipt={active.receipt} done={done} />
-      </PanelSection>
+      </DetailSection>
     );
   }
 
   if (active.kind === 'buyer') {
     return (
-      <PanelSection title={t('Receipt for')} icon={IconReceipt}>
+      <DetailSection title={t('Receipt for')} icon={IconReceipt}>
         <ReceiptBuyerForm payment={active.payment} done={done} />
-      </PanelSection>
+      </DetailSection>
     );
   }
 
   if (active.kind === 'remove') {
     return (
-      <PanelSection title={t('Remove payment')} icon={IconTrash}>
+      <DetailSection title={t('Remove payment')} icon={IconTrash}>
         <RemovePaymentForm payment={active.payment} currency={folio.currency} done={done} />
-      </PanelSection>
+      </DetailSection>
     );
   }
 
   return (
-    <PanelSection title={t('Refund')} icon={IconReceiptRefund}>
+    <DetailSection title={t('Refund')} icon={IconReceiptRefund}>
       <RefundForm payment={active.payment} currency={folio.currency} done={done} />
-    </PanelSection>
+    </DetailSection>
   );
 };
 
 const Payments = ({ folio }: { folio: FolioDetail }) => {
+  const { t } = useTranslation('pms');
   const valueName = useLabel();
   const [active, setActive] = useState<Active | null>(null);
 
-  if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
+  if (active) {
+    return (
+      <TabBody>
+        <ActiveForm folio={folio} active={active} done={() => setActive(null)} />
+      </TabBody>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-1 p-1">
-      <RecordRows loading={false} error={null} empty={!folio.payments.length}>
+    <TabBody>
+      <RecordRows
+        loading={false}
+        error={null}
+        empty={!folio.payments.length && t('No payments yet')}
+      >
         {folio.payments.map((payment) => (
           <LineRow
             key={payment.id}
@@ -176,7 +188,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
         ))}
       </RecordRows>
       <FolioReceipts folio={folio} onEmail={(receipt) => setActive({ kind: 'email', receipt })} />
-    </div>
+    </TabBody>
   );
 };
 

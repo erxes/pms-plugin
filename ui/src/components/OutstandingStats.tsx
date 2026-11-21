@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
 import { Money } from './Cells.tsx';
-import { Stat } from './Page.tsx';
+import { Figure } from './Figures.tsx';
 
 interface Props {
   outstanding: Outputs['report']['overview']['outstanding'];
@@ -19,13 +19,13 @@ export const OutstandingStats = ({ outstanding, currency }: Props) => {
 
   return (
     <>
-      <Stat
+      <Figure
         label={t('Outstanding balance')}
         value={<Money amount={Math.round(outstanding.balance)} currency={currency} />}
         hint={t('open-folios', { defaultValue: '{{count}} folios', count: outstanding.folios })}
       />
       {outstanding.creditFolios > 0 && (
-        <Stat
+        <Figure
           label={t('Owed to guests')}
           value={<Money amount={Math.round(outstanding.credit)} currency={currency} />}
           hint={t('open-folios', {

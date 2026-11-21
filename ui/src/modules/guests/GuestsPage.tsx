@@ -63,7 +63,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
           )),
         ]
       : []),
-    column<Row>('createdAt', t('Added'), FIELD_ICONS.date, 170, (row) => (
+    column<Row>('createdAt', t('Added'), FIELD_ICONS.date, 230, (row) => (
       <TextCell>
         <DateTimeText value={row.createdAt} />
       </TextCell>
@@ -115,7 +115,13 @@ export const GuestsPage = () => {
         hasNextPage={guests.hasNextPage}
         fetchNextPage={() => void guests.fetchNextPage()}
         records={t('records-guests', 'guests')}
-        empty={t('no-guests', 'No guests yet. A guest is added with their first reservation.')}
+        empty={{
+          title: t('no-guests', 'No guests yet'),
+          hint: t(
+            'no-guests-hint',
+            'A guest is added with their first reservation, or add one here.',
+          ),
+        }}
       />
     </ListPage>
   );

@@ -1,10 +1,10 @@
 import { IconArrowsExchange, IconBan } from '@tabler/icons-react';
-import { PanelSection, type TRecordSlotProps, useFormat } from 'erxes-ui';
+import { type TRecordSlotProps, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
-import { Loaded } from '~/components/Panel.tsx';
+import { DetailSection, Loaded } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
@@ -14,6 +14,7 @@ import { useChargeName } from './chargeName.ts';
 import { useFolio } from './folioRecord.ts';
 import { LineRow } from '~/components/LineRow.tsx';
 import type { Item } from './types.ts';
+import { TabBody } from '~/components/TabBody.tsx';
 
 type Active = { kind: 'void' | 'move'; item: Item };
 
@@ -39,16 +40,16 @@ const ActiveForm = ({
 
   if (active.kind === 'void') {
     return (
-      <PanelSection title={t('Void')} icon={IconBan}>
+      <DetailSection title={t('Void')} icon={IconBan}>
         <VoidForm item={active.item} done={done} />
-      </PanelSection>
+      </DetailSection>
     );
   }
 
   return (
-    <PanelSection title={t('Move to another folio')} icon={IconArrowsExchange}>
+    <DetailSection title={t('Move to another folio')} icon={IconArrowsExchange}>
       <MoveForm folio={folio} item={active.item} done={done} />
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -59,11 +60,17 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
   const adjust = folio.status === 'open' && can('pms.folio.adjust');
   const chargeName = useChargeName();
 
-  if (active) return <ActiveForm folio={folio} active={active} done={() => setActive(null)} />;
+  if (active) {
+    return (
+      <TabBody>
+        <ActiveForm folio={folio} active={active} done={() => setActive(null)} />
+      </TabBody>
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-1 p-1">
-      <RecordRows loading={false} error={null} empty={!folio.items.length}>
+    <TabBody>
+      <RecordRows loading={false} error={null} empty={!folio.items.length && t('No charges yet')}>
         {folio.items.map((item) => (
           <LineRow
             key={item.id}
@@ -95,7 +102,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
           />
         ))}
       </RecordRows>
-    </div>
+    </TabBody>
   );
 };
 

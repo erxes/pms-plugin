@@ -88,12 +88,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] 
     column<Task>('status', t('Status'), FIELD_ICONS.status, 160, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Task>('assignee', t('Assignee'), FIELD_ICONS.member, 170, (row) => (
+    column<Task>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Task>('due', t('Due'), FIELD_ICONS.date, 160, (row) => (
+    column<Task>('due', t('Due'), FIELD_ICONS.date, 230, (row) => (
       <TextCell>
         <DateTimeText propertyId={row.propertyId} value={row.dueAt} />
       </TextCell>
@@ -143,10 +143,10 @@ export const HousekeepingPage = () => {
         hasNextPage={tasks.hasNextPage}
         fetchNextPage={() => void tasks.fetchNextPage()}
         records={t('records-housekeeping-tasks', 'housekeeping tasks')}
-        empty={t(
-          'no-housekeeping',
-          'No housekeeping tasks yet. Each check-out adds a cleaning task.',
-        )}
+        empty={{
+          title: t('no-housekeeping', 'No housekeeping tasks yet'),
+          hint: t('no-housekeeping-hint', 'Each check-out adds a cleaning task for its room.'),
+        }}
       />
     </ListPage>
   );

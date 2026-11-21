@@ -1,5 +1,6 @@
-import { type Icon, IconExternalLink } from '@tabler/icons-react';
+import { type Icon, IconExternalLink, IconInbox } from '@tabler/icons-react';
 import {
+  Button,
   Combobox,
   Command,
   Empty,
@@ -9,10 +10,39 @@ import {
   type RecordTableColumnDef,
   RecordTableInlineCell,
 } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { createContext, type ElementType, type ReactNode, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
+
+/** A list with nothing in it yet: what is missing, and one line on where its records come from. */
+export interface ListEmpty {
+  title: string;
+  hint: string;
+}
+
+/** What `ListPage` gives its table's empty state: the page's icon and its "New …" action. */
+export const ListPageContext = createContext<{ icon: ElementType; action: ReactNode } | null>(null);
+
+const EmptyList = ({ empty }: { empty: ListEmpty }) => {
+  const page = use(ListPageContext);
+  const PageIcon = page?.icon ?? IconInbox;
+
+  return (
+    <Empty className="pointer-events-none absolute inset-x-0 top-10 bottom-0 justify-center">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <PageIcon />
+        </Empty.Media>
+        <Empty.Title>{empty.title}</Empty.Title>
+        <Empty.Description className="max-w-80">{empty.hint}</Empty.Description>
+      </Empty.Header>
+      {page?.action ? (
+        <Empty.Content className="pointer-events-auto">{page.action}</Empty.Content>
+      ) : null}
+    </Empty>
+  );
+};
 
 export const CursorTable = <T extends { id: string }>({
   tableId,
@@ -32,9 +62,11 @@ export const CursorTable = <T extends { id: string }>({
   error: { message: string } | null;
   hasNextPage?: boolean;
   fetchNextPage?: () => void;
-  records: string;
-  empty: ReactNode;
+  records?: string;
+  empty: ListEmpty;
 }) => {
+  const { t } = useTranslation('pms');
+
   // A failed first page has nothing to show. A failed later page keeps the rows already here.
   if (error && !rows.length) return <ErrorText error={error} />;
 
@@ -43,46 +75,63 @@ export const CursorTable = <T extends { id: string }>({
       columns={columns}
       data={rows}
       stickyColumns={['more', 'name']}
-      className="m-3"
+      className="m-3 flex flex-col pms-list-table"
       tableId={tableId}
     >
-      <RecordTable.CursorProvider dataLength={rows.length} hasNextPage={hasNextPage}>
-        <RecordTable>
-          <RecordTable.Header />
-          <RecordTable.Body>
-            {loading ? <RecordTable.RowSkeleton rows={8} /> : <RecordTable.RowList />}
-            {fetchNextPage && <RecordTable.CursorForwardSkeleton handleFetchMore={fetchNextPage} />}
-          </RecordTable.Body>
-        </RecordTable>
-      </RecordTable.CursorProvider>
-      {error && <ErrorText error={error} />}
-      {!loading && rows.length === 0 && (
-        <ListFilterEmpty
-          records={records}
-          fallback={
-            <Empty className="absolute inset-x-0 top-1/4">
-              <Empty.Header>
-                <Empty.Title>{empty}</Empty.Title>
-              </Empty.Header>
-            </Empty>
-          }
-        />
+      <div className="min-h-0 flex-1">
+        <RecordTable.CursorProvider dataLength={rows.length} hasNextPage={hasNextPage}>
+          <RecordTable>
+            <RecordTable.Header />
+            <RecordTable.Body>
+              {loading ? <RecordTable.RowSkeleton rows={8} /> : <RecordTable.RowList />}
+              {fetchNextPage && !error && (
+                <RecordTable.CursorForwardSkeleton handleFetchMore={fetchNextPage} />
+              )}
+            </RecordTable.Body>
+          </RecordTable>
+        </RecordTable.CursorProvider>
+      </div>
+      {error && (
+        <div className="flex shrink-0 flex-wrap items-center gap-2 p-2">
+          <ErrorText error={error} />
+          {hasNextPage && fetchNextPage && (
+            <Button size="sm" variant="outline" onClick={fetchNextPage}>
+              {t('Retry')}
+            </Button>
+          )}
+        </div>
       )}
+      {!loading &&
+        rows.length === 0 &&
+        (records ? (
+          <ListFilterEmpty records={records} fallback={<EmptyList empty={empty} />} />
+        ) : (
+          <EmptyList empty={empty} />
+        ))}
     </RecordTable.Provider>
   );
 };
 
 export const NameCell = ({ children, onOpen }: { children: ReactNode; onOpen: () => void }) => (
   <RecordTableInlineCell>
-    <RecordTableInlineCell.Anchor onClick={onOpen}>
-      <span className="flex min-w-0 gap-1.5 truncate">{children}</span>
+    <RecordTableInlineCell.Anchor
+      className="h-auto min-w-0 max-w-full whitespace-normal"
+      onClick={onOpen}
+    >
+      <span className="min-w-0 py-0.5 leading-tight wrap-anywhere">{children}</span>
     </RecordTableInlineCell.Anchor>
   </RecordTableInlineCell>
 );
 
 export const TextCell = ({ children, align }: { children: ReactNode; align?: 'end' }) => (
-  <RecordTableInlineCell className={align === 'end' ? 'justify-end' : undefined}>
-    <span className={align === 'end' ? 'truncate tabular-nums' : 'truncate'}>{children}</span>
+  <RecordTableInlineCell
+    className={
+      align === 'end'
+        ? 'h-auto min-h-8 justify-end whitespace-normal'
+        : 'h-auto min-h-8 whitespace-normal'
+    }
+  >
+    <span className="min-w-0 py-1.5 leading-tight wrap-anywhere tabular-nums">{children}</span>
   </RecordTableInlineCell>
 );
 
@@ -128,7 +177,19 @@ export const column = <T extends object>(
   cell: (row: T) => ReactNode,
 ): RecordTableColumnDef<T> => ({
   id,
-  header: () => <RecordTable.InlineHead icon={icon} label={label} />,
+  header: () => {
+    const Icon = icon;
+
+    return (
+      <span
+        className="flex items-center gap-1 py-1 font-sans leading-tight whitespace-normal normal-case"
+        title={label}
+      >
+        <Icon className="size-4 shrink-0" aria-hidden />
+        <span className="min-w-0 wrap-anywhere">{label}</span>
+      </span>
+    );
+  },
   size,
   cell: ({ row }) => cell(row.original),
 });

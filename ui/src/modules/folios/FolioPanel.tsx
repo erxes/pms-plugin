@@ -1,4 +1,4 @@
-import { contactQueries, memberQueries } from '@erxes/core-contract/client';
+import { contactQueries } from '@erxes/core-contract/client';
 import {
   IconAdjustments,
   IconCash,
@@ -8,18 +8,12 @@ import {
   IconPlus,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import {
-  ContactLink,
-  MemberLink,
-  PanelSection,
-  type TRecordSlotProps,
-  useConfirm,
-  useOpenRecord,
-} from 'erxes-ui';
+import { ContactLink, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money, RowButton } from '~/components/Cells.tsx';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
-import { DetailRow, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { MemberName } from '~/components/MemberField.tsx';
+import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail as Folio } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -97,7 +91,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
   const { open } = useOpenRecord();
 
   return (
-    <PanelSection title={t('Folio')}>
+    <DetailSection title={t('Folio')}>
       <DetailRow label={t('Reservation')} icon={FIELD_ICONS.reservation}>
         <RowButton
           onClick={() =>
@@ -120,10 +114,10 @@ const Facts = ({ folio }: { folio: Folio }) => {
       )}
       {folio.closedBy && (
         <DetailRow label={t('Closed by')} icon={FIELD_ICONS.member}>
-          <MemberLink memberId={folio.closedBy} members={memberQueries} />
+          <MemberName id={folio.closedBy} />
         </DetailRow>
       )}
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -132,7 +126,7 @@ const Totals = ({ folio }: { folio: Folio }) => {
   const { totals, currency } = folio;
 
   return (
-    <PanelSection title={t('Totals')}>
+    <DetailSection title={t('Totals')}>
       <DetailRow label={t('Charges')} icon={FIELD_ICONS.amount}>
         <Money amount={totals.charges} currency={currency} />
       </DetailRow>
@@ -145,7 +139,7 @@ const Totals = ({ folio }: { folio: Folio }) => {
       <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
         <Money amount={totals.balance} currency={currency} />
       </DetailRow>
-    </PanelSection>
+    </DetailSection>
   );
 };
 

@@ -112,7 +112,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
       <TextCell>{row.roomTypeName}</TextCell>
     )),
     col('room', t('Room'), FIELD_ICONS.room, 90, (row) => <TextCell>{row.roomNumber}</TextCell>),
-    col('stay', t('Stay'), FIELD_ICONS.date, 140, (row) => (
+    col('stay', t('Stay'), FIELD_ICONS.date, 200, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />
       </TextCell>
@@ -126,7 +126,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
-    col('total', t('Total'), FIELD_ICONS.amount, 120, (row) => (
+    col('total', t('Total'), FIELD_ICONS.amount, 150, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
       </TextCell>
@@ -175,7 +175,13 @@ export const ReservationsPage = () => {
         hasNextPage={reservations.hasNextPage}
         fetchNextPage={() => void reservations.fetchNextPage()}
         records={t('records-reservations', 'reservations')}
-        empty={t('no-reservations', 'No reservations yet. Book the first stay.')}
+        empty={{
+          title: t('no-reservations', 'No reservations yet'),
+          hint: t(
+            'no-reservations-hint',
+            'Book the first stay here, or let your website send bookings.',
+          ),
+        }}
       />
     </ListPage>
   );

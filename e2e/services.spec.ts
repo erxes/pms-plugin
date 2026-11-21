@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import { action, book, daysFromNow, detailOf, openReservation, saves, statusIs } from './desk.ts';
 import { expect, expectAccessible, expectMongolian, expectRefused, test } from './fixtures.ts';
 
@@ -6,7 +7,27 @@ const MASSAGE = 8_000_000;
 
 test.use({ timezoneId: 'UTC' });
 
-test('the desk sets daily service hours and edits the duration after reopening the service', async ({
+/** The service's Hours tab on its own page: the hours, their form and the day view. */
+const openHours = async (page: Page) => {
+  // Description is the first tab of a service's page, so the tab list is in once it shows.
+  await page.getByRole('tab', { name: 'Тайлбар' }).waitFor();
+
+  // Core moves the tabs that don't fit under its More menu.
+  const tab = page.getByRole('tab', { name: 'Цагийн хуваарь' });
+
+  if (await tab.count()) {
+    await tab.click();
+  } else {
+    await page.getByRole('button', { name: /бусад$/u }).click();
+    await page.getByRole('menuitem', { name: 'Цагийн хуваарь' }).click();
+  }
+
+  return page
+    .getByRole('tabpanel')
+    .filter({ has: page.getByRole('button', { name: 'Үйлчилгээний цаг засах' }) });
+};
+
+test('the desk sets weekly service hours after reopening the service', async ({
   page,
   pms,
   hotel,
@@ -27,13 +48,22 @@ test('the desk sets daily service hours and edits the duration after reopening t
   const [service] = await pms.service.list({ propertyId: hotel.property.id });
   expect(service).toMatchObject({ opensAt: '09:00', closesAt: '18:00', durationMinutes: 90 });
   await page.goto(`/pms/services/${service?.id}`);
-  await expect(page.getByText('09:00–18:00 · 1 цаг 30 минут', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Үйлчилгээний цаг засах' }).click();
+
+  // The hours are on the service's Hours tab; the detail only says them.
+  const hours = await openHours(page);
+
+  await expect(hours.getByText('09:00–18:00 · 1 цаг 30 минут', { exact: true })).toBeVisible();
+  await expectMongolian(hours);
+  await hours.getByRole('button', { name: 'Үйлчилгээний цаг засах' }).click();
   const edit = page.locator('form').filter({ hasText: 'Үргэлжлэх хугацаа' });
+  await edit.getByRole('group').first().getByRole('checkbox').uncheck();
   await edit.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' }).fill('45');
   await saves(page, 'service/update', edit.getByRole('button', { name: 'Хадгалах' }));
   await page.reload();
-  await expect(page.getByText('09:00–18:00 · 45 минут', { exact: true })).toBeVisible();
+  await expect(
+    (await openHours(page)).getByText('Долоо хоногийн хуваарь · 45 минут', { exact: true }),
+  ).toBeVisible();
+  expect((await pms.service.get({ id: service?.id ?? '' })).weeklyHours?.[1]).toBeNull();
 });
 
 test('the desk orders a service for a guest in the house, staff deliver it and the folio is charged', async ({

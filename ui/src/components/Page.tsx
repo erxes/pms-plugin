@@ -4,7 +4,6 @@ import {
   Button,
   buttonVariants,
   Empty,
-  InfoCard,
   PageContainer,
   PageHeader,
   ScrollArea,
@@ -13,9 +12,10 @@ import { type ElementType, Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
-import { ReadOnlyNotice } from '~/lib/access.tsx';
+import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { PropertySelect, useProperty } from '~/lib/property.tsx';
+import { PROPERTY_SETTINGS } from '@/settings/sections.ts';
 
 export interface Crumb {
   label: string;
@@ -68,21 +68,27 @@ export const Page = ({
   crumbs,
   actions,
   children,
+  fixed = false,
 }: {
   icon: ElementType;
   crumbs: Crumb[];
   actions?: ReactNode;
   children: ReactNode;
+  fixed?: boolean;
 }) => (
   <PageContainer>
     <Header icon={icon} crumbs={crumbs} actions={actions} />
     {/* Its viewport takes focus, so the keyboard scrolls a page with nothing else to focus. */}
-    <ScrollArea
-      className="min-h-0 flex-1"
-      viewportClassName="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
-    >
-      {children}
-    </ScrollArea>
+    {fixed ? (
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
+    ) : (
+      <ScrollArea
+        className="min-h-0 flex-1"
+        viewportClassName="[&>div]:flex [&>div]:min-h-full [&>div]:flex-col"
+      >
+        {children}
+      </ScrollArea>
+    )}
   </PageContainer>
 );
 
@@ -93,18 +99,22 @@ export const ScopedPage = ({
   crumbs,
   actions,
   children,
+  fixed,
 }: {
   icon: ElementType;
   crumbs: Crumb[];
   actions?: (property: ActiveProperty) => ReactNode;
   children: (property: ActiveProperty) => ReactNode;
+  fixed?: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const { property, loading, error } = useProperty();
+  const { can } = useAccess();
 
   return (
     <Page
       icon={icon}
+      fixed={fixed}
       crumbs={crumbs}
       actions={
         <>
@@ -126,11 +136,13 @@ export const ScopedPage = ({
               {t('no-property-hint', 'Rooms, prices and reservations belong to a property.')}
             </Empty.Description>
           </Empty.Header>
-          <Empty.Content>
-            <Link to="/pms/properties" className={buttonVariants({ variant: 'default' })}>
-              {t('Properties')}
-            </Link>
-          </Empty.Content>
+          {can(['pms.settings.manage', 'pms.property.view']) && (
+            <Empty.Content>
+              <Link to={PROPERTY_SETTINGS} className={buttonVariants({ variant: 'default' })}>
+                {t('Properties')}
+              </Link>
+            </Empty.Content>
+          )}
         </Empty>
       )}
     </Page>
@@ -161,22 +173,3 @@ export const ErrorText = ({ error }: { error: unknown }) =>
       <ErrorMessage error={error} />
     </p>
   ) : null;
-
-export const Stat = ({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: ReactNode;
-  hint?: ReactNode;
-}) => (
-  <InfoCard title={label}>
-    <InfoCard.Content>
-      <div className="flex flex-col gap-1">
-        <span className="text-xl font-semibold">{value}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-      </div>
-    </InfoCard.Content>
-  </InfoCard>
-);

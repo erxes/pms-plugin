@@ -17,9 +17,10 @@ export const useProperty = () => {
   const [chosen, choose] = useAtom(chosenProperty);
   const { data, isPending, error } = useQuery(orpc.property.list.queryOptions());
   const properties = (data?.items ?? []).filter((property) => property.status === 'active');
+  const multiple = properties.length > 1;
   const property = properties.find((candidate) => candidate.id === chosen) ?? properties[0];
 
-  return { property, properties, loading: isPending, error, choose };
+  return { property, properties, multiple, loading: isPending, error, choose };
 };
 
 /** Today at the property, the date the API checks a stay against. */
@@ -51,9 +52,9 @@ export const usePropertyField = (): TListFilterField => {
 
 export const PropertySelect = () => {
   const { t } = useTranslation('pms');
-  const { property, properties, choose } = useProperty();
+  const { property, properties, multiple, choose } = useProperty();
 
-  if (properties.length < 2 || !property) return null;
+  if (!multiple || !property) return null;
 
   return (
     <Select value={property.id} onValueChange={(id) => choose(id)}>

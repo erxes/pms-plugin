@@ -1,5 +1,5 @@
 import { IconBed } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import {
   type RecordTableColumnDef,
   type TListFilterField,
@@ -84,7 +84,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
     column<Listed>('state', t('State'), FIELD_ICONS.status, 150, (row) => (
       <StatusCell status={row.state} />
     )),
-    column<Listed>('sellable', t('Sellable'), FIELD_ICONS.status, 100, (row) => (
+    column<Listed>('sellable', t('Sellable'), FIELD_ICONS.status, 150, (row) => (
       <TextCell>
         <YesNo value={row.sellable} />
       </TextCell>
@@ -97,8 +97,16 @@ export const RoomsPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const filters = useListFilterParams();
-  const rooms = useQuery(orpc.room.list.queryOptions({ input: filters }));
-  const rows = rooms.data?.items ?? [];
+
+  const rooms = useInfiniteQuery(
+    orpc.room.list.infiniteOptions({
+      input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      initialPageParam: undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
+
+  const rows = rooms.data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <ListPage
@@ -109,7 +117,8 @@ export const RoomsPage = () => {
       id="pms-rooms"
       fields={useFields()}
       count={rooms.data ? rows.length : undefined}
-      capped={rooms.data?.capped}
+      capped={rooms.hasNextPage}
+
       action={can('pms.room.manage') && <AddButton recordType={TYPE}>{t('New room')}</AddButton>}
     >
       <CursorTable
@@ -118,8 +127,13 @@ export const RoomsPage = () => {
         rows={rows}
         loading={rooms.isPending}
         error={rooms.error}
+        hasNextPage={rooms.hasNextPage}
+        fetchNextPage={() => void rooms.fetchNextPage()}
         records={t('records-rooms', 'rooms')}
-        empty={t('no-rooms', 'No rooms yet. Add the rooms guests stay in.')}
+        empty={{
+          title: t('no-rooms', 'No rooms yet'),
+          hint: t('no-rooms-hint', 'Add the rooms guests stay in, each under its room type.'),
+        }}
       />
     </ListPage>
   );

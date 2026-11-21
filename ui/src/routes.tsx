@@ -1,6 +1,7 @@
 import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
-import { useParams } from 'react-router-dom';
+import { Navigate, useParams } from 'react-router-dom';
+import { PROPERTY_SETTINGS } from '@/settings/sections.ts';
 import type { Need } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
@@ -45,7 +46,8 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'properties',
     action: 'pms.property.view',
-    Component: page(() => import('@/properties/PropertiesPage.tsx'), 'PropertiesPage'),
+    // Properties are a settings page; the old address still opens it.
+    Component: () => <Navigate to={PROPERTY_SETTINGS} replace />,
   },
   {
     path: 'properties/:id',

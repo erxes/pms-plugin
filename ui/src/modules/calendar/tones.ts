@@ -1,0 +1,31 @@
+/** How a bar looks by what it stands for: a reservation's status or a room block's kind. */
+export const BAR_TONES: Record<string, string> = {
+  pending:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-warning bg-warning/20 px-2 py-1 text-xs font-medium text-warning-text',
+  confirmed:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-success bg-success/20 px-2 py-1 text-xs font-medium text-success-text',
+  checked_in:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-info bg-info/20 px-2 py-1 text-xs font-medium text-info-text',
+  checked_out:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
+  out_of_order:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-destructive bg-destructive/20 px-2 py-1 text-xs font-medium text-destructive-text',
+  out_of_service:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-dashed border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
+};
+
+export const FALLBACK_TONE =
+  'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground';
+
+/** The same colours as a legend's swatches, in the order the legend lists them. */
+export const SWATCHES: [tone: string, className: string][] = [
+  ['pending', 'size-2.5 shrink-0 rounded-sm border-l-2 border-warning bg-warning/20'],
+  ['confirmed', 'size-2.5 shrink-0 rounded-sm border-l-2 border-success bg-success/20'],
+  ['checked_in', 'size-2.5 shrink-0 rounded-sm border-l-2 border-info bg-info/20'],
+  ['checked_out', 'size-2.5 shrink-0 rounded-sm border-l-2 border-muted-foreground/50 bg-muted'],
+  ['out_of_order', 'size-2.5 shrink-0 rounded-sm border-l-2 border-destructive bg-destructive/20'],
+  [
+    'out_of_service',
+    'size-2.5 shrink-0 rounded-sm border-l-2 border-dashed border-muted-foreground/50 bg-muted',
+  ],
+];

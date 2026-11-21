@@ -2,7 +2,6 @@ import {
   IconBed,
   IconBedFlat,
   IconBellRinging,
-  IconBuilding,
   IconCalendar,
   IconCalendarEvent,
   IconChartBar,
@@ -57,7 +56,6 @@ const NAV = [
     icon: IconDoor,
     action: ['pms.reservation.view', 'pms.property.view'],
   },
-  { name: 'Properties', path: 'properties', icon: IconBuilding, action: 'pms.property.view' },
   { name: 'Room types', path: 'room-types', icon: IconBedFlat, action: 'pms.property.view' },
   { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
@@ -79,6 +77,9 @@ const NAV = [
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ] as const satisfies { name: string; path: string; icon: ComponentType; action: Need }[];
+
+/** Pages the sidebar doesn't list, by the first word of their path, for the no-access notice. */
+const OFF_NAV = [{ name: 'Properties', path: 'properties' }];
 
 const Loading = () => (
   <div className="flex h-full items-center justify-center">
@@ -144,7 +145,7 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: Home | null }) => {
   const { can, error, loading } = useAccess();
 
   const pageOf = (path: string) =>
-    t(NAV.find((item) => item.path === path.split('/')[0])?.name ?? '');
+    t([...NAV, ...OFF_NAV].find((item) => item.path === path.split('/')[0])?.name ?? '');
 
   return (
     <AppLayout

@@ -1,6 +1,7 @@
+import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { IconCircleCheck, IconCircleOff, IconPencilMinus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
+import { type TRecordDraftProps, type TRecordSlotProps, usePanelExpanded } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
@@ -49,6 +50,7 @@ export const RatePlanActions = ({ contentId }: TRecordSlotProps) => {
 
 export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();
+  const expanded = usePanelExpanded();
 
   return (
     <Loaded query={useRatePlan(contentId)}>
@@ -56,6 +58,7 @@ export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
         <RatePlanForm
           key={plan.updatedAt.toString()}
           plan={plan}
+          hideDescription={expanded}
           readOnly={!can('pms.rate.manage')}
         />
       )}
@@ -70,3 +73,29 @@ export const RatePlanNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps
     onCancel={onCancel}
   />
 );
+
+export const RatePlanDescription = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useRatePlan(contentId);
+  const update = useMutation(orpc.ratePlan.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <RecordDescription
+          key={record.updatedAt.toString()}
+          value={record.description}
+          save={
+            can('pms.rate.manage')
+              ? (description, onSuccess) =>
+                  update.mutate({ id: contentId, description }, { onSuccess })
+              : undefined
+          }
+          reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};

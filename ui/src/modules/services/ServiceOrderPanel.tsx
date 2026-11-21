@@ -1,11 +1,18 @@
 import { IconCheck, IconHandStop, IconX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { PanelSection, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
+import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money, RowButton } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { type DetailAction, WithActions } from '~/components/Actions.tsx';
-import { DetailRow, Loaded, PanelForm, PanelTitle, RowTextarea } from '~/components/Panel.tsx';
+import {
+  DetailRow,
+  DetailSection,
+  Loaded,
+  PanelForm,
+  PanelTitle,
+  RowTextarea,
+} from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -79,6 +86,7 @@ const useDetailActions = (order: ServiceOrderRecord): DetailAction[] => {
     },
     {
       key: 'cancel',
+      destructive: true,
       label: t('Cancel service order'),
       icon: IconX,
       hidden: !work,
@@ -95,7 +103,7 @@ const Facts = ({ order }: Props) => {
   const duration = useDurationText();
 
   return (
-    <PanelSection title={t('Service order')}>
+    <DetailSection title={t('Service order')}>
       <DetailRow label={t('Service')} icon={FIELD_ICONS.name}>
         {order.name}
       </DetailRow>
@@ -155,7 +163,7 @@ const Facts = ({ order }: Props) => {
       <DetailRow label={t('Ordered by')} icon={FIELD_ICONS.type}>
         {valueName(order.channel)}
       </DetailRow>
-    </PanelSection>
+    </DetailSection>
   );
 };
 
@@ -164,7 +172,7 @@ const Progress = ({ order }: Props) => {
   const time = FIELD_ICONS.time;
 
   return (
-    <PanelSection title={t('Progress')}>
+    <DetailSection title={t('Progress')}>
       <DetailRow label={t('Ordered')} icon={time}>
         <DateTimeText propertyId={order.propertyId} value={order.createdAt} />
       </DetailRow>
@@ -191,7 +199,7 @@ const Progress = ({ order }: Props) => {
           </DetailRow>
         </>
       )}
-    </PanelSection>
+    </DetailSection>
   );
 };
 
