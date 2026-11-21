@@ -6,26 +6,16 @@ import {
   IconDoor,
 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton, Tabs, useOpenRecord } from 'erxes-ui';
+import { PageSubHeader, Skeleton, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { BookingList } from '~/components/BookingList.tsx';
-import { DayText, RowButton } from '~/components/Cells.tsx';
+import { DayText } from '~/components/Cells.tsx';
 import { reservationAdd } from '@/reservations/ReservationAdd.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
-import { RECORDS } from '~/lib/records.ts';
+import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
+import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Customer } from '@/reservations/ReservationFacts.tsx';
-import type { Arrival, Board } from './board.ts';
-
-const Open = ({ row }: { row: Arrival }) => {
-  const { open } = useOpenRecord();
-
-  return (
-    <RowButton onClick={() => open({ contentType: RECORDS.reservation.type, contentId: row.id })}>
-      {row.number}
-    </RowButton>
-  );
-};
+import type { Board } from './board.ts';
 
 const QUEUES = [
   { key: 'arrivals', name: 'Arrivals', empty: 'No arrivals today', icon: IconArrowDownLeft },
@@ -44,11 +34,11 @@ const DeskBoard = ({ board }: { board: Board }) => {
 
   return (
     <Tabs defaultValue={board.overdue.length ? 'overdue' : 'arrivals'} className="min-w-0">
-      <div className="overflow-x-auto">
-        <Tabs.List variant="underline" aria-label={t('Front desk')}>
+      <PageSubHeader variant="flush" className="overflow-x-auto">
+        <Tabs.List variant="flush" aria-label={t('Front desk')}>
           {QUEUES.map(({ key, name, icon: Icon }) => (
             <Tabs.Trigger key={key} value={key}>
-              <Icon />
+              <Icon className="size-4" aria-hidden />
               {t(name)}
               <span className="rounded-full bg-muted px-2 text-xs font-semibold tabular-nums">
                 {board[key].length}
@@ -56,7 +46,7 @@ const DeskBoard = ({ board }: { board: Board }) => {
             </Tabs.Trigger>
           ))}
         </Tabs.List>
-      </div>
+      </PageSubHeader>
       {QUEUES.map(({ key, name, empty }) => (
         <Tabs.Content key={key} value={key}>
           <div className="mt-2">
@@ -65,7 +55,6 @@ const DeskBoard = ({ board }: { board: Board }) => {
               empty={t(empty)}
               title={t(name)}
               day={key === 'arrivals' || key === 'overdue' ? 'checkIn' : 'checkOut'}
-              renderLead={(row) => <Open row={row} />}
               renderGuest={(row) => <Customer id={row.guestId} name={row.guestName} />}
               late={key === 'overdue' ? () => true : undefined}
             />
@@ -80,7 +69,7 @@ const FrontDesk = ({ property }: { property: ActiveProperty }) => {
   const board = useQuery(orpc.stay.board.queryOptions({ input: { propertyId: property.id } }));
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-col gap-4 p-4 sm:p-6">
+    <PageContent>
       <ErrorText error={board.error} />
       {board.isPending && <Skeleton className="h-56" />}
       {board.data && (
@@ -94,15 +83,21 @@ const FrontDesk = ({ property }: { property: ActiveProperty }) => {
           <DeskBoard board={board.data} />
         </>
       )}
-    </div>
+    </PageContent>
   );
 };
 
 export const FrontDeskPage = () => {
   const { t } = useTranslation('pms');
+  const scope = useProperty();
 
   return (
-    <ScopedPage icon={IconDoor} crumbs={[{ label: t('Front desk') }]} actions={reservationAdd}>
+    <ScopedPage
+      scope={scope}
+      icon={IconDoor}
+      crumbs={[{ label: t('Front desk') }]}
+      actions={scope.property && reservationAdd(scope.property)}
+    >
       {(property) => <FrontDesk key={property.id} property={property} />}
     </ScopedPage>
   );

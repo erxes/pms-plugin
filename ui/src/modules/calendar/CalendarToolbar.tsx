@@ -1,6 +1,6 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { addDays } from '@pms/api/dates';
-import { Button, DatePicker, Select, toIsoDay } from 'erxes-ui';
+import { Button, DatePicker, PageSubHeader, Select, toIsoDay } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
 import { usePickerText } from '~/components/DateRows.tsx';
@@ -98,7 +98,7 @@ export const CalendarToolbar = ({
   const pickerText = usePickerText();
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
+    <PageSubHeader className="flex-wrap items-center justify-between">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center rounded-md border">
           <Button
@@ -140,6 +140,6 @@ export const CalendarToolbar = ({
         <RangeFilter days={days} onDays={onDays} />
       </div>
       <RoomTypeFilter types={types} type={type} onType={onType} />
-    </div>
+    </PageSubHeader>
   );
 };

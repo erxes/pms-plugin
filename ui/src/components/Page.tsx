@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
 import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
-import { PropertySelect, useProperty } from '~/lib/property.tsx';
+import { PropertySelect, type useProperty } from '~/lib/property.tsx';
 import { PROPERTY_SETTINGS } from '@/settings/sections.ts';
 
 export interface Crumb {
@@ -32,8 +32,8 @@ export const Header = ({
   actions?: ReactNode;
 }) => (
   <>
-    <PageHeader>
-      <PageHeader.Start>
+    <PageHeader variant="wrap">
+      <PageHeader.Start variant="flush">
         <Breadcrumb>
           <Breadcrumb.List>
             {crumbs.map((crumb, index) => (
@@ -57,7 +57,11 @@ export const Header = ({
           </Breadcrumb.List>
         </Breadcrumb>
       </PageHeader.Start>
-      {actions && <PageHeader.End>{actions}</PageHeader.End>}
+      {actions && (
+        <PageHeader.End>
+          <div className="flex min-w-0 flex-wrap items-center gap-2">{actions}</div>
+        </PageHeader.End>
+      )}
     </PageHeader>
     <ReadOnlyNotice />
   </>
@@ -67,17 +71,20 @@ export const Page = ({
   icon,
   crumbs,
   actions,
+  toolbar,
   children,
   fixed = false,
 }: {
   icon: ElementType;
   crumbs: Crumb[];
   actions?: ReactNode;
+  toolbar?: ReactNode;
   children: ReactNode;
   fixed?: boolean;
 }) => (
   <PageContainer>
     <Header icon={icon} crumbs={crumbs} actions={actions} />
+    {toolbar}
     {/* Its viewport takes focus, so the keyboard scrolls a page with nothing else to focus. */}
     {fixed ? (
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
@@ -92,23 +99,31 @@ export const Page = ({
   </PageContainer>
 );
 
+export const PageContent = ({ children }: { children: ReactNode }) => (
+  <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 sm:p-6">{children}</div>
+);
+
 export type ActiveProperty = Outputs['property']['list']['items'][number];
 
 export const ScopedPage = ({
+  scope,
   icon,
   crumbs,
   actions,
+  toolbar,
   children,
   fixed,
 }: {
+  scope: ReturnType<typeof useProperty>;
   icon: ElementType;
   crumbs: Crumb[];
-  actions?: (property: ActiveProperty) => ReactNode;
+  actions?: ReactNode;
+  toolbar?: ReactNode;
   children: (property: ActiveProperty) => ReactNode;
   fixed?: boolean;
 }) => {
   const { t } = useTranslation('pms');
-  const { property, loading, error } = useProperty();
+  const { property, loading, error } = scope;
   const { can } = useAccess();
 
   return (
@@ -116,10 +131,11 @@ export const ScopedPage = ({
       icon={icon}
       fixed={fixed}
       crumbs={crumbs}
+      toolbar={property ? toolbar : undefined}
       actions={
         <>
-          <PropertySelect />
-          {property && actions?.(property)}
+          <PropertySelect scope={scope} />
+          {property && actions}
         </>
       }
     >
@@ -158,7 +174,7 @@ export const Section = ({
   actions?: ReactNode;
   children: ReactNode;
 }) => (
-  <section className="flex flex-col gap-3">
+  <section className="@container flex flex-col gap-3">
     <header className="flex items-center justify-between gap-2">
       <h2 className="text-sm font-semibold">{title}</h2>
       {actions && <div className="flex items-center gap-2">{actions}</div>}

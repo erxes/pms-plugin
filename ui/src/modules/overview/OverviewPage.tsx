@@ -4,9 +4,10 @@ import { buttonVariants, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DayText } from '~/components/Cells.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { hotelDay } from '~/lib/format.ts';
+import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Headline, Operations, TodayFigures } from './OverviewFigures.tsx';
 import { RoomStates } from './RoomStates.tsx';
@@ -72,7 +73,7 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
   const hasRooms = overview.data?.roomStates.some((state) => state.count > 0);
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
+    <PageContent>
       <header className="flex flex-wrap items-end justify-between gap-2">
         <div>
           <p className="text-sm font-medium text-muted-foreground">
@@ -104,15 +105,16 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
         ) : (
           <GettingStarted />
         ))}
-    </div>
+    </PageContent>
   );
 };
 
 export const OverviewPage = () => {
   const { t } = useTranslation('pms');
+  const scope = useProperty();
 
   return (
-    <ScopedPage icon={IconLayoutDashboard} crumbs={[{ label: t('Overview') }]}>
+    <ScopedPage scope={scope} icon={IconLayoutDashboard} crumbs={[{ label: t('Overview') }]}>
       {(property) => <Overview key={property.id} property={property} />}
     </ScopedPage>
   );

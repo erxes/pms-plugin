@@ -1,5 +1,5 @@
 import { IconBed, IconChartBar } from '@tabler/icons-react';
-import { useFormat } from 'erxes-ui';
+import { Card, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, FigureGrid, Group, Meter } from '~/components/Figures.tsx';
@@ -16,38 +16,44 @@ export const Headline = ({ overview }: { overview: Overview }) => {
 
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-      <div className="rounded-xl bg-primary/10 p-4 ring-1 ring-primary/20">
-        <div className="mb-2 flex items-center gap-2 text-primary">
-          <IconChartBar className="size-5" aria-hidden />
+      <Card>
+        <div className="p-4">
+          <IconChartBar className="mb-2 size-5 text-primary-text" aria-hidden />
+          <Figure label={t('Occupancy')} value={`${format.number(day.occupancy)}%`}>
+            <Meter percent={day.occupancy} />
+          </Figure>
         </div>
-        <Figure label={t('Occupancy')} value={`${format.number(day.occupancy)}%`}>
-          <Meter percent={day.occupancy} />
-        </Figure>
-      </div>
-      <div className="rounded-xl bg-background p-4 ring-1 ring-border">
-        <IconBed className="mb-2 size-5 text-muted-foreground" aria-hidden />
-        <Figure
-          label={t('Rooms sold')}
-          value={`${format.number(day.sold)} / ${format.number(day.rooms)}`}
-          hint={t('out-of-order-count', {
-            defaultValue: '{{count}} out of order',
-            count: day.outOfOrder,
-          })}
-        />
-      </div>
+      </Card>
+      <Card>
+        <div className="p-4">
+          <IconBed className="mb-2 size-5 text-muted-foreground" aria-hidden />
+          <Figure
+            label={t('Rooms sold')}
+            value={`${format.number(day.sold)} / ${format.number(day.rooms)}`}
+            hint={t('out-of-order-count', {
+              defaultValue: '{{count}} out of order',
+              count: day.outOfOrder,
+            })}
+          />
+        </div>
+      </Card>
       {rates && (
-        <div className="grid grid-cols-2 gap-4 rounded-xl bg-background p-4 ring-1 ring-border md:col-span-2">
-          <Figure
-            label={t('ADR')}
-            value={<Money amount={Math.round(rates.adr)} currency={currency} />}
-            hint={t('Average rate of a room sold')}
-          />
-          <Figure
-            label={t('RevPAR')}
-            value={<Money amount={Math.round(rates.revPar)} currency={currency} />}
-            hint={t('Room revenue per room')}
-          />
-        </div>
+        <Card className="md:col-span-2">
+          <div className="@container p-4">
+            <div className="grid gap-4 @sm:grid-cols-2">
+              <Figure
+                label={t('ADR')}
+                value={<Money amount={Math.round(rates.adr)} currency={currency} />}
+                hint={t('Average rate of a room sold')}
+              />
+              <Figure
+                label={t('RevPAR')}
+                value={<Money amount={Math.round(rates.revPar)} currency={currency} />}
+                hint={t('Room revenue per room')}
+              />
+            </div>
+          </div>
+        </Card>
       )}
     </div>
   );

@@ -4,7 +4,7 @@ import { Figure, FigureStrip, Meter } from '~/components/Figures.tsx';
 import { Section } from '~/components/Page.tsx';
 import { Count, Percent, type Summary } from './ReportTables.tsx';
 
-const COLUMNS = 'grid-cols-2 md:grid-cols-3';
+const COLUMNS = 'grid-cols-1 @sm:grid-cols-2 @2xl:grid-cols-3';
 
 /** How the rooms sold over the period. */
 export const RoomFigures = ({ summary }: { summary: Summary }) => {

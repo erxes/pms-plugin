@@ -1,11 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { BookingList, BookingListSkeleton } from '~/components/BookingList.tsx';
-import { GuestName, RowLink } from '~/components/Cells.tsx';
+import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
-import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 
 const List = ({
@@ -22,7 +21,6 @@ const List = ({
       rows={rows}
       empty={empty}
       day={today ? 'checkIn' : 'checkOut'}
-      renderLead={(row) => <RowLink to={RECORDS.reservation.path(row.id)}>{row.number}</RowLink>}
       renderGuest={(row) => <GuestName name={row.guestName} />}
       late={today ? (row) => row.checkIn < today : undefined}
     />
