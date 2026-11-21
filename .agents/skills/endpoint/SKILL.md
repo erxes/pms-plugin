@@ -11,7 +11,7 @@ description: Add or change an API procedure. Use when editing api/src/modules, a
    Lists page by cursor, newest first, as `reservation.list` does. A procedure
    that sells, moves or frees a room calls `lockRoomTypes` first.
 3. Refuse with `fail(code, message, data)` or `found(row, record)` from
-   `api/src/errors.ts`. A new refusal gets a code in `ERRORS` there and its
+   `api/src/lib/errors.ts`. A new refusal gets a code in `ERRORS` there and its
    Mongolian text, `error-<CODE>`, in `ui/src/i18n/mn.json`; the UI shows that,
    never the English `message`.
 4. Add the module to `router` in `api/src/router.ts`. The UI's types follow.

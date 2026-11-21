@@ -12,9 +12,9 @@ import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
-import { logger } from '#/logger.ts';
-import { customerRouter } from '#/modules/website/customer.ts';
-import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http.ts';
+import { logger } from '#/runtime/logger.ts';
+import { customerRouter } from '#/modules/website/procedures/customer.ts';
+import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
 import { router } from '#/router.ts';
 
 /** No member call needs more: a larger body is refused (413) before it is read. */

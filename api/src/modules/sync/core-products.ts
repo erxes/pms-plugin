@@ -1,8 +1,8 @@
 import type { Product } from '@erxes/core-contract';
 import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
-import { fail, fromCore } from '#/errors.ts';
-import { logger } from '#/logger.ts';
+import { fail, fromCore } from '#/lib/errors.ts';
+import { logger } from '#/runtime/logger.ts';
 
 const productsFailed = fromCore('products', 'product');
 

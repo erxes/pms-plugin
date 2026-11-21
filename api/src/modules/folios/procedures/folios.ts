@@ -1,0 +1,185 @@
+import { inMajorUnits } from '#/lib/money.ts';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { recordAudit } from '#/db/outbox.ts';
+import { customers } from '#/db/schema/customers.ts';
+import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
+import { reservations } from '#/db/schema/reservations.ts';
+import { reads, writes } from '#/orpc.ts';
+import { Id } from '#/lib/validation.ts';
+import { Page, pageOf } from '#/lib/pagination.ts';
+import { chargeProcedures } from './charges.ts';
+import {
+  Folio,
+  folioColumns,
+  FolioItem,
+  FolioPayment,
+  itemColumns,
+  lockFolio,
+  paymentColumns,
+} from '../models/model.ts';
+import { Totals, totalOf, totalsOf } from '../services/balances.ts';
+import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
+import { voidPendingInvoices } from '../services/invoices.ts';
+import { fail, found } from '#/lib/errors.ts';
+
+const Listed = Folio.extend({
+  reservationNumber: z.string(),
+  customerId: z.string().nullable(),
+  customerName: z.string().nullable(),
+  totals: Totals,
+});
+
+const BALANCE = sql`(
+  (select coalesce(sum(i.amount), 0) from pms_folio_items i
+    where i.folio_id = ${folios.id} and i.voided_at is null)
+  - (select coalesce(sum(p.paid_amount - p.refunded_amount), 0) from pms_folio_payments p
+    where p.folio_id = ${folios.id}))`;
+
+const listed = {
+  ...folioColumns,
+  reservationNumber: reservations.number,
+  customerId: reservations.customerId,
+  customerName: customers.name,
+};
+
+const FILTER: FilterFields = {
+  'subject.number': { expr: folios.number, type: 'text' },
+  'subject.reservationNumber': { expr: reservations.number, type: 'text' },
+  'subject.customerName': { expr: customers.name, type: 'text' },
+  'subject.propertyId': { expr: folios.propertyId, type: 'select' },
+  'subject.status': { expr: folios.status, type: 'select' },
+  'subject.balance': { expr: inMajorUnits(BALANCE, folios.currency), type: 'number' },
+  'subject.unsettled': { expr: sql`(${BALANCE} <> 0)`, type: 'boolean' },
+  'subject.createdAt': { expr: folios.createdAt, type: 'date' },
+  'subject.closedAt': { expr: folios.closedAt, type: 'date' },
+};
+
+const list = reads(PERMISSIONS.folioView)
+  .input(
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id.optional(),
+      status: z.enum(FOLIO_STATUSES).optional(),
+      unsettled: z.boolean().optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rows = await tx
+      .select(listed)
+      .from(folios)
+      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
+      .where(
+        and(
+          input.propertyId ? eq(folios.propertyId, input.propertyId) : undefined,
+          input.status ? eq(folios.status, input.status) : undefined,
+          input.unsettled ? sql`${BALANCE} <> 0` : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [folios.number, reservations.number, customers.name],
+            userId: member.userId,
+          }),
+          input.cursor
+            ? sql`(${folios.createdAt}, ${folios.id}) < (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(folios.createdAt), desc(folios.id))
+      .limit(input.limit + 1);
+
+    const page = pageOf(rows, input.limit);
+
+    const totals = await totalsOf(
+      tx,
+      page.items.map((folio) => folio.id),
+    );
+
+    return {
+      items: page.items.map((folio) => ({
+        ...folio,
+        totals: totals.get(folio.id) ?? { charges: 0, paid: 0, refunded: 0, balance: 0 },
+      })),
+      nextCursor: page.nextCursor,
+    };
+  });
+
+const get = reads(PERMISSIONS.folioView)
+  .input(z.object({ id: Id }))
+  .output(Listed.extend({ items: z.array(FolioItem), payments: z.array(FolioPayment) }))
+  .handler(async ({ input, context: { tx } }) => {
+    const [folio] = await tx
+      .select(listed)
+      .from(folios)
+      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
+      .where(eq(folios.id, input.id));
+
+    return {
+      ...found(folio, 'folio'),
+      totals: await totalOf(tx, input.id),
+      items: await tx
+        .select(itemColumns)
+        .from(folioItems)
+        .where(eq(folioItems.folioId, input.id))
+        .orderBy(asc(folioItems.serviceDate), asc(folioItems.createdAt), asc(folioItems.id)),
+      payments: await tx
+        .select(paymentColumns)
+        .from(folioPayments)
+        .where(eq(folioPayments.folioId, input.id))
+        .orderBy(asc(folioPayments.createdAt), asc(folioPayments.id)),
+    };
+  });
+
+const setClosed = writes(PERMISSIONS.folioClose)
+  .input(z.object({ id: Id, closed: z.boolean() }))
+  .output(Folio)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const folio = await lockFolio(tx, input.id);
+    const { balance } = await totalOf(tx, folio.id);
+
+    if (input.closed && balance !== 0) {
+      throw fail('BALANCE_DUE', `Folio ${folio.number} is not settled: its balance must be zero`, {
+        balance,
+        folioId: folio.id,
+      });
+    }
+
+    // An open order is charged to this folio when staff mark it done: it stays open for it.
+    if (input.closed) {
+      const [stay] = await tx
+        .select({ id: reservations.id, number: reservations.number })
+        .from(reservations)
+        .where(eq(reservations.id, folio.reservationId));
+
+      await assertNoOpenOrders(tx, found(stay, 'reservation'));
+    }
+
+    const [saved] = await tx
+      .update(folios)
+      .set({
+        status: input.closed ? 'closed' : 'open',
+        closedAt: input.closed ? new Date() : null,
+        closedBy: input.closed ? member.userId : null,
+      })
+      .where(eq(folios.id, folio.id))
+      .returning(folioColumns);
+
+    if (input.closed) await voidPendingInvoices(tx, member.orgId, folio.id);
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: input.closed ? 'pms.folio.closed' : 'pms.folio.reopened',
+      targetType: 'folio',
+      targetId: folio.id,
+      targetLabel: folio.number,
+      changes: { balance },
+    });
+
+    return found(saved, 'folio');
+  });
+
+export const folioProcedures = { list, get, setClosed, ...chargeProcedures };

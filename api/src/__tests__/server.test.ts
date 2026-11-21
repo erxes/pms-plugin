@@ -5,7 +5,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '#/config.ts';
 import { PERMISSIONS } from '#/core.ts';
-import { loggerOptions } from '#/logger.ts';
+import { loggerOptions } from '#/runtime/logger.ts';
 import { createApp } from '#/server.ts';
 import { newOrg } from '#/test/helpers.ts';
 import { fakeCoreSessions } from '#/test/session.ts';

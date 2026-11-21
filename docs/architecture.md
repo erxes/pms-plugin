@@ -18,6 +18,12 @@ standard is kept, where the build differs, and what is not built yet.
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                            |
 
+## API module layout
+
+Each API feature has a folder under `api/src/modules/`. Group oRPC handlers in `procedures/`, reads in
+`queries/`, business operations in `services/`, and record shapes in `models/` or `types/`.
+Create the folders a feature uses. The database tables stay in `api/src/db/schema/`.
+
 ## Rules the code keeps
 
 - **A reservation is not a stay.** `pms_reservations` is the promise, `pms_stays` is the guest in
@@ -26,7 +32,7 @@ standard is kept, where the build differs, and what is not built yet.
   or out of service), a reservation that keeps its room, or a live hold takes a night off sale.
 - **Availability is computed, per room type and night, over `[checkIn, checkOut)`:**
   sellable rooms − blocked rooms − reservations that keep a room − live holds
-  (`api/src/modules/inventory/availability.ts`). The check-out day is free for the next guest.
+  (`api/src/modules/inventory/queries/availability.ts`). The check-out day is free for the next guest.
 - **No double booking, on the server.** Every change to inventory first locks the room type rows
   `FOR UPDATE` in id order, then counts, then writes. Two requests for the last room queue on that
   lock and the second one is refused with `NO_AVAILABILITY`. A named room is checked for overlap
@@ -130,7 +136,7 @@ the customer who booked as their subject. Four more feed the Activity tab:
 `pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`. Service orders
 add `pms.service.ordered/done/cancelled`, with the stay's booker as their subject.
 
-`api/src/activity.ts` lists each event's data fields. The manifest declares them, so core's
+`api/src/manifest/activity.ts` lists each event's data fields. The manifest declares them, so core's
 automation builder offers them in conditions and Insert data. `publishEvent` takes its payload
 type from the list, so a missing key fails the type check; a test compares sent keys with it. A `*.changed` event sends the record's id and
 `changed`, the names of the fields that changed.
@@ -151,16 +157,16 @@ default. The member who did the action is never told. A notice for the person re
 to owners and admins when there is nobody (overdue cleaning nobody was given).
 
 Each notification carries its English text and values in `data.text`
-(`api/src/modules/notifications/words.ts`), and its Mongolian is in `api/src/translations.ts`,
+(`api/src/modules/notifications/utils/words.ts`), and its Mongolian is in `api/src/manifest/translations.ts`,
 so core shows it in the member's language. Guest messages are English only.
 
-An event queues a `notify` job in its transaction (`api/src/modules/notifications/queue.ts`). The
+An event queues a `notify` job in its transaction (`api/src/modules/notifications/services/queue.ts`). The
 job reads the rule, finds active members through core and sends core's notification, keyed so a
 retry sends once. A failed send retries the job and never undoes the change. Each member chooses
 in core whether they also get them by email.
 
 Reminders come from the `remind` job, which core runs every hour for each organisation
-(`api/src/modules/notifications/reminders.ts`). Each property uses its own time zone: the day at
+(`api/src/modules/notifications/services/reminders/run.ts`). Each property uses its own time zone: the day at
 the hotel from 7:00, not arrived from 20:00, late check-out after the check-out time, and a guest
 reminder from 10:00 the day before arrival. Each reminder has one key per property and day (or per
 task or booking), so the hourly runs send it once.

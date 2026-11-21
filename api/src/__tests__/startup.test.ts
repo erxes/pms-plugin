@@ -5,7 +5,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '#/config.ts';
 import { pool } from '#/db/client.ts';
-import { logger } from '#/logger.ts';
+import { logger } from '#/runtime/logger.ts';
 
 const Line = z.object({
   level: z.number(),

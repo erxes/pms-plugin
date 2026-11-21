@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
 import { CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
-import type { EventType, PayloadOf } from '#/activity.ts';
-import { queueNotices } from '#/modules/notifications/queue.ts';
+import type { EventType, PayloadOf } from '#/manifest/activity.ts';
+import { queueNotices } from '#/modules/notifications/services/queue.ts';
 import type { Tx } from './client.ts';
 
 export const ENTITY_TYPES = [

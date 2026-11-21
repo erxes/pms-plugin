@@ -2,7 +2,7 @@ import { PluginJobDelivery, PluginManifest } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
-import { CANCELLED_ONLINE } from '#/modules/reservations/model.ts';
+import { CANCELLED_ONLINE } from '#/modules/reservations/models/model.ts';
 import { manifest, REMIND_JOB } from '#/core.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';

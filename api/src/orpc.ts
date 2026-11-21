@@ -2,7 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { ERRORS, fail } from '#/errors.ts';
+import { ERRORS, fail } from '#/lib/errors.ts';
 
 const base = os.$context<{ member: PluginMember }>().errors(ERRORS);
 

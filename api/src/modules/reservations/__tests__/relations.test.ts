@@ -7,7 +7,7 @@ import {
   reservationGuests,
   reservations,
 } from '#/db/schema/reservations.ts';
-import { RELATIONS } from '#/relations.ts';
+import { RELATIONS } from '#/manifest/relations.ts';
 import { addCustomer } from '#/test/fake-core.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 

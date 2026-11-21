@@ -15,14 +15,14 @@
     ".": "./src/router.ts",
     "./actors": "./src/lib/actors.ts",
     "./dates": "./src/lib/dates.ts",
-    "./translations": "./src/translations.ts"
+    "./translations": "./src/manifest/translations.ts"
   },
   "scripts": {
-    "dev": "node --env-file-if-exists=../.env --import ./src/telemetry.ts --watch-path=src src/main.ts",
-    "build": "vp pack src/main.ts src/telemetry.ts --format esm --sourcemap --no-dts",
-    "start": "node --enable-source-maps --import ./dist/telemetry.mjs dist/main.mjs",
+    "dev": "node --env-file-if-exists=../.env --import ./src/runtime/telemetry.ts --watch-path=src src/main.ts",
+    "build": "vp pack src/main.ts src/runtime/telemetry.ts --format esm --sourcemap --no-dts",
+    "start": "node --enable-source-maps --import ./dist/runtime/telemetry.mjs dist/main.mjs",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "node --env-file-if-exists=../.env src/migrate.ts",
+    "db:migrate": "node --env-file-if-exists=../.env src/db/cli/migrate.ts",
     "db:check": "drizzle-kit check"
   },
   "dependencies": {

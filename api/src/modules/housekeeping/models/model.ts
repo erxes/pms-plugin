@@ -1,0 +1,118 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { eq, getTableColumns } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import type { Tx } from '#/db/client.ts';
+import { publishEvent, recordAudit } from '#/db/outbox.ts';
+import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
+import { fail, found } from '#/lib/errors.ts';
+
+const { orgId, ...columns } = getTableColumns(housekeepingTasks);
+
+export const taskColumns = columns;
+
+export type TaskRow = Omit<typeof housekeepingTasks.$inferSelect, 'orgId'>;
+
+export const Checklist = z
+  .array(z.object({ label: z.string().trim().min(1).max(200), done: z.boolean().default(false) }))
+  .max(50);
+
+export const Task = createSelectSchema(housekeepingTasks, { checklist: Checklist }).omit({
+  orgId: true,
+});
+
+export const lockTask = async (tx: Tx, id: string) =>
+  found(
+    (
+      await tx
+        .select(columns)
+        .from(housekeepingTasks)
+        .where(eq(housekeepingTasks.id, id))
+        .for('update')
+    )[0],
+    'task',
+  );
+
+/** A step of the work that publishes no event, kept for the record: who, when, what. */
+export const noteTask = (
+  tx: Tx,
+  member: PluginMember,
+  task: TaskRow,
+  step: 'started' | 'cancelled' | 'reopened' | 'inspection_failed',
+) =>
+  recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: `pms.housekeeping.task_${step}`,
+    targetType: 'housekeeping_task',
+    targetId: task.id,
+    changes: { roomId: task.roomId, type: task.type, status: task.status },
+  });
+
+export interface TaskRequest {
+  propertyId: string;
+  roomId: string;
+  roomNumber: string;
+  type: TaskRow['type'];
+  priority?: TaskRow['priority'];
+  assigneeId?: string | null;
+  dueAt?: Date | null;
+  stayId?: string | null;
+  notes?: string;
+  checklist?: ChecklistLine[];
+}
+
+export const createTask = async (tx: Tx, member: PluginMember, request: TaskRequest) => {
+  const { roomNumber, ...fields } = request;
+
+  const [saved] = await tx
+    .insert(housekeepingTasks)
+    .values({ ...fields, orgId: member.orgId, createdBy: member.userId })
+    .returning(columns);
+
+  const task = found(saved, 'task');
+
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.housekeeping.task_created',
+    entityType: 'housekeeping_task',
+    entityId: task.id,
+    payload: {
+      taskId: task.id,
+      propertyId: task.propertyId,
+      roomId: task.roomId,
+      type: task.type,
+      priority: task.priority,
+      assigneeId: task.assigneeId,
+      dueAt: task.dueAt?.toISOString() ?? null,
+    },
+    summary: `Housekeeping: ${task.type.replace('_', ' ')} for room ${roomNumber}`,
+    actorUserId: member.userId,
+  });
+
+  return task;
+};
+
+export const saveTask = async (
+  tx: Tx,
+  id: string,
+  fields: Partial<typeof housekeepingTasks.$inferInsert>,
+) =>
+  found(
+    (
+      await tx
+        .update(housekeepingTasks)
+        .set(fields)
+        .where(eq(housekeepingTasks.id, id))
+        .returning(columns)
+    )[0],
+    'task',
+  );
+
+export const assertTaskIn = (task: TaskRow, statuses: TaskRow['status'][]) => {
+  if (!statuses.includes(task.status)) {
+    throw fail('WRONG_STATUS', `This task is ${task.status.replaceAll('_', ' ')}`, {
+      status: task.status,
+    });
+  }
+};

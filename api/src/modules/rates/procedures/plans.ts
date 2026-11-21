@@ -1,0 +1,232 @@
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { type Tx, uniqueViolation } from '#/db/client.ts';
+import { publishChange, recordAudit } from '#/db/outbox.ts';
+import { properties } from '#/db/schema/property.ts';
+import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
+import { reads, writes } from '#/orpc.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import {
+  CancellationPolicy,
+  changesSomething,
+  Code,
+  Id,
+  Name,
+  NOTHING_TO_CHANGE,
+  Text,
+} from '#/lib/validation.ts';
+import { OptionalPage, pageOf } from '#/lib/pagination.ts';
+import { loadRatePlan, ratePlanColumns } from '../services/quote.ts';
+import { fail, found } from '#/lib/errors.ts';
+
+export const RatePlan = createSelectSchema(ratePlans, {
+  cancellationPolicy: CancellationPolicy,
+}).omit({ orgId: true });
+
+const Fields = z.object({
+  code: Code,
+  name: Name,
+  description: Text.optional(),
+  mealPlan: z.enum(MEAL_PLANS).optional(),
+  minStay: z.int().min(1).max(365).optional(),
+  maxStay: z.int().min(1).max(365).nullable().optional(),
+  depositPercent: z.int().min(0).max(100).optional(),
+  cancellationPolicy: CancellationPolicy.optional(),
+  parentId: Id.nullable().optional(),
+  adjustPercent: z.number().min(-100).max(1000).optional(),
+});
+
+const codeTaken = (code: string) => (error: unknown) => {
+  if (uniqueViolation(error) === 'pms_rate_plans_org_property_code_key') {
+    throw fail('TAKEN', `Another rate plan has the code ${code}`, { field: 'code' });
+  }
+
+  throw error;
+};
+
+interface Derivation {
+  id?: string;
+  propertyId: string;
+  parentId?: string | null;
+  minStay?: number;
+  maxStay?: number | null;
+}
+
+const assertPlan = async (tx: Tx, plan: Derivation) => {
+  if (plan.maxStay !== null && plan.maxStay !== undefined && plan.maxStay < (plan.minStay ?? 1)) {
+    throw fail('MIN_STAY_ABOVE_MAX', 'The longest stay must not be shorter than the shortest');
+  }
+
+  if (!plan.parentId) return;
+
+  const parent = await loadRatePlan(tx, plan.parentId);
+
+  if (parent.id === plan.id || parent.parentId || parent.propertyId !== plan.propertyId) {
+    throw fail(
+      'INVALID_PARENT',
+      'A plan derives from another plan of the same property that has its own prices',
+    );
+  }
+
+  const derived = plan.id ? await tx.$count(ratePlans, eq(ratePlans.parentId, plan.id)) : 0;
+
+  if (derived) {
+    throw fail('INVALID_PARENT', 'Other plans derive from this one, so it keeps its own prices');
+  }
+};
+
+const FILTER: FilterFields = {
+  'subject.name': { expr: ratePlans.name, type: 'text' },
+  'subject.code': { expr: ratePlans.code, type: 'text' },
+  'subject.propertyId': { expr: ratePlans.propertyId, type: 'select' },
+  'subject.status': { expr: ratePlans.status, type: 'select' },
+  'subject.mealPlan': { expr: ratePlans.mealPlan, type: 'select' },
+  'subject.minStay': { expr: ratePlans.minStay, type: 'number' },
+  'subject.depositPercent': { expr: ratePlans.depositPercent, type: 'number' },
+};
+
+const list = reads(PERMISSIONS.view)
+  .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
+  .output(
+    z.object({
+      items: z.array(RatePlan.extend({ rates: z.int(), propertyName: z.string() })),
+      nextCursor: z.string().nullable().optional(),
+    }),
+  )
+  .handler(async ({ input, context: { tx, member } }) => {
+    const paged = input.limit !== undefined || input.cursor !== undefined;
+
+    const query = tx
+      .select({
+        ...ratePlanColumns,
+        propertyName: properties.name,
+        rates: sql<number>`(select count(*)::int from pms_rates r where r.rate_plan_id = "pms_rate_plans"."id")`,
+      })
+      .from(ratePlans)
+      .innerJoin(properties, eq(properties.id, ratePlans.propertyId))
+      .where(
+        and(
+          input.propertyId ? eq(ratePlans.propertyId, input.propertyId) : undefined,
+          input.cursor
+            ? sql`(${ratePlans.createdAt}, ${ratePlans.id}) < (select r.created_at, r.id from pms_rate_plans r where r.id = ${input.cursor})`
+            : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [ratePlans.name, ratePlans.code],
+            userId: member.userId,
+          }),
+        ),
+      )
+      .orderBy(
+        ...(paged
+          ? [desc(ratePlans.createdAt), desc(ratePlans.id)]
+          : [asc(properties.name), asc(ratePlans.name)]),
+      );
+
+    if (!paged) return { items: await query };
+
+    const limit = input.limit ?? 50;
+
+    return pageOf(await query.limit(limit + 1), limit);
+  });
+
+const get = reads(PERMISSIONS.view)
+  .input(z.object({ id: Id }))
+  .output(RatePlan)
+  .handler(async ({ input, context: { tx } }) => loadRatePlan(tx, input.id));
+
+const create = writes(PERMISSIONS.rateManage)
+  .input(Fields.extend({ propertyId: Id }))
+  .output(RatePlan)
+  .handler(async ({ input, context: { tx, member } }) => {
+    await loadProperty(tx, input.propertyId);
+    await assertPlan(tx, input);
+
+    const [saved] = await tx
+      .insert(ratePlans)
+      .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+      .returning(ratePlanColumns)
+      .catch(codeTaken(input.code));
+
+    const plan = found(saved, 'rate_plan');
+
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: plan.id,
+      summary: `${plan.name} was added`,
+    });
+
+    return plan;
+  });
+
+const update = writes(PERMISSIONS.rateManage)
+  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
+  .output(RatePlan)
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await loadRatePlan(tx, id);
+
+    await assertPlan(tx, { ...before, ...fields });
+
+    const [saved] = await tx
+      .update(ratePlans)
+      .set(fields)
+      .where(eq(ratePlans.id, id))
+      .returning(ratePlanColumns)
+      .catch(codeTaken(fields.code ?? ''));
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.rate_plan.updated',
+      targetType: 'rate_plan',
+      targetId: id,
+      targetLabel: before.name,
+      changes: fields,
+    });
+
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: id,
+      summary: `${before.name} was changed`,
+      changes: fields,
+    });
+
+    return found(saved, 'rate_plan');
+  });
+
+const setStatus = writes(PERMISSIONS.ratePublish)
+  .input(z.object({ id: Id, status: z.enum(RATE_PLAN_STATUSES) }))
+  .output(RatePlan)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const before = await loadRatePlan(tx, input.id);
+
+    const [saved] = await tx
+      .update(ratePlans)
+      .set({ status: input.status })
+      .where(eq(ratePlans.id, input.id))
+      .returning(ratePlanColumns);
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.rate_plan.status_changed',
+      targetType: 'rate_plan',
+      targetId: before.id,
+      targetLabel: before.name,
+      changes: { from: before.status, to: input.status },
+    });
+
+    await publishChange(tx, member, {
+      entityType: 'rate_plan',
+      entityId: before.id,
+      summary: `${before.name} is now ${input.status}`,
+      changes: { status: input.status },
+    });
+
+    return found(saved, 'rate_plan');
+  });
+
+export const ratePlanProcedures = { list, get, create, update, setStatus };

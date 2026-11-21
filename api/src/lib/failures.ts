@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server';
 import { DrizzleQueryError } from 'drizzle-orm';
 import type { NextFunction, Request, Response } from 'express';
 import { DatabaseError } from 'pg';
-import { logger } from '#/logger.ts';
+import { logger } from '#/runtime/logger.ts';
 
 /**
  * A failed query without its parameters: they are what guests typed (emails, phones, document

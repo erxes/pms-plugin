@@ -5,11 +5,11 @@ import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { fail, found, fromCore } from '#/errors.ts';
+import { fail, found, fromCore } from '#/lib/errors.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Email, Id, Short, Text } from '../shared.ts';
-import { customerCopy } from '../sync/copies.ts';
+import { Email, Id, Short, Text } from '#/lib/validation.ts';
+import { customerCopy } from '#/modules/sync/copies.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(customers);
 

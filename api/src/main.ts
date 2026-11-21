@@ -2,7 +2,7 @@ import { config } from '#/config.ts';
 import { core, manifest } from '#/core.ts';
 import { pool } from '#/db/client.ts';
 import { runMigrations } from '#/db/migrate.ts';
-import { logger } from '#/logger.ts';
+import { logger } from '#/runtime/logger.ts';
 import { createApp } from '#/server.ts';
 
 /** Core installs it automatically in development and self-hosted (PLUGINS_AUTO_INSTALL). */
