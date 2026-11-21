@@ -141,6 +141,9 @@ export const expectAccessible = async (page: Page) => {
 const KEPT =
   /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\bsk_\S+|\b(RevPAR|eBarimt|QPay|erxes)\b/g;
 
+// Core appends this key chord to its translated record panel label.
+const PANEL_SHORTCUT = / \(Ctrl\/⌘ \+ Shift \+ Enter\)$/u;
+
 /**
  * English that core or erxes-ui shows inside the plugin's area, which the plugin can't
  * translate. Each is a core gap in the PR's report; remove a line when core fixes it.
@@ -208,7 +211,11 @@ export const expectMongolian = async (target: Page | Locator) => {
   const english = (await textsOf(root)).filter(
     (text) =>
       /[A-Za-z]{3,}/.test(
-        text.replaceAll(KEPT, '').replaceAll(CORE_WORDS, '').replaceAll(MEMBER, ''),
+        text
+          .replace(PANEL_SHORTCUT, '')
+          .replaceAll(KEPT, '')
+          .replaceAll(CORE_WORDS, '')
+          .replaceAll(MEMBER, ''),
       ) && !CORE_ENGLISH.some((pattern) => pattern.test(text)),
   );
 
