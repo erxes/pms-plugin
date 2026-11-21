@@ -1,0 +1,238 @@
+import { getTableColumns, isNull, sql } from 'drizzle-orm';
+import { createSelectSchema } from 'drizzle-zod';
+import { z } from 'zod';
+import { type Permission, PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { recordAudit } from '#/db/outbox.ts';
+import {
+  GUEST_DETAILS,
+  NO_SHOW_CHARGES,
+  OCCUPANCY_BASES,
+  PAYMENT_METHODS,
+  properties,
+  settings,
+} from '#/db/schema/property.ts';
+import { reads, signedIn, writes } from '#/orpc.ts';
+import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
+import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
+import {
+  CancellationPolicy,
+  changesSomething,
+  NOTHING_TO_CHANGE,
+  Percent,
+  TimeOfDay,
+} from '#/lib/validation.ts';
+import { found } from '#/lib/errors.ts';
+
+const {
+  orgId,
+  id,
+  createdAt,
+  updatedAt,
+  nextReservationNumber: _reservations,
+  nextFolioNumber: _folios,
+  nextMaintenanceNumber: _orders,
+  propertyMode: _retiredMode,
+  ...columns
+} = getTableColumns(settings);
+
+const Settings = createSelectSchema(settings, {
+  cancellationPolicy: CancellationPolicy,
+  notifications: NoticeRules,
+  guestMessages: GuestRules,
+}).omit({
+  orgId: true,
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  nextReservationNumber: true,
+  nextFolioNumber: true,
+  nextMaintenanceNumber: true,
+  propertyMode: true,
+});
+
+export type SettingsRow = z.infer<typeof Settings>;
+
+export const settingsOf = async (tx: Tx, org: string) => {
+  const [kept] = await tx.select(columns).from(settings);
+
+  if (kept) return kept;
+
+  await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
+
+  return found((await tx.select(columns).from(settings))[0], 'settings');
+};
+
+const COUNTERS = {
+  reservation: {
+    prefix: settings.reservationPrefix,
+    counter: settings.nextReservationNumber,
+    bump: { nextReservationNumber: sql`${settings.nextReservationNumber} + 1` },
+  },
+  folio: {
+    prefix: settings.folioPrefix,
+    counter: settings.nextFolioNumber,
+    bump: { nextFolioNumber: sql`${settings.nextFolioNumber} + 1` },
+  },
+  maintenance: {
+    prefix: settings.maintenancePrefix,
+    counter: settings.nextMaintenanceNumber,
+    bump: { nextMaintenanceNumber: sql`${settings.nextMaintenanceNumber} + 1` },
+  },
+};
+
+export const nextNumber = async (tx: Tx, org: string, kind: keyof typeof COUNTERS) => {
+  await settingsOf(tx, org);
+
+  const { prefix, counter, bump } = COUNTERS[kind];
+
+  const [row] = await tx
+    .update(settings)
+    .set(bump)
+    .returning({ prefix, number: sql<number>`${counter} - 1` });
+
+  const taken = found(row, 'settings');
+
+  return `${taken.prefix}-${String(taken.number).padStart(6, '0')}`;
+};
+
+const Prefix = z
+  .string()
+  .trim()
+  .regex(/^[A-Z0-9]{1,10}$/, 'up to 10 capital letters or digits');
+
+const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
+  z
+    .array(z.enum(options))
+    .max(options.length)
+    .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
+
+const shown = <T extends { notifications: unknown; guestMessages: unknown }>(row: T) => ({
+  ...row,
+  notifications: rulesOf(row.notifications),
+  guestMessages: guestRulesOf(row.guestMessages),
+});
+
+const get = reads(PERMISSIONS.view)
+  .output(Settings)
+  .handler(async ({ context: { tx, member } }) => shown(await settingsOf(tx, member.orgId)));
+
+const update = writes(PERMISSIONS.settingsManage)
+  .input(
+    z
+      .object({
+        reservationPrefix: Prefix.optional(),
+        folioPrefix: Prefix.optional(),
+        maintenancePrefix: Prefix.optional(),
+        holdMinutes: z
+          .int()
+          .min(1)
+          .max(60 * 24 * 14)
+          .optional(),
+        checkInTime: TimeOfDay.optional(),
+        checkOutTime: TimeOfDay.optional(),
+        taxPercent: Percent.optional(),
+        taxIncluded: z.boolean().optional(),
+        requireInspection: z.boolean().optional(),
+        settleAtCheckOut: z.boolean().optional(),
+        noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
+        occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
+        cancellationPolicy: CancellationPolicy.optional(),
+        paymentMethods: OneEach(PAYMENT_METHODS)
+          .min(1, 'Keep at least one payment method on')
+          .optional(),
+        requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
+        notifications: NoticeRules.optional(),
+        guestMessages: GuestRules.optional(),
+      })
+      .refine(changesSomething(), NOTHING_TO_CHANGE),
+  )
+  .output(Settings)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const before = await settingsOf(tx, member.orgId);
+    const [saved] = await tx.update(settings).set(input).returning(columns);
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.settings.updated',
+      targetType: 'settings',
+      targetId: 'pms',
+      changes: { before, after: input },
+    });
+
+    return shown(found(saved, 'settings'));
+  });
+
+const OVERRIDABLE = [
+  'holdMinutes',
+  'checkInTime',
+  'checkOutTime',
+  'taxPercent',
+  'taxIncluded',
+  'requireInspection',
+] as const;
+
+const usage = reads(PERMISSIONS.view)
+  .output(
+    z.object({
+      next: z.object({ reservation: z.int(), folio: z.int(), maintenance: z.int() }),
+      overrides: z.record(
+        z.enum(OVERRIDABLE),
+        z.array(z.object({ id: z.string(), name: z.string() })),
+      ),
+    }),
+  )
+  .handler(async ({ context: { tx, member } }) => {
+    await settingsOf(tx, member.orgId);
+
+    const [counters] = await tx
+      .select({
+        reservation: settings.nextReservationNumber,
+        folio: settings.nextFolioNumber,
+        maintenance: settings.nextMaintenanceNumber,
+      })
+      .from(settings);
+
+    const places = await tx
+      .select({
+        id: properties.id,
+        name: properties.name,
+        holdMinutes: properties.holdMinutes,
+        checkInTime: properties.checkInTime,
+        checkOutTime: properties.checkOutTime,
+        taxPercent: properties.taxPercent,
+        taxIncluded: properties.taxIncluded,
+        requireInspection: properties.requireInspection,
+      })
+      .from(properties)
+      .where(isNull(properties.archivedAt))
+      .orderBy(properties.name);
+
+    const setting = (field: (typeof OVERRIDABLE)[number]) =>
+      places
+        .filter((place) => place[field] !== null)
+        .map((place) => ({ id: place.id, name: place.name }));
+
+    return {
+      next: found(counters, 'settings'),
+      overrides: {
+        holdMinutes: setting('holdMinutes'),
+        checkInTime: setting('checkInTime'),
+        checkOutTime: setting('checkOutTime'),
+        taxPercent: setting('taxPercent'),
+        taxIncluded: setting('taxIncluded'),
+        requireInspection: setting('requireInspection'),
+      },
+    };
+  });
+
+const me = signedIn
+  .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
+  .handler(({ context: { member } }) => ({
+    userId: member.userId,
+    permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
+    readOnly: !member.canChange(),
+  }));
+
+export const settingsProcedures = { get, update, usage, me };

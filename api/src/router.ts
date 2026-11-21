@@ -1,30 +1,37 @@
 import type { RouterClient } from '@orpc/server';
-import { folioProcedures } from '#/modules/folios/folios.ts';
-import { paymentProcedures } from '#/modules/folios/payments.ts';
-import { receiptProcedures } from '#/modules/folios/receipts.ts';
-import { guestProcedures } from '#/modules/guests/guests.ts';
-import { housekeepingProcedures } from '#/modules/housekeeping/tasks.ts';
-import { calendarProcedures } from '#/modules/inventory/calendar.ts';
-import { holdProcedures } from '#/modules/inventory/holds.ts';
-import { accommodationProcedures, availabilityProcedures } from '#/modules/inventory/search.ts';
-import { maintenanceProcedures } from '#/modules/maintenance/orders.ts';
-import { propertyProcedures } from '#/modules/properties/properties.ts';
-import { roomTypeProcedures } from '#/modules/properties/roomTypes.ts';
-import { ratePlanProcedures } from '#/modules/rates/plans.ts';
-import { rateProcedures } from '#/modules/rates/rules.ts';
-import { reportProcedures } from '#/modules/reports/reports.ts';
-import { createProcedures, holdConfirmProcedures } from '#/modules/reservations/create.ts';
-import { lifecycleProcedures } from '#/modules/reservations/lifecycle.ts';
-import { modifyProcedures } from '#/modules/reservations/modify.ts';
-import { reservationProcedures } from '#/modules/reservations/reservations.ts';
-import { blockProcedures } from '#/modules/rooms/blocks.ts';
-import { roomProcedures } from '#/modules/rooms/rooms.ts';
-import { settingsProcedures } from '#/modules/settings/settings.ts';
-import { serviceProcedures } from '#/modules/services/menu.ts';
-import { serviceOrderProcedures } from '#/modules/services/orders.ts';
-import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
-import { stayProcedures } from '#/modules/stays/stays.ts';
-import { websiteAccessProcedures } from '#/modules/website/access.ts';
+import { folioProcedures } from '#/modules/folios/procedures/folios.ts';
+import { paymentProcedures } from '#/modules/folios/procedures/payments.ts';
+import { receiptProcedures } from '#/modules/folios/procedures/receipts.ts';
+import { guestProcedures } from '#/modules/guests/procedures/guests.ts';
+import { housekeepingProcedures } from '#/modules/housekeeping/procedures/tasks.ts';
+import { calendarProcedures } from '#/modules/inventory/procedures/calendar.ts';
+import { holdProcedures } from '#/modules/inventory/procedures/holds.ts';
+import {
+  accommodationProcedures,
+  availabilityProcedures,
+} from '#/modules/inventory/procedures/search.ts';
+import { maintenanceProcedures } from '#/modules/maintenance/procedures/orders.ts';
+import { propertyProcedures } from '#/modules/properties/procedures/properties.ts';
+import { roomTypeProcedures } from '#/modules/properties/procedures/roomTypes.ts';
+import { ratePlanProcedures } from '#/modules/rates/procedures/plans.ts';
+import { rateProcedures } from '#/modules/rates/procedures/rules.ts';
+import { reportProcedures } from '#/modules/reports/procedures/reports.ts';
+import {
+  createProcedures,
+  holdConfirmProcedures,
+} from '#/modules/reservations/procedures/create.ts';
+import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
+import { modifyProcedures } from '#/modules/reservations/procedures/modify.ts';
+import { reservationProcedures } from '#/modules/reservations/procedures/reservations.ts';
+import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
+import { roomProcedures } from '#/modules/rooms/procedures/rooms.ts';
+import { settingsProcedures } from '#/modules/settings/procedures/settings.ts';
+import { serviceProcedures } from '#/modules/services/procedures/menu.ts';
+import { serviceOrderProcedures } from '#/modules/services/procedures/orders.ts';
+import { checkIn } from '#/modules/stays/services/checkIn.ts';
+import { checkOut } from '#/modules/stays/services/checkOut.ts';
+import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
+import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
 
 export const router = {
   settings: settingsProcedures,
@@ -45,7 +52,7 @@ export const router = {
     ...lifecycleProcedures,
     ...modifyProcedures,
   },
-  stay: { ...stayProcedures, ...frontDeskProcedures },
+  stay: { ...stayProcedures, checkIn, checkOut },
   housekeeping: housekeepingProcedures,
   maintenance: maintenanceProcedures,
   service: serviceProcedures,

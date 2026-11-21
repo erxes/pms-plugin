@@ -136,11 +136,11 @@ describe('events from core', () => {
 
     expect(coreProduct(org, productId)?.name).toBe('Standard double');
 
-    await editProduct(org, productId, { name: 'Classic double' });
+    await editProduct(org, productId, { name: 'Classic double', description: 'Courtyard view' });
 
     await expect(deliver(org, 'core.product.updated', { entityId: productId })).resolves.toBe(204);
     await expect(client.roomType.list({ propertyId: place.property.id })).resolves.toMatchObject({
-      items: [{ id: place.roomType.id, name: 'Classic double' }],
+      items: [{ id: place.roomType.id, name: 'Classic double', description: 'Courtyard view' }],
     });
   });
 

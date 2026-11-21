@@ -1,0 +1,203 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { roomTypes } from '#/db/schema/property.ts';
+import { ratePlans } from '#/db/schema/rates.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { reads } from '#/orpc.ts';
+import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { RoomType } from '#/modules/properties/procedures/roomTypes.ts';
+import { PriceSnapshot } from '#/modules/rates/schemas/priceSnapshot.ts';
+import { quote, ratePlanColumns } from '#/modules/rates/services/quote.ts';
+import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
+import { assertDates } from '#/modules/reservations/models/model.ts';
+import { Day, Id, Money } from '#/lib/validation.ts';
+import type { Night } from '#/modules/inventory/types/availability.ts';
+import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { roomTypeColumns } from '../availability.ts';
+import type { RoomTypeRow } from '../availability.ts';
+import { found, isConflict } from '#/lib/errors.ts';
+
+const Stay = z.object({
+  propertyId: Id,
+  checkIn: Day,
+  checkOut: Day,
+  adults: z.int().min(1).max(50).default(1),
+  children: z.int().min(0).max(50).default(0),
+});
+
+const NightOut = z.object({
+  night: z.string(),
+  total: z.int(),
+  blocked: z.int(),
+  sold: z.int(),
+  held: z.int(),
+  available: z.int(),
+});
+
+const Offer = z.object({
+  ratePlanId: z.string(),
+  ratePlanCode: z.string(),
+  ratePlanName: z.string(),
+  mealPlan: z.string(),
+  price: PriceSnapshot.nullable(),
+  unavailable: z.string().nullable(),
+});
+
+const freeOf = (nights: Night[]) =>
+  nights.length ? Math.max(Math.min(...nights.map((night) => night.available)), 0) : 0;
+
+const refusal = (error: unknown) => {
+  if (isConflict(error)) return error.message;
+
+  throw error;
+};
+
+interface Offered {
+  plans: RatePlanRow[];
+  roomType: RoomTypeRow;
+  stay: z.infer<typeof Stay>;
+  taxPercent: number;
+  taxIncluded: boolean;
+}
+
+const offersFor = async (tx: Tx, { plans, roomType, stay, ...tax }: Offered) => {
+  const offers: z.infer<typeof Offer>[] = [];
+
+  await inOrder(plans, async (plan) => {
+    const priced = await quote(tx, { ...stay, ...tax, plan, roomType, discount: 0 }).then(
+      (price) => ({ price, unavailable: null }),
+      (error: unknown) => ({ price: null, unavailable: refusal(error) }),
+    );
+
+    offers.push({
+      ratePlanId: plan.id,
+      ratePlanCode: plan.code,
+      ratePlanName: plan.name,
+      mealPlan: plan.mealPlan,
+      ...priced,
+    });
+  });
+
+  return offers;
+};
+
+export const SearchStay = Stay.extend({ roomTypeId: Id.optional() });
+
+export const searchStay = async (
+  tx: Tx,
+  owner: { orgId: string },
+  input: z.infer<typeof SearchStay>,
+) => {
+  const property = await loadProperty(tx, input.propertyId);
+  const rules = await rulesFor(tx, owner, property);
+
+  assertDates(input, rules.today);
+
+  const types = await tx
+    .select(roomTypeColumns)
+    .from(roomTypes)
+    .where(
+      and(
+        eq(roomTypes.propertyId, property.id),
+        eq(roomTypes.status, 'active'),
+        input.roomTypeId ? eq(roomTypes.id, input.roomTypeId) : undefined,
+      ),
+    )
+    .orderBy(asc(roomTypes.name));
+
+  const plans = await tx
+    .select(ratePlanColumns)
+    .from(ratePlans)
+    .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
+    .orderBy(asc(ratePlans.name));
+
+  const nights = await nightsOfProperty(tx, {
+    propertyId: property.id,
+    from: input.checkIn,
+    to: input.checkOut,
+    roomTypeIds: types.map((type) => type.id),
+  });
+
+  const items: {
+    roomType: RoomTypeRow;
+    available: number;
+    nights: Night[];
+    offers: z.infer<typeof Offer>[];
+  }[] = [];
+
+  await inOrder(types, async (roomType) => {
+    const ofType = nights.filter((night) => night.roomTypeId === roomType.id);
+
+    items.push({
+      roomType,
+      available: freeOf(ofType),
+      nights: ofType,
+      offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }),
+    });
+  });
+
+  return { currency: property.currency, items };
+};
+
+const search = reads(PERMISSIONS.view)
+  .input(SearchStay)
+  .output(
+    z.object({
+      currency: z.string(),
+      items: z.array(
+        z.object({
+          roomType: RoomType,
+          available: z.int(),
+          nights: z.array(NightOut),
+          offers: z.array(Offer),
+        }),
+      ),
+    }),
+  )
+  .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));
+
+const quoteStay = reads(PERMISSIONS.view)
+  .input(Stay.extend({ roomTypeId: Id, ratePlanId: Id, discount: Money.default(0) }))
+  .output(z.object({ currency: z.string(), available: z.int(), price: PriceSnapshot }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const property = await loadProperty(tx, input.propertyId);
+    const rules = await rulesFor(tx, member, property);
+
+    assertDates(input, rules.today);
+
+    const [roomType] = await tx
+      .select(roomTypeColumns)
+      .from(roomTypes)
+      .where(and(eq(roomTypes.id, input.roomTypeId), eq(roomTypes.propertyId, property.id)));
+
+    const [plan] = await tx
+      .select(ratePlanColumns)
+      .from(ratePlans)
+      .where(and(eq(ratePlans.id, input.ratePlanId), eq(ratePlans.propertyId, property.id)));
+
+    const type = found(roomType, 'room_type');
+
+    const nights = await nightsOfProperty(tx, {
+      propertyId: property.id,
+      from: input.checkIn,
+      to: input.checkOut,
+      roomTypeIds: [type.id],
+    });
+
+    return {
+      currency: property.currency,
+      available: freeOf(nights),
+      price: await quote(tx, {
+        ...input,
+        ...rules,
+        plan: found(plan, 'rate_plan'),
+        roomType: type,
+      }),
+    };
+  });
+
+export const availabilityProcedures = { search };
+
+export const accommodationProcedures = { quote: quoteStay };

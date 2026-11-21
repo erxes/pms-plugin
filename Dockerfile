@@ -12,4 +12,4 @@ USER node
 EXPOSE 3399
 HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=5 \
   CMD node -e "fetch('http://127.0.0.1:'+process.env.PORT+'/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-CMD ["node", "--enable-source-maps", "--import", "./dist/telemetry.mjs", "dist/main.mjs"]
+CMD ["node", "--enable-source-maps", "--import", "./dist/runtime/telemetry.mjs", "dist/main.mjs"]

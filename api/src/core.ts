@@ -1,10 +1,10 @@
 import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
-import { EVENT_MANIFEST } from '#/activity.ts';
+import { EVENT_MANIFEST } from '#/manifest/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
-import { NOTIFICATION_KINDS } from '#/modules/notifications/notices.ts';
-import { RELATIONS } from '#/relations.ts';
-import { TRANSLATIONS } from '#/translations.ts';
+import { NOTIFICATION_KINDS } from '#/modules/notifications/rules/notices.ts';
+import { RELATIONS } from '#/manifest/relations.ts';
+import { TRANSLATIONS } from '#/manifest/translations.ts';
 
 export const core = createCoreClient({
   coreUrl: config.coreUrl,
@@ -144,7 +144,7 @@ export const manifest = {
   ],
   ...EVENT_MANIFEST,
   notificationKinds: NOTIFICATION_KINDS,
-  // Reservations and stays in core's customer filter (`relations.ts`).
+  // Reservations and stays in core's customer filter (`manifest/relations.ts`).
   relations: RELATIONS,
   timelines: TIMELINES.map(([type, label, view]) => ({
     type: `${PLUGIN}.${type}`,

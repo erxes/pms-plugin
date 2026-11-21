@@ -7,7 +7,9 @@ import {
   archiveInCore,
   coreProducts,
   deleteInCore,
+  editCustomer,
   mergeInCore,
+  setCoreDown,
 } from '#/test/fake-core.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 import { servedApp } from '#/test/website.ts';
@@ -25,6 +27,38 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 });
 
 const deliver = eventsTo(servedApp());
+
+describe('event delivery', () => {
+  it('ignores events missing the right subject and lets core retry a temporary failure', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const person = await client.guest.create({ firstName: 'Saraa' });
+    const subjectId = person.customerId;
+
+    editCustomer(org, subjectId, { firstName: 'Nomin' });
+    await expect(deliver(org, 'core.customer.updated', {})).resolves.toBe(204);
+    await expect(
+      deliver(org, 'core.customer.updated', { subjectType: 'company', subjectId }),
+    ).resolves.toBe(204);
+    await expect(deliver(org, 'core.customer.custom_field_changed', { subjectId })).resolves.toBe(
+      204,
+    );
+    await expect(deliver(org, 'core.product.updated', {})).resolves.toBe(204);
+
+    await expect(client.guest.get({ customerId: subjectId })).resolves.toMatchObject({
+      name: 'Saraa',
+    });
+
+    setCoreDown(org, true);
+    await expect(deliver(org, 'core.customer.updated', { subjectId })).resolves.toBe(500);
+    setCoreDown(org, false);
+
+    await expect(deliver(org, 'core.customer.updated', { subjectId })).resolves.toBe(204);
+    await expect(client.guest.get({ customerId: subjectId })).resolves.toMatchObject({
+      name: 'Nomin',
+    });
+  });
+});
 
 describe('what erxes takes away', () => {
   it('takes a menu line off sale when erxes archives or removes its product', async () => {

@@ -9,12 +9,12 @@ import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { services } from '#/db/schema/services.ts';
 import { notVerified } from '#/lib/failures.ts';
-import { logger } from '#/logger.ts';
-import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/invoices.ts';
-import { cancelPendingInvoices } from '#/modules/folios/pending.ts';
-import { sendReminders } from '#/modules/notifications/reminders.ts';
-import { settleBlocks } from '#/modules/rooms/blockClock.ts';
-import { sendNotices } from '#/modules/notifications/send.ts';
+import { logger } from '#/runtime/logger.ts';
+import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/services/invoices.ts';
+import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
+import { sendReminders } from '#/modules/notifications/services/reminders/run.ts';
+import { settleBlocks } from '#/modules/rooms/services/blockClock.ts';
+import { sendNotices } from '#/modules/notifications/services/send.ts';
 import {
   forgetCustomer,
   mergeCustomers,
@@ -23,7 +23,7 @@ import {
   refreshServices,
   retireServices,
 } from '#/modules/sync/copies.ts';
-import { confirmPaidDeposit } from '#/modules/website/deposits.ts';
+import { confirmPaidDeposit } from '#/modules/website/services/deposits.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),

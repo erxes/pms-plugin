@@ -45,7 +45,7 @@ describe('room timeline', () => {
     expect(changes.map(({ payload }) => payload.reason)).toEqual(['Set by hand', 'Blocked']);
   });
 
-  it('puts a change to a property or a room type on its own timeline', async () => {
+  it('puts property, room type and rate plan changes on their own timelines', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
@@ -57,16 +57,19 @@ describe('room timeline', () => {
     expect(
       events
         .filter((event) => event.entity_type === 'pms.property')
-        .map((event) => [event.entity_id, event.type]),
+        .map((event) => [event.entity_id, event.type, event.link]),
     ).toEqual([
-      [place.property.id, 'pms.property.changed'],
-      [place.property.id, 'pms.property.changed'],
+      [place.property.id, 'pms.property.changed', `/pms/properties/${place.property.id}`],
+      [place.property.id, 'pms.property.changed', `/pms/properties/${place.property.id}`],
     ]);
-    expect(
-      events
-        .filter((event) => event.type === 'pms.room_type.changed')
-        .map((event) => event.entity_type),
-    ).toEqual(['pms.room_type']);
+    expect(events.find((event) => event.type === 'pms.room_type.changed')).toMatchObject({
+      entity_type: 'pms.room_type',
+      link: `/pms/room-types/${place.roomType.id}`,
+    });
+    expect(events.find((event) => event.type === 'pms.rate_plan.changed')).toMatchObject({
+      entity_type: 'pms.rate_plan',
+      link: `/pms/rates/${place.plan.id}`,
+    });
   });
 });
 

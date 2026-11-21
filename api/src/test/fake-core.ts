@@ -1,40 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
-import { ORPCError } from '@orpc/server';
+import type { ORPCError } from '@orpc/server';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
-
-interface OrgData {
-  down: boolean;
-  /** What core answers the next customer or product call with, once. */
-  refusal: ORPCError<string, unknown> | null;
-  customers: Map<string, Customer>;
-  merged: Map<string, string>;
-  products: Map<string, Product>;
-}
-
-const orgs = new Map<string, OrgData>();
-
-const dataOf = (org: string) => {
-  const known = orgs.get(org);
-
-  if (known) return known;
-
-  const data: OrgData = {
-    down: false,
-    refusal: null,
-    customers: new Map(),
-    merged: new Map(),
-    products: new Map(),
-  };
-
-  orgs.set(org, data);
-
-  return data;
-};
-
-const now = () => new Date().toISOString();
-const later = () => new Date(Date.now() + 1000).toISOString();
+import { assertUp, changed, dataOf, missing, now, type OrgData } from './fake-org-data.ts';
 
 const blankCustomer = (fields: Partial<Customer>): Customer => ({
   id: randomUUID(),
@@ -67,40 +36,6 @@ const blankCustomer = (fields: Partial<Customer>): Customer => ({
   updatedAt: now(),
   ...fields,
 });
-
-const assertUp = (data: OrgData) => {
-  if (data.down) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
-
-  const { refusal } = data;
-
-  if (refusal) {
-    data.refusal = null;
-
-    throw refusal;
-  }
-};
-
-const missing = () => new ORPCError('NOT_FOUND', { status: 404 });
-
-const changed = <Row extends { updatedAt: string }>(
-  rows: Map<string, Row>,
-  id: string,
-  input: Partial<Row>,
-) => {
-  const row = rows.get(id);
-
-  if (!row) throw missing();
-
-  const defined = Object.fromEntries(
-    Object.entries(input).filter(([, value]) => value !== undefined),
-  );
-
-  const updated = { ...row, ...defined, updatedAt: later() };
-
-  rows.set(id, updated);
-
-  return updated;
-};
 
 interface Person {
   primaryPhone?: string | null;

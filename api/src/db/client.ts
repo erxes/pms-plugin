@@ -2,7 +2,7 @@ import { DrizzleQueryError, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseError, Pool } from 'pg';
 import { config, PLUGIN } from '#/config.ts';
-import { logger } from '#/logger.ts';
+import { logger } from '#/runtime/logger.ts';
 
 /**
  * A request waits 5 s for a connection and a statement runs 30 s at most, so a flood or a slow

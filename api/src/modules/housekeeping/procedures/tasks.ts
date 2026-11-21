@@ -1,0 +1,127 @@
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { publishEvent } from '#/db/outbox.ts';
+import { PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
+import { writes } from '#/orpc.ts';
+import { get, list } from '../queries/list.ts';
+import { reportIssue } from '../services/issues.ts';
+import { loadRoom } from '#/modules/rooms/services/status.ts';
+import { Id, Text } from '#/lib/validation.ts';
+import {
+  assertTaskIn,
+  Checklist,
+  createTask,
+  lockTask,
+  noteTask,
+  saveTask,
+  Task,
+} from '../models/model.ts';
+import { complete, inspect, reopen } from '../services/cleaning.ts';
+
+const create = writes(PERMISSIONS.housekeepingManage)
+  .input(
+    z.object({
+      roomId: Id,
+      type: z.enum(TASK_TYPES).default('stayover'),
+      priority: z.enum(PRIORITIES).default('normal'),
+      assigneeId: Id.nullable().default(null),
+      dueAt: z.coerce.date().nullable().default(null),
+      notes: Text.default(''),
+      checklist: Checklist.default([]),
+    }),
+  )
+  .output(Task)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const room = await loadRoom(tx, input.roomId);
+
+    return createTask(tx, member, {
+      ...input,
+      propertyId: room.propertyId,
+      roomNumber: room.number,
+    });
+  });
+
+const assign = writes(PERMISSIONS.housekeepingManage)
+  .input(
+    z.object({
+      id: Id,
+      assigneeId: Id.nullable(),
+      priority: z.enum(PRIORITIES).optional(),
+      dueAt: z.coerce.date().nullable().optional(),
+    }),
+  )
+  .output(Task)
+  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+    const before = await lockTask(tx, id);
+
+    assertTaskIn(before, ['open', 'in_progress']);
+
+    const task = await saveTask(tx, id, fields);
+
+    if (task.assigneeId && task.assigneeId !== before.assigneeId) {
+      await publishEvent(tx, {
+        orgId: member.orgId,
+        type: 'pms.housekeeping.task_assigned',
+        entityType: 'housekeeping_task',
+        entityId: task.id,
+        payload: {
+          taskId: task.id,
+          propertyId: task.propertyId,
+          roomId: task.roomId,
+          type: task.type,
+          priority: task.priority,
+          assigneeId: task.assigneeId,
+        },
+        summary: 'Housekeeping task assigned',
+        actorUserId: member.userId,
+      });
+    }
+
+    return task;
+  });
+
+const start = writes(PERMISSIONS.housekeepingWork)
+  .input(z.object({ id: Id }))
+  .output(Task)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const task = await lockTask(tx, input.id);
+
+    assertTaskIn(task, ['open']);
+
+    // Whoever does the work is on the task, whoever it was given to.
+    const started = await saveTask(tx, task.id, {
+      status: 'in_progress',
+      startedAt: new Date(),
+      assigneeId: member.userId,
+    });
+
+    await noteTask(tx, member, started, 'started');
+
+    return started;
+  });
+
+const cancel = writes(PERMISSIONS.housekeepingManage)
+  .input(z.object({ id: Id }))
+  .output(Task)
+  .handler(async ({ input, context: { tx, member } }) => {
+    assertTaskIn(await lockTask(tx, input.id), ['open', 'in_progress']);
+
+    const cancelled = await saveTask(tx, input.id, { status: 'cancelled' });
+
+    await noteTask(tx, member, cancelled, 'cancelled');
+
+    return cancelled;
+  });
+
+export const housekeepingProcedures = {
+  get,
+  list,
+  create,
+  assign,
+  start,
+  complete,
+  inspect,
+  reopen,
+  cancel,
+  reportIssue,
+};

@@ -1,7 +1,7 @@
 import { PluginManifest } from '@erxes/core-contract';
 import { describe, expect, it } from 'vite-plus/test';
 import { manifest } from '#/core.ts';
-import { NOTICE_TEXTS } from '#/translations.ts';
+import { NOTICE_TEXTS } from '#/manifest/translations.ts';
 
 const declared = PluginManifest.parse(manifest);
 
