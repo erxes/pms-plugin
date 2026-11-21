@@ -102,7 +102,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'services',
     action: 'pms.service.view',
-    Component: page(() => import('@/services/ServicesPage.tsx'), 'ServicesPage'),
+    Component: page(() => import('@/services/menu/ServicesPage.tsx'), 'ServicesPage'),
   },
   {
     path: 'services/:id',
@@ -112,7 +112,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'service-orders',
     action: 'pms.service.view',
-    Component: page(() => import('@/services/ServiceOrdersPage.tsx'), 'ServiceOrdersPage'),
+    Component: page(() => import('@/services/orders/ServiceOrdersPage.tsx'), 'ServiceOrdersPage'),
   },
   {
     path: 'service-orders/:id',

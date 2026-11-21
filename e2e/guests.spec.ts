@@ -1,7 +1,8 @@
 import { randomInt } from 'node:crypto';
 import type { Locator, Page } from '@playwright/test';
 import { daysFromNow } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** Narrows the guest list by name through core's filter bar. */
 const filterByName = async (page: Page, value: string) => {

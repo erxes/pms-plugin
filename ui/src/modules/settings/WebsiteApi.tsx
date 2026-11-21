@@ -7,7 +7,7 @@ import type { Inputs, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { Section } from './Section.tsx';
+import { Section } from './form/Section.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 
 type Access = Outputs['website']['get'];

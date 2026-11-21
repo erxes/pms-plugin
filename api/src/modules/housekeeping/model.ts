@@ -5,7 +5,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
-import { found } from '#/errors.ts';
+import { fail, found } from '#/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(housekeepingTasks);
 
@@ -91,4 +91,28 @@ export const createTask = async (tx: Tx, member: PluginMember, request: TaskRequ
   });
 
   return task;
+};
+
+export const saveTask = async (
+  tx: Tx,
+  id: string,
+  fields: Partial<typeof housekeepingTasks.$inferInsert>,
+) =>
+  found(
+    (
+      await tx
+        .update(housekeepingTasks)
+        .set(fields)
+        .where(eq(housekeepingTasks.id, id))
+        .returning(columns)
+    )[0],
+    'task',
+  );
+
+export const assertTaskIn = (task: TaskRow, statuses: TaskRow['status'][]) => {
+  if (!statuses.includes(task.status)) {
+    throw fail('WRONG_STATUS', `This task is ${task.status.replaceAll('_', ' ')}`, {
+      status: task.status,
+    });
+  }
 };

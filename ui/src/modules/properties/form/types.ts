@@ -1,0 +1,25 @@
+import type { Property } from '~/lib/api.ts';
+
+export interface PropertyFormProps {
+  property?: Property;
+  readOnly?: boolean;
+  onSaved?: (property: Property) => void;
+  onCancel?: () => void;
+  hideDescription?: boolean;
+}
+
+export type Identity = Pick<Property, 'name' | 'code' | 'type' | 'currency' | 'timezone'>;
+
+export type Contact = Pick<Property, 'phone' | 'email' | 'city' | 'country' | 'address'>;
+
+export type Rules = Pick<
+  Property,
+  | 'checkInTime'
+  | 'checkOutTime'
+  | 'holdMinutes'
+  | 'taxPercent'
+  | 'taxIncluded'
+  | 'requireInspection'
+>;
+
+export type About = Pick<Property, 'amenities' | 'description' | 'policies'>;

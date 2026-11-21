@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { action, book } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** A front desk queue and its count. */
 const tab = (page: Page, title: string) =>

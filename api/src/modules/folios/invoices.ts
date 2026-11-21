@@ -8,14 +8,8 @@ import { CORE_ACTOR } from '#/db/outbox.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { logger } from '#/logger.ts';
 import { announcePayment } from './announce.ts';
-import {
-  balanceChanged,
-  folioColumns,
-  type FolioRow,
-  lockFolio,
-  paymentColumns,
-  totalOf,
-} from './model.ts';
+import { folioColumns, type FolioRow, lockFolio, paymentColumns } from './model.ts';
+import { balanceChanged, totalOf } from './balances.ts';
 import { found } from '#/errors.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.

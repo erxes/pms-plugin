@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { BookingList, BookingListSkeleton } from '~/components/BookingList.tsx';
+import { BookingList, BookingListSkeleton } from '~/modules/reservations/BookingList.tsx';
 import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';

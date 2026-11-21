@@ -3,7 +3,7 @@ import { RowTime, timeOf } from '~/components/DateRows.tsx';
 import { RowInput } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optionalNumber } from '~/lib/form.ts';
-import type { MenuLine } from './serviceOrder.ts';
+import type { MenuLine } from './menu/service.ts';
 
 export type Hours = Pick<MenuLine, 'opensAt' | 'closesAt' | 'durationMinutes'>;
 

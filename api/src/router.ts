@@ -22,7 +22,8 @@ import { roomProcedures } from '#/modules/rooms/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/settings.ts';
 import { serviceProcedures } from '#/modules/services/menu.ts';
 import { serviceOrderProcedures } from '#/modules/services/orders.ts';
-import { frontDeskProcedures } from '#/modules/stays/frontDesk.ts';
+import { checkIn } from '#/modules/stays/checkIn.ts';
+import { checkOut } from '#/modules/stays/checkOut.ts';
 import { stayProcedures } from '#/modules/stays/stays.ts';
 import { websiteAccessProcedures } from '#/modules/website/access.ts';
 
@@ -45,7 +46,7 @@ export const router = {
     ...lifecycleProcedures,
     ...modifyProcedures,
   },
-  stay: { ...stayProcedures, ...frontDeskProcedures },
+  stay: { ...stayProcedures, checkIn, checkOut },
   housekeeping: housekeepingProcedures,
   maintenance: maintenanceProcedures,
   service: serviceProcedures,

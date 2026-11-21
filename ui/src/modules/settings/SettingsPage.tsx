@@ -8,10 +8,10 @@ import { useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { PermissionsSettings } from './PermissionsSettings.tsx';
+import { PermissionsSettings } from './permissions/PermissionsSettings.tsx';
 import { PropertySettings, PropertySettingsActions } from './PropertySettings.tsx';
 import { sectionOf, sectionsFor } from './sections.ts';
-import { SettingsForm } from './SettingsForm.tsx';
+import { SettingsForm } from './form/SettingsForm.tsx';
 import { WebsiteApi } from './WebsiteApi.tsx';
 
 const Loading = () => (

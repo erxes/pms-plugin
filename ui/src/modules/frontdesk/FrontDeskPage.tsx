@@ -8,7 +8,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { PageSubHeader, Skeleton, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { BookingList } from '~/components/BookingList.tsx';
+import { BookingList } from '~/modules/reservations/BookingList.tsx';
 import { DayText } from '~/components/Cells.tsx';
 import { reservationAdd } from '@/reservations/ReservationAdd.tsx';
 import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';

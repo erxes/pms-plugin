@@ -1,4 +1,5 @@
-import { expect, expectMongolian, expectRefused, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectMongolian, expectRefused } from './screenChecks.ts';
 
 test('a refused save says why in Mongolian', async ({ page, hotel, errors }) => {
   await page.goto('/pms/rooms');

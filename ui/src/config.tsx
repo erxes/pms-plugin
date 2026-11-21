@@ -72,7 +72,7 @@ export const CONFIG: IUIConfig = {
           label: 'Services',
           icon: IconBellRinging,
           component: slot(
-            () => import('@/services/ReservationServices.tsx'),
+            () => import('@/services/orders/ReservationServices.tsx'),
             (loaded) => loaded.ReservationServices,
           ),
         },
@@ -205,7 +205,7 @@ export const CONFIG: IUIConfig = {
           label: 'Services',
           icon: IconBellRinging,
           component: slot(
-            () => import('@/services/PropertyServices.tsx'),
+            () => import('@/services/menu/PropertyServices.tsx'),
             (loaded) => loaded.PropertyServices,
           ),
         },

@@ -5,10 +5,10 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
-import { CHANNELS, reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
 import { openFolio } from '../folios/model.ts';
-import { GuestRef, type Linked, resolveGuests, saveLinks } from '../guests/link.ts';
+import { saveLinks } from '../guests/link.ts';
 import { convertHold, holdToUse, loadHold } from '../inventory/holds.ts';
 import { openProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote, type RatePlanRow } from '../rates/quote.ts';
@@ -23,6 +23,7 @@ import {
 } from './model.ts';
 import { assertPlaceFree, confirmReservation, payloadOf, type Place, placeOf } from './place.ts';
 import { fail, found } from '#/errors.ts';
+import { linkGuests, type Party, People, resolveParty } from './party.ts';
 
 export const Booking = z.object({
   propertyId: Id,
@@ -48,51 +49,7 @@ export const Booking = z.object({
 
 type Booking = z.infer<typeof Booking>;
 
-const People = z.object({
-  customerId: Id.nullable().default(null),
-  guests: z.array(GuestRef).max(20).default([]),
-});
-
 const CreateInput = Booking.extend(People.shape);
-
-export interface Party {
-  booker: Linked | null;
-  guests: Linked[];
-}
-
-export const resolveParty = async (
-  member: PluginMember,
-  people: z.infer<typeof People>,
-): Promise<Party> => {
-  const guests = await resolveGuests(member, people.guests);
-
-  const [named] = people.customerId
-    ? await resolveGuests(member, [{ customerId: people.customerId }])
-    : [];
-
-  return { booker: named ?? guests[0] ?? null, guests };
-};
-
-export const linkGuests = async (
-  tx: Tx,
-  member: PluginMember,
-  party: { reservationId: string; guests: Linked[]; hasPrimary: boolean },
-) => {
-  if (!party.guests.length) return;
-
-  await saveLinks(tx, member.orgId, party.guests);
-  await tx
-    .insert(reservationGuests)
-    .values(
-      party.guests.map(({ customerId }, index) => ({
-        orgId: member.orgId,
-        reservationId: party.reservationId,
-        customerId,
-        isPrimary: !party.hasPrimary && index === 0,
-      })),
-    )
-    .onConflictDoNothing();
-};
 
 const assertOnSale = (propertyId: string, place: Place, plan: RatePlanRow) => {
   if (place.booked.status !== 'active')

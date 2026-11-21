@@ -1,5 +1,5 @@
 import { expect, it } from 'vite-plus/test';
-import { roomStateFill } from '~/components/roomStates.ts';
+import { roomStateFill } from '~/modules/rooms/roomStates.ts';
 import { BAR_TONES, FALLBACK_TONE, SWATCHES } from './tones.ts';
 
 it.each([

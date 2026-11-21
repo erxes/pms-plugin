@@ -16,7 +16,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
-import { PropertyForm } from './PropertyForm.tsx';
+import { PropertyForm } from './form/PropertyForm.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { TabBody } from '~/components/TabBody.tsx';
 

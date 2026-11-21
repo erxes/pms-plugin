@@ -3,7 +3,7 @@ import { withOrg } from '#/db/client.ts';
 import { publishEvent, WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { logger } from '#/logger.ts';
-import { totalOf } from '../folios/model.ts';
+import { totalOf } from '../folios/balances.ts';
 import { lockReservation } from '../reservations/model.ts';
 import { confirmReservation, payloadOf, placeOf } from '../reservations/place.ts';
 import { websiteMember } from './site.ts';

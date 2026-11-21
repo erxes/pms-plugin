@@ -7,12 +7,8 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
-import {
-  balanceChanged,
-  closeIfSettled,
-  folioOfReservation,
-  SYSTEM_SOURCES,
-} from '../folios/model.ts';
+import { folioOfReservation, SYSTEM_SOURCES } from '../folios/model.ts';
+import { balanceChanged, closeIfSettled } from '../folios/balances.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { Id, Short } from '../shared.ts';
 import {

@@ -160,7 +160,7 @@ retry sends once. A failed send retries the job and never undoes the change. Eac
 in core whether they also get them by email.
 
 Reminders come from the `remind` job, which core runs every hour for each organisation
-(`api/src/modules/notifications/reminders.ts`). Each property uses its own time zone: the day at
+(`api/src/modules/notifications/reminders/run.ts`). Each property uses its own time zone: the day at
 the hotel from 7:00, not arrived from 20:00, late check-out after the check-out time, and a guest
 reminder from 10:00 the day before arrival. Each reminder has one key per property and day (or per
 task or booking), so the hourly runs send it once.

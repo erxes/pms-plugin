@@ -6,7 +6,8 @@ import { publishEvent } from '#/db/outbox.ts';
 import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
-import { balanceChanged, folioOfReservation, postItems, roomCharges } from '../folios/model.ts';
+import { folioOfReservation, postItems, roomCharges } from '../folios/model.ts';
+import { balanceChanged } from '../folios/balances.ts';
 import { createTask } from '../housekeeping/model.ts';
 import { loadProperty, rulesFor } from '../properties/properties.ts';
 import { loadRatePlan, quote } from '../rates/quote.ts';
@@ -19,7 +20,7 @@ import {
 import { assertPlaceFree, payloadOf, placeOf } from '../reservations/place.ts';
 import { changeRoomStatus, loadRoom } from '../rooms/status.ts';
 import { changesSomething, Day, Id, NOTHING_TO_CHANGE, Short, Text } from '../shared.ts';
-import { assertReady } from './frontDesk.ts';
+import { assertReady } from './checkIn.ts';
 import { lockStay, roomsOfStay, Stay, stayColumns, StayRoom, type StayRow } from './model.ts';
 import { fail, found } from '#/errors.ts';
 

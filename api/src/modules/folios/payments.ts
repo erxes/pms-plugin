@@ -9,14 +9,8 @@ import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { settingsOf } from '../settings/settings.ts';
 import { Id, IdempotencyKey, Money, Short } from '../shared.ts';
-import {
-  assertOpen,
-  balanceChanged,
-  FolioPayment,
-  lockFolio,
-  paymentColumns,
-  totalOf,
-} from './model.ts';
+import { assertOpen, FolioPayment, lockFolio, paymentColumns } from './model.ts';
+import { balanceChanged, totalOf } from './balances.ts';
 import { announcePayment } from './announce.ts';
 import {
   createFolioInvoice,

@@ -13,7 +13,6 @@ import { Day, hasDecimals, Id, MAX_MONEY, Money, Short } from '../shared.ts';
 import { getProduct, markUsed, productPriceIn } from '../sync/core-products.ts';
 import {
   assertOpen,
-  balanceChanged,
   FolioItem,
   type FolioRow,
   itemColumns,
@@ -22,6 +21,7 @@ import {
   SYSTEM_SOURCES,
   voidItems,
 } from './model.ts';
+import { balanceChanged } from './balances.ts';
 import { fail, found } from '#/errors.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');

@@ -12,7 +12,7 @@ import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/invoices.ts';
 import { cancelPendingInvoices } from '#/modules/folios/pending.ts';
-import { sendReminders } from '#/modules/notifications/reminders.ts';
+import { sendReminders } from '#/modules/notifications/reminders/run.ts';
 import { settleBlocks } from '#/modules/rooms/blockClock.ts';
 import { sendNotices } from '#/modules/notifications/send.ts';
 import {

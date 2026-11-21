@@ -6,7 +6,6 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reopened } from '../folios/invoices.ts';
 import {
-  balanceChanged,
   discountCharge,
   discountLines,
   type FolioRow,
@@ -15,6 +14,7 @@ import {
   SYSTEM_SOURCES,
   voidItems,
 } from '../folios/model.ts';
+import { balanceChanged } from '../folios/balances.ts';
 import { shortened } from '../rates/quote.ts';
 import type { ReservationRow } from '../reservations/model.ts';
 import { feeForDropped, postFee } from '../reservations/terms.ts';

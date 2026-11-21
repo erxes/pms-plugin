@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
-import { Booking, createReservation, priceBooking, resolveParty } from '../reservations/create.ts';
+import { Booking, createReservation, priceBooking } from '../reservations/create.ts';
+import { resolveParty } from '../reservations/party.ts';
 import { loadHold, placeHold, releaseHold } from '../inventory/holds.ts';
 import { NewGuest } from '../guests/link.ts';
 import { Day, Id, IdempotencyKey, Text } from '../shared.ts';

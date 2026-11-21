@@ -18,10 +18,8 @@ import {
   itemColumns,
   lockFolio,
   paymentColumns,
-  Totals,
-  totalOf,
-  totalsOf,
 } from './model.ts';
+import { Totals, totalOf, totalsOf } from './balances.ts';
 import { assertNoOpenOrders } from '../services/model.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { fail, found } from '#/errors.ts';

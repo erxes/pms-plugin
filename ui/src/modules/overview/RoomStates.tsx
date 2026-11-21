@@ -1,7 +1,7 @@
 import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Group } from '~/components/Figures.tsx';
-import { roomStateFill } from '~/components/roomStates.ts';
+import { roomStateFill } from '~/modules/rooms/roomStates.ts';
 import type { Outputs } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
 

@@ -1,5 +1,6 @@
 import { book, daysFromNow, pickDays } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the report counts a night sold in its period and none outside it', async ({
   page,

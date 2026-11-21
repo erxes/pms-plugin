@@ -1,7 +1,7 @@
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
-import { type Column, DataList } from '~/components/DataList.tsx';
+import { type Column, DataList } from '~/modules/reports/DataList.tsx';
 import { Section } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { Outputs } from '~/lib/api.ts';

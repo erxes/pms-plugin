@@ -3,7 +3,7 @@ import { Card, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, FigureGrid, Group, Meter } from '~/components/Figures.tsx';
-import { OutstandingStats } from '~/components/OutstandingStats.tsx';
+import { OutstandingStats } from '~/modules/overview/OutstandingStats.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Overview = Outputs['report']['overview'];
