@@ -71,7 +71,11 @@ describe('availability', () => {
 
     expect(first.roomId).toBeNull();
     await client.reservation.create(stay);
-    await expect(client.reservation.create(stay)).rejects.toMatchObject(full);
+    await expect(client.reservation.create(stay)).rejects.toMatchObject({
+      ...full,
+      message: `No Standard room is free on ${daysFromNow(5)} and 1 more nights`,
+      data: { nights: [daysFromNow(5), daysFromNow(6)] },
+    });
   });
 
   it('gives the last room to one of two bookings made at the same moment', async () => {
@@ -110,9 +114,12 @@ describe('availability', () => {
       client.reservation.create({ ...stayOf(place, 7, 9), roomId }),
     ]);
 
+    const booked = results.find((result) => result.status === 'fulfilled')?.value;
+
     expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
     expect(results.find((result) => result.status === 'rejected')?.reason).toMatchObject({
       code: 'ROOM_TAKEN',
+      data: { reservationId: booked?.id, number: booked?.number },
     });
   });
 
@@ -198,7 +205,10 @@ describe('availability', () => {
     expect(await freeOn(client, place, 6, 7)).toBe(2);
     await expect(
       client.reservation.create({ ...stayOf(place, 5, 6), roomId: second?.id, confirm: true }),
-    ).rejects.toMatchObject({ code: 'ROOM_BLOCKED' });
+    ).rejects.toMatchObject({
+      code: 'ROOM_BLOCKED',
+      message: `Room ${second?.number} is out of order from ${daysFromNow(5)}`,
+    });
   });
 
   it('will not take off sale a room that bookings without a room still need', async () => {

@@ -3,6 +3,7 @@ import {
   clientAs,
   type Client,
   daysFromNow,
+  eventsOf,
   type Hotel,
   hotel,
   newOrg,
@@ -31,7 +32,8 @@ const repair = (client: Client, place: Hotel, from: number, to: number) =>
 
 describe('maintenance orders', () => {
   it('moves the room block when the repair is planned for other days', async () => {
-    const client = clientAs(newOrg());
+    const org = newOrg();
+    const client = clientAs(org);
     const place = await hotel(client, 1);
     const order = await repair(client, place, 3, 4);
 
@@ -47,6 +49,13 @@ describe('maintenance orders', () => {
     expect(await freeOn(client, place, 8)).toBe(0);
     expect(await freeOn(client, place, 9)).toBe(0);
     expect(await freeOn(client, place, 10)).toBe(1);
+    expect(
+      (await eventsOf(org)).find((event) => event.type === 'pms.maintenance.order_created'),
+    ).toMatchObject({
+      entity_type: 'pms.maintenance_order',
+      entity_id: order.id,
+      link: `/pms/maintenance/${order.id}`,
+    });
   });
 
   it('refuses a plan that ends before it starts, on a change as on a new order', async () => {

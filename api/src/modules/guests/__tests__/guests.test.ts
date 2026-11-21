@@ -117,6 +117,7 @@ describe('guests', () => {
     });
     await expect(reader.guest.get({ customerId: created.customerId })).resolves.toMatchObject({
       name: 'Bat Bold',
+      documentType: '',
       documentNumber: '',
       personalHidden: true,
     });
@@ -177,7 +178,10 @@ describe('guests', () => {
         documentType: '',
         documentNumber: '',
       }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: PERMISSIONS.guestPersonal },
+    });
     await expect(
       withoutPersonal.guest.update({ customerId: saved.customerId, notes: 'Late arrival' }),
     ).resolves.toMatchObject({ notes: 'Late arrival', personalHidden: true });

@@ -60,6 +60,27 @@ const statuses = async (client: Client, folioId: string) =>
   (await client.folio.get({ id: folioId })).payments.map((payment) => payment.status);
 
 describe('pending gateway invoices', () => {
+  it('ignores malformed payment events and events for another invoice type', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    const { invoiceId } = await client.payment.request({ folioId });
+
+    payInvoice(org, invoiceId ?? '');
+    await expect(deliver(org, 'core.payment.paid', { payload: { invoiceId } })).resolves.toBe(204);
+    await expect(
+      deliver(org, 'core.payment.paid', { payload: { invoiceId, referenceType: 'store_order' } }),
+    ).resolves.toBe(204);
+    expect(await statuses(client, folioId)).toEqual(['pending']);
+
+    await expect(
+      deliver(org, 'core.payment.paid', { payload: { invoiceId, referenceType: 'pms_folio' } }),
+    ).resolves.toBe(204);
+    expect(await statuses(client, folioId)).toEqual(['paid']);
+  });
+
   it('cancels the QR invoice once the guest has paid in cash', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -88,6 +109,32 @@ describe('pending gateway invoices', () => {
     await runQueuedJobs(org);
 
     expect(payableInvoices(org)).toHaveLength(1);
+  });
+
+  it.each([
+    { settled: true, status: 'cancelled' },
+    { settled: false, status: 'pending' },
+  ])('keeps the remaining invoice $status after check-out', async ({ settled, status }) => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { reservation, folioId } = await booked(client);
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    await client.payment.request({ folioId });
+
+    if (settled) {
+      await client.folio.adjust({
+        folioId,
+        kind: 'discount',
+        amount: NIGHT,
+        description: 'Complimentary stay',
+      });
+    }
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+    await runQueuedJobs(org);
+
+    expect(await statuses(client, folioId)).toEqual([status]);
   });
 
   it('cancels a pending invoice only on close and lets the desk reopen the folio', async () => {

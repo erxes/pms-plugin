@@ -1,4 +1,7 @@
 import { once } from 'node:events';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PLUGIN_SESSION_SCHEME } from '@erxes/core-contract';
 import { pino } from 'pino';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
@@ -41,7 +44,11 @@ afterAll(() => {
 
 describe('server', () => {
   it('answers health checks', async () => {
-    expect((await fetch(`${base}/health`)).status).toBe(200);
+    const response = await fetch(`${base}/health`);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ ok: true });
+    expect(response.headers.get('x-powered-by')).toBeNull();
   });
 
   it('keeps credentials out of its request logs', async () => {
@@ -72,7 +79,12 @@ describe('server', () => {
   it('refuses procedures without a valid session token', async () => {
     const url = `${base}/api/rpc/property/list`;
 
-    expect((await fetch(url, { method: 'POST' })).status).toBe(401);
+    const missing = await fetch(url, { method: 'POST' });
+
+    expect(missing.status).toBe(401);
+    expect(await missing.json()).toEqual({
+      message: 'Send a session token for this plugin from core',
+    });
     expect(
       (await fetch(url, { method: 'POST', headers: { authorization: 'Bearer forged' } })).status,
     ).toBe(401);
@@ -105,6 +117,48 @@ describe('server', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ items: [] });
+  });
+
+  it('returns a 404 for an unknown procedure after signing the member in', async () => {
+    const token = await sessionToken(newOrg(), 'user-1', [PERMISSIONS.view]);
+
+    const response = await fetch(`${base}/api/v1/property/unknown`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+      body: '{}',
+    });
+
+    expect(response.status).toBe(404);
+  });
+
+  it('serves the built remote from /ui when a directory is configured', async () => {
+    const directory = await mkdtemp(join(tmpdir(), 'pms-remote-'));
+    const original = config.uiDir;
+    const remote = 'export const name = "pms_ui";';
+
+    try {
+      await writeFile(join(directory, 'remoteEntry.js'), remote);
+      config.uiDir = directory;
+
+      const app = createApp().listen(0);
+
+      try {
+        await once(app, 'listening');
+        const address = app.address();
+
+        if (!address || typeof address === 'string') throw new Error('not listening on a port');
+
+        const response = await fetch(`http://127.0.0.1:${address.port}/ui/remoteEntry.js`);
+
+        expect(response.status).toBe(200);
+        expect(await response.text()).toBe(remote);
+      } finally {
+        app.close();
+      }
+    } finally {
+      config.uiDir = original;
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it.each(['/api/rpc', '/api/v1', '/ui'])(

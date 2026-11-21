@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { CORE_API_PREFIX } from '@erxes/core-contract';
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { vi } from 'vite-plus/test';
@@ -53,5 +54,16 @@ export const fakeCustomerTokens = async () => {
     sign({ typ: 'customer+jwt', audience: 'erxes-customer', subject: customerId, expires })({
       org: orgId,
       client_id: clientId,
+    });
+};
+
+export const fakeCoreDeliveries = async () => {
+  const sign = await fakeCoreKey();
+
+  return (kind: 'event' | 'job', id: string, orgId: string, body: string) =>
+    sign({ typ: `erxes-core-${kind}+jwt`, audience: PLUGIN, subject: id, expires: '1m' })({
+      [kind]: id,
+      org: orgId,
+      sha: createHash('sha256').update(body).digest('base64url'),
     });
 };

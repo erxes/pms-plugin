@@ -159,7 +159,9 @@ describe('stays', () => {
       reference: 'RCPT-77',
     });
 
-    await expect(client.stay.checkOut({ id: stay.id })).resolves.toMatchObject({
+    const departure = await client.stay.checkOut({ id: stay.id });
+
+    expect(departure).toMatchObject({
       status: 'checked_out',
     });
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
@@ -175,9 +177,35 @@ describe('stays', () => {
     expect(items).toMatchObject([
       { type: 'checkout', status: 'open', roomId: place.rooms[0]?.id, stayId: stay.id },
     ]);
-    expect((await eventsOf(org)).map((event) => event.type)).toEqual(
-      expect.arrayContaining(['pms.stay.checked_out', 'pms.housekeeping.task_created']),
-    );
+    const events = await eventsOf(org);
+    const [room] = place.rooms;
+
+    expect(events.find((event) => event.type === 'pms.stay.checked_out')).toMatchObject({
+      entity_type: 'pms.reservation',
+      entity_id: reservation.id,
+      link: `/pms/reservations/${reservation.id}`,
+      subject_type: 'customer',
+      subject_id: reservation.customerId,
+      summary: `Checked out of room ${room?.number} (${reservation.number})`,
+      payload: {
+        stayId: stay.id,
+        roomId: room?.id,
+        late: false,
+        balance: 0,
+        checkedOutAt: departure.checkedOutAt?.toISOString(),
+      },
+    });
+    expect(events.findLast((event) => event.type === 'pms.room.status_changed')).toMatchObject({
+      link: `/pms/rooms/${room?.id}`,
+      payload: { reason: `Check-out ${reservation.number}` },
+    });
+    expect(events.find((event) => event.type === 'pms.housekeeping.task_created')).toMatchObject({
+      link: `/pms/housekeeping/${items[0]?.id}`,
+    });
+    expect(events.find((event) => event.type === 'pms.folio.balance_changed')).toMatchObject({
+      entity_type: 'pms.folio',
+      link: `/pms/folios/${folio.id}`,
+    });
     await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({
       code: 'WRONG_STATUS',
       data: { status: 'checked_out' },
@@ -234,7 +262,11 @@ describe('stays', () => {
 
     await expect(
       frontDesk.stay.checkOut({ id: stay.id, leaveBalance: true }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      message: `You need the ${PERMISSIONS.folioClose} permission to check out with a balance`,
+      data: { permission: PERMISSIONS.folioClose },
+    });
     await expect(client.stay.checkOut({ id: stay.id, leaveBalance: true })).resolves.toMatchObject({
       status: 'checked_out',
     });

@@ -6,6 +6,7 @@ import {
   type Client,
   clientAs,
   daysFromNow,
+  eventsOf,
   guest,
   hotel,
   newOrg,
@@ -21,6 +22,43 @@ const cleanOnce = async (client: Client, roomId: string) => {
 };
 
 describe('cleaning work', () => {
+  it('publishes an assignment once and updates priority or clears the assignee quietly', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const task = await client.housekeeping.create({ roomId: place.rooms[0]?.id ?? '' });
+    const assigneeId = `cleaner-${org}`;
+
+    await client.housekeeping.assign({ id: task.id, assigneeId });
+    await expect(
+      client.housekeeping.assign({ id: task.id, assigneeId, priority: 'high' }),
+    ).resolves.toMatchObject({ assigneeId, priority: 'high' });
+    await clientAs(org, undefined, assigneeId).housekeeping.start({ id: task.id });
+    await expect(
+      client.housekeeping.assign({ id: task.id, assigneeId: null }),
+    ).resolves.toMatchObject({ assigneeId: null });
+    await client.housekeeping.cancel({ id: task.id });
+    await expect(client.housekeeping.assign({ id: task.id, assigneeId })).rejects.toMatchObject({
+      code: 'WRONG_STATUS',
+    });
+    await expect(client.housekeeping.cancel({ id: task.id })).rejects.toMatchObject({
+      code: 'WRONG_STATUS',
+    });
+
+    const assignments = (await eventsOf(org)).filter(
+      (event) => event.type === 'pms.housekeeping.task_assigned',
+    );
+
+    expect(assignments).toMatchObject([
+      {
+        entity_type: 'pms.housekeeping_task',
+        entity_id: task.id,
+        summary: 'Housekeeping task assigned',
+        payload: { taskId: task.id, assigneeId },
+      },
+    ]);
+  });
+
   it('leaves an inspected room inspected when a touch-up is done', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

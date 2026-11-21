@@ -33,12 +33,14 @@ export const eventsOf = async (orgId: string) => {
     org_id: string;
     type: string;
     payload: Record<string, unknown>;
+    subject_type: string | null;
     subject_id: string | null;
     summary: string | null;
+    link: string | null;
     entity_type: string | null;
     entity_id: string | null;
   }>(
-    sql`select org_id, type, payload, subject_id, summary, entity_type, entity_id from test_core_events order by id`,
+    sql`select org_id, type, payload, subject_type, subject_id, summary, link, entity_type, entity_id from test_core_events order by id`,
   );
 
   return rows.filter((row) => row.org_id === orgId);
