@@ -1,4 +1,5 @@
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the desk adds a room and it opens as vacant and clean', async ({ page, hotel }) => {
   await page.goto('/pms/rooms');

@@ -1,0 +1,95 @@
+import { cn, Empty, RecordList, useOpenRecord } from 'erxes-ui';
+import { type ReactNode, useId } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { ReservationListed } from '~/lib/api.ts';
+import { RECORDS } from '~/lib/records.ts';
+import { DayText, RowButton } from '~/components/Cells.tsx';
+import { StatusBadge } from '~/components/StatusBadge.tsx';
+
+interface Props<T extends ReservationListed> {
+  rows: T[];
+  empty: string;
+  title?: string;
+  day: 'checkIn' | 'checkOut';
+  renderGuest: (row: T) => ReactNode;
+  /** Whether the guest was due before today. */
+  late?: (row: T) => boolean;
+}
+
+const Row = <T extends ReservationListed>({
+  row,
+  renderGuest,
+  late,
+  day,
+}: { row: T } & Pick<Props<T>, 'renderGuest' | 'late' | 'day'>) => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+  const overdue = late?.(row) ?? false;
+
+  return (
+    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-x-3 gap-y-1 py-2.5 @lg:grid-cols-5">
+      <div className="min-w-0 @lg:col-span-2">
+        <div className="min-w-0 text-sm font-semibold wrap-anywhere">{renderGuest(row)}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          <RowButton
+            onClick={() => open({ contentType: RECORDS.reservation.type, contentId: row.id })}
+          >
+            {row.number}
+          </RowButton>
+        </div>
+      </div>
+      <div className="min-w-0 text-xs wrap-anywhere">
+        <div className="font-medium">{row.roomNumber ?? t('No room yet')}</div>
+        <div className="text-muted-foreground">{row.roomTypeName}</div>
+      </div>
+      <div className="min-w-0">
+        <StatusBadge status={overdue ? 'overdue' : row.status} />
+      </div>
+      <span
+        className={cn(
+          'text-xs tabular-nums @lg:text-right',
+          overdue ? 'text-warning-text' : 'text-muted-foreground',
+        )}
+      >
+        <DayText value={row[day]} />
+      </span>
+    </div>
+  );
+};
+
+/** Reservations as compact rows with the date that applies to the current queue. */
+export const BookingList = <T extends ReservationListed>({
+  rows,
+  empty,
+  title,
+  day,
+  renderGuest,
+  late,
+}: Props<T>) => {
+  const id = useId();
+
+  if (!rows.length) {
+    return (
+      <Empty>
+        <Empty.Description>{empty}</Empty.Description>
+      </Empty>
+    );
+  }
+
+  return (
+    <RecordList.Provider listId={id}>
+      <RecordList
+        groups={[{ id, label: title ?? '', rows }]}
+        rowId={(row) => row.id}
+        rowLabel={(row) => row.number}
+        grouped={false}
+        selectable={false}
+        className="@container [&_[data-record-row]]:h-auto"
+        renderRow={(row) => <Row row={row} day={day} renderGuest={renderGuest} late={late} />}
+      />
+    </RecordList.Provider>
+  );
+};
+
+/** Holds the place of a `BookingList` while it loads. */
+export const BookingListSkeleton = () => <RecordList.Skeleton rows={3} />;

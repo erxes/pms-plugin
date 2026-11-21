@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { action, book, daysFromNow, detailOf, openReservation, saves, statusIs } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, expectRefused, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
 const MASSAGE = 8_000_000;

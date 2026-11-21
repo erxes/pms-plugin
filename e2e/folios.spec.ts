@@ -1,6 +1,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { book } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** Opens the reservation's folio in the side panel, from the reservation's Folio tab. */
 const openFolio = async (page: Page, reservationId: string) => {

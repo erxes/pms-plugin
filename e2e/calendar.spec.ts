@@ -1,5 +1,6 @@
 import { book } from './desk.ts';
-import { expect, expectAccessible, expectMongolian, test } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the calendar shows each booking on its room, pages by fortnight and opens a booking', async ({
   page,

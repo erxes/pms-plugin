@@ -1,0 +1,86 @@
+import type { ReactNode } from 'react';
+import type { GuestPick } from '@/guests/types/picker.ts';
+import type { Outputs } from '~/lib/api.ts';
+
+export interface Search {
+  checkIn: string;
+  checkOut: string;
+  adults: number;
+  children: number;
+}
+
+export interface Choice {
+  roomTypeId: string;
+  ratePlanId: string;
+}
+
+export type Availability = Outputs['availability']['search'];
+
+export type Available = Availability['items'][number];
+
+export type Offer = Available['offers'][number];
+
+export interface BookableStay {
+  propertyId: string;
+  choice: Choice;
+}
+
+export type BookingStep = 'stay' | 'guest';
+
+export interface SearchRowsProps {
+  propertyId?: string;
+  search: Search;
+  onProperty: (id: string) => void;
+  onSearch: (search: Search) => void;
+}
+
+interface GuestSelection {
+  guest: GuestPick;
+  onGuest: (pick: GuestPick) => void;
+}
+
+export interface BookingRowsProps extends GuestSelection {
+  propertyId: string;
+  roomTypeId: string;
+  roomId?: string;
+  stayDates: string;
+}
+
+export interface GuestStepProps extends GuestSelection {
+  stay: BookableStay;
+  search: Search;
+  availability?: Availability;
+  hidden: boolean;
+  roomId?: string;
+  change: () => void;
+}
+
+export interface OfferPriceProps {
+  price: NonNullable<Offer['price']>;
+  currency: string;
+}
+
+export interface OfferChoiceProps {
+  offer: Offer;
+  currency: string;
+  value: string;
+  roomType: string;
+}
+
+export interface RoomTypeOffersProps {
+  item: Available;
+  currency: string;
+}
+
+export interface OffersProps {
+  availability: Availability;
+  choice: Choice | null;
+  onChoose: (choice: Choice) => void;
+}
+
+export interface SelectedOfferProps {
+  availability: Availability;
+  choice: Choice;
+  search: Search;
+  action: ReactNode;
+}

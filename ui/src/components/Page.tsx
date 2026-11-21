@@ -15,7 +15,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { PropertySelect, type useProperty } from '~/lib/property.tsx';
-import { PROPERTY_SETTINGS } from '@/settings/sections.ts';
+import { PROPERTY_SETTINGS } from '@/settings/utils/sections.ts';
 
 export interface Crumb {
   label: string;

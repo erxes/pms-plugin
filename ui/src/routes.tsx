@@ -1,7 +1,7 @@
 import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
 import { Navigate, useParams } from 'react-router-dom';
-import { PROPERTY_SETTINGS } from '@/settings/sections.ts';
+import { PROPERTY_SETTINGS } from '@/settings/utils/sections.ts';
 import type { Need } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
@@ -21,17 +21,17 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'overview',
     action: 'pms.property.view',
-    Component: page(() => import('@/overview/OverviewPage.tsx'), 'OverviewPage'),
+    Component: page(() => import('@/overview/pages/OverviewPage.tsx'), 'OverviewPage'),
   },
   {
     path: 'calendar',
     action: ['pms.reservation.view', 'pms.property.view'],
-    Component: page(() => import('@/calendar/CalendarPage.tsx'), 'CalendarPage'),
+    Component: page(() => import('@/calendar/pages/CalendarPage.tsx'), 'CalendarPage'),
   },
   {
     path: 'reservations',
     action: ['pms.reservation.view', 'pms.property.view'],
-    Component: page(() => import('@/reservations/ReservationsPage.tsx'), 'ReservationsPage'),
+    Component: page(() => import('@/reservations/pages/ReservationsPage.tsx'), 'ReservationsPage'),
   },
   {
     path: 'reservations/:id',
@@ -41,7 +41,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'front-desk',
     action: ['pms.reservation.view', 'pms.property.view'],
-    Component: page(() => import('@/frontdesk/FrontDeskPage.tsx'), 'FrontDeskPage'),
+    Component: page(() => import('@/frontdesk/pages/FrontDeskPage.tsx'), 'FrontDeskPage'),
   },
   {
     path: 'properties',
@@ -57,7 +57,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'room-types',
     action: 'pms.property.view',
-    Component: page(() => import('@/properties/RoomTypesPage.tsx'), 'RoomTypesPage'),
+    Component: page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
   },
   {
     path: 'room-types/:id',
@@ -67,7 +67,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'rooms',
     action: 'pms.property.view',
-    Component: page(() => import('@/rooms/RoomsPage.tsx'), 'RoomsPage'),
+    Component: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
   },
   {
     path: 'rooms/:id',
@@ -77,12 +77,12 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'guests',
     action: 'pms.guest.view',
-    Component: page(() => import('@/guests/GuestsPage.tsx'), 'GuestsPage'),
+    Component: page(() => import('@/guests/pages/GuestsPage.tsx'), 'GuestsPage'),
   },
   {
     path: 'housekeeping',
     action: 'pms.housekeeping.view',
-    Component: page(() => import('@/housekeeping/HousekeepingPage.tsx'), 'HousekeepingPage'),
+    Component: page(() => import('@/housekeeping/pages/HousekeepingPage.tsx'), 'HousekeepingPage'),
   },
   {
     path: 'housekeeping/:id',
@@ -92,7 +92,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'maintenance',
     action: 'pms.maintenance.view',
-    Component: page(() => import('@/maintenance/MaintenancePage.tsx'), 'MaintenancePage'),
+    Component: page(() => import('@/maintenance/pages/MaintenancePage.tsx'), 'MaintenancePage'),
   },
   {
     path: 'maintenance/:id',
@@ -102,7 +102,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'services',
     action: 'pms.service.view',
-    Component: page(() => import('@/services/ServicesPage.tsx'), 'ServicesPage'),
+    Component: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
   },
   {
     path: 'services/:id',
@@ -112,7 +112,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'service-orders',
     action: 'pms.service.view',
-    Component: page(() => import('@/services/ServiceOrdersPage.tsx'), 'ServiceOrdersPage'),
+    Component: page(() => import('@/services/pages/ServiceOrdersPage.tsx'), 'ServiceOrdersPage'),
   },
   {
     path: 'service-orders/:id',
@@ -122,7 +122,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'folios',
     action: 'pms.folio.view',
-    Component: page(() => import('@/folios/FoliosPage.tsx'), 'FoliosPage'),
+    Component: page(() => import('@/folios/pages/FoliosPage.tsx'), 'FoliosPage'),
   },
   {
     path: 'folios/:id',
@@ -132,7 +132,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'rates',
     action: 'pms.property.view',
-    Component: page(() => import('@/rates/RatesPage.tsx'), 'RatesPage'),
+    Component: page(() => import('@/rates/pages/RatesPage.tsx'), 'RatesPage'),
   },
   {
     path: 'rates/:id',
@@ -142,6 +142,6 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   {
     path: 'reports',
     action: 'pms.report.view',
-    Component: page(() => import('@/reports/ReportsPage.tsx'), 'ReportsPage'),
+    Component: page(() => import('@/reports/pages/ReportsPage.tsx'), 'ReportsPage'),
   },
 ];

@@ -3,7 +3,7 @@ import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { sectionsFor } from '@/settings/sections.ts';
+import { sectionsFor } from '@/settings/utils/sections.ts';
 import { useAccess } from '~/lib/access.tsx';
 
 /** Settings have the sidebar to themselves: a way back, then one link per page. */

@@ -1,0 +1,66 @@
+import { z } from 'zod';
+import {
+  GUEST_DETAILS,
+  NO_SHOW,
+  OCCUPANCY,
+  PAYMENT_METHODS,
+} from '@/settings/constants/formOptions.ts';
+import type { GuestRule, NoticeRule } from '@/settings/types/settings.ts';
+
+type Translate = (key: string, defaultValue: string) => string;
+
+export const settingsSchema = (t: Translate) => {
+  const number = t('number-required', 'Enter a number');
+
+  const prefix = z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{1,10}$/, t('prefix-invalid', 'Use up to 10 capital letters or digits'));
+
+  const time = z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, t('time-required', 'Enter a time like 14:00'));
+
+  const whole = (least: number, most: number) =>
+    z
+      .int(number)
+      .min(least, t('number-too-low', 'Too low'))
+      .max(most, t('number-too-high', 'Too high'));
+
+  return z.object({
+    reservationPrefix: prefix,
+    folioPrefix: prefix,
+    maintenancePrefix: prefix,
+    holdMinutes: whole(1, 60 * 24 * 14),
+    checkInTime: time,
+    checkOutTime: time,
+    taxPercent: z
+      .number(number)
+      .min(0, t('percent-range', 'Between 0 and 100'))
+      .max(100, t('percent-range', 'Between 0 and 100'))
+      .multipleOf(0.01, t('percent-decimals', 'At most 2 decimals')),
+    taxIncluded: z.boolean(),
+    requireInspection: z.boolean(),
+    settleAtCheckOut: z.boolean(),
+    noShowCharge: z.enum(NO_SHOW),
+    occupancyBase: z.enum(OCCUPANCY),
+    cancellationPolicy: z
+      .array(z.object({ withinDays: whole(0, 3650), penaltyPercent: whole(0, 100) }))
+      .max(20, t('policy-too-long', 'Use at most 20 tiers'))
+      .refine(
+        (tiers) => new Set(tiers.map((tier) => tier.withinDays)).size === tiers.length,
+        t('policy-same-days', 'Two tiers have the same number of days'),
+      ),
+    paymentMethods: z
+      .array(z.enum(PAYMENT_METHODS))
+      .min(1, t('payment-methods-required', 'Keep at least one payment method on')),
+    requiredGuestDetails: z.array(z.enum(GUEST_DETAILS)),
+    notifications: z.array(
+      z.custom<NoticeRule>((value) => typeof value === 'object' && value !== null),
+    ),
+    guestMessages: z.array(
+      z.custom<GuestRule>((value) => typeof value === 'object' && value !== null),
+    ),
+  });
+};

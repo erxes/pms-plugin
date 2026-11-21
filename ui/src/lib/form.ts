@@ -43,6 +43,9 @@ export const optionalNumber = (form: FormData, name: string) => {
 
 export const checked = (form: FormData, name: string) => form.get(name) === 'on';
 
+export const pick = <T extends string>(options: readonly T[], value: string, fallback: T) =>
+  options.find((option) => option === value) ?? fallback;
+
 export const list = (form: FormData, name: string) =>
   text(form, name)
     .split(',')
