@@ -1,155 +1,130 @@
-import { IconChartBar, IconChartPie, IconTable, IconTool } from '@tabler/icons-react';
+import { IconChartBar, IconChartPie, IconRefresh, IconTable, IconTool } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, DatePicker, Skeleton, Tabs } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, PageSubHeader, Skeleton, Tabs } from 'erxes-ui';
+import { parseAsString, parseAsStringLiteral, useQueryStates } from 'nuqs';
+import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type DayRange, rangeOf, usePickerText } from '~/components/DateRows.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { z } from 'zod';
+import { ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { hotelDay } from '~/lib/format.ts';
+import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { OccupancyStrip } from './OccupancyStrip.tsx';
 import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
+import { ReportPeriod } from './ReportPeriod.tsx';
 import { Breakdowns, DayTable, type Summary } from './ReportTables.tsx';
 
-const PRESETS = [7, 30, 90];
+const Occupancy = lazy(() =>
+  import('./OccupancyStrip.tsx').then(({ OccupancyStrip }) => ({ default: OccupancyStrip })),
+);
 
-interface PeriodProps {
-  range: DayRange;
-  timezone: string | undefined;
-  onChange: (range: DayRange) => void;
-}
+const reportParams = {
+  from: parseAsString,
+  to: parseAsString,
+  section: parseAsStringLiteral(['daily', 'breakdown', 'operations']).withDefault('daily'),
+};
 
-/** The period's own picker, then the usual periods that end today. */
-const Toolbar = ({ range, timezone, onChange }: PeriodProps) => {
+const periodSchema = z
+  .object({ from: z.iso.date(), to: z.iso.date() })
+  .refine(({ from, to }) => from <= to);
+
+const ReportSections = () => {
   const { t } = useTranslation('pms');
-  const today = hotelDay(timezone);
-  const pickerText = usePickerText();
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <div className="flex flex-wrap gap-1 rounded-md bg-muted p-1">
-        {PRESETS.map((days) => {
-          const from = hotelDay(timezone, 1 - days);
-          const active = range.from === from && range.to === today;
-
-          return (
-            <Button
-              key={days}
-              size="sm"
-              variant={active ? 'secondary' : 'ghost'}
-              aria-pressed={active}
-              onClick={() => onChange({ from, to: today })}
-            >
-              {t('last-days', { defaultValue: 'Last {{count}} days', count: days })}
-            </Button>
-          );
-        })}
-      </div>
-      <fieldset className="max-w-full">
-        <legend className="sr-only">{t('Period')}</legend>
-        <DatePicker
-          {...pickerText}
-          mode="range"
-          variant="outline"
-          aria-label={t('Period')}
-          clearable={false}
-          value={{ from: range.from, to: range.to || null }}
-          onChange={(picked) => onChange(rangeOf(picked))}
-        />
-      </fieldset>
-    </div>
+    <PageSubHeader variant="flush" className="overflow-x-auto">
+      <Tabs.List variant="flush" aria-label={t('Reports')}>
+        <Tabs.Trigger value="daily">
+          <IconTable className="size-4" aria-hidden />
+          {t('By day')}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="breakdown">
+          <IconChartPie className="size-4" aria-hidden />
+          {t('Report breakdown')}
+        </Tabs.Trigger>
+        <Tabs.Trigger value="operations">
+          <IconTool className="size-4" aria-hidden />
+          {t('Operations')}
+        </Tabs.Trigger>
+      </Tabs.List>
+    </PageSubHeader>
   );
 };
 
-const Loading = () => (
+const ReportContent = ({ summary }: { summary: Summary }) => (
   <>
-    <Skeleton className="h-24" />
-    <Skeleton className="h-24" />
-    <Skeleton className="h-40" />
+    <RoomFigures summary={summary} />
+    <Tabs.Content value="daily">
+      <div className="flex flex-col gap-4">
+        <Suspense fallback={<Skeleton className="h-56" />}>
+          <Occupancy days={summary.days} />
+        </Suspense>
+        <DayTable summary={summary} />
+      </div>
+    </Tabs.Content>
+    <Tabs.Content value="breakdown">
+      <Breakdowns summary={summary} />
+    </Tabs.Content>
+    <Tabs.Content value="operations">
+      <WorkFigures summary={summary} />
+    </Tabs.Content>
   </>
 );
 
-const Body = ({ summary }: { summary: Summary }) => {
+export const ReportsPage = () => {
   const { t } = useTranslation('pms');
-
-  return (
-    <>
-      <RoomFigures summary={summary} />
-      <OccupancyStrip days={summary.days} />
-      <Tabs defaultValue="daily">
-        <div className="overflow-x-auto">
-          <Tabs.List aria-label={t('Reports')}>
-            <Tabs.Trigger value="daily">
-              <IconTable />
-              {t('By day')}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="breakdown">
-              <IconChartPie />
-              {t('Report breakdown')}
-            </Tabs.Trigger>
-            <Tabs.Trigger value="operations">
-              <IconTool />
-              {t('Operations')}
-            </Tabs.Trigger>
-          </Tabs.List>
-        </div>
-        <div className="pt-4">
-          <Tabs.Content value="daily">
-            <DayTable summary={summary} />
-          </Tabs.Content>
-          <Tabs.Content value="breakdown">
-            <Breakdowns summary={summary} />
-          </Tabs.Content>
-          <Tabs.Content value="operations">
-            <WorkFigures summary={summary} />
-          </Tabs.Content>
-        </div>
-      </Tabs>
-    </>
-  );
-};
-
-const Report = ({ property }: { property: ActiveProperty }) => {
-  const { t } = useTranslation('pms');
-
-  const [range, setRange] = useState<DayRange>(() => ({
-    from: hotelDay(property.timezone, -29),
-    to: hotelDay(property.timezone),
-  }));
-
+  const scope = useProperty();
+  const property = scope.property;
+  const timezone = property?.timezone;
+  const [params, setParams] = useQueryStates(reportParams);
+  const period = periodSchema.safeParse(params).data;
+  const range = period ?? { from: hotelDay(timezone, -29), to: hotelDay(timezone) };
   const { from, to } = range;
 
   const summary = useQuery(
     orpc.report.summary.queryOptions({
-      input: { propertyId: property.id, from, to },
-      enabled: Boolean(from && to && from <= to),
+      input: { propertyId: property?.id ?? '', from, to },
+      enabled: Boolean(property),
     }),
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 p-4 sm:p-6">
-      <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
-        <h1 className="text-xl font-semibold tracking-tight">{property.name}</h1>
-        <Toolbar range={range} timezone={property.timezone} onChange={setRange} />
-      </header>
-      <ErrorText error={summary.error} />
-      {!(from && to) && (
-        <p className="text-sm text-muted-foreground">
-          {t('report-pick-both', 'Pick the first and the last day to see the report.')}
-        </p>
-      )}
-      {summary.isLoading && <Loading />}
-      {summary.data && <Body summary={summary.data} />}
-    </div>
-  );
-};
-
-export const ReportsPage = () => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <ScopedPage icon={IconChartBar} crumbs={[{ label: t('Reports') }]}>
-      {(property) => <Report key={property.id} property={property} />}
-    </ScopedPage>
+    <Tabs
+      className="h-full min-h-0 min-w-0"
+      value={params.section}
+      onValueChange={(section) => void setParams({ section })}
+    >
+      <ScopedPage
+        scope={scope}
+        icon={IconChartBar}
+        crumbs={[{ label: t('Reports') }]}
+        toolbar={<ReportSections />}
+        actions={
+          <>
+            <Button
+              size="icon"
+              variant="ghost"
+              aria-label={t('Refresh')}
+              disabled={summary.isFetching}
+              onClick={() => void summary.refetch()}
+            >
+              <IconRefresh />
+            </Button>
+            <ReportPeriod
+              range={range}
+              timezone={timezone}
+              onApply={(next) => void setParams(next)}
+            />
+          </>
+        }
+      >
+        {() => (
+          <PageContent>
+            <ErrorText error={summary.error} />
+            {summary.isLoading && <Skeleton className="h-56" />}
+            {summary.data && <ReportContent summary={summary.data} />}
+          </PageContent>
+        )}
+      </ScopedPage>
+    </Tabs>
   );
 };

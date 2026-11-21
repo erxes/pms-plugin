@@ -1,8 +1,9 @@
-import { cn, Empty, RecordList } from 'erxes-ui';
+import { cn, Empty, RecordList, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ReservationListed } from '~/lib/api.ts';
-import { DayText } from './Cells.tsx';
+import { RECORDS } from '~/lib/records.ts';
+import { DayText, RowButton } from './Cells.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
 interface Props<T extends ReservationListed> {
@@ -10,8 +11,6 @@ interface Props<T extends ReservationListed> {
   empty: string;
   title?: string;
   day: 'checkIn' | 'checkOut';
-  /** The reservation number, as the link or button that opens it. */
-  renderLead: (row: T) => ReactNode;
   renderGuest: (row: T) => ReactNode;
   /** Whether the guest was due before today. */
   late?: (row: T) => boolean;
@@ -19,19 +18,25 @@ interface Props<T extends ReservationListed> {
 
 const Row = <T extends ReservationListed>({
   row,
-  renderLead,
   renderGuest,
   late,
   day,
-}: { row: T } & Pick<Props<T>, 'renderLead' | 'renderGuest' | 'late' | 'day'>) => {
+}: { row: T } & Pick<Props<T>, 'renderGuest' | 'late' | 'day'>) => {
   const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
   const overdue = late?.(row) ?? false;
 
   return (
     <div className="grid w-full min-w-0 grid-cols-2 items-center gap-x-3 gap-y-1 py-2.5 @lg:grid-cols-5">
       <div className="min-w-0 @lg:col-span-2">
         <div className="min-w-0 text-sm font-semibold wrap-anywhere">{renderGuest(row)}</div>
-        <div className="text-xs text-muted-foreground tabular-nums">{renderLead(row)}</div>
+        <div className="text-xs text-muted-foreground tabular-nums">
+          <RowButton
+            onClick={() => open({ contentType: RECORDS.reservation.type, contentId: row.id })}
+          >
+            {row.number}
+          </RowButton>
+        </div>
       </div>
       <div className="min-w-0 text-xs wrap-anywhere">
         <div className="font-medium">{row.roomNumber ?? t('No room yet')}</div>
@@ -58,7 +63,6 @@ export const BookingList = <T extends ReservationListed>({
   empty,
   title,
   day,
-  renderLead,
   renderGuest,
   late,
 }: Props<T>) => {
@@ -81,9 +85,7 @@ export const BookingList = <T extends ReservationListed>({
         grouped={false}
         selectable={false}
         className="@container [&_[data-record-row]]:h-auto"
-        renderRow={(row) => (
-          <Row row={row} day={day} renderLead={renderLead} renderGuest={renderGuest} late={late} />
-        )}
+        renderRow={(row) => <Row row={row} day={day} renderGuest={renderGuest} late={late} />}
       />
     </RecordList.Provider>
   );

@@ -33,7 +33,8 @@ test('the overview counts the hotel’s day and opens an arrival', async ({ page
   await expectMongolian(page);
   await expectAccessible(page);
 
-  await main.getByRole('link', { name: arriving.number }).click();
-  await expect(page).toHaveURL(new RegExp(`/pms/reservations/${arriving.id}$`, 'u'));
-  await expect(page.getByRole('heading', { level: 2, name: arriving.number })).toBeVisible();
+  await main.getByRole('button', { name: arriving.number }).click();
+  const panel = page.getByRole('complementary').filter({ hasText: arriving.number });
+  await expect(panel).toBeVisible();
+  await expect(page).toHaveURL(/\/pms\/overview(?:\?|$)/u);
 });

@@ -9,7 +9,9 @@ test('the report counts a night sold in its period and none outside it', async (
   const reservation = await book(pms, hotel);
 
   await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
-  await page.goto('/pms/reports');
+  const firstDay = daysFromNow(-29);
+
+  await page.goto(`/pms/reports?from=${firstDay}&to=${daysFromNow(0)}`);
 
   const main = page.getByRole('main');
 
@@ -34,13 +36,31 @@ test('the report counts a night sold in its period and none outside it', async (
   }
 
   // A period that ends yesterday has sold nothing; what is owed stays.
-  const period = main.getByRole('group', { name: 'Хугацаа' }).getByRole('button');
+  const header = main.locator('header').filter({ hasText: 'Тайлан' });
+  const period = header.getByRole('button', { name: /^Хугацаа/u });
+  await expect(header.getByRole('button', { name: 'Шинэчлэх' })).toBeVisible();
+
+  const appliedUrl = page.url();
+  const appliedLabel = await period.innerText();
+
+  await period.click();
+  const calendar = page.getByRole('dialog');
+  await calendar.locator(`[data-day="${firstDay}"]`).getByRole('button').click();
+  await expect(calendar).toBeVisible();
+  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
+  await expect(period).toHaveText(appliedLabel);
+  await expect(page).toHaveURL(appliedUrl);
+  await page.keyboard.press('Escape');
+  await expect(calendar).toBeHidden();
+  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
 
   await pickDays(page, period, daysFromNow(-3), daysFromNow(-1));
   await expect(period).toHaveText(new RegExp(`${Number(daysFromNow(-1).slice(8))}$`, 'u'));
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s0\.00/u);
-  await main.getByRole('tab', { name: 'Задаргаа' }).click();
   await expect(main.getByText('Орлого алга', { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(main.getByRole('tab', { name: 'Задаргаа', selected: true })).toBeVisible();
+  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
   await expectMongolian(page);
 });

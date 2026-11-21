@@ -50,15 +50,15 @@ export const usePropertyField = (): TListFilterField => {
   };
 };
 
-export const PropertySelect = () => {
+export const PropertySelect = ({ scope }: { scope: ReturnType<typeof useProperty> }) => {
   const { t } = useTranslation('pms');
-  const { property, properties, multiple, choose } = useProperty();
+  const { property, properties, multiple, choose } = scope;
 
   if (!multiple || !property) return null;
 
   return (
     <Select value={property.id} onValueChange={(id) => choose(id)}>
-      <Select.Trigger aria-label={t('Property')} className="w-56">
+      <Select.Trigger aria-label={t('Property')} className="w-40 sm:w-56">
         <Select.Value>{property.name}</Select.Value>
       </Select.Trigger>
       <Select.Content>

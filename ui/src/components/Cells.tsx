@@ -2,13 +2,6 @@ import { useTimezone } from '~/lib/property.tsx';
 import { useFormat, useMoney } from 'erxes-ui';
 import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
-
-export const RowLink = ({ to, children }: { to: string; children: string }) => (
-  <Link className="font-medium hover:underline" to={to}>
-    {children}
-  </Link>
-);
 
 export const RowButton = ({ onClick, children }: { onClick: () => void; children: string }) => (
   <button type="button" className="font-medium hover:underline" onClick={onClick}>
