@@ -1,13 +1,12 @@
-import { contactQueries } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
-import { ContactLink, useFormat } from 'erxes-ui';
+import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, GuestName, Money, Stay, YesNo } from '~/components/Cells.tsx';
+import { DateTimeText, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { CUSTOMER_TYPE } from '~/lib/records.ts';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { daysBetween } from '@pms/api/dates';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
@@ -17,13 +16,6 @@ const usePropertyName = (id: string) => {
 
   return data?.items.find((property) => property.id === id)?.name ?? '';
 };
-
-export const Customer = ({ id, name }: { id: string | null; name: string | null }) =>
-  id ? (
-    <ContactLink contentType={CUSTOMER_TYPE} contentId={id} contacts={contactQueries} />
-  ) : (
-    <GuestName name={name} />
-  );
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
@@ -39,11 +31,11 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       </DetailRow>
       <DetailRow label={t('Booked by')} icon={FIELD_ICONS.customer}>
         {(reservation.customerId ?? reservation.customerName) && (
-          <Customer id={reservation.customerId} name={reservation.customerName} />
+          <CustomerName id={reservation.customerId} name={reservation.customerName} />
         )}
       </DetailRow>
       <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
-        <Customer id={reservation.guestId} name={reservation.guestName} />
+        <CustomerName id={reservation.guestId} name={reservation.guestName} />
       </DetailRow>
       <DetailRow label={t('Channel')} icon={FIELD_ICONS.type}>
         {valueName(reservation.channel)}

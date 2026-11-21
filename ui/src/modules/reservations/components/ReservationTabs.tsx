@@ -18,7 +18,7 @@ import { text } from '~/lib/form.ts';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
-import { Customer } from './ReservationFacts.tsx';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { useAllowed, useReservation } from '@/reservations/hooks/useReservation.ts';
 import { TabBody, tabRowSize } from '~/components/TabBody.tsx';
 
@@ -51,7 +51,7 @@ const GuestLine = ({
   return (
     <li className={cn('flex min-h-8 items-center gap-2 rounded-md', tabRowSize)}>
       <span className="min-w-0 flex-1 overflow-hidden">
-        <Customer id={guest.customerId} name={guest.name} />
+        <CustomerName id={guest.customerId} name={guest.name} />
       </span>
       {guest.isPrimary && <Badge variant="info">{t('Primary')}</Badge>}
       {manage && !guest.isPrimary && (

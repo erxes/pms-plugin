@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { addDays } from '#/lib/dates.ts';
 import { reopened } from '#/modules/folios/services/invoices.ts';
 import {
   discountCharge,
@@ -18,6 +17,7 @@ import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { shortened } from '#/modules/rates/utils/pricing.ts';
 import type { ReservationRow } from '#/modules/reservations/models/model.ts';
 import { feeForDropped, postFee } from '#/modules/reservations/services/terms.ts';
+import { earlyDepartureDay } from '../rules/departure.ts';
 
 interface Leaving {
   reservation: ReservationRow;
@@ -35,10 +35,9 @@ const STAYED = { fee: 0, waived: 0 };
  */
 export const leaveEarly = async (tx: Tx, member: PluginMember, leaving: Leaving) => {
   const { reservation, today } = leaving;
-  const firstMorning = addDays(reservation.checkIn, 1);
-  const departure = today > firstMorning ? today : firstMorning;
+  const departure = earlyDepartureDay(reservation, today);
 
-  if (departure >= reservation.checkOut) return STAYED;
+  if (departure === null) return STAYED;
 
   const price = shortened(reservation.price, departure);
 
