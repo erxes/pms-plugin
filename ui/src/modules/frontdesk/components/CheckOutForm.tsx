@@ -1,4 +1,5 @@
-import { addDays } from '@pms/api/dates';
+import { todayIn } from '@pms/api/dates';
+import { earlyDepartureDay } from '@pms/api/stay-dates';
 import { IconCash, IconLink } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, useRecordPanel } from 'erxes-ui';
@@ -9,7 +10,6 @@ import { DetailRow, DetailSection, PanelForm, RowSwitch } from '~/components/Pan
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useHotelToday } from '~/lib/property.tsx';
 import { usePaymentMethods, useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from '@/folios/components/PaymentForms.tsx';
@@ -161,10 +161,8 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
   );
 
   const settle = useSettings().data?.settleAtCheckOut ?? true;
-  const today = useHotelToday(reservation.propertyId);
-
-  const early =
-    today < reservation.checkOut && addDays(reservation.checkIn, 1) < reservation.checkOut;
+  const today = todayIn(reservation.propertyTimezone);
+  const early = earlyDepartureDay(reservation, today) !== null;
 
   const { folio } = reservation;
   const { balance, charges, paid, refunded } = folio.totals;

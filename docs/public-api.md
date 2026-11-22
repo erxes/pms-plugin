@@ -41,9 +41,15 @@ Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 
 
 ## Customers
 
-Guests sign in with erxes, not with this API: the hotel's app asks erxes for a code (`POST /core/v1/customer-auth/code`) and signs in with it (`POST /core/v1/customer-auth/sign-in`), both with `clientId: "pms"`, which returns an access token. List the app's origins in the plugin's `CUSTOMER_APP_ORIGINS` (comma separated; `https://{subdomain}.hotel.example.com` matches one subdomain level): they become the plugin's customer app in erxes. Other origins get no CORS answer, and a token another plugin's app signed in for answers 401.
+Guests sign in with erxes, not with this API. They sign in to the hotel's website: one per organisation, the same one the key belongs to.
 
-- **When booking:** send the token as `Authorization: Bearer <token>` with `x-api-key` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. With any `Authorization` header, a token that is invalid, expired or for another organisation makes every website call answer 401, so send it only for a signed-in guest.
+1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **website id**.
+2. The website's sign-in form asks erxes for a code: `POST /core/v1/customer-auth/code` with `{ "website": "<website id>", "kind": "email", "value": "saraa@example.com" }`. erxes emails a 6-digit code. Phone codes are refused until erxes can send texts.
+3. It signs in with the code: `POST /core/v1/customer-auth/sign-in` with `{ "website", "kind", "value", "code" }`, which returns `accessToken`, `refreshToken` and `expiresIn`. `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones.
+
+A browser must run on one of the website's web addresses: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another website, another plugin's or another hotel's, answers 401.
+
+- **When booking:** send the token as `Authorization: Bearer <token>` with `x-api-key` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. With any `Authorization` header, a token that is invalid, expired or for another website makes every website call answer 401, so send it only for a signed-in guest.
 - **Their own bookings:** the app calls `/customer/*` with only the token: `GET /customer/me`, `GET /customer/reservations` (latest check-in first, 100 at a time; `limit` and `offset` reach the rest), `GET /customer/reservations/{number}`, `POST /customer/reservations/{number}/pay`, `POST /customer/reservations/{number}/cancel` (optional `reason`).
 - **What they see:** website bookings made while signed in, and bookings the hotel made with them as the booker (the desk finds the booker by email or phone). A website booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
 - **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them. A booking at a property the hotel's website no longer serves answers 403 `BOOKING_OFF`; the guest still sees it.

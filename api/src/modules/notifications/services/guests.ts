@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { timelineOf } from '#/db/outbox.ts';
+import { coreWebsiteOf } from '#/modules/website/services/coreWebsite.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import {
   amount,
@@ -112,9 +113,11 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
     return due;
   });
 
+/** Shown on the hotel's website, the one its guests sign in to. */
 export const sendGuestNote = (orgId: string, note: GuestNote) =>
   refusedIsDone(orgId, note.key, async () => {
     const { created } = await core.forOrg(orgId).customerNotifications.create({
+      websiteId: await coreWebsiteOf(orgId),
       customerIds: [note.customerId],
       kind: note.key,
       title: note.title.slice(0, 200),

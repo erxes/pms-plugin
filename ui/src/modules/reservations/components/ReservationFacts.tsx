@@ -1,38 +1,22 @@
-import { contactQueries, orpc as core } from '@erxes/core-contract/client';
 import { daysBetween } from '@pms/api/dates';
 import { useQuery } from '@tanstack/react-query';
-import { Button, Collapsible, ContactLink, useFormat, useOpenRecord } from 'erxes-ui';
+import { Button, Collapsible, useFormat, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, GuestName, Money, Stay, YesNo } from '~/components/Cells.tsx';
+import { DateTimeText, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
-import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
+import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 
 const usePropertyName = (id: string) => {
   const { data } = useQuery(orpc.property.list.queryOptions());
 
   return data?.items.find((property) => property.id === id)?.name ?? '';
-};
-
-export const Customer = ({ id, name }: { id: string | null; name: string | null }) => {
-  const session = useQuery(core.auth.me.queryOptions({ staleTime: 60_000 }));
-  const permissions = session.data?.permissions ?? [];
-
-  return id && (permissions.includes('contacts.view') || permissions.includes('*')) ? (
-    <ContactLink
-      contentType={CUSTOMER_TYPE}
-      contentId={id}
-      contacts={contactQueries}
-      placeholder={name ?? undefined}
-    />
-  ) : (
-    <GuestName name={name} />
-  );
 };
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
@@ -53,7 +37,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       )}
       {(reservation.customerId ?? reservation.customerName) && (
         <DetailRow label={t('Booked by')} icon={FIELD_ICONS.customer}>
-          <Customer id={reservation.customerId} name={reservation.customerName} />
+          <CustomerName id={reservation.customerId} name={reservation.customerName} />
         </DetailRow>
       )}
       <DetailRow label={t('Channel')} icon={FIELD_ICONS.type}>
@@ -141,7 +125,7 @@ const StayOverview = ({ reservation }: { reservation: ReservationDetail }) => {
     <div className="mx-3 mt-2 rounded-md border bg-muted/20">
       <DetailSection title={t('Stay')}>
         <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
-          <Customer id={reservation.guestId} name={reservation.guestName} />
+          <CustomerName id={reservation.guestId} name={reservation.guestName} />
         </DetailRow>
         <DetailRow label={t('Dates')} icon={FIELD_ICONS.date}>
           <Stay checkIn={checkIn} checkOut={checkOut} />

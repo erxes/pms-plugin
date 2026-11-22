@@ -18,8 +18,6 @@ const Env = z.object({
   UI_ENTRY_URL: z.url().optional(),
   /** The built UI to serve at `/ui` (the image sets it). */
   UI_DIR: z.string().optional(),
-  /** Origins guests sign in from (comma separated), e.g. `https://{subdomain}.hotel.example.com`. */
-  CUSTOMER_APP_ORIGINS: z.string().default(''),
   /** Proxies in front of the API (0: none). A caller's address, for limits, is read past them. */
   TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
@@ -38,9 +36,6 @@ export const config = {
   publicUrl: env.PUBLIC_URL.replace(/\/+$/, ''),
   uiEntryUrl: env.UI_ENTRY_URL ?? `${env.PUBLIC_URL.replace(/\/+$/, '')}/ui/remoteEntry.js`,
   uiDir: env.UI_DIR,
-  customerAppOrigins: env.CUSTOMER_APP_ORIGINS.split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean),
   trustProxy: env.TRUST_PROXY,
   logLevel: env.LOG_LEVEL,
   version: env.VERSION,

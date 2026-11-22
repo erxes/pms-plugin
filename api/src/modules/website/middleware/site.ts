@@ -6,13 +6,15 @@ import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { ERRORS, fail } from '#/lib/errors.ts';
 import type { WebsiteGroup } from '../procedures/access.ts';
-import { accessOf } from '../rules/plan.ts';
+import { type Plan, planOf } from '../rules/plan.ts';
 
 /** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
 export interface Site {
   orgId: string;
   access: WebsiteGroup[];
   propertyIds: string[];
+  /** Core's id for the hotel's website: a guest's token must be for it. */
+  websiteId: string | null;
   customer: CustomerSignIn | null;
 }
 
@@ -25,24 +27,24 @@ const WEBSITE_CAN: Permission[] = [
   PERMISSIONS.guestManage,
 ];
 
+/** A read asks core nothing about the plan: any plan may read. */
+const READING: Plan = { access: 'full', saas: false, bundles: [] };
+
 /** What the desk's code sees when a website books: it may book and cancel, nothing more. */
-export const websiteMember = (
-  orgId: string,
-  access: PluginMember['access'] = 'full',
-): PluginMember => ({
+export const websiteMember = (orgId: string, plan: Plan = READING): PluginMember => ({
   userId: WEBSITE_ACTOR,
   orgId,
   role: 'member',
   permissions: WEBSITE_CAN,
   can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
   tier: 'pro',
-  access,
-  canChange: () => access !== 'read_only',
+  ...plan,
+  canChange: () => plan.access !== 'read_only',
 });
 
 /** The website's member for a call that changes something: refused while the plan reads only. */
 const changing = async (orgId: string) => {
-  const member = websiteMember(orgId, await accessOf(orgId));
+  const member = websiteMember(orgId, await planOf(orgId));
 
   if (!member.canChange()) {
     throw fail('READ_ONLY', 'Read-only: this plugin left the hotel’s plan');

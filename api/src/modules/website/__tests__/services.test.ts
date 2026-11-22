@@ -169,9 +169,10 @@ describe('guest service orders', () => {
     const strangerToken = await tokenFor(org, stranger.id);
     const elsewhere = newOrg();
     const elsewhereGuest = addCustomer(elsewhere, { firstName: 'Far' });
-    const elsewhereToken = await tokenFor(elsewhere, elsewhereGuest.id);
 
     await websiteKey(clientAs(elsewhere));
+
+    const elsewhereToken = await tokenFor(elsewhere, elsewhereGuest.id);
 
     for (const other of [strangerToken, elsewhereToken]) {
       for (const [route, body] of [

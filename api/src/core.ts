@@ -104,11 +104,6 @@ export const manifest = {
     'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios',
   version: config.version,
   ui: { remote: 'pms_ui', entry: config.uiEntryUrl },
-  // The hotel's own site or app, where guests sign in to core as this plugin's customers:
-  // `/customer` takes only their tokens.
-  ...(config.customerAppOrigins.length
-    ? { customerApp: { origins: config.customerAppOrigins } }
-    : {}),
   // `server.ts` serves the procedures as REST at /api/v1, the website API at /public/v1,
   // and their documents here.
   api: {
@@ -128,6 +123,8 @@ export const manifest = {
     'payments:write',
     'notifications:write',
     'users:read',
+    // The hotel's website, where guests sign in (`modules/website/services/coreWebsite.ts`).
+    'websites:write',
   ],
   subscriptions: [
     'core.payment.*',

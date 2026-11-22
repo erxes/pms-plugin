@@ -9,7 +9,7 @@ import { Button, cn, useOpenRecord } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Board } from '@/frontdesk/types/board.ts';
-import { Customer } from '@/reservations/components/ReservationFacts.tsx';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { READY } from '@/rooms/constants/pickers.ts';
 import { DayText, Money, RowButton } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -112,7 +112,7 @@ export const DeskRow = ({
       <div className="flex min-w-0 flex-col items-start gap-1 @3xl:col-span-4">
         {row.guestId ? (
           <span className="min-w-0 font-semibold wrap-anywhere">
-            <Customer id={row.guestId} name={row.guestName} />
+            <CustomerName id={row.guestId} name={row.guestName} />
           </span>
         ) : (
           <Warning>{t('No guest yet')}</Warning>
