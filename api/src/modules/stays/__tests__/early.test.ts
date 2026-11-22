@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import {
   ALL,
+  auditOf,
   type Client,
   clientAs,
   daysFromNow,
@@ -29,12 +30,12 @@ const planWith = async (client: Client, place: Hotel, penaltyPercent: number) =>
   return plan;
 };
 
-/** Three nights from today on that plan, paid in full and checked in. */
-const inHouse = async (client: Client, place: Hotel, penaltyPercent: number) => {
+/** A stay from today on that plan, paid in full and checked in. */
+const inHouse = async (client: Client, place: Hotel, penaltyPercent: number, nights = 3) => {
   const plan = await planWith(client, place, penaltyPercent);
 
   const reservation = await client.reservation.create({
-    ...stayOf(place, 0, 3),
+    ...stayOf(place, 0, nights),
     ratePlanId: plan.id,
     roomId: place.rooms[0]?.id,
     guests: [guest],
@@ -44,7 +45,7 @@ const inHouse = async (client: Client, place: Hotel, penaltyPercent: number) => 
   const stay = await client.stay.checkIn({ reservationId: reservation.id });
   const { folio } = await client.reservation.get({ id: reservation.id });
 
-  await client.payment.record({ folioId: folio.id, method: 'cash', amount: 3 * NIGHT });
+  await client.payment.record({ folioId: folio.id, method: 'cash', amount: nights * NIGHT });
 
   return { reservation, stay, folio };
 };
@@ -56,6 +57,46 @@ const feesOf = async (client: Client, folioId: string) => {
     .filter((item) => item.kind === 'fee' && !item.voidedAt)
     .map(({ sourceType, description, amount }) => ({ sourceType, description, amount }));
 };
+
+const setCheckOutDay = (checkIn: string, days: number) => {
+  const time = new Date(`${checkIn}T10:00:00Z`);
+
+  time.setUTCDate(time.getUTCDate() + days);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(time);
+
+  return time.toISOString().slice(0, 10);
+};
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe('checking out without shortening the stay', () => {
+  it.each([
+    { nights: 1, day: 0, late: false },
+    { nights: 3, day: 3, late: false },
+    { nights: 3, day: 4, late: true },
+  ])('keeps all $nights booked nights on day $day', async ({ nights, day, late }) => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const { reservation, stay } = await inHouse(client, place, 50, nights);
+
+    setCheckOutDay(reservation.checkIn, day);
+    await client.stay.checkOut({ id: stay.id });
+
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      checkOut: reservation.checkOut,
+      totalAmount: nights * NIGHT,
+      folio: { status: 'closed', totals: { charges: nights * NIGHT, balance: 0 } },
+    });
+    expect(
+      (await eventsOf(org)).find(({ type }) => type === 'pms.stay.checked_out')?.payload,
+    ).toMatchObject({ late, earlyDepartureFee: 0, feeWaived: 0 });
+    expect((await auditOf(org)).map(({ action }) => action)).not.toContain('pms.stay.left_early');
+  });
+});
 
 describe('leaving before the booked day', () => {
   it('keeps every night paid on a non-refundable booking, and still frees the room', async () => {
@@ -117,6 +158,21 @@ describe('leaving before the booked day', () => {
     await expect(feesOf(client, folio.id)).resolves.toEqual([]);
     await expect(client.folio.get({ id: folio.id })).resolves.toMatchObject({
       totals: { charges: NIGHT, balance: -2 * NIGHT },
+    });
+  });
+
+  it('keeps the nights already stayed when the guest leaves after the first morning', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const { reservation, stay } = await inHouse(client, place, 0);
+    const departure = setCheckOutDay(reservation.checkIn, 2);
+
+    await client.stay.checkOut({ id: stay.id });
+
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      checkOut: departure,
+      totalAmount: 2 * NIGHT,
+      folio: { totals: { charges: 2 * NIGHT, balance: -NIGHT } },
     });
   });
 

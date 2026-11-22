@@ -14,7 +14,7 @@ import { reservationAdd } from '@/reservations/components/booking/ReservationAdd
 import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { Customer } from '@/reservations/components/ReservationFacts.tsx';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import type { Board } from '@/frontdesk/types/board.ts';
 
 const QUEUES = [
@@ -55,7 +55,7 @@ const DeskBoard = ({ board }: { board: Board }) => {
               empty={t(empty)}
               title={t(name)}
               day={key === 'arrivals' || key === 'overdue' ? 'checkIn' : 'checkOut'}
-              renderGuest={(row) => <Customer id={row.guestId} name={row.guestName} />}
+              renderGuest={(row) => <CustomerName id={row.guestId} name={row.guestName} />}
               late={key === 'overdue' ? () => true : undefined}
             />
           </div>

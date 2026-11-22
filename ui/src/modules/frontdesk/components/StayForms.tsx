@@ -8,14 +8,14 @@ import { PanelForm, RowInput, RowSwitch, RowTextarea } from '~/components/Panel.
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
-import { addDays } from '@pms/api/dates';
+import { addDays, todayIn } from '@pms/api/dates';
+import { earlyDepartureDay } from '@pms/api/stay-dates';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { roomOf } from '@/rooms/utils/roomOf.ts';
 import { Hint, WaiveFee } from '@/reservations/components/Terms.tsx';
-import { hotelDay } from '~/lib/format.ts';
 import type { FormProps } from '@/frontdesk/types/stayForm.ts';
 import { useMissingDetails } from '@/frontdesk/hooks/useMissingDetails.ts';
 import { stayIdOf, detailsMissing, balanceDueOf } from '@/frontdesk/utils/stayForm.ts';
@@ -82,6 +82,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const { onSuccess } = useAfterChange(done);
   const checkOut = useMutation(orpc.stay.checkOut.mutationOptions({ onSuccess }));
   const settle = useSettings().data?.settleAtCheckOut ?? true;
+  const departure = earlyDepartureDay(reservation, todayIn(reservation.propertyTimezone));
 
   // What is owed is known before the desk asks; the API's refusal covers a payment
   // that changed it since.
@@ -95,7 +96,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
     checkOut.mutate({
       id: stayIdOf(reservation),
       leaveBalance: leave && checked(form, 'leaveBalance'),
-      waiveFee: checked(form, 'waiveFee'),
+      waiveFee: departure !== null && checked(form, 'waiveFee'),
     });
 
   return (
@@ -106,7 +107,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       error={balanceDueOf(checkOut.error) ? null : checkOut.error}
       submit={t('Check out')}
     >
-      {reservation.checkOut > hotelDay(undefined) && (
+      {departure !== null && (
         <>
           <Hint>
             {t(

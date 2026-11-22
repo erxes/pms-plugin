@@ -15,6 +15,7 @@
     ".": "./src/router.ts",
     "./actors": "./src/lib/actors.ts",
     "./dates": "./src/lib/dates.ts",
+    "./stay-dates": "./src/modules/stays/rules/departure.ts",
     "./translations": "./src/manifest/translations.ts"
   },
   "scripts": {

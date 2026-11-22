@@ -11,6 +11,7 @@ import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/sche
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { Folio, folioColumns } from '#/modules/folios/models/model.ts';
 import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
   Guest,
   guestColumns,
@@ -44,6 +45,7 @@ const guestsOf = (tx: Tx, reservationId: string) =>
     .orderBy(desc(reservationGuests.isPrimary), asc(reservationGuests.createdAt));
 
 const Detail = ReservationListed.extend({
+  propertyTimezone: z.string(),
   guests: z.array(Guest.extend({ isPrimary: z.boolean() })),
   folio: Folio.extend({ totals: Totals }),
   stay: Stay.nullable(),
@@ -140,10 +142,12 @@ const get = reads(PERMISSIONS.reservationView)
   .output(Detail)
   .handler(async ({ input, context: { tx, member } }) => {
     const { reservation, people, folio, stay } = await detailOf(tx, input.id);
+    const { timezone } = await loadProperty(tx, reservation.propertyId);
     const shown = shownTo(member);
 
     return {
       ...reservation,
+      propertyTimezone: timezone,
       guests: people.map(({ isPrimary, ...guest }) => ({ ...shown(guest), isPrimary })),
       folio,
       stay,

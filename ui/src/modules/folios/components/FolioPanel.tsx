@@ -1,4 +1,3 @@
-import { contactQueries } from '@erxes/core-contract/client';
 import {
   IconAdjustments,
   IconCash,
@@ -8,7 +7,7 @@ import {
   IconPlus,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { ContactLink, type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
+import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money, RowButton } from '~/components/Cells.tsx';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
@@ -18,7 +17,8 @@ import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail as Folio } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
+import { RECORDS } from '~/lib/records.ts';
+import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
@@ -74,18 +74,6 @@ export const FolioActions = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-const Customer = ({ folio }: { folio: Folio }) => {
-  if (!folio.customerId) return folio.customerName;
-
-  return (
-    <ContactLink
-      contentType={CUSTOMER_TYPE}
-      contentId={folio.customerId}
-      contacts={contactQueries}
-    />
-  );
-};
-
 const Facts = ({ folio }: { folio: Folio }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
@@ -102,7 +90,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
         </RowButton>
       </DetailRow>
       <DetailRow label={t('Customer')} icon={FIELD_ICONS.customer}>
-        <Customer folio={folio} />
+        <CustomerName id={folio.customerId} name={folio.customerName} />
       </DetailRow>
       <DetailRow label={t('Currency')} icon={FIELD_ICONS.currency}>
         {folio.currency}
