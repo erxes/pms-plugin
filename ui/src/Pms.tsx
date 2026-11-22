@@ -24,6 +24,7 @@ import {
   Spinner,
 } from 'erxes-ui';
 import { type ComponentType, Suspense } from 'react';
+import { PropertySwitcher } from './layout/PropertySwitcher.tsx';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
@@ -105,6 +106,7 @@ const PmsSidebar = () => {
     <Sidebar.Group>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
+          {can('pms.property.view') && <PropertySwitcher />}
           {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => (
             <NavigationMenuLinkItem key={path} to={`/pms/${path}`} icon={icon} name={t(name)} />
           ))}

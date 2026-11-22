@@ -68,7 +68,9 @@ test('the calendar opens a reservation panel and keeps the selected dates and pr
   await expect(page).toHaveURL(/\/pms\/calendar$/u);
   await expect(start).toHaveValue(startText);
   await expect(range).toHaveText('7 хоног');
-  await expect(main.getByRole('combobox', { name: 'Буудал' })).toHaveText(hotel.property.name);
+  await expect(page.getByRole('button', { name: /Буудал солих/u })).toContainText(
+    hotel.property.name,
+  );
   await expect(bars).toHaveCount(2);
 
   await page.goto(fullPage);

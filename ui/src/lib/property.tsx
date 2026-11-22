@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Select, stored, type TListFilterField } from 'erxes-ui';
+import { stored, type TListFilterField } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
@@ -48,26 +48,4 @@ export const usePropertyField = (): TListFilterField => {
     icon: FIELD_ICONS.property,
     options: (data?.items ?? []).map((property) => ({ value: property.id, label: property.name })),
   };
-};
-
-export const PropertySelect = ({ scope }: { scope: ReturnType<typeof useProperty> }) => {
-  const { t } = useTranslation('pms');
-  const { property, properties, multiple, choose } = scope;
-
-  if (!multiple || !property) return null;
-
-  return (
-    <Select value={property.id} onValueChange={(id) => choose(id)}>
-      <Select.Trigger aria-label={t('Property')} className="w-40 sm:w-56">
-        <Select.Value>{property.name}</Select.Value>
-      </Select.Trigger>
-      <Select.Content>
-        {properties.map((candidate) => (
-          <Select.Item key={candidate.id} value={candidate.id}>
-            {candidate.name}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select>
-  );
 };

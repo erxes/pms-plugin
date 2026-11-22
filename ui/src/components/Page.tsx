@@ -14,7 +14,7 @@ import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
 import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
-import { PropertySelect, type useProperty } from '~/lib/property.tsx';
+import type { useProperty } from '~/lib/property.tsx';
 import { PROPERTY_SETTINGS } from '@/settings/utils/sections.ts';
 
 export interface Crumb {
@@ -132,12 +132,7 @@ export const ScopedPage = ({
       fixed={fixed}
       crumbs={crumbs}
       toolbar={property ? toolbar : undefined}
-      actions={
-        <>
-          <PropertySelect scope={scope} />
-          {property && actions}
-        </>
-      }
+      actions={property && actions}
     >
       <ErrorText error={error} />
       {property && children(property)}
