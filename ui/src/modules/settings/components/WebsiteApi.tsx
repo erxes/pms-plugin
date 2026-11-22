@@ -10,6 +10,7 @@ import { Section } from './form/Section.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import type { Access, Group, Save } from '@/settings/types/websiteAccess.ts';
 import { GROUP_ORDER } from '@/settings/constants/websiteAccess.ts';
+import { WebsiteSignIn } from './WebsiteSignIn.tsx';
 
 const CheckRow = ({
   label,
@@ -238,13 +239,14 @@ export const WebsiteApi = () => {
       title={t('Website API')}
       description={t(
         'website-hint',
-        'Lets your hotel website or booking engine read rooms and prices with a key. Keep the key on your server, never in browser code. Changes here save at once.',
+        'Lets your hotel website or booking engine read rooms and prices with a key. Keep the key on your server, never in browser code. Changes here save at once, except guest sign-in.',
       )}
     >
       {access.data ? (
         <>
           <KeyRow access={access.data} />
           <AccessRows access={access.data} />
+          <WebsiteSignIn key={access.data.websiteId ?? 'new'} access={access.data} />
         </>
       ) : access.error ? (
         <ErrorText error={access.error} />

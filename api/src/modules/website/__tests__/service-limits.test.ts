@@ -18,9 +18,10 @@ const guestInHouse = async (service = 'Massage') => {
   const client = clientAs(org);
   const place = await hotel(client);
   const customer = addCustomer(org, { firstName: 'Saraa' });
-  const token = await tokenFor(org, customer.id);
 
   await websiteKey(client);
+
+  const token = await tokenFor(org, customer.id);
 
   const line = await client.service.create({
     propertyId: place.property.id,

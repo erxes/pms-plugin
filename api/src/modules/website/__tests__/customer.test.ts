@@ -4,7 +4,7 @@ import { addCustomer } from '#/test/fake-core.ts';
 import { depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 import { clientAs, type Client, type Hotel, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
-import { Body, sender, servedApp, websiteKey } from '#/test/website.ts';
+import { Body, sender, servedApp, WEBSITE_ORIGINS, websiteKey } from '#/test/website.ts';
 
 const address = servedApp();
 
@@ -213,19 +213,57 @@ describe('customer API', () => {
     ).toMatchObject({ status: 'confirmed' });
   });
 
-  it("answers the browser only from the hotel's listed origins", async () => {
-    for (const origin of ['https://acme.hotel.example.com', 'https://book.example.org']) {
-      expect((await preflight(origin)).headers.get('access-control-allow-origin')).toBe(origin);
+  it("serves a browser only on the website's own web addresses", async () => {
+    const { token } = await signedInHotel();
+
+    for (const origin of WEBSITE_ORIGINS) {
+      const answer = await fetch(`${address()}/customer/me`, {
+        headers: { origin, authorization: `Bearer ${token}` },
+      });
+
+      expect(answer.status).toBe(200);
+      expect(answer.headers.get('access-control-allow-origin')).toBe(origin);
     }
 
     for (const origin of [
       'https://evil.example.com',
-      'https://acme.hotel.example.com.evil.com',
-      'https://a.b.hotel.example.com',
-      'http://acme.hotel.example.com',
+      'https://book.example.org.evil.com',
+      'http://book.example.org',
     ]) {
-      expect((await preflight(origin)).headers.get('access-control-allow-origin')).toBeNull();
+      expect(await send('/customer/me', { token, origin })).toMatchObject({
+        status: 403,
+        body: { code: 'ORIGIN_NOT_ALLOWED' },
+      });
     }
+
+    // An app or a server sends no origin.
+    expect((await send('/customer/me', { token })).status).toBe(200);
+    expect((await preflight('https://book.example.org')).status).toBe(204);
+  });
+
+  it('follows the web addresses staff change, and keeps the website id', async () => {
+    const { client, token } = await signedInHotel();
+    const before = await client.website.get();
+
+    const after = await client.website.updateSignIn({
+      name: 'Khan Hotel Ulaanbaatar',
+      origins: ['HTTPS://Stay.Example.MN'],
+    });
+
+    expect(after).toMatchObject({
+      name: 'Khan Hotel Ulaanbaatar',
+      origins: ['https://stay.example.mn'],
+      websiteId: before.websiteId,
+    });
+    expect((await send('/customer/me', { token, origin: 'https://stay.example.mn' })).status).toBe(
+      200,
+    );
+    expect((await send('/customer/me', { token, origin: 'https://book.example.org' })).status).toBe(
+      403,
+    );
+    await expect(
+      client.website.updateSignIn({ name: 'Khan', origins: ['https://stay.example.mn/book'] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('documents the customer routes for core’s API reference', async () => {

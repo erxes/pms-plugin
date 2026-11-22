@@ -170,14 +170,16 @@ describe('the website API at its edges', () => {
 });
 
 describe('a signed-in guest at the edges', () => {
-  it('takes only a token from the hotel’s own app', async () => {
-    const { org } = await site();
+  it('takes only a token for the hotel’s own website', async () => {
+    const { org, key } = await site();
     const customer = addCustomer(org, { firstName: 'Saraa', primaryEmail: guest.email });
     const ours = await tokenFor(org, customer.id);
-    const another = await tokenFor(org, customer.id, '15m', 'shop');
+    const another = await tokenFor(org, customer.id, '15m', 'a-store-website');
 
     expect((await send('/customer/me', { token: ours })).status).toBe(200);
     expect((await send('/customer/me', { token: another })).status).toBe(401);
+    expect((await send('/public/v1/properties', { key, token: ours })).status).toBe(200);
+    expect((await send('/public/v1/properties', { key, token: another })).status).toBe(401);
   });
 
   it('pages a guest’s bookings, and stops changes for a property the website no longer serves', async () => {

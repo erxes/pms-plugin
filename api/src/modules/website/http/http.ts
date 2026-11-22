@@ -5,9 +5,10 @@ import { BodyLimitPlugin } from '@orpc/server/node';
 import cors from 'cors';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import { config, PLUGIN } from '#/config.ts';
+import { config } from '#/config.ts';
 import { logFailure, notVerified } from '#/lib/failures.ts';
 import { siteOfKey } from '../services/keys.ts';
+import { signedInWebsite } from '../services/coreWebsite.ts';
 import { websiteBooking } from '../procedures/booking.ts';
 import { websiteCatalog } from '../procedures/catalog.ts';
 import { customerRouter } from '../procedures/customer.ts';
@@ -34,19 +35,11 @@ const noRoute = (_req: Request, res: Response) => {
   res.status(404).json({ code: 'NOT_FOUND', status: 404, message: 'No such route' });
 };
 
-/**
- * The guest a customer token signs in: one core issued for this plugin's own app (the hotel's
- * site), not for another plugin's, and, when given, for `orgId`.
- */
-const customerOf = async (authorization: string | undefined, orgId?: string) => {
-  const customer: CustomerSignIn | null = await verifyCustomerToken(authorization, {
-    coreUrl: config.coreUrl,
-  }).catch(notVerified('A customer token'));
-
-  const ours = customer?.clientId === PLUGIN && (!orgId || customer.orgId === orgId);
-
-  return customer && ours ? customer : null;
-};
+/** The guest a customer token signs in, or null when it isn't valid. */
+const customerOf = (authorization: string | undefined) =>
+  verifyCustomerToken(authorization, { coreUrl: config.coreUrl }).catch(
+    notVerified('A customer token'),
+  );
 
 const sites = new WeakMap<Request, Site>();
 
@@ -63,7 +56,11 @@ const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
   if (!found) return unauthorized(res, key ? 'Invalid API key' : 'API key required');
 
   const { authorization } = req.headers;
-  const customer = authorization ? await customerOf(authorization, found.orgId) : null;
+  const signedIn = authorization ? await customerOf(authorization) : null;
+
+  // A guest who signed in to the key's own website, not to another hotel's or another plugin's.
+  const customer =
+    signedIn?.orgId === found.orgId && signedIn.websiteId === found.websiteId ? signedIn : null;
 
   if (authorization && !customer) return unauthorized(res, 'Sign in again');
 
@@ -138,26 +135,44 @@ export const websiteApi = () => {
   return router;
 };
 
-/** An origin pattern such as `https://{subdomain}.hotel.example.com`. */
-const originPattern = (origin: string) =>
-  new RegExp(
-    `^${origin.replaceAll(/[.*+?^$()|[\]\\]/g, String.raw`\$&`).replaceAll('{subdomain}', '[a-z0-9-]+')}$`,
-  );
+/** A signed-in guest and the web addresses of the website they signed in to. */
+interface Guest {
+  customer: CustomerSignIn;
+  origins: string[];
+}
 
-const guests = new WeakMap<Request, CustomerSignIn>();
+const guests = new WeakMap<Request, Guest>();
 
 const signedInGuest = async (req: Request, res: Response, next: NextFunction) => {
   const customer = await customerOf(req.headers.authorization);
+  const website = customer && (await signedInWebsite(customer.orgId, customer.websiteId));
 
-  if (!customer) return unauthorized(res, 'Sign in again');
+  if (!customer || !website) return unauthorized(res, 'Sign in again');
 
-  guests.set(req, customer);
+  guests.set(req, { customer, origins: website.origins });
+  next();
+};
+
+/** A browser is served only on the website's own web addresses; apps and servers send no origin. */
+const fromWebsite = (req: Request, res: Response, next: NextFunction) => {
+  const origin = req.header('origin')?.toLowerCase();
+
+  if (origin && !guests.get(req)?.origins.includes(origin)) {
+    res.status(403).json({
+      code: 'ORIGIN_NOT_ALLOWED',
+      status: 403,
+      message: 'Call from one of the website’s web addresses',
+    });
+
+    return;
+  }
+
   next();
 };
 
 const perGuest = (perMinute: number) =>
   limit(perMinute, (req) => {
-    const customer = guests.get(req);
+    const customer = guests.get(req)?.customer;
 
     return customer ? `${customer.orgId}:${customer.customerId}` : 'unknown';
   });
@@ -171,8 +186,11 @@ export const customerApi = () => {
     plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
   });
 
-  router.use(cors({ origin: config.customerAppOrigins.map(originPattern), maxAge: 600 }));
+  // Each organisation's website has its own web addresses, known only once the token names
+  // it: CORS answers every origin, and `fromWebsite` refuses the ones not the website's.
+  router.use(cors({ origin: true, maxAge: 600 }));
   router.use(signedInGuest);
+  router.use(fromWebsite);
   router.use(perGuest(300));
   router.post(['/reservations/:number/pay', '/reservations/:number/cancel'], perGuest(20));
   router.post(
@@ -180,7 +198,7 @@ export const customerApi = () => {
     perGuest(20),
   );
   router.use(async (req, res, next) => {
-    const customer = guests.get(req);
+    const customer = guests.get(req)?.customer;
 
     if (!customer) return unauthorized(res, 'Sign in again');
 

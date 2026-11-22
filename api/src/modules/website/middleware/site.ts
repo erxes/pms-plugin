@@ -13,6 +13,8 @@ export interface Site {
   orgId: string;
   access: WebsiteGroup[];
   propertyIds: string[];
+  /** Core's id for the hotel's website: a guest's token must be for it. */
+  websiteId: string | null;
   customer: CustomerSignIn | null;
 }
 

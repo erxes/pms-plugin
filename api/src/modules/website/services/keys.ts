@@ -33,7 +33,7 @@ const readSite = async (key: string): Promise<KeySite | null> => {
   const [row] = await withOrg(orgId, (tx) => tx.select().from(websiteAccess));
 
   return row?.enabled && keyMatches(key, row.keyHash)
-    ? { orgId, access: row.access, propertyIds: row.propertyIds }
+    ? { orgId, access: row.access, propertyIds: row.propertyIds, websiteId: row.coreWebsiteId }
     : null;
 };
 
