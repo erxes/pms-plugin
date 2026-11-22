@@ -90,7 +90,11 @@ export const checkIn = writes(PERMISSIONS.stayManage)
 
     await assertPlaceFree(
       tx,
-      { ...reservation, checkIn: late ? rules.today : reservation.checkIn },
+      {
+        ...reservation,
+        checkIn: late ? rules.today : reservation.checkIn,
+        originalCheckIn: late ? reservation.checkIn : undefined,
+      },
       place,
     );
     await assertReady(tx, place.room, rules.today);

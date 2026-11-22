@@ -6,6 +6,7 @@ export interface Bar {
   title: string;
   tone: string;
   to: string | null;
+  roomAction?: 'Assign room' | 'Change room' | 'Move room';
   start: number;
   span: number;
 }
@@ -34,13 +35,17 @@ export type GridRoom = Grid['rooms'][number];
 export interface CalendarView {
   grid: Grid;
   from: string;
+  timezone: string;
   columns: DayColumn[];
+  canAssign: boolean;
+  canMove: boolean;
   onNew?: (room: GridRoom, day: string) => void;
 }
 
 export interface CalendarGridProps {
   grid: Grid;
   from: string;
+  timezone: string;
   days: string[];
   type: string;
   onNew?: CalendarView['onNew'];

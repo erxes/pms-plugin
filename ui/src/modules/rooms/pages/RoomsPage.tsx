@@ -1,7 +1,7 @@
 import { IconBed } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { YesNo } from '~/components/Cells.tsx';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
@@ -17,7 +17,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ROOM_STATES } from '@/rooms/constants/roomOptions.ts';
@@ -26,14 +26,13 @@ type Listed = Outputs['room']['list']['items'][number];
 
 const TYPE = RECORDS.room.type;
 
-const useFields = (): TListFilterField[] => {
+const useFields = (propertyId: string | undefined, enabled: boolean): TListFilterField[] => {
   const { t } = useTranslation('pms');
   const options = useOptions();
-  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: {} }));
+  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId }, enabled }));
 
   return [
     { path: 'subject.number', label: t('Number'), type: 'text', icon: FIELD_ICONS.number },
-    usePropertyField(),
     {
       path: 'subject.roomTypeId',
       label: t('Room type'),
@@ -92,11 +91,12 @@ export const RoomsPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const rooms = useInfiniteQuery(
     orpc.room.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -111,7 +111,7 @@ export const RoomsPage = () => {
       allLabel={t('All rooms')}
       recordType={TYPE}
       id="pms-rooms"
-      fields={useFields()}
+      fields={useFields(filters.propertyId, ready)}
       count={rooms.data ? rows.length : undefined}
       capped={rooms.hasNextPage}
 
@@ -122,7 +122,7 @@ export const RoomsPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={rooms.isPending}
-        error={rooms.error}
+        error={scopeError ?? rooms.error}
         hasNextPage={rooms.hasNextPage}
         fetchNextPage={() => void rooms.fetchNextPage()}
         records={t('records-rooms', 'rooms')}

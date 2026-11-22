@@ -1,8 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { todayIn } from '#/lib/dates.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
 const numbers = (rows: { number: string }[]) => rows.map((row) => row.number);
 
@@ -59,6 +60,51 @@ describe('the front desk board', () => {
     await expect(client.stay.board({ propertyId: place.property.id })).resolves.toMatchObject({
       arrivals: [],
       overdue: [],
+      departures: [],
+      inHouse: [],
+    });
+  });
+
+  it('shows room readiness and the actual balance to a member with folio access', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const desk = clientAs(org, [PERMISSIONS.reservationView]);
+    const place = await hotel(client);
+    const [first, second] = place.rooms;
+    const input = { propertyId: place.property.id };
+
+    const arrival = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: first?.id,
+      confirm: true,
+    });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: second?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+    const { folio } = await client.reservation.get({ id: reservation.id });
+
+    await client.room.setStatus({ id: first?.id ?? '', status: 'vacant_dirty' });
+    await client.payment.record({ folioId: folio.id, amount: NIGHT / 2, method: 'cash' });
+
+    await expect(client.stay.board(input)).resolves.toMatchObject({
+      arrivals: [{ id: arrival.id, roomState: 'vacant_dirty', balance: 0 }],
+      inHouse: [{ id: reservation.id, roomState: 'occupied', balance: NIGHT / 2 }],
+    });
+    await expect(desk.stay.board(input)).resolves.toMatchObject({
+      arrivals: [{ id: arrival.id, roomState: 'vacant_dirty', balance: null }],
+      inHouse: [{ id: reservation.id, roomState: 'occupied', balance: null }],
+    });
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    await expect(client.stay.board(input)).resolves.toMatchObject({
+      arrivals: [{ id: arrival.id }],
       departures: [],
       inHouse: [],
     });

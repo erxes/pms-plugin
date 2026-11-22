@@ -25,11 +25,12 @@ export const PropertyCalendar = ({ property }: { property: ActiveProperty }) => 
         <ErrorText error={grid.error} />
         {grid.isPending && <Skeleton className="min-h-48 flex-1" />}
         {grid.data &&
-          (grid.data.rooms.length || grid.data.reservations.length ? (
+          (grid.data.rooms.length || grid.data.reservations.length || grid.data.holds.length ? (
             <>
               <CalendarGrid
                 grid={grid.data}
                 from={from}
+                timezone={property.timezone}
                 days={nights}
                 type={type}
                 onNew={openReservation}

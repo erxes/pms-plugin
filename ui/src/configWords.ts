@@ -42,6 +42,7 @@ export const registerConfigWords = () => {
       Service: 'Үйлчилгээ',
       'Service order': 'Үйлчилгээний захиалга',
       Services: 'Үйлчилгээ',
+      Stay: 'Байрлалт',
     },
     true,
     false,

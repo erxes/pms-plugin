@@ -16,9 +16,20 @@ export const usePropertyCalendar = (property: ActiveProperty) => {
     property.timezone,
   );
 
-  const grid = useQuery(
-    orpc.calendar.grid.queryOptions({ input: { propertyId: property.id, from, to } }),
-  );
+  const grid = useQuery({
+    ...orpc.calendar.grid.queryOptions({ input: { propertyId: property.id, from, to } }),
+    refetchOnWindowFocus: true,
+    refetchInterval: ({ state }) => {
+      if (!state.data?.holds.length || state.error) return false;
+
+      const first = state.data.holds.reduce(
+        (soonest, hold) => Math.min(soonest, hold.expiresAt.getTime()),
+        Infinity,
+      );
+
+      return Math.max(1_000, first - Date.now());
+    },
+  });
 
   const startNew = (room: GridRoom, day: string) =>
     openNew(RECORDS.reservation.type, {

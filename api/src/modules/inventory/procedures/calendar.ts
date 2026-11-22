@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
@@ -119,7 +119,7 @@ const grid = reads(PERMISSIONS.reservationView)
           and(
             eq(holds.propertyId, property.id),
             eq(holds.status, 'active'),
-            gt(holds.expiresAt, new Date()),
+            gt(holds.expiresAt, sql`now()`),
             lt(holds.checkIn, input.to),
             gt(holds.checkOut, input.from),
           ),

@@ -1,4 +1,4 @@
-/** How a bar looks by what it stands for: a reservation's status or a room block's kind. */
+/** How a bar looks for a reservation status, room block or temporary hold. */
 export const BAR_TONES: Record<string, string> = {
   pending:
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-warning bg-warning/20 px-2 py-1 text-xs font-medium text-warning-text',
@@ -12,6 +12,8 @@ export const BAR_TONES: Record<string, string> = {
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-destructive bg-destructive/20 px-2 py-1 text-xs font-medium text-destructive-text',
   out_of_service:
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-dashed border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
+  temporary_hold:
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border border-dashed border-primary/50 bg-primary/10 px-2 py-1 text-xs font-medium text-primary-text',
 };
 
 export const FALLBACK_TONE =
@@ -27,5 +29,9 @@ export const SWATCHES: [tone: string, className: string][] = [
   [
     'out_of_service',
     'size-2.5 shrink-0 rounded-sm border-l-2 border-dashed border-muted-foreground/50 bg-muted',
+  ],
+  [
+    'temporary_hold',
+    'size-2.5 shrink-0 rounded-sm border border-dashed border-primary/50 bg-primary/10',
   ],
 ];

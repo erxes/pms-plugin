@@ -62,6 +62,27 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await expectMongolian(page);
 });
 
+test('the reservation shows the stay and opens its folio in one step', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 3, nights: 2 });
+  const { folio } = await pms.reservation.get({ id: reservation.id });
+  const detail = await openReservation(page, reservation);
+
+  await expect(detail).toContainText('Сараа Дорж');
+  await expect(detail).toContainText(/Шөнө\s*2/);
+  await expect(detail).toContainText(/Өрөө\s*201/);
+  await expect(detail).toContainText(/Үлдэгдэл\s*MNT\s0\.00/);
+  await expect(detail).toContainText(/Нийт\s*MNT\s300,000\.00/);
+  await expect(detail.getByText('Урьдчилгаа', { exact: true })).toBeHidden();
+  await action(detail, 'Үнийн задаргаа').click();
+  await expect(detail.getByText('Урьдчилгаа', { exact: true })).toBeVisible();
+  await action(detail, 'Фолио нээх').click();
+  await expect(page.getByRole('complementary').filter({ hasText: folio.number })).toBeVisible();
+});
+
 test('the desk extends a stay for two adults, and the price follows', async ({
   page,
   pms,
@@ -150,7 +171,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
 
   // The desk sees what is owed before checking out, and checks out once it is paid.
   await action(detail, 'Гаргах').click();
-  await expect(detail).toContainText(/Төлөх үлдэгдэл:\s*MNT\s150,000\.00/);
+  await expect(detail).toContainText(/Төлөх үлдэгдэл\s*MNT\s150,000\.00/);
   await expectMongolian(detail);
 
   const { folio } = await pms.reservation.get({ id: reservation.id });
@@ -161,6 +182,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
 
   await action(paid, 'Гаргах').click();
   await expect(paid).not.toContainText('Төлөх үлдэгдэл');
+  await expect(paid).toContainText(/Фолиогийн одоогийн үлдэгдэл\s*MNT\s0\.00/);
   await paid.getByRole('button', { name: 'Гаргах', exact: true }).click();
   await expect(paid.getByRole('heading', { level: 2 })).toContainText('Гарсан');
   await expectAccessible(page);

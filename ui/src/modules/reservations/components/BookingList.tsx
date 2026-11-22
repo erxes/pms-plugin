@@ -12,6 +12,8 @@ interface Props<T extends ReservationListed> {
   title?: string;
   day: 'checkIn' | 'checkOut';
   renderGuest: (row: T) => ReactNode;
+  renderRoomState?: (row: T) => ReactNode;
+  renderBalance?: (row: T) => ReactNode;
   /** Whether the guest was due before today. */
   late?: (row: T) => boolean;
 }
@@ -19,15 +21,26 @@ interface Props<T extends ReservationListed> {
 const Row = <T extends ReservationListed>({
   row,
   renderGuest,
+  renderRoomState,
+  renderBalance,
   late,
   day,
-}: { row: T } & Pick<Props<T>, 'renderGuest' | 'late' | 'day'>) => {
+}: { row: T } & Pick<
+  Props<T>,
+  'renderGuest' | 'renderRoomState' | 'renderBalance' | 'late' | 'day'
+>) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
   const overdue = late?.(row) ?? false;
+  const roomState = renderRoomState?.(row);
 
   return (
-    <div className="grid w-full min-w-0 grid-cols-2 items-center gap-x-3 gap-y-1 py-2.5 @lg:grid-cols-5">
+    <div
+      className={cn(
+        'grid w-full min-w-0 grid-cols-2 items-center gap-x-3 gap-y-1 py-2.5',
+        renderBalance ? '@lg:grid-cols-6' : '@lg:grid-cols-5',
+      )}
+    >
       <div className="min-w-0 @lg:col-span-2">
         <div className="min-w-0 text-sm font-semibold wrap-anywhere">{renderGuest(row)}</div>
         <div className="text-xs text-muted-foreground tabular-nums">
@@ -41,10 +54,12 @@ const Row = <T extends ReservationListed>({
       <div className="min-w-0 text-xs wrap-anywhere">
         <div className="font-medium">{row.roomNumber ?? t('No room yet')}</div>
         <div className="text-muted-foreground">{row.roomTypeName}</div>
+        {roomState && <div className="mt-1">{roomState}</div>}
       </div>
       <div className="min-w-0">
         <StatusBadge status={overdue ? 'overdue' : row.status} />
       </div>
+      {renderBalance?.(row)}
       <span
         className={cn(
           'text-xs tabular-nums @lg:text-right',
@@ -64,6 +79,8 @@ export const BookingList = <T extends ReservationListed>({
   title,
   day,
   renderGuest,
+  renderRoomState,
+  renderBalance,
   late,
 }: Props<T>) => {
   const id = useId();
@@ -85,7 +102,16 @@ export const BookingList = <T extends ReservationListed>({
         grouped={false}
         selectable={false}
         className="@container [&_[data-record-row]]:h-auto"
-        renderRow={(row) => <Row row={row} day={day} renderGuest={renderGuest} late={late} />}
+        renderRow={(row) => (
+          <Row
+            row={row}
+            day={day}
+            renderGuest={renderGuest}
+            renderRoomState={renderRoomState}
+            renderBalance={renderBalance}
+            late={late}
+          />
+        )}
       />
     </RecordList.Provider>
   );

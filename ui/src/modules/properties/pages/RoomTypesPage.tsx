@@ -1,7 +1,7 @@
 import { IconBedFlat } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
 import {
@@ -16,7 +16,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { RoomType } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
@@ -30,7 +30,6 @@ const useFields = (): TListFilterField[] => {
   return [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
     { path: 'subject.code', label: t('Code'), type: 'text', icon: FIELD_ICONS.code },
-    usePropertyField(),
     {
       path: 'subject.status',
       label: t('Status'),
@@ -84,11 +83,12 @@ export const RoomTypesPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const roomTypes = useInfiniteQuery(
     orpc.roomType.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -115,7 +115,7 @@ export const RoomTypesPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={roomTypes.isPending}
-        error={roomTypes.error}
+        error={scopeError ?? roomTypes.error}
         hasNextPage={roomTypes.hasNextPage}
         fetchNextPage={() => void roomTypes.fetchNextPage()}
         records={t('records-room-types', 'room types')}

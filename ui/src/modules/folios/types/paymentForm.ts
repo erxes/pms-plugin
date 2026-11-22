@@ -1,7 +1,8 @@
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 
 export interface FormProps {
-  folio: FolioDetail;
+  folio: Pick<FolioDetail, 'id' | 'currency' | 'totals'>;
+  amountDue?: number;
   done: () => void;
 }
 

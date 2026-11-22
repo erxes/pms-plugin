@@ -1,8 +1,13 @@
-import { and, asc, eq, getTableColumns, gt, inArray, isNull, lt, or } from 'drizzle-orm';
+import { asc, getTableColumns, inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { roomBlocks, roomTypes } from '#/db/schema/property.ts';
+import { roomTypes } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { lastCheckOut, nightsOfProperty, reservationsInRoom } from './queries/availability.ts';
+import {
+  blocksInRoom,
+  lastCheckOut,
+  nightsOfProperty,
+  reservationsInRoom,
+} from './queries/availability.ts';
 import type { RoomsLeft, RoomTypeWanted, RoomWanted } from './types/availability.ts';
 
 const { orgId, syncedAt, ...typeColumns } = getTableColumns(roomTypes);
@@ -27,8 +32,11 @@ export const lockRoomTypes = async (tx: Tx, ids: (string | null | undefined)[]) 
 export const lockRoomType = async (tx: Tx, id: string) =>
   found((await lockRoomTypes(tx, [id]))[0], 'room_type');
 
-const onNights = (nights: string[]) =>
-  `${nights[0]}${nights.length > 1 ? ` and ${nights.length - 1} more nights` : ''}`;
+const onNights = ([first, ...rest]: string[]) => {
+  if (rest.length === 0) return first;
+
+  return `${first} and ${rest.length} more ${rest.length === 1 ? 'night' : 'nights'}`;
+};
 
 export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
   const nights = await nightsOfProperty(tx, {
@@ -51,9 +59,12 @@ export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
 
 export const assertNotOversold = async (tx: Tx, left: RoomsLeft) => {
   const last = await lastCheckOut(tx, left.propertyId);
-  const to = left.to === null || (last !== null && last < left.to) ? last : left.to;
 
-  if (to === null || to <= left.from) return;
+  if (last === null) return;
+
+  const to = left.to !== null && left.to < last ? left.to : last;
+
+  if (to <= left.from) return;
 
   const nights = await nightsOfProperty(tx, {
     propertyId: left.propertyId,
@@ -87,17 +98,7 @@ export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
     });
   }
 
-  const [block] = await tx
-    .select({ kind: roomBlocks.kind, fromDate: roomBlocks.fromDate })
-    .from(roomBlocks)
-    .where(
-      and(
-        eq(roomBlocks.roomId, room.id),
-        isNull(roomBlocks.releasedAt),
-        lt(roomBlocks.fromDate, wanted.checkOut),
-        or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, wanted.checkIn)),
-      ),
-    );
+  const [block] = await blocksInRoom(tx, wanted);
 
   if (block) {
     throw fail('ROOM_BLOCKED', `Room ${room.number} is out of order from ${block.fromDate}`);

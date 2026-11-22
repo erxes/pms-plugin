@@ -1,7 +1,6 @@
-import { and, asc, eq, inArray, isNull, lt } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
@@ -11,12 +10,7 @@ import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { createTask } from '#/modules/housekeeping/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan, quote } from '#/modules/rates/services/quote.ts';
-import {
-  lockReservation,
-  ReservationListed,
-  reservationColumns,
-  selectListed,
-} from '#/modules/reservations/models/model.ts';
+import { lockReservation, reservationColumns } from '#/modules/reservations/models/model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from '#/modules/reservations/services/place.ts';
 import { changeRoomStatus, loadRoom } from '#/modules/rooms/services/status.ts';
 import { changesSomething, Day, Id, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
@@ -30,6 +24,8 @@ import {
   type StayRow,
 } from '../models/model.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { board } from './board.ts';
+import { checkInRooms } from './checkInRooms.ts';
 
 const inHouse = (stay: StayRow) => {
   if (stay.status !== 'in_house')
@@ -220,67 +216,4 @@ const get = reads(PERMISSIONS.reservationView)
     return { ...found(stay, 'stay'), rooms: await roomsOfStay(tx, input.id) };
   });
 
-const Staying = ReservationListed.extend({ stayId: z.string(), checkedInAt: z.date() });
-
-const staying = async (tx: Tx, propertyId: string) => {
-  const guests = await selectListed(tx)
-    .where(and(eq(reservations.propertyId, propertyId), eq(reservations.status, 'checked_in')))
-    .orderBy(asc(reservations.checkOut), asc(reservations.id))
-    .limit(2000);
-
-  const open = guests.length
-    ? await tx
-        .select({ id: stays.id, reservationId: stays.reservationId, at: stays.checkedInAt })
-        .from(stays)
-        .where(
-          inArray(
-            stays.reservationId,
-            guests.map((guest) => guest.id),
-          ),
-        )
-    : [];
-
-  const byReservation = new Map(open.map((stay) => [stay.reservationId, stay]));
-
-  return guests.flatMap((guest) => {
-    const stay = byReservation.get(guest.id);
-
-    return stay ? [{ ...guest, stayId: stay.id, checkedInAt: stay.at }] : [];
-  });
-};
-
-const board = reads(PERMISSIONS.reservationView)
-  .input(z.object({ propertyId: Id }))
-  .output(
-    z.object({
-      today: z.string(),
-      arrivals: z.array(ReservationListed),
-      overdue: z.array(ReservationListed),
-      departures: z.array(Staying),
-      inHouse: z.array(Staying),
-    }),
-  )
-  .handler(async ({ input, context: { tx, member } }) => {
-    const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
-
-    const expected = (when: ReturnType<typeof eq>) =>
-      selectListed(tx)
-        .where(
-          and(eq(reservations.propertyId, property.id), eq(reservations.status, 'confirmed'), when),
-        )
-        .orderBy(asc(reservations.checkIn), asc(reservations.id))
-        .limit(1000);
-
-    const guests = await staying(tx, property.id);
-
-    return {
-      today,
-      arrivals: await expected(eq(reservations.checkIn, today)),
-      overdue: await expected(lt(reservations.checkIn, today)),
-      departures: guests.filter((guest) => guest.checkOut <= today),
-      inHouse: guests,
-    };
-  });
-
-export const stayProcedures = { move, extend, update, get, board };
+export const stayProcedures = { move, extend, update, get, board, checkInRooms };

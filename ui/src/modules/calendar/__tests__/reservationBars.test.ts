@@ -1,0 +1,158 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import type { Bar, CalendarView } from '@/calendar/types/grid.ts';
+import { columnsOf } from '@/calendar/utils/lanes.ts';
+import { reservationBars } from '@/calendar/utils/reservationBars.ts';
+
+vi.mock('~/orpc.ts', () => ({ PLUGIN: 'pms' }));
+
+type Booking = CalendarView['grid']['reservations'][number];
+
+const firstDay = '2026-11-21';
+const secondDay = '2026-11-22';
+const bookedAt = new Date('2026-11-20T00:00:00Z');
+
+const booking = (fields: Partial<Booking> = {}): Booking => ({
+  id: 'reservation-1',
+  number: 'RS-000001',
+  propertyId: 'hotel',
+  roomTypeId: 'standard',
+  roomTypeName: 'Standard',
+  roomId: null,
+  roomNumber: null,
+  customerId: null,
+  customerName: null,
+  guestId: null,
+  guestName: null,
+  ratePlanId: 'nightly',
+  groupId: null,
+  groupName: '',
+  channel: 'direct',
+  checkIn: firstDay,
+  checkOut: '2026-11-23',
+  adults: 1,
+  children: 0,
+  status: 'confirmed',
+  heldUntil: null,
+  currency: 'MNT',
+  price: {
+    ratePlanId: 'nightly',
+    ratePlanCode: 'NIGHTLY',
+    ratePlanName: 'Nightly',
+    mealPlan: '',
+    nights: [],
+    roomTotal: 200_000,
+    discount: 0,
+    taxPercent: 0,
+    taxIncluded: false,
+    tax: 0,
+    total: 200_000,
+    quotedAt: bookedAt.toISOString(),
+  },
+  totalAmount: 200_000,
+  depositAmount: 0,
+  cancellationPolicy: [],
+  specialRequests: '',
+  notes: '',
+  externalReference: null,
+  confirmedAt: bookedAt,
+  cancelledAt: null,
+  cancelReason: null,
+  createdBy: 'receptionist',
+  createdAt: bookedAt,
+  updatedAt: bookedAt,
+  ...fields,
+});
+
+const calendar = (
+  reservations: Booking[],
+  access: Pick<CalendarView, 'canAssign' | 'canMove'>,
+): CalendarView => ({
+  from: firstDay,
+  timezone: 'Asia/Ulaanbaatar',
+  columns: columnsOf([firstDay, secondDay], firstDay),
+  grid: {
+    today: firstDay,
+    roomTypes: [],
+    rooms: [],
+    reservations,
+    blocks: [],
+    holds: [],
+    nights: [],
+  },
+  ...access,
+});
+
+interface RoomActionCase {
+  status: Booking['status'];
+  roomId: Booking['roomId'];
+  canAssign: boolean;
+  canMove: boolean;
+  action: Bar['roomAction'] | null;
+}
+
+const roomActions: RoomActionCase[] = [
+  { status: 'pending', roomId: null, canAssign: true, canMove: false, action: 'Assign room' },
+  { status: 'confirmed', roomId: null, canAssign: true, canMove: true, action: 'Assign room' },
+  { status: 'confirmed', roomId: '101', canAssign: true, canMove: false, action: 'Change room' },
+  { status: 'pending', roomId: null, canAssign: false, canMove: true, action: null },
+  { status: 'checked_in', roomId: '101', canAssign: false, canMove: true, action: 'Move room' },
+  { status: 'checked_in', roomId: '101', canAssign: true, canMove: false, action: null },
+  { status: 'checked_out', roomId: '101', canAssign: true, canMove: true, action: null },
+];
+
+describe('calendar reservation bars', () => {
+  it.each(roomActions)(
+    'offers $action for $status with assignment $canAssign and moves $canMove',
+    ({ status, roomId, canAssign, canMove, action }) => {
+      const view = calendar([booking({ status, roomId })], { canAssign, canMove });
+      const bars = reservationBars(view, roomId, 'standard');
+
+      expect(bars).toHaveLength(1);
+      expect(bars[0]?.roomAction ?? null).toBe(action);
+    },
+  );
+
+  it('shows an upgraded booking in its assigned room and clips it to the visible nights', () => {
+    const view = calendar(
+      [
+        booking({
+          id: 'upgraded',
+          roomId: '201',
+          guestName: 'Saraa',
+          checkIn: '2026-11-19',
+          checkOut: secondDay,
+        }),
+        booking({ id: 'other-room', roomId: '202', roomTypeId: 'deluxe' }),
+        booking({ id: 'departed', roomId: '201', checkIn: '2026-11-19', checkOut: firstDay }),
+        booking({ id: 'unassigned-deluxe', roomTypeId: 'deluxe' }),
+        booking({ id: 'unassigned-standard' }),
+      ],
+      { canAssign: true, canMove: true },
+    );
+
+    expect(reservationBars(view, '201', 'deluxe')).toEqual([
+      {
+        id: 'upgraded',
+        label: 'Saraa',
+        title: 'RS-000001 · Saraa',
+        tone: 'confirmed',
+        to: '/pms/reservations/upgraded',
+        roomAction: 'Change room',
+        start: 0,
+        span: 1,
+      },
+    ]);
+    expect(reservationBars(view, null, 'deluxe')).toEqual([
+      {
+        id: 'unassigned-deluxe',
+        label: 'RS-000001',
+        title: 'RS-000001',
+        tone: 'confirmed',
+        to: '/pms/reservations/unassigned-deluxe',
+        roomAction: 'Assign room',
+        start: 0,
+        span: 2,
+      },
+    ]);
+  });
+});

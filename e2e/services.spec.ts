@@ -1,5 +1,5 @@
 import type { Page } from '@playwright/test';
-import { action, book, daysFromNow, detailOf, openReservation, saves, statusIs } from './desk.ts';
+import { action, book, daysFromNow, detailOf, saves, statusIs } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
@@ -176,13 +176,22 @@ test('the desk is told why a guest with an open order cannot check out', async (
   await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
   await pms.serviceOrder.create({ reservationId: reservation.id, serviceId: service.id });
 
-  // The room nights are still owed, and the refusal shows beside that balance.
-  const detail = await openReservation(page, reservation);
+  await page.goto('/pms/front-desk');
+  await page.getByRole('tab', { name: /^Буудалд байгаа/ }).click();
 
-  await action(detail, 'Гаргах').click();
-  await expect(detail).toContainText('Төлөх үлдэгдэл');
-  await detail.getByRole('button', { name: 'Гаргах', exact: true }).click();
-  await expect(detail).toContainText('Дуусаагүй 1 үйлчилгээний захиалга байна');
-  await expectMongolian(detail);
+  const inHouse = page.getByRole('tabpanel', { name: /^Буудалд байгаа/ });
+
+  await expect(inHouse).toContainText('Дуусаагүй үйлчилгээний захиалга байна');
+  await action(inHouse, 'Гаргах').click();
+
+  const stay = page
+    .getByRole('complementary')
+    .filter({ hasText: reservation.number })
+    .getByRole('tabpanel', { name: 'Байрлалт' });
+
+  await expect(stay).toContainText('Төлөх үлдэгдэл');
+  await action(stay, 'Гаргах').click();
+  await expect(stay).toContainText('Дуусаагүй 1 үйлчилгээний захиалга байна');
+  await expectMongolian(stay);
   expectRefused(errors, 409);
 });

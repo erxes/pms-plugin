@@ -4,16 +4,11 @@ import { Button, cn, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
-import { useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { PermissionsSettings } from '@/settings/components/permissions/PermissionsSettings.tsx';
-import {
-  PropertySettings,
-  PropertySettingsActions,
-} from '@/settings/components/PropertySettings.tsx';
-import { sectionOf, sectionsFor } from '@/settings/utils/sections.ts';
+import { sectionOf, SETTINGS_SECTIONS } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { WebsiteApi } from '@/settings/components/WebsiteApi.tsx';
 
@@ -50,17 +45,11 @@ const Failed = ({ settings }: { settings: ReturnType<typeof useSettings> }) => {
 
 export const SettingsPage = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
   const settings = useSettings();
   const usage = useQuery(orpc.settings.usage.queryOptions());
-  const allowed = sectionsFor(can);
   const section = sectionOf(useParams().section);
-  const home = allowed[0];
 
-  // An address with no page, or with one the member may not see, opens the first they may.
-  if (!section || !allowed.some(({ id }) => id === section.id)) {
-    return home ? <Navigate to={`/pms/settings/${home.id}`} replace /> : null;
-  }
+  if (!section) return <Navigate to={`/pms/settings/${SETTINGS_SECTIONS[0].id}`} replace />;
 
   const crumbs = [{ label: t('Settings') }, { label: t(section.name) }];
 
@@ -72,18 +61,9 @@ export const SettingsPage = () => {
     );
   }
 
-  const property = section.id === 'property';
-
   return (
-    <Page
-      icon={IconSettings}
-      crumbs={crumbs}
-      fixed={property}
-      actions={property ? <PropertySettingsActions /> : undefined}
-    >
-      {property && <PropertySettings />}
+    <Page icon={IconSettings} crumbs={crumbs}>
       <div
-        hidden={property}
         className={cn(
           'mx-auto w-full px-4 pt-4 pb-6 sm:px-6 lg:pt-6',
           section.wide ? 'max-w-5xl' : 'max-w-3xl',

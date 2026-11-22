@@ -24,12 +24,14 @@ import {
   Spinner,
 } from 'erxes-ui';
 import { type ComponentType, Suspense } from 'react';
+import { PropertySwitcher } from './layout/PropertySwitcher.tsx';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes } from 'react-router-dom';
-import { AccessGuard, type Need, useAccess } from '~/lib/access.tsx';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AccessGuard, type Need, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
+import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 
 addPmsStyles();
@@ -90,6 +92,11 @@ const Loading = () => (
 const PmsSidebar = () => {
   const { t } = useTranslation('pms');
   const { can, error, loading } = useAccess();
+  const location = useLocation();
+
+  const search = propertySearch(
+    new URLSearchParams(location.search).get(PROPERTY_QUERY) ?? undefined,
+  );
 
   if (loading) {
     return (
@@ -105,9 +112,20 @@ const PmsSidebar = () => {
     <Sidebar.Group>
       <Sidebar.GroupContent>
         <Sidebar.Menu>
-          {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => (
-            <NavigationMenuLinkItem key={path} to={`/pms/${path}`} icon={icon} name={t(name)} />
-          ))}
+          {can('pms.property.view') && <PropertySwitcher />}
+          {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => {
+            const base = `/pms/${path}`;
+
+            return (
+              <NavigationMenuLinkItem
+                key={path}
+                to={`${base}${search}`}
+                isActive={location.pathname === base || location.pathname.startsWith(`${base}/`)}
+                icon={icon}
+                name={t(name)}
+              />
+            );
+          })}
         </Sidebar.Menu>
       </Sidebar.GroupContent>
     </Sidebar.Group>
@@ -118,13 +136,30 @@ const SETTINGS = { name: 'Settings', action: 'pms.settings.manage' } as const;
 
 const SettingsPage = page(() => import('@/settings/SettingsPage.tsx'), 'SettingsPage');
 
-interface Home {
-  to: string;
-  name: string;
-}
+const PropertiesPage = page(
+  () => import('@/properties/pages/PropertiesPage.tsx'),
+  'PropertiesPage',
+);
+
+const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
+  const { t } = useTranslation('pms');
+  const { can, loading, error } = useAccess();
+
+  if (loading) return <Loading />;
+
+  if (wayOut && !error && !can('pms.property.view')) return <Navigate to={wayOut.to} replace />;
+
+  return (
+    <AccessGuard action="pms.property.view" page={t('Properties')} wayOut={wayOut}>
+      <Suspense fallback={<Loading />}>
+        <PropertiesPage />
+      </Suspense>
+    </AccessGuard>
+  );
+};
 
 /** Settings, each on its own page: `/pms/settings/<section>`. */
-const SettingsPages = ({ home, wayOut }: { home: string; wayOut: Home | null }) => {
+const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -133,6 +168,7 @@ const SettingsPages = ({ home, wayOut }: { home: string; wayOut: Home | null }) 
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route path=":section?" element={<SettingsPage />} />
+            <Route path="*" element={<Navigate to="/pms/settings" replace />} />
           </Routes>
         </Suspense>
       </AccessGuard>
@@ -140,7 +176,7 @@ const SettingsPages = ({ home, wayOut }: { home: string; wayOut: Home | null }) 
   );
 };
 
-const Pages = ({ home, wayOut }: { home: string; wayOut: Home | null }) => {
+const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
   const { can, error, loading } = useAccess();
 
@@ -192,6 +228,8 @@ export const Pms = () => {
 
   return (
     <Routes>
+      <Route index element={<PropertyIndex wayOut={wayOut} />} />
+      <Route path="properties" element={<Navigate to="/pms" replace />} />
       <Route path="settings/*" element={<SettingsPages home={home} wayOut={wayOut} />} />
       <Route path="*" element={<Pages home={home} wayOut={wayOut} />} />
     </Routes>

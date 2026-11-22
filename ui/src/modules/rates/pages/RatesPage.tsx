@@ -1,7 +1,7 @@
 import { IconTag } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
 import {
@@ -16,7 +16,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { RatePlan } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel, useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES } from '@/rates/constants/rateOptions.ts';
@@ -31,7 +31,6 @@ const useFields = (): TListFilterField[] => {
   return [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
     { path: 'subject.code', label: t('Code'), type: 'text', icon: FIELD_ICONS.code },
-    usePropertyField(),
     {
       path: 'subject.status',
       label: t('Status'),
@@ -111,18 +110,23 @@ export const RatesPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const plans = useInfiniteQuery(
     orpc.ratePlan.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
 
   const rows = plans.data?.pages.flatMap((page) => page.items) ?? [];
-  const all = useQuery(orpc.ratePlan.list.queryOptions({ input: {} }));
+
+  const all = useQuery(
+    orpc.ratePlan.list.queryOptions({ input: { propertyId: filters.propertyId }, enabled: ready }),
+  );
+
   const names = new Map((all.data?.items ?? []).map((plan) => [plan.id, plan.name]));
 
   return (
@@ -144,7 +148,7 @@ export const RatesPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }), names)}
         rows={rows}
         loading={plans.isPending}
-        error={plans.error}
+        error={scopeError ?? plans.error}
         hasNextPage={plans.hasNextPage}
         fetchNextPage={() => void plans.fetchNextPage()}
         records={t('records-rate-plans', 'rate plans')}

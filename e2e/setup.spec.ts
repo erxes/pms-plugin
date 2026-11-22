@@ -6,8 +6,7 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
   const tag = String(Date.now()).slice(-6);
   const name = `Тал ${tag}`;
 
-  // Every property starts from the same settings list.
-  await page.goto('/pms/settings/property');
+  await page.goto('/pms');
   await expect(page.getByRole('combobox', { name: 'Буудлын горим' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Шинэ буудал' }).click();
 

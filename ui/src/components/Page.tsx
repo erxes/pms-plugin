@@ -14,8 +14,7 @@ import { Link } from 'react-router-dom';
 import type { Outputs } from '~/lib/api.ts';
 import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
-import { PropertySelect, type useProperty } from '~/lib/property.tsx';
-import { PROPERTY_SETTINGS } from '@/settings/utils/sections.ts';
+import type { useProperty } from '~/lib/property.tsx';
 
 export interface Crumb {
   label: string;
@@ -132,12 +131,7 @@ export const ScopedPage = ({
       fixed={fixed}
       crumbs={crumbs}
       toolbar={property ? toolbar : undefined}
-      actions={
-        <>
-          <PropertySelect scope={scope} />
-          {property && actions}
-        </>
-      }
+      actions={property && actions}
     >
       <ErrorText error={error} />
       {property && children(property)}
@@ -152,9 +146,9 @@ export const ScopedPage = ({
               {t('no-property-hint', 'Rooms, prices and reservations belong to a property.')}
             </Empty.Description>
           </Empty.Header>
-          {can(['pms.settings.manage', 'pms.property.view']) && (
+          {can('pms.property.view') && (
             <Empty.Content>
-              <Link to={PROPERTY_SETTINGS} className={buttonVariants({ variant: 'default' })}>
+              <Link to="/pms" className={buttonVariants({ variant: 'default' })}>
                 {t('Properties')}
               </Link>
             </Empty.Content>

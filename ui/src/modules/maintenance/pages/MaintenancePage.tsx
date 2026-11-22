@@ -1,7 +1,7 @@
 import { IconTool } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { RecordTableInlineCell, useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { RecordTableInlineCell, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayText, YesNo } from '~/components/Cells.tsx';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
@@ -19,7 +19,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Order } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel, useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
@@ -48,7 +48,6 @@ const useFields = (): TListFilterField[] => {
       icon: FIELD_ICONS.description,
     },
     { path: 'subject.roomNumber', label: t('Room'), type: 'text', icon: FIELD_ICONS.room },
-    usePropertyField(),
     { ...select('subject.category', t('Category'), CATEGORIES), icon: FIELD_ICONS.category },
     { ...select('subject.status', t('Status'), ORDER_STATUSES), icon: FIELD_ICONS.status },
     { ...select('subject.priority', t('Priority'), PRIORITIES), icon: FIELD_ICONS.priority },
@@ -127,11 +126,12 @@ export const MaintenancePage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const orders = useInfiniteQuery(
     orpc.maintenance.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -158,7 +158,7 @@ export const MaintenancePage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={orders.isPending}
-        error={orders.error}
+        error={scopeError ?? orders.error}
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
         records={t('records-maintenance-orders', 'maintenance orders')}

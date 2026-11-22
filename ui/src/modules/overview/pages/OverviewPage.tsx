@@ -3,11 +3,9 @@ import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { DayText } from '~/components/Cells.tsx';
-import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
-import { hotelDay } from '~/lib/format.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { propertySearch, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Headline, Operations, TodayFigures } from '@/overview/components/OverviewFigures.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
@@ -30,7 +28,7 @@ const SETUP = [
   { to: '/pms/rates', name: 'Rates' },
 ] as const;
 
-const GettingStarted = () => {
+const GettingStarted = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -51,7 +49,7 @@ const GettingStarted = () => {
         {SETUP.map(({ to, name }, index) => (
           <Link
             key={to}
-            to={to}
+            to={`${to}${propertySearch(propertyId)}`}
             className={buttonVariants({ variant: index === 0 ? 'default' : 'outline' })}
           >
             {t(name)}
@@ -63,7 +61,6 @@ const GettingStarted = () => {
 };
 
 const Overview = ({ property }: { property: ActiveProperty }) => {
-  const { t } = useTranslation('pms');
   const { can } = useAccess();
 
   const overview = useQuery(
@@ -73,28 +70,15 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
   const hasRooms = overview.data?.roomStates.some((state) => state.count > 0);
 
   return (
-    <PageContent>
-      <header className="flex flex-wrap items-end justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium text-muted-foreground">
-            <DayText value={hotelDay(property.timezone)} />
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight">{property.name}</h1>
-        </div>
-        {hasRooms && can('pms.reservation.view') && (
-          <Link to="/pms/front-desk" className={buttonVariants({ variant: 'outline' })}>
-            {t('Front desk')} <IconArrowUpRight />
-          </Link>
-        )}
-      </header>
+    <div className="@container flex min-w-0 flex-col gap-4 p-4">
       <ErrorText error={overview.error} />
       {overview.isPending && <Loading />}
       {overview.data &&
         (hasRooms ? (
           <>
             <Headline overview={overview.data} />
-            <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-3">
-              <div className="grid min-w-0 lg:col-span-2 xl:col-span-1">
+            <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
+              <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />
               </div>
               <TodayFigures overview={overview.data} />
@@ -103,18 +87,33 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
             {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
           </>
         ) : (
-          <GettingStarted />
+          <GettingStarted propertyId={property.id} />
         ))}
-    </PageContent>
+    </div>
   );
 };
 
 export const OverviewPage = () => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const scope = useProperty();
 
+  const frontDesk = can('pms.reservation.view') && (
+    <Link
+      to={`/pms/front-desk${propertySearch(scope.property?.id)}`}
+      className={buttonVariants({ variant: 'outline', size: 'sm' })}
+    >
+      {t('Front desk')} <IconArrowUpRight />
+    </Link>
+  );
+
   return (
-    <ScopedPage scope={scope} icon={IconLayoutDashboard} crumbs={[{ label: t('Overview') }]}>
+    <ScopedPage
+      scope={scope}
+      icon={IconLayoutDashboard}
+      crumbs={[{ label: t('Overview') }]}
+      actions={frontDesk}
+    >
       {(property) => <Overview key={property.id} property={property} />}
     </ScopedPage>
   );
