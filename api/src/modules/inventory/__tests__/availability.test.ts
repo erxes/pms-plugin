@@ -65,7 +65,7 @@ describe('availability', () => {
   it('sells a room type without naming the room, and never more than it has', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
-    const stay = { ...stayOf(place, 5, 7), confirm: true };
+    const stay = { ...stayOf(place, 5, 8), confirm: true };
 
     const first = await client.reservation.create(stay);
 
@@ -73,8 +73,8 @@ describe('availability', () => {
     await client.reservation.create(stay);
     await expect(client.reservation.create(stay)).rejects.toMatchObject({
       ...full,
-      message: `No Standard room is free on ${daysFromNow(5)} and 1 more nights`,
-      data: { nights: [daysFromNow(5), daysFromNow(6)] },
+      message: `No Standard room is free on ${daysFromNow(5)} and 2 more nights`,
+      data: { nights: [daysFromNow(5), daysFromNow(6), daysFromNow(7)] },
     });
   });
 
@@ -234,7 +234,7 @@ describe('availability', () => {
     ).rejects.toMatchObject(needed);
     await expect(client.room.block({ roomId, fromDate: daysFromNow(3) })).rejects.toMatchObject({
       ...full,
-      message: `Bookings need every ${place.roomType.name} room on ${daysFromNow(5)} and 1 more nights`,
+      message: `Bookings need every ${place.roomType.name} room on ${daysFromNow(5)} and 1 more night`,
       data: { nights: [daysFromNow(5), daysFromNow(6)] },
     });
     await expect(

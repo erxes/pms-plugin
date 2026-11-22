@@ -32,8 +32,11 @@ export const lockRoomTypes = async (tx: Tx, ids: (string | null | undefined)[]) 
 export const lockRoomType = async (tx: Tx, id: string) =>
   found((await lockRoomTypes(tx, [id]))[0], 'room_type');
 
-const onNights = (nights: string[]) =>
-  `${nights[0]}${nights.length > 1 ? ` and ${nights.length - 1} more nights` : ''}`;
+const onNights = ([first, ...rest]: string[]) => {
+  if (rest.length === 0) return first;
+
+  return `${first} and ${rest.length} more ${rest.length === 1 ? 'night' : 'nights'}`;
+};
 
 export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
   const nights = await nightsOfProperty(tx, {
@@ -56,9 +59,12 @@ export const assertAvailable = async (tx: Tx, wanted: RoomTypeWanted) => {
 
 export const assertNotOversold = async (tx: Tx, left: RoomsLeft) => {
   const last = await lastCheckOut(tx, left.propertyId);
-  const to = left.to === null || (last !== null && last < left.to) ? last : left.to;
 
-  if (to === null || to <= left.from) return;
+  if (last === null) return;
+
+  const to = left.to !== null && left.to < last ? left.to : last;
+
+  if (to <= left.from) return;
 
   const nights = await nightsOfProperty(tx, {
     propertyId: left.propertyId,
