@@ -107,7 +107,18 @@ export const RoomTypesPage = () => {
       count={roomTypes.data ? rows.length : undefined}
       capped={roomTypes.hasNextPage}
       action={
-        can('pms.property.manage') && <AddButton recordType={TYPE}>{t('New room type')}</AddButton>
+        can('pms.property.manage') && (
+          <div className="flex flex-wrap justify-end gap-2">
+            <AddButton
+              recordType={TYPE}
+              variant="outline"
+              defaults={{ bulk: true, propertyId: filters.propertyId }}
+            >
+              {t('Add room types in bulk', 'Add room types in bulk')}
+            </AddButton>
+            <AddButton recordType={TYPE}>{t('New room type')}</AddButton>
+          </div>
+        )
       }
     >
       <CursorTable

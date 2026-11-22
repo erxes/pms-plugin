@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { rangeOf, usePickerText } from '~/components/DateRows.tsx';
 import { daysThrough } from '@/reports/utils/reportRange.ts';
-import { usePeriodSelection } from '@/reports/states/usePeriodSelection.ts';
+import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
 import { PRESETS } from '@/reports/constants/reportPeriods.ts';
 
 export const ReportPeriod = ({

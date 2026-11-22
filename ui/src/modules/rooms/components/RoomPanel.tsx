@@ -11,6 +11,7 @@ import type { Room } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomForm } from './RoomForm.tsx';
+import { RoomBulkForm } from './RoomBulkForm.tsx';
 import { BlockForm, RoomBlocksList, StatusForm } from './RoomStatus.tsx';
 import { useRoomBlocks } from '@/rooms/hooks/useRoomBlocks.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
@@ -110,13 +111,15 @@ export const RoomBlocks = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOne(contentId)}>{(room) => <RoomBlocksList room={room} />}</Loaded>
 );
 
-export const RoomNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => (
-  <RoomForm
-    defaults={{
-      propertyId: stringOf(defaults.propertyId),
-      roomTypeId: stringOf(defaults.roomTypeId),
-    }}
-    onSaved={(room) => onCreated(room.id)}
-    onCancel={onCancel}
-  />
-);
+export const RoomNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const place = {
+    propertyId: stringOf(defaults.propertyId),
+    roomTypeId: stringOf(defaults.roomTypeId),
+  };
+
+  return defaults.bulk === true ? (
+    <RoomBulkForm defaults={place} onClose={onCancel} />
+  ) : (
+    <RoomForm defaults={place} onSaved={(room) => onCreated(room.id)} onCancel={onCancel} />
+  );
+};

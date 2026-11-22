@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { coveredBy, lanesOf, placeAll } from '@/calendar/utils/lanes.ts';
 import { BAR_TONES, FALLBACK_TONE } from '@/calendar/constants/tones.ts';
+import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
 import { RECORDS } from '~/lib/records.ts';
 
 const CELL_KINDS: Record<DayKind, string> = {
@@ -16,6 +17,7 @@ const CELL_KINDS: Record<DayKind, string> = {
 
 const CalendarBar = ({ bar }: { bar: Placed }) => {
   const { canOpen, open } = useOpenRecord();
+  const openAction = useOpenReservationAction();
   const { t } = useTranslation('pms');
 
   const cssVariables: Record<`--${string}`, string> = {
@@ -69,7 +71,7 @@ const CalendarBar = ({ bar }: { bar: Placed }) => {
           className="size-6 shrink-0 self-center"
           aria-label={`${roomAction} · ${bar.title}`}
           title={roomAction}
-          onClick={() => open({ ...record, tab: 'room' })}
+          onClick={() => openAction(bar.id, bar.roomAction === 'Move room' ? 'move' : 'room')}
         >
           <RoomIcon aria-hidden />
         </Button>

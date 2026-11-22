@@ -1,4 +1,3 @@
-import type { ReactNode } from 'react';
 import type { GuestPick } from '@/guests/types/picker.ts';
 import type { Outputs } from '~/lib/api.ts';
 
@@ -28,9 +27,8 @@ export interface BookableStay {
 export type BookingStep = 'stay' | 'guest';
 
 export interface SearchRowsProps {
-  propertyId?: string;
+  propertyId: string;
   search: Search;
-  onProperty: (id: string) => void;
   onSearch: (search: Search) => void;
 }
 
@@ -52,7 +50,6 @@ export interface GuestStepProps extends GuestSelection {
   availability?: Availability;
   hidden: boolean;
   roomId?: string;
-  change: () => void;
 }
 
 export interface OfferPriceProps {
@@ -63,13 +60,13 @@ export interface OfferPriceProps {
 export interface OfferChoiceProps {
   offer: Offer;
   currency: string;
-  value: string;
-  roomType: string;
 }
 
 export interface RoomTypeOffersProps {
   item: Available;
   currency: string;
+  selectedRate?: string;
+  onChoose: (choice: Choice) => void;
 }
 
 export interface OffersProps {
@@ -82,5 +79,4 @@ export interface SelectedOfferProps {
   availability: Availability;
   choice: Choice;
   search: Search;
-  action: ReactNode;
 }

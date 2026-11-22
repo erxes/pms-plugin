@@ -20,7 +20,7 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   const main = page.getByRole('main');
   const bars = main.getByRole('link', { name: 'Сараа Дорж' });
-  const start = main.getByRole('textbox', { name: 'Эхлэх огноо' });
+  const dates = main.getByRole('button', { name: /^Огноо/u });
   const range = main.getByRole('combobox', { name: 'Харах хугацаа' });
 
   // Both bookings show, the one without a room on the room type's Unassigned row.
@@ -39,12 +39,10 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   await range.click();
   await page.getByRole('option', { name: '7 хоног' }).click();
-  const selectedStart = daysFromNow(1);
+  await pickDays(page, dates, daysFromNow(1), daysFromNow(5));
+  await expect(range).toHaveText('5 хоног');
 
-  await pickDays(page, start, selectedStart);
-  await start.focus();
-  await expect(start).toHaveValue(selectedStart);
-
+  const selected = await dates.innerText();
   const booking = main.getByTitle(`${waiting.number} · Сараа Дорж`);
   const fullPage = `/pms/reservations/${waiting.id}`;
 
@@ -73,9 +71,8 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/\/pms\/calendar$/u);
-  await start.focus();
-  await expect(start).toHaveValue(selectedStart);
-  await expect(range).toHaveText('7 хоног');
+  await expect(dates).toHaveText(selected);
+  await expect(range).toHaveText('5 хоног');
   await expect(page.getByRole('button', { name: /Буудал солих/u })).toContainText(
     hotel.property.name,
   );
@@ -86,6 +83,30 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   await page.goto(fullPage);
   await expect(page.getByRole('heading', { level: 2, name: waiting.number })).toBeVisible();
+});
+
+test('the calendar scrolls dates sideways while the room stays visible', async ({
+  page,
+  hotel,
+}) => {
+  await page.goto('/pms/calendar');
+
+  const main = page.getByRole('main');
+  const viewport = main.getByRole('region', { name: 'Календарь', exact: true });
+  const room = viewport.getByText('201', { exact: true });
+
+  await expect(main.getByRole('button', { name: /Буудал солих/u })).toContainText(
+    hotel.property.name,
+  );
+  await main.getByRole('combobox', { name: 'Харах хугацаа' }).click();
+  await page.getByRole('option', { name: '28 хоног' }).click();
+  await expect(viewport.getByRole('button', { name: /^Шинэ захиалга: 201 өрөө/u })).toHaveCount(28);
+  await expect(room).toBeVisible();
+  await viewport.hover();
+  await page.mouse.wheel(600, 0);
+
+  await expect.poll(() => viewport.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  await expect(room).toBeInViewport();
 });
 
 test('the calendar moves an in-house guest to another room', async ({ page, pms, hotel }) => {
@@ -172,6 +193,6 @@ test('the open calendar removes a temporary hold when it expires', async ({ page
 
   await expect(bar).toBeVisible();
   await expect(bar).toHaveCount(0, { timeout: 75_000 });
-  await expect(main.getByRole('textbox', { name: 'Эхлэх огноо' })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Огноо/u })).toBeVisible();
   await expect(pms.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({ live: false });
 });

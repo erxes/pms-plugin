@@ -2,17 +2,14 @@ import { addDays } from '@pms/api/dates';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { GuestPick } from '@/guests/types/picker.ts';
-import { useHotelToday, useProperty } from '~/lib/property.tsx';
+import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
 import { firstOffer, isBookable } from '@/reservations/utils/offerSelection.ts';
 import type { Choice, Search } from '@/reservations/types/booking.ts';
 
-export const useReservationDraft = (defaults: Record<string, unknown>) => {
+export const useReservationDraft = (defaults: Record<string, unknown>, propertyId: string) => {
   const customerId = given(defaults.customerId);
-  const { property } = useProperty();
-  const [chosenProperty, setProperty] = useState(given(defaults.propertyId));
-  const propertyId = chosenProperty ?? property?.id;
   const today = useHotelToday(propertyId);
   const checkIn = given(defaults.checkIn) ?? today;
 
@@ -33,9 +30,9 @@ export const useReservationDraft = (defaults: Record<string, unknown>) => {
 
   const availability = useQuery({
     ...orpc.availability.search.queryOptions({
-      input: { propertyId: propertyId ?? '', ...search },
+      input: { propertyId, ...search },
     }),
-    enabled: propertyId !== undefined && search.checkOut > search.checkIn,
+    enabled: search.checkOut > search.checkIn,
   });
 
   const fallback: GuestPick = customerId
@@ -45,7 +42,6 @@ export const useReservationDraft = (defaults: Record<string, unknown>) => {
   const reset = () => setChoice(null);
 
   return {
-    propertyId,
     search,
     availability,
     choice: choice
@@ -54,10 +50,6 @@ export const useReservationDraft = (defaults: Record<string, unknown>) => {
         : null
       : firstOffer(availability.data, given(defaults.roomTypeId)),
     guest: guest === undefined ? fallback : guest,
-    setProperty: (id: string) => {
-      setProperty(id);
-      reset();
-    },
     setSearch: (next: Search) => {
       setSearch(next);
       reset();

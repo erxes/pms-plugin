@@ -1,4 +1,5 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -24,6 +25,7 @@ import {
   Text,
 } from '#/lib/validation.ts';
 import { OptionalPage, pageOf } from '#/lib/pagination.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { productCopy } from '#/modules/sync/copies.ts';
 import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/core-products.ts';
 import { loadProperty } from './properties.ts';
@@ -130,61 +132,112 @@ const get = reads(PERMISSIONS.view)
   .output(RoomType)
   .handler(async ({ input, context: { tx } }) => loadRoomType(tx, input.id));
 
-const assertCodeFree = async (tx: Tx, propertyId: string, code: string) => {
-  const [taken] = await tx
-    .select({ id: roomTypes.id })
-    .from(roomTypes)
-    .where(
-      and(eq(roomTypes.propertyId, propertyId), sql`lower(${roomTypes.code}) = lower(${code})`),
-    );
+const saveRoomTypes = async (
+  member: PluginMember,
+  propertyId: string,
+  drafts: z.output<typeof Fields>[],
+  batch: boolean,
+) => {
+  const taken = (code: string) =>
+    batch
+      ? fail('BATCH_TAKEN', 'Room type code is already in use', { value: code })
+      : fail('TAKEN', `Another room type has the code ${code}`, { field: 'code' });
 
-  if (taken) throw fail('TAKEN', `Another room type has the code ${code}`, { field: 'code' });
+  const codes = new Set<string>();
+
+  for (const draft of drafts) {
+    assertOccupancy({ ...ROOM_TYPE_OCCUPANCY, ...draft });
+    const key = draft.code.toLowerCase();
+
+    if (codes.has(key)) throw taken(draft.code);
+
+    codes.add(key);
+  }
+
+  const property = await withOrg(member.orgId, async (tx) => {
+    const [existing] = await tx
+      .select({ code: roomTypes.code })
+      .from(roomTypes)
+      .where(
+        and(
+          eq(roomTypes.propertyId, propertyId),
+          inArray(sql`lower(${roomTypes.code})`, Array.from(codes)),
+        ),
+      )
+      .limit(1);
+
+    if (existing) throw taken(existing.code);
+
+    return loadProperty(tx, propertyId);
+  });
+
+  const rows: (typeof roomTypes.$inferInsert & { productId: string })[] = [];
+
+  try {
+    await inOrder(drafts, async (draft) => {
+      const product = await createProduct(member.orgId, {
+        unit: 'night',
+        price: 0,
+        name: draft.name,
+        description: draft.description,
+        currency: property.currency,
+      });
+
+      rows.push({
+        ...draft,
+        ...productCopy(product),
+        productId: product.id,
+        propertyId,
+        orgId: member.orgId,
+      });
+    });
+
+    return await withOrg(member.orgId, async (tx) => {
+      const saved = await tx
+        .insert(roomTypes)
+        .values(rows)
+        .onConflictDoNothing()
+        .returning(roomTypeColumns);
+
+      const created = new Set(saved.map((type) => type.code));
+      const conflict = drafts.find(({ code }) => !created.has(code));
+
+      if (conflict) throw taken(conflict.code);
+
+      await inOrder(saved, (type) =>
+        publishChange(tx, member, {
+          entityType: 'room_type',
+          entityId: type.id,
+          summary: `${type.name} was added`,
+        }),
+      );
+
+      return saved;
+    });
+  } catch (error) {
+    // A refusal rolls back every room type, including the ones whose night products were made.
+    await Promise.all(rows.map(({ productId }) => withdrawProduct(member.orgId, productId)));
+
+    throw error;
+  }
 };
 
 const create = callsCore(PERMISSIONS.propertyManage)
   .input(Fields.extend({ propertyId: Id }))
   .output(RoomType)
+  .handler(async ({ input: { propertyId, ...draft }, context: { member } }) => {
+    const [saved] = await saveRoomTypes(member, propertyId, [draft], false);
+
+    return found(saved, 'room_type');
+  });
+
+const createMany = callsCore(PERMISSIONS.propertyManage)
+  .input(z.object({ propertyId: Id, roomTypes: z.array(Fields).min(1).max(50) }))
+  .output(z.object({ count: z.int() }))
   .handler(async ({ input, context: { member } }) => {
-    assertOccupancy({ ...ROOM_TYPE_OCCUPANCY, ...input });
+    const saved = await saveRoomTypes(member, input.propertyId, input.roomTypes, true);
 
-    const property = await withOrg(member.orgId, async (tx) => {
-      await assertCodeFree(tx, input.propertyId, input.code);
-
-      return loadProperty(tx, input.propertyId);
-    });
-
-    const product = await createProduct(member.orgId, {
-      unit: 'night',
-      price: 0,
-      name: input.name,
-      description: input.description,
-      currency: property.currency,
-    });
-
-    const saving = withOrg(member.orgId, async (tx) => {
-      const [saved] = await tx
-        .insert(roomTypes)
-        .values({ ...input, ...productCopy(product), productId: product.id, orgId: member.orgId })
-        .returning(roomTypeColumns)
-        .catch(codeTaken(input.code));
-
-      const type = found(saved, 'room_type');
-
-      await publishChange(tx, member, {
-        entityType: 'room_type',
-        entityId: type.id,
-        summary: `${type.name} was added`,
-      });
-
-      return type;
-    });
-
-    // The night product was made first: a room type that was not saved must not leave it behind.
-    return saving.catch(async (error: unknown) => {
-      await withdrawProduct(member.orgId, product.id);
-
-      throw error;
-    });
+    return { count: saved.length };
   });
 
 const update = callsCore(PERMISSIONS.propertyManage)
@@ -228,4 +281,4 @@ const update = callsCore(PERMISSIONS.propertyManage)
     });
   });
 
-export const roomTypeProcedures = { list, get, create, update };
+export const roomTypeProcedures = { list, get, create, createMany, update };

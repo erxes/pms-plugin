@@ -19,11 +19,16 @@ test('the report counts a night sold in its period and none outside it', async (
   // The last 30 days to today: tonight is one of the hotel's three rooms.
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
+  await expect(main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт' })).toBeVisible();
   const daily = main.getByRole('table');
 
   await expect(daily.getByRole('columnheader', { name: 'Зарсан', exact: true })).toBeVisible();
   await expect(
-    daily.getByRole('cell', { name: 'MNT 150,000.00', exact: true }).first(),
+    daily
+      .getByRole('row')
+      .nth(1)
+      .getByRole('cell', { name: 'MNT 150,000.00', exact: true })
+      .first(),
   ).toBeVisible();
   // What is owed today is on the overview, not in a report of a period.
   await expect(main).not.toContainText('Төлөгдөөгүй үлдэгдэл');
@@ -63,5 +68,9 @@ test('the report counts a night sold in its period and none outside it', async (
   await page.reload();
   await expect(main.getByRole('tab', { name: 'Задаргаа', selected: true })).toBeVisible();
   await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
+  await main.getByRole('tab', { name: 'Өдрөөр' }).click();
+  await expect(main.getByText('Сонгосон хугацаанд өрөө борлуулаагүй байна.')).toBeVisible();
+  await expect(main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт' })).toHaveCount(0);
+  await expect(daily.getByRole('row')).toHaveCount(4);
   await expectMongolian(page);
 });

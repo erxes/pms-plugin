@@ -43,8 +43,8 @@ export const PropertySwitcher = () => {
   return (
     <Sidebar.MenuItem className="mb-2">
       <DropdownMenu>
-        <DropdownMenu.Trigger render={<Sidebar.MenuButton tooltip={property.name} />}>
-          <IconBuilding aria-hidden />
+        <DropdownMenu.Trigger render={<Sidebar.MenuButton size="lg" tooltip={property.name} />}>
+          <IconBuilding className="text-muted-foreground" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{property.name}</span>
           <span className="sr-only">{t('Switch property', 'Switch property')}</span>
           <IconSelector
@@ -54,19 +54,27 @@ export const PropertySwitcher = () => {
         </DropdownMenu.Trigger>
         <DropdownMenu.Content
           align="start"
-          className="max-h-80 w-(--anchor-width) min-w-48 max-w-sm overflow-y-auto"
+          sideOffset={6}
+          className="flex max-h-popup w-(--anchor-width) min-w-48 max-w-sm flex-col overflow-hidden"
         >
-          <DropdownMenu.Label>{t('Properties')}</DropdownMenu.Label>
-          <DropdownMenu.RadioGroup value={property.id} onValueChange={switchProperty}>
-            {properties.map((candidate) => (
-              <DropdownMenu.RadioItem key={candidate.id} value={candidate.id}>
-                <IconBuilding aria-hidden />
-                <span className="min-w-0 truncate">{candidate.name}</span>
-              </DropdownMenu.RadioItem>
-            ))}
-          </DropdownMenu.RadioGroup>
-          <DropdownMenu.Separator />
-          <DropdownMenu.LinkItem render={<Link to="/pms" />}>
+          <DropdownMenu.Label className="shrink-0">{t('Properties')}</DropdownMenu.Label>
+          <div className="styled-scroll min-h-0 overflow-y-auto overscroll-contain">
+            <DropdownMenu.RadioGroup value={property.id} onValueChange={switchProperty}>
+              {properties.map((candidate) => (
+                <DropdownMenu.RadioItem key={candidate.id} value={candidate.id} className="group">
+                  <span
+                    className="grid size-6 shrink-0 place-items-center rounded bg-muted text-muted-foreground group-data-checked:bg-primary/10 group-data-checked:text-primary-text"
+                    aria-hidden
+                  >
+                    <IconBuilding className="size-4" />
+                  </span>
+                  <span className="min-w-0 truncate">{candidate.name}</span>
+                </DropdownMenu.RadioItem>
+              ))}
+            </DropdownMenu.RadioGroup>
+          </div>
+          <DropdownMenu.Separator className="shrink-0" />
+          <DropdownMenu.LinkItem className="shrink-0" render={<Link to="/pms" />}>
             <IconList aria-hidden />
             {t('All properties')}
           </DropdownMenu.LinkItem>

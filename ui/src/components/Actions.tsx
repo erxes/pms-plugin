@@ -59,19 +59,26 @@ const variantOf = (action: DetailAction, primary: DetailAction | undefined) => {
 export const WithActions = ({
   actions,
   children,
+  openAction,
+  onActionClosed,
 }: {
   actions: DetailAction[];
   children: ReactNode;
+  openAction?: string;
+  onActionClosed?: () => void;
 }) => {
   const [active, setActive] = useState<string | null>(null);
   const shown = actions.filter((action) => !action.hidden);
-  const current = shown.find((action) => action.key === active);
+  const current = shown.find((action) => action.key === (openAction ?? active));
   const primary = shown.find((action) => !action.destructive);
 
   if (current && 'form' in current) {
     return (
       <DetailSection title={current.label} icon={current.icon}>
-        {current.form(() => setActive(null))}
+        {current.form(() => {
+          setActive(null);
+          onActionClosed?.();
+        })}
       </DetailSection>
     );
   }

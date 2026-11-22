@@ -21,7 +21,7 @@ export const Count = ({ value }: { value: number }) => useFormat().number(value)
 export const Percent = ({ value }: { value: number }) => `${useFormat().number(value)}%`;
 
 const daysOf = (currency: string): Column<Day>[] => [
-  { header: 'Day', cell: (row) => <DayText value={row.day} /> },
+  { header: 'Day', size: 164, cell: (row) => <DayText value={row.day} /> },
   { header: 'Rooms', align: 'end', cell: (row) => <Count value={row.rooms} /> },
   { header: 'Out of order', align: 'end', cell: (row) => <Count value={row.outOfOrder} /> },
   { header: 'Sold', align: 'end', cell: (row) => <Count value={row.sold} /> },
@@ -35,6 +35,7 @@ const daysOf = (currency: string): Column<Day>[] => [
   {
     header: 'Room revenue',
     align: 'end',
+    size: 132,
     cell: (row) => <Money amount={row.roomRevenue} currency={currency} />,
   },
 ];
@@ -71,15 +72,16 @@ export const DayTable = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Section title={t('By day')}>
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col gap-2">
+      <h2 className="text-sm font-semibold">{t('report-daily-figures', 'Daily figures')}</h2>
       <DataList
-        rows={summary.days}
+        rows={summary.days.toReversed()}
         columns={daysOf(summary.currency)}
         empty={t('No days')}
         rowKey={(day) => day.day}
-        capped
+        fitHeight
       />
-    </Section>
+    </section>
   );
 };
 
@@ -90,7 +92,7 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
   const { currency } = summary;
 
   return (
-    <div className="grid items-start gap-4 xl:grid-cols-2">
+    <div className="grid items-start gap-3 @4xl:grid-cols-2 @6xl:grid-cols-7 @6xl:*:col-span-2 @6xl:[&>section:first-child]:col-span-3">
       <Section title={t('By channel')}>
         <DataList
           rows={summary.channels}

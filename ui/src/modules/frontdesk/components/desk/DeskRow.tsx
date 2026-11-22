@@ -10,6 +10,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Board } from '@/frontdesk/types/board.ts';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
+import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
 import { READY } from '@/rooms/constants/pickers.ts';
 import { DayText, Money, RowButton } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -25,10 +26,10 @@ export interface DeskAccess {
 }
 
 const ACTIONS = {
-  checkIn: { label: 'Check in', icon: IconDoorEnter, tab: 'stay' },
-  checkOut: { label: 'Check out', icon: IconDoorExit, tab: 'stay' },
-  noShow: { label: 'No-show', icon: IconUserOff, tab: 'stay' },
-  guests: { label: 'Open guests', icon: IconUsers, tab: 'guests' },
+  checkIn: { label: 'Check in', icon: IconDoorEnter, target: 'checkIn' },
+  checkOut: { label: 'Check out', icon: IconDoorExit, target: 'checkOut' },
+  noShow: { label: 'No-show', icon: IconUserOff, target: 'noShow' },
+  guests: { label: 'Open guests', icon: IconUsers, target: 'guests' },
 } as const;
 
 const actionFor = (row: DeskBooking, today: string, access: DeskAccess) => {
@@ -98,6 +99,7 @@ export const DeskRow = ({
 }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const openAction = useOpenReservationAction();
 
   const show = (tab?: string) =>
     open({ contentType: RECORDS.reservation.type, contentId: row.id, tab });
@@ -140,7 +142,9 @@ export const DeskRow = ({
           size="sm"
           variant="outline"
           className="w-fit max-w-full justify-self-end text-start whitespace-normal @3xl:col-span-2"
-          onClick={() => show(action.tab)}
+          onClick={() =>
+            action.target === 'guests' ? show('guests') : openAction(row.id, action.target)
+          }
         >
           <action.icon aria-hidden />
           {t(action.label)}

@@ -12,7 +12,7 @@ export const OfferPrice = ({ price, currency }: OfferPriceProps) => {
     <span className="ml-auto flex max-w-1/2 shrink-0 flex-col items-end gap-0.5 text-right wrap-break-word">
       <span className="font-semibold tabular-nums">{money(price.total, currency)}</span>
       {night && (
-        <span className="text-muted-foreground tabular-nums">
+        <span className="text-xs font-normal text-foreground tabular-nums">
           {night.even
             ? t('offer-per-night', '{{amount}} per night', {
                 amount: money(night.amount, currency),

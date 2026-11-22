@@ -22,6 +22,7 @@ import { PropertyRow } from '@/rooms/Pickers.tsx';
 import type { RoomType } from '@/properties/types/roomType.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
+import { RoomTypeBulkForm } from './RoomTypeBulkForm.tsx';
 
 const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
   const { t } = useTranslation('pms');
@@ -193,13 +194,16 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => (
-  <RoomTypeForm
-    propertyId={stringOf(defaults.propertyId)}
-    onSaved={(roomType) => onCreated(roomType.id)}
-    onCancel={onCancel}
-  />
-);
+export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
+  defaults.bulk === true ? (
+    <RoomTypeBulkForm initialPropertyId={stringOf(defaults.propertyId)} onClose={onCancel} />
+  ) : (
+    <RoomTypeForm
+      propertyId={stringOf(defaults.propertyId)}
+      onSaved={(roomType) => onCreated(roomType.id)}
+      onCancel={onCancel}
+    />
+  );
 
 export const RoomTypeDescription = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();

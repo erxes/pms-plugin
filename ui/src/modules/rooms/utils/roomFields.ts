@@ -1,10 +1,14 @@
 import { checked, text } from '~/lib/form.ts';
 
-export const fieldsOf = (form: FormData) => ({
+export const roomLocationFields = (form: FormData) => ({
   roomTypeId: text(form, 'roomTypeId'),
-  number: text(form, 'number'),
   building: text(form, 'building'),
   floor: text(form, 'floor'),
   sellable: checked(form, 'sellable'),
   notes: text(form, 'notes'),
+});
+
+export const fieldsOf = (form: FormData) => ({
+  ...roomLocationFields(form),
+  number: text(form, 'number'),
 });

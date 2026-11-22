@@ -23,6 +23,7 @@ const Facts = z
     maxChildren: z.number(),
     maxOccupancy: z.number(),
     number: z.string(),
+    value: z.string(),
     currency: z.string(),
     date: z.string(),
     today: z.string(),
