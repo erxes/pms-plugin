@@ -30,20 +30,14 @@ test('the sidebar changes the active property and keeps it after reload', async 
     name: `Буудал ${code}-2`,
   });
 
-  const firstType = await pms.roomType.create({
-    propertyId: first.id,
-    code: 'STD',
-    name: 'Стандарт',
-  });
+  for (const { propertyId, number } of [
+    { propertyId: first.id, number: '301' },
+    { propertyId: second.id, number: '302' },
+  ]) {
+    const roomType = await pms.roomType.create({ propertyId, code: 'STD', name: 'Стандарт' });
 
-  const secondType = await pms.roomType.create({
-    propertyId: second.id,
-    code: 'STD',
-    name: 'Стандарт',
-  });
-
-  await pms.room.create({ propertyId: first.id, roomTypeId: firstType.id, number: '301' });
-  await pms.room.create({ propertyId: second.id, roomTypeId: secondType.id, number: '302' });
+    await pms.room.create({ propertyId, roomTypeId: roomType.id, number });
+  }
 
   await page.goto('/pms/front-desk');
 
@@ -101,6 +95,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page).toHaveURL('/pms/settings/numbering');
   await expect(page.getByRole('link', { name: 'Буудлууд', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
+  await expect(overview).toHaveAttribute('aria-current', 'page');
 
   await switcher.click();
   await menu.getByRole('menuitem', { name: 'Бүх буудал' }).click();
