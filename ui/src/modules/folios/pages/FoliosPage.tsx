@@ -1,7 +1,7 @@
 import { IconReceipt } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { ListPage } from '~/components/ListPage.tsx';
@@ -16,7 +16,7 @@ import {
 import type { FolioListed } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { STATUSES } from '@/folios/constants/folioStatuses.ts';
@@ -41,7 +41,6 @@ const useFields = (): TListFilterField[] => {
       type: 'text',
       icon: FIELD_ICONS.customer,
     },
-    usePropertyField(),
     {
       path: 'subject.status',
       label: t('Status'),
@@ -123,11 +122,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
 export const FoliosPage = () => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const folios = useInfiniteQuery(
     orpc.folio.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -151,7 +151,7 @@ export const FoliosPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={folios.isPending}
-        error={folios.error}
+        error={scopeError ?? folios.error}
         hasNextPage={folios.hasNextPage}
         fetchNextPage={() => void folios.fetchNextPage()}
         records={t('records-folios', 'folios')}

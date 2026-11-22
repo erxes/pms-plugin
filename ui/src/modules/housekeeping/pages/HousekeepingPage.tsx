@@ -4,7 +4,6 @@ import {
   type RecordTableColumnDef,
   RecordTableInlineCell,
   type TListFilterField,
-  useListFilterParams,
   useOpenRecord,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -22,7 +21,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Task } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel, useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
@@ -37,7 +36,6 @@ const useFields = (): TListFilterField[] => {
 
   return [
     { path: 'subject.roomNumber', label: t('Room'), type: 'text', icon: FIELD_ICONS.room },
-    usePropertyField(),
     {
       path: 'subject.type',
       label: t('Type'),
@@ -108,11 +106,12 @@ export const HousekeepingPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const tasks = useInfiniteQuery(
     orpc.housekeeping.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -139,7 +138,7 @@ export const HousekeepingPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={tasks.isPending}
-        error={tasks.error}
+        error={scopeError ?? tasks.error}
         hasNextPage={tasks.hasNextPage}
         fetchNextPage={() => void tasks.fetchNextPage()}
         records={t('records-housekeeping-tasks', 'housekeeping tasks')}

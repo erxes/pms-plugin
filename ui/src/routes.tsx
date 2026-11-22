@@ -1,7 +1,6 @@
 import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
-import { Navigate, useParams } from 'react-router-dom';
-import { PROPERTY_SETTINGS } from '@/settings/utils/sections.ts';
+import { useParams } from 'react-router-dom';
 import type { Need } from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
@@ -42,12 +41,6 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     path: 'front-desk',
     action: ['pms.reservation.view', 'pms.property.view'],
     Component: page(() => import('@/frontdesk/pages/FrontDeskPage.tsx'), 'FrontDeskPage'),
-  },
-  {
-    path: 'properties',
-    action: 'pms.property.view',
-    // Properties are a settings page; the old address still opens it.
-    Component: () => <Navigate to={PROPERTY_SETTINGS} replace />,
   },
   {
     path: 'properties/:id',

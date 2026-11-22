@@ -1,6 +1,6 @@
 import { IconBellRinging } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { editorText, useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { editorText, useOpenRecord } from 'erxes-ui';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
@@ -15,7 +15,7 @@ import {
 } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import type { MenuLine } from '@/services/types/menu.ts';
@@ -28,7 +28,6 @@ const useFields = (): TListFilterField[] => {
 
   return [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
-    usePropertyField(),
     { path: 'subject.active', label: t('On the menu'), type: 'boolean', icon: FIELD_ICONS.status },
     { path: 'subject.price', label: t('Price'), type: 'number', icon: FIELD_ICONS.amount },
     {
@@ -74,11 +73,12 @@ export const ServicesPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const services = useInfiniteQuery(
     orpc.service.page.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -105,7 +105,7 @@ export const ServicesPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={services.isPending}
-        error={services.error}
+        error={scopeError ?? services.error}
         hasNextPage={services.hasNextPage}
         fetchNextPage={() => void services.fetchNextPage()}
         records={t('records-services', 'services')}

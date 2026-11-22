@@ -41,7 +41,7 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
   const { data } = board;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className="grid gap-4 @3xl:grid-cols-2">
       <Group title={t('Arrivals')} count={data && data.overdue.length + data.arrivals.length}>
         <List
           rows={data && [...data.overdue, ...data.arrivals]}

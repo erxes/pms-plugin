@@ -1,11 +1,6 @@
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import {
-  type RecordTableColumnDef,
-  type TListFilterField,
-  useListFilterParams,
-  useOpenRecord,
-} from 'erxes-ui';
+import { type RecordTableColumnDef, type TListFilterField, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName, Money, Stay } from '~/components/Cells.tsx';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
@@ -22,16 +17,16 @@ import type { ReservationListed } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { daysBetween } from '@pms/api/dates';
 import { useLabel, useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { CHANNELS, STATUSES } from '@/reservations/constants/options.ts';
 
 const TYPE = RECORDS.reservation.type;
 
-const useRoomTypeField = (): TListFilterField => {
+const useRoomTypeField = (propertyId: string | undefined, enabled: boolean): TListFilterField => {
   const { t } = useTranslation('pms');
-  const { data } = useQuery(orpc.roomType.list.queryOptions());
+  const { data } = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId }, enabled }));
 
   return {
     path: 'subject.roomTypeId',
@@ -59,7 +54,7 @@ const date = (name: string, title: string): TListFilterField => ({
   icon: FIELD_ICONS.date,
 });
 
-const useFields = (): TListFilterField[] => {
+const useFields = (propertyId: string | undefined, enabled: boolean): TListFilterField[] => {
   const { t } = useTranslation('pms');
 
   const options = useOptions();
@@ -68,8 +63,7 @@ const useFields = (): TListFilterField[] => {
     text('number', t('Number'), FIELD_ICONS.number),
     text('guestName', t('Guest'), FIELD_ICONS.guests),
     text('customerName', t('Booked by'), FIELD_ICONS.customer),
-    usePropertyField(),
-    useRoomTypeField(),
+    useRoomTypeField(propertyId, enabled),
     {
       path: 'subject.status',
       label: t('Status'),
@@ -138,11 +132,12 @@ export const ReservationsPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const reservations = useInfiniteQuery(
     orpc.reservation.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -157,7 +152,7 @@ export const ReservationsPage = () => {
       allLabel={t('All reservations')}
       recordType={TYPE}
       id="pms-reservations"
-      fields={useFields()}
+      fields={useFields(filters.propertyId, ready)}
       count={reservations.data ? rows.length : undefined}
       capped={reservations.hasNextPage}
       action={
@@ -171,7 +166,7 @@ export const ReservationsPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={reservations.isPending}
-        error={reservations.error}
+        error={scopeError ?? reservations.error}
         hasNextPage={reservations.hasNextPage}
         fetchNextPage={() => void reservations.fetchNextPage()}
         records={t('records-reservations', 'reservations')}

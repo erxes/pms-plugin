@@ -30,6 +30,21 @@ test('the sidebar changes the active property and keeps it after reload', async 
     name: `Буудал ${code}-2`,
   });
 
+  const firstType = await pms.roomType.create({
+    propertyId: first.id,
+    code: 'STD',
+    name: 'Стандарт',
+  });
+
+  const secondType = await pms.roomType.create({
+    propertyId: second.id,
+    code: 'STD',
+    name: 'Стандарт',
+  });
+
+  await pms.room.create({ propertyId: first.id, roomTypeId: firstType.id, number: '301' });
+  await pms.room.create({ propertyId: second.id, roomTypeId: secondType.id, number: '302' });
+
   await page.goto('/pms/front-desk');
 
   const switcher = page.getByRole('button', { name: /Буудал солих/u });
@@ -46,9 +61,9 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await switcher.click();
   await expect(firstOption).toHaveAttribute('aria-checked', 'true');
   await secondOption.click();
-  await expect(page).toHaveURL('/pms/front-desk');
-  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
+  await expect(page).toHaveURL(`/pms/front-desk?property=${second.id}`);
   await expect(switcher).toContainText(second.name);
+  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
   await switcher.click();
   await expect(secondOption).toHaveAttribute('aria-checked', 'true');
   await expectAccessible(page);
@@ -57,9 +72,44 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await page.reload();
   await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
   await expect(switcher).toContainText(second.name);
-  await page.getByRole('link', { name: 'Тойм', exact: true }).click();
-  await expect(page).toHaveURL('/pms/overview');
-  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
+  const overview = page.getByRole('link', { name: 'Тойм', exact: true });
+
+  await overview.click();
+  await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
+  await expect(overview).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByText('Өнөөдрийн өрөө', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: second.name })).toHaveCount(0);
+
+  await page.getByRole('link', { name: 'Өрөө', exact: true }).click();
+  await expect(page).toHaveURL(`/pms/rooms?property=${second.id}`);
+
+  const rooms = page.getByRole('table');
+
+  await expect(rooms).toContainText('302');
+  await expect(rooms).not.toContainText('301');
+  await switcher.click();
+  await firstOption.click();
+  await expect(page).toHaveURL(`/pms/rooms?property=${first.id}`);
+  await expect(rooms).toContainText('301');
+  await expect(rooms).not.toContainText('302');
+
+  const settings = page.getByRole('link', { name: /^(Буудлын тохиргоо|Тохиргоо)$/u });
+
+  await expect(settings).toHaveCount(1);
+  await expect(settings).toHaveAccessibleName('Тохиргоо');
+  await settings.click();
+  await expect(page).toHaveURL('/pms/settings/numbering');
+  await expect(page.getByRole('link', { name: 'Буудлууд', exact: true })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
+
+  await switcher.click();
+  await menu.getByRole('menuitem', { name: 'Бүх буудал' }).click();
+  await expect(page).toHaveURL('/pms');
+  await expect(page.getByRole('link', { name: first.name, exact: true })).toBeVisible();
+  await expectAccessible(page);
+  await page.getByRole('table').getByText(second.name, { exact: true }).click();
+  await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
+  await expect(switcher).toContainText(second.name);
 });
 
 test('the arrival queue opens check-in directly and moves the guest in house', async ({

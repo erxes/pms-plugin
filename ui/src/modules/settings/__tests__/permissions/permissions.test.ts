@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { byArea } from '@/settings/utils/permissionAreas.ts';
-import { PROPERTY_SETTINGS, sectionOf, sectionsFor } from '@/settings/utils/sections.ts';
+import { sectionOf, SETTINGS_SECTIONS } from '@/settings/utils/sections.ts';
 
-describe('property settings navigation', () => {
-  it('hides the property tab without property access and keeps settings in sidebar order', () => {
-    const personal = sectionsFor(() => false);
-
-    expect(personal.map(({ id }) => id)).toEqual([
+describe('PMS settings navigation', () => {
+  it('keeps the settings sections in sidebar order and leaves properties on their own page', () => {
+    expect(SETTINGS_SECTIONS.map(({ id }) => id)).toEqual([
       'numbering',
       'arrivals',
       'guests',
@@ -19,12 +17,7 @@ describe('property settings navigation', () => {
       'permissions',
       'website',
     ]);
-    expect(sectionsFor((action) => action === 'pms.property.view').map(({ id }) => id)).toEqual([
-      'property',
-      ...personal.map(({ id }) => id),
-    ]);
-    expect(PROPERTY_SETTINGS).toBe('/pms/settings/property');
-    expect(sectionOf('property')).toMatchObject({ saves: 'instant', wide: true });
+    expect(sectionOf('property')).toBeUndefined();
     expect(sectionOf('permissions')).toMatchObject({ saves: 'instant', wide: true });
     expect(sectionOf('numbering')).toMatchObject({ saves: 'form' });
     expect(sectionOf('website')).toMatchObject({ saves: 'instant' });

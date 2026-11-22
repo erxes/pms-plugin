@@ -1,6 +1,7 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { type RecordTableColumnDef, useOpenRecord } from 'erxes-ui';
+import type { RecordTableColumnDef } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { orpc } from '~/orpc.ts';
 import {
   column,
@@ -13,18 +14,28 @@ import {
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
+import { propertyOverviewPath } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
 type PropertyListed = Outputs['property']['list']['items'][number];
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<PropertyListed>[] => {
+const useColumns = (): RecordTableColumnDef<PropertyListed>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
+  const navigate = useNavigate();
 
   return [
-    moreColumn<PropertyListed>(onOpen),
+    moreColumn<PropertyListed>((id) => void navigate(RECORDS.property.path(id))),
     column<PropertyListed>('name', t('Property'), FIELD_ICONS.name, 220, (row) => (
-      <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
+      <NameCell
+        onOpen={() =>
+          void navigate(
+            row.status === 'active' ? propertyOverviewPath(row.id) : RECORDS.property.path(row.id),
+          )
+        }
+      >
+        {row.name}
+      </NameCell>
     )),
     column<PropertyListed>('code', t('Code'), FIELD_ICONS.code, 110, (row) => (
       <TextCell>{row.code}</TextCell>
@@ -44,10 +55,8 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Property
   ];
 };
 
-/** The organisation's properties, as tall as its rows. A row opens the property's record. */
 export const PropertyList = () => {
   const { t } = useTranslation('pms');
-  const { open } = useOpenRecord();
 
   const properties = useInfiniteQuery(
     orpc.property.list.infiniteOptions({
@@ -59,11 +68,9 @@ export const PropertyList = () => {
 
   const rows = properties.data?.pages.flatMap((page) => page.items) ?? [];
 
-  const columns = useColumns((id) => open({ contentType: RECORDS.property.type, contentId: id }));
-
   return (
     <CursorTable
-      columns={columns}
+      columns={useColumns()}
       rows={rows}
       loading={properties.isPending}
       error={properties.error}

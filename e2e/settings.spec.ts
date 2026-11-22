@@ -1,6 +1,45 @@
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
+test('the settings sidebar switches properties without leaving the section', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const other = await pms.property.create({
+    code: `S${hotel.property.code.slice(1)}`,
+    name: `Тохиргооны ${hotel.property.name}`,
+    timezone: 'Asia/Ulaanbaatar',
+    currency: 'MNT',
+  });
+
+  await page.goto('/pms/settings/arrivals');
+
+  const sidebar = page.getByRole('complementary');
+  const switcher = sidebar.getByRole('button', { name: /Буудал солих/u });
+  const hold = page.getByRole('spinbutton', { name: 'Хүлээгдэж буй захиалгыг барих' });
+
+  await expect(switcher).toContainText(hotel.property.name);
+
+  const draft = String(Number(await hold.inputValue()) + 10);
+
+  await hold.fill(draft);
+  await switcher.click();
+  await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
+  await expect(page).toHaveURL(`/pms/settings/arrivals?property=${other.id}`);
+  await expect(hold).toHaveValue(draft);
+
+  await sidebar.getByRole('link', { name: 'Дугаарлалт', exact: true }).click();
+  await expect(switcher).toContainText(other.name);
+  await sidebar.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
+
+  const leave = page.getByRole('alertdialog', { name: 'Хадгалахгүйгээр гарах уу?' });
+
+  await leave.getByRole('button', { name: 'Гарах' }).click();
+  await expect(page).toHaveURL('/pms/overview');
+  await expect(switcher).toContainText(other.name);
+});
+
 // Settings are the organisation's: the spec changes only how long a pending booking holds its
 // room, which no other spec reads, and puts it back.
 test('a settings change is kept, and leaving with one unsaved asks first', async ({

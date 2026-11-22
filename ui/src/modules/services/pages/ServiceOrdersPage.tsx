@@ -1,7 +1,7 @@
 import { IconChecklist } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { RecordTableInlineCell, useListFilterParams, useOpenRecord } from 'erxes-ui';
+import { RecordTableInlineCell, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
@@ -17,7 +17,7 @@ import {
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel, useOptions } from '~/lib/format.ts';
-import { usePropertyField } from '~/lib/property.tsx';
+import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
@@ -34,7 +34,6 @@ const useFields = (): TListFilterField[] => {
   return [
     { path: 'subject.name', label: t('Service'), type: 'text', icon: FIELD_ICONS.name },
     { path: 'subject.roomNumber', label: t('Room'), type: 'text', icon: FIELD_ICONS.room },
-    usePropertyField(),
     {
       path: 'subject.status',
       label: t('Status'),
@@ -117,11 +116,12 @@ export const ServiceOrdersPage = () => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
   const { can } = useAccess();
-  const filters = useListFilterParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
 
   const orders = useInfiniteQuery(
     orpc.serviceOrder.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
@@ -148,7 +148,7 @@ export const ServiceOrdersPage = () => {
         columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={orders.isPending}
-        error={orders.error}
+        error={scopeError ?? orders.error}
         hasNextPage={orders.hasNextPage}
         fetchNextPage={() => void orders.fetchNextPage()}
         records={t('records-service-orders', 'service orders')}

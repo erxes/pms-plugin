@@ -1,11 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
-import { stored, type TListFilterField } from 'erxes-ui';
+import { stored, useListFilterParams } from 'erxes-ui';
 import { useAtom } from 'jotai';
-import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { orpc } from '~/orpc.ts';
-import { FIELD_ICONS } from './fieldIcons.ts';
+import { useAccess } from './access.tsx';
 import { hotelDay } from './format.ts';
+
+export const PROPERTY_QUERY = 'property';
 
 const chosenProperty = stored({
   key: 'erxes:pms:property',
@@ -13,15 +15,48 @@ const chosenProperty = stored({
   initial: null,
 });
 
-export const useProperty = () => {
+export const useProperty = (enabled = true) => {
   const [chosen, choose] = useAtom(chosenProperty);
-  const { data, isPending, error } = useQuery(orpc.property.list.queryOptions());
-  const properties = (data?.items ?? []).filter((property) => property.status === 'active');
-  const multiple = properties.length > 1;
-  const property = properties.find((candidate) => candidate.id === chosen) ?? properties[0];
+  const [params] = useSearchParams();
+  const requestedId = params.get(PROPERTY_QUERY);
+  const { data, isPending, error } = useQuery(orpc.property.list.queryOptions({ enabled }));
 
-  return { property, properties, multiple, loading: isPending, error, choose };
+  const properties = (enabled ? (data?.items ?? []) : []).filter(
+    (property) => property.status === 'active',
+  );
+
+  const linked = properties.find((candidate) => candidate.id === requestedId);
+
+  const property =
+    linked ?? properties.find((candidate) => candidate.id === chosen) ?? properties[0];
+
+  return {
+    property,
+    properties,
+    multiple: properties.length > 1,
+    loading: enabled && isPending,
+    error: enabled ? error : null,
+    choose,
+    linked,
+  };
 };
+
+export const usePropertyListParams = () => {
+  const { can } = useAccess();
+  const filters = useListFilterParams();
+  const { property, loading, error } = useProperty(can('pms.property.view'));
+
+  return {
+    filters: { ...filters, propertyId: property?.id },
+    ready: !loading && (!error || Boolean(property)),
+    scopeError: property ? null : error,
+  };
+};
+
+export const propertySearch = (id?: string) =>
+  id ? `?${new URLSearchParams({ [PROPERTY_QUERY]: id })}` : '';
+
+export const propertyOverviewPath = (id: string) => `/pms/overview${propertySearch(id)}`;
 
 /** Today at the property, the date the API checks a stay against. */
 export const useHotelToday = (propertyId: string | undefined) => {
@@ -35,17 +70,4 @@ export const useTimezone = (propertyId: string | undefined) => {
   const { data } = useQuery(orpc.property.list.queryOptions());
 
   return data?.items.find((property) => property.id === propertyId)?.timezone;
-};
-
-export const usePropertyField = (): TListFilterField => {
-  const { t } = useTranslation('pms');
-  const { data } = useQuery(orpc.property.list.queryOptions());
-
-  return {
-    path: 'subject.propertyId',
-    label: t('Property'),
-    type: 'select',
-    icon: FIELD_ICONS.property,
-    options: (data?.items ?? []).map((property) => ({ value: property.id, label: property.name })),
-  };
 };
