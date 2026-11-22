@@ -43,6 +43,8 @@ export const fakeCoreSessions = async () => {
       permissions,
       tier: 'pro',
       access: 'full',
+      saas: false,
+      bundles: [],
     });
 };
 

@@ -199,6 +199,7 @@ export const fakeCore = {
           status: 'active' as const,
           access: plans.get(org) ?? ('full' as const),
           readOnlyUntil: null,
+          bundles: [],
         }),
       },
       ...teamFor(org),
