@@ -1,6 +1,7 @@
 import { contactQueries, orpc as core } from '@erxes/core-contract/client';
+import { daysBetween } from '@pms/api/dates';
 import { useQuery } from '@tanstack/react-query';
-import { ContactLink, useFormat, useRecordPanel } from 'erxes-ui';
+import { Button, Collapsible, ContactLink, useFormat, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
@@ -8,9 +9,8 @@ import { StatusBadge } from '~/components/StatusBadge.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { CUSTOMER_TYPE } from '~/lib/records.ts';
-import { daysBetween } from '@pms/api/dates';
 import { useLabel } from '~/lib/format.ts';
+import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 
 const usePropertyName = (id: string) => {
@@ -37,6 +37,8 @@ export const Customer = ({ id, name }: { id: string | null; name: string | null 
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
+  const format = useFormat();
+  const propertyName = usePropertyName(reservation.propertyId);
   const valueName = useLabel();
 
   return (
@@ -44,26 +46,37 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
         <StatusBadge status={reservation.status} />
       </DetailRow>
-      <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
-        {usePropertyName(reservation.propertyId)}
-      </DetailRow>
-      <DetailRow label={t('Booked by')} icon={FIELD_ICONS.customer}>
-        {(reservation.customerId ?? reservation.customerName) && (
+      {propertyName && (
+        <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
+          {propertyName}
+        </DetailRow>
+      )}
+      {(reservation.customerId ?? reservation.customerName) && (
+        <DetailRow label={t('Booked by')} icon={FIELD_ICONS.customer}>
           <Customer id={reservation.customerId} name={reservation.customerName} />
-        )}
-      </DetailRow>
-      <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
-        <Customer id={reservation.guestId} name={reservation.guestName} />
-      </DetailRow>
+        </DetailRow>
+      )}
       <DetailRow label={t('Channel')} icon={FIELD_ICONS.type}>
         {valueName(reservation.channel)}
       </DetailRow>
-      <DetailRow label={t('Group')} icon={FIELD_ICONS.guests}>
-        {reservation.groupName}
+      <DetailRow label={t('Adults')} icon={FIELD_ICONS.occupancy}>
+        {format.number(reservation.adults)}
       </DetailRow>
-      <DetailRow label={t('Reference')} icon={FIELD_ICONS.code}>
-        {reservation.externalReference}
-      </DetailRow>
+      {reservation.children > 0 && (
+        <DetailRow label={t('Children')} icon={FIELD_ICONS.occupancy}>
+          {format.number(reservation.children)}
+        </DetailRow>
+      )}
+      {reservation.groupName && (
+        <DetailRow label={t('Group')} icon={FIELD_ICONS.guests}>
+          {reservation.groupName}
+        </DetailRow>
+      )}
+      {reservation.externalReference && (
+        <DetailRow label={t('Reference')} icon={FIELD_ICONS.code}>
+          {reservation.externalReference}
+        </DetailRow>
+      )}
       {reservation.status === 'pending' && (
         <DetailRow label={t('Held until')} icon={FIELD_ICONS.time}>
           {reservation.heldUntil ? (
@@ -78,15 +91,46 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
           {reservation.cancelReason}
         </DetailRow>
       )}
+      {reservation.notes && (
+        <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
+          <span className="whitespace-pre-wrap">{reservation.notes}</span>
+        </DetailRow>
+      )}
     </DetailSection>
   );
 };
 
-const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
+const Balance = ({ folio }: { folio: ReservationDetail['folio'] }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const panel = useRecordPanel();
-  const { roomId, roomNumber, folio, currency } = reservation;
+  const { open, canOpen } = useOpenRecord();
+
+  if (!can('pms.folio.view')) return null;
+
+  return (
+    <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
+      <span className="font-semibold tabular-nums">
+        <Money amount={folio.totals.balance} currency={folio.currency} />
+      </span>
+      {canOpen && (
+        <Button
+          type="button"
+          size="xs"
+          variant="ghost"
+          onClick={() => open({ contentType: RECORDS.folio.type, contentId: folio.id })}
+        >
+          {t('Open the folio')}
+        </Button>
+      )}
+    </DetailRow>
+  );
+};
+
+const StayOverview = ({ reservation }: { reservation: ReservationDetail }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const { can } = useAccess();
+  const { roomId, roomNumber, checkIn, checkOut, specialRequests } = reservation;
 
   const room = useQuery({
     ...orpc.room.get.queryOptions({ input: { id: roomId ?? '' } }),
@@ -94,58 +138,47 @@ const Dates = ({ reservation }: { reservation: ReservationDetail }) => {
   });
 
   return (
-    <DetailSection title={t('Stay')}>
-      <DetailRow label={t('Dates')} icon={FIELD_ICONS.date}>
-        <Stay checkIn={reservation.checkIn} checkOut={reservation.checkOut} />
-      </DetailRow>
-      <DetailRow label={t('Nights')} icon={FIELD_ICONS.date}>
-        {String(daysBetween(reservation.checkIn, reservation.checkOut))}
-      </DetailRow>
-      <DetailRow label={t('Room type')} icon={FIELD_ICONS.roomType}>
-        {reservation.roomTypeName}
-      </DetailRow>
-      <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
-        <span className="flex min-w-0 flex-wrap items-center gap-1.5">
-          {roomNumber ?? t('Not assigned')}
-          {room.data && <StatusBadge status={room.data.state} />}
-        </span>
-      </DetailRow>
-      {can('pms.folio.view') && (
-        <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
-          {panel ? (
-            <button
-              type="button"
-              onClick={() => panel.setTab('folio')}
-              className="font-medium hover:underline"
-            >
-              <Money amount={folio.totals.balance} currency={currency} />
-            </button>
-          ) : (
-            <Money amount={folio.totals.balance} currency={currency} />
-          )}
+    <div className="mx-3 mt-2 rounded-md border bg-muted/20">
+      <DetailSection title={t('Stay')}>
+        <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
+          <Customer id={reservation.guestId} name={reservation.guestName} />
         </DetailRow>
-      )}
-      <DetailRow label={t('Adults')} icon={FIELD_ICONS.occupancy}>
-        {String(reservation.adults)}
-      </DetailRow>
-      <DetailRow label={t('Children')} icon={FIELD_ICONS.occupancy}>
-        {String(reservation.children)}
-      </DetailRow>
-      <DetailRow label={t('Rate plan')} icon={FIELD_ICONS.ratePlan}>
-        {reservation.price.ratePlanName}
-      </DetailRow>
-    </DetailSection>
+        <DetailRow label={t('Dates')} icon={FIELD_ICONS.date}>
+          <Stay checkIn={checkIn} checkOut={checkOut} />
+          <span className="text-xs text-muted-foreground">
+            {t('Nights')} {format.number(daysBetween(checkIn, checkOut))}
+          </span>
+        </DetailRow>
+        <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
+          <span className="flex min-w-0 flex-col gap-0.5">
+            <span className="flex flex-wrap items-center gap-1.5">
+              <span className="font-medium">{roomNumber ?? t('Not assigned')}</span>
+              {room.data && <StatusBadge status={room.data.state} />}
+            </span>
+            <span className="text-xs text-muted-foreground">{reservation.roomTypeName}</span>
+          </span>
+        </DetailRow>
+        <Balance folio={reservation.folio} />
+        {specialRequests && (
+          <DetailRow label={t('Special requests')} icon={FIELD_ICONS.priority}>
+            <span className="rounded-xs border-s-2 border-warning bg-warning/10 px-2 py-1 whitespace-pre-wrap">
+              {specialRequests}
+            </span>
+          </DetailRow>
+        )}
+      </DetailSection>
+    </div>
   );
 };
 
-const Price = ({ reservation }: { reservation: ReservationDetail }) => {
+const PriceBreakdown = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
   const { price, currency } = reservation;
   const format = useFormat();
   const money = (amount: number) => <Money amount={amount} currency={currency} />;
 
   return (
-    <DetailSection title={t('Price')}>
+    <>
       {price.nights.map((night) => (
         <DetailRow
           key={night.date}
@@ -175,12 +208,33 @@ const Price = ({ reservation }: { reservation: ReservationDetail }) => {
       >
         {money(price.tax)}
       </DetailRow>
-      <DetailRow label={t('Total')} icon={FIELD_ICONS.amount}>
-        {money(price.total)}
-      </DetailRow>
       <DetailRow label={t('Deposit')} icon={FIELD_ICONS.amount}>
         {money(reservation.depositAmount)}
       </DetailRow>
+    </>
+  );
+};
+
+const Price = ({ reservation }: { reservation: ReservationDetail }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <DetailSection title={t('Price')}>
+      <DetailRow label={t('Total')} icon={FIELD_ICONS.amount}>
+        <Money amount={reservation.price.total} currency={reservation.currency} />
+      </DetailRow>
+      <DetailRow label={t('Rate plan')} icon={FIELD_ICONS.ratePlan}>
+        {reservation.price.ratePlanName}
+      </DetailRow>
+      <Collapsible>
+        <Collapsible.Trigger render={<Button variant="ghost" size="sm" />}>
+          <Collapsible.TriggerIcon aria-hidden />
+          {t('Price breakdown')}
+        </Collapsible.Trigger>
+        <Collapsible.Panel>
+          <PriceBreakdown reservation={reservation} />
+        </Collapsible.Panel>
+      </Collapsible>
     </DetailSection>
   );
 };
@@ -194,43 +248,29 @@ const StaySummary = ({ stay }: { stay: NonNullable<ReservationDetail['stay']> })
         <StatusBadge status={stay.status} />
       </DetailRow>
       <DetailRow label={t('Checked in')} icon={FIELD_ICONS.time}>
-        {stay.checkedInAt && <DateTimeText propertyId={stay.propertyId} value={stay.checkedInAt} />}
+        <DateTimeText propertyId={stay.propertyId} value={stay.checkedInAt} />
       </DetailRow>
-      <DetailRow label={t('Checked out')} icon={FIELD_ICONS.time}>
-        {stay.checkedOutAt && (
+      {stay.checkedOutAt && (
+        <DetailRow label={t('Checked out')} icon={FIELD_ICONS.time}>
           <DateTimeText propertyId={stay.propertyId} value={stay.checkedOutAt} />
-        )}
-      </DetailRow>
+        </DetailRow>
+      )}
       <DetailRow label={t('ID checked')} icon={FIELD_ICONS.document}>
         <YesNo value={stay.idVerified} />
       </DetailRow>
-      <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
-        {stay.notes}
-      </DetailRow>
-    </DetailSection>
-  );
-};
-
-const Notes = ({ reservation }: { reservation: ReservationDetail }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <DetailSection title={t('Notes')}>
-      <DetailRow label={t('Special requests')} icon={FIELD_ICONS.description}>
-        {reservation.specialRequests}
-      </DetailRow>
-      <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
-        {reservation.notes}
-      </DetailRow>
+      {stay.notes && (
+        <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
+          <span className="whitespace-pre-wrap">{stay.notes}</span>
+        </DetailRow>
+      )}
     </DetailSection>
   );
 };
 
 export const ReservationFacts = ({ reservation }: { reservation: ReservationDetail }) => (
   <>
-    <Dates reservation={reservation} />
+    <StayOverview reservation={reservation} />
     <Booking reservation={reservation} />
-    {(reservation.specialRequests || reservation.notes) && <Notes reservation={reservation} />}
     {reservation.stay && <StaySummary stay={reservation.stay} />}
     <Price reservation={reservation} />
   </>

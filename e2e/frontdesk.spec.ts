@@ -62,7 +62,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
 });
 
-test('an arrival on the front desk is checked in from its panel and moves in house', async ({
+test('the arrival queue opens check-in directly and moves the guest in house', async ({
   page,
   pms,
   hotel,
@@ -94,17 +94,20 @@ test('an arrival on the front desk is checked in from its panel and moves in hou
   await expectMongolian(page);
   await expectAccessible(page);
 
-  await arrivals.getByRole('button', { name: reservation.number }).click();
-
-  // Core's side panel titles the record with plain text, not a heading.
   const panel = bookingPanel(page, reservation.number);
-  const detail = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
+  await action(arrivals, reservation.number).click();
+  await expect(panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
+  await action(panel, 'Хаах').click();
 
-  await action(detail, 'Бүртгэх').click();
-  await detail.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
-  await expectMongolian(detail);
-  await detail.getByRole('button', { name: 'Бүртгэх', exact: true }).click();
+  await expect(action(arrivals, 'Бүртгэх')).toBeVisible();
+  await action(arrivals, 'Бүртгэх').click();
+  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
+
+  await stay.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
+  await expectMongolian(stay);
+  await action(stay, 'Бүртгэх').click();
   await expect(panel).toContainText('Бүртгэгдсэн');
+  await action(panel, 'Хаах').click();
 
   // The board behind the panel follows without a reload.
   await expect(tab(page, 'Ирэлт')).toContainText('0');
@@ -131,33 +134,40 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
   const arrivals = list(page, 'Ирэлт');
 
   await expect(arrivals).toContainText('Сул, бохир');
-  await arrivals.getByRole('button', { name: reservation.number }).click();
+  await expect(arrivals).toContainText('Оноосон өрөө бэлэн биш');
+  await action(arrivals, 'Бүртгэх').click();
 
   const panel = bookingPanel(page, reservation.number);
-  const detail = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
+  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
 
-  await action(detail, 'Бүртгэх').click();
-  await detail.getByRole('combobox', { name: /^Өрөө/ }).click();
+  await stay.getByRole('combobox', { name: /^Өрөө/ }).click();
   await page.getByRole('option', { name: new RegExp(`^${alternative.number}`) }).click();
-  await action(detail, 'Бүртгэх').click();
+  await action(stay, 'Бүртгэх').click();
   await expect(panel).toContainText('Бүртгэгдсэн');
-  await expect(detail).toContainText(alternative.number);
+  await action(panel, 'Хаах').click();
 
-  await action(detail, 'Гаргах').click();
-  await expect(detail).toContainText('MNT 150,000.00');
-  await action(detail, 'Төлбөр бүртгэх').click();
-  await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('50000');
-  await action(detail, 'Төлбөр бүртгэх').click();
-  await expect(detail).toContainText('MNT 100,000.00');
+  await tab(page, 'Буудалд байгаа').click();
+  const inHouse = list(page, 'Буудалд байгаа');
 
-  await action(detail, 'Төлбөр бүртгэх').click();
-  await expect(detail.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000.00');
-  await action(detail, 'Төлбөр бүртгэх').click();
-  await expect(action(detail, 'Төлбөр бүртгэх')).toBeHidden();
+  await expect(inHouse).toContainText(alternative.number);
+  await expect(inHouse).toContainText('MNT 150,000.00');
+  await action(inHouse, 'Гаргах').click();
+  await expect(stay).toContainText('MNT 150,000.00');
+  await action(stay, 'Төлбөр бүртгэх').click();
+  await stay.getByRole('spinbutton', { name: 'Дүн' }).fill('50000');
+  await action(stay, 'Төлбөр бүртгэх').click();
+  await expect(stay).toContainText('MNT 100,000.00');
+
+  await action(stay, 'Төлбөр бүртгэх').click();
+  await expect(stay.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000.00');
+  await action(stay, 'Төлбөр бүртгэх').click();
+  await expect(action(stay, 'Төлбөр бүртгэх')).toBeHidden();
   await expectAccessible(page);
-  await expectMongolian(detail);
-  await action(detail, 'Гаргах').click();
+  await expectMongolian(stay);
+  await action(stay, 'Гаргах').click();
   await expect(panel).toContainText('Гарсан');
+  await action(panel, 'Хаах').click();
+  await expect(inHouse).toContainText('Буудалд зочин алга');
 
   const saved = await pms.reservation.get({ id: reservation.id });
 
@@ -165,5 +175,53 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
     status: 'checked_out',
     roomId: alternative.id,
     folio: { totals: { balance: 0 } },
+  });
+});
+
+test('an expired arrival can be marked no-show from the overdue queue', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  // The same instant is at least a day apart in these two hotel time zones.
+  await pms.property.update({ id: hotel.property.id, timezone: 'Pacific/Pago_Pago' });
+  const { today } = await pms.stay.board({ propertyId: hotel.property.id });
+
+  const tomorrow = new Date(Date.parse(`${today}T00:00:00Z`) + 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+  const reservation = await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    roomId: hotel.rooms[0]?.id,
+    checkIn: today,
+    checkOut: tomorrow,
+    guests: [{ firstName: 'Сараа', lastName: 'Дорж' }],
+    confirm: true,
+  });
+
+  await pms.property.update({ id: hotel.property.id, timezone: 'Pacific/Kiritimati' });
+  await page.goto('/pms/front-desk');
+
+  const overdueTab = tab(page, 'Хоцорсон ирэлт');
+
+  await expect(overdueTab).toBeVisible({ timeout: 30_000 });
+  await overdueTab.click();
+  const overdue = list(page, 'Хоцорсон ирэлт');
+
+  await expect(overdue).toContainText('Бүртгэх хугацаа дууссан');
+  await expect(action(overdue, 'Бүртгэх')).toBeHidden();
+  await action(overdue, 'Ирээгүй').click();
+  const panel = bookingPanel(page, reservation.number);
+  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
+
+  await action(stay, 'Ирээгүй гэж тэмдэглэх').click();
+  await expect(panel).toContainText('Ирээгүй');
+  await action(panel, 'Хаах').click();
+  await expect(overdue).toContainText('Хоцорсон ирэлт алга');
+  await expect(pms.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+    status: 'no_show',
   });
 });

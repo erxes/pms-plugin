@@ -14,6 +14,7 @@ import {
   selectListed,
 } from '#/modules/reservations/models/model.ts';
 import { Room, stateOn } from '#/modules/rooms/services/status.ts';
+import { reservationsWithOpenOrders } from '#/modules/services/models/model.ts';
 import { reads } from '#/orpc.ts';
 
 const BoardReservation = ReservationListed.extend({
@@ -21,7 +22,11 @@ const BoardReservation = ReservationListed.extend({
   balance: Totals.shape.balance.nullable(),
 });
 
-const Staying = BoardReservation.extend({ stayId: z.string(), checkedInAt: z.date() });
+const Staying = BoardReservation.extend({
+  stayId: z.string(),
+  checkedInAt: z.date(),
+  hasOpenOrders: z.boolean(),
+});
 
 const staying = async (tx: Tx, propertyId: string) => {
   const guests = await selectListed(tx)
@@ -120,7 +125,15 @@ export const board = reads(PERMISSIONS.reservationView)
       balance: balances.get(row.id) ?? null,
     });
 
-    const inHouse = guests.map(withDetails);
+    const openOrders = await reservationsWithOpenOrders(
+      tx,
+      guests.map(({ id }) => id),
+    );
+
+    const inHouse = guests.map((guest) => ({
+      ...withDetails(guest),
+      hasOpenOrders: openOrders.has(guest.id),
+    }));
 
     return {
       today,

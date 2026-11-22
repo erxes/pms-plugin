@@ -342,7 +342,7 @@ describe('service orders', () => {
   });
 
   it('keeps a guest in the house until their orders are done or cancelled', async () => {
-    const { client, massage, reservation, stay } = await inHouse();
+    const { client, place, massage, reservation, stay } = await inHouse();
 
     const order = await client.serviceOrder.create({
       reservationId: reservation.id,
@@ -350,11 +350,14 @@ describe('service orders', () => {
     });
 
     const leave = () => client.stay.checkOut({ id: stay.id, leaveBalance: true });
+    const board = () => client.stay.board({ propertyId: place.property.id });
 
     await expect(leave()).rejects.toMatchObject({ code: 'ORDERS_OPEN', data: { count: 1 } });
     await client.serviceOrder.accept({ id: order.id });
+    await expect(board()).resolves.toMatchObject({ inHouse: [{ hasOpenOrders: true }] });
     await expect(leave()).rejects.toMatchObject({ code: 'ORDERS_OPEN', data: { count: 1 } });
     await client.serviceOrder.cancel({ id: order.id, reason: 'Guest is leaving' });
+    await expect(board()).resolves.toMatchObject({ inHouse: [{ hasOpenOrders: false }] });
     await expect(leave()).resolves.toMatchObject({ status: 'checked_out' });
   });
 });

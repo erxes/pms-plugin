@@ -94,14 +94,21 @@ export const assertIn = (order: OrderRow, statuses: OrderRow['status'][]) => {
   }
 };
 
+const openOrderStatus = () => inArray(serviceOrders.status, ['requested', 'accepted']);
+
 export const openOrders = (tx: Tx, reservationId: string) =>
-  tx.$count(
-    serviceOrders,
-    and(
-      eq(serviceOrders.reservationId, reservationId),
-      inArray(serviceOrders.status, ['requested', 'accepted']),
-    ),
-  );
+  tx.$count(serviceOrders, and(eq(serviceOrders.reservationId, reservationId), openOrderStatus()));
+
+export const reservationsWithOpenOrders = async (tx: Tx, reservationIds: string[]) => {
+  if (!reservationIds.length) return new Set<string>();
+
+  const rows = await tx
+    .selectDistinct({ id: serviceOrders.reservationId })
+    .from(serviceOrders)
+    .where(and(inArray(serviceOrders.reservationId, reservationIds), openOrderStatus()));
+
+  return new Set(rows.map(({ id }) => id));
+};
 
 /** A stay ends with its orders settled: one left open could not be charged to a closed folio. */
 export const assertNoOpenOrders = async (tx: Tx, reservation: { id: string; number: string }) => {

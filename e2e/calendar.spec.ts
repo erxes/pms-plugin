@@ -2,7 +2,7 @@ import { action, book, daysFromNow, pickDays } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-test('the calendar opens a reservation panel and keeps the selected dates and property', async ({
+test('the calendar assigns an unassigned reservation and keeps the selected dates and property', async ({
   page,
   pms,
   hotel,
@@ -54,15 +54,22 @@ test('the calendar opens a reservation panel and keeps the selected dates and pr
   await expect(main.getByText('Оноогоогүй (1)', { exact: true })).toBeVisible();
 
   const panel = page.getByRole('complementary').filter({ hasText: waiting.number });
-  const detail = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
+  const close = panel.getByRole('button', { name: 'Хаах', exact: true });
 
-  await action(detail, 'Өрөө оноох').click();
-  await detail.getByRole('combobox', { name: /^Өрөө/u }).click();
+  await expect(panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
+  await close.press('Enter');
+  await expect(panel).toBeHidden();
+  await main
+    .getByRole('button', { name: `Өрөө оноох · ${waiting.number} · Сараа Дорж` })
+    .press('Enter');
+  await panel.getByRole('combobox', { name: /^Өрөө/u }).click();
   await page.getByRole('option', { name: /^202/u }).click();
-  await action(detail, 'Өрөө оноох').click();
-  await expect(detail).toContainText(/Өрөө\s*202/u);
+  await action(panel, 'Өрөө оноох').click();
+  await expect
+    .poll(async () => (await pms.reservation.get({ id: waiting.id })).roomNumber)
+    .toBe('202');
   await expect(main).not.toContainText('Оноогоогүй');
-  await panel.getByRole('button', { name: 'Хаах', exact: true }).press('Enter');
+  await close.press('Enter');
 
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/\/pms\/calendar$/u);
@@ -72,9 +79,38 @@ test('the calendar opens a reservation panel and keeps the selected dates and pr
     hotel.property.name,
   );
   await expect(bars).toHaveCount(2);
+  await expect(
+    main.getByRole('button', { name: `Өрөө солих · ${waiting.number} · Сараа Дорж` }),
+  ).toBeVisible();
 
   await page.goto(fullPage);
   await expect(page.getByRole('heading', { level: 2, name: waiting.number })).toBeVisible();
+});
+
+test('the calendar moves an in-house guest to another room', async ({ page, pms, hotel }) => {
+  const reservation = await book(pms, hotel, { nights: 2 });
+
+  await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
+  await page.goto('/pms/calendar');
+
+  const main = page.getByRole('main');
+  const panel = page.getByRole('complementary').filter({ hasText: reservation.number });
+
+  await main
+    .getByRole('button', { name: `Өрөө шилжүүлэх · ${reservation.number} · Сараа Дорж` })
+    .click();
+  await panel.getByRole('combobox', { name: /^Шинэ өрөө/u }).click();
+  await page.getByRole('option', { name: /^202/u }).click();
+  await panel.getByRole('textbox', { name: 'Шалтгаан' }).fill('Агааржуулалт ажиллахгүй');
+  await action(panel, 'Шилжүүлэх').click();
+  await expect
+    .poll(async () => (await pms.reservation.get({ id: reservation.id })).roomNumber)
+    .toBe('202');
+  await panel.getByRole('button', { name: 'Хаах', exact: true }).click();
+
+  await expect(page).toHaveURL(/\/pms\/calendar$/u);
+  await expect(main.getByRole('button', { name: /^Шинэ захиалга: 201 өрөө/u })).toHaveCount(14);
+  await expect(main.getByRole('button', { name: /^Шинэ захиалга: 202 өрөө/u })).toHaveCount(12);
 });
 
 test('the calendar shows active inventory holds by room type', async ({ page, pms, hotel }) => {

@@ -1,5 +1,5 @@
 import { IconAlertTriangle } from '@tabler/icons-react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, useRecordPanel } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +8,6 @@ import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
 import { useLabel } from '~/lib/format.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useMissingDetails } from '@/frontdesk/hooks/useMissingDetails.ts';
 import type { FormProps, Guest } from '@/frontdesk/types/stayForm.ts';
@@ -100,7 +99,16 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
 
   const checkIn = useMutation(
     orpc.stay.checkIn.mutationOptions({
-      ...useAfterSave(done),
+      onSuccess: () => {
+        // The room picker only accepts confirmed reservations.
+        const candidateRooms = hashKey(options.queryKey);
+
+        void queryClient.invalidateQueries({
+          queryKey: orpc.key(),
+          predicate: (query) => query.queryHash !== candidateRooms,
+        });
+        done();
+      },
       onError: async () => {
         await Promise.all([
           queryClient.invalidateQueries({ queryKey: options.queryKey }),
