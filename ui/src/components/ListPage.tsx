@@ -10,7 +10,7 @@ import {
   useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
-import { type ElementType, type ReactNode, useMemo } from 'react';
+import { type ComponentType, type ReactNode, useMemo } from 'react';
 import { Header } from './Page.tsx';
 import { ListPageContext } from './RecordList.tsx';
 
@@ -26,7 +26,7 @@ export const ListPage = <const T extends string>({
   action,
   children,
 }: {
-  icon: ElementType;
+  icon: ComponentType<{ className?: string }>;
   title: string;
   allLabel: string;
   recordType: TCheckedListType<T>;

@@ -66,7 +66,8 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await page.reload();
   await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
   await expect(switcher).toContainText(second.name);
-  const overview = page.getByRole('link', { name: 'Тойм', exact: true });
+  // The sidebar's link: on the overview the breadcrumb's last crumb has the same name.
+  const overview = page.getByRole('complementary').getByRole('link', { name: 'Тойм', exact: true });
 
   await overview.click();
   await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);

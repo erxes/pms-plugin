@@ -10,7 +10,7 @@ import {
   type RecordTableColumnDef,
   RecordTableInlineCell,
 } from 'erxes-ui';
-import { createContext, type ElementType, type ReactNode, use } from 'react';
+import { type ComponentType, createContext, type ReactNode, use } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
@@ -22,7 +22,10 @@ export interface ListEmpty {
 }
 
 /** What `ListPage` gives its table's empty state: the page's icon and its "New …" action. */
-export const ListPageContext = createContext<{ icon: ElementType; action: ReactNode } | null>(null);
+export const ListPageContext = createContext<{
+  icon: ComponentType<{ className?: string }>;
+  action: ReactNode;
+} | null>(null);
 
 const EmptyList = ({ empty }: { empty: ListEmpty }) => {
   const page = use(ListPageContext);
