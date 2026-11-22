@@ -155,3 +155,23 @@ test('the calendar shows active inventory holds by room type', async ({ page, pm
     page.getByRole('complementary').getByRole('combobox', { name: /^Өрөө/u }),
   ).toContainText('202');
 });
+
+test('the open calendar removes a temporary hold when it expires', async ({ page, pms, hotel }) => {
+  const hold = await pms.inventoryHold.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    checkIn: daysFromNow(2),
+    checkOut: daysFromNow(3),
+    minutes: 1,
+  });
+
+  await page.goto('/pms/calendar');
+
+  const main = page.getByRole('main');
+  const bar = main.getByTitle(/^Түр барилт ·/u);
+
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveCount(0, { timeout: 75_000 });
+  await expect(main.getByRole('textbox', { name: 'Эхлэх огноо' })).toBeVisible();
+  await expect(pms.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({ live: false });
+});
