@@ -132,4 +132,36 @@ describe('rooms eligible for check-in', () => {
       client.stay.checkIn({ reservationId: late.id, roomId: assigned?.id }),
     ).rejects.toMatchObject({ code: 'ROOM_TAKEN', data: { number: prior.number } });
   });
+
+  it('looks for rooms on the booked nights when the arrival is still in the future', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const [room] = place.rooms;
+
+    await client.reservation.create({ ...stayOf(place, 0, 1), roomId: room?.id, confirm: true });
+
+    const future = await client.reservation.create({ ...stayOf(place, 2, 3), confirm: true });
+
+    await expect(client.stay.checkInRooms({ reservationId: future.id })).resolves.toEqual({
+      items: [{ id: room?.id, number: '101', state: 'vacant_clean' }],
+    });
+  });
+
+  it('offers no rooms once the final booked night is over', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const expired = await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
+
+    await withOrg(org, (tx) =>
+      tx
+        .update(reservations)
+        .set({ checkIn: daysFromNow(-1), checkOut: daysFromNow(0) })
+        .where(eq(reservations.id, expired.id)),
+    );
+
+    await expect(client.stay.checkInRooms({ reservationId: expired.id })).resolves.toEqual({
+      items: [],
+    });
+  });
 });

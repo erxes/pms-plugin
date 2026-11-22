@@ -39,12 +39,12 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   await range.click();
   await page.getByRole('option', { name: '7 хоног' }).click();
-  const today = await start.inputValue();
+  const selectedStart = daysFromNow(1);
 
-  await pickDays(page, start, daysFromNow(1));
-  await expect(start).not.toHaveValue(today);
+  await pickDays(page, start, selectedStart);
+  await start.focus();
+  await expect(start).toHaveValue(selectedStart);
 
-  const startText = await start.inputValue();
   const booking = main.getByTitle(`${waiting.number} · Сараа Дорж`);
   const fullPage = `/pms/reservations/${waiting.id}`;
 
@@ -73,7 +73,8 @@ test('the calendar assigns an unassigned reservation and keeps the selected date
 
   await expect(panel).toBeHidden();
   await expect(page).toHaveURL(/\/pms\/calendar$/u);
-  await expect(start).toHaveValue(startText);
+  await start.focus();
+  await expect(start).toHaveValue(selectedStart);
   await expect(range).toHaveText('7 хоног');
   await expect(page.getByRole('button', { name: /Буудал солих/u })).toContainText(
     hotel.property.name,
