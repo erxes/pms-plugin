@@ -44,8 +44,8 @@ Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 
 Guests sign in with erxes, not with this API. They sign in to the hotel's website: one per organisation, the same one the key belongs to.
 
 1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **website id**.
-2. The website's sign-in form asks erxes for a code: `POST /core/v1/customer-auth/code` with `{ "website": "<website id>", "kind": "email", "value": "saraa@example.com" }`. erxes emails a 6-digit code. Phone codes are refused until erxes can send texts.
-3. It signs in with the code: `POST /core/v1/customer-auth/sign-in` with `{ "website", "kind", "value", "code" }`, which returns `accessToken`, `refreshToken` and `expiresIn`. `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones.
+2. **Create an account:** `GET /core/v1/customer-auth/fields?website=<website id>` lists the extra fields guests may fill in. `POST /core/v1/customer-auth/sign-up` with `{ "website", "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/customer-auth/sign-up/confirm` with `{ "website", "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
+3. **Sign in:** `POST /core/v1/customer-auth/code` with `{ "website", "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/customer-auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
 
 A browser must run on one of the website's web addresses: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another website, another plugin's or another hotel's, answers 401.
 
