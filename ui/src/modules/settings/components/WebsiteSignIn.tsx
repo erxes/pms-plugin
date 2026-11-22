@@ -1,0 +1,100 @@
+import { useMutation } from '@tanstack/react-query';
+import { Button, CopyText, Input, Label, Textarea } from 'erxes-ui';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import type { Access } from '@/settings/types/websiteAccess.ts';
+
+const linesOf = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+const WebsiteIdRow = ({ websiteId }: { websiteId: string | null }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <div className="flex min-w-0 flex-col gap-1 text-sm">
+      <Label>{t('Website id')}</Label>
+      {websiteId ? (
+        <CopyText value={websiteId}>
+          <code className="break-all">{websiteId}</code>
+        </CopyText>
+      ) : (
+        <span className="text-muted-foreground">
+          {t('website-id-none', 'Save the web addresses to get one.')}
+        </span>
+      )}
+      <span className="text-xs text-muted-foreground">
+        {t(
+          'website-id-hint',
+          'For website developers: send it as website in the sign-in calls to erxes.',
+        )}
+      </span>
+    </div>
+  );
+};
+
+/** Where guests sign in: the website's name and the web addresses its pages run on. */
+export const WebsiteSignIn = ({ access }: { access: Access }) => {
+  const { t } = useTranslation('pms');
+  const nameId = useId();
+  const originsId = useId();
+  const [name, setName] = useState(access.name);
+  const [origins, setOrigins] = useState(access.origins.join('\n'));
+  const save = useMutation(orpc.website.updateSignIn.mutationOptions(useAfterChange()));
+
+  return (
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate({ name: name.trim(), origins: linesOf(origins) });
+      }}
+    >
+      <div className="flex flex-col gap-1">
+        <h3 className="text-sm font-semibold">{t('Guest sign-in')}</h3>
+        <span className="text-xs text-muted-foreground">
+          {t(
+            'website-sign-in-hint',
+            'Guests sign in to this website with a code sent to their email. They see their bookings and order services.',
+          )}
+        </span>
+      </div>
+      <WebsiteIdRow websiteId={access.websiteId} />
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={nameId}>{t('Website name')}</Label>
+        <Input
+          id={nameId}
+          value={name}
+          required
+          maxLength={200}
+          onChange={(event) => setName(event.target.value)}
+        />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={originsId}>{t('Web addresses')}</Label>
+        <Textarea
+          id={originsId}
+          rows={3}
+          value={origins}
+          aria-describedby={`${originsId}-hint`}
+          onChange={(event) => setOrigins(event.target.value)}
+        />
+        <span id={`${originsId}-hint`} className="text-xs text-muted-foreground">
+          {t(
+            'website-origins-hint',
+            'One per line, such as https://book.example.mn, with no path. Up to 20. Browsers on other addresses cannot sign guests in.',
+          )}
+        </span>
+      </div>
+      <div>
+        <Button type="submit" size="sm" disabled={save.isPending}>
+          {t('Save sign-in')}
+        </Button>
+      </div>
+    </form>
+  );
+};

@@ -117,8 +117,6 @@ services:
       PLUGIN_SECRET: ${PMS_PLUGIN_SECRET:?set PMS_PLUGIN_SECRET}
       # Where core and browsers reach the plugin. CI maps the name to 127.0.0.1.
       PUBLIC_URL: ${PMS_PUBLIC_URL:-http://pms:${PMS_PORT:-3399}}
-      # Origins of the hotel apps guests sign in from, comma separated.
-      CUSTOMER_APP_ORIGINS: ${PMS_CUSTOMER_APP_ORIGINS:-}
       # Proxies in front of the plugin (a load balancer, nginx): 0 when it is reached directly.
       # Wrong-key limits count by the caller's address, read past this many proxies.
       TRUST_PROXY: ${PMS_TRUST_PROXY:-0}

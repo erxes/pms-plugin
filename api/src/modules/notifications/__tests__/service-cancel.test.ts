@@ -32,11 +32,12 @@ describe('a cancelled service order', () => {
     const client = clientAs(org);
     const place = await hotel(client);
     const customer = addCustomer(org, { firstName: 'Saraa' });
-    const token = await (await fakeCustomerTokens())(org, customer.id);
     const product = await addProduct(org, { name: 'Massage', kind: 'service', price: 8_000_000 });
 
     addMember(org, `owner-${org}`, 'owner');
     await websiteKey(client);
+
+    const token = await (await fakeCustomerTokens())(org, customer.id);
 
     const massage = await client.service.create({
       propertyId: place.property.id,

@@ -3,6 +3,7 @@ import { CORE_API_PREFIX } from '@erxes/core-contract';
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { vi } from 'vite-plus/test';
 import { config, PLUGIN } from '#/config.ts';
+import { coreWebsite } from './fake-websites.ts';
 
 /**
  * Stands in for core's signing key: core's JWKS address answers with a test key, and every
@@ -48,14 +49,22 @@ export const fakeCoreSessions = async () => {
     });
 };
 
-/** Access tokens core would issue for a guest who signed in; `expires` in the past makes it stale. */
+/**
+ * Access tokens core would issue for a guest who signed in to `websiteId`, the hotel's website
+ * unless named; `expires` in the past makes it stale.
+ */
 export const fakeCustomerTokens = async () => {
   const sign = await fakeCoreKey();
 
-  return (orgId: string, customerId: string, expires: string | number = '15m', clientId = 'pms') =>
+  return (
+    orgId: string,
+    customerId: string,
+    expires: string | number = '15m',
+    websiteId = coreWebsite(orgId)?.id ?? 'no-website',
+  ) =>
     sign({ typ: 'customer+jwt', audience: 'erxes-customer', subject: customerId, expires })({
       org: orgId,
-      client_id: clientId,
+      wid: websiteId,
     });
 };
 

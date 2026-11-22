@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { inOrder } from '#/lib/sequence.ts';
+import { coreWebsite } from '#/test/fake-websites.ts';
 import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
   ALL_GROUPS,
@@ -47,8 +48,25 @@ describe('website API key', () => {
       'address',
       'enabled',
       'keyPreview',
+      'name',
+      'origins',
       'propertyIds',
+      'websiteId',
     ]);
+  });
+
+  it('saves a website made before sign-in in core once staff open its settings', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+
+    expect((await client.website.get()).websiteId).toBeNull();
+
+    await client.website.replaceKey();
+
+    const { websiteId } = await client.website.get();
+
+    expect(coreWebsite(org)).toMatchObject({ id: websiteId, name: 'Hotel website', origins: [] });
+    expect((await client.website.get()).websiteId).toBe(websiteId);
   });
 
   it("sees only its own organisation's properties", async () => {
