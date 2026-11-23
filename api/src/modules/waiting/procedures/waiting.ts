@@ -1,8 +1,6 @@
-import { and, count, eq, inArray, lte, or, type SQL } from 'drizzle-orm';
-import type { PgTable } from 'drizzle-orm/pg-core';
+import { and, eq, inArray, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders } from '#/db/schema/services.ts';
@@ -10,12 +8,6 @@ import { Id } from '#/lib/validation.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
-
-const countOf = async (tx: Tx, from: PgTable, where: SQL | undefined) => {
-  const [row] = await tx.select({ count: count() }).from(from).where(where);
-
-  return row?.count ?? 0;
-};
 
 /** A count the member may see, or null when the page it belongs to is closed to them. */
 const Waiting = z.number().int().nonnegative().nullable();
@@ -41,8 +33,7 @@ const counts = reads(PERMISSIONS.view)
     return {
       // Arrivals due today or earlier, and guests whose last night has passed.
       frontDesk: await ifAllowed(PERMISSIONS.reservationView, () =>
-        countOf(
-          tx,
+        tx.$count(
           reservations,
           and(
             eq(reservations.propertyId, property.id),
@@ -54,8 +45,7 @@ const counts = reads(PERMISSIONS.view)
         ),
       ),
       housekeeping: await ifAllowed(PERMISSIONS.housekeepingView, () =>
-        countOf(
-          tx,
+        tx.$count(
           housekeepingTasks,
           and(
             eq(housekeepingTasks.propertyId, property.id),
@@ -64,8 +54,7 @@ const counts = reads(PERMISSIONS.view)
         ),
       ),
       maintenance: await ifAllowed(PERMISSIONS.maintenanceView, () =>
-        countOf(
-          tx,
+        tx.$count(
           maintenanceOrders,
           and(
             eq(maintenanceOrders.propertyId, property.id),
@@ -74,8 +63,7 @@ const counts = reads(PERMISSIONS.view)
         ),
       ),
       serviceOrders: await ifAllowed(PERMISSIONS.serviceView, () =>
-        countOf(
-          tx,
+        tx.$count(
           serviceOrders,
           and(
             eq(serviceOrders.propertyId, property.id),
