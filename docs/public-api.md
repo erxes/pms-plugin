@@ -4,21 +4,27 @@ For a hotel's own website or booking engine. Rooms left and prices are always de
 
 **Address:** `https://<plugin address>/public/v1`. Settings › Website API shows it.
 
-**Key:** select the property in Settings › Website API and create its key. Send the key as `x-api-key` from the website server. Turning off access or replacing a key affects that property only.
+**Portal token:** each property's website is a portal in erxes (Settings › Website API shows its **portal id**). PMS issues no keys:
 
-**Without a key:** a customer token core issued for a property's website (see Customers) also works alone, sent as `Authorization: Bearer <token>`, for core's agents. It acts as that property's website, answers 401 while its API is off or for a website no property uses, and each guest counts as one visitor in the limits.
+1. In erxes, open Settings › API keys › Customer keys and make a key for the website's portal. It is shown once; keep it on the website server.
+2. Trade it for a 15-minute token: `POST <erxes address>/core/v1/portal-auth/token` with `{ "key": "<customer key>" }`. Ask again before it lapses.
+3. Send the `accessToken` as `X-Portal-Token`.
 
-**Property:** a key serves its own active property. List it with `GET /properties` or send its id in calls that take `propertyId`. Another property answers 404. Each property has its own Website API settings, sign-in website ID and web addresses. Set the domain to the public site's host name.
+Revoking the key in erxes stops its tokens within 15 minutes. Turning the property's Website API off stops every call at once. What the website may do (catalog, availability, booking) is set per property in Settings › Website API.
 
-**Existing websites:** a key that showed exactly one active property moves to that property with its website ID and web addresses. A key that showed several properties is retired. Create and configure a new key for each site's property. Existing reservations keep their numbers and booking codes.
+**Without a portal token:** a customer token core issued for a property's portal (see Customers) also works alone, sent as `Authorization: Bearer <token>`, for core's agents. It acts as that property's website, answers 401 while its API is off or for a portal no property uses, and each guest counts as one visitor in the limits.
 
-**Errors** carry `code`, `status` and `message`. Branch on `code`; `message` is English, for logs. Bad input answers 400 `BAD_REQUEST` with `data.issues` naming each bad field. Other refusals have their own code and, where it helps, `data` (`NOT_FOUND` names the `record`, `TAKEN` the `field`); `/api/openapi/website.json` lists them. 401 no key, a wrong key or the API is off, 403 `API_OFF` group off, 429 too many calls, 413 a body over 100 KB. 402 `READ_ONLY` answers a call that changes something once the plugin left the hotel's plan; reading still works. 409 `CONTACT_HOTEL` means erxes refused the step (a customer, a payment): tell the guest to contact the hotel. Anything else that goes wrong on our side answers 500 in the same shape.
+**Property:** a portal token serves its own active property. List it with `GET /properties` or send its id in calls that take `propertyId`. Another property answers 404. Each property has its own Website API settings, portal id and web addresses. Set the domain to the public site's host name.
 
-**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher. An address that sends 30 wrong keys in a minute gets 429 for every key except one that worked in the last five minutes, until the minute ends.
+**Existing websites:** each keeps its portal id (its old website id), web addresses and what it may do; its PMS key stops working. Make a customer key for its portal in erxes. Existing reservations keep their numbers and booking codes.
+
+**Errors** carry `code`, `status` and `message`. Branch on `code`; `message` is English, for logs. Bad input answers 400 `BAD_REQUEST` with `data.issues` naming each bad field. Other refusals have their own code and, where it helps, `data` (`NOT_FOUND` names the `record`, `TAKEN` the `field`); `/api/openapi/portal.json` lists them. 401 no portal token, a wrong or lapsed one, or the API is off, 403 `API_OFF` group off, 429 too many calls, 413 a body over 100 KB. 402 `READ_ONLY` answers a call that changes something once the plugin left the hotel's plan; reading still works. 409 `CONTACT_HOTEL` means erxes refused the step (a customer, a payment): tell the guest to contact the hotel. Anything else that goes wrong on our side answers 500 in the same shape.
+
+**Limits** are per organisation: 1200 calls a minute. Past it, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
 
 | Group        | Route                                                                            | Purpose                                                                                |
 | ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Catalog      | `GET /properties`                                                                | The active property for this key, in an array                                          |
+| Catalog      | `GET /properties`                                                                | The active property for this portal, in an array                                       |
 | Catalog      | `GET /properties/{id}`                                                           | Details, policies, check-in times, tax, room types, rate plans with cancellation rules |
 | Availability | `GET /availability?propertyId=&checkIn=&checkOut=&adults=&children=&roomTypeId=` | Rooms left per room type, and each rate plan's price per night and total               |
 | Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                               |
@@ -45,15 +51,15 @@ Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 
 
 ## Customers
 
-Guests sign in with erxes, not with this API. They sign in to the hotel's website: one per organisation, the same one the key belongs to.
+Guests sign in with erxes, not with this API. They sign in to the property's website: its portal in erxes, the same one the portal token is for.
 
-1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **website id**.
-2. **Create an account:** `GET /core/v1/customer-auth/fields?website=<website id>` lists the extra fields guests may fill in. `POST /core/v1/customer-auth/sign-up` with `{ "website", "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/customer-auth/sign-up/confirm` with `{ "website", "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
-3. **Sign in:** `POST /core/v1/customer-auth/code` with `{ "website", "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/customer-auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
+1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **portal id**.
+2. **Create an account:** `GET /core/v1/customer-auth/fields?portal=<portal id>` lists the extra fields guests may fill in. `POST /core/v1/customer-auth/sign-up` with `{ "portal", "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/customer-auth/sign-up/confirm` with `{ "portal", "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
+3. **Sign in:** `POST /core/v1/customer-auth/code` with `{ "portal", "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/customer-auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
 
-A browser must run on one of the website's web addresses: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another website, another plugin's or another hotel's, answers 401.
+A browser must run on one of the website's web addresses: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another portal, another plugin's or another hotel's, answers 401.
 
-- **When booking:** send the token as `Authorization: Bearer <token>` with `x-api-key` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. With any `Authorization` header, a token that is invalid, expired or for another website makes every website call answer 401, so send it only for a signed-in guest.
+- **When booking:** send the token as `Authorization: Bearer <token>` with `X-Portal-Token` on `POST /reservations`. The guest becomes the booker and sees the booking under `/customer`. With any `Authorization` header, a token that is invalid, expired or for another portal makes every website call answer 401, so send it only for a signed-in guest.
 - **Their own bookings at this property:** the app calls `/customer/*` with only the token: `GET /customer/me`, `GET /customer/reservations` (latest check-in first, 100 at a time; `limit` and `offset` reach the rest), `GET /customer/reservations/{number}`, `POST /customer/reservations/{number}/pay`, `POST /customer/reservations/{number}/cancel` (optional `reason`).
 - **What they see:** website bookings made while signed in, and bookings the hotel made with them as the booker (the desk finds the booker by email or phone). A website booking made without signing in, even with the same email or phone, is found only with its code. Another guest's booking answers 404.
 - **Pay and cancel** work as on the website API, for website bookings only. Others answer 409 `NOT_BOOKED_ONLINE`: the hotel changes them.

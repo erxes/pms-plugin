@@ -61,8 +61,9 @@ without line-by-line review.
   scripts, which get the token from core with an API key; `/api/openapi/member.json`
   documents them (the manifest's `api.docs`) and core's Settings › Developer › API
   reference shows it. Renaming a procedure breaks those scripts.
-- A hotel's website calls `/public/v1` with its key (`x-api-key`), which names its
-  organisation; `/api/openapi/website.json` documents it and `docs/public-api.md`
+- A hotel's website server calls `/public/v1` with `X-Portal-Token`, a core token for
+  its portal's customer key (Settings › API keys › Customer keys), which names its
+  organisation and portal; PMS issues no keys. `/api/openapi/portal.json` documents it and `docs/public-api.md`
   says how. Its outputs are their own schemas, so no internal field leaks.
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
   table or column, `verify` before calling a change done.

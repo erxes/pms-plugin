@@ -2,7 +2,7 @@ import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { sentToGuests } from '#/test/fake-team.ts';
-import { coreWebsite } from '#/test/fake-websites.ts';
+import { corePortal } from '#/test/fake-portals.ts';
 import { websiteKey } from '#/test/website.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -94,9 +94,9 @@ describe('messages to guests', () => {
     await runQueuedJobs(org);
 
     expect(told(org, 'pms.guest.confirmed')).toEqual([
-      expect.objectContaining({ websiteId: coreWebsite(org)?.id }),
+      expect.objectContaining({ portalId: corePortal(org)?.id }),
     ]);
-    expect(coreWebsite(org)?.id).toBeTruthy();
+    expect(corePortal(org)?.id).toBeTruthy();
   });
 
   it('tells the guest about new dates, not about notes or a room assigned', async () => {

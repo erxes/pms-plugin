@@ -42,13 +42,13 @@ const memberDoc = pluginOpenApi(router, {
   prefix: '/v1',
 });
 
-/** `/public/v1`, outside `api.url`: what a hotel's website calls with its API key. */
-const websiteDoc = pluginOpenApi(websiteRouter, {
+/** `/public/v1`, outside `api.url`: what a hotel's website server calls with its portal token. */
+const portalDoc = pluginOpenApi(websiteRouter, {
   plugin: PLUGIN,
-  audience: 'website',
-  title: `${manifest.title} website API`,
+  audience: 'portal',
+  title: `${manifest.title} portal API`,
   version: manifest.version,
-  description: "What a hotel's website calls with its API key (docs/public-api.md).",
+  description: "What a hotel's website server calls with its portal token (docs/public-api.md).",
   server: config.publicUrl,
   prefix: '/public/v1',
 });
@@ -64,7 +64,7 @@ const customerDoc = pluginOpenApi(customerRouter, {
   prefix: '/customer',
 });
 
-const docs = { member: memberDoc, website: websiteDoc, customer: customerDoc };
+const docs = { member: memberDoc, portal: portalDoc, customer: customerDoc };
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {

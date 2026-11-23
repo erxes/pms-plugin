@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import { WebOrigin } from '@erxes/core-contract';
 import { createSelectSchema } from 'drizzle-zod';
@@ -10,8 +9,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { WEBSITE_GROUPS, websiteAccess } from '#/db/schema/website.ts';
 import { callsCore, needs, signedIn, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
-import { hashKey } from '../services/keys.ts';
-import { keepCoreId, linkedWebsite, saveInCore, websiteRow } from '../services/coreWebsite.ts';
+import { keepPortalId, linkedPortal, saveInCore, websiteRow } from '../services/corePortal.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 
 export type WebsiteGroup = (typeof WEBSITE_GROUPS)[number];
@@ -32,7 +30,6 @@ const withNeeds = (groups: WebsiteGroup[]) =>
 
 const Access = createSelectSchema(websiteAccess).pick({
   enabled: true,
-  keyPreview: true,
   access: true,
   domain: true,
   name: true,
@@ -41,8 +38,8 @@ const Access = createSelectSchema(websiteAccess).pick({
 
 const Settings = Access.extend({
   address: z.string(),
-  /** Core's id for the website: what its sign-in calls name. */
-  websiteId: z.string().nullable(),
+  /** Core's portal of the website: what its sign-in calls name, and its customer keys are for. */
+  portalId: z.string().nullable(),
 });
 
 const ADDRESS = `${config.publicUrl}/public/v1`;
@@ -66,12 +63,11 @@ const readAccess = async (tx: Tx, propertyId: string, name: string) => {
   const [row] = await tx
     .select({
       enabled: websiteAccess.enabled,
-      keyPreview: websiteAccess.keyPreview,
       access: websiteAccess.access,
       domain: websiteAccess.domain,
       name: websiteAccess.name,
       origins: websiteAccess.origins,
-      websiteId: websiteAccess.coreWebsiteId,
+      portalId: websiteAccess.portalId,
     })
     .from(websiteAccess)
     .where(eq(websiteAccess.propertyId, propertyId));
@@ -79,12 +75,11 @@ const readAccess = async (tx: Tx, propertyId: string, name: string) => {
   return {
     ...(row ?? {
       enabled: false,
-      keyPreview: null,
       access: [],
       domain: '',
       name,
       origins: [],
-      websiteId: null,
+      portalId: null,
     }),
     address: ADDRESS,
   };
@@ -102,7 +97,7 @@ const get = signedIn
     const { orgId } = member;
     const { name } = await withOrg(orgId, (tx) => loadProperty(tx, propertyId));
 
-    await linkedWebsite(orgId, propertyId);
+    await linkedPortal(orgId, propertyId);
 
     return withOrg(orgId, (tx) => readAccess(tx, propertyId, name));
   });
@@ -136,31 +131,7 @@ const update = writes(PERMISSIONS.settingsManage)
     return readAccess(tx, propertyId, name);
   });
 
-const replaceKey = writes(PERMISSIONS.settingsManage)
-  .input(InProperty)
-  .output(Access.pick({ keyPreview: true }).extend({ key: z.string() }))
-  .handler(async ({ input: { propertyId }, context: { tx, member } }) => {
-    const { name } = await loadProperty(tx, propertyId);
-    const key = `sk_${member.orgId}_${randomBytes(32).toString('hex')}`;
-    const keyPreview = `sk_…${key.slice(-4)}`;
-    const keyHash = hashKey(key).toString('hex');
-
-    await tx
-      .insert(websiteAccess)
-      .values({ orgId: member.orgId, propertyId, name, keyHash, keyPreview })
-      .onConflictDoUpdate({ target, set: { keyHash, keyPreview } });
-    await recordAudit(tx, {
-      orgId: member.orgId,
-      userId: member.userId,
-      action: 'pms.website.key_replaced',
-      targetType: 'settings',
-      targetId: propertyId,
-    });
-
-    return { key, keyPreview };
-  });
-
-/** Where guests sign in: the website's name and web addresses, saved in core first. */
+/** Where guests sign in: the website's name and web addresses, saved as its portal in core first. */
 const updateSignIn = callsCore(PERMISSIONS.settingsManage)
   .input(
     InProperty.extend({
@@ -181,14 +152,14 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
       return websiteRow(tx, orgId, propertyId, property.name);
     });
 
-    const coreWebsiteId = await saveInCore(orgId, { id: row.id, name, origins });
+    const portalId = await saveInCore(orgId, { id: row.id, name, origins });
 
     return withOrg(orgId, async (tx) => {
       await tx
         .update(websiteAccess)
         .set({ name, domain, origins })
         .where(eq(websiteAccess.propertyId, propertyId));
-      await keepCoreId(tx, propertyId, coreWebsiteId);
+      await keepPortalId(tx, propertyId, portalId);
       await recordAudit(tx, {
         orgId,
         userId: member.userId,
@@ -202,4 +173,4 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
     });
   });
 
-export const websiteAccessProcedures = { get, update, replaceKey, updateSignIn };
+export const websiteAccessProcedures = { get, update, updateSignIn };

@@ -12,25 +12,25 @@ const linesOf = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 
-const WebsiteIdRow = ({ websiteId }: { websiteId: string | null }) => {
+const PortalIdRow = ({ portalId }: { portalId: string | null }) => {
   const { t } = useTranslation('pms');
 
   return (
     <div className="flex min-w-0 flex-col gap-1 text-sm">
-      <Label>{t('Website id')}</Label>
-      {websiteId ? (
-        <CopyText value={websiteId}>
-          <code className="break-all">{websiteId}</code>
+      <Label>{t('Portal id')}</Label>
+      {portalId ? (
+        <CopyText value={portalId}>
+          <code className="break-all">{portalId}</code>
         </CopyText>
       ) : (
         <span className="text-muted-foreground">
-          {t('website-id-none', 'Save the web addresses to get one.')}
+          {t('website-portal-none', 'Save the web addresses to get one.')}
         </span>
       )}
       <span className="text-xs text-muted-foreground">
         {t(
-          'website-id-hint',
-          'For website developers: send it as website in the sign-in calls to erxes.',
+          'website-portal-hint',
+          'For website developers: send it as portal in the sign-in calls to erxes.',
         )}
       </span>
     </div>
@@ -65,7 +65,7 @@ export const WebsiteSignIn = ({ access, propertyId }: { access: Access; property
           )}
         </span>
       </div>
-      <WebsiteIdRow websiteId={access.websiteId} />
+      <PortalIdRow portalId={access.portalId} />
       <div className="flex flex-col gap-1">
         <Label htmlFor={nameId}>{t('Website name')}</Label>
         <Input

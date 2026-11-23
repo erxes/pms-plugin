@@ -282,7 +282,7 @@ describe('customer API', () => {
       domain: 'stay.example.mn',
       name: 'Khan Hotel Ulaanbaatar',
       origins: ['https://stay.example.mn'],
-      websiteId: before.websiteId,
+      portalId: before.portalId,
     });
     expect((await send('/customer/me', { token, origin: 'https://stay.example.mn' })).status).toBe(
       200,

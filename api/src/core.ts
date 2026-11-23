@@ -110,7 +110,7 @@ export const manifest = {
     url: `${config.publicUrl}/api`,
     docs: [
       { audience: 'member', path: '/openapi/member.json' },
-      { audience: 'website', path: '/openapi/website.json' },
+      { audience: 'portal', path: '/openapi/portal.json' },
       { audience: 'customer', path: '/openapi/customer.json' },
     ],
   },
@@ -123,8 +123,8 @@ export const manifest = {
     'payments:write',
     'notifications:write',
     'users:read',
-    // The hotel's website, where guests sign in (`modules/website/services/coreWebsite.ts`).
-    'websites:write',
+    // The hotel's website, where guests sign in (`modules/website/services/corePortal.ts`).
+    'portals:write',
   ],
   subscriptions: [
     'core.payment.*',

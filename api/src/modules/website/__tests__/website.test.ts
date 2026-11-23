@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { inOrder } from '#/lib/sequence.ts';
-import { coreWebsite } from '#/test/fake-websites.ts';
+import { corePortal } from '#/test/fake-portals.ts';
 import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
   ALL_GROUPS,
@@ -18,18 +18,15 @@ const Items = z.object({ items: z.array(Body) });
 const stayQuery = (place: Hotel, adults = 2) =>
   `/availability?propertyId=${place.property.id}&checkIn=${daysFromNow(10)}&checkOut=${daysFromNow(12)}&adults=${adults}`;
 
-describe('website API key', () => {
-  it('issues independent keys and limits each website to its property', async () => {
+describe('website API on a portal', () => {
+  it("limits each website's portal to its property", async () => {
     const client = clientAs(newOrg());
     const first = await hotel(client);
     const second = await hotel(client);
     const firstId = first.property.id;
     const secondId = second.property.id;
-
-    await client.website.update({ propertyId: firstId, enabled: true, access: [...ALL_GROUPS] });
-    await client.website.update({ propertyId: secondId, enabled: true, access: [...ALL_GROUPS] });
-    const firstKey = (await client.website.replaceKey({ propertyId: firstId })).key;
-    const secondKey = (await client.website.replaceKey({ propertyId: secondId })).key;
+    const firstKey = await website(client, firstId);
+    const secondKey = await website(client, secondId);
 
     expect(
       Items.parse((await call('/properties', firstKey)).body).items.map((item) => item.id),
@@ -39,67 +36,44 @@ describe('website API key', () => {
     ).toEqual([secondId]);
     expect((await call(`/properties/${secondId}`, firstKey)).status).toBe(404);
 
-    await client.website.replaceKey({ propertyId: firstId });
+    await client.website.update({ propertyId: firstId, enabled: false, access: [] });
 
     expect((await call('/properties', firstKey)).status).toBe(401);
     expect((await call('/properties', secondKey)).status).toBe(200);
   });
 
-  it('refuses calls without a key, with a wrong one, an old one or while turned off', async () => {
+  it('shows staff the portal and what its server may do, and no key', async () => {
     const client = clientAs(newOrg());
     const { property } = await hotel(client);
-    const old = await website(client, property.id);
-    const key = await website(client, property.id);
 
-    expect((await call('/properties')).status).toBe(401);
-    expect(
-      (await call('/properties', `${key.slice(0, -1)}${key.endsWith('0') ? '1' : '0'}`)).status,
-    ).toBe(401);
-    expect((await call('/properties', old)).status).toBe(401);
-    expect((await call('/properties', key)).status).toBe(200);
+    await website(client, property.id);
 
-    await client.website.update({
-      propertyId: property.id,
-      enabled: false,
-      access: [...ALL_GROUPS],
-    });
-
-    expect((await call('/properties', key)).status).toBe(401);
-  });
-
-  it('shows staff only a preview of the key, never the key or its hash', async () => {
-    const client = clientAs(newOrg());
-    const { property } = await hotel(client);
-    const key = await website(client, property.id);
     const access = await client.website.get({ propertyId: property.id });
 
-    expect(JSON.stringify(access)).not.toContain(key.slice(-60));
-    expect(access.keyPreview).toBe(`sk_…${key.slice(-4)}`);
     expect(Object.keys(access).toSorted()).toEqual([
       'access',
       'address',
       'domain',
       'enabled',
-      'keyPreview',
       'name',
       'origins',
-      'websiteId',
+      'portalId',
     ]);
   });
 
-  it('saves a website made before sign-in in core once staff open its settings', async () => {
+  it('saves a website made before sign-in as a portal in core once staff open its settings', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const { property } = await hotel(client);
 
-    expect((await client.website.get({ propertyId: property.id })).websiteId).toBeNull();
+    expect((await client.website.get({ propertyId: property.id })).portalId).toBeNull();
 
-    await client.website.replaceKey({ propertyId: property.id });
+    await client.website.update({ propertyId: property.id, enabled: true, access: ['catalog'] });
 
-    const { websiteId } = await client.website.get({ propertyId: property.id });
+    const { portalId } = await client.website.get({ propertyId: property.id });
 
-    expect(coreWebsite(org)).toMatchObject({ id: websiteId, name: property.name, origins: [] });
-    expect((await client.website.get({ propertyId: property.id })).websiteId).toBe(websiteId);
+    expect(corePortal(org)).toMatchObject({ id: portalId, name: property.name, origins: [] });
+    expect((await client.website.get({ propertyId: property.id })).portalId).toBe(portalId);
   });
 
   it("sees only its own organisation's properties", async () => {
@@ -108,7 +82,8 @@ describe('website API key', () => {
     const ours = await hotel(mine);
     const other = await hotel(theirs);
     const key = await website(mine, ours.property.id);
-    const theirKey = await website(theirs, other.property.id);
+
+    await website(theirs, other.property.id);
 
     const listed = Items.parse((await call('/properties', key)).body);
 
@@ -119,11 +94,6 @@ describe('website API key', () => {
       body: { code: 'NOT_FOUND', message: 'No such property', data: { record: 'property' } },
     });
     expect((await call(stayQuery(other), key)).status).toBe(404);
-
-    const secretOfTheirs = theirKey.slice(theirKey.lastIndexOf('_'));
-    const mineWithTheirSecret = `${key.slice(0, key.lastIndexOf('_'))}${secretOfTheirs}`;
-
-    expect((await call('/properties', mineWithTheirSecret)).status).toBe(401);
   });
 
   it('hides a property when it is archived', async () => {
@@ -285,7 +255,7 @@ describe('website limits', () => {
       Promise.all(
         Array.from({ length: 100 }, () =>
           fetch(`${address()}/public/v1/properties`, {
-            headers: { 'x-api-key': busy },
+            headers: { 'x-portal-token': busy },
           }).then((response) => response.arrayBuffer()),
         ),
       ),
@@ -301,7 +271,7 @@ describe('website limits', () => {
 
 describe('website document', () => {
   it('documents the website routes, readable from any origin', async () => {
-    const response = await fetch(`${address()}/api/openapi/website.json`, {
+    const response = await fetch(`${address()}/api/openapi/portal.json`, {
       headers: { origin: 'https://acme.example.com' },
     });
 

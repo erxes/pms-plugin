@@ -8,6 +8,7 @@ const Booked = z.object({ number: z.string(), code: z.string() });
 
 test('a booking from the hotel’s website reaches the desk, and the guest cancels it', async ({
   page,
+  api,
   pms,
   hotel,
   request,
@@ -21,11 +22,14 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
     access: ['catalog', 'availability', 'booking'],
   });
 
-  const { key } = await pms.website.replaceKey({ propertyId });
+  // The website's server gets a customer key for the website's portal and trades it at core.
+  const { portalId } = await pms.website.get({ propertyId });
+  const { secret } = await api.portals.createKey({ id: portalId ?? '', name: 'Захиалгын сайт' });
+  const { accessToken } = await api.portalAuth.token({ key: secret });
 
   const site = async (path: string, data: Record<string, unknown>) => {
     const answer = await request.post(`${pluginURL}/public/v1${path}`, {
-      headers: { 'x-api-key': key },
+      headers: { 'x-portal-token': accessToken },
       data,
     });
 

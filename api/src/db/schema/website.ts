@@ -5,22 +5,19 @@ import { properties } from './property.ts';
 
 export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
-/** What core's Settings › Websites calls the hotel's website until staff name it. */
+/** What core's Settings › Portals calls the hotel's website until staff name it. */
 export const WEBSITE_NAME = 'Hotel website';
 
 /**
- * A property's website: what it may do with its key, and where its guests sign
- * in. The key names its organisation (`sk_<org id>_<secret>`), so a request finds this row under
- * row-level security. Only a hash is kept, so a database leak gives no working key. The row is
- * a website in core too (`coreWebsiteId`): guests sign in to it, from its `origins`.
+ * A property's website: what its server may do through the website API, and where its guests
+ * sign in. The row is a portal in core (`portalId`): guests sign in to it, from its `origins`,
+ * and its server calls with a token core gives for the portal's customer key.
  */
 export const websiteAccess = table(
   'website_access',
   {
     ...base(),
     enabled: boolean().notNull().default(false),
-    keyHash: text(),
-    keyPreview: text(),
     access: text({ enum: WEBSITE_GROUPS }).array().notNull().default([]),
     // A legacy row that served several properties is kept disabled with no property.
     propertyId: text(),
@@ -28,12 +25,11 @@ export const websiteAccess = table(
     domain: text().notNull().default(''),
     name: text().notNull().default(WEBSITE_NAME),
     origins: text().array().notNull().default([]),
-    coreWebsiteId: text(),
+    portalId: text(),
   },
   (t) => [
     uniqueIndex('pms_website_access_org_property_key').on(t.orgId, t.propertyId),
-    uniqueIndex('pms_website_access_org_hash_key').on(t.orgId, t.keyHash),
-    uniqueIndex('pms_website_access_org_core_website_key').on(t.orgId, t.coreWebsiteId),
+    uniqueIndex('pms_website_access_org_portal_key').on(t.orgId, t.portalId),
     foreignKey({
       columns: [t.orgId, t.propertyId],
       foreignColumns: [properties.orgId, properties.id],

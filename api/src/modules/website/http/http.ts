@@ -1,4 +1,4 @@
-import { type CustomerSignIn, verifyCustomerToken } from '@erxes/plugin-sdk';
+import { type CustomerSignIn, verifyCustomerToken, verifyPortalToken } from '@erxes/plugin-sdk';
 import { OpenAPIHandler } from '@orpc/openapi/node';
 import { onError } from '@orpc/server';
 import { BodyLimitPlugin } from '@orpc/server/node';
@@ -7,8 +7,8 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { rateLimit } from 'express-rate-limit';
 import { config } from '#/config.ts';
 import { logFailure, notVerified } from '#/lib/failures.ts';
-import { siteOfKey, siteOfWebsite } from '../services/keys.ts';
-import { signedInWebsite } from '../services/coreWebsite.ts';
+import { siteOfPortal } from '../services/sites.ts';
+import { signedInWebsite } from '../services/corePortal.ts';
 import { websiteBooking } from '../procedures/booking.ts';
 import { websiteCatalog } from '../procedures/catalog.ts';
 import { customerRouter } from '../procedures/customer.ts';
@@ -41,47 +41,46 @@ const customerOf = (authorization: string | undefined) =>
     notVerified('A customer token'),
   );
 
+/** The portal core gave a portal token for, or null when it isn't valid. */
+const portalOf = (token: string) =>
+  verifyPortalToken(token, { coreUrl: config.coreUrl }).catch(notVerified('A portal token'));
+
 const sites = new WeakMap<Request, Site>();
 
 /**
- * With no key, a guest's token core issued (core's agents send one) stands for the hotel's
- * website the guest signed in to. A wrong token costs no database read, so it needs no
- * flooding guard.
+ * With no portal token, a guest's token core issued (core's agents send one) stands for the
+ * hotel's website the guest signed in to. A wrong token costs no database read.
  */
 const guestSite = async (req: Request, res: Response, next: NextFunction) => {
   const { authorization } = req.headers;
   const customer = authorization ? await customerOf(authorization) : null;
-  const found = customer ? await siteOfWebsite(customer.orgId, customer.websiteId) : null;
+  const found = customer ? await siteOfPortal(customer.orgId, customer.portalId) : null;
 
   if (!customer || !found) {
-    return unauthorized(res, 'API key required');
+    return unauthorized(res, 'Portal token required');
   }
 
   sites.set(req, { ...found, customer });
   next();
 };
 
-const websiteKey = async (req: Request, res: Response, next: NextFunction) => {
-  const key = req.header('x-api-key');
+/** The website's server, with a token core gave for its portal's customer key. */
+const portalSite = async (req: Request, res: Response, next: NextFunction) => {
+  const token = req.header('x-portal-token');
 
-  if (!key) return guestSite(req, res, next);
+  if (!token) return guestSite(req, res, next);
 
-  const found = await siteOfKey(key, req.ip ?? 'unknown');
+  const portal = await portalOf(token);
+  const found = portal ? await siteOfPortal(portal.orgId, portal.portalId) : null;
 
-  if (found === 'flooding') {
-    res.status(429).json(TOO_MANY);
-
-    return;
-  }
-
-  if (!found) return unauthorized(res, 'Invalid API key');
+  if (!found) return unauthorized(res, 'Invalid portal token');
 
   const { authorization } = req.headers;
   const signedIn = authorization ? await customerOf(authorization) : null;
 
-  // A guest who signed in to the key's own website, not to another hotel's or another plugin's.
+  // A guest who signed in to this portal, not to another hotel's or another plugin's.
   const customer =
-    signedIn?.orgId === found.orgId && signedIn.websiteId === found.websiteId ? signedIn : null;
+    signedIn?.orgId === found.orgId && signedIn.portalId === found.portalId ? signedIn : null;
 
   if (authorization && !customer) return unauthorized(res, 'Sign in again');
 
@@ -97,10 +96,10 @@ const TOO_MANY = {
 
 /**
  * The visitor a website says it is calling for (`x-visitor-id`): any id it keeps per visitor.
- * A call with a guest's token and no key is that guest's.
+ * A call with a guest's token and no portal token is that guest's.
  */
 const visitorOf = (req: Request) => {
-  const guest = req.header('x-api-key') ? null : sites.get(req)?.customer;
+  const guest = req.header('x-portal-token') ? null : sites.get(req)?.customer;
 
   if (guest) return `customer:${guest.customerId}`;
 
@@ -134,7 +133,7 @@ const perVisitor = (perMinute: number, eachVisitor: number) =>
     (req) => `${sites.get(req)?.orgId ?? 'unknown'}:${visitorOf(req) ?? ''}`,
   );
 
-/** `/public/v1`: what a hotel's website calls with its API key, server to server. */
+/** `/public/v1`: what a hotel's website calls with its portal token, server to server. */
 export const websiteApi = () => {
   const router = express.Router();
 
@@ -143,7 +142,7 @@ export const websiteApi = () => {
     plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
   });
 
-  router.use(websiteKey);
+  router.use(portalSite);
   router.use(perSite(1200));
   router.post(['/holds', '/reservations'], perVisitor(120, 10));
   router.post('/reservations/lookup', perVisitor(60, 10));
@@ -152,7 +151,7 @@ export const websiteApi = () => {
   router.use(async (req, res, next) => {
     const site = sites.get(req);
 
-    if (!site) return unauthorized(res, 'API key required');
+    if (!site) return unauthorized(res, 'Portal token required');
 
     const { matched } = await handler.handle(req, res, { prefix: PREFIX, context: { site } });
 
@@ -174,7 +173,7 @@ const guests = new WeakMap<Request, Guest>();
 
 const signedInGuest = async (req: Request, res: Response, next: NextFunction) => {
   const customer = await customerOf(req.headers.authorization);
-  const website = customer && (await signedInWebsite(customer.orgId, customer.websiteId));
+  const website = customer && (await signedInWebsite(customer.orgId, customer.portalId));
 
   if (!customer || !website) return unauthorized(res, 'Sign in again');
 

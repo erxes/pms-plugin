@@ -50,14 +50,14 @@ test('website settings stay with the selected property', async ({ page, pms, hot
     currency: 'MNT',
   });
 
-  const { keyPreview } = await pms.website.replaceKey({ propertyId });
+  const { portalId } = await pms.website.get({ propertyId });
 
   await page.goto(`/pms/settings/website?property=${propertyId}`);
 
   const switcher = page.getByRole('complementary').getByRole('button', { name: /Буудал солих/u });
   const domain = page.getByRole('textbox', { name: 'Сайтын хаяг', exact: true });
 
-  await expect(page.getByText(keyPreview ?? '', { exact: true })).toBeVisible();
+  await expect(page.getByText(portalId ?? '', { exact: true })).toBeVisible();
   await expect(page.getByText('Харуулах буудлууд', { exact: true })).toHaveCount(0);
   await domain.fill('book.example.mn');
   await page.getByRole('textbox', { name: 'Вэб хаягууд' }).fill('https://book.example.mn');
@@ -69,14 +69,16 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   await switcher.click();
   await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/settings/website?property=${other.id}`);
-  await expect(page.getByText('Түлхүүр алга', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('ID авахын тулд вэб хаягуудаа хадгална уу.', { exact: true }),
+  ).toBeVisible();
   await expect(domain).toHaveValue('');
 
   await switcher.click();
   await page.getByRole('menuitemradio', { name: hotel.property.name, exact: true }).click();
   await page.reload();
   await expect(domain).toHaveValue('book.example.mn');
-  await expect(page.getByText(keyPreview ?? '', { exact: true })).toBeVisible();
+  await expect(page.getByText(portalId ?? '', { exact: true })).toBeVisible();
   await expectAccessible(page);
 });
 

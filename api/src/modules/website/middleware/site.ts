@@ -9,13 +9,13 @@ import { ERRORS, fail } from '#/lib/errors.ts';
 import type { WebsiteGroup } from '../procedures/access.ts';
 import { type Plan, planOf } from '../rules/plan.ts';
 
-/** A website's request: its organisation and what it may do, from the API key, and the guest if signed in. */
+/** A website's request: its organisation and what it may do, from its portal, and the guest if signed in. */
 export interface Site {
   orgId: string;
   access: WebsiteGroup[];
   propertyId: string;
-  /** Core's id for the hotel's website: a guest's token must be for it. */
-  websiteId: string | null;
+  /** Core's portal of the hotel's website: a guest's token must be for it. */
+  portalId: string;
   customer: CustomerSignIn | null;
 }
 

@@ -38,7 +38,11 @@ describe('the website API at its edges', () => {
     const holdAs = async (visitor: string, tag: string) => {
       const response = await fetch(`${address()}/public/v1/holds`, {
         method: 'POST',
-        headers: { 'x-api-key': key, 'x-visitor-id': visitor, 'content-type': 'application/json' },
+        headers: {
+          'x-portal-token': key,
+          'x-visitor-id': visitor,
+          'content-type': 'application/json',
+        },
         body: JSON.stringify(holdFor(place, tag, 40, 41)),
       });
 
@@ -63,7 +67,7 @@ describe('the website API at its edges', () => {
 
     const response = await fetch(`${address()}/public/v1/reservations/lookup`, {
       method: 'POST',
-      headers: { 'x-api-key': key, 'content-type': 'application/json' },
+      headers: { 'x-portal-token': key, 'content-type': 'application/json' },
       body: JSON.stringify({ code: 'A'.repeat(200_000), email: guest.email }),
     });
 
@@ -217,11 +221,11 @@ describe('a signed-in guest at the edges', () => {
 
     await websiteKey(client, elsewhere.property.id);
 
-    const { websiteId } = await client.website.get({ propertyId: elsewhere.property.id });
+    const { portalId } = await client.website.get({ propertyId: elsewhere.property.id });
 
-    if (!websiteId) throw new Error('The second site must be linked to core');
+    if (!portalId) throw new Error('The second site must be a portal in core');
 
-    const otherToken = await tokenFor(org, customer.id, '15m', websiteId);
+    const otherToken = await tokenFor(org, customer.id, '15m', portalId);
 
     const cancelled = await send(`/customer/reservations/${numbers[0]}/cancel`, {
       token: otherToken,

@@ -3,7 +3,7 @@ import type { Customer, Product } from '@erxes/core-contract';
 import type { ORPCError } from '@orpc/server';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
-import { fakeWebsites } from './fake-websites.ts';
+import { fakePortals } from './fake-portals.ts';
 import { assertUp, changed, dataOf, missing, now, type OrgData } from './fake-org-data.ts';
 
 const blankCustomer = (fields: Partial<Customer>): Customer => ({
@@ -193,7 +193,7 @@ export const fakeCore = {
       products: products(data),
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
-      websites: fakeWebsites(org),
+      portals: fakePortals(org),
       saas: {
         pluginPlan: async () => ({
           saas: true,

@@ -1,13 +1,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Checkbox, CopyText, Label, Skeleton, Switch, useConfirm } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { Checkbox, CopyText, Label, Skeleton, Switch } from 'erxes-ui';
+import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Section } from './form/Section.tsx';
-import { useConfirmLabels } from '~/lib/confirm.ts';
 import type { Access, Group, Save } from '@/settings/types/websiteAccess.ts';
 import { GROUP_ORDER } from '@/settings/constants/websiteAccess.ts';
 import { WebsiteSignIn } from './WebsiteSignIn.tsx';
@@ -43,65 +42,24 @@ const CheckRow = ({
   );
 };
 
-const KeyRow = ({ access, propertyId }: { access: Access; propertyId: string }) => {
+/** Where the website's server calls, and how it gets its token: a customer key from core. */
+const AddressRow = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
-  const { confirm } = useConfirm();
-  const confirmLabels = useConfirmLabels();
-  const [fresh, setFresh] = useState<string | null>(null);
-
-  const replace = useMutation(
-    orpc.website.replaceKey.mutationOptions(useAfterChange(({ key }) => setFresh(key))),
-  );
-
-  const make = async () => {
-    if (access.keyPreview) {
-      await confirm({
-        message: t('Replace the API key?'),
-        options: {
-          ...confirmLabels,
-          description: t('website-replace-hint', 'The current key stops working at once.'),
-          okLabel: t('Replace'),
-          variants: { ok: 'destructive' },
-        },
-      });
-    }
-
-    replace.mutate({ propertyId });
-  };
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label>{t('API address')}</Label>
-          <CopyText value={access.address}>
-            <code className="break-all">{access.address}</code>
-          </CopyText>
-        </div>
-        <div className="flex min-w-0 flex-col gap-1">
-          <Label>{t('API key')}</Label>
-          <div className="flex items-center gap-2">
-            <code>{access.keyPreview ?? t('No key yet')}</code>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={replace.isPending}
-              onClick={() => void make()}
-            >
-              {access.keyPreview ? t('Replace key') : t('Create key')}
-            </Button>
-          </div>
-        </div>
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label>{t('API address')}</Label>
+        <CopyText value={access.address}>
+          <code className="break-all">{access.address}</code>
+        </CopyText>
       </div>
-      {fresh && (
-        <output className="flex flex-col gap-2 rounded-md border border-dashed p-3 text-sm">
-          <span>{t('website-key-once', 'Copy this key now. It is not shown again.')}</span>
-          <CopyText value={fresh}>
-            <code className="break-all">{fresh}</code>
-          </CopyText>
-        </output>
-      )}
+      <span className="text-xs text-muted-foreground">
+        {t(
+          'website-key-hint',
+          "Make the website server's key in Settings › API keys › Customer keys, for this website's portal. The server trades it at erxes for a portal token and sends it as X-Portal-Token.",
+        )}
+      </span>
     </div>
   );
 };
@@ -149,15 +107,13 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
         <div className="flex min-w-0 flex-col gap-1">
           <Label htmlFor={switchId}>{t('Website API on')}</Label>
           <span className="text-xs text-muted-foreground">
-            {access.keyPreview
-              ? t('website-on-hint', 'Off stops every call at once. The key stays.')
-              : t('website-needs-key', 'Create a key first.')}
+            {t('website-on-hint', 'Off stops every call at once.')}
           </span>
         </div>
         <Switch
           id={switchId}
           checked={access.enabled}
-          disabled={!access.keyPreview || update.isPending}
+          disabled={update.isPending}
           onCheckedChange={(enabled) => save({ enabled })}
         />
       </div>
@@ -189,10 +145,10 @@ const PropertyWebsite = ({ propertyId }: { propertyId: string }) => {
 
   return (
     <>
-      <KeyRow access={access.data} propertyId={propertyId} />
+      <AddressRow access={access.data} />
       <AccessRows access={access.data} propertyId={propertyId} />
       <WebsiteSignIn
-        key={access.data.websiteId ?? 'new'}
+        key={access.data.portalId ?? 'new'}
         access={access.data}
         propertyId={propertyId}
       />
@@ -210,7 +166,7 @@ export const WebsiteApi = () => {
       title={t('Website API')}
       description={t(
         'website-hint',
-        'Connect this property’s booking website. Keep its API key on the website server. Access changes save at once.',
+        'Connect this property’s booking website. Keep its customer key on the website server. Access changes save at once.',
       )}
     >
       {property ? (

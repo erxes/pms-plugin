@@ -310,12 +310,12 @@ describe('guest service orders', () => {
 
     await websiteKey(client, other.property.id);
 
-    const { websiteId } = await client.website.get({ propertyId: other.property.id });
+    const { portalId } = await client.website.get({ propertyId: other.property.id });
     const { customerId } = reservation;
 
-    if (!customerId || !websiteId) throw new Error('The guest and second site must exist');
+    if (!customerId || !portalId) throw new Error('The guest and second site must exist');
 
-    const otherToken = await tokenFor(org, customerId, '15m', websiteId);
+    const otherToken = await tokenFor(org, customerId, '15m', portalId);
 
     for (const body of [undefined, asked(massage.id)]) {
       await expect(send(`${path}/orders`, { token: otherToken, body })).resolves.toMatchObject({

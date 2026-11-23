@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { timelineOf } from '#/db/outbox.ts';
-import { coreWebsiteOf } from '#/modules/website/services/coreWebsite.ts';
+import { portalOf } from '#/modules/website/services/corePortal.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import {
   amount,
@@ -119,7 +119,7 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
 export const sendGuestNote = (orgId: string, note: GuestNote) =>
   refusedIsDone(orgId, note.key, async () => {
     const { created } = await core.forOrg(orgId).customerNotifications.create({
-      websiteId: await coreWebsiteOf(orgId, note.propertyId),
+      portalId: await portalOf(orgId, note.propertyId),
       customerIds: [note.customerId],
       kind: note.key,
       title: note.title.slice(0, 200),

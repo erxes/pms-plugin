@@ -310,7 +310,7 @@ describe('events from core', () => {
       fetch(`${address()}${path}`, {
         method: 'POST',
         headers: {
-          'x-api-key': key,
+          'x-portal-token': key,
           'content-type': 'application/json',
           ...(token ? { authorization: `Bearer ${token}` } : {}),
         },

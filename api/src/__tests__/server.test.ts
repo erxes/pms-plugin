@@ -66,7 +66,7 @@ describe('server', () => {
       headers: {
         authorization: 'Bearer session-secret',
         cookie: 'sid=cookie-secret',
-        'x-api-key': 'website-secret',
+        'x-portal-token': 'website-secret',
       },
     });
     logged.close();
