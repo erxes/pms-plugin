@@ -1,26 +1,35 @@
-import { IconChartPie, IconTable, IconTool } from '@tabler/icons-react';
-import { PageSubHeader, Tabs } from 'erxes-ui';
+import { TabButton } from 'erxes-ui';
+import { createSerializer } from 'nuqs';
 import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
+import { REPORT_SECTIONS, reportParams } from '@/reports/states/reportParams.ts';
 
-export const ReportSections = () => {
+type Section = (typeof REPORT_SECTIONS)[number];
+
+const serialize = createSerializer(reportParams);
+
+/** The report's sections, as links beside the breadcrumb that keep the chosen period. */
+export const ReportSections = ({ active }: { active: Section }) => {
   const { t } = useTranslation('pms');
+  const { search } = useLocation();
+
+  const labels: Record<Section, string> = {
+    overview: t('Overview'),
+    daily: t('By day'),
+  };
 
   return (
-    <PageSubHeader variant="flush" className="overflow-x-auto">
-      <Tabs.List variant="flush" aria-label={t('Reports')}>
-        <Tabs.Trigger value="daily">
-          <IconTable aria-hidden />
-          {t('By day')}
-        </Tabs.Trigger>
-        <Tabs.Trigger value="breakdown">
-          <IconChartPie aria-hidden />
-          {t('Report breakdown')}
-        </Tabs.Trigger>
-        <Tabs.Trigger value="operations">
-          <IconTool aria-hidden />
-          {t('Operations')}
-        </Tabs.Trigger>
-      </Tabs.List>
-    </PageSubHeader>
+    <nav aria-label={t('Reports')} className="flex flex-wrap items-center gap-1">
+      {REPORT_SECTIONS.map((section) => (
+        <TabButton
+          key={section}
+          active={section === active}
+          aria-current={section === active ? 'page' : undefined}
+          render={<Link to={serialize(search, { section })} />}
+        >
+          {labels[section]}
+        </TabButton>
+      ))}
+    </nav>
   );
 };

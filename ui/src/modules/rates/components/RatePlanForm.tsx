@@ -9,7 +9,7 @@ import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { PolicyFields } from './PolicyFields.tsx';
 import type { Plan } from '@/rates/types/plan.ts';
 import { MEAL_PLANS, NONE } from '@/rates/constants/rateOptions.ts';
@@ -145,12 +145,11 @@ export const RatePlanForm = ({
 }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
-  const [chosen, setChosen] = useState(propertyId);
   const after = useAfterChange(onSaved);
   const create = useMutation(orpc.ratePlan.create.mutationOptions(after));
   const update = useMutation(orpc.ratePlan.update.mutationOptions(after));
   const { error, isPending } = plan ? update : create;
-  const scope = plan?.propertyId ?? chosen ?? property?.id;
+  const scope = plan?.propertyId ?? propertyId ?? property?.id;
 
   const save = (form: FormData) => {
     if (plan) update.mutate({ id: plan.id, ...fieldsOf(form) });
@@ -172,7 +171,7 @@ export const RatePlanForm = ({
       }
     >
       <RowsNameCode name={plan?.name} code={plan?.code} />
-      {!plan && <PropertyRow value={scope} onChange={setChosen} />}
+      {!plan && <PropertyInput value={scope} />}
       <Details plan={plan} hideDescription={hideDescription} />
       <Derivation key={scope} plan={plan} propertyId={scope} />
       <Policy plan={plan} />

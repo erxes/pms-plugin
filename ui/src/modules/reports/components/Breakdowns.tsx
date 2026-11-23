@@ -1,0 +1,60 @@
+import { useFormat, useMoney } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { useLabel } from '~/lib/format.ts';
+import type { Summary } from '@/reports/types/summary.ts';
+import { Donut } from './Donut.tsx';
+
+const sum = (values: number[]) => values.reduce((total, value) => total + value, 0);
+
+/** Where the period's reservations came from, how they stand and what the folios earned. */
+export const Breakdowns = ({ summary }: { summary: Summary }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const money = useMoney();
+  const name = useLabel();
+  const { channels, statuses, revenue, currency } = summary;
+  const amount = (value: number) => money(value, currency);
+
+  return (
+    <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
+      <Donut
+        title={t('By channel')}
+        empty={t('No reservations')}
+        formatValue={amount}
+        total={sum(channels.map((channel) => channel.amount))}
+        slices={channels.map((channel) => ({
+          key: channel.channel,
+          label: name(channel.channel),
+          value: channel.amount,
+          detail: t('report-channel-detail', {
+            defaultValue: '{{reservations}} reservations · {{nights}} nights',
+            reservations: format.number(channel.reservations),
+            nights: format.number(channel.nights),
+          }),
+        }))}
+      />
+      <Donut
+        title={t('Reservations by status')}
+        empty={t('No reservations')}
+        formatValue={(count) => format.number(count)}
+        total={sum(statuses.map((status) => status.count))}
+        slices={statuses.map((status) => ({
+          key: status.key,
+          label: name(status.key),
+          value: status.count,
+        }))}
+      />
+      <Donut
+        title={t('Folio revenue by kind')}
+        empty={t('No revenue')}
+        formatValue={amount}
+        total={sum(revenue.map((kind) => kind.amount))}
+        slices={revenue.map((kind) => ({
+          key: kind.kind,
+          label: name(kind.kind),
+          value: kind.amount,
+        }))}
+      />
+    </div>
+  );
+};

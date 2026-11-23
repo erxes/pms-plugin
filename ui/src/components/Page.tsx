@@ -7,6 +7,7 @@ import {
   PageContainer,
   PageHeader,
   ScrollArea,
+  Separator,
 } from 'erxes-ui';
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -16,21 +17,30 @@ import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import type { useProperty } from '~/lib/property.tsx';
 
+/** The page's title bar. `nav` follows the breadcrumb, after a rule: the page's own tabs. */
 export const Header = ({
   icon: Icon,
   crumbs,
+  nav,
   actions,
 }: {
   icon: ComponentType<{ className?: string }>;
   crumbs: Crumb[];
+  nav?: ReactNode;
   actions?: ReactNode;
 }) => (
   <>
     <PageHeader variant="wrap">
-      <PageHeader.Start variant="flush">
+      <PageHeader.Start variant="flush" className="min-w-0 flex-initial flex-wrap">
         <AppBreadcrumb
           items={crumbs.map((crumb, index) => (index === 0 ? { ...crumb, icon: Icon } : crumb))}
         />
+        {nav && (
+          <>
+            <Separator orientation="vertical" className="hidden h-4 sm:block" />
+            {nav}
+          </>
+        )}
       </PageHeader.Start>
       {actions && (
         <PageHeader.End>
@@ -45,21 +55,20 @@ export const Header = ({
 export const Page = ({
   icon,
   crumbs,
+  nav,
   actions,
-  toolbar,
   children,
   fixed = false,
 }: {
   icon: ComponentType<{ className?: string }>;
   crumbs: Crumb[];
+  nav?: ReactNode;
   actions?: ReactNode;
-  toolbar?: ReactNode;
   children: ReactNode;
   fixed?: boolean;
 }) => (
   <PageContainer>
-    <Header icon={icon} crumbs={crumbs} actions={actions} />
-    {toolbar}
+    <Header icon={icon} crumbs={crumbs} nav={nav} actions={actions} />
     {/* Its viewport takes focus, so the keyboard scrolls a page with nothing else to focus. */}
     {fixed ? (
       <div className="flex min-h-0 flex-1 flex-col">{children}</div>
@@ -84,16 +93,16 @@ export const ScopedPage = ({
   scope,
   icon,
   crumbs,
+  nav,
   actions,
-  toolbar,
   children,
   fixed,
 }: {
   scope: ReturnType<typeof useProperty>;
   icon: ComponentType<{ className?: string }>;
   crumbs: Crumb[];
+  nav?: ReactNode;
   actions?: ReactNode;
-  toolbar?: ReactNode;
   children: (property: ActiveProperty) => ReactNode;
   fixed?: boolean;
 }) => {
@@ -106,7 +115,7 @@ export const ScopedPage = ({
       icon={icon}
       fixed={fixed}
       crumbs={crumbs}
-      toolbar={property ? toolbar : undefined}
+      nav={property && nav}
       actions={property && actions}
     >
       <ErrorText error={error} />
@@ -134,24 +143,6 @@ export const ScopedPage = ({
     </Page>
   );
 };
-
-export const Section = ({
-  title,
-  actions,
-  children,
-}: {
-  title: ReactNode;
-  actions?: ReactNode;
-  children: ReactNode;
-}) => (
-  <section className="@container flex flex-col gap-3">
-    <header className="flex items-center justify-between gap-2">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      {actions && <div className="flex items-center gap-2">{actions}</div>}
-    </header>
-    {children}
-  </section>
-);
 
 export const ErrorText = ({ error }: { error: unknown }) =>
   error ? (

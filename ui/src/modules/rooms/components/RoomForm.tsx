@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   DetailRow,
@@ -15,7 +14,7 @@ import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { PropertyInput } from '@/rooms/Pickers.tsx';
 import type { RoomDefaults } from '@/rooms/types/roomForm.ts';
 import { fieldsOf } from '@/rooms/utils/roomFields.ts';
 
@@ -33,28 +32,19 @@ const PropertyName = ({ id }: { id: string }) => {
 export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
-  const [chosen, setChosen] = useState<string>();
   const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: {} }));
   const types = roomTypes.data?.items ?? [];
   const typeOfDefault = types.find((type) => type.id === defaults.roomTypeId);
 
   const propertyId =
-    room?.propertyId ?? chosen ?? defaults.propertyId ?? typeOfDefault?.propertyId ?? property?.id;
+    room?.propertyId ?? defaults.propertyId ?? typeOfDefault?.propertyId ?? property?.id;
 
   const shown = types.filter((type) => type.propertyId === propertyId);
   const preferred = room?.roomTypeId ?? defaults.roomTypeId;
 
   return (
     <>
-      {room ? (
-        <PropertyName id={room.propertyId} />
-      ) : (
-        <PropertyRow
-          key={roomTypes.isPending ? 'loading' : 'loaded'}
-          value={propertyId}
-          onChange={setChosen}
-        />
-      )}
+      {room ? <PropertyName id={room.propertyId} /> : <PropertyInput value={propertyId} />}
       <RowSelect
         key={propertyId}
         label={t('Room type')}

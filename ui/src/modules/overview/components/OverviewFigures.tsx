@@ -1,24 +1,12 @@
-import { type Icon, IconBed, IconChartBar, IconCoins, IconReceipt } from '@tabler/icons-react';
-import { Card, cn, useFormat } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { IconBed, IconChartBar, IconCoins, IconReceipt } from '@tabler/icons-react';
+import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { Figure, FigureGrid, Group, Meter } from '~/components/Figures.tsx';
+import { Figure, FigureGrid, Group, Meter, Metric } from '~/components/Figures.tsx';
 import { OutstandingStats } from '~/modules/overview/components/OutstandingStats.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Overview = Outputs['report']['overview'];
-
-const Metric = ({ icon: Icon, children }: { icon: Icon; children: ReactNode }) => (
-  <Card className="min-w-0">
-    <div className="flex items-start gap-3 p-4">
-      <div className="rounded-md bg-primary/10 p-2 text-primary-text">
-        <Icon className="size-5" aria-hidden />
-      </div>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  </Card>
-);
 
 /** Tonight's headline: how full the hotel is and, for who may see money, at what rate. */
 export const Headline = ({ overview }: { overview: Overview }) => {

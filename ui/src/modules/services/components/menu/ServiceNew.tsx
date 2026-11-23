@@ -11,7 +11,6 @@ import { editorContent, optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
 import { CategoryRow } from './CategoryRow.tsx';
 import { ImagesField } from './ServiceImages.tsx';
 import { hoursFrom } from '@/services/utils/serviceHours.ts';
@@ -21,8 +20,7 @@ import { ServiceHoursFields } from '@/services/components/ServiceHours.tsx';
 export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const { property, properties } = useProperty();
-  const given = stringOf(defaults.propertyId) ?? property?.id;
-  const [propertyId, setPropertyId] = useState(given);
+  const propertyId = stringOf(defaults.propertyId) ?? property?.id;
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [imageIds, setImageIds] = useState<string[]>([]);
   const uploader = useUpload();
@@ -58,7 +56,6 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       submit={t('Add service')}
       next={t('menu-next', 'Guests who are checked in can order it from the hotel’s app.')}
     >
-      <PropertyRow value={propertyId} onChange={setPropertyId} />
       <RowInput
         label={t('Name')}
         icon={FIELD_ICONS.name}
