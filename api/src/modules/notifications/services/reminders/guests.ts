@@ -44,6 +44,7 @@ export const arrivingTomorrow = async (place: Place, rule: GuestRule): Promise<G
             rule,
             customerId: row.customerId,
             reservationId: row.id,
+            propertyId: place.property.id,
             title: `${place.property.name}: see you tomorrow, booking ${row.number}`,
             body: `${stayLine({ ...row, property: place.property.name })} · Check-in from ${place.checkInTime}`,
           },

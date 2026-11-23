@@ -15,7 +15,7 @@ describe('what a website is told, and who may do what', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const booked = Booked.parse((await book(key, place, plan.id, 'gateway')).body);
 
     refuseInvoices(org, 'Merchant 4471 is suspended by the bank');
@@ -33,7 +33,7 @@ describe('what a website is told, and who may do what', () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client, 2);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
 
     const free = await client.ratePlan.create({
       propertyId: place.property.id,

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { MEAL_PLANS, ratePlans } from '#/db/schema/rates.ts';
@@ -65,10 +65,7 @@ const PublicProperty = PropertySummary.extend({
 const noSuchProperty = () => fail('NOT_FOUND', 'No such property', { record: 'property' });
 
 const allowedTo = (current: Site) =>
-  and(
-    eq(properties.status, 'active'),
-    current.propertyIds.length ? inArray(properties.id, current.propertyIds) : undefined,
-  );
+  and(eq(properties.status, 'active'), eq(properties.id, current.propertyId));
 
 export const propertyFor = async (tx: Tx, current: Site, id: string) => {
   const [row] = await tx
@@ -81,19 +78,11 @@ export const propertyFor = async (tx: Tx, current: Site, id: string) => {
   return row;
 };
 
-/** As many as a website's list of properties may name. */
-const MOST_PROPERTIES = 200;
-
 const list = site('catalog')
   .route({ method: 'GET', path: '/properties', tags: ['Catalog'] })
   .output(z.object({ items: z.array(PropertySummary) }))
   .handler(async ({ context: { tx, site: current } }) => ({
-    items: await tx
-      .select()
-      .from(properties)
-      .where(allowedTo(current))
-      .orderBy(asc(properties.name))
-      .limit(MOST_PROPERTIES),
+    items: await tx.select().from(properties).where(allowedTo(current)),
   }));
 
 const get = site('catalog')

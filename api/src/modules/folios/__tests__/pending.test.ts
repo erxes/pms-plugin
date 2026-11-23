@@ -182,7 +182,7 @@ describe('pending gateway invoices', () => {
     const client = clientAs(org);
     const place = await hotel(client);
     const plan = await depositPlan(client, place, 50);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const made = Booked.parse((await book(key, place, plan.id, 'void')).body);
 
     await call('/reservations/pay', key, { code: made.code, email: onlineGuest.email });

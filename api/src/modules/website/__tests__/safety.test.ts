@@ -15,7 +15,7 @@ describe('website booking safety', () => {
     const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'pay-race')).body);
 
     const answers = await Promise.all(
@@ -36,7 +36,7 @@ describe('website booking safety', () => {
     const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'short-keep')).body);
 
     await withOrg(org, (tx) =>
@@ -53,7 +53,7 @@ describe('website booking safety', () => {
   it('keeps each guest to their own booking when two share a phone number', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
 
     const reserveAs = async (email: string, tag: string) => {
       const hold = Hold.parse((await call('/holds', key, holdFor(place, `hold-${tag}`))).body);
@@ -87,7 +87,7 @@ describe('website booking safety', () => {
   it('refuses an idempotencyKey used again for another hold', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
 
     await book(key, place, place.plan.id, 'reused');
 
