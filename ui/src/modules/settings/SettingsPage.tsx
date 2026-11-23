@@ -10,6 +10,7 @@ import { orpc } from '~/orpc.ts';
 import { PermissionsSettings } from '@/settings/components/permissions/PermissionsSettings.tsx';
 import { sectionOf, SETTINGS_SECTIONS } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
+import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
 import { WebsiteApi } from '@/settings/components/WebsiteApi.tsx';
 
 const Loading = () => (
@@ -79,6 +80,7 @@ export const SettingsPage = () => {
           ) : (
             section.saves === 'form' && <Loading />
           )}
+          {section.id === 'tax' && <ReceiptPrinting />}
         </div>
       </div>
     </Page>

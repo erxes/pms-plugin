@@ -32,7 +32,7 @@ export const SETTINGS_SECTIONS = [
   { id: 'numbering', name: 'Numbering', icon: IconHash, saves: 'form' },
   { id: 'arrivals', name: 'Arrivals and departures', icon: IconClock, saves: 'form' },
   { id: 'guests', name: 'Guests', icon: IconUserCheck, saves: 'form' },
-  { id: 'tax', name: 'Tax', icon: IconReceiptTax, saves: 'form' },
+  { id: 'tax', name: 'Tax and receipts', icon: IconReceiptTax, saves: 'form' },
   { id: 'payments', name: 'Payments', icon: IconCreditCard, saves: 'form' },
   { id: 'cancellations', name: 'Cancellations', icon: IconCalendarX, saves: 'form' },
   { id: 'housekeeping', name: 'Housekeeping', icon: IconSparkles, saves: 'form' },
