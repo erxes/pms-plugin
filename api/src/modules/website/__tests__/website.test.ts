@@ -113,7 +113,11 @@ describe('website API key', () => {
     const listed = Items.parse((await call('/properties', key)).body);
 
     expect(listed.items.map((item) => item.id)).toEqual([ours.property.id]);
-    expect((await call(`/properties/${other.property.id}`, key)).status).toBe(404);
+    // Another organisation's property answers as if it did not exist.
+    expect(await call(`/properties/${other.property.id}`, key)).toMatchObject({
+      status: 404,
+      body: { code: 'NOT_FOUND', message: 'No such property', data: { record: 'property' } },
+    });
     expect((await call(stayQuery(other), key)).status).toBe(404);
 
     const secretOfTheirs = theirKey.slice(theirKey.lastIndexOf('_'));
