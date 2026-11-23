@@ -1,84 +1,19 @@
-import {
-  IconBed,
-  IconBedFlat,
-  IconBellRinging,
-  IconCalendar,
-  IconCalendarEvent,
-  IconChartBar,
-  IconChecklist,
-  IconDoor,
-  IconLayoutDashboard,
-  IconReceipt,
-  IconSettings,
-  IconSparkles,
-  IconTag,
-  IconTool,
-  IconUsers,
-} from '@tabler/icons-react';
-import {
-  AppLayout,
-  AppLayoutFooterLink,
-  NavigationMenuLinkItem,
-  Sidebar,
-  Skeleton,
-  Spinner,
-} from 'erxes-ui';
-import { type ComponentType, Suspense } from 'react';
-import { PropertySwitcher } from './layout/PropertySwitcher.tsx';
+import { IconSettings } from '@tabler/icons-react';
+import { AppLayout, AppLayoutFooterLink, Spinner } from 'erxes-ui';
+import { Suspense } from 'react';
+import { NAV } from './layout/nav.ts';
+import { PmsSidebar } from './layout/PmsSidebar.tsx';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { AccessGuard, type Need, type WayOut, useAccess } from '~/lib/access.tsx';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
-import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
 import { registerTranslations } from '~/i18n/i18n.ts';
 
 addPmsStyles();
 
 registerTranslations();
-
-const NAV = [
-  { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
-  {
-    name: 'Calendar',
-    path: 'calendar',
-    icon: IconCalendar,
-    action: ['pms.reservation.view', 'pms.property.view'],
-  },
-  {
-    name: 'Reservations',
-    path: 'reservations',
-    icon: IconCalendarEvent,
-    action: ['pms.reservation.view', 'pms.property.view'],
-  },
-  {
-    name: 'Front desk',
-    path: 'front-desk',
-    icon: IconDoor,
-    action: ['pms.reservation.view', 'pms.property.view'],
-  },
-  { name: 'Room types', path: 'room-types', icon: IconBedFlat, action: 'pms.property.view' },
-  { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
-  { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
-  {
-    name: 'Housekeeping',
-    path: 'housekeeping',
-    icon: IconSparkles,
-    action: 'pms.housekeeping.view',
-  },
-  { name: 'Maintenance', path: 'maintenance', icon: IconTool, action: 'pms.maintenance.view' },
-  { name: 'Services', path: 'services', icon: IconBellRinging, action: 'pms.service.view' },
-  {
-    name: 'Service orders',
-    path: 'service-orders',
-    icon: IconChecklist,
-    action: 'pms.service.view',
-  },
-  { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
-  { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
-  { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
-] as const satisfies { name: string; path: string; icon: ComponentType; action: Need }[];
 
 /** Pages the sidebar doesn't list, by the first word of their path, for the no-access notice. */
 const OFF_NAV = [{ name: 'Properties', path: 'properties' }];
@@ -88,49 +23,6 @@ const Loading = () => (
     <Spinner />
   </div>
 );
-
-const PmsSidebar = () => {
-  const { t } = useTranslation('pms');
-  const { can, error, loading } = useAccess();
-  const location = useLocation();
-
-  const search = propertySearch(
-    new URLSearchParams(location.search).get(PROPERTY_QUERY) ?? undefined,
-  );
-
-  if (loading) {
-    return (
-      <div className="flex flex-col gap-2 p-3">
-        {NAV.slice(0, 6).map(({ path }) => (
-          <Skeleton key={path} className="h-5 w-32" />
-        ))}
-      </div>
-    );
-  }
-
-  return (
-    <Sidebar.Group>
-      <Sidebar.GroupContent>
-        <Sidebar.Menu>
-          {can('pms.property.view') && <PropertySwitcher />}
-          {NAV.filter((item) => error !== null || can(item.action)).map(({ path, name, icon }) => {
-            const base = `/pms/${path}`;
-
-            return (
-              <NavigationMenuLinkItem
-                key={path}
-                to={`${base}${search}`}
-                isActive={location.pathname === base || location.pathname.startsWith(`${base}/`)}
-                icon={icon}
-                name={t(name)}
-              />
-            );
-          })}
-        </Sidebar.Menu>
-      </Sidebar.GroupContent>
-    </Sidebar.Group>
-  );
-};
 
 const SETTINGS = { name: 'Settings', action: 'pms.settings.manage' } as const;
 

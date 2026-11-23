@@ -13,8 +13,12 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 
+/** The sidebar's groups of settings pages, in order. The English name is the translation key. */
+const SETTINGS_GROUPS = ['Bookings', 'Money', 'Operations', 'Access and connections'] as const;
+
 interface SettingsSection {
   id: string;
+  group: (typeof SETTINGS_GROUPS)[number];
   /** The English name, which is the translation key. */
   name: string;
   icon: Icon;
@@ -27,22 +31,66 @@ interface SettingsSection {
   wide?: boolean;
 }
 
-/** The settings pages in the sidebar's order: `/pms/settings/<id>`. */
+/** The settings pages in the sidebar's order, group by group: `/pms/settings/<id>`. */
 export const SETTINGS_SECTIONS = [
-  { id: 'numbering', name: 'Numbering', icon: IconHash, saves: 'form' },
-  { id: 'arrivals', name: 'Arrivals and departures', icon: IconClock, saves: 'form' },
-  { id: 'guests', name: 'Guests', icon: IconUserCheck, saves: 'form' },
-  { id: 'tax', name: 'Tax and receipts', icon: IconReceiptTax, saves: 'form' },
-  { id: 'payments', name: 'Payments', icon: IconCreditCard, saves: 'form' },
-  { id: 'cancellations', name: 'Cancellations', icon: IconCalendarX, saves: 'form' },
-  { id: 'housekeeping', name: 'Housekeeping', icon: IconSparkles, saves: 'form' },
-  { id: 'reports', name: 'Reports', icon: IconChartBar, saves: 'form' },
-  { id: 'notifications', name: 'Notifications', icon: IconBell, saves: 'form' },
-  { id: 'permissions', name: 'Permissions', icon: IconShieldCheck, saves: 'instant', wide: true },
-  { id: 'website', name: 'Website API', icon: IconWorld, saves: 'instant' },
+  { id: 'numbering', group: 'Bookings', name: 'Numbering', icon: IconHash, saves: 'form' },
+  {
+    id: 'arrivals',
+    group: 'Bookings',
+    name: 'Arrivals and departures',
+    icon: IconClock,
+    saves: 'form',
+  },
+  { id: 'guests', group: 'Bookings', name: 'Guests', icon: IconUserCheck, saves: 'form' },
+  {
+    id: 'cancellations',
+    group: 'Bookings',
+    name: 'Cancellations',
+    icon: IconCalendarX,
+    saves: 'form',
+  },
+  { id: 'tax', group: 'Money', name: 'Tax and receipts', icon: IconReceiptTax, saves: 'form' },
+  { id: 'payments', group: 'Money', name: 'Payments', icon: IconCreditCard, saves: 'form' },
+  {
+    id: 'housekeeping',
+    group: 'Operations',
+    name: 'Housekeeping',
+    icon: IconSparkles,
+    saves: 'form',
+  },
+  { id: 'reports', group: 'Operations', name: 'Reports', icon: IconChartBar, saves: 'form' },
+  {
+    id: 'notifications',
+    group: 'Operations',
+    name: 'Notifications',
+    icon: IconBell,
+    saves: 'form',
+  },
+  {
+    id: 'permissions',
+    group: 'Access and connections',
+    name: 'Permissions',
+    icon: IconShieldCheck,
+    saves: 'instant',
+    wide: true,
+  },
+  {
+    id: 'website',
+    group: 'Access and connections',
+    name: 'Website API',
+    icon: IconWorld,
+    saves: 'instant',
+  },
 ] as const satisfies SettingsSection[];
 
 export type SectionId = (typeof SETTINGS_SECTIONS)[number]['id'];
 
 export const sectionOf = (id: string | undefined): SettingsSection | undefined =>
   SETTINGS_SECTIONS.find((section) => section.id === id);
+
+/** Each group with its pages, in the sidebar's order. */
+export const settingsByGroup = () =>
+  SETTINGS_GROUPS.map((group) => ({
+    group,
+    sections: SETTINGS_SECTIONS.filter((section) => section.group === group),
+  }));
