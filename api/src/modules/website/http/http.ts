@@ -7,7 +7,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { rateLimit } from 'express-rate-limit';
 import { config } from '#/config.ts';
 import { logFailure, notVerified } from '#/lib/failures.ts';
-import { siteOfKey, siteOfOrg } from '../services/keys.ts';
+import { siteOfKey, siteOfWebsite } from '../services/keys.ts';
 import { signedInWebsite } from '../services/coreWebsite.ts';
 import { websiteBooking } from '../procedures/booking.ts';
 import { websiteCatalog } from '../procedures/catalog.ts';
@@ -51,9 +51,9 @@ const sites = new WeakMap<Request, Site>();
 const guestSite = async (req: Request, res: Response, next: NextFunction) => {
   const { authorization } = req.headers;
   const customer = authorization ? await customerOf(authorization) : null;
-  const found = customer ? await siteOfOrg(customer.orgId) : null;
+  const found = customer ? await siteOfWebsite(customer.orgId, customer.websiteId) : null;
 
-  if (!customer || found?.websiteId !== customer.websiteId) {
+  if (!customer || !found) {
     return unauthorized(res, 'API key required');
   }
 
@@ -166,6 +166,7 @@ export const websiteApi = () => {
 /** A signed-in guest and the web addresses of the website they signed in to. */
 interface Guest {
   customer: CustomerSignIn;
+  propertyId: string;
   origins: string[];
 }
 
@@ -177,7 +178,7 @@ const signedInGuest = async (req: Request, res: Response, next: NextFunction) =>
 
   if (!customer || !website) return unauthorized(res, 'Sign in again');
 
-  guests.set(req, { customer, origins: website.origins });
+  guests.set(req, { customer, ...website });
   next();
 };
 
@@ -214,7 +215,7 @@ export const customerApi = () => {
     plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
   });
 
-  // Each organisation's website has its own web addresses, known only once the token names
+  // Each property's website has its own web addresses, known only once the token names
   // it: CORS answers every origin, and `fromWebsite` refuses the ones not the website's.
   router.use(cors({ origin: true, maxAge: 600 }));
   router.use(signedInGuest);
@@ -226,13 +227,15 @@ export const customerApi = () => {
     perGuest(20),
   );
   router.use(async (req, res, next) => {
-    const customer = guests.get(req)?.customer;
+    const guest = guests.get(req);
 
-    if (!customer) return unauthorized(res, 'Sign in again');
+    if (!guest) return unauthorized(res, 'Sign in again');
+
+    const { customer, propertyId } = guest;
 
     const { matched } = await handler.handle(req, res, {
       prefix: CUSTOMER_PREFIX,
-      context: { customer },
+      context: { customer, propertyId },
     });
 
     if (!matched) next();

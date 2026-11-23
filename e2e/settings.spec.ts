@@ -40,6 +40,46 @@ test('the settings sidebar switches properties without leaving the section', asy
   await expect(switcher).toContainText(other.name);
 });
 
+test('website settings stay with the selected property', async ({ page, pms, hotel }) => {
+  const propertyId = hotel.property.id;
+
+  const other = await pms.property.create({
+    code: `W${hotel.property.code.slice(1)}`,
+    name: `Захиалгын ${hotel.property.name}`,
+    timezone: 'Asia/Ulaanbaatar',
+    currency: 'MNT',
+  });
+
+  const { keyPreview } = await pms.website.replaceKey({ propertyId });
+
+  await page.goto(`/pms/settings/website?property=${propertyId}`);
+
+  const switcher = page.getByRole('complementary').getByRole('button', { name: /Буудал солих/u });
+  const domain = page.getByRole('textbox', { name: 'Сайтын хаяг', exact: true });
+
+  await expect(page.getByText(keyPreview ?? '', { exact: true })).toBeVisible();
+  await expect(page.getByText('Харуулах буудлууд', { exact: true })).toHaveCount(0);
+  await domain.fill('book.example.mn');
+  await page.getByRole('textbox', { name: 'Вэб хаягууд' }).fill('https://book.example.mn');
+  await page.getByRole('button', { name: 'Нэвтрэлтийг хадгалах' }).click();
+  await expect
+    .poll(async () => (await pms.website.get({ propertyId })).domain)
+    .toBe('book.example.mn');
+
+  await switcher.click();
+  await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
+  await expect(page).toHaveURL(`/pms/settings/website?property=${other.id}`);
+  await expect(page.getByText('Түлхүүр алга', { exact: true })).toBeVisible();
+  await expect(domain).toHaveValue('');
+
+  await switcher.click();
+  await page.getByRole('menuitemradio', { name: hotel.property.name, exact: true }).click();
+  await page.reload();
+  await expect(domain).toHaveValue('book.example.mn');
+  await expect(page.getByText(keyPreview ?? '', { exact: true })).toBeVisible();
+  await expectAccessible(page);
+});
+
 test('Tax and receipts has how the receipts print, with the way to eBarimt’s setup', async ({
   page,
 }) => {

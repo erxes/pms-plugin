@@ -43,7 +43,7 @@ const CheckRow = ({
   );
 };
 
-const KeyRow = ({ access }: { access: Access }) => {
+const KeyRow = ({ access, propertyId }: { access: Access; propertyId: string }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
@@ -66,7 +66,7 @@ const KeyRow = ({ access }: { access: Access }) => {
       });
     }
 
-    replace.mutate({});
+    replace.mutate({ propertyId });
   };
 
   return (
@@ -106,74 +106,26 @@ const KeyRow = ({ access }: { access: Access }) => {
   );
 };
 
-const PropertyRows = ({
-  chosen,
-  saving,
-  save,
-}: {
-  chosen: string[];
-  saving: boolean;
-  save: Save;
-}) => {
-  const { t } = useTranslation('pms');
-  const { properties } = useProperty();
-  const all = chosen.length === 0;
-  // An empty list means every property, so the last one chosen can't be unticked by itself:
-  // that would open them all. Tick another one first, or choose All properties.
-  const last = chosen.length === 1 ? chosen[0] : undefined;
-
-  const toggle = (id: string, on: boolean) =>
-    save({ propertyIds: on ? [...chosen, id] : chosen.filter((other) => other !== id) });
-
-  return (
-    <div className="flex flex-col gap-2">
-      <Label>{t('Properties it shows')}</Label>
-      <ul className="flex flex-col divide-y rounded-md border">
-        <CheckRow
-          label={t('All properties')}
-          checked={all}
-          disabled={saving || all}
-          onChange={(on) => on && save({ propertyIds: [] })}
-        />
-        {properties.map((property) => (
-          <CheckRow
-            key={property.id}
-            label={property.name}
-            checked={!all && chosen.includes(property.id)}
-            disabled={saving || property.id === last}
-            onChange={(on) => toggle(property.id, on)}
-          />
-        ))}
-      </ul>
-      {last && (
-        <p className="text-xs text-muted-foreground">
-          {t(
-            'website-last-property-hint',
-            'The website shows this property only. To take it off, tick another one or choose All properties.',
-          )}
-        </p>
-      )}
-    </div>
-  );
-};
-
-const AccessRows = ({ access }: { access: Access }) => {
+const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string }) => {
   const { t } = useTranslation('pms');
   const switchId = useId();
   const update = useMutation(orpc.website.update.mutationOptions(useAfterChange()));
 
   const save: Save = (change) =>
     update.mutate({
+      propertyId,
       enabled: access.enabled,
       access: access.access,
-      propertyIds: access.propertyIds,
       ...change,
     });
 
   const groups: Record<Group, { name: string; hint: string }> = {
     catalog: {
       name: t('Catalog'),
-      hint: t('website-catalog-hint', 'Properties, room types, rate plans and cancellation rules.'),
+      hint: t(
+        'website-catalog-hint',
+        'This property, room types, rate plans and cancellation rules.',
+      ),
     },
     availability: {
       name: t('Availability'),
@@ -224,14 +176,33 @@ const AccessRows = ({ access }: { access: Access }) => {
           ))}
         </ul>
       </div>
-      <PropertyRows chosen={access.propertyIds} saving={update.isPending} save={save} />
     </div>
+  );
+};
+
+const PropertyWebsite = ({ propertyId }: { propertyId: string }) => {
+  const access = useQuery(orpc.website.get.queryOptions({ input: { propertyId } }));
+
+  if (access.error) return <ErrorText error={access.error} />;
+
+  if (!access.data) return <Skeleton className="h-40 w-full" />;
+
+  return (
+    <>
+      <KeyRow access={access.data} propertyId={propertyId} />
+      <AccessRows access={access.data} propertyId={propertyId} />
+      <WebsiteSignIn
+        key={access.data.websiteId ?? 'new'}
+        access={access.data}
+        propertyId={propertyId}
+      />
+    </>
   );
 };
 
 export const WebsiteApi = () => {
   const { t } = useTranslation('pms');
-  const access = useQuery(orpc.website.get.queryOptions());
+  const { property, error, loading } = useProperty();
 
   return (
     <Section
@@ -239,19 +210,19 @@ export const WebsiteApi = () => {
       title={t('Website API')}
       description={t(
         'website-hint',
-        'Lets your hotel website or booking engine read rooms and prices with a key. Keep the key on your server, never in browser code. Changes here save at once, except guest sign-in.',
+        'Connect this property’s booking website. Keep its API key on the website server. Access changes save at once.',
       )}
     >
-      {access.data ? (
-        <>
-          <KeyRow access={access.data} />
-          <AccessRows access={access.data} />
-          <WebsiteSignIn key={access.data.websiteId ?? 'new'} access={access.data} />
-        </>
-      ) : access.error ? (
-        <ErrorText error={access.error} />
-      ) : (
+      {property ? (
+        <PropertyWebsite key={property.id} propertyId={property.id} />
+      ) : error ? (
+        <ErrorText error={error} />
+      ) : loading ? (
         <Skeleton className="h-40 w-full" />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          {t('website-no-property', 'Add a property to connect its booking website.')}
+        </p>
       )}
     </Section>
   );

@@ -1,5 +1,6 @@
 import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
 import { os } from '@orpc/server';
+import { eq } from 'drizzle-orm';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
@@ -12,7 +13,7 @@ import { type Plan, planOf } from '../rules/plan.ts';
 export interface Site {
   orgId: string;
   access: WebsiteGroup[];
-  propertyIds: string[];
+  propertyId: string;
   /** Core's id for the hotel's website: a guest's token must be for it. */
   websiteId: string | null;
   customer: CustomerSignIn | null;
@@ -85,43 +86,36 @@ export const siteCallsCore = (group: WebsiteGroup) =>
     return next({ context: { member: await changing(current.orgId) } });
   });
 
-const customerBase = os.$context<{ customer: CustomerSignIn }>().errors(ERRORS);
+const customerBase = os.$context<{ customer: CustomerSignIn; propertyId: string }>().errors(ERRORS);
 
-/** Guests are served while the hotel's website API is on, and change bookings while booking is. */
-const websiteOn = async (tx: Tx, group?: WebsiteGroup) => {
+const websiteOn = async (tx: Tx, propertyId: string, group?: WebsiteGroup) => {
   const [row] = await tx
-    .select({
-      enabled: websiteAccess.enabled,
-      access: websiteAccess.access,
-      propertyIds: websiteAccess.propertyIds,
-    })
-    .from(websiteAccess);
+    .select({ enabled: websiteAccess.enabled, access: websiteAccess.access })
+    .from(websiteAccess)
+    .where(eq(websiteAccess.propertyId, propertyId));
 
   if (!row?.enabled || (group && !row.access.includes(group))) {
     throw fail('BOOKING_OFF', 'This hotel has turned off online booking');
   }
-
-  return row.propertyIds;
 };
 
-/**
- * A signed-in guest's procedure, in the organisation core signed them in to; `group` must be on
- * too. `propertyIds` are the properties the hotel's website serves, none meaning all.
- */
+/** A signed-in guest's procedure in the property of the website named by the token. */
 export const guest = (group?: WebsiteGroup, changes = false) =>
-  customerBase.use(async ({ context: { customer }, next }) => {
+  customerBase.use(async ({ context: { customer, propertyId }, next }) => {
     const member = await memberFor(customer.orgId, changes);
 
     return withOrg(customer.orgId, async (tx) => {
-      const propertyIds = await websiteOn(tx, group);
+      await websiteOn(tx, propertyId, group);
 
-      return next({ context: { tx, member, propertyIds } });
+      return next({ context: { tx, member } });
     });
   });
 
 /** As a `guest('booking')` that changes, with no transaction open, for procedures that call core first. */
-export const guestCallsCore = customerBase.use(async ({ context: { customer }, next }) => {
-  const propertyIds = await withOrg(customer.orgId, async (tx) => websiteOn(tx, 'booking'));
+export const guestCallsCore = customerBase.use(
+  async ({ context: { customer, propertyId }, next }) => {
+    await withOrg(customer.orgId, (tx) => websiteOn(tx, propertyId, 'booking'));
 
-  return next({ context: { member: await changing(customer.orgId), propertyIds } });
-});
+    return next({ context: { member: await changing(customer.orgId) } });
+  },
+);

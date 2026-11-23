@@ -9,13 +9,6 @@ import { ORPCError } from '@orpc/server';
 import { fail } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 
-/** Changing a booking online is for the properties the hotel's website serves. */
-export const served = (propertyIds: string[], reservation: { propertyId: string }) => {
-  if (propertyIds.length && !propertyIds.includes(reservation.propertyId)) {
-    throw fail('BOOKING_OFF', 'This hotel takes no online requests for this property');
-  }
-};
-
 /**
  * For `.catch()` on a core call a website or guest caused, and on nothing else: every refusal
  * (its code, message and data: a payment gateway's own words) is logged and not passed on, and
@@ -40,9 +33,10 @@ const notFound = () => fail('NOT_FOUND', 'No such booking', { record: 'booking' 
  * they were signed in. A booking someone made with their email or phone typed in stays
  * reachable only with its code.
  */
-export const ownedBy = (tx: Tx, customerId: string) =>
+export const ownedBy = (tx: Tx, customerId: string, propertyId: string) =>
   and(
     eq(reservations.customerId, customerId),
+    eq(reservations.propertyId, propertyId),
     or(
       ne(reservations.channel, 'website'),
       inArray(
@@ -58,13 +52,14 @@ export const ownedBy = (tx: Tx, customerId: string) =>
 export const ownReservation = async (
   tx: Tx,
   customer: CustomerSignIn,
+  propertyId: string,
   number: string,
   lock = true,
 ) => {
   const query = tx
     .select(reservationColumns)
     .from(reservations)
-    .where(and(ownedBy(tx, customer.customerId), eq(reservations.number, number)));
+    .where(and(ownedBy(tx, customer.customerId, propertyId), eq(reservations.number, number)));
 
   const [row] = await (lock ? query.for('update') : query);
 

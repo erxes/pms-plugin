@@ -32,6 +32,7 @@ export interface GuestNote {
   rule: GuestRule;
   customerId: string;
   reservationId: string;
+  propertyId: string;
   title: string;
   body: string;
 }
@@ -106,6 +107,7 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
         rule,
         customerId: reservation.customerId,
         reservationId: reservation.id,
+        propertyId: reservation.propertyId,
         ...words,
       });
     });
@@ -113,11 +115,11 @@ const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
     return due;
   });
 
-/** Shown on the hotel's website, the one its guests sign in to. */
+/** Shown on the property's website, where its guests sign in. */
 export const sendGuestNote = (orgId: string, note: GuestNote) =>
   refusedIsDone(orgId, note.key, async () => {
     const { created } = await core.forOrg(orgId).customerNotifications.create({
-      websiteId: await coreWebsiteOf(orgId),
+      websiteId: await coreWebsiteOf(orgId, note.propertyId),
       customerIds: [note.customerId],
       kind: note.key,
       title: note.title.slice(0, 200),

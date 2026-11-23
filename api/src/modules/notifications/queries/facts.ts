@@ -38,6 +38,7 @@ export const reservationFacts = async (tx: Tx, id: string) => {
       createdBy: reservations.createdBy,
       customerId: reservations.customerId,
       property: properties.name,
+      propertyId: reservations.propertyId,
       roomType: roomTypes.name,
     })
     .from(reservations)

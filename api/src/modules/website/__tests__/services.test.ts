@@ -47,7 +47,7 @@ const signedInGuest = async () => {
   const client = clientAs(org);
   const place = await hotel(client);
 
-  await websiteKey(client);
+  await websiteKey(client, place.property.id);
 
   const customer = addCustomer(org, { firstName: 'Saraa', primaryEmail: 'saraa@example.com' });
   const token = await tokenFor(org, customer.id);
@@ -170,7 +170,10 @@ describe('guest service orders', () => {
     const elsewhere = newOrg();
     const elsewhereGuest = addCustomer(elsewhere, { firstName: 'Far' });
 
-    await websiteKey(clientAs(elsewhere));
+    const otherClient = clientAs(elsewhere);
+    const elsewherePlace = await hotel(otherClient);
+
+    await websiteKey(otherClient, elsewherePlace.property.id);
 
     const elsewhereToken = await tokenFor(elsewhere, elsewhereGuest.id);
 
@@ -230,9 +233,9 @@ describe('guest service orders', () => {
   });
 
   it('stops ordering once the hotel turns its website off', async () => {
-    const { client, token, massage, path } = await inHouse();
+    const { client, place, token, massage, path } = await inHouse();
 
-    await client.website.update({ enabled: false, access: [], propertyIds: [] });
+    await client.website.update({ propertyId: place.property.id, enabled: false, access: [] });
 
     expect((await send(`${path}/services`, { token })).status).toBe(403);
     expect((await send(`${path}/orders`, { token, body: asked(massage.id) })).status).toBe(403);
@@ -301,25 +304,28 @@ describe('guest service orders', () => {
     expect((await send(`${path}/orders`, { token, body: asked(massage.id) })).status).toBe(200);
   });
 
-  it('takes no orders for a property the website does not serve', async () => {
-    const { client, token, massage, path } = await inHouse();
+  it("hides a guest's services and orders from another property's website", async () => {
+    const { org, client, reservation, token, massage, path } = await inHouse();
     const other = await hotel(client);
 
-    await client.website.update({
-      enabled: true,
-      access: ['catalog'],
-      propertyIds: [other.property.id],
-    });
+    await websiteKey(client, other.property.id);
+
+    const { websiteId } = await client.website.get({ propertyId: other.property.id });
+    const { customerId } = reservation;
+
+    if (!customerId || !websiteId) throw new Error('The guest and second site must exist');
+
+    const otherToken = await tokenFor(org, customerId, '15m', websiteId);
 
     for (const body of [undefined, asked(massage.id)]) {
-      await expect(send(`${path}/orders`, { token, body })).resolves.toMatchObject(
-        body ? { status: 403, body: { code: 'BOOKING_OFF' } } : { status: 200 },
-      );
+      await expect(send(`${path}/orders`, { token: otherToken, body })).resolves.toMatchObject({
+        status: 404,
+      });
     }
 
-    await expect(send(`${path}/services`, { token })).resolves.toMatchObject({
-      status: 403,
-      body: { code: 'BOOKING_OFF' },
+    await expect(send(`${path}/services`, { token: otherToken })).resolves.toMatchObject({
+      status: 404,
     });
+    await expect(send(`${path}/services`, { token })).resolves.toMatchObject({ status: 200 });
   });
 });
