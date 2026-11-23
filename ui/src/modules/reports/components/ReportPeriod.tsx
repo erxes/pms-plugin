@@ -4,21 +4,22 @@ import { useTranslation } from 'react-i18next';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { rangeOf, usePickerText } from '~/components/DateRows.tsx';
 import { daysThrough } from '@/reports/utils/reportRange.ts';
-import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
+import type { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
 import { PRESETS } from '@/reports/constants/reportPeriods.ts';
 
+/** The period button and its picker. The page owns `selection`, so an empty report can open it. */
 export const ReportPeriod = ({
   range,
   today,
-  onApply,
+  selection,
 }: {
   range: DayRange;
   today: string;
-  onApply: (range: DayRange) => void;
+  selection: ReturnType<typeof usePeriodSelection>;
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { open, startDay, changeOpen, select } = usePeriodSelection(onApply);
+  const { open, startDay, changeOpen, select } = selection;
   const pickerText = usePickerText();
   const presets = PRESETS.map((days) => ({ days, from: daysThrough(today, days).from }));
   const active = presets.find(({ from }) => from === range.from && range.to === today);

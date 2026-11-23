@@ -1,33 +1,11 @@
-import { useTranslation } from 'react-i18next';
-import { RowSelect } from '~/components/Panel.tsx';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useProperty } from '~/lib/property.tsx';
 
-export const PropertyRow = ({
-  value,
-  onChange,
-}: {
-  value?: string;
-  onChange?: (id: string) => void;
-}) => {
-  const { t } = useTranslation('pms');
-  const { properties, multiple, loading } = useProperty();
-  const [only] = multiple ? [] : properties;
+/**
+ * The property a new record belongs to: the one the record came from, else the one chosen in
+ * the sidebar. The sidebar is where a member switches property, so a form never asks again.
+ */
+export const PropertyInput = ({ value }: { value?: string }) => {
+  const { property } = useProperty();
 
-  if (only) return <input type="hidden" name="propertyId" value={only.id} />;
-
-  return (
-    <RowSelect
-      key={value}
-      label={t('Property')}
-      icon={FIELD_ICONS.property}
-      name="propertyId"
-      required
-      options={properties.map((property) => property.id)}
-      names={Object.fromEntries(properties.map((property) => [property.id, property.name]))}
-      defaultValue={value}
-      loading={loading}
-      onChange={onChange}
-    />
-  );
+  return <input type="hidden" name="propertyId" value={value ?? property?.id ?? ''} />;
 };

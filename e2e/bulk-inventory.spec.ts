@@ -24,7 +24,8 @@ test('room types and their capacities can be pasted from a spreadsheet', async (
   await expectMongolian(page);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Өрөөний төрлүүдийг үүсгэх' }).click();
-
+  // The form closes once they are saved; until then its preview shows the same names.
+  await expect(preview).toHaveCount(0);
   await expect(page.getByRole('cell', { name: 'Гэр бүлийн өрөө', exact: true })).toBeVisible();
   await page.reload();
   await expect(page.getByRole('cell', { name: 'Студи өрөө', exact: true })).toBeVisible();

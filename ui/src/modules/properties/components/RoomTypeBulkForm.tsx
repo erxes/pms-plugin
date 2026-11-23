@@ -8,7 +8,6 @@ import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { MAX_BATCH_ROOM_TYPES, roomTypeBatch } from '@/properties/utils/roomTypeBatch.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
 
 type Drafts = NonNullable<ReturnType<typeof roomTypeBatch>['drafts']>;
 
@@ -89,9 +88,8 @@ export const RoomTypeBulkForm = ({
 }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
-  const [chosen, setChosen] = useState<string>();
   const [entry, setEntry] = useState('');
-  const propertyId = chosen ?? initialPropertyId ?? property?.id;
+  const propertyId = initialPropertyId ?? property?.id;
 
   const types = useQuery(
     orpc.roomType.list.queryOptions({
@@ -127,7 +125,6 @@ export const RoomTypeBulkForm = ({
       error={types.error ?? create.error}
       submit={t('Create room types', 'Create room types')}
     >
-      <PropertyRow value={propertyId} onChange={setChosen} />
       <RowTextarea
         label={t('Room types')}
         icon={FIELD_ICONS.roomType}

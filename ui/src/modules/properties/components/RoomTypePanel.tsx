@@ -16,9 +16,8 @@ import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { PropertyInput } from '@/rooms/Pickers.tsx';
 import type { RoomType } from '@/properties/types/roomType.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
@@ -73,12 +72,11 @@ const Details = ({
   hideDescription?: boolean;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
 
   return (
     <>
       <RowsNameCode name={roomType?.name} code={roomType?.code} />
-      {!roomType && <PropertyRow value={propertyId ?? property?.id} />}
+      {!roomType && <PropertyInput value={propertyId} />}
       <RowInput
         label={t('Beds')}
         icon={FIELD_ICONS.room}

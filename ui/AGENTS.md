@@ -40,8 +40,8 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
 - A form row has no placeholder that repeats its label: say a default or rule in `hint`.
   A unit goes inside the field (`RowInput unit="%"`). A create form shows only what
   creating needs, says what comes next in `PanelForm next`, and fills Code from Name
-  with `RowsNameCode` (`src/components/NameCode.tsx`). `PropertyRow` hides itself when
-  there is one property. Sections after the first are `PanelSection nested`.
+  with `RowsNameCode` (`src/components/NameCode.tsx`). A form never asks for the
+  property: the sidebar's switcher chooses it. Sections after the first are `PanelSection nested`.
 - Dates and times in a form are `RowDate`, `RowRange` (two dates; `nights` for a
   stay), `RowDateTime`, `RowTime` and `TimeSelect` (`src/components/DateRows.tsx`), on
   erxes-ui's `DatePicker` and a half-hour `Select`. Never a browser date or time input.
@@ -54,8 +54,9 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   `relationTabs` in `src/config.tsx` add the Guest section and the Reservations
   tab to core's customer panel. A product is picked with `ProductField`
   (`src/modules/folios/ProductField.tsx`).
-- `PropertyRow` and `RoomSelect` (`src/modules/rooms/Pickers.tsx`) are the property and
-  room rows of a form; `FIELD_ICONS` (`src/lib/fieldIcons.ts`) has one icon per
+- `PropertyInput` (`src/modules/rooms/Pickers.tsx`) sends a new record's property, the
+  one it came from or the sidebar's; `RoomSelect` (`src/modules/rooms/components/RoomSelect.tsx`)
+  is the room row of a form. `FIELD_ICONS` (`src/lib/fieldIcons.ts`) has one icon per
   kind of field.
 - Money is an integer in the currency's smallest unit: show it with `Money`
   (`src/components/Cells.tsx`), read a typed amount with erxes-ui's `fromAmountInput`

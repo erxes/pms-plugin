@@ -2,13 +2,11 @@ import { expect, test } from './fixtures.ts';
 import { expectMongolian, expectRefused } from './screenChecks.ts';
 
 test('a refused save says why in Mongolian', async ({ page, hotel, errors }) => {
-  await page.goto('/pms/rooms');
+  await page.goto(`/pms/rooms?property=${hotel.property.id}`);
   await page.getByRole('button', { name: 'Шинэ өрөө' }).click();
 
   const form = page.locator('form').filter({ hasText: 'Өрөө үүсгэх' });
 
-  await form.getByRole('combobox', { name: /^Буудал/ }).click();
-  await page.getByRole('option', { name: hotel.property.name }).click();
   await form.getByRole('textbox', { name: /^Дугаар/ }).fill('201');
   await form.getByRole('button', { name: 'Өрөө үүсгэх' }).click();
 
