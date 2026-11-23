@@ -111,7 +111,8 @@ const Legend = ({ slices, formatValue }: { slices: Colored[]; formatValue: Forma
 
 /**
  * A share of a whole as a ring, with the total in the header and a legend that gives each
- * slice's value and share. A slice at zero or below stays in the legend but not in the ring.
+ * slice's value and share. A slice at zero or below stays in the legend but not in the ring, so
+ * a complimentary stay still shows its channel.
  */
 export const Donut = ({
   title,
@@ -142,10 +143,12 @@ export const Donut = ({
         </span>
       }
     >
-      {colored.some((slice) => slice.value > 0) ? (
+      {colored.length ? (
         <div className="@container">
           <div className="flex flex-col items-center gap-4 p-4 @md:flex-row @md:items-start">
-            <Ring title={title} slices={colored} formatValue={formatValue} />
+            {colored.some((slice) => slice.value > 0) && (
+              <Ring title={title} slices={colored} formatValue={formatValue} />
+            )}
             <Legend slices={colored} formatValue={formatValue} />
           </div>
         </div>

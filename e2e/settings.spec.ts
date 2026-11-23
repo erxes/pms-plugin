@@ -60,7 +60,8 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
 
     await page.getByRole('link', { name: 'Татвар', exact: true }).click();
     await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
-    await page.locator('a[href="/pms/settings/arrivals"]').click();
+    // The settings sidebar's link: core's breadcrumb links here too.
+    await page.getByRole('complementary').getByRole('link', { name: 'Ирэлт ба гаралт' }).click();
     await expect(hold).toHaveValue(String(holdMinutes + 15));
 
     // Leaving asks first; staying keeps what was typed.
