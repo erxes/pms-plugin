@@ -25,17 +25,32 @@ const keyMatches = (key: string, hash: string | null) =>
 
 const hashOf = (key: string) => hashKey(key).toString('hex');
 
-const readSite = async (key: string): Promise<KeySite | null> => {
-  const orgId = orgOfKey(key);
-
-  if (!orgId) return null;
-
+/** The organisation's website and its key's hash, while its API is on. */
+const enabledSite = async (orgId: string) => {
   const [row] = await withOrg(orgId, (tx) => tx.select().from(websiteAccess));
 
-  return row?.enabled && keyMatches(key, row.keyHash)
-    ? { orgId, access: row.access, propertyIds: row.propertyIds, websiteId: row.coreWebsiteId }
+  return row?.enabled
+    ? {
+        site: {
+          orgId,
+          access: row.access,
+          propertyIds: row.propertyIds,
+          websiteId: row.coreWebsiteId,
+        },
+        keyHash: row.keyHash,
+      }
     : null;
 };
+
+const readSite = async (key: string): Promise<KeySite | null> => {
+  const orgId = orgOfKey(key);
+  const found = orgId ? await enabledSite(orgId) : null;
+
+  return found && keyMatches(key, found.keyHash) ? found.site : null;
+};
+
+/** The website of the organisation a core customer token names, while its API is on. */
+export const siteOfOrg = async (orgId: string) => (await enabledSite(orgId))?.site ?? null;
 
 const flooding = (from: string) => {
   const seen = failed.get(from);
