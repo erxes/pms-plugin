@@ -40,6 +40,25 @@ test('the settings sidebar switches properties without leaving the section', asy
   await expect(switcher).toContainText(other.name);
 });
 
+test('Tax and receipts has how the receipts print, with the way to eBarimt’s setup', async ({
+  page,
+}) => {
+  await page.goto('/pms/settings/numbering');
+  await page
+    .getByRole('complementary')
+    .getByRole('link', { name: 'Татвар ба баримт', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
+  await expect(page.locator('header').nth(1)).toContainText('Татвар ба баримт');
+  await expect(page.getByText('Хэвлэх', { exact: true })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'И-баримт тохируулах' }).first()).toHaveAttribute(
+    'href',
+    '/settings/integrations/ebarimt',
+  );
+  await expectAccessible(page);
+  await expectMongolian(page);
+});
+
 // Settings are the organisation's: the spec changes only how long a pending booking holds its
 // room, which no other spec reads, and puts it back.
 test('a settings change is kept, and leaving with one unsaved asks first', async ({
@@ -58,7 +77,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
       page.getByRole('status').filter({ hasText: 'Хадгалаагүй өөрчлөлт' }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Татвар', exact: true }).click();
+    await page.getByRole('link', { name: 'Татвар ба баримт', exact: true }).click();
     await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
     await page.locator('a[href="/pms/settings/arrivals"]').click();
     await expect(hold).toHaveValue(String(holdMinutes + 15));
