@@ -1,0 +1,52 @@
+import { Button, Spinner, useFocusFirstField } from 'erxes-ui';
+import { type ReactNode, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import type { BookingStep } from '@/reservations/types/booking.ts';
+import { ErrorText } from '~/components/Page.tsx';
+
+export const ReservationStepForm = ({
+  step,
+  save,
+  onCancel,
+  pending,
+  error,
+  children,
+}: {
+  step: BookingStep;
+  save: (form: FormData) => void;
+  onCancel: () => void;
+  pending: boolean;
+  error: unknown;
+  children: ReactNode;
+}) => {
+  const { t } = useTranslation('pms');
+  const body = useRef<HTMLDivElement>(null);
+  useFocusFirstField(body);
+
+  const first = step === 'stay';
+
+  return (
+    <form
+      className="flex min-h-0 flex-1 flex-col"
+      aria-busy={pending || undefined}
+      onSubmit={(event) => {
+        event.preventDefault();
+        save(new FormData(event.currentTarget));
+      }}
+    >
+      <div ref={body} className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4">
+        {children}
+        <ErrorText error={error} />
+      </div>
+      <div className="flex shrink-0 justify-end gap-2 border-t bg-background px-4 py-3">
+        <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={onCancel}>
+          {t(first ? 'Cancel' : 'Back')}
+        </Button>
+        <Button type="submit" size="sm" disabled={pending}>
+          {pending && <Spinner size="sm" />}
+          {first ? t('Continue') : t('Create reservation')}
+        </Button>
+      </div>
+    </form>
+  );
+};

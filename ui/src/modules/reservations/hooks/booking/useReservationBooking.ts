@@ -11,8 +11,9 @@ import { useReservationDraft } from './useReservationDraft.ts';
 export const useReservationBooking = (
   defaults: TRecordDraftProps['defaults'],
   onCreated: TRecordDraftProps['onCreated'],
+  propertyId: string,
 ) => {
-  const draft = useReservationDraft(defaults);
+  const draft = useReservationDraft(defaults, propertyId);
   const bookingOf = useBookingOf();
   const [step, setStep] = useState<BookingStep>('stay');
   const [booking, setBooking] = useState<BookableStay | null>(null);
@@ -22,8 +23,8 @@ export const useReservationBooking = (
     orpc.reservation.create.mutationOptions(useAfterSave((saved) => onCreated(saved.id))),
   );
 
-  const { propertyId, choice, availability } = draft;
-  const current = propertyId && choice && !availability.isError ? { propertyId, choice } : null;
+  const { choice, availability } = draft;
+  const current = choice && !availability.isError ? { propertyId, choice } : null;
   const selected = step === 'guest' ? booking : current;
 
   const save = (form: FormData) => {

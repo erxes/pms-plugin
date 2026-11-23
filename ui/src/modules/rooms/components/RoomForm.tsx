@@ -30,7 +30,7 @@ const PropertyName = ({ id }: { id: string }) => {
   );
 };
 
-const Place = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
+export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
   const [chosen, setChosen] = useState<string>();
@@ -75,7 +75,7 @@ const Place = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   );
 };
 
-const Fields = ({ room }: { room?: Room }) => {
+export const RoomFields = ({ room }: { room?: Room }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -155,8 +155,8 @@ export const RoomForm = ({
         required
         defaultValue={room?.number}
       />
-      <Place room={room} defaults={defaults} />
-      <Fields room={room} />
+      <RoomPlace room={room} defaults={defaults} />
+      <RoomFields room={room} />
     </PanelForm>
   );
 };

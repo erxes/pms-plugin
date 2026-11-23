@@ -4,8 +4,8 @@ import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { Group } from '~/components/Figures.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
-const ticks = [0, 25, 50, 75, 100];
-const tickText = { fill: 'var(--muted-foreground)' };
+const ticks = [0, 50, 100];
+const tickText = { fill: 'var(--muted-foreground)', fontSize: 11 };
 
 export const OccupancyStrip = ({ days }: { days: Outputs['report']['summary']['days'] }) => {
   const { t } = useTranslation('pms');
@@ -20,7 +20,7 @@ export const OccupancyStrip = ({ days }: { days: Outputs['report']['summary']['d
     <Group title={title}>
       <ChartContainer
         config={{ occupancy: { label: `${t('Occupancy')} (%)`, color: 'var(--primary)' } }}
-        className="m-4 aspect-auto h-48 min-w-0"
+        className="mx-3 mt-2 mb-1 aspect-auto h-24 min-w-0"
       >
         <BarChart title={title} responsive data={days}>
           <CartesianGrid vertical={false} />
@@ -30,6 +30,7 @@ export const OccupancyStrip = ({ days }: { days: Outputs['report']['summary']['d
             tickFormatter={dateOf}
             tickLine={false}
             axisLine={false}
+            interval="preserveStartEnd"
             minTickGap={24}
           />
           <YAxis
@@ -51,6 +52,7 @@ export const OccupancyStrip = ({ days }: { days: Outputs['report']['summary']['d
           <Bar
             dataKey="occupancy"
             fill="var(--color-occupancy)"
+            maxBarSize={32}
             radius={[3, 3, 0, 0]}
             isAnimationActive={false}
           />

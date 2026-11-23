@@ -10,7 +10,7 @@ import {
   useOpenRecord,
   ViewBar,
 } from 'erxes-ui';
-import { type ComponentType, type ReactNode, useMemo } from 'react';
+import { type ComponentProps, type ComponentType, type ReactNode, useMemo } from 'react';
 import { Header } from './Page.tsx';
 import { ListPageContext } from './RecordList.tsx';
 
@@ -64,16 +64,18 @@ export const ListPage = <const T extends string>({
 export const AddButton = ({
   recordType,
   defaults,
+  variant,
   children,
 }: {
   recordType: string;
   defaults?: Record<string, unknown>;
+  variant?: ComponentProps<typeof Button>['variant'];
   children: string;
 }) => {
   const { openNew } = useOpenRecord();
 
   return (
-    <Button onClick={() => openNew(recordType, defaults)}>
+    <Button variant={variant} onClick={() => openNew(recordType, defaults)}>
       <IconPlus />
       {children}
     </Button>

@@ -1,7 +1,7 @@
 import { IconChartBar, IconRefresh } from '@tabler/icons-react';
 import { Button, Skeleton, Tabs } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
+import { ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
@@ -22,6 +22,7 @@ export const ReportsPage = () => {
         icon={IconChartBar}
         crumbs={[{ label: t('Reports') }]}
         toolbar={<ReportSections />}
+        fixed
         actions={
           <>
             <Button
@@ -38,11 +39,11 @@ export const ReportsPage = () => {
         }
       >
         {() => (
-          <PageContent>
+          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-3 overflow-auto p-3 sm:p-4">
             <ErrorText error={summary.error} />
-            {summary.isLoading && <Skeleton className="h-56" />}
+            {summary.isLoading && <Skeleton className="h-20 shrink-0" />}
             {summary.data && <ReportContent summary={summary.data} />}
-          </PageContent>
+          </div>
         )}
       </ScopedPage>
     </Tabs>

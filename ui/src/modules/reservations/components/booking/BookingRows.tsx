@@ -22,7 +22,7 @@ export const BookingRows = ({
 
   return (
     <>
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         <GuestField
           label={t('Guest')}
           value={guest}
@@ -50,31 +50,33 @@ export const BookingRows = ({
           />
         )}
       </div>
-      <Collapsible className="mt-3">
-        <Collapsible.Trigger render={<Button variant="ghost" size="sm" />}>
-          <Collapsible.TriggerIcon aria-hidden />
-          {t('Optional details')}
-        </Collapsible.Trigger>
-        <Collapsible.Panel keepMounted>
-          <div className="space-y-1">
-            <RowSelect
-              label={t('Channel')}
-              icon={FIELD_ICONS.type}
-              name="channel"
-              options={CHANNELS}
-              defaultValue="direct"
-            />
-            <RowTextarea
-              label={t('Requests')}
-              hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
-              icon={FIELD_ICONS.description}
-              name="specialRequests"
-              rows={2}
-            />
-            <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
-          </div>
-        </Collapsible.Panel>
-      </Collapsible>
+      <div className="border-t pt-2">
+        <Collapsible>
+          <Collapsible.Trigger render={<Button variant="ghost" size="sm" />}>
+            <Collapsible.TriggerIcon aria-hidden />
+            {t('Optional details')}
+          </Collapsible.Trigger>
+          <Collapsible.Panel keepMounted>
+            <div className="flex flex-col gap-3 pt-2">
+              <RowSelect
+                label={t('Channel')}
+                icon={FIELD_ICONS.type}
+                name="channel"
+                options={CHANNELS}
+                defaultValue="direct"
+              />
+              <RowTextarea
+                label={t('Requests')}
+                hint={t('requests-hint', 'What the guest asked for, such as a late arrival')}
+                icon={FIELD_ICONS.description}
+                name="specialRequests"
+                rows={2}
+              />
+              <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={2} />
+            </div>
+          </Collapsible.Panel>
+        </Collapsible>
+      </div>
     </>
   );
 };

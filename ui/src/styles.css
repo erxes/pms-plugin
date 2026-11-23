@@ -25,11 +25,6 @@
   grid-auto-rows: minmax(2.5rem, auto);
 }
 
-/* The chart scrolls both ways inside the page, so its day header and room column stay put. */
-@utility pms-calendar-frame {
-  overflow: auto;
-}
-
 @utility pms-label {
   grid-column: 1;
   grid-row: 1 / span var(--lanes);

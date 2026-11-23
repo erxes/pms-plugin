@@ -187,7 +187,7 @@ test('the desk is told why a guest with an open order cannot check out', async (
   const stay = page
     .getByRole('complementary')
     .filter({ hasText: reservation.number })
-    .getByRole('tabpanel', { name: 'Байрлалт' });
+    .getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
 
   await expect(stay).toContainText('Төлөх үлдэгдэл');
   await action(stay, 'Гаргах').click();

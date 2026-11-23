@@ -147,7 +147,7 @@ test('the arrival queue opens check-in directly and moves the guest in house', a
 
   await expect(action(arrivals, 'Бүртгэх')).toBeVisible();
   await action(arrivals, 'Бүртгэх').click();
-  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
+  const stay = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
 
   await stay.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
   await expectMongolian(stay);
@@ -184,7 +184,7 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
   await action(arrivals, 'Бүртгэх').click();
 
   const panel = bookingPanel(page, reservation.number);
-  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
+  const stay = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
 
   await stay.getByRole('combobox', { name: /^Өрөө/ }).click();
   await page.getByRole('option', { name: new RegExp(`^${alternative.number}`) }).click();
@@ -261,7 +261,7 @@ test('an expired arrival can be marked no-show from the overdue queue', async ({
   await expect(action(overdue, 'Бүртгэх')).toBeHidden();
   await action(overdue, 'Ирээгүй').click();
   const panel = bookingPanel(page, reservation.number);
-  const stay = panel.getByRole('tabpanel', { name: 'Байрлалт' });
+  const stay = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
 
   await action(stay, 'Ирээгүй гэж тэмдэглэх').click();
   await expect(panel).toContainText('Ирээгүй');

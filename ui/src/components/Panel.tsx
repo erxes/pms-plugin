@@ -177,12 +177,20 @@ export const RowTextarea = ({
   label,
   icon,
   hint,
+  error,
   ...props
-}: Row & ComponentProps<typeof Textarea>) => {
+}: Row & { error?: string } & ComponentProps<typeof Textarea>) => {
   const id = useId();
 
   return (
-    <PanelFormRow label={label} icon={icon} hint={hint} required={props.required} htmlFor={id}>
+    <PanelFormRow
+      label={label}
+      icon={icon}
+      hint={hint}
+      error={error}
+      required={props.required}
+      htmlFor={id}
+    >
       <Textarea id={id} rows={2} className="field-sizing-content max-h-48 resize-none" {...props} />
     </PanelFormRow>
   );

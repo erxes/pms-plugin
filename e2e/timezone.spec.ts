@@ -32,7 +32,9 @@ test('the desk works on the hotel’s date, not the browser’s', async ({ page,
 
   // The calendar opens on the hotel's today.
   await page.goto('/pms/calendar');
-  await expect(page.getByRole('textbox', { name: 'Эхлэх огноо' })).toHaveValue(
-    `${Number(today.slice(0, 4))} оны ${Number(today.slice(5, 7))}-р сарын ${Number(today.slice(8))}`,
-  );
+  await page.getByRole('button', { name: /^Огноо/u }).click();
+
+  const first = page.getByRole('dialog').getByRole('gridcell', { selected: true }).first();
+
+  await expect(first).toHaveAttribute('data-day', today);
 });

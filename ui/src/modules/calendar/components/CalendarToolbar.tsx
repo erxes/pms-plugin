@@ -1,13 +1,13 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { addDays } from '@pms/api/dates';
-import { Button, DatePicker, PageSubHeader, Select, toIsoDay } from 'erxes-ui';
+import { Button, PageSubHeader, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DayText } from '~/components/Cells.tsx';
-import { usePickerText } from '~/components/DateRows.tsx';
+import type { DayRange } from '~/components/DateRows.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { SWATCHES } from '@/calendar/constants/tones.ts';
 import { CALENDAR_PERIODS } from '@/calendar/constants/periods.ts';
 import type { Filters } from '@/calendar/types/toolbar.ts';
+import { CalendarDates } from './CalendarDates.tsx';
 
 export const CalendarLegend = () => {
   const valueName = useLabel();
@@ -32,7 +32,7 @@ const RoomTypeFilter = ({ types, type, onType }: Pick<Filters, 'types' | 'type' 
   return (
     types.length > 1 && (
       <Select value={type} onValueChange={(value) => onType(value ?? 'all')}>
-        <Select.Trigger aria-label={t('Room type')}>
+        <Select.Trigger aria-label={t('Room type')} className="w-fit max-w-full">
           <Select.Value>{types.find(({ id }) => id === type)?.name ?? all}</Select.Value>
         </Select.Trigger>
         <Select.Content>
@@ -51,6 +51,7 @@ const RoomTypeFilter = ({ types, type, onType }: Pick<Filters, 'types' | 'type' 
 const RangeFilter = ({ days, onDays }: Pick<Filters, 'days' | 'onDays'>) => {
   const { t } = useTranslation('pms');
   const period = (count: number) => t('calendar-days', '{{count}} days', { count });
+  const periods = [...new Set([...CALENDAR_PERIODS, days])].toSorted((a, b) => a - b);
 
   return (
     <Select
@@ -58,14 +59,14 @@ const RangeFilter = ({ days, onDays }: Pick<Filters, 'days' | 'onDays'>) => {
       onValueChange={(value) => {
         const next = Number(value);
 
-        if (CALENDAR_PERIODS.includes(next)) onDays(next);
+        if (periods.includes(next)) onDays(next);
       }}
     >
-      <Select.Trigger aria-label={t('Calendar range')} className="w-auto">
+      <Select.Trigger aria-label={t('Calendar range')} className="w-fit">
         <Select.Value>{period(days)}</Select.Value>
       </Select.Trigger>
       <Select.Content>
-        {CALENDAR_PERIODS.map((count) => (
+        {periods.map((count) => (
           <Select.Item key={count} value={String(count)}>
             {period(count)}
           </Select.Item>
@@ -81,15 +82,20 @@ export const CalendarToolbar = ({
   days,
   onMove,
   onDays,
+  onRange,
   types,
   type,
   onType,
-}: Filters & { from: string; today: string; onMove: (from: string) => void }) => {
+}: Filters & {
+  from: string;
+  today: string;
+  onMove: (from: string) => void;
+  onRange: (range: DayRange) => void;
+}) => {
   const { t } = useTranslation('pms');
-  const pickerText = usePickerText();
 
   return (
-    <PageSubHeader className="flex-wrap items-center justify-between">
+    <PageSubHeader className="flex-wrap items-center">
       <div className="flex flex-wrap items-center gap-2">
         <div className="flex items-center rounded-md border">
           <Button
@@ -112,25 +118,10 @@ export const CalendarToolbar = ({
         <Button variant="outline" onClick={() => onMove(today)}>
           {t('Today')}
         </Button>
-        <div className="w-52 max-w-full">
-          <DatePicker
-            {...pickerText}
-            className="w-full"
-            variant="outline"
-            aria-label={t('Start date')}
-            clearable={false}
-            value={from}
-            onChange={(value) => {
-              if (value instanceof Date) onMove(toIsoDay(value));
-            }}
-          />
-        </div>
-        <span className="text-sm text-muted-foreground" aria-live="polite">
-          – <DayText value={addDays(from, days - 1)} />
-        </span>
+        <CalendarDates range={{ from, to: addDays(from, days - 1) }} onApply={onRange} />
         <RangeFilter days={days} onDays={onDays} />
+        <RoomTypeFilter types={types} type={type} onType={onType} />
       </div>
-      <RoomTypeFilter types={types} type={type} onType={onType} />
     </PageSubHeader>
   );
 };

@@ -1,6 +1,5 @@
-import { ChoiceboxGroup } from 'erxes-ui';
+import { Accordion } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { bookable } from '@/reservations/utils/offerSelection.ts';
 import type { OffersProps } from '@/reservations/types/booking.ts';
 import { RoomTypeOffers } from './RoomTypeOffers.tsx';
 
@@ -8,34 +7,31 @@ export const Offers = ({ availability, choice, onChoose }: OffersProps) => {
   const { t } = useTranslation('pms');
   const title = t('Room and rate');
 
-  const rooms = availability.items.map((item) => (
-    <RoomTypeOffers key={item.roomType.id} item={item} currency={availability.currency} />
-  ));
-
-  const hasBookable = availability.items.some((item) =>
-    item.offers.some((offer) => bookable(item, offer)),
-  );
+  const { items, currency } = availability;
+  const single = items.length === 1 && items[0]?.available ? items[0].roomType.id : undefined;
+  const first = choice?.roomTypeId ?? single;
 
   return (
-    <section className="flex flex-col gap-3 px-2 py-2">
+    <section className="@container flex min-w-0 flex-col gap-2">
       <h3 className="text-sm font-semibold">{title}</h3>
-      {hasBookable ? (
-        <ChoiceboxGroup
-          aria-label={title}
-          value={choice ? `${choice.roomTypeId}:${choice.ratePlanId}` : ''}
-          onValueChange={(value) => {
-            const [roomTypeId, ratePlanId] = value.split(':');
-
-            if (roomTypeId && ratePlanId) onChoose({ roomTypeId, ratePlanId });
-          }}
-        >
-          {rooms}
-        </ChoiceboxGroup>
+      {items.length ? (
+        <div className="border-t">
+          <Accordion defaultValue={first ? [first] : []}>
+            {items.map((item) => (
+              <RoomTypeOffers
+                key={item.roomType.id}
+                item={item}
+                currency={currency}
+                selectedRate={
+                  choice?.roomTypeId === item.roomType.id ? choice.ratePlanId : undefined
+                }
+                onChoose={onChoose}
+              />
+            ))}
+          </Accordion>
+        </div>
       ) : (
-        rooms
-      )}
-      {!rooms.length && (
-        <p className="px-2 text-xs text-muted-foreground">{t('No room types to sell')}</p>
+        <p className="text-xs text-muted-foreground">{t('No room types to sell')}</p>
       )}
     </section>
   );

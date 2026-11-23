@@ -48,6 +48,7 @@ export const ERRORS = {
   // Input another record or core refuses.
   NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
   TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey', 'productId', 'sourceId') },
+  BATCH_TAKEN: { status: 409, data: z.object({ value: z.string() }) },
   INVALID_FILTER: { status: 400 },
   WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
   INVALID_PARENT: { status: 400 },

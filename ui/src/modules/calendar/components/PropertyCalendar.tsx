@@ -6,8 +6,19 @@ import { CalendarLegend, CalendarToolbar } from './CalendarToolbar.tsx';
 import { NoInventory } from './NoInventory.tsx';
 
 export const PropertyCalendar = ({ property }: { property: ActiveProperty }) => {
-  const { today, from, days, type, setFrom, setDays, setType, grid, nights, openReservation } =
-    usePropertyCalendar(property);
+  const {
+    today,
+    from,
+    days,
+    type,
+    setFrom,
+    setDays,
+    setRange,
+    setType,
+    grid,
+    nights,
+    openReservation,
+  } = usePropertyCalendar(property);
 
   return (
     <>
@@ -17,6 +28,7 @@ export const PropertyCalendar = ({ property }: { property: ActiveProperty }) => 
         onMove={setFrom}
         days={days}
         onDays={setDays}
+        onRange={setRange}
         type={type}
         types={grid.data?.roomTypes ?? []}
         onType={setType}

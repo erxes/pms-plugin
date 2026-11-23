@@ -158,6 +158,45 @@ const create = writes(PERMISSIONS.roomManage)
     return roomWithState(tx, found(saved, 'room').id, todayIn(property.timezone));
   });
 
+const createMany = writes(PERMISSIONS.roomManage)
+  .input(
+    Fields.omit({ number: true }).extend({
+      propertyId: Id,
+      numbers: z.array(Fields.shape.number).min(1).max(200),
+    }),
+  )
+  .output(z.object({ count: z.int() }))
+  .handler(async ({ input: { numbers, ...fields }, context: { tx, member } }) => {
+    const property = await loadProperty(tx, fields.propertyId);
+
+    await typeIn(tx, fields.roomTypeId, property.id);
+
+    const seen = new Set<string>();
+
+    for (const number of numbers) {
+      const key = number.toLowerCase();
+
+      if (seen.has(key)) throw fail('BATCH_TAKEN', 'Duplicate room number', { value: number });
+
+      seen.add(key);
+    }
+
+    await lockRoomTypes(tx, [fields.roomTypeId]);
+
+    const saved = await tx
+      .insert(rooms)
+      .values(numbers.map((number) => ({ ...fields, number, orgId: member.orgId })))
+      .onConflictDoNothing()
+      .returning({ number: rooms.number });
+
+    const created = new Set(saved.map((room) => room.number));
+    const taken = numbers.find((number) => !created.has(number));
+
+    if (taken) throw fail('BATCH_TAKEN', 'Room number is already in use', { value: taken });
+
+    return { count: saved.length };
+  });
+
 const update = writes(PERMISSIONS.roomManage)
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Room)
@@ -221,4 +260,4 @@ const setStatus = writes(PERMISSIONS.roomStatus)
     return roomWithState(tx, room.id, todayIn(property.timezone));
   });
 
-export const roomProcedures = { list, get, create, update, setStatus };
+export const roomProcedures = { list, get, create, createMany, update, setStatus };

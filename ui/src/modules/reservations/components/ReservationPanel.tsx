@@ -11,10 +11,10 @@ import {
   IconX,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { type TRecordSlotProps, useConfirm, useOpenRecord, useRecordPanel } from 'erxes-ui';
+import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
-import { DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import {
   CheckInForm,
   CheckOutForm,
@@ -22,15 +22,14 @@ import {
   MoveForm,
 } from '@/frontdesk/components/StayForms.tsx';
 import type { ReservationDetail as Reservation } from '~/lib/api.ts';
-import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useHotelToday } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ReservationFacts } from './ReservationFacts.tsx';
 import { CancelForm, DetailsForm, NoShowForm, RoomForm, StayForm } from './ReservationForms.tsx';
 import { useAllowed, useReservation } from '@/reservations/hooks/useReservation.ts';
+import { useRequestedReservationAction } from '@/reservations/hooks/useReservationAction.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const ReservationTitle = ({ contentId }: TRecordSlotProps) => {
@@ -183,52 +182,19 @@ const useDetailActions = (reservation: Reservation): DetailAction[] => {
   ];
 };
 
-const ReservationBody = ({ reservation }: { reservation: Reservation }) => (
-  <WithActions actions={useDetailActions(reservation)}>
-    <ReservationFacts reservation={reservation} />
-  </WithActions>
-);
-
-export const ReservationDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useReservation(contentId)}>
-    {(reservation) => <ReservationBody reservation={reservation} />}
-  </Loaded>
-);
-
-type Work = 'stay' | 'room';
-
-const stayAction = (reservation: Reservation, today: string) => {
-  if (reservation.status === 'checked_in') return 'checkOut';
-
-  return reservation.checkOut <= today ? 'noShow' : 'checkIn';
-};
-
-const ReservationWork = ({ reservation, work }: { reservation: Reservation; work: Work }) => {
-  const panel = useRecordPanel();
-  const { readOnly } = useAccess();
-  const today = useHotelToday(reservation.propertyId);
+const ReservationBody = ({ reservation }: { reservation: Reservation }) => {
   const actions = useDetailActions(reservation);
-  const roomAction = reservation.status === 'checked_in' ? 'move' : 'room';
-  const key = work === 'room' ? roomAction : stayAction(reservation, today);
-  const action = actions.find((item) => item.key === key && !item.hidden);
-
-  if (readOnly || !action || !('form' in action)) {
-    return <ReservationFacts reservation={reservation} />;
-  }
+  const { action, clear } = useRequestedReservationAction(reservation.id);
 
   return (
-    <DetailSection title={action.label} icon={action.icon}>
-      {action.form(() => panel?.setTab('detail'))}
-    </DetailSection>
+    <WithActions actions={actions} openAction={action} onActionClosed={clear}>
+      <ReservationFacts reservation={reservation} />
+    </WithActions>
   );
 };
 
-const WorkTab = ({ contentId, work }: TRecordSlotProps & { work: Work }) => (
+export const ReservationDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useReservation(contentId)}>
-    {(reservation) => <ReservationWork reservation={reservation} work={work} />}
+    {(reservation) => <ReservationBody key={reservation.id} reservation={reservation} />}
   </Loaded>
 );
-
-export const ReservationStayWork = (props: TRecordSlotProps) => <WorkTab {...props} work="stay" />;
-
-export const ReservationRoomWork = (props: TRecordSlotProps) => <WorkTab {...props} work="room" />;

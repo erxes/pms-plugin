@@ -3,17 +3,15 @@ import { useTranslation } from 'react-i18next';
 import { RowRange } from '~/components/DateRows.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useHotelToday } from '~/lib/property.tsx';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
 import type { SearchRowsProps } from '@/reservations/types/booking.ts';
 import { count } from '@/reservations/utils/bookingValues.ts';
 
-export const SearchRows = ({ propertyId, search, onProperty, onSearch }: SearchRowsProps) => {
+export const SearchRows = ({ propertyId, search, onSearch }: SearchRowsProps) => {
   const { t } = useTranslation('pms');
   const today = useHotelToday(propertyId);
 
   return (
     <>
-      <PropertyRow value={propertyId} onChange={onProperty} />
       <RowRange
         label={t('Dates')}
         nights

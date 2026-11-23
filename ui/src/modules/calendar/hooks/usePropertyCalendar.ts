@@ -12,7 +12,7 @@ export const usePropertyCalendar = (property: ActiveProperty) => {
   const { can } = useAccess();
   const { openNew } = useOpenRecord();
 
-  const { today, from, to, days, type, setFrom, setDays, setType } = useCalendarState(
+  const { today, from, to, days, type, setFrom, setDays, setRange, setType } = useCalendarState(
     property.timezone,
   );
 
@@ -46,6 +46,7 @@ export const usePropertyCalendar = (property: ActiveProperty) => {
     type,
     setFrom,
     setDays,
+    setRange,
     setType,
     grid,
     nights: nightsOf(from, to),

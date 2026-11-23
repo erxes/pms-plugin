@@ -6,6 +6,7 @@ import type { Column } from '@/reports/types/table.ts';
 
 const defOf = <T extends object>(column: Column<T>, label: string): RecordTableColumnDef<T> => ({
   id: column.header,
+  size: column.size ?? 108,
   header: () => (
     <div className={column.align === 'end' ? 'flex justify-end' : undefined}>
       <RecordTable.InlineHead label={label} />
@@ -19,13 +20,13 @@ export const DataList = <T extends object>({
   rows,
   empty,
   rowKey,
-  capped,
+  fitHeight,
 }: {
   columns: Column<T>[];
   rows: T[];
   empty: string;
   rowKey: (row: T) => string;
-  capped?: boolean;
+  fitHeight?: boolean;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -42,8 +43,9 @@ export const DataList = <T extends object>({
       columns={columns.map((column) => defOf(column, t(column.header)))}
       data={rows.map((row) => ({ ...row, id: rowKey(row) }))}
       variant="inset"
+      className={fitHeight ? 'min-h-0 flex-initial' : undefined}
     >
-      <RecordTable.Scroll className="h-auto" viewportClassName={capped ? 'max-h-96' : undefined}>
+      <RecordTable.Scroll className={fitHeight ? undefined : 'h-auto'}>
         <RecordTable>
           <RecordTable.Header />
           <RecordTable.Body>

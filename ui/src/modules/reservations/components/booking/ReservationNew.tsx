@@ -1,41 +1,43 @@
 import { Spinner, type TRecordDraftProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
-import { PanelForm } from '~/components/Panel.tsx';
 import { useReservationBooking } from '@/reservations/hooks/booking/useReservationBooking.ts';
+import { given } from '@/reservations/utils/bookingDefaults.ts';
+import { useProperty } from '~/lib/property.tsx';
 import { GuestStep } from './GuestStep.tsx';
 import { Offers } from './Offers.tsx';
+import { ReservationStepForm } from './ReservationStepForm.tsx';
 import { SearchRows } from './SearchRows.tsx';
 import { StepHeading } from './StepHeading.tsx';
 
-export const ReservationNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+const ReservationWizard = ({
+  defaults,
+  onCreated,
+  onCancel,
+  propertyId,
+}: TRecordDraftProps & { propertyId: string }) => {
   const { t } = useTranslation('pms');
 
   const { draft, step, booking, roomId, needsChoice, pending, error, save, editStay } =
-    useReservationBooking(defaults, onCreated);
+    useReservationBooking(defaults, onCreated, propertyId);
 
-  const { propertyId, choice, availability } = draft;
+  const { choice, availability } = draft;
 
   return (
-    <PanelForm
+    <ReservationStepForm
+      step={step}
       save={save}
-      onCancel={onCancel}
+      onCancel={step === 'stay' ? onCancel : editStay}
       pending={pending}
       error={error ?? (needsChoice ? { message: t('Choose a room and rate') } : null)}
-      submit={step === 'stay' ? t('Continue') : t('Create reservation')}
     >
       <StepHeading step={step} />
       {step === 'stay' ? (
         <>
-          <SearchRows
-            propertyId={propertyId}
-            search={draft.search}
-            onProperty={draft.setProperty}
-            onSearch={draft.setSearch}
-          />
+          <SearchRows propertyId={propertyId} search={draft.search} onSearch={draft.setSearch} />
           {availability.isFetching && !availability.data && <Spinner />}
           <ErrorText error={availability.error} />
-          {propertyId && draft.search.checkOut <= draft.search.checkIn && (
+          {draft.search.checkOut <= draft.search.checkIn && (
             <p className="text-xs text-muted-foreground">
               {t('reservation-date-order', 'Choose a departure date after arrival.')}
             </p>
@@ -54,9 +56,28 @@ export const ReservationNew = ({ defaults, onCreated, onCancel }: TRecordDraftPr
           onGuest={draft.setGuest}
           hidden={step === 'stay'}
           roomId={roomId}
-          change={editStay}
         />
       )}
-    </PanelForm>
+    </ReservationStepForm>
   );
+};
+
+export const ReservationNew = (props: TRecordDraftProps) => {
+  const { t } = useTranslation('pms');
+  const { property, loading, error } = useProperty();
+  const propertyId = given(props.defaults.propertyId) ?? property?.id;
+
+  if (loading) return <Spinner area="lg" />;
+
+  if (!propertyId) {
+    return error ? (
+      <ErrorText error={error} />
+    ) : (
+      <p className="p-4 text-sm text-muted-foreground">
+        {t('no-property', 'Add a property first')}
+      </p>
+    );
+  }
+
+  return <ReservationWizard key={propertyId} {...props} propertyId={propertyId} />;
 };

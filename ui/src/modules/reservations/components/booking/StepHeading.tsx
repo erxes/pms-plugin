@@ -5,7 +5,7 @@ export const StepHeading = ({ step }: { step: BookingStep }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="mb-2 flex items-baseline justify-between gap-2 border-b pb-2">
+    <div className="flex items-baseline justify-between gap-2 border-b pb-3">
       <h3 className="text-sm font-semibold">
         {step === 'stay' ? t('Stay and rate') : t('Guest and room')}
       </h3>
