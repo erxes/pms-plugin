@@ -22,7 +22,7 @@ const opensThroughSidebar = async (page: Page, href: string) => {
 
   expect(label).not.toBe('');
   await link.click();
-  await expect(page).toHaveURL(href === '/pms/settings' ? '/pms/settings/numbering' : href);
+  await expect(page).toHaveURL(href);
   await expect(page.locator('header').nth(1)).toContainText(label);
   await expectAccessible(page);
   await expectMongolian(page);

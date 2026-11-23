@@ -1,0 +1,182 @@
+import { IconChevronDown } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
+import {
+  Badge,
+  cn,
+  NavigationMenuLinkItem,
+  Sidebar,
+  Skeleton,
+  storedFamily,
+  useFormat,
+} from 'erxes-ui';
+import { useAtom } from 'jotai';
+import { useTranslation } from 'react-i18next';
+import { Link, useLocation } from 'react-router-dom';
+import { z } from 'zod';
+import type { Outputs } from '~/lib/api.ts';
+import { useAccess } from '~/lib/access.tsx';
+import { PROPERTY_QUERY, propertySearch, useProperty } from '~/lib/property.tsx';
+import { orpc } from '~/orpc.ts';
+import { NAV, NAV_ENTRIES, type NavFold, type NavLink } from './nav.ts';
+import { PropertySwitcher } from './PropertySwitcher.tsx';
+
+type Waiting = Outputs['waiting']['counts'] | undefined;
+
+/** Whether each fold of the sidebar is shut, kept in this browser; open until shut. */
+const foldedState = storedFamily({ key: 'pms:nav-folded', schema: z.boolean(), initial: false });
+
+/** What waits at the chosen property, refreshed each minute and after every change. */
+const useWaiting = (): Waiting => {
+  const { can } = useAccess();
+  const allowed = can('pms.property.view');
+  const { property } = useProperty(allowed);
+
+  return useQuery({
+    ...orpc.waiting.counts.queryOptions({ input: { propertyId: property?.id ?? '' } }),
+    enabled: allowed && property !== undefined,
+    refetchInterval: 60_000,
+  }).data;
+};
+
+const countOf = (waiting: Waiting, link: NavLink) =>
+  link.count === undefined ? 0 : (waiting?.[link.count] ?? 0);
+
+/** How many wait on a page, beside its name; nothing when none do. */
+const Count = ({ count }: { count: number }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  if (!count) return null;
+
+  return (
+    <Badge
+      variant="secondary"
+      className="ml-auto"
+      aria-label={t('waiting-count', '{{count}} waiting', { count })}
+    >
+      {format.number(count)}
+    </Badge>
+  );
+};
+
+/** The address of a page, keeping the chosen property. */
+const usePageLinks = () => {
+  const { pathname, search } = useLocation();
+  const keep = propertySearch(new URLSearchParams(search).get(PROPERTY_QUERY) ?? undefined);
+
+  return {
+    to: (link: NavLink) => `/pms/${link.path}${keep}`,
+    isIn: (link: NavLink) =>
+      pathname === `/pms/${link.path}` || pathname.startsWith(`/pms/${link.path}/`),
+  };
+};
+
+/** A row that folds open to its pages; shut, it lights up and counts for the page inside. */
+const FoldItem = ({
+  entry,
+  links,
+  waiting,
+}: {
+  entry: NavFold;
+  links: NavLink[];
+  waiting: Waiting;
+}) => {
+  const { t } = useTranslation('pms');
+  const [folded, setFolded] = useAtom(foldedState(entry.fold));
+  const page = usePageLinks();
+  const inside = links.some(page.isIn);
+  const Icon = entry.icon;
+
+  return (
+    <Sidebar.MenuItem>
+      <Sidebar.MenuButton
+        isActive={inside && folded}
+        aria-expanded={!folded}
+        onClick={() => setFolded(!folded)}
+      >
+        <Icon className="text-accent-foreground" />
+        <span className="min-w-0 flex-1 truncate">{t(entry.name)}</span>
+        {folded && <Count count={links.reduce((sum, link) => sum + countOf(waiting, link), 0)} />}
+        <IconChevronDown
+          className={cn(
+            'size-4 shrink-0 text-muted-foreground transition-transform',
+            folded && '-rotate-90',
+          )}
+          aria-hidden
+        />
+      </Sidebar.MenuButton>
+      {!folded && (
+        <Sidebar.Sub>
+          {links.map((link) => {
+            const LinkIcon = link.icon;
+
+            return (
+              <Sidebar.SubItem key={link.path}>
+                <Sidebar.SubButton
+                  isActive={page.isIn(link)}
+                  aria-current={page.isIn(link) ? 'page' : undefined}
+                  render={<Link to={page.to(link)} />}
+                >
+                  <LinkIcon />
+                  <span className="min-w-0 flex-1 truncate">{t(link.name)}</span>
+                  <Count count={countOf(waiting, link)} />
+                </Sidebar.SubButton>
+              </Sidebar.SubItem>
+            );
+          })}
+        </Sidebar.Sub>
+      )}
+    </Sidebar.MenuItem>
+  );
+};
+
+/** The property switcher, then every page the member may open, counts beside what waits. */
+export const PmsSidebar = () => {
+  const { t } = useTranslation('pms');
+  const { can, error, loading } = useAccess();
+  const waiting = useWaiting();
+  const page = usePageLinks();
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-2 p-3">
+        {NAV.slice(0, 6).map(({ path }) => (
+          <Skeleton key={path} className="h-5 w-32" />
+        ))}
+      </div>
+    );
+  }
+
+  const allowed = (link: NavLink) => error !== null || can(link.action);
+
+  return (
+    <Sidebar.Group variant="flush">
+      <Sidebar.GroupContent>
+        <Sidebar.Menu>
+          {can('pms.property.view') && <PropertySwitcher />}
+          {NAV_ENTRIES.map((entry) => {
+            if ('fold' in entry) {
+              const links = entry.links.filter(allowed);
+
+              return links.length ? (
+                <FoldItem key={entry.fold} entry={entry} links={links} waiting={waiting} />
+              ) : null;
+            }
+
+            return allowed(entry) ? (
+              <NavigationMenuLinkItem
+                key={entry.path}
+                to={page.to(entry)}
+                isActive={page.isIn(entry)}
+                icon={entry.icon}
+                name={t(entry.name)}
+              >
+                <Count count={countOf(waiting, entry)} />
+              </NavigationMenuLinkItem>
+            ) : null;
+          })}
+        </Sidebar.Menu>
+      </Sidebar.GroupContent>
+    </Sidebar.Group>
+  );
+};

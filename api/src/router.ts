@@ -31,6 +31,7 @@ import { serviceOrderProcedures } from '#/modules/services/procedures/orders.ts'
 import { checkIn } from '#/modules/stays/services/checkIn.ts';
 import { checkOut } from '#/modules/stays/services/checkOut.ts';
 import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
+import { waitingProcedures } from '#/modules/waiting/procedures/waiting.ts';
 import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
 
 export const router = {
@@ -61,6 +62,7 @@ export const router = {
   payment: paymentProcedures,
   receipt: receiptProcedures,
   report: reportProcedures,
+  waiting: waitingProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

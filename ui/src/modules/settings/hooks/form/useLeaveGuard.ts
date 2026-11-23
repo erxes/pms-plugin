@@ -32,6 +32,7 @@ export const useLeaveGuard = (dirty: boolean) => {
         !href?.startsWith('/') ||
         href.startsWith('//') ||
         link?.getAttribute('target') === '_blank' ||
+        href === '/pms/settings' ||
         SETTINGS_SECTIONS.some(({ id }) => href === `/pms/settings/${id}`)
       )
         return;

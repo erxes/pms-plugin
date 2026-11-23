@@ -117,10 +117,14 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
       page.getByRole('status').filter({ hasText: 'Хадгалаагүй өөрчлөлт' }),
     ).toBeVisible();
 
-    await page.getByRole('link', { name: 'Татвар ба баримт', exact: true }).click();
+    const sidebar = page.getByRole('complementary');
+    const tax = sidebar.getByRole('link', { name: 'Татвар ба баримт', exact: true });
+
+    await tax.click();
     await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
+    await expect(tax).toHaveAttribute('aria-current', 'page');
     // The settings sidebar's link: core's breadcrumb links here too.
-    await page.getByRole('complementary').getByRole('link', { name: 'Ирэлт ба гаралт' }).click();
+    await sidebar.getByRole('link', { name: 'Ирэлт ба гаралт', exact: true }).click();
     await expect(hold).toHaveValue(String(holdMinutes + 15));
 
     // Leaving asks first; staying keeps what was typed.
