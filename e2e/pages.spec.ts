@@ -18,7 +18,8 @@ const sidebarLinks = async (page: Page) => {
 /** Clicks the sidebar link, then checks the page names itself, passes axe and is Mongolian. */
 const opensThroughSidebar = async (page: Page, href: string) => {
   const link = page.locator(`a[href="${href}"]`).first();
-  const label = (await link.textContent())?.trim() ?? '';
+  // The page's name, without the count of what waits there beside it.
+  const label = (await link.locator('span').first().textContent())?.trim() ?? '';
 
   expect(label).not.toBe('');
   await link.click();
