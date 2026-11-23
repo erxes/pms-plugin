@@ -50,7 +50,15 @@ test('website settings stay with the selected property', async ({ page, pms, hot
     currency: 'MNT',
   });
 
+  // A property gets its portal once its website has a row: saving its settings as they are
+  // makes one without changing what the other specs rely on.
+  const current = await pms.website.get({ propertyId });
+
+  await pms.website.update({ propertyId, enabled: current.enabled, access: current.access });
+
   const { portalId } = await pms.website.get({ propertyId });
+
+  expect(portalId).toBeTruthy();
 
   await page.goto(`/pms/settings/website?property=${propertyId}`);
 
