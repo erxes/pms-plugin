@@ -1,34 +1,66 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { coreProducts } from '#/test/fake-core.ts';
-import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, eventsOf, hotel, newOrg } from '#/test/helpers.ts';
+
+const roomTypeCodeTaken = (value: string) => ({
+  code: 'BATCH_TAKEN',
+  data: { value },
+  message: 'Room type code is already in use',
+});
 
 describe('room setup in bulk', () => {
   it('creates rooms with shared attributes and keeps the whole batch out on a number conflict', async () => {
     const client = clientAs(newOrg());
-    const { property, roomType } = await hotel(client);
+    const { property, roomType } = await hotel(client, 0);
     const place = { propertyId: property.id, roomTypeId: roomType.id };
+    const numbers = ['010', '011', 'A-12', '2ß', '2SS'];
 
     await expect(
-      client.room.createMany({ ...place, numbers: ['010', '011', 'A-12'], floor: '1' }),
-    ).resolves.toEqual({ count: 3 });
+      client.room.createMany({
+        ...place,
+        numbers,
+        building: 'West',
+        floor: '1',
+        notes: 'Accessible floor',
+        sellable: false,
+      }),
+    ).resolves.toEqual({ count: numbers.length });
 
-    const added = (await client.room.list({ ...place, search: '1' })).items;
+    const { items } = await client.room.list(place);
 
-    expect(added.find(({ number }) => number === '010')).toMatchObject({
-      floor: '1',
-      state: 'vacant_clean',
-      sellable: true,
-    });
+    expect(items.map(({ number }) => number).toSorted()).toEqual(numbers.toSorted());
+
+    for (const item of items) {
+      expect(item).toMatchObject({
+        ...place,
+        building: 'West',
+        floor: '1',
+        notes: 'Accessible floor',
+        state: 'vacant_clean',
+        sellable: false,
+      });
+    }
+
     await expect(
       client.room.createMany({ ...place, numbers: ['303', 'a-12'] }),
-    ).rejects.toMatchObject({ code: 'BATCH_TAKEN', data: { value: 'a-12' } });
-    await expect(
-      client.room.createMany({ ...place, numbers: ['A-13', 'a-13'] }),
-    ).rejects.toMatchObject({ code: 'BATCH_TAKEN', data: { value: 'a-13' } });
-    await expect(client.room.list({ ...place, search: '303' })).resolves.toMatchObject({
-      items: [],
+    ).rejects.toMatchObject({
+      code: 'BATCH_TAKEN',
+      data: { value: 'a-12' },
+      message: 'Room number is already in use',
     });
+
+    for (const duplicate of ['a-13', 'A-13']) {
+      await expect(
+        client.room.createMany({ ...place, numbers: ['304', 'A-13', duplicate] }),
+      ).rejects.toMatchObject({
+        code: 'BATCH_TAKEN',
+        data: { value: duplicate },
+        message: 'Duplicate room number',
+      });
+    }
+
+    await expect(client.room.list(place)).resolves.toMatchObject({ items });
   });
 
   it('checks permissions and the property of the room type before creating rooms', async () => {
@@ -74,27 +106,32 @@ describe('room types in bulk', () => {
       name: family.name,
       unit: 'night',
     });
+    const activity = (await eventsOf(org)).filter(({ type }) => type === 'pms.room_type.changed');
+
+    expect(activity).toHaveLength(3);
+    expect(new Set(activity.map(({ summary }) => summary))).toEqual(
+      new Set(['Family room was added', 'Standard was added', 'Suite was added']),
+    );
 
     const newType = { name: 'Double', code: 'DBL' };
 
     const attempts = [
-      { roomTypes: [newType, { ...family, code: 'fr' }], code: 'BATCH_TAKEN' },
-      { roomTypes: [newType, { ...suite, code: 'dbl' }], code: 'BATCH_TAKEN' },
+      { roomTypes: [newType, { ...family, code: 'fr' }], error: roomTypeCodeTaken('FR') },
+      { roomTypes: [newType, { ...suite, code: 'dbl' }], error: roomTypeCodeTaken('dbl') },
+      { roomTypes: [newType, { ...suite, code: 'DBL' }], error: roomTypeCodeTaken('DBL') },
       {
         roomTypes: [newType, { ...suite, code: 'MIN', maxOccupancy: 1 }],
-        code: 'OCCUPANCY_LIMITS',
+        error: { code: 'OCCUPANCY_LIMITS' },
       },
     ];
 
     await Promise.all(
-      attempts.map(({ roomTypes, code }) =>
-        expect(client.roomType.createMany({ propertyId, roomTypes })).rejects.toMatchObject({
-          code,
-        }),
+      attempts.map(({ roomTypes, error }) =>
+        expect(client.roomType.createMany({ propertyId, roomTypes })).rejects.toMatchObject(error),
       ),
     );
     await expect(client.roomType.list({ propertyId })).resolves.toEqual({ items });
-    expect(coreProducts(org).filter(({ archivedAt }) => !archivedAt)).toHaveLength(3);
+    expect(coreProducts(org)).toHaveLength(3);
   });
 
   it('checks access and rolls back room types and their products when two batches share a code', async () => {

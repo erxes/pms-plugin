@@ -120,6 +120,12 @@ describe('what erxes takes away', () => {
 
     expect(made.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
 
+    await expect(client.roomType.create(suite)).rejects.toMatchObject({
+      code: 'TAKEN',
+      data: { field: 'code' },
+      message: 'Another room type has the code STE',
+    });
+
     const sauna = { propertyId, name: 'Sauna', price: 3_000_000 };
 
     await client.service.create(sauna);
