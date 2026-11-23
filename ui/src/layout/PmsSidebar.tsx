@@ -118,7 +118,7 @@ const FoldItem = ({
                   render={<Link to={page.to(link)} />}
                 >
                   <LinkIcon />
-                  <span className="min-w-0 flex-1 truncate">{t(link.short ?? link.name)}</span>
+                  <span className="min-w-0 flex-1 truncate">{t(link.name)}</span>
                   <Count count={countOf(waiting, link)} />
                 </Sidebar.SubButton>
               </Sidebar.SubItem>

@@ -25,8 +25,6 @@ type Count = keyof Outputs['waiting']['counts'];
 export interface NavLink {
   /** The page's name, for its breadcrumb and the no-access notice. */
   name: string;
-  /** A shorter name for the row under its fold, when the fold already says the rest. */
-  short?: string;
   path: string;
   icon: Icon;
   action: Need;
@@ -72,7 +70,6 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     links: [
       {
         name: 'Service orders',
-        short: 'Requests',
         path: 'service-orders',
         icon: IconChecklist,
         action: 'pms.service.view',
