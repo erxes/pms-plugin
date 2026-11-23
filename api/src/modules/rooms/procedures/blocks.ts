@@ -34,14 +34,9 @@ export type BlockRow = Omit<typeof roomBlocks.$inferSelect, 'orgId'>;
 
 const FOREVER = '9999-12-31';
 
-export interface BlockRequest {
-  roomId: string;
-  kind: (typeof BLOCK_KINDS)[number];
-  fromDate?: string;
-  toDate?: string | null;
-  reason: string;
-  maintenanceOrderId?: string | null;
-}
+/** Without `fromDate` the block starts today; without `toDate` it lasts until released. */
+type BlockRequest = Pick<BlockRow, 'roomId' | 'kind' | 'reason'> &
+  Partial<Pick<BlockRow, 'fromDate' | 'toDate' | 'maintenanceOrderId'>>;
 
 const coversToday = (block: Pick<BlockRow, 'fromDate' | 'toDate'>, today: string) =>
   block.fromDate <= today && (block.toDate === null || block.toDate > today);

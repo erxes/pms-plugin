@@ -11,6 +11,7 @@ import { ReservationListed, selectListed } from '#/modules/reservations/models/m
 import { Room, roomColumns, stateOn } from '#/modules/rooms/services/status.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { Night } from '#/modules/inventory/types/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import { fail } from '#/lib/errors.ts';
 
@@ -41,17 +42,7 @@ const grid = reads(PERMISSIONS.reservationView)
           expiresAt: z.date(),
         }),
       ),
-      nights: z.array(
-        z.object({
-          roomTypeId: z.string(),
-          night: z.string(),
-          total: z.int(),
-          blocked: z.int(),
-          sold: z.int(),
-          held: z.int(),
-          available: z.int(),
-        }),
-      ),
+      nights: z.array(Night),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {

@@ -80,18 +80,11 @@ export const openFolio = async (tx: Tx, member: PluginMember, reservation: Folio
   return found(saved, 'folio');
 };
 
-export interface Charge {
-  kind: ItemRow['kind'];
-  description: string;
-  serviceDate: string;
-  quantity?: number;
-  unitPrice: number;
-  taxAmount?: number;
-  amount: number;
-  productId?: string | null;
-  sourceType?: string | null;
-  sourceId?: string | null;
-}
+export type Charge = Pick<
+  ItemRow,
+  'kind' | 'description' | 'serviceDate' | 'unitPrice' | 'amount'
+> &
+  Partial<Pick<ItemRow, 'quantity' | 'taxAmount' | 'productId' | 'sourceType' | 'sourceId'>>;
 
 export const postItems = async (
   tx: Tx,

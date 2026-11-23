@@ -6,9 +6,8 @@ import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import type { CancellationTier } from '#/db/schema/property.ts';
 import { rooms, roomTypes } from '#/db/schema/property.ts';
-import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { PriceSnapshot, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { daysBetween, MAX_NIGHTS } from '#/lib/dates.ts';
-import { PriceSnapshot } from '#/modules/rates/schemas/priceSnapshot.ts';
 import { CancellationPolicy } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
 
