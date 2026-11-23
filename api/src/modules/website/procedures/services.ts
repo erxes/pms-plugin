@@ -13,7 +13,7 @@ import {
 } from '#/modules/services/models/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '#/modules/services/services/place.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
-import { ByNumber, ownReservation, served } from '../rules/own.ts';
+import { ByNumber, ownReservation } from '../rules/own.ts';
 import { guest } from '../middleware/site.ts';
 
 /** How to read a price: its currency, and whether the property's tax is in it or comes on top. */
@@ -83,10 +83,8 @@ const menu = guest()
   .route({ method: 'GET', path: '/reservations/{number}/services', tags: ['Customer'] })
   .input(ByNumber)
   .output(z.array(MenuLine))
-  .handler(async ({ input, context: { tx, customer, propertyIds } }) => {
-    const reservation = await ownReservation(tx, customer, input.number, false);
-
-    served(propertyIds, reservation);
+  .handler(async ({ input, context: { tx, customer, propertyId } }) => {
+    const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
 
     const pricing = await pricingOf(tx, reservation, customer.orgId);
 
@@ -124,8 +122,8 @@ const orders = guest()
   .route({ method: 'GET', path: '/reservations/{number}/orders', tags: ['Customer'] })
   .input(ByNumber)
   .output(z.array(GuestOrder))
-  .handler(async ({ input, context: { tx, customer } }) => {
-    const reservation = await ownReservation(tx, customer, input.number, false);
+  .handler(async ({ input, context: { tx, customer, propertyId } }) => {
+    const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
     const pricing = await pricingOf(tx, reservation, customer.orgId);
 
     const rows = await tx
@@ -148,10 +146,8 @@ const order = guest(undefined, true)
   )
   .output(GuestOrder)
   .handler(
-    async ({ input: { number, ...request }, context: { tx, customer, member, propertyIds } }) => {
-      const reservation = await ownReservation(tx, customer, number);
-
-      served(propertyIds, reservation);
+    async ({ input: { number, ...request }, context: { tx, customer, member, propertyId } }) => {
+      const reservation = await ownReservation(tx, customer, propertyId, number);
 
       const placed = await placeOrder(tx, member, {
         ...request,
@@ -168,8 +164,8 @@ const cancelOne = guest(undefined, true)
   .route({ method: 'POST', path: '/reservations/{number}/orders/{id}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ id: Id, reason: Short.default('') }))
   .output(GuestOrder)
-  .handler(async ({ input, context: { tx, customer, member } }) => {
-    const reservation = await ownReservation(tx, customer, input.number);
+  .handler(async ({ input, context: { tx, customer, member, propertyId } }) => {
+    const reservation = await ownReservation(tx, customer, propertyId, input.number);
 
     const mine = await lockOrder(tx, input.id, reservation.id);
 

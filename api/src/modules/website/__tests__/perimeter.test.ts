@@ -24,7 +24,7 @@ const site = async (depositPercent = 0) => {
   const client = clientAs(org);
   const place = await hotel(client, 3);
   const plan = await depositPlan(client, place, depositPercent);
-  const key = await websiteKey(client);
+  const key = await websiteKey(client, place.property.id);
 
   return { org, client, place, plan, key };
 };
@@ -182,7 +182,7 @@ describe('a signed-in guest at the edges', () => {
     expect((await send('/public/v1/properties', { key, token: another })).status).toBe(401);
   });
 
-  it('pages a guest’s bookings, and stops changes for a property the website no longer serves', async () => {
+  it('pages a guest’s bookings, and hides them from the same guest on another property’s site', async () => {
     const { org, client, key, place, plan } = await site();
     const customer = addCustomer(org, { firstName: 'Saraa', primaryEmail: guest.email });
     const token = await tokenFor(org, customer.id);
@@ -213,25 +213,24 @@ describe('a signed-in guest at the edges', () => {
     expect(await page('?limit=2')).toEqual(numbers.toReversed().slice(0, 2));
     expect(await page('?limit=2&offset=2')).toEqual([numbers[0]]);
 
-    const elsewhere = await client.property.create({
-      code: 'P2',
-      name: 'Second',
-      timezone: 'UTC',
-      currency: 'MNT',
-    });
+    const elsewhere = await hotel(client);
 
-    await client.website.update({
-      enabled: true,
-      access: ['catalog', 'availability', 'booking'],
-      propertyIds: [elsewhere.id],
-    });
+    await websiteKey(client, elsewhere.property.id);
+
+    const { websiteId } = await client.website.get({ propertyId: elsewhere.property.id });
+
+    if (!websiteId) throw new Error('The second site must be linked to core');
+
+    const otherToken = await tokenFor(org, customer.id, '15m', websiteId);
 
     const cancelled = await send(`/customer/reservations/${numbers[0]}/cancel`, {
-      token,
+      token: otherToken,
       body: {},
     });
 
-    expect(cancelled).toMatchObject({ status: 403, body: { code: 'BOOKING_OFF' } });
+    expect(cancelled).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } });
+    expect((await send('/customer/reservations', { token: otherToken })).body).toEqual([]);
+    expect((await send('/public/v1/properties', { key, token: otherToken })).status).toBe(401);
     expect(await page('')).toHaveLength(3);
   });
 });

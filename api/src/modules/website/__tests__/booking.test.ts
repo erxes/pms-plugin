@@ -74,7 +74,7 @@ describe('website booking', () => {
   it('holds the last room once when five websites ask at the same moment', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
 
     const answers = await Promise.all(
       [1, 2, 3, 4, 5].map((n) => call('/holds', key, holdFor(place, `race-key-${n}`))),
@@ -91,7 +91,7 @@ describe('website booking', () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client, 1);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const hold = Hold.parse((await call('/holds', key, holdFor(place, 'runs-out'))).body);
 
     await letHoldsRunOut(org);
@@ -111,7 +111,7 @@ describe('website booking', () => {
   it('makes one reservation however often the same call is repeated', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const hold = Hold.parse((await call('/holds', key, holdFor(place, 'once-only'))).body);
 
     const body = {
@@ -133,7 +133,7 @@ describe('website booking', () => {
   it('confirms at once when the rate plan asks no deposit', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const booked = await book(key, place, place.plan.id, 'no-deposit');
 
     expect(booked.status).toBe(200);
@@ -150,7 +150,7 @@ describe('website booking', () => {
     const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'deposit')).body);
     const lookup = { code, email: guest.email };
 
@@ -184,7 +184,7 @@ describe('website booking', () => {
     const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'twice')).body);
     const lookup = { code, email: guest.email };
 
@@ -211,7 +211,7 @@ describe('website booking', () => {
     const client = clientAs(org);
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 30);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'late-pay')).body);
 
     await letHoldsRunOut(org);
@@ -225,7 +225,7 @@ describe('website booking', () => {
   it('puts the copy of a website booking on channel direct', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
 
     expect((await book(key, place, place.plan.id, 'copy0001')).status).toBe(200);
 
@@ -242,8 +242,10 @@ describe('website lookup and cancel', () => {
   it('finds a booking only with its code and the email typed when booking, and shows nothing internal', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
-    const key = await websiteKey(client);
-    const otherKey = await websiteKey(clientAs(newOrg()));
+    const key = await websiteKey(client, place.property.id);
+    const other = clientAs(newOrg());
+    const otherPlace = await hotel(other);
+    const otherKey = await websiteKey(other, otherPlace.property.id);
     const { code } = Booked.parse((await book(key, place, place.plan.id, 'find')).body);
 
     expect((await call('/reservations/lookup', key, { code, email: 'x@example.com' })).status).toBe(
@@ -276,7 +278,7 @@ describe('website lookup and cancel', () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
     const plan = await depositPlan(client, place, 0);
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const { code } = Booked.parse((await book(key, place, plan.id, 'cancel')).body);
     const lookup = { code, email: guest.email };
 
@@ -305,7 +307,7 @@ describe('website lookup and cancel', () => {
   it('answers 403 for booking calls while booking is off', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
-    const key = await websiteKey(client, { access: ['availability'] });
+    const key = await websiteKey(client, place.property.id, { access: ['availability'] });
 
     expect((await call('/holds', key, holdFor(place, 'booking-off'))).status).toBe(403);
   });

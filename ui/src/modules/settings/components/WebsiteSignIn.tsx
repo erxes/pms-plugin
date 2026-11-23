@@ -38,11 +38,13 @@ const WebsiteIdRow = ({ websiteId }: { websiteId: string | null }) => {
 };
 
 /** Where guests sign in: the website's name and the web addresses its pages run on. */
-export const WebsiteSignIn = ({ access }: { access: Access }) => {
+export const WebsiteSignIn = ({ access, propertyId }: { access: Access; propertyId: string }) => {
   const { t } = useTranslation('pms');
   const nameId = useId();
+  const domainId = useId();
   const originsId = useId();
   const [name, setName] = useState(access.name);
+  const [domain, setDomain] = useState(access.domain);
   const [origins, setOrigins] = useState(access.origins.join('\n'));
   const save = useMutation(orpc.website.updateSignIn.mutationOptions(useAfterChange()));
 
@@ -51,7 +53,7 @@ export const WebsiteSignIn = ({ access }: { access: Access }) => {
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ name: name.trim(), origins: linesOf(origins) });
+        save.mutate({ propertyId, name: name.trim(), domain, origins: linesOf(origins) });
       }}
     >
       <div className="flex flex-col gap-1">
@@ -73,6 +75,19 @@ export const WebsiteSignIn = ({ access }: { access: Access }) => {
           maxLength={200}
           onChange={(event) => setName(event.target.value)}
         />
+      </div>
+      <div className="flex flex-col gap-1">
+        <Label htmlFor={domainId}>{t('website-domain', 'Domain')}</Label>
+        <Input
+          id={domainId}
+          value={domain}
+          maxLength={253}
+          aria-describedby={`${domainId}-hint`}
+          onChange={(event) => setDomain(event.target.value)}
+        />
+        <span id={`${domainId}-hint`} className="text-xs text-muted-foreground">
+          {t('website-domain-hint', 'The public booking site address, such as book.example.mn.')}
+        </span>
       </div>
       <div className="flex flex-col gap-1">
         <Label htmlFor={originsId}>{t('Web addresses')}</Label>

@@ -1,7 +1,6 @@
-import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
 import { daysFromNow, openReservation } from './desk.ts';
-import { expect, test, WEBSITE_KEY } from './fixtures.ts';
+import { expect, test } from './fixtures.ts';
 import { expectMongolian } from './screenChecks.ts';
 
 const Hold = z.object({ id: z.string() });
@@ -14,7 +13,15 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
   request,
   pluginURL,
 }) => {
-  const key = await readFile(WEBSITE_KEY, 'utf8');
+  const propertyId = hotel.property.id;
+
+  await pms.website.update({
+    propertyId,
+    enabled: true,
+    access: ['catalog', 'availability', 'booking'],
+  });
+
+  const { key } = await pms.website.replaceKey({ propertyId });
 
   const site = async (path: string, data: Record<string, unknown>) => {
     const answer = await request.post(`${pluginURL}/public/v1${path}`, {

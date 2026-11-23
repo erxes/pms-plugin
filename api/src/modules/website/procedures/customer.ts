@@ -7,7 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reservationColumns } from '#/modules/reservations/models/model.ts';
 import { Short } from '#/lib/validation.ts';
-import { ByNumber, ownedBy, ownReservation, served } from '../rules/own.ts';
+import { ByNumber, ownedBy, ownReservation } from '../rules/own.ts';
 import {
   cancelOnline,
   payOnline,
@@ -23,12 +23,10 @@ import { fail } from '#/lib/errors.ts';
 const bookedOnline = async (
   tx: Tx,
   customer: CustomerSignIn,
+  propertyId: string,
   number: string,
-  propertyIds: string[],
 ) => {
-  const reservation = await ownReservation(tx, customer, number);
-
-  served(propertyIds, reservation);
+  const reservation = await ownReservation(tx, customer, propertyId, number);
 
   if (reservation.channel !== 'website') {
     throw fail('NOT_BOOKED_ONLINE', 'Ask the hotel to change this booking');
@@ -66,11 +64,11 @@ const list = guest()
     }),
   )
   .output(z.array(PublicReservation))
-  .handler(async ({ input, context: { tx, customer } }) => {
+  .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const rows = await tx
       .select(reservationColumns)
       .from(reservations)
-      .where(ownedBy(tx, customer.customerId))
+      .where(ownedBy(tx, customer.customerId, propertyId))
       .orderBy(desc(reservations.checkIn), desc(reservations.number))
       .limit(input.limit)
       .offset(input.offset);
@@ -88,27 +86,31 @@ const get = guest()
   .route({ method: 'GET', path: '/reservations/{number}', tags: ['Customer'] })
   .input(ByNumber)
   .output(PublicReservation)
-  .handler(async ({ input, context: { tx, customer } }) =>
-    shownReservation(tx, customer.orgId, await ownReservation(tx, customer, input.number, false)),
+  .handler(async ({ input, context: { tx, customer, propertyId } }) =>
+    shownReservation(
+      tx,
+      customer.orgId,
+      await ownReservation(tx, customer, propertyId, input.number, false),
+    ),
   );
 
 const pay = guestCallsCore
   .route({ method: 'POST', path: '/reservations/{number}/pay', tags: ['Customer'] })
   .input(ByNumber)
   .output(Payment)
-  .handler(({ input, context: { customer, member, propertyIds } }) =>
-    payOnline(member, (tx) => bookedOnline(tx, customer, input.number, propertyIds)),
+  .handler(({ input, context: { customer, member, propertyId } }) =>
+    payOnline(member, (tx) => bookedOnline(tx, customer, propertyId, input.number)),
   );
 
 const cancel = guest('booking', true)
   .route({ method: 'POST', path: '/reservations/{number}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
-  .handler(async ({ input, context: { tx, customer, member, propertyIds } }) =>
+  .handler(async ({ input, context: { tx, customer, member, propertyId } }) =>
     cancelOnline(
       tx,
       member,
-      await bookedOnline(tx, customer, input.number, propertyIds),
+      await bookedOnline(tx, customer, propertyId, input.number),
       input.reason,
     ),
   );

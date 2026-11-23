@@ -60,13 +60,11 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   pms,
   hotel,
 }) => {
-  await page.goto('/pms/maintenance');
+  await page.goto(`/pms/maintenance?property=${hotel.property.id}`);
   await page.getByRole('button', { name: 'Шинэ засвар' }).click();
 
   const form = page.locator('form').filter({ hasText: 'Засвар үүсгэх' });
 
-  await form.getByRole('combobox', { name: /^Буудал/ }).click();
-  await page.getByRole('option', { name: hotel.property.name }).click();
   await form.getByRole('combobox', { name: /^Өрөө/ }).click();
   await page.getByRole('option', { name: /^202/ }).click();
   await form.getByRole('textbox', { name: /^Тайлбар/ }).fill('Агааржуулалт ажиллахгүй');

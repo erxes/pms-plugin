@@ -1,4 +1,5 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash } from 'node:crypto';
+import { and, eq, type SQL } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import type { Site } from '../middleware/site.ts';
@@ -9,7 +10,7 @@ const REMEMBERED_MS = 5 * 60_000;
 const FAILED_A_MINUTE = 30;
 
 /** Keys that checked out lately, by their hash, so a flood of wrong ones cannot lock them out. */
-const good = new Map<string, { site: KeySite; until: number }>();
+const good = new Map<string, number>();
 
 /** Calls that sent a wrong key, by the address they came from. */
 const failed = new Map<string, { count: number; until: number }>();
@@ -20,37 +21,35 @@ const KEY = /^sk_([\w-]{1,100})_[0-9a-f]{64}$/;
 
 const orgOfKey = (key: string) => KEY.exec(key)?.[1] ?? null;
 
-const keyMatches = (key: string, hash: string | null) =>
-  hash !== null && timingSafeEqual(hashKey(key), Buffer.from(hash, 'hex'));
-
 const hashOf = (key: string) => hashKey(key).toString('hex');
 
-/** The organisation's website and its key's hash, while its API is on. */
-const enabledSite = async (orgId: string) => {
-  const [row] = await withOrg(orgId, (tx) => tx.select().from(websiteAccess));
+/** The property website `which` picks in an organisation, while its API is on. */
+const enabledSite = async (orgId: string, which: SQL): Promise<KeySite | null> => {
+  const [row] = await withOrg(orgId, (tx) =>
+    tx
+      .select({
+        propertyId: websiteAccess.propertyId,
+        access: websiteAccess.access,
+        websiteId: websiteAccess.coreWebsiteId,
+      })
+      .from(websiteAccess)
+      .where(and(which, eq(websiteAccess.enabled, true))),
+  );
 
-  return row?.enabled
-    ? {
-        site: {
-          orgId,
-          access: row.access,
-          propertyIds: row.propertyIds,
-          websiteId: row.coreWebsiteId,
-        },
-        keyHash: row.keyHash,
-      }
+  return row?.propertyId
+    ? { orgId, access: row.access, propertyId: row.propertyId, websiteId: row.websiteId }
     : null;
 };
 
-const readSite = async (key: string): Promise<KeySite | null> => {
+const readSite = async (key: string, hash: string) => {
   const orgId = orgOfKey(key);
-  const found = orgId ? await enabledSite(orgId) : null;
 
-  return found && keyMatches(key, found.keyHash) ? found.site : null;
+  return orgId ? enabledSite(orgId, eq(websiteAccess.keyHash, hash)) : null;
 };
 
-/** The website of the organisation a core customer token names, while its API is on. */
-export const siteOfOrg = async (orgId: string) => (await enabledSite(orgId))?.site ?? null;
+/** The property website a core customer token was issued for, while its API is on. */
+export const siteOfWebsite = (orgId: string, websiteId: string) =>
+  enabledSite(orgId, eq(websiteAccess.coreWebsiteId, websiteId));
 
 const flooding = (from: string) => {
   const seen = failed.get(from);
@@ -75,31 +74,36 @@ const noteFailure = (from: string) => {
 };
 
 /**
- * The website a key stands for. Checking a key reads the database, so an address that sent
- * thirty wrong keys in a minute gets no more checks until the minute ends: `flooding` then,
- * for anything but a key that checked out in the last five minutes.
+ * After a flood of wrong keys, only recently valid keys reach the database.
+ * Their access is still checked so a replaced key cannot work on another replica.
  */
 export const siteOfKey = async (
   key: string,
   from: string,
 ): Promise<KeySite | 'flooding' | null> => {
   const hash = hashOf(key);
+  const now = Date.now();
+  const blocked = flooding(from);
 
-  if (flooding(from)) {
-    const known = good.get(hash);
+  if (blocked && (good.get(hash) ?? 0) <= now) return 'flooding';
 
-    return known && known.until > Date.now() ? known.site : 'flooding';
+  const site = await readSite(key, hash);
+
+  if (site) {
+    if (good.size > 10_000) {
+      for (const [remembered, until] of good) if (until <= now) good.delete(remembered);
+    }
+
+    good.set(hash, now + REMEMBERED_MS);
+
+    return site;
   }
 
-  const site = await readSite(key);
+  good.delete(hash);
 
-  if (site) good.set(hash, { site, until: Date.now() + REMEMBERED_MS });
-  else noteFailure(from);
+  if (blocked) return 'flooding';
 
-  return site;
-};
+  noteFailure(from);
 
-/** After the hotel changed its key or what the website may do: nothing remembered stands. */
-export const forgetKeysOf = (orgId: string) => {
-  for (const [hash, { site }] of good) if (site.orgId === orgId) good.delete(hash);
+  return null;
 };

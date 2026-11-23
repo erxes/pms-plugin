@@ -1,3 +1,4 @@
+import type { Icon } from '@tabler/icons-react';
 import { Card, cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
 
@@ -28,32 +29,29 @@ export const Figure = ({
   </div>
 );
 
-/** Figures as the cells of one panel, split by hairlines. `className` sets the columns. */
-export const FigureStrip = ({
-  className,
-  children,
-}: {
-  className: string;
-  children: ReactNode;
-}) => (
-  <div
-    className={cn(
-      'grid gap-px overflow-hidden rounded-lg border bg-border *:bg-background *:p-4',
-      className,
-    )}
-  >
-    {children}
-  </div>
+/** A headline figure in its own card, after an icon. */
+export const Metric = ({ icon: Icon, children }: { icon: Icon; children: ReactNode }) => (
+  <Card className="min-w-0">
+    <div className="flex items-start gap-3 p-4">
+      <div className="rounded-md bg-primary/10 p-2 text-primary-text">
+        <Icon className="size-5" aria-hidden />
+      </div>
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  </Card>
 );
 
 /** A thin bar filled to `percent`, such as occupancy. */
-export const Meter = ({ percent }: { percent: number }) => {
+export const Meter = ({ percent, className }: { percent: number; className?: string }) => {
   const cssVariables: Record<`--${string}`, string> = {
     '--fill': `${Math.min(Math.max(percent, 0), 100)}%`,
   };
 
   return (
-    <div className="mt-1 h-1 overflow-hidden rounded-full bg-muted" style={cssVariables}>
+    <div
+      className={cn('mt-1 h-1 overflow-hidden rounded-full bg-muted', className)}
+      style={cssVariables}
+    >
       <div className="h-full w-(--fill) rounded-full bg-primary" />
     </div>
   );

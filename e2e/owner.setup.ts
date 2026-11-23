@@ -1,5 +1,4 @@
-import { writeFile } from 'node:fs/promises';
-import { coreClient, OWNER_STATE, pluginClient, test as setup, WEBSITE_KEY } from './fixtures.ts';
+import { coreClient, OWNER_STATE, pluginClient, test as setup } from './fixtures.ts';
 import { HOTEL, NIGHT, OWNER, RATE_PLAN, ROOM_TYPE, ROOMS } from './owner.ts';
 
 // First-run setup on the fresh database, through the endpoint core's setup screen calls.
@@ -22,14 +21,6 @@ setup('the owner creates the organisation and the hotel', async ({ page, baseURL
 
   // The hotel every spec works in, once.
   const pms = await pluginClient(page.request, baseURL, pluginURL);
-
-  // The hotel's website books through the public API with the one key every spec shares.
-  await pms.website.update({
-    enabled: true,
-    access: ['catalog', 'availability', 'booking'],
-    propertyIds: [],
-  });
-  await writeFile(WEBSITE_KEY, (await pms.website.replaceKey()).key);
 
   if ((await pms.property.list({})).items.some((property) => property.code === HOTEL.code)) return;
 

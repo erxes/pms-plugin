@@ -10,9 +10,9 @@ describe('wrong website keys', () => {
     const org = newOrg();
     const client = clientAs(org);
 
-    await hotel(client, 1);
+    const place = await hotel(client, 1);
 
-    const key = await websiteKey(client);
+    const key = await websiteKey(client, place.property.id);
     const wrong = `sk_${org}_${'0'.repeat(64)}`;
 
     expect((await call('/properties', key)).status).toBe(200);
@@ -30,7 +30,7 @@ describe('wrong website keys', () => {
     expect((await call('/properties', key)).status).toBe(200);
 
     // A key the hotel replaced is forgotten at once, flood or not.
-    await client.website.replaceKey();
+    await client.website.replaceKey({ propertyId: place.property.id });
     expect((await call('/properties', key)).status).toBe(429);
   });
 });

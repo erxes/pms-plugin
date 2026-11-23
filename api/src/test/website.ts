@@ -70,22 +70,21 @@ export const ALL_GROUPS = ['catalog', 'availability', 'booking'] as const;
 /** Where the hotel's website runs in tests: guests sign in to it there. */
 export const WEBSITE_ORIGINS = ['https://book.example.org', 'http://localhost:3000'];
 
-/**
- * A key for the organisation, turned on with `access` for `propertyIds` (all when empty), and
- * its website saved in core, where guests sign in from `WEBSITE_ORIGINS`.
- */
+/** A property key and a website in core, where guests sign in from the test addresses. */
 export const websiteKey = async (
   client: Client,
-  options: { access?: (typeof ALL_GROUPS)[number][]; propertyIds?: string[] } = {},
+  propertyId: string,
+  { access = [...ALL_GROUPS] }: { access?: (typeof ALL_GROUPS)[number][] } = {},
 ) => {
-  const { key } = await client.website.replaceKey();
+  const { key } = await client.website.replaceKey({ propertyId });
 
-  await client.website.update({
-    enabled: true,
-    access: options.access ?? [...ALL_GROUPS],
-    propertyIds: options.propertyIds ?? [],
+  await client.website.update({ propertyId, enabled: true, access });
+  await client.website.updateSignIn({
+    propertyId,
+    name: 'Khan Hotel',
+    domain: 'book.example.org',
+    origins: WEBSITE_ORIGINS,
   });
-  await client.website.updateSignIn({ name: 'Khan Hotel', origins: WEBSITE_ORIGINS });
 
   return key;
 };

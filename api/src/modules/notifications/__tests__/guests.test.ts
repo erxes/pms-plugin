@@ -88,7 +88,7 @@ describe('messages to guests', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
 
-    await websiteKey(client);
+    await websiteKey(client, place.property.id);
     await setGuestMessage(client, 'pms.guest.confirmed', { on: true });
     await client.reservation.create({ ...stayOf(place, 3, 5), guests: [guest], confirm: true });
     await runQueuedJobs(org);

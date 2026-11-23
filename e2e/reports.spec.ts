@@ -15,33 +15,57 @@ test('the report counts a night sold in its period and none outside it', async (
   await page.goto(`/pms/reports?from=${firstDay}&to=${daysFromNow(0)}`);
 
   const main = page.getByRole('main');
+  const sections = main.getByRole('navigation', { name: 'Тайлан' });
+  const section = (name: string) => sections.getByRole('link', { name, exact: true });
 
-  // The last 30 days to today: tonight is one of the hotel's three rooms.
-  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
+  // The overview opens first: tonight is one of the hotel's room nights in the last 30 days.
+  await expect(section('Тойм')).toHaveAttribute('aria-current', 'page');
+  await expect(main).toContainText(/Зарсан 1 \/ \d+ өрөө-шөнө/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
-  await expect(main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт' })).toBeVisible();
-  const daily = main.getByRole('table');
+  const chart = main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт', exact: true });
+  const revenueChart = main.getByRole('heading', { name: 'Өдөр тутмын өрөөний орлого' });
 
-  await expect(daily.getByRole('columnheader', { name: 'Зарсан', exact: true })).toBeVisible();
-  await expect(
-    daily
-      .getByRole('row')
-      .nth(1)
-      .getByRole('cell', { name: 'MNT 150,000.00', exact: true })
-      .first(),
-  ).toBeVisible();
+  await expect(chart).toBeVisible();
+  await main.getByRole('button', { name: 'Өрөөний орлого', exact: true }).click();
+  await expect(revenueChart).toBeVisible();
+  await main.getByRole('button', { name: 'Дүүргэлт', exact: true }).click();
+  await expect(chart).toBeVisible();
+  await expect(revenueChart).toHaveCount(0);
+
+  // The overview also shows where the reservations came from and the housekeeping work.
+  for (const name of [
+    'Сувгаар',
+    'Захиалга төлөвөөр',
+    'Фолиогийн орлого төрлөөр',
+    'Өрөө цэвэрлэгээ',
+    'Засвар үйлчилгээ',
+  ]) {
+    await expect(main.getByRole('heading', { name, exact: true })).toBeVisible();
+  }
+
+  await expect(main).toContainText('1 захиалга · 1 шөнө');
   // What is owed today is on the overview, not in a report of a period.
   await expect(main).not.toContainText('Төлөгдөөгүй үлдэгдэл');
   await expectMongolian(page);
   await expectAccessible(page);
 
-  await main.getByRole('tab', { name: 'Задаргаа' }).click();
+  // The daily table leads with the period's total, then the newest day.
+  await section('Өдрөөр').click();
+  const daily = main.getByRole('table');
 
-  for (const name of ['Суваг', 'Төлөв', 'Төрөл']) {
-    await expect(main.getByRole('columnheader', { name, exact: true })).toBeVisible();
-  }
+  await expect(daily.getByRole('columnheader', { name: 'Зарсан', exact: true })).toBeVisible();
+  const total = daily.getByRole('row').nth(1);
 
-  // A period that ends yesterday has sold nothing; what is owed stays.
+  await expect(total.getByRole('cell', { name: 'Нийт', exact: true })).toBeVisible();
+  await expect(
+    total.getByRole('cell', { name: 'MNT 150,000.00', exact: true }).first(),
+  ).toBeVisible();
+  await expectAccessible(page);
+
+  await section('Тойм').click();
+  await expect(main.getByRole('table')).toHaveCount(0);
+
+  // A period that ends yesterday has sold nothing; the empty overview offers another period.
   const header = main.locator('header').filter({ hasText: 'Тайлан' });
   const period = header.getByRole('button', { name: /^Хугацаа/u });
   await expect(header.getByRole('button', { name: 'Шинэчлэх' })).toBeVisible();
@@ -53,24 +77,30 @@ test('the report counts a night sold in its period and none outside it', async (
   const calendar = page.getByRole('dialog');
   await calendar.locator(`[data-day="${firstDay}"]`).getByRole('button').click();
   await expect(calendar).toBeVisible();
-  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
+  await expect(main).toContainText(/Зарсан 1 \/ \d+ өрөө-шөнө/u);
   await expect(period).toHaveText(appliedLabel);
   await expect(page).toHaveURL(appliedUrl);
   await page.keyboard.press('Escape');
   await expect(calendar).toBeHidden();
-  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*1/u);
 
   await pickDays(page, period, daysFromNow(-3), daysFromNow(-1));
   await expect(period).toHaveText(new RegExp(`${Number(daysFromNow(-1).slice(8))}$`, 'u'));
-  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
+  await expect(main).toContainText(/Зарсан 0 \/ \d+ өрөө-шөнө/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s0\.00/u);
-  await expect(main.getByText('Орлого алга', { exact: true })).toBeVisible();
-  await page.reload();
-  await expect(main.getByRole('tab', { name: 'Задаргаа', selected: true })).toBeVisible();
-  await expect(main).toContainText(/Зарсан өрөө-шөнө\s*0/u);
-  await main.getByRole('tab', { name: 'Өдрөөр' }).click();
   await expect(main.getByText('Сонгосон хугацаанд өрөө борлуулаагүй байна.')).toBeVisible();
-  await expect(main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт' })).toHaveCount(0);
-  await expect(daily.getByRole('row')).toHaveCount(4);
+  await expect(chart).toHaveCount(0);
+  await expect(main.getByText('Орлого алга', { exact: true })).toBeVisible();
+
+  // The empty overview's button opens the period picker.
+  await main.getByRole('button', { name: 'Хугацаа өөрчлөх' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  // Switching sections keeps the period, and a reload keeps the section.
+  await section('Өдрөөр').click();
+  await expect(main.getByRole('table').getByRole('row')).toHaveCount(5);
+  await page.reload();
+  await expect(section('Өдрөөр')).toHaveAttribute('aria-current', 'page');
+  await expect(main.getByRole('table').getByRole('row')).toHaveCount(5);
   await expectMongolian(page);
 });

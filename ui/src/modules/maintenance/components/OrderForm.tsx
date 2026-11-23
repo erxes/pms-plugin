@@ -19,7 +19,7 @@ import { checked, stringOf, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { PropertyRow } from '@/rooms/Pickers.tsx';
+import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { roomOf } from '@/rooms/utils/roomOf.ts';
 import type { OrderRecord } from '@/maintenance/types/order.ts';
@@ -100,8 +100,7 @@ const NewOrderForm = ({
 }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
-  const [chosen, setChosen] = useState<string>();
-  const current = chosen ?? propertyId ?? property?.id;
+  const current = propertyId ?? property?.id;
   const [room, setRoom] = useState(roomId ?? null);
 
   const create = useMutation(
@@ -125,17 +124,11 @@ const NewOrderForm = ({
       submit={t('Create order')}
       next={t('order-next', 'The assignee sees it in Maintenance and starts it from there.')}
     >
-      <PropertyRow
-        value={current}
-        onChange={(id) => {
-          setChosen(id);
-          setRoom(null);
-        }}
-      />
+      <PropertyInput value={current} />
       {current && (
         <RoomSelect
           propertyId={current}
-          defaultValue={chosen ? undefined : roomId}
+          defaultValue={roomId}
           noneLabel={t('No room')}
           onChange={setRoom}
         />

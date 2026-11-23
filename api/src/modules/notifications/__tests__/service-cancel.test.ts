@@ -35,7 +35,7 @@ describe('a cancelled service order', () => {
     const product = await addProduct(org, { name: 'Massage', kind: 'service', price: 8_000_000 });
 
     addMember(org, `owner-${org}`, 'owner');
-    await websiteKey(client);
+    await websiteKey(client, place.property.id);
 
     const token = await (await fakeCustomerTokens())(org, customer.id);
 

@@ -24,7 +24,7 @@ const signedInHotel = async (depositPercent = 0) => {
   const client = clientAs(org);
   const place = await hotel(client, 3);
   const plan = await depositPlan(client, place, depositPercent);
-  const key = await websiteKey(client);
+  const key = await websiteKey(client, place.property.id);
   const customer = addCustomer(org, { firstName: 'Saraa', primaryEmail: guest.email });
   const token = await tokenFor(org, customer.id);
 
@@ -194,7 +194,7 @@ describe('customer API', () => {
     await signed.client.website.update({
       enabled: true,
       access: ['availability'],
-      propertyIds: [],
+      propertyId: signed.place.property.id,
     });
 
     expect((await send(`/customer/reservations/${number}`, { token })).status).toBe(200);
@@ -202,7 +202,11 @@ describe('customer API', () => {
       (await send(`/customer/reservations/${number}/cancel`, { token, body: {} })).status,
     ).toBe(403);
 
-    await signed.client.website.update({ enabled: false, access: [], propertyIds: [] });
+    await signed.client.website.update({
+      propertyId: signed.place.property.id,
+      enabled: false,
+      access: [],
+    });
 
     expect((await send('/customer/reservations', { token })).status).toBe(403);
     expect((await send(`/customer/reservations/${number}/pay`, { token, body: {} })).status).toBe(
@@ -224,7 +228,11 @@ describe('customer API', () => {
     expect((await send('/public/v1/properties')).status).toBe(401);
     expect((await send('/public/v1/properties', { token: otherWebsite })).status).toBe(401);
 
-    await signed.client.website.update({ enabled: false, access: [], propertyIds: [] });
+    await signed.client.website.update({
+      propertyId: signed.place.property.id,
+      enabled: false,
+      access: [],
+    });
 
     expect((await send('/public/v1/properties', { token: signed.token })).status).toBe(401);
     expect((await send('/public/v1/properties', { key: signed.key })).status).toBe(401);
@@ -259,15 +267,19 @@ describe('customer API', () => {
   });
 
   it('follows the web addresses staff change, and keeps the website id', async () => {
-    const { client, token } = await signedInHotel();
-    const before = await client.website.get();
+    const { client, place, token } = await signedInHotel();
+    const propertyId = place.property.id;
+    const before = await client.website.get({ propertyId });
 
     const after = await client.website.updateSignIn({
+      propertyId,
+      domain: 'Stay.Example.MN',
       name: 'Khan Hotel Ulaanbaatar',
       origins: ['HTTPS://Stay.Example.MN'],
     });
 
     expect(after).toMatchObject({
+      domain: 'stay.example.mn',
       name: 'Khan Hotel Ulaanbaatar',
       origins: ['https://stay.example.mn'],
       websiteId: before.websiteId,
@@ -279,8 +291,40 @@ describe('customer API', () => {
       403,
     );
     await expect(
-      client.website.updateSignIn({ name: 'Khan', origins: ['https://stay.example.mn/book'] }),
+      client.website.updateSignIn({
+        propertyId,
+        domain: '',
+        name: 'Khan',
+        origins: ['https://stay.example.mn/book'],
+      }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('saves the public site as a host name, or none', async () => {
+    const { client, place } = await signedInHotel();
+    const propertyId = place.property.id;
+
+    const signIn = (domain: string) =>
+      client.website.updateSignIn({
+        propertyId,
+        domain,
+        name: 'Khan',
+        origins: ['https://stay.example.mn'],
+      });
+
+    expect(await signIn('a.example.mn')).toMatchObject({ domain: 'a.example.mn' });
+    expect(await signIn('')).toMatchObject({ domain: '' });
+
+    for (const domain of [
+      'https://book.example.mn',
+      'book.example.mn/stay',
+      'localhost',
+      'book example.mn',
+    ]) {
+      await expect(signIn(domain)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+
+    expect(await client.website.get({ propertyId })).toMatchObject({ domain: '' });
   });
 
   it('documents the customer routes for core’s API reference', async () => {
