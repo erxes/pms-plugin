@@ -279,6 +279,7 @@ describe('customer API', () => {
     });
 
     expect(after).toMatchObject({
+      domain: 'stay.example.mn',
       name: 'Khan Hotel Ulaanbaatar',
       origins: ['https://stay.example.mn'],
       websiteId: before.websiteId,
@@ -297,6 +298,33 @@ describe('customer API', () => {
         origins: ['https://stay.example.mn/book'],
       }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
+  it('saves the public site as a host name, or none', async () => {
+    const { client, place } = await signedInHotel();
+    const propertyId = place.property.id;
+
+    const signIn = (domain: string) =>
+      client.website.updateSignIn({
+        propertyId,
+        domain,
+        name: 'Khan',
+        origins: ['https://stay.example.mn'],
+      });
+
+    expect(await signIn('a.example.mn')).toMatchObject({ domain: 'a.example.mn' });
+    expect(await signIn('')).toMatchObject({ domain: '' });
+
+    for (const domain of [
+      'https://book.example.mn',
+      'book.example.mn/stay',
+      'localhost',
+      'book example.mn',
+    ]) {
+      await expect(signIn(domain)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+
+    expect(await client.website.get({ propertyId })).toMatchObject({ domain: '' });
   });
 
   it('documents the customer routes for core’s API reference', async () => {
