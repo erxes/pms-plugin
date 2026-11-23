@@ -42,7 +42,7 @@ const CheckRow = ({
   );
 };
 
-/** Where the website's server calls, and how it gets its token: a customer key from core. */
+/** Where the website's apps and server call, and how they get their token: a customer key from core. */
 const AddressRow = ({ access }: { access: Access }) => {
   const { t } = useTranslation('pms');
 
@@ -57,7 +57,7 @@ const AddressRow = ({ access }: { access: Access }) => {
       <span className="text-xs text-muted-foreground">
         {t(
           'website-key-hint',
-          "Make the website server's key in Settings › API keys › Customer keys, for this website's portal. The server trades it at erxes for a portal token and sends it as X-Portal-Token.",
+          "Make a key in Settings › API keys › Customer keys, for this website's portal: publishable for a website or mobile app, secret for your server. Trade it at erxes for a portal token and send it as X-Portal-Token.",
         )}
       </span>
     </div>
@@ -166,7 +166,7 @@ export const WebsiteApi = () => {
       title={t('Website API')}
       description={t(
         'website-hint',
-        'Connect this property’s booking website. Keep its customer key on the website server. Access changes save at once.',
+        'Connect this property’s booking website and apps. A secret customer key stays on your server. Access changes save at once.',
       )}
     >
       {property ? (

@@ -28,7 +28,7 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
   const { accessToken } = await api.portalAuth.token({ key: secret });
 
   const site = async (path: string, data: Record<string, unknown>) => {
-    const answer = await request.post(`${pluginURL}/public/v1${path}`, {
+    const answer = await request.post(`${pluginURL}/portal/v1${path}`, {
       headers: { 'x-portal-token': accessToken },
       data,
     });

@@ -13,7 +13,6 @@ import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
-import { customerRouter } from '#/modules/website/procedures/customer.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
 import { router } from '#/router.ts';
 
@@ -42,29 +41,22 @@ const memberDoc = pluginOpenApi(router, {
   prefix: '/v1',
 });
 
-/** `/public/v1`, outside `api.url`: what a hotel's website server calls with its portal token. */
+/**
+ * `/portal/v1`, outside `api.url`: the hotel website's portal token from a customer key, and
+ * the signed-in guest's token too on `/me` routes.
+ */
 const portalDoc = pluginOpenApi(websiteRouter, {
   plugin: PLUGIN,
   audience: 'portal',
   title: `${manifest.title} portal API`,
   version: manifest.version,
-  description: "What a hotel's website server calls with its portal token (docs/public-api.md).",
+  description:
+    "What a hotel's web and mobile apps (publishable key) and its server (secret key) call with the portal's token, from a customer key made in core; `/me` routes are the signed-in guest's (docs/public-api.md).",
   server: config.publicUrl,
-  prefix: '/public/v1',
+  prefix: '/portal/v1',
 });
 
-/** `/customer`, outside `api.url`: a guest signed in through core, from the hotel's app. */
-const customerDoc = pluginOpenApi(customerRouter, {
-  plugin: PLUGIN,
-  audience: 'customer',
-  title: `${manifest.title} customer API`,
-  version: manifest.version,
-  description: "A signed-in guest's own bookings (docs/public-api.md).",
-  server: config.publicUrl,
-  prefix: '/customer',
-});
-
-const docs = { member: memberDoc, portal: portalDoc, customer: customerDoc };
+const docs = { member: memberDoc, portal: portalDoc };
 
 /** The member behind a request from the plugin UI, or null without a valid session token. */
 const memberOf = async (authorization: string | undefined) => {
@@ -112,9 +104,10 @@ export const createApp = (log = logger) => {
     });
   }
 
-  // A hotel's website calls this from its own server with its API key, never from a browser.
-  app.use('/public/v1', websiteApi());
-  // A guest's own app or site calls this from the browser with core's customer token.
+  // The hotel's portal API, for its apps (publishable key) and server (secret key); its old
+  // addresses while they move.
+  app.use('/portal/v1', websiteApi('/portal/v1'));
+  app.use('/public/v1', websiteApi('/public/v1'));
   app.use('/customer', customerApi());
   // The plugin UI calls this API from web, at whatever address the organisation
   // uses (acme.os.erxes.io, its own domain). Any origin may: access is the

@@ -42,7 +42,7 @@ const Settings = Access.extend({
   portalId: z.string().nullable(),
 });
 
-const ADDRESS = `${config.publicUrl}/public/v1`;
+const ADDRESS = `${config.publicUrl}/portal/v1`;
 
 const InProperty = z.object({ propertyId: Id });
 const target = [websiteAccess.orgId, websiteAccess.propertyId];

@@ -80,7 +80,7 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
 });
 
 const menu = guest()
-  .route({ method: 'GET', path: '/reservations/{number}/services', tags: ['Customer'] })
+  .route({ method: 'GET', path: '/me/reservations/{number}/services', tags: ['Customer'] })
   .input(ByNumber)
   .output(z.array(MenuLine))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
@@ -119,7 +119,7 @@ const menu = guest()
   });
 
 const orders = guest()
-  .route({ method: 'GET', path: '/reservations/{number}/orders', tags: ['Customer'] })
+  .route({ method: 'GET', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
   .input(ByNumber)
   .output(z.array(GuestOrder))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
@@ -137,7 +137,7 @@ const orders = guest()
   });
 
 const order = guest(undefined, true)
-  .route({ method: 'POST', path: '/reservations/{number}/orders', tags: ['Customer'] })
+  .route({ method: 'POST', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
   // A guest asks for the menu's own duration: only the desk overrides it.
   .input(
     ByNumber.extend(OrderFields.omit({ durationMinutes: true }).shape).extend({
@@ -161,7 +161,11 @@ const order = guest(undefined, true)
 
 /** A guest takes back an order staff have not taken on yet; after that, they ask the hotel. */
 const cancelOne = guest(undefined, true)
-  .route({ method: 'POST', path: '/reservations/{number}/orders/{id}/cancel', tags: ['Customer'] })
+  .route({
+    method: 'POST',
+    path: '/me/reservations/{number}/orders/{id}/cancel',
+    tags: ['Customer'],
+  })
   .input(ByNumber.extend({ id: Id, reason: Short.default('') }))
   .output(GuestOrder)
   .handler(async ({ input, context: { tx, customer, member, propertyId } }) => {
@@ -177,5 +181,5 @@ const cancelOne = guest(undefined, true)
     );
   });
 
-/** A guest's services during a stay, under `/customer/reservations/{number}`. */
+/** A guest's services during a stay, under `/portal/v1/me/reservations/{number}`. */
 export const guestServiceRoutes = { services: menu, orders, order, cancelOrder: cancelOne };

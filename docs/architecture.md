@@ -11,18 +11,18 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 
 ## What it owns
 
-| Area         | Tables                                                             | API group                                                       |
-| ------------ | ------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                  |
-| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                              |
-| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`    |
-| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                          |
-| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                          |
-| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                   |
-| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/customer` for guests' orders       |
-| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                              |
-| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/public/v1` for the website, `/customer` for guests |
-| Other        | `pms_settings`                                                     | `settings`, `report`                                            |
+| Area         | Tables                                                             | API group                                                      |
+| ------------ | ------------------------------------------------------------------ | -------------------------------------------------------------- |
+| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                 |
+| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                             |
+| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`   |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                         |
+| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                         |
+| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                  |
+| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/portal/v1/me` for guests' orders  |
+| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                             |
+| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                           |
 
 ## API module layout
 
@@ -78,8 +78,8 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
   organisation filter.
 - **It runs alone.** Nothing needs TMS or a booking engine.
-- **A guest sees only what they booked.** Core signs guests in; `/customer` checks core's
-  customer token and reads under the token's organisation. A guest sees reservations they are
+- **A guest sees only what they booked.** Core signs guests in; `/portal/v1/me` takes core's
+  customer token with the portal token for the same portal and reads under its organisation. A guest sees reservations they are
   the booker of, but a website booking only when they were signed in while booking
   (`pms_website_bookings.customer_id`): an email or phone typed in on the website by someone
   else gives no access. Desk bookings show to the booker the desk chose. Guests pay and cancel
@@ -87,7 +87,7 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 - **A service is ordered during the stay.** A property's menu (`pms_services`) sells core
   products at the property's own price; a line is turned off, never deleted. Adding a service
   with a name and a price makes its core product, and renaming it renames the product; its code and category are the product's too. A guest
-  (`/customer`) or the desk orders only while the reservation is `checked_in`, else
+  (`/portal/v1/me`) or the desk orders only while the reservation is `checked_in`, else
   `NOT_IN_HOUSE`. The order keeps the menu's price as it was. Its name follows the
   service, whatever the order's status. A wanted time is a
   request: no slot or staff is booked, but it falls in the stay and in the line's hours

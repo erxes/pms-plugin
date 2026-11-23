@@ -119,7 +119,7 @@ services:
       PUBLIC_URL: ${PMS_PUBLIC_URL:-http://pms:${PMS_PORT:-3399}}
       # Proxies in front of the plugin (a load balancer, nginx): 0 when it is reached directly.
       # Wrong-key limits count by the caller's address, read past this many proxies.
-      TRUST_PROXY: ${PMS_TRUST_PROXY:-0}
+      TRUST_PROXY: ${PMS_TRUST_PROXY:-loopback, linklocal, uniquelocal}
     ports:
       - '${PMS_PORT:-3399}:${PMS_PORT:-3399}'
     depends_on:

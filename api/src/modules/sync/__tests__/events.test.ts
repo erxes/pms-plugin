@@ -317,13 +317,13 @@ describe('events from core', () => {
         body: JSON.stringify(body),
       }).then((response) => response.json());
 
-    const hold = Hold.parse(await post('/public/v1/holds', holdFor(place, 'hold-merge')));
+    const hold = Hold.parse(await post('/portal/v1/holds', holdFor(place, 'hold-merge')));
 
     const booked = z
       .object({ number: z.string() })
       .parse(
         await post(
-          '/public/v1/reservations',
+          '/portal/v1/reservations',
           { holdId: hold.id, ratePlanId: place.plan.id, guest, idempotencyKey: 'book-merge' },
           await tokenFor(org, twin.id),
         ),
@@ -335,8 +335,8 @@ describe('events from core', () => {
       payload: { mergedIds: [twin.id] },
     });
 
-    const mine = await fetch(`${address()}/customer/reservations`, {
-      headers: { authorization: `Bearer ${await tokenFor(org, kept.id)}` },
+    const mine = await fetch(`${address()}/portal/v1/me/reservations`, {
+      headers: { 'x-portal-token': key, authorization: `Bearer ${await tokenFor(org, kept.id)}` },
     }).then((response) => response.json());
 
     expect(mine).toMatchObject([{ number: booked.number }]);

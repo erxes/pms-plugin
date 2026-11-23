@@ -18,8 +18,17 @@ const Env = z.object({
   UI_ENTRY_URL: z.url().optional(),
   /** The built UI to serve at `/ui` (the image sets it). */
   UI_DIR: z.string().optional(),
-  /** Proxies in front of the API (0: none). A caller's address, for limits, is read past them. */
-  TRUST_PROXY: z.coerce.number().int().min(0).max(10).default(0),
+  /**
+   * Proxies in front of the API, as Express's `trust proxy` takes them: a count (`0`: none) or
+   * addresses. A caller's address, for the portal API's limits, is read past them. By default
+   * core's or the host's proxy on a private network.
+   */
+  TRUST_PROXY: z
+    .string()
+    .trim()
+    .min(1)
+    .default('loopback, linklocal, uniquelocal')
+    .transform((value) => (/^\d+$/.test(value) ? Number(value) : value)),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   VERSION: z.string().default('0.1.0'),
   /** Traces go to this OTLP collector; the SDK reads the other OTEL_* variables itself. */

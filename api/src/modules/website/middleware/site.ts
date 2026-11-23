@@ -1,5 +1,5 @@
 import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
-import { os } from '@orpc/server';
+import { ORPCError, os } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -86,8 +86,6 @@ export const siteCallsCore = (group: WebsiteGroup) =>
     return next({ context: { member: await changing(current.orgId) } });
   });
 
-const customerBase = os.$context<{ customer: CustomerSignIn; propertyId: string }>().errors(ERRORS);
-
 const websiteOn = async (tx: Tx, propertyId: string, group?: WebsiteGroup) => {
   const [row] = await tx
     .select({ enabled: websiteAccess.enabled, access: websiteAccess.access })
@@ -99,9 +97,21 @@ const websiteOn = async (tx: Tx, propertyId: string, group?: WebsiteGroup) => {
   }
 };
 
+/**
+ * The signed-in guest's own data (`/me/*`): their token must come with the portal's, for the
+ * same portal.
+ */
+const meBase = base.use(({ context: { site: current }, next }) => {
+  if (!current.customer) {
+    throw new ORPCError('UNAUTHORIZED', { message: 'Sign in: send the guest’s token' });
+  }
+
+  return next({ context: { customer: current.customer, propertyId: current.propertyId } });
+});
+
 /** A signed-in guest's procedure in the property of the website named by the token. */
 export const guest = (group?: WebsiteGroup, changes = false) =>
-  customerBase.use(async ({ context: { customer, propertyId }, next }) => {
+  meBase.use(async ({ context: { customer, propertyId }, next }) => {
     const member = await memberFor(customer.orgId, changes);
 
     return withOrg(customer.orgId, async (tx) => {
@@ -112,10 +122,8 @@ export const guest = (group?: WebsiteGroup, changes = false) =>
   });
 
 /** As a `guest('booking')` that changes, with no transaction open, for procedures that call core first. */
-export const guestCallsCore = customerBase.use(
-  async ({ context: { customer, propertyId }, next }) => {
-    await withOrg(customer.orgId, (tx) => websiteOn(tx, propertyId, 'booking'));
+export const guestCallsCore = meBase.use(async ({ context: { customer, propertyId }, next }) => {
+  await withOrg(customer.orgId, (tx) => websiteOn(tx, propertyId, 'booking'));
 
-    return next({ context: { member: await changing(customer.orgId) } });
-  },
-);
+  return next({ context: { member: await changing(customer.orgId) } });
+});

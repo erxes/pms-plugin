@@ -45,7 +45,7 @@ export const websiteAccess = table(
 /**
  * A reservation a website made. The guest finds it again with the booking code (kept
  * only as a hash) and the email typed when booking, never with the counting number alone.
- * `customerId` is the guest signed in when booking: only they see it under `/customer`.
+ * `customerId` is the guest signed in when booking: only they see it under `/portal/v1/me`.
  */
 export const websiteBookings = table(
   'website_bookings',

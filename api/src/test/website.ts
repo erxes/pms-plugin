@@ -31,10 +31,10 @@ export const servedApp = () => {
 
 export const Body = z.record(z.string(), z.unknown());
 
-/** Calls the website API at `base()` with the portal token `key`; a body makes it a POST. */
+/** Calls the portal API at `base()` with the portal token `key`; a body makes it a POST. */
 export const websiteCaller =
   (base: () => string) => async (path: string, key?: string, body?: unknown) => {
-    const response = await fetch(`${base()}/public/v1${path}`, {
+    const response = await fetch(`${base()}/portal/v1${path}`, {
       method: body === undefined ? 'GET' : 'POST',
       headers: {
         ...(key ? { 'x-portal-token': key } : {}),

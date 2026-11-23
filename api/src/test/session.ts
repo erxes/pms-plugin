@@ -62,7 +62,8 @@ export const fakeCoreSessions = async () => {
 
 /**
  * Access tokens core would issue for a guest who signed in to `portalId`, the hotel website's
- * portal unless named; `expires` in the past makes it stale.
+ * portal unless named; `expires` in the past makes it stale. With `agentId` it is one core
+ * minted for its agent talking to the guest, which works without a portal token.
  */
 export const fakeCustomerTokens = async () => {
   const sign = await fakeCoreKey();
@@ -72,21 +73,33 @@ export const fakeCustomerTokens = async () => {
     customerId: string,
     expires: string | number = '15m',
     portalId = corePortal(orgId)?.id ?? 'no-portal',
+    agentId?: string,
   ) =>
     sign({ typ: 'customer+jwt', audience: 'erxes-customer', subject: customerId, expires })({
       org: orgId,
       pid: portalId,
+      ...(agentId && { sid: `agent:${agentId}` }),
     });
 };
 
-/** Tokens core would give a portal's server for one of its customer keys. */
+/**
+ * Tokens core would give for one of a portal's customer keys: a secret one (its server's) unless
+ * `kind` says publishable, traded by a browser at `origin` or by an app without one.
+ */
 export const fakePortalTokens = async () => {
   const sign = await fakeCoreKey();
 
-  return (orgId: string, portalId: string, expires: string | number = '15m') =>
+  return (
+    orgId: string,
+    portalId: string,
+    expires: string | number = '15m',
+    { kind = 'secret', origin }: { kind?: 'secret' | 'publishable'; origin?: string } = {},
+  ) =>
     sign({ typ: 'portal+jwt', audience: 'erxes-portal', subject: portalId, expires })({
       org: orgId,
       kid: randomUUID(),
+      knd: kind,
+      ...(origin && { ori: origin }),
     });
 };
 

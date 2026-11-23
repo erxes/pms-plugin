@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { CUSTOMER_TOKEN_SCHEME, PORTAL_TOKEN_SCHEME } from '@erxes/core-contract';
 import { z } from 'zod';
 import { inOrder } from '#/lib/sequence.ts';
 import { corePortal } from '#/test/fake-portals.ts';
@@ -243,7 +244,7 @@ describe('website catalog', () => {
 });
 
 describe('website limits', () => {
-  it('answers 429 past 1200 calls a minute for one organisation, and not for another', async () => {
+  it('answers 429 past 1200 calls a minute from one website server, and not for another', async () => {
     const busyClient = clientAs(newOrg());
     const quietClient = clientAs(newOrg());
     const busyProperty = await hotel(busyClient);
@@ -254,7 +255,7 @@ describe('website limits', () => {
     await inOrder(Array.from({ length: 12 }), () =>
       Promise.all(
         Array.from({ length: 100 }, () =>
-          fetch(`${address()}/public/v1/properties`, {
+          fetch(`${address()}/portal/v1/properties`, {
             headers: { 'x-portal-token': busy },
           }).then((response) => response.arrayBuffer()),
         ),
@@ -280,10 +281,34 @@ describe('website document', () => {
     expect(response.headers.get('access-control-allow-origin')).toBe('https://acme.example.com');
     expect(Object.keys(doc.paths)).toEqual(
       expect.arrayContaining([
-        '/public/v1/properties',
-        '/public/v1/properties/{id}',
-        '/public/v1/availability',
+        '/portal/v1/properties',
+        '/portal/v1/properties/{id}',
+        '/portal/v1/availability',
+        '/portal/v1/me',
+        '/portal/v1/me/reservations',
+        '/portal/v1/me/reservations/{number}',
+        '/portal/v1/me/reservations/{number}/pay',
+        '/portal/v1/me/reservations/{number}/cancel',
+        '/portal/v1/me/reservations/{number}/services',
+        '/portal/v1/me/reservations/{number}/orders',
+        '/portal/v1/me/reservations/{number}/orders/{id}/cancel',
       ]),
     );
+  });
+
+  it("documents the guest's /me routes as needing the portal's and the guest's tokens, and no customer document", async () => {
+    const doc = z
+      .object({
+        paths: z.record(
+          z.string(),
+          z.record(z.string(), z.object({ security: z.unknown().optional() })),
+        ),
+      })
+      .parse(await (await fetch(`${address()}/api/openapi/portal.json`)).json());
+
+    expect(doc.paths['/portal/v1/me/reservations']?.get?.security).toEqual([
+      { [PORTAL_TOKEN_SCHEME]: [], [CUSTOMER_TOKEN_SCHEME]: [] },
+    ]);
+    expect((await fetch(`${address()}/api/openapi/customer.json`)).status).toBe(404);
   });
 });

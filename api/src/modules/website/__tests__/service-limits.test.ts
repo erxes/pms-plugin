@@ -19,7 +19,7 @@ const guestInHouse = async (service = 'Massage') => {
   const place = await hotel(client);
   const customer = addCustomer(org, { firstName: 'Saraa' });
 
-  await websiteKey(client, place.property.id);
+  const key = await websiteKey(client, place.property.id);
 
   const token = await tokenFor(org, customer.id);
 
@@ -39,14 +39,22 @@ const guestInHouse = async (service = 'Massage') => {
 
   await client.stay.checkIn({ reservationId: reservation.id });
 
-  return { client, token, line, reservation, path: `/customer/reservations/${reservation.number}` };
+  return {
+    client,
+    key,
+    token,
+    line,
+    reservation,
+    path: `/portal/v1/me/reservations/${reservation.number}`,
+  };
 };
 
 describe("a guest's orders, at their limits", () => {
   it("orders the menu's own duration, whatever the app sends", async () => {
-    const { client, token, line, reservation, path } = await guestInHouse();
+    const { client, key, token, line, reservation, path } = await guestInHouse();
 
     const ordered = await send(`${path}/orders`, {
+      key,
       token,
       body: { serviceId: line.id, idempotencyKey: 'four-hours', durationMinutes: 240 },
     });
@@ -58,10 +66,11 @@ describe("a guest's orders, at their limits", () => {
   });
 
   it('answers 429 past twenty orders a minute from one guest', async () => {
-    const { token, line, path } = await guestInHouse();
+    const { key, token, line, path } = await guestInHouse();
 
     const order = (count: number) =>
       send(`${path}/orders`, {
+        key,
         token,
         body: { serviceId: line.id, idempotencyKey: `order-key-${count}` },
       });
@@ -79,12 +88,15 @@ describe("a guest's orders, at their limits", () => {
 
     expect(there.reservation.number).toBe(here.reservation.number);
 
-    await expect(send(`${here.path}/services`, { token: there.token })).resolves.toMatchObject({
+    await expect(
+      send(`${here.path}/services`, { key: there.key, token: there.token }),
+    ).resolves.toMatchObject({
       status: 200,
       body: [{ id: there.line.id, name: 'Sauna' }],
     });
     await expect(
       send(`${here.path}/orders`, {
+        key: there.key,
         token: there.token,
         body: { serviceId: here.line.id, idempotencyKey: 'across-hotels' },
       }),

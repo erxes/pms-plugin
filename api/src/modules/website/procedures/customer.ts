@@ -55,7 +55,7 @@ const me = guest()
   });
 
 const list = guest()
-  .route({ method: 'GET', path: '/reservations', tags: ['Customer'] })
+  .route({ method: 'GET', path: '/me/reservations', tags: ['Customer'] })
   // Newest stay first, 100 at a time: `offset` reaches the older ones.
   .input(
     z.object({
@@ -83,7 +83,7 @@ const list = guest()
   });
 
 const get = guest()
-  .route({ method: 'GET', path: '/reservations/{number}', tags: ['Customer'] })
+  .route({ method: 'GET', path: '/me/reservations/{number}', tags: ['Customer'] })
   .input(ByNumber)
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, customer, propertyId } }) =>
@@ -95,7 +95,7 @@ const get = guest()
   );
 
 const pay = guestCallsCore
-  .route({ method: 'POST', path: '/reservations/{number}/pay', tags: ['Customer'] })
+  .route({ method: 'POST', path: '/me/reservations/{number}/pay', tags: ['Customer'] })
   .input(ByNumber)
   .output(Payment)
   .handler(({ input, context: { customer, member, propertyId } }) =>
@@ -103,7 +103,7 @@ const pay = guestCallsCore
   );
 
 const cancel = guest('booking', true)
-  .route({ method: 'POST', path: '/reservations/{number}/cancel', tags: ['Customer'] })
+  .route({ method: 'POST', path: '/me/reservations/{number}/cancel', tags: ['Customer'] })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, customer, member, propertyId } }) =>
@@ -115,8 +115,8 @@ const cancel = guest('booking', true)
     ),
   );
 
-/** `/customer`: a guest signed in through core, from the hotel's own app or site. */
-export const customerRouter = {
+/** `/portal/v1/me`: the signed-in guest's own, from the hotel's own app, site or server. */
+export const meRouter = {
   me,
   reservations: { list, get, pay, cancel, ...guestServiceRoutes },
 };

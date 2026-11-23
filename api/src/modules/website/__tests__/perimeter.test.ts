@@ -32,15 +32,15 @@ const site = async (depositPercent = 0) => {
 const Shown = z.object({ paid: z.number(), status: z.string() });
 
 describe('the website API at its edges', () => {
-  it('counts a named visitor on their own, so one cannot use up the hotel’s holds', async () => {
+  it('counts a visitor the server names on their own, so one cannot use up the hotel’s holds', async () => {
     const { key, place } = await site();
 
     const holdAs = async (visitor: string, tag: string) => {
-      const response = await fetch(`${address()}/public/v1/holds`, {
+      const response = await fetch(`${address()}/portal/v1/holds`, {
         method: 'POST',
         headers: {
           'x-portal-token': key,
-          'x-visitor-id': visitor,
+          'x-visitor-ip': visitor,
           'content-type': 'application/json',
         },
         body: JSON.stringify(holdFor(place, tag, 40, 41)),
@@ -54,18 +54,18 @@ describe('the website API at its edges', () => {
     const greedy: number[] = [];
 
     for (let attempt = 0; attempt < 11; attempt += 1) {
-      greedy.push(await holdAs('visitor-a', `greedy-${attempt}`));
+      greedy.push(await holdAs('203.0.113.7', `greedy-${attempt}`));
     }
 
     expect(greedy.filter((status) => status === 429)).toHaveLength(1);
     expect(greedy[10]).toBe(429);
-    expect(await holdAs('visitor-b', 'other')).not.toBe(429);
+    expect(await holdAs('203.0.113.8', 'other')).not.toBe(429);
   });
 
   it('refuses a body larger than any call needs before reading it', async () => {
     const { key } = await site();
 
-    const response = await fetch(`${address()}/public/v1/reservations/lookup`, {
+    const response = await fetch(`${address()}/portal/v1/reservations/lookup`, {
       method: 'POST',
       headers: { 'x-portal-token': key, 'content-type': 'application/json' },
       body: JSON.stringify({ code: 'A'.repeat(200_000), email: guest.email }),
@@ -180,10 +180,10 @@ describe('a signed-in guest at the edges', () => {
     const ours = await tokenFor(org, customer.id);
     const another = await tokenFor(org, customer.id, '15m', 'a-store-website');
 
-    expect((await send('/customer/me', { token: ours })).status).toBe(200);
-    expect((await send('/customer/me', { token: another })).status).toBe(401);
-    expect((await send('/public/v1/properties', { key, token: ours })).status).toBe(200);
-    expect((await send('/public/v1/properties', { key, token: another })).status).toBe(401);
+    expect((await send('/portal/v1/me', { key, token: ours })).status).toBe(200);
+    expect((await send('/portal/v1/me', { key, token: another })).status).toBe(401);
+    expect((await send('/portal/v1/properties', { key, token: ours })).status).toBe(200);
+    expect((await send('/portal/v1/properties', { key, token: another })).status).toBe(401);
   });
 
   it('pages a guest’s bookings, and hides them from the same guest on another property’s site', async () => {
@@ -197,7 +197,7 @@ describe('a signed-in guest at the edges', () => {
         (await call('/holds', key, holdFor(place, `hold-stay-${index}`, from, from + 1))).body,
       );
 
-      const made = await send('/public/v1/reservations', {
+      const made = await send('/portal/v1/reservations', {
         key,
         token,
         body: { holdId: hold.id, ratePlanId: plan.id, guest, idempotencyKey: `book-stay-${index}` },
@@ -209,7 +209,7 @@ describe('a signed-in guest at the edges', () => {
     const Mine = z.array(z.object({ number: z.string() }));
 
     const page = async (query: string) =>
-      Mine.parse((await send(`/customer/reservations${query}`, { token })).body).map(
+      Mine.parse((await send(`/portal/v1/me/reservations${query}`, { key, token })).body).map(
         ({ number }) => number,
       );
 
@@ -219,7 +219,7 @@ describe('a signed-in guest at the edges', () => {
 
     const elsewhere = await hotel(client);
 
-    await websiteKey(client, elsewhere.property.id);
+    const elsewhereKey = await websiteKey(client, elsewhere.property.id);
 
     const { portalId } = await client.website.get({ propertyId: elsewhere.property.id });
 
@@ -227,14 +227,17 @@ describe('a signed-in guest at the edges', () => {
 
     const otherToken = await tokenFor(org, customer.id, '15m', portalId);
 
-    const cancelled = await send(`/customer/reservations/${numbers[0]}/cancel`, {
+    const cancelled = await send(`/portal/v1/me/reservations/${numbers[0]}/cancel`, {
+      key: elsewhereKey,
       token: otherToken,
       body: {},
     });
 
     expect(cancelled).toMatchObject({ status: 404, body: { code: 'NOT_FOUND' } });
-    expect((await send('/customer/reservations', { token: otherToken })).body).toEqual([]);
-    expect((await send('/public/v1/properties', { key, token: otherToken })).status).toBe(401);
+    expect(
+      (await send('/portal/v1/me/reservations', { key: elsewhereKey, token: otherToken })).body,
+    ).toEqual([]);
+    expect((await send('/portal/v1/properties', { key, token: otherToken })).status).toBe(401);
     expect(await page('')).toHaveLength(3);
   });
 });

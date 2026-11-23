@@ -63,16 +63,22 @@ export const linkedPortal = async (orgId: string, propertyId: string) => {
   return portalId;
 };
 
-/** The property and web addresses of the website whose portal the guest signed in to. */
+/** The property, web addresses and API access of the website whose portal the guest signed in to. */
 export const signedInWebsite = async (orgId: string, portalId: string) => {
   const [row] = await withOrg(orgId, (tx) =>
     tx
-      .select({ propertyId: websiteAccess.propertyId, origins: websiteAccess.origins })
+      .select({
+        propertyId: websiteAccess.propertyId,
+        origins: websiteAccess.origins,
+        access: websiteAccess.access,
+      })
       .from(websiteAccess)
       .where(eq(websiteAccess.portalId, portalId)),
   );
 
-  return row?.propertyId ? { propertyId: row.propertyId, origins: row.origins } : null;
+  return row?.propertyId
+    ? { propertyId: row.propertyId, origins: row.origins, access: row.access }
+    : null;
 };
 
 /** Core's portal id for the property's website, for what is sent to its guests. */

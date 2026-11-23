@@ -35,7 +35,7 @@ describe('a cancelled service order', () => {
     const product = await addProduct(org, { name: 'Massage', kind: 'service', price: 8_000_000 });
 
     addMember(org, `owner-${org}`, 'owner');
-    await websiteKey(client, place.property.id);
+    const key = await websiteKey(client, place.property.id);
 
     const token = await (await fakeCustomerTokens())(org, customer.id);
 
@@ -63,9 +63,9 @@ describe('a cancelled service order', () => {
 
     expect(cancelled(org)).toEqual([]);
 
-    const path = `/customer/reservations/${reservation.number}/orders/${byGuest.id}/cancel`;
+    const path = `/portal/v1/me/reservations/${reservation.number}/orders/${byGuest.id}/cancel`;
 
-    expect((await send(path, { token, body: {} })).status).toBe(200);
+    expect((await send(path, { key, token, body: {} })).status).toBe(200);
 
     await runQueuedJobs(org);
 
