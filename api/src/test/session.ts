@@ -83,7 +83,7 @@ export const fakeCustomerTokens = async () => {
 };
 
 /**
- * Tokens core would give for one of a portal's customer keys: a secret one (its server's) unless
+ * Tokens core would give for one of a portal's keys: a secret one (its server's) unless
  * `kind` says publishable, traded by a browser at `origin` or by an app without one.
  */
 export const fakePortalTokens = async () => {

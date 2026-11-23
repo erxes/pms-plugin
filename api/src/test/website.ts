@@ -74,7 +74,7 @@ export const WEBSITE_ORIGINS = ['https://book.example.org', 'http://localhost:30
 
 /**
  * A property's website on its portal in core, where guests sign in from the test addresses, and
- * the token core gives the website's server for one of the portal's customer keys.
+ * the token core gives the website's server for one of the portal's keys.
  */
 export const websiteKey = async (
   client: Client,

@@ -38,7 +38,7 @@ const Access = createSelectSchema(websiteAccess).pick({
 
 const Settings = Access.extend({
   address: z.string(),
-  /** Core's portal of the website: what its sign-in calls name, and its customer keys are for. */
+  /** Core's portal of the website: what its keys and their tokens are for. */
   portalId: z.string().nullable(),
 });
 

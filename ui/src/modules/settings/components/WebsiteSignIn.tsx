@@ -30,7 +30,7 @@ const PortalIdRow = ({ portalId }: { portalId: string | null }) => {
       <span className="text-xs text-muted-foreground">
         {t(
           'website-portal-hint',
-          'For website developers: send it as portal in the sign-in calls to erxes.',
+          'For website developers: the sign-in calls to erxes send this portal’s token as X-Portal-Token.',
         )}
       </span>
     </div>

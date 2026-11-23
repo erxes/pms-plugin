@@ -11,7 +11,7 @@ export const WEBSITE_NAME = 'Hotel website';
 /**
  * A property's website: what its server may do through the website API, and where its guests
  * sign in. The row is a portal in core (`portalId`): guests sign in to it, from its `origins`,
- * and its server calls with a token core gives for the portal's customer key.
+ * and its server calls with a token core gives for the portal's key.
  */
 export const websiteAccess = table(
   'website_access',

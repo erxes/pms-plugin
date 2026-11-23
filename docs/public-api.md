@@ -6,10 +6,10 @@ For a hotel's own website, booking engine, mobile app or server. Rooms left and 
 
 **Portal token:** each property's website is a portal in erxes (Settings › Website API shows its **portal id**). PMS issues no keys:
 
-1. In erxes, open Settings › API keys › Customer keys and make a key for the website's portal, of one of two kinds:
+1. In erxes, open Settings › API keys › Portal keys and make a key for the website's portal, of one of two kinds:
    - **Publishable** (`erxpk_…`) for a website or mobile app: it goes inside the app, where anyone can read it. A browser may trade it and call only from the website's web addresses; a mobile app sends no `Origin`.
    - **Secret** (`erxp_…`) for your own server: keep it there, never in browser or app code. A browser holding a secret key's token gets 403 `ORIGIN_NOT_ALLOWED`.
-2. Trade it for a 15-minute token: `POST <erxes address>/core/v1/portal-auth/token` with `{ "key": "<customer key>" }`. Ask again before it lapses.
+2. Trade it for a 15-minute token: `POST <erxes address>/core/v1/portal-auth/token` with `{ "key": "<portal key>" }`. Ask again before it lapses.
 3. Send the `accessToken` as `X-Portal-Token`. Browsers may call from any page (no cookies): the token decides.
 
 Revoking the key in erxes stops its tokens within 15 minutes. Turning the property's Website API off stops every call at once. What the website may do (catalog, availability, booking) is set per property in Settings › Website API.
@@ -18,7 +18,7 @@ Revoking the key in erxes stops its tokens within 15 minutes. Turning the proper
 
 **Property:** a portal token serves its own active property. List it with `GET /properties` or send its id in calls that take `propertyId`. Another property answers 404. Each property has its own Website API settings, portal id and web addresses. Set the domain to the public site's host name.
 
-**Existing websites:** each keeps its portal id (its old website id), web addresses and what it may do; its PMS key stops working. Make a customer key for its portal in erxes. Existing reservations keep their numbers and booking codes.
+**Existing websites:** each keeps its portal id (its old website id), web addresses and what it may do; its PMS key stops working. Make a portal key for its portal in erxes. Existing reservations keep their numbers and booking codes.
 
 **Errors** carry `code`, `status` and `message`. Branch on `code`; `message` is English, for logs. Bad input answers 400 `BAD_REQUEST` with `data.issues` naming each bad field. Other refusals have their own code and, where it helps, `data` (`NOT_FOUND` names the `record`, `TAKEN` the `field`); `/api/openapi/portal.json` lists them. 401 no portal token, a wrong or lapsed one, or the API is off, 403 `ORIGIN_NOT_ALLOWED` a browser without a publishable key's token from its own address, 403 `API_OFF` group off, 429 too many calls, 413 a body over 100 KB. 402 `READ_ONLY` answers a call that changes something once the plugin left the hotel's plan; reading still works. 409 `CONTACT_HOTEL` means erxes refused the step (a customer, a payment): tell the guest to contact the hotel. Anything else that goes wrong on our side answers 500 in the same shape.
 
@@ -55,11 +55,11 @@ Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 
 
 Guests sign in with erxes, not with this API. They sign in to the property's website: its portal in erxes, the same one the portal token is for.
 
-1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **portal id**.
-2. **Create an account:** `GET /core/v1/customer-auth/fields?portal=<portal id>` lists the extra fields guests may fill in. `POST /core/v1/customer-auth/sign-up` with `{ "portal", "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/customer-auth/sign-up/confirm` with `{ "portal", "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
-3. **Sign in:** `POST /core/v1/customer-auth/code` with `{ "portal", "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/customer-auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/customer-auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
+1. In Settings › Website API › Guest sign-in, staff name the website and list its web addresses, one per line (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20). Saving shows the **portal id**. Every sign-in call below sends the website's portal token as `X-Portal-Token`, the same token this API takes; it names the portal, so no call names it.
+2. **Create an account:** `GET /core/v1/portal/auth/fields` lists the extra fields guests may fill in. `POST /core/v1/portal/auth/sign-up` with `{ "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/portal/auth/sign-up/confirm` with `{ "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
+3. **Sign in:** `POST /core/v1/portal/auth/code` with `{ "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/portal/auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/portal/auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
 
-A browser must run on one of the website's web addresses: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another portal, another plugin's or another hotel's, answers 401.
+A browser must run on one of the website's web addresses, with a publishable key's token traded from that same address: erxes and this API refuse other origins with 403 `ORIGIN_NOT_ALLOWED`. Apps and servers send no origin. A token for another portal, another plugin's or another hotel's, answers 401.
 
 - **When booking:** send the token as `Authorization: Bearer <token>` with `X-Portal-Token` on `POST /reservations`. The guest becomes the booker and sees the booking under `/me`. With any `Authorization` header, a token that is invalid, expired or for another portal makes every call answer 401, so send it only for a signed-in guest.
 - **Their own bookings at this property:** the `/me` routes need the guest's token with `X-Portal-Token`; without it they answer 401: `GET /me`, `GET /me/reservations` (latest check-in first, 100 at a time; `limit` and `offset` reach the rest), `GET /me/reservations/{number}`, `POST /me/reservations/{number}/pay`, `POST /me/reservations/{number}/cancel` (optional `reason`). Before 2026-11-23 these were `/customer/me`, `/customer/reservations` … with the guest's token alone; that address still answers while apps move.

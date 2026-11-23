@@ -42,7 +42,7 @@ const memberDoc = pluginOpenApi(router, {
 });
 
 /**
- * `/portal/v1`, outside `api.url`: the hotel website's portal token from a customer key, and
+ * `/portal/v1`, outside `api.url`: the hotel website's portal token from a portal key, and
  * the signed-in guest's token too on `/me` routes.
  */
 const portalDoc = pluginOpenApi(websiteRouter, {
@@ -51,7 +51,7 @@ const portalDoc = pluginOpenApi(websiteRouter, {
   title: `${manifest.title} portal API`,
   version: manifest.version,
   description:
-    "What a hotel's web and mobile apps (publishable key) and its server (secret key) call with the portal's token, from a customer key made in core; `/me` routes are the signed-in guest's (docs/public-api.md).",
+    "What a hotel's web and mobile apps (publishable key) and its server (secret key) call with the portal's token, from a portal key made in core; `/me` routes are the signed-in guest's (docs/public-api.md).",
   server: config.publicUrl,
   prefix: '/portal/v1',
 });

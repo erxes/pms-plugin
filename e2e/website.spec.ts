@@ -22,7 +22,7 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
     access: ['catalog', 'availability', 'booking'],
   });
 
-  // The website's server gets a customer key for the website's portal and trades it at core.
+  // The website's server gets a portal key for the website's portal and trades it at core.
   const { portalId } = await pms.website.get({ propertyId });
   const { secret } = await api.portals.createKey({ id: portalId ?? '', name: 'Захиалгын сайт' });
   const { accessToken } = await api.portalAuth.token({ key: secret });

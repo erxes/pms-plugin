@@ -62,8 +62,8 @@ without line-by-line review.
   documents them (the manifest's `api.docs`) and core's Settings › Developer › API
   reference shows it. Renaming a procedure breaks those scripts.
 - A hotel's web and mobile apps (publishable key) and its server (secret key) call
-  `/portal/v1` with `X-Portal-Token`, a core token for its portal's customer key (Settings ›
-  API keys › Customer keys), which names its organisation and portal; PMS issues no keys.
+  `/portal/v1` with `X-Portal-Token`, a core token for its portal's key (Settings ›
+  API keys › Portal keys), which names its organisation and portal; PMS issues no keys.
   `verifyPortalRequest` checks the token, the guest, the browser's address and whom to
   rate-limit (`website/http/http.ts`). The signed-in guest's own routes are `/portal/v1/me/*`
   and need their customer token too. `/public/v1` and `/customer` are the old addresses, kept
