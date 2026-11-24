@@ -2,11 +2,12 @@ import { and, asc, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type Tx, uniqueViolation } from '#/db/client.ts';
+import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties, PROPERTY_TYPES } from '#/db/schema/property.ts';
 import { isTimezone, todayIn } from '#/lib/dates.ts';
-import { reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
+import { logger } from '#/runtime/logger.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { settingsOf } from '#/modules/settings/procedures/settings.ts';
 import {
@@ -25,6 +26,13 @@ import {
 } from '#/lib/validation.ts';
 import { OptionalPage, pageOf } from '#/lib/pagination.ts';
 import { fail, found } from '#/lib/errors.ts';
+import {
+  freePortal,
+  joinPortal,
+  keepPortal,
+  PortalChoice,
+  websiteRow,
+} from '#/modules/website/services/corePortal.ts';
 import { assertCurrencyFree, assertNothingAhead } from '../rules/guards.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
@@ -165,23 +173,50 @@ const get = reads(PERMISSIONS.view)
   .output(Property)
   .handler(async ({ input, context: { tx } }) => loadProperty(tx, input.id));
 
-const create = writes(PERMISSIONS.propertyManage)
-  .input(Fields)
+/**
+ * A new property, and its website on the portal the member chose: a portal made in Settings ›
+ * Portals, a new one, or none yet. Core is called outside the property's transaction; a portal
+ * that fails after the property exists is logged, and Settings › Website API offers it again.
+ */
+const create = callsCore(PERMISSIONS.propertyManage)
+  .input(Fields.extend({ portal: PortalChoice.optional() }))
   .output(Property)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const [saved] = await tx
-      .insert(properties)
-      .values({ ...input, orgId: member.orgId, createdBy: member.userId })
-      .returning(columns)
-      .catch(codeTaken(input.code));
+  .handler(async ({ input: { portal, ...fields }, context: { member } }) => {
+    if (portal?.kind === 'existing') await freePortal(member.orgId, portal.portalId);
 
-    const property = found(saved, 'property');
+    const { property, website } = await withOrg(member.orgId, async (tx) => {
+      const [saved] = await tx
+        .insert(properties)
+        .values({ ...fields, orgId: member.orgId, createdBy: member.userId })
+        .returning(columns)
+        .catch(codeTaken(fields.code));
 
-    await publishChange(tx, member, {
-      entityType: 'property',
-      entityId: property.id,
-      summary: `${property.name} was added`,
+      const made = found(saved, 'property');
+
+      await publishChange(tx, member, {
+        entityType: 'property',
+        entityId: made.id,
+        summary: `${made.name} was added`,
+      });
+
+      return {
+        property: made,
+        website: portal ? await websiteRow(tx, member.orgId, made.id) : null,
+      };
     });
+
+    if (!portal || !website) return property;
+
+    try {
+      const portalId = await joinPortal(member.orgId, website, portal);
+
+      await withOrg(member.orgId, (tx) => keepPortal(tx, member, property.id, portalId));
+    } catch (error) {
+      logger.warn(
+        { err: error, orgId: member.orgId, propertyId: property.id, portal: portal.kind },
+        'property created without its portal',
+      );
+    }
 
     return property;
   });

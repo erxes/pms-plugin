@@ -1,5 +1,10 @@
+import { PanelSection } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm } from '~/components/Panel.tsx';
+import { PortalChoiceField } from '~/components/PortalChoiceField.tsx';
+import { text } from '~/lib/form.ts';
+import { choiceOf, newPortalDraft } from '~/lib/portalChoice.ts';
 import { PropertyAbout } from './PropertyAbout.tsx';
 import { PropertyContact } from './PropertyContact.tsx';
 import { PropertyIdentity } from './PropertyIdentity.tsx';
@@ -16,10 +21,12 @@ export const PropertyForm = ({
 }: PropertyFormProps) => {
   const { t } = useTranslation('pms');
   const { save, error, isPending } = usePropertyForm(property?.id, onSaved);
+  const [name, setName] = useState('');
+  const [portal, setPortal] = useState(newPortalDraft);
 
   return (
     <PanelForm
-      save={save}
+      save={(form) => save(form, property ? undefined : choiceOf(portal, text(form, 'name')))}
       onCancel={onCancel}
       pending={isPending}
       error={error}
@@ -34,7 +41,12 @@ export const PropertyForm = ({
             )
       }
     >
-      <PropertyIdentity property={property} />
+      <PropertyIdentity property={property} onNameChange={setName} />
+      {!property && (
+        <PanelSection title={t('Guest sign-in portal')} nested>
+          <PortalChoiceField value={portal} onChange={setPortal} propertyName={name} allowNone />
+        </PanelSection>
+      )}
       {property && <PropertyContact property={property} />}
       {property && <PropertyRules property={property} />}
       {property && <PropertyAbout property={property} hideDescription={hideDescription} />}

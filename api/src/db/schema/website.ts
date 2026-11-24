@@ -5,13 +5,11 @@ import { properties } from './property.ts';
 
 export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
-/** What core's Settings › Portals calls the hotel's website until staff name it. */
-export const WEBSITE_NAME = 'Hotel website';
-
 /**
  * A property's website: what its server may do through the website API, and where its guests
- * sign in. The row is a portal in core (`portalId`): guests sign in to it, from its `origins`,
- * and its server calls with a token core gives for the portal's key.
+ * sign in. The row is the plugin's record on a portal in core (`portalId`, null until a member
+ * picks one): guests sign in to that portal, and its server calls with a token core gives for
+ * one of the portal's keys. Core owns the portal's name and web addresses.
  */
 export const websiteAccess = table(
   'website_access',
@@ -23,10 +21,12 @@ export const websiteAccess = table(
     propertyId: text(),
     propertyIds: text().array().notNull().default([]),
     domain: text().notNull().default(''),
-    name: text().notNull().default(WEBSITE_NAME),
+    /** Retired: core's portal has the name now. Nothing reads or writes it. */
+    name: text().notNull().default('Hotel website'),
+    /** Retired: core's portal has the web addresses now. Nothing reads or writes it. */
     origins: text().array().notNull().default([]),
     portalId: text(),
-    /** The website shares a portal made in Settings › Portals (`portals.attach`); core owns its origins. */
+    /** Retired: core's portal records say which plugins share it now. Nothing reads or writes it. */
     portalShared: boolean().notNull().default(false),
   },
   (t) => [

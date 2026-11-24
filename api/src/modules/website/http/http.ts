@@ -190,7 +190,7 @@ const customerOf = (authorization: string | undefined) =>
 
 /**
  * The guest with their token alone, for the website they signed in to. A browser is served only
- * on the website's own web addresses; apps and servers send no origin.
+ * on the web addresses core has for the website's portal; apps and servers send no origin.
  */
 const signedInGuest = async (req: Request, res: Response, next: NextFunction) => {
   const customer = await customerOf(req.headers.authorization);

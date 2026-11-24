@@ -52,7 +52,6 @@ it('keeps a single property website as a portal and retires a key shared by seve
     enabled: true,
     access: ['catalog'],
     portalId: org,
-    origins: ['https://old.example.org'],
   });
 
   for (const place of [first, second]) {

@@ -12,11 +12,15 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
 
   const form = page.locator('form').filter({ hasText: 'Буудал үүсгэх' });
 
-  await form.getByRole('textbox', { name: 'Нэр' }).fill(name);
+  await form.getByRole('textbox', { name: 'Нэр', exact: true }).fill(name);
   // Code follows the name until it is typed.
   await expect(form.getByRole('textbox', { name: 'Код' })).toHaveValue(`T${tag.slice(0, 1)}`);
   // Initials repeat across runs, so the spec types its own.
   await form.getByRole('textbox', { name: 'Код' }).fill(`TAL${tag}`);
+  // The website gets a new portal, named after the property unless the member types another.
+  await expect(form.getByRole('radio', { name: 'Шинэ портал' })).toBeChecked();
+  await expect(form.getByRole('textbox', { name: 'Порталын нэр' })).toHaveValue(name);
+  await form.getByRole('textbox', { name: 'Вэб хаягууд' }).fill('https://tal.example.mn');
   await expectMongolian(page);
   await expectAccessible(page);
   await form.getByRole('button', { name: 'Буудал үүсгэх' }).click();
@@ -34,6 +38,8 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
   ]);
 
   const [property] = (await pms.property.list({ search: name })).items;
+
+  expect((await pms.website.get({ propertyId: property?.id ?? '' })).portalId).toBeTruthy();
 
   await page.goto(`/pms/properties/${property?.id ?? ''}`);
   await expect(page.getByRole('textbox', { name: 'Утас' })).toHaveValue('70112233');

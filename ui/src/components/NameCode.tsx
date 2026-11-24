@@ -4,7 +4,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { codeOf } from '~/lib/nameCode.ts';
 import { RowInput } from './Panel.tsx';
 
-const NewNameCode = () => {
+const NewNameCode = ({ onNameChange }: { onNameChange?: (name: string) => void }) => {
   const { t } = useTranslation('pms');
   const [name, setName] = useState('');
   const [code, setCode] = useState<string | null>(null);
@@ -18,7 +18,10 @@ const NewNameCode = () => {
         name="name"
         required
         value={name}
-        onChange={(event) => setName(event.target.value)}
+        onChange={(event) => {
+          setName(event.target.value);
+          onNameChange?.(event.target.value);
+        }}
       />
       <RowInput
         label={t('Code')}
@@ -38,10 +41,19 @@ const NewNameCode = () => {
   );
 };
 
-export const RowsNameCode = ({ name, code }: { name?: string; code?: string }) => {
+/** Name and Code rows; a new record's Code follows its Name, and `onNameChange` hears it. */
+export const RowsNameCode = ({
+  name,
+  code,
+  onNameChange,
+}: {
+  name?: string;
+  code?: string;
+  onNameChange?: (name: string) => void;
+}) => {
   const { t } = useTranslation('pms');
 
-  if (code === undefined) return <NewNameCode />;
+  if (code === undefined) return <NewNameCode onNameChange={onNameChange} />;
 
   return (
     <>

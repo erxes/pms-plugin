@@ -1,152 +1,154 @@
+import { IconExternalLink } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, CopyText, Input, Label, Select, Textarea } from 'erxes-ui';
+import { Button, buttonVariants, CopyText, Input, Label, Skeleton } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { PortalChoiceField } from '~/components/PortalChoiceField.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { choiceOf, newPortalDraft } from '~/lib/portalChoice.ts';
 import { orpc } from '~/orpc.ts';
 import type { Access } from '@/settings/types/websiteAccess.ts';
 
-const linesOf = (text: string) =>
-  text
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
+/** Core's page for one portal, where its name, web addresses and sign-in methods are edited. */
+const portalPath = (portalId: string) => `/settings/portals/${encodeURIComponent(portalId)}`;
 
-const PortalIdRow = ({ portalId }: { portalId: string | null }) => {
+/** The website's portal: its name from core, its id for developers, and the way to core's page. */
+const CurrentPortal = ({ portalId }: { portalId: string }) => {
   const { t } = useTranslation('pms');
+  const portals = useQuery(orpc.website.portals.queryOptions());
+  const portal = portals.data?.find((each) => each.id === portalId);
 
   return (
-    <div className="flex min-w-0 flex-col gap-1 text-sm">
-      <Label>{t('Portal id')}</Label>
-      {portalId ? (
+    <div className="flex flex-col gap-3 text-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <Label>{t('Portal')}</Label>
+          {portals.isPending ? (
+            <Skeleton className="h-5 w-40" />
+          ) : (
+            <span className="font-medium">{portal?.name ?? portalId}</span>
+          )}
+          <span className="text-xs text-muted-foreground">
+            {t(
+              'portal-managed-hint',
+              'Its name, web addresses and sign-in methods are edited in Settings › Portals.',
+            )}
+          </span>
+        </div>
+        <Link to={portalPath(portalId)} className={buttonVariants({ variant: 'outline' })}>
+          <IconExternalLink />
+          {t('Open in Settings › Portals')}
+        </Link>
+      </div>
+      <div className="flex min-w-0 flex-col gap-1">
+        <Label>{t('Portal id')}</Label>
         <CopyText value={portalId}>
           <code className="break-all">{portalId}</code>
         </CopyText>
-      ) : (
-        <span className="text-muted-foreground">
-          {t('website-portal-none', 'Save the web addresses to get one.')}
+        <span className="text-xs text-muted-foreground">
+          {t(
+            'website-portal-hint',
+            'For website developers: the sign-in calls to erxes send this portal’s token as X-Portal-Token.',
+          )}
         </span>
-      )}
-      <span className="text-xs text-muted-foreground">
-        {t(
-          'website-portal-hint',
-          'For website developers: the sign-in calls to erxes send this portal’s token as X-Portal-Token.',
-        )}
-      </span>
-    </div>
-  );
-};
-
-/** A portal made in Settings › Portals that has no hotel website on it takes this one. */
-const PortalPicker = ({ propertyId }: { propertyId: string }) => {
-  const { t } = useTranslation('pms');
-  const [portalId, setPortalId] = useState('');
-  const query = useQuery(orpc.website.portals.queryOptions({ input: { propertyId } }));
-  const attach = useMutation(orpc.website.attach.mutationOptions(useAfterChange()));
-
-  const free = (query.data ?? []).filter((portal) => !portal.plugins.includes('pms'));
-
-  // Nothing to pick while the portals load, when they fail, or when each has a hotel website.
-  if (!free.length) return null;
-
-  return (
-    <div className="flex flex-col gap-1">
-      <Label htmlFor="shared-portal">{t('website-share-portal', 'Share a portal')}</Label>
-      <span className="text-xs text-muted-foreground">
-        {t(
-          'website-share-portal-hint',
-          'Put this website on a portal made in Settings › Portals, and guests sign in once for every plugin on it. Its web addresses move to Settings › Portals.',
-        )}
-      </span>
-      <div className="flex items-center gap-2">
-        <Select value={portalId} onValueChange={setPortalId}>
-          <Select.Trigger
-            id="shared-portal"
-            variant="bordered"
-            className="max-w-xs"
-            aria-label={t('website-share-portal', 'Share a portal')}
-          >
-            <Select.Value placeholder={t('website-pick-portal', 'Pick a portal')} />
-          </Select.Trigger>
-          <Select.Content>
-            {free.map((portal) => (
-              <Select.Item key={portal.id} value={portal.id}>
-                {portal.name}
-              </Select.Item>
-            ))}
-          </Select.Content>
-        </Select>
-        <Button
-          type="button"
-          size="sm"
-          disabled={!portalId || attach.isPending}
-          onClick={() => attach.mutate({ propertyId, portalId })}
-        >
-          {t('website-use-portal', 'Use this portal')}
-        </Button>
       </div>
     </div>
   );
 };
 
-/** Takes the website off the portal it shares and gives it one of its own again. */
-const SharedPortal = ({ propertyId }: { propertyId: string }) => {
+/** Picks the website's portal: one made in Settings › Portals or a new one. */
+const PortalChooser = ({
+  propertyId,
+  propertyName,
+  onCancel,
+}: {
+  propertyId: string;
+  propertyName: string;
+  onCancel?: () => void;
+}) => {
   const { t } = useTranslation('pms');
-  const detach = useMutation(orpc.website.detach.mutationOptions(useAfterChange()));
-
-  return (
-    <div className="flex flex-col gap-1">
-      <span className="text-xs text-muted-foreground">
-        {t(
-          'website-shared-hint',
-          'This website shares a portal made in Settings › Portals. Its web addresses and sign-in methods are managed there, and guests sign in once for every plugin on it.',
-        )}
-      </span>
-      <div>
-        <Button
-          type="button"
-          size="sm"
-          variant="outline"
-          disabled={detach.isPending}
-          onClick={() => detach.mutate({ propertyId })}
-        >
-          {t('website-detach-portal', 'Take the website off the portal')}
-        </Button>
-      </div>
-    </div>
-  );
-};
-
-/** Where guests sign in: the website's name and the web addresses its pages run on. */
-export const WebsiteSignIn = ({ access, propertyId }: { access: Access; propertyId: string }) => (
-  <div className="flex flex-col gap-4">
-    <SignInForm access={access} propertyId={propertyId} />
-    {access.portalShared ? (
-      <SharedPortal propertyId={propertyId} />
-    ) : (
-      <PortalPicker propertyId={propertyId} />
-    )}
-  </div>
-);
-
-const SignInForm = ({ access, propertyId }: { access: Access; propertyId: string }) => {
-  const { t } = useTranslation('pms');
-  const nameId = useId();
-  const domainId = useId();
-  const originsId = useId();
-  const [name, setName] = useState(access.name);
-  const [domain, setDomain] = useState(access.domain);
-  const [origins, setOrigins] = useState(access.origins.join('\n'));
-  const save = useMutation(orpc.website.updateSignIn.mutationOptions(useAfterChange()));
+  const [draft, setDraft] = useState(newPortalDraft);
+  const choose = useMutation(orpc.website.setPortal.mutationOptions(useAfterChange(onCancel)));
+  const portal = choiceOf(draft, propertyName);
+  const ready = portal?.kind === 'existing' ? Boolean(portal.portalId) : Boolean(portal?.name);
 
   return (
     <form
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        save.mutate({ propertyId, name: name.trim(), domain, origins: linesOf(origins) });
+
+        if (portal) choose.mutate({ propertyId, portal });
       }}
     >
+      <PortalChoiceField value={draft} onChange={setDraft} propertyName={propertyName} />
+      <div className="flex gap-2">
+        <Button type="submit" size="sm" disabled={!ready || choose.isPending}>
+          {t('website-use-portal', 'Use this portal')}
+        </Button>
+        {onCancel && (
+          <Button type="button" size="sm" variant="outline" onClick={onCancel}>
+            {t('Cancel')}
+          </Button>
+        )}
+      </div>
+    </form>
+  );
+};
+
+/** The public booking site's host name: the website's own, never sent to core. */
+const DomainForm = ({ access, propertyId }: { access: Access; propertyId: string }) => {
+  const { t } = useTranslation('pms');
+  const id = useId();
+  const [domain, setDomain] = useState(access.domain);
+  const save = useMutation(orpc.website.setDomain.mutationOptions(useAfterChange()));
+
+  return (
+    <form
+      className="flex flex-col gap-1"
+      onSubmit={(event) => {
+        event.preventDefault();
+        save.mutate({ propertyId, domain });
+      }}
+    >
+      <Label htmlFor={id}>{t('website-domain', 'Domain')}</Label>
+      <div className="flex items-center gap-2">
+        <Input
+          id={id}
+          className="max-w-xs"
+          value={domain}
+          maxLength={253}
+          aria-describedby={`${id}-hint`}
+          onChange={(event) => setDomain(event.target.value)}
+        />
+        <Button type="submit" size="sm" variant="outline" disabled={save.isPending}>
+          {t('Save domain')}
+        </Button>
+      </div>
+      <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+        {t('website-domain-hint', 'The public booking site address, such as book.example.mn.')}
+      </span>
+    </form>
+  );
+};
+
+/** Where guests sign in: the website's portal in core, the way to change it, and its domain. */
+export const WebsiteSignIn = ({
+  access,
+  propertyId,
+  propertyName,
+}: {
+  access: Access;
+  propertyId: string;
+  propertyName: string;
+}) => {
+  const { t } = useTranslation('pms');
+  const [changing, setChanging] = useState(false);
+  const { portalId } = access;
+
+  return (
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h3 className="text-sm font-semibold">{t('Guest sign-in')}</h3>
         <span className="text-xs text-muted-foreground">
@@ -156,53 +158,35 @@ const SignInForm = ({ access, propertyId }: { access: Access; propertyId: string
           )}
         </span>
       </div>
-      <PortalIdRow portalId={access.portalId} />
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={nameId}>{t('Website name')}</Label>
-        <Input
-          id={nameId}
-          value={name}
-          required
-          maxLength={200}
-          onChange={(event) => setName(event.target.value)}
-        />
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={domainId}>{t('website-domain', 'Domain')}</Label>
-        <Input
-          id={domainId}
-          value={domain}
-          maxLength={253}
-          aria-describedby={`${domainId}-hint`}
-          onChange={(event) => setDomain(event.target.value)}
-        />
-        <span id={`${domainId}-hint`} className="text-xs text-muted-foreground">
-          {t('website-domain-hint', 'The public booking site address, such as book.example.mn.')}
-        </span>
-      </div>
-      {!access.portalShared && (
-        <div className="flex flex-col gap-1">
-          <Label htmlFor={originsId}>{t('Web addresses')}</Label>
-          <Textarea
-            id={originsId}
-            rows={3}
-            value={origins}
-            aria-describedby={`${originsId}-hint`}
-            onChange={(event) => setOrigins(event.target.value)}
-          />
-          <span id={`${originsId}-hint`} className="text-xs text-muted-foreground">
+      {portalId ? (
+        <>
+          <CurrentPortal portalId={portalId} />
+          {changing ? (
+            <PortalChooser
+              propertyId={propertyId}
+              propertyName={propertyName}
+              onCancel={() => setChanging(false)}
+            />
+          ) : (
+            <div>
+              <Button type="button" size="sm" variant="outline" onClick={() => setChanging(true)}>
+                {t('Change portal')}
+              </Button>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          <p className="text-sm text-muted-foreground">
             {t(
-              'website-origins-hint',
-              'One per line, such as https://book.example.mn, with no path. Up to 20. Browsers on other addresses cannot sign guests in.',
+              'website-no-portal',
+              'No portal yet — guests can’t sign in and the website API has no portal keys until you pick one.',
             )}
-          </span>
-        </div>
+          </p>
+          <PortalChooser propertyId={propertyId} propertyName={propertyName} />
+        </>
       )}
-      <div>
-        <Button type="submit" size="sm" disabled={save.isPending}>
-          {t('Save sign-in')}
-        </Button>
-      </div>
-    </form>
+      <DomainForm access={access} propertyId={propertyId} />
+    </div>
   );
 };

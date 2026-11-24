@@ -136,7 +136,13 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
   );
 };
 
-const PropertyWebsite = ({ propertyId }: { propertyId: string }) => {
+const PropertyWebsite = ({
+  propertyId,
+  propertyName,
+}: {
+  propertyId: string;
+  propertyName: string;
+}) => {
   const access = useQuery(orpc.website.get.queryOptions({ input: { propertyId } }));
 
   if (access.error) return <ErrorText error={access.error} />;
@@ -151,6 +157,7 @@ const PropertyWebsite = ({ propertyId }: { propertyId: string }) => {
         key={access.data.portalId ?? 'new'}
         access={access.data}
         propertyId={propertyId}
+        propertyName={propertyName}
       />
     </>
   );
@@ -170,7 +177,7 @@ export const WebsiteApi = () => {
       )}
     >
       {property ? (
-        <PropertyWebsite key={property.id} propertyId={property.id} />
+        <PropertyWebsite key={property.id} propertyId={property.id} propertyName={property.name} />
       ) : error ? (
         <ErrorText error={error} />
       ) : loading ? (

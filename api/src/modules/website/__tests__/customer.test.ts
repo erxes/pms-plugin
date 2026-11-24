@@ -1,6 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { addCustomer } from '#/test/fake-core.ts';
+import { setPortalOrigins } from '#/test/fake-portals.ts';
 import { depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 import { clientAs, type Client, type Hotel, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
@@ -221,54 +222,32 @@ describe("a signed-in guest's /me routes", () => {
     ).toMatchObject({ status: 'confirmed' });
   });
 
-  it('follows the web addresses staff change, and keeps the website id', async () => {
-    const { client, place, token } = await signedInHotel();
-    const propertyId = place.property.id;
-    const before = await client.website.get({ propertyId });
+  it("follows the web addresses a member sets on the website's portal in Settings › Portals", async () => {
+    const { org, client, place, token } = await signedInHotel();
+    const { portalId } = await client.website.get({ propertyId: place.property.id });
 
-    const after = await client.website.updateSignIn({
-      propertyId,
-      domain: 'Stay.Example.MN',
-      name: 'Khan Hotel Ulaanbaatar',
-      origins: ['HTTPS://Stay.Example.MN'],
-    });
+    if (!portalId) throw new Error('The website must be on a portal');
 
-    expect(after).toMatchObject({
-      domain: 'stay.example.mn',
-      name: 'Khan Hotel Ulaanbaatar',
-      origins: ['https://stay.example.mn'],
-      portalId: before.portalId,
-    });
+    setPortalOrigins(org, portalId, ['https://stay.example.mn']);
+
     expect((await send('/customer/me', { token, origin: 'https://stay.example.mn' })).status).toBe(
       200,
     );
     expect((await send('/customer/me', { token, origin: 'https://book.example.org' })).status).toBe(
       403,
     );
-    await expect(
-      client.website.updateSignIn({
-        propertyId,
-        domain: '',
-        name: 'Khan',
-        origins: ['https://stay.example.mn/book'],
-      }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    expect(await client.website.get({ propertyId: place.property.id })).toMatchObject({
+      portalId,
+    });
   });
 
   it('saves the public site as a host name, or none', async () => {
     const { client, place } = await signedInHotel();
     const propertyId = place.property.id;
+    const setDomain = (domain: string) => client.website.setDomain({ propertyId, domain });
 
-    const signIn = (domain: string) =>
-      client.website.updateSignIn({
-        propertyId,
-        domain,
-        name: 'Khan',
-        origins: ['https://stay.example.mn'],
-      });
-
-    expect(await signIn('a.example.mn')).toMatchObject({ domain: 'a.example.mn' });
-    expect(await signIn('')).toMatchObject({ domain: '' });
+    expect(await setDomain('Stay.Example.MN')).toMatchObject({ domain: 'stay.example.mn' });
+    expect(await setDomain('')).toMatchObject({ domain: '' });
 
     for (const domain of [
       'https://book.example.mn',
@@ -276,9 +255,12 @@ describe("a signed-in guest's /me routes", () => {
       'localhost',
       'book example.mn',
     ]) {
-      await expect(signIn(domain)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      await expect(setDomain(domain)).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     }
 
     expect(await client.website.get({ propertyId })).toMatchObject({ domain: '' });
+    await expect(
+      clientAs(newOrg(), []).website.setDomain({ propertyId, domain: '' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 });
