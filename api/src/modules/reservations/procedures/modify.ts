@@ -38,6 +38,8 @@ const ModifyInput = z.object({
   adults: z.int().min(1).max(50).optional(),
   children: z.int().min(0).max(50).optional(),
   roomTypeId: Id.optional(),
+  /** Moves the booking to this room in the same change, as the calendar does when dragged. */
+  roomId: Id.nullable().optional(),
   ratePlanId: Id.optional(),
   discount: Money.optional(),
   channel: z.enum(CHANNELS).optional(),
@@ -56,6 +58,7 @@ const STAY_FIELDS = [
   'adults',
   'children',
   'roomTypeId',
+  'roomId',
   'ratePlanId',
 ] as const;
 
@@ -100,7 +103,13 @@ const restay = async (
   const property = await loadProperty(tx, before.propertyId);
   const rules = await rulesFor(tx, member, property);
   const sameType = next.roomTypeId === before.roomTypeId;
-  const place = await placeOf(tx, { ...next, roomId: sameType ? before.roomId : null });
+  const keptRoom = sameType ? before.roomId : null;
+
+  const place = await placeOf(tx, {
+    ...next,
+    roomId: changes.roomId === undefined ? keptRoom : changes.roomId,
+  });
+
   const plan = await loadRatePlan(tx, next.ratePlanId);
   const discount = changes.discount ?? before.price.discount;
 
@@ -124,6 +133,9 @@ const restay = async (
   }
 
   if (keepsItsRoom(before)) await assertPlaceFree(tx, next, place);
+  else if (place.room) {
+    await assertRoomFree(tx, { ...next, room: place.room, exceptReservationId: before.id });
+  }
 
   const samePricing =
     sameType &&

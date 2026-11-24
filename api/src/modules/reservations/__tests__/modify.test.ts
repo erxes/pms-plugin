@@ -24,6 +24,42 @@ describe('changing a reservation', () => {
     ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'inactive' } });
   });
 
+  it('moves the dates and the room in one change, and refuses a room taken on the new nights', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+    const [first, second] = place.rooms;
+
+    const moving = await client.reservation.create({
+      ...stayOf(place, 3, 5),
+      roomId: first?.id,
+      confirm: true,
+    });
+
+    await client.reservation.create({ ...stayOf(place, 7, 8), roomId: second?.id, confirm: true });
+
+    await expect(
+      client.reservation.modify({
+        id: moving.id,
+        checkIn: daysFromNow(4),
+        checkOut: daysFromNow(6),
+        roomId: second?.id,
+      }),
+    ).resolves.toMatchObject({
+      checkIn: daysFromNow(4),
+      checkOut: daysFromNow(6),
+      roomId: second?.id,
+      totalAmount: moving.totalAmount,
+    });
+
+    await expect(
+      client.reservation.modify({
+        id: moving.id,
+        checkIn: daysFromNow(6),
+        checkOut: daysFromNow(8),
+      }),
+    ).rejects.toMatchObject({ code: 'ROOM_TAKEN' });
+  });
+
   it("takes the new rate plan's cancellation terms with its price", async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

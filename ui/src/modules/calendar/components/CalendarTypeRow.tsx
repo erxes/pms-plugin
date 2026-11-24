@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import type { CalendarRoomTypeProps } from '@/calendar/types/grid.ts';
-import { DayCell } from './CalendarRow.tsx';
+import { DayCell } from './CalendarDayCell.tsx';
 
 /** A room type's own row: its name, then how many of its rooms are free each night. */
 export const CalendarTypeRow = ({ view, roomType }: CalendarRoomTypeProps) => {

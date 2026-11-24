@@ -1,0 +1,45 @@
+import { useOpenRecord } from 'erxes-ui';
+import { Link } from 'react-router-dom';
+import { RECORDS } from '~/lib/records.ts';
+
+/**
+ * A bar's label, linking to its reservation: a plain click opens it in the side panel, a
+ * modified click keeps the link's normal full-page behavior.
+ */
+export const CalendarBarLink = ({
+  id,
+  to,
+  title,
+  label,
+}: {
+  id: string;
+  to: string;
+  title: string;
+  label: string;
+}) => {
+  const { canOpen, open } = useOpenRecord();
+
+  return (
+    <Link
+      to={to}
+      title={title}
+      draggable={false}
+      className="flex min-w-0 flex-1 items-center rounded pl-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+      onClick={(event) => {
+        if (
+          canOpen &&
+          event.button === 0 &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          !event.shiftKey &&
+          !event.altKey
+        ) {
+          event.preventDefault();
+          open({ contentType: RECORDS.reservation.type, contentId: id });
+        }
+      }}
+    >
+      <span className="truncate">{label}</span>
+    </Link>
+  );
+};

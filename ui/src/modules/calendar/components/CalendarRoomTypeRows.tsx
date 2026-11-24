@@ -45,6 +45,7 @@ export const CalendarRoomTypeRows = ({ view, roomType }: CalendarRoomTypeProps) 
           }
           columns={view.columns}
           bars={waiting}
+          drag={view.drag}
         />
       )}
       {holds.length > 0 && (

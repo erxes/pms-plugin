@@ -40,6 +40,12 @@
   grid-row: var(--lane);
 }
 
+/* Where a dragged bar would land: its nights, the whole height of the row. */
+@utility pms-landing {
+  grid-column: var(--start) / span var(--span);
+  grid-row: 1 / span var(--lanes);
+}
+
 /* A line of text across every night of a row. */
 @utility pms-across {
   grid-column: 2 / -1;
