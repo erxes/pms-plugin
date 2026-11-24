@@ -64,6 +64,22 @@ export const freePortal = async (orgId: string, portalId: string) => {
 };
 
 /**
+ * Takes the website row off its portal in core; the portal and its accounts stay the
+ * organisation's. A row on no portal is fine. Call it outside any transaction that wrote an
+ * audit entry (see `joinPortal`).
+ */
+export const leavePortal = (orgId: string, websiteId: string) =>
+  core
+    .forOrg(orgId)
+    .portals.detach({ recordId: websiteId })
+    .then(() => undefined)
+    .catch((error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'UNKNOWN_PORTAL') return;
+
+      throw error;
+    });
+
+/**
  * Puts the website row on the chosen portal in core and answers its id. Call it outside any
  * transaction that wrote an audit entry: core's attach, save and detach write their own entries
  * for the organisation, and would wait on the chain lock that transaction holds until commit.
@@ -86,12 +102,7 @@ export const joinPortal = async (
   }
 
   // Off its portal first, so core's save makes a new portal instead of renaming that one.
-  if (website.portalId)
-    await portals.detach({ recordId: website.id }).catch((error: unknown) => {
-      if (error instanceof ORPCError && error.code === 'UNKNOWN_PORTAL') return;
-
-      throw error;
-    });
+  if (website.portalId) await leavePortal(orgId, website.id);
 
   const saved = await portals.save({
     recordId: website.id,

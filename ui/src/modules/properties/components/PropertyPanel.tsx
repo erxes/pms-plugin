@@ -1,11 +1,12 @@
 import { RecordDescription } from '~/components/RecordDescription.tsx';
-import { IconArchive, IconRestore } from '@tabler/icons-react';
+import { IconArchive, IconRestore, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   type TRecordDraftProps,
   type TRecordSlotProps,
   usePanelExpanded,
   useConfirm,
+  useRecordPanel,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
@@ -42,7 +43,13 @@ export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
   const property = useOne(contentId);
+  const panel = useRecordPanel();
   const archive = useMutation(orpc.property.setArchived.mutationOptions(useAfterChange()));
+
+  const remove = useMutation(
+    orpc.property.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
+  );
+
   const name = property.data?.name ?? '';
   const archived = property.data?.status === 'archived';
 
@@ -70,6 +77,20 @@ export const PropertyActions = ({ contentId }: TRecordSlotProps) => {
           icon: IconRestore,
           hidden: !archived,
           onClick: () => archive.mutate({ id: contentId, archived: false }),
+        },
+        {
+          label: t('Delete'),
+          icon: IconTrash,
+          destructive: true,
+          onClick: () =>
+            void confirm({
+              message: t(
+                'delete-property',
+                'Delete {{name}} with its rooms, rates and services? This cannot be undone. A property with reservations is archived instead.',
+                { name },
+              ),
+              options: confirmLabels,
+            }).then(() => remove.mutate({ id: contentId })),
         },
       ]}
     />

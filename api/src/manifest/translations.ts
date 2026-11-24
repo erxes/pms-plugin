@@ -135,8 +135,8 @@ const mn = {
 
   // Permissions and roles.
   'View properties, rooms, rates and the calendar': 'Буудал, өрөө, үнэ, календарь харах',
-  'Create, change and archive properties and room types':
-    'Буудал, өрөөний төрөл үүсгэх, засах, архивлах',
+  'Create, change, archive and delete properties and room types':
+    'Буудал, өрөөний төрөл үүсгэх, засах, архивлах, устгах',
   'Create and change rooms': 'Өрөө үүсгэх, засах',
   'Change room status and block rooms': 'Өрөөний төлөв солих, өрөө хаах',
   'Create and change rate plans and prices': 'Үнийн төлөвлөгөө, үнэ үүсгэх, засах',
