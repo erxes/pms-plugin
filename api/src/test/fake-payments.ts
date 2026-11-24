@@ -16,6 +16,7 @@ interface FakeInvoice {
   cancelled?: boolean;
   expiresInMinutes: number | null;
   gatewayId: string | null;
+  ebarimtId: string | null;
 }
 
 type FakeReceipt = Pick<
@@ -109,11 +110,20 @@ const OFF_GATEWAY = {
   createdAt: '2026-01-01',
 };
 
+const dropped = new Map<string, string[]>();
+
+/** The organisation deletes gateway `id` in core. */
+export const dropGateway = (org: string, id: string) => {
+  dropped.set(org, [...(dropped.get(org) ?? []), id]);
+};
+
 export const fakePayments = (org: string) => {
   const data = dataOf(org);
 
   return {
-    gateways: async () => ({ data: [...FAKE_GATEWAYS, OFF_GATEWAY] }),
+    gateways: async () => ({
+      data: [...FAKE_GATEWAYS, OFF_GATEWAY].filter(({ id }) => !dropped.get(org)?.includes(id)),
+    }),
     createInvoice: async (input: {
       amount: number;
       referenceType?: string;
@@ -123,6 +133,7 @@ export const fakePayments = (org: string) => {
       taxReceipt?: boolean;
       expiresInMinutes?: number;
       gatewayId?: string;
+      ebarimtId?: string;
     }) => {
       const refusal = refusals.get(org);
 
@@ -143,6 +154,7 @@ export const fakePayments = (org: string) => {
         taxReceipt: input.taxReceipt ?? true,
         expiresInMinutes: input.expiresInMinutes ?? null,
         gatewayId: input.gatewayId ?? null,
+        ebarimtId: input.ebarimtId ?? null,
       };
 
       data.invoices.set(invoice.id, invoice);
@@ -201,10 +213,31 @@ export const payInvoice = (org: string, id: string) => {
   invoiceOf(dataOf(org), id).paid = true;
 };
 
+/** Core's eBarimt configs: the default one on, a branch's off. */
+const FAKE_EBARIMT_CONFIGS = [
+  { id: 'ebarimt-1', name: 'Hotel LLC', isDefault: true, status: 'active' },
+  { id: 'ebarimt-2', name: 'Branch', isDefault: false, status: 'disabled' },
+].map((config) => ({
+  ...config,
+  posApiUrl: 'http://posapi.test',
+  companyName: config.name,
+  merchantTin: '1234567',
+  posNo: '1',
+  districtCode: '01',
+  branchNo: '001',
+  vatPercent: 10,
+  cityTaxPercent: 1,
+  classificationCode: '',
+  rules: [],
+  createdAt: '2026-01-01',
+  updatedAt: '2026-01-01',
+}));
+
 export const fakeEbarimt = (org: string) => {
   const data = dataOf(org);
 
   return {
+    configs: async () => ({ data: FAKE_EBARIMT_CONFIGS }),
     receipts: async ({ referenceId }: { referenceId?: string }) => ({
       data: data.receipts.filter((receipt) => receipt.referenceId === referenceId).toReversed(),
     }),

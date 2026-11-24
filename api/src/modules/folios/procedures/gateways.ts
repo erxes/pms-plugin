@@ -1,43 +1,30 @@
 import { z } from 'zod';
-import { core, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { Id } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services/gateways.ts';
 
 /**
- * A gateway connected and turned on in core. `integrationName` is what guests know it as
- * (`QPay`), `pays` how they pay (`bank-qr`, `card`). `offered`: the desk asks for payments
- * through it, as PMS settings pick it.
+ * Core's active gateways for a property's invoices. `offered`: the property picked it; the
+ * offered ones come first in the property's order. None offered: any of them, or core's default.
  */
-const Gateway = z.object({
-  id: z.string(),
-  key: z.string(),
-  name: z.string(),
-  integrationName: z.string(),
-  pays: z.string(),
-  offered: z.boolean(),
-});
-
-/** Core's active gateways, the offered ones first in the order settings keep them. */
 const gateways = callsCore(PERMISSIONS.view)
-  .output(z.array(Gateway))
-  .handler(async ({ context: { member } }) => {
-    const [connected, { paymentGatewayIds }] = await Promise.all([
-      core.forOrg(member.orgId).payments.gateways(),
-      withOrg(member.orgId, (tx) => settingsOf(tx, member.orgId)),
-    ]);
+  .input(z.object({ propertyId: Id }))
+  .output(z.array(Gateway.extend({ offered: z.boolean() })))
+  .handler(async ({ input, context: { member } }) => {
+    const choice = await withOrg(member.orgId, (tx) => paymentChoiceOf(tx, input.propertyId));
+    const live = await activeGateways(member.orgId);
+    const offered = offeredOf(choice, live);
 
     const rank = (id: string) => {
-      const at = paymentGatewayIds.indexOf(id);
+      const at = offered.indexOf(id);
 
-      return at === -1 ? paymentGatewayIds.length : at;
+      return at === -1 ? offered.length : at;
     };
 
-    return connected.data
-      .filter((gateway) => gateway.status === 'active')
-      .map((gateway) =>
-        Gateway.parse({ ...gateway, offered: paymentGatewayIds.includes(gateway.id) }),
-      )
+    return live
+      .map((gateway) => ({ ...gateway, offered: offered.includes(gateway.id) }))
       .toSorted((a, b) => rank(a.id) - rank(b.id));
   });
 

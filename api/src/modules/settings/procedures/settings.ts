@@ -18,7 +18,6 @@ import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
 import {
   CancellationPolicy,
   changesSomething,
-  Id,
   NOTHING_TO_CHANGE,
   Percent,
   TimeOfDay,
@@ -34,6 +33,7 @@ const {
   nextFolioNumber: _folios,
   nextMaintenanceNumber: _orders,
   propertyMode: _retiredMode,
+  paymentGatewayIds: _retiredGateways,
   ...columns
 } = getTableColumns(settings);
 
@@ -50,6 +50,7 @@ const Settings = createSelectSchema(settings, {
   nextFolioNumber: true,
   nextMaintenanceNumber: true,
   propertyMode: true,
+  paymentGatewayIds: true,
 });
 
 export type SettingsRow = z.infer<typeof Settings>;
@@ -141,12 +142,6 @@ const update = writes(PERMISSIONS.settingsManage)
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')
-          .optional(),
-        // Core's gateways online payments go through, in order; empty: the default one.
-        paymentGatewayIds: z
-          .array(Id)
-          .max(20)
-          .refine((ids) => new Set(ids).size === ids.length, 'Each gateway once')
           .optional(),
         requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
         notifications: NoticeRules.optional(),

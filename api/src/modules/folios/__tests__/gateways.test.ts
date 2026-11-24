@@ -1,10 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { coreInvoice } from '#/test/fake-payments.ts';
-import { type Client, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { coreInvoice, dropGateway } from '#/test/fake-payments.ts';
+import { type Client, clientAs, guest, type Hotel, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
-const stayingFolio = async (client: Client) => {
-  const place = await hotel(client);
-
+const stayingFolio = async (client: Client, place: Hotel) => {
   const reservation = await client.reservation.create({
     ...stayOf(place, 0, 1),
     roomId: place.rooms[0]?.id,
@@ -17,62 +15,185 @@ const stayingFolio = async (client: Client) => {
   return (await client.reservation.get({ id: reservation.id })).folio.id;
 };
 
-const gatewayOf = (org: string, invoiceId: string | null) =>
-  coreInvoice(org, invoiceId ?? '')?.gatewayId;
+const invoiceOf = (org: string, invoiceId: string | null) => coreInvoice(org, invoiceId ?? '');
 
-describe('payment gateways', () => {
-  it('lists core’s active gateways, the ones settings offer first', async () => {
+describe('a property’s payments', () => {
+  it('lists core’s active gateways and eBarimt configs, and what the property picked', async () => {
     const client = clientAs(newOrg());
+    const { property } = await hotel(client);
 
-    expect((await client.payment.gateways()).map(({ id, offered }) => [id, offered])).toEqual([
-      ['qpay-1', false],
-      ['qpay-2', false],
-      ['stripe-1', false],
-    ]);
+    await expect(client.property.payments({ propertyId: property.id })).resolves.toMatchObject({
+      gateways: [{ id: 'qpay-1' }, { id: 'qpay-2' }, { id: 'stripe-1' }],
+      ebarimtConfigs: [
+        { id: 'ebarimt-1', status: 'active', isDefault: true },
+        { id: 'ebarimt-2', status: 'disabled' },
+      ],
+      gatewayIds: [],
+      ebarimtId: null,
+    });
 
-    await client.settings.update({ paymentGatewayIds: ['stripe-1', 'qpay-1'] });
-
-    expect((await client.payment.gateways()).map(({ id, offered }) => [id, offered])).toEqual([
+    await expect(
+      client.property.setPayments({
+        propertyId: property.id,
+        gatewayIds: ['stripe-1', 'qpay-1'],
+        ebarimtId: 'ebarimt-2',
+      }),
+    ).resolves.toEqual({ gatewayIds: ['stripe-1', 'qpay-1'], ebarimtId: 'ebarimt-2' });
+    await expect(client.property.payments({ propertyId: property.id })).resolves.toMatchObject({
+      gatewayIds: ['stripe-1', 'qpay-1'],
+      ebarimtId: 'ebarimt-2',
+    });
+    expect(
+      (await client.payment.gateways({ propertyId: property.id })).map(({ id, offered }) => [
+        id,
+        offered,
+      ]),
+    ).toEqual([
       ['stripe-1', true],
       ['qpay-1', true],
       ['qpay-2', false],
     ]);
-    await expect(clientAs(newOrg()).payment.gateways()).resolves.toMatchObject([
-      { offered: false },
-      { offered: false },
-      { offered: false },
-    ]);
   });
 
-  it('asks through the gateway the desk picks, else the first offered, else core’s default', async () => {
+  it('keeps each property’s pick apart, and another organisation sees none of it', async () => {
     const org = newOrg();
     const client = clientAs(org);
-    const folioId = await stayingFolio(client);
+    const first = await hotel(client);
+    const second = await hotel(client);
+
+    await client.property.setPayments({
+      propertyId: first.property.id,
+      gatewayIds: ['qpay-1'],
+      ebarimtId: 'ebarimt-1',
+    });
+
+    await expect(
+      client.property.payments({ propertyId: second.property.id }),
+    ).resolves.toMatchObject({ gatewayIds: [], ebarimtId: null });
+    await expect(
+      clientAs(newOrg()).property.payments({ propertyId: first.property.id }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
+  });
+
+  it('refuses a gateway or config core does not have, and leaves out one deleted since', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { property } = await hotel(client);
+    const propertyId = property.id;
+
+    await expect(
+      client.property.setPayments({ propertyId, gatewayIds: ['storepay-1'], ebarimtId: null }),
+    ).rejects.toMatchObject({ code: 'NO_GATEWAY', data: { gatewayId: 'storepay-1' } });
+    await expect(
+      client.property.setPayments({ propertyId, gatewayIds: [], ebarimtId: 'ebarimt-9' }),
+    ).rejects.toMatchObject({ code: 'NO_EBARIMT', data: { ebarimtId: 'ebarimt-9' } });
+    await expect(
+      client.property.setPayments({
+        propertyId,
+        gatewayIds: ['qpay-1', 'qpay-1'],
+        ebarimtId: null,
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+
+    await client.property.setPayments({
+      propertyId,
+      gatewayIds: ['qpay-2', 'stripe-1'],
+      ebarimtId: null,
+    });
+    dropGateway(org, 'qpay-2');
+
+    await expect(client.property.payments({ propertyId })).resolves.toMatchObject({
+      gatewayIds: ['stripe-1'],
+    });
+  });
+
+  it('lets only a settings manager pick them', async () => {
+    const org = newOrg();
+    const { property } = await hotel(clientAs(org));
+
+    await expect(
+      clientAs(org, ['pms.property.view']).property.setPayments({
+        propertyId: property.id,
+        gatewayIds: ['qpay-1'],
+        ebarimtId: null,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.settings.manage' } });
+  });
+});
+
+describe('a folio’s online payment', () => {
+  it('goes through the gateway the desk picks, else the property’s first, else core’s default', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const folioId = await stayingFolio(client, place);
 
     const byDefault = await client.payment.request({ folioId, amount: 1000 });
 
-    expect(gatewayOf(org, byDefault.invoiceId)).toBeNull();
+    expect(invoiceOf(org, byDefault.invoiceId)).toMatchObject({ gatewayId: null, ebarimtId: null });
 
-    await client.settings.update({ paymentGatewayIds: ['qpay-1', 'stripe-1'] });
+    // Offering none, the desk may pick any active gateway.
+    const anyPicked = await client.payment.request({ folioId, amount: 1000, gatewayId: 'qpay-2' });
+
+    expect(invoiceOf(org, anyPicked.invoiceId)?.gatewayId).toBe('qpay-2');
+
+    await client.property.setPayments({
+      propertyId: place.property.id,
+      gatewayIds: ['qpay-1', 'stripe-1'],
+      ebarimtId: 'ebarimt-1',
+    });
 
     const first = await client.payment.request({ folioId, amount: 1000 });
     const picked = await client.payment.request({ folioId, amount: 1000, gatewayId: 'stripe-1' });
 
-    expect(gatewayOf(org, first.invoiceId)).toBe('qpay-1');
-    expect(gatewayOf(org, picked.invoiceId)).toBe('stripe-1');
+    expect(invoiceOf(org, first.invoiceId)).toMatchObject({
+      gatewayId: 'qpay-1',
+      ebarimtId: 'ebarimt-1',
+    });
+    expect(invoiceOf(org, picked.invoiceId)).toMatchObject({
+      gatewayId: 'stripe-1',
+      ebarimtId: 'ebarimt-1',
+    });
     await expect(
       client.payment.request({ folioId, amount: 1000, gatewayId: 'qpay-2' }),
     ).rejects.toMatchObject({ code: 'GATEWAY_OFF', data: { gatewayId: 'qpay-2' } });
   });
 
-  it('lets only a settings manager pick the gateways', async () => {
+  it('skips a gateway deleted in core', async () => {
     const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const folioId = await stayingFolio(client, place);
 
-    await expect(
-      clientAs(org, ['pms.property.view']).settings.update({ paymentGatewayIds: ['qpay-1'] }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.settings.manage' } });
-    await expect(
-      clientAs(org).settings.update({ paymentGatewayIds: ['qpay-1', 'qpay-1'] }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await client.property.setPayments({
+      propertyId: place.property.id,
+      gatewayIds: ['stripe-1', 'qpay-1'],
+      ebarimtId: null,
+    });
+    dropGateway(org, 'stripe-1');
+
+    const asked = await client.payment.request({ folioId, amount: 1000 });
+
+    expect(invoiceOf(org, asked.invoiceId)?.gatewayId).toBe('qpay-1');
+  });
+
+  it('follows the folio’s own property', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const picky = await hotel(client);
+    const plain = await hotel(client);
+
+    await client.property.setPayments({
+      propertyId: picky.property.id,
+      gatewayIds: ['stripe-1'],
+      ebarimtId: 'ebarimt-1',
+    });
+
+    const asked = await client.payment.request({
+      folioId: await stayingFolio(client, plain),
+      amount: 1000,
+    });
+
+    expect(invoiceOf(org, asked.invoiceId)).toMatchObject({ gatewayId: null, ebarimtId: null });
   });
 });

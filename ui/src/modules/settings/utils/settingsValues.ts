@@ -16,7 +16,6 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   occupancyBase: settings.occupancyBase,
   cancellationPolicy: settings.cancellationPolicy,
   paymentMethods: settings.paymentMethods,
-  paymentGatewayIds: settings.paymentGatewayIds,
   requiredGuestDetails: settings.requiredGuestDetails,
   notifications: settings.notifications,
   guestMessages: settings.guestMessages,

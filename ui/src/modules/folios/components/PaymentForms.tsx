@@ -122,11 +122,29 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
   );
 };
 
+/** A gateway by its kind (`QPay`), with its account's name when two share the kind. */
+const gatewayNames = (gateways: { id: string; name: string; integrationName: string }[]) =>
+  Object.fromEntries(
+    gateways.map((gateway) => [
+      gateway.id,
+      gateways.filter((other) => other.integrationName === gateway.integrationName).length > 1
+        ? `${gateway.integrationName} · ${gateway.name}`
+        : gateway.integrationName,
+    ]),
+  );
+
 export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const request = useMutation(orpc.payment.request.mutationOptions(useAfterSave()));
-  const gateways = useQuery(orpc.payment.gateways.queryOptions());
-  const offered = (gateways.data ?? []).filter((gateway) => gateway.offered);
+
+  const gateways = useQuery(
+    orpc.payment.gateways.queryOptions({ input: { propertyId: folio.propertyId } }),
+  );
+
+  const live = gateways.data ?? [];
+  const offered = live.filter((gateway) => gateway.offered);
+  // The property's gateways; offering none, any active one or the organisation's default.
+  const choices = offered.length ? offered : live;
   const amount = dueOf(folio, amountDue);
 
   const save = (form: FormData) =>
@@ -148,16 +166,15 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
       error={request.error}
       submit={t('Request')}
     >
-      {offered.length > 0 && (
+      {choices.length > 0 && (
         <RowSelect
           label={t('Gateway')}
           icon={FIELD_ICONS.paymentMethod}
           name="gatewayId"
-          options={offered.map((gateway) => gateway.id)}
-          names={Object.fromEntries(
-            offered.map((gateway) => [gateway.id, gateway.integrationName]),
-          )}
+          options={choices.map((gateway) => gateway.id)}
+          names={gatewayNames(choices)}
           defaultValue={offered[0]?.id}
+          placeholder={t('Organisation default')}
         />
       )}
       <RowAmount

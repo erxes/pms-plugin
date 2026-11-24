@@ -16,6 +16,7 @@ import {
   payable,
   saveInvoice,
 } from '#/modules/folios/services/invoices.ts';
+import { paymentChoiceOf, routeInvoice } from '#/modules/folios/services/gateways.ts';
 import { assertMethodOn } from '#/modules/folios/procedures/payments.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { cancelReservation } from '#/modules/reservations/procedures/lifecycle.ts';
@@ -227,6 +228,7 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
     expiresInMinutes,
     invoiceId: await recentInvoiceOf(tx, folio.id, amount),
     dedupeKey: await invoiceKey(tx, folio, amount),
+    choice: await paymentChoiceOf(tx, folio.propertyId),
   };
 };
 
@@ -257,7 +259,10 @@ export const payOnline = async (
 
   if (open) return shown(open);
 
+  const route = await routeInvoice(member.orgId, due.choice).catch(hideCoreRefusal);
+
   const invoice = await createFolioInvoice(member.orgId, due.folio, {
+    ...route,
     amount: due.amount,
     expiresInMinutes: due.expiresInMinutes,
     dedupeKey: due.dedupeKey,
