@@ -124,7 +124,7 @@ describe('website API on a portal', () => {
     });
     await expect(
       clientAs(newOrg(), []).website.portals({ propertyId: property.id }),
-    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
   it("sees only its own organisation's properties", async () => {
