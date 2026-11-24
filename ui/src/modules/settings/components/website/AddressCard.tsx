@@ -31,9 +31,9 @@ export const AddressCard = ({ address }: { address: string }) => {
             <Trans
               t={t}
               i18nKey="website-token-hint"
-              defaults="Make a portal key for this portal in <link>Settings › API keys › Portal keys</link>: publishable for a website or mobile app, secret for your server. Trade it at core for a token and send the token as <code>X-Portal-Token</code>"
+              defaults="Make a portal key for this portal in <keys>Settings › API keys › Portal keys</keys>: publishable for a website or mobile app, secret for your server. Trade it at core for a token and send the token as <code>X-Portal-Token</code>"
               components={{
-                link: <Link to={PORTAL_KEYS_PATH} className="text-primary hover:underline" />,
+                keys: <Link to={PORTAL_KEYS_PATH} className="text-primary hover:underline" />,
                 code: <code className="font-mono text-xs text-foreground" />,
               }}
             />
