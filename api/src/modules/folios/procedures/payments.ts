@@ -183,6 +183,11 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       throw fail('WRONG_STATUS', 'This payment was already removed', { status: payment.status });
     }
 
+    // Money handed back stays on the record: a payment with a refund is not removed.
+    if (payment.refundedAmount > 0) {
+      throw fail('HAS_REFUNDS', 'Part of this payment was refunded, so it is kept');
+    }
+
     const [saved] = await tx
       .update(folioPayments)
       .set({ status: 'cancelled', paidAmount: 0 })
@@ -205,6 +210,70 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     });
 
     return found(saved, 'payment');
+  });
+
+// Money taken at the desk and handed back at the desk, most often a guest's overpaid balance in
+// cash. The refund is recorded, never removed, and is at most what the payment still holds.
+const refundRecorded = writes(PERMISSIONS.paymentManage)
+  .input(z.object({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
+  .output(FolioPayment)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
+    const payment = await loadPayment(tx, input.paymentId);
+
+    assertOpen(folio);
+
+    if (payment.method === 'invoice') {
+      throw fail('USE_REFUND', 'A gateway payment is refunded through the gateway');
+    }
+
+    if (payment.status !== 'paid') {
+      throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
+    }
+
+    const left = payment.paidAmount - payment.refundedAmount;
+
+    if (input.amount > left) {
+      throw fail('REFUND_TOO_MUCH', 'That is more than this payment holds', { left });
+    }
+
+    const refundedAmount = payment.refundedAmount + input.amount;
+
+    const [saved] = await tx
+      .update(folioPayments)
+      .set({ refundedAmount, status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid' })
+      .where(eq(folioPayments.id, payment.id))
+      .returning(paymentColumns);
+
+    const refunded = found(saved, 'payment');
+
+    await balanceChanged(tx, folio, {
+      orgId: member.orgId,
+      reason: `Payment refunded: ${input.reason}`,
+      actorUserId: member.userId,
+    });
+    await announcePayment(tx, folio, refunded, {
+      orgId: member.orgId,
+      receivedBy: payment.createdBy,
+      refundedBy: member.userId,
+      refundedBefore: payment.refundedAmount,
+    });
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.folio.payment_refunded',
+      targetType: 'folio',
+      targetId: folio.id,
+      targetLabel: folio.number,
+      changes: {
+        paymentId: payment.id,
+        method: payment.method,
+        amount: input.amount,
+        reason: input.reason,
+      },
+    });
+
+    return refunded;
   });
 
 export const invoiceOf = async (orgOf: string, paymentId: string) => {
@@ -254,4 +323,11 @@ const refresh = callsCore(PERMISSIONS.paymentManage)
     return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
   });
 
-export const paymentProcedures = { request, record, cancelRecorded, refund, refresh };
+export const paymentProcedures = {
+  request,
+  record,
+  cancelRecorded,
+  refundRecorded,
+  refund,
+  refresh,
+};

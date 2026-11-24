@@ -18,7 +18,7 @@ const balanceIs = (detail: Locator, amount: string) =>
     new RegExp(`Үлдэгдэл\\s*${amount.replaceAll('.', '\\.').replaceAll(' ', '\\s')}`),
   );
 
-test('the desk adds a charge and a discount, voids a charge and takes the rest in cash', async ({
+test('the desk adds a charge and a discount, voids a charge and takes the rest in cash, then hands back the change', async ({
   page,
   pms,
   hotel,
@@ -75,15 +75,37 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await page.getByRole('tab', { name: 'Дэлгэрэнгүй' }).last().click();
   await balanceIs(detail, 'MNT 140,000.00');
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
-  await expect(detail.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('140000.00');
+  const amount = detail.getByRole('spinbutton', { name: 'Дүн' });
+
+  await expect(amount).toHaveValue('140000.00');
+
+  // More than the balance is taken, as a deposit is, but the form says what the guest is owed.
+  const overpaid = detail.getByText('Үлдэгдлээс MNT 10,000.00 илүү байна');
+
+  await amount.fill('140000');
+  await expect(overpaid).toBeHidden();
+  await amount.fill('150000');
+  await expect(overpaid).toBeVisible();
   await expectMongolian(page);
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
-  await balanceIs(detail, 'MNT 0.00');
+  await expect(detail).toContainText(/Илүү төлсөн\s*MNT\s10,000\.00/);
 
+  // The desk hands the change back in cash and records it on the payment: the folio is settled.
   await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();
-  await expect(page.getByRole('tabpanel', { name: 'Төлбөр', exact: true })).toContainText(
-    'MNT 140,000.00',
-  );
+
+  const payments = page.getByRole('tabpanel', { name: 'Төлбөр', exact: true });
+
+  await expect(payments).toContainText('MNT 150,000.00');
+  await payments.getByRole('button', { name: 'Төлбөрийн үйлдэл' }).click();
+  await page.getByRole('menuitem', { name: 'Буцаан олголт' }).click();
+  await expect(payments.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('10000.00');
+  await payments.getByRole('textbox', { name: 'Шалтгаан' }).fill('Хариулт бэлнээр өгсөн');
+  await expectMongolian(page);
+  await payments.getByRole('button', { name: 'Буцаан олголт' }).click();
+  await expect(payments).toContainText(/Буцаан олгосон\s*MNT\s10,000\.00/);
   await expectAccessible(page);
   await expectMongolian(page);
+
+  await page.getByRole('tab', { name: 'Дэлгэрэнгүй' }).last().click();
+  await balanceIs(detail, 'MNT 0.00');
 });

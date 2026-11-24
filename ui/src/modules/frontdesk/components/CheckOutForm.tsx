@@ -1,3 +1,4 @@
+import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import { todayIn } from '@pms/api/dates';
 import { earlyDepartureDay } from '@pms/api/stay-dates';
 import { IconCash, IconLink } from '@tabler/icons-react';
@@ -5,8 +6,7 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, useRecordPanel } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
-import { DetailRow, DetailSection, PanelForm, RowSwitch } from '~/components/Panel.tsx';
+import { DetailSection, PanelForm, RowSwitch } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
@@ -99,12 +99,11 @@ const CheckOutBalance = ({
 
   return (
     <>
-      <DetailRow
+      <BalanceRow
+        balance={balance}
+        currency={folio.currency}
         label={due !== null && due > 0 ? t('Balance due') : t('Current folio balance')}
-        icon={FIELD_ICONS.amount}
-      >
-        <Money amount={balance} currency={folio.currency} />
-      </DetailRow>
+      />
       <div className="flex flex-wrap gap-1.5 px-2 py-1">
         {payable && methods.recorded.length > 0 && (
           <Button

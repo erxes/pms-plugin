@@ -1,3 +1,4 @@
+import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import {
   IconAdjustments,
   IconCash,
@@ -124,9 +125,7 @@ const Totals = ({ folio }: { folio: Folio }) => {
       <DetailRow label={t('Refunded')} icon={FIELD_ICONS.amount}>
         <Money amount={totals.refunded} currency={currency} />
       </DetailRow>
-      <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
-        <Money amount={totals.balance} currency={currency} />
-      </DetailRow>
+      <BalanceRow balance={totals.balance} currency={currency} />
     </DetailSection>
   );
 };

@@ -140,3 +140,70 @@ describe('recorded payments', () => {
     });
   });
 });
+
+describe('refunds of recorded payments', () => {
+  it('hands back what a guest overpaid in cash, at most what the payment holds, and keeps it', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folioId = await stayingFolio(client);
+    const cash = await client.payment.record({ folioId, method: 'cash', amount: 3 * NIGHT });
+
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { balance: -NIGHT },
+    });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: cash.id, amount: 4 * NIGHT, reason: 'Change' }),
+    ).rejects.toMatchObject({ code: 'REFUND_TOO_MUCH', data: { left: 3 * NIGHT } });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: cash.id, amount: NIGHT, reason: 'Overpaid' }),
+    ).resolves.toMatchObject({ status: 'paid', paidAmount: 3 * NIGHT, refundedAmount: NIGHT });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { paid: 3 * NIGHT, refunded: NIGHT, balance: 0 },
+    });
+
+    const refunds = (await eventsOf(org)).filter(
+      (event) => event.type === 'pms.folio.payment_refunded',
+    );
+
+    expect(refunds.map((event) => event.payload.refunded)).toEqual([NIGHT]);
+
+    // The refund stays on the record: the payment can no longer be removed.
+    await expect(
+      client.payment.cancelRecorded({ paymentId: cash.id, reason: 'Entered twice' }),
+    ).rejects.toMatchObject({ code: 'HAS_REFUNDS' });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: cash.id, amount: 2 * NIGHT, reason: 'Left' }),
+    ).resolves.toMatchObject({ status: 'refunded', refundedAmount: 3 * NIGHT });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { balance: 2 * NIGHT },
+    });
+  });
+
+  it('leaves a gateway payment to the gateway, another organisation and a viewer out', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folioId = await stayingFolio(client);
+    const asked = await client.payment.request({ folioId });
+    const cash = await client.payment.record({ folioId, method: 'cash', amount: NIGHT });
+    const refund = { paymentId: cash.id, amount: NIGHT, reason: 'Overpaid' };
+
+    payInvoice(org, asked.invoiceId ?? '');
+    await client.payment.refresh({ paymentId: asked.id });
+
+    await expect(
+      client.payment.refundRecorded({ ...refund, paymentId: asked.id }),
+    ).rejects.toMatchObject({ code: 'USE_REFUND' });
+    await expect(clientAs(newOrg()).payment.refundRecorded(refund)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      clientAs(org, ['pms.folio.view']).payment.refundRecorded(refund),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.payment.manage' } });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { refunded: 0 },
+    });
+  });
+});
