@@ -1,0 +1,1 @@
+ALTER TABLE "pms_website_access" ADD COLUMN "portal_shared" boolean DEFAULT false NOT NULL;

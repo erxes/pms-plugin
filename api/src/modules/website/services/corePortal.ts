@@ -10,6 +10,7 @@ const rowOf = async (tx: Tx, propertyId: string) => {
       name: websiteAccess.name,
       origins: websiteAccess.origins,
       portalId: websiteAccess.portalId,
+      portalShared: websiteAccess.portalShared,
     })
     .from(websiteAccess)
     .where(eq(websiteAccess.propertyId, propertyId));
@@ -42,10 +43,26 @@ export const saveInCore = async (
   return saved.id;
 };
 
-/** Keeps core's portal id for the property's website. */
-export const keepPortalId = async (tx: Tx, propertyId: string, portalId: string) => {
-  await tx.update(websiteAccess).set({ portalId }).where(eq(websiteAccess.propertyId, propertyId));
+/** Keeps core's portal id for the property's website, shared with other plugins' records or its own. */
+export const keepPortalId = async (
+  tx: Tx,
+  propertyId: string,
+  portalId: string,
+  shared = false,
+) => {
+  await tx
+    .update(websiteAccess)
+    .set({ portalId, portalShared: shared })
+    .where(eq(websiteAccess.propertyId, propertyId));
 };
+
+/** The website's row joins a portal made in Settings › Portals. */
+export const attachInCore = (orgId: string, portalId: string, recordId: string) =>
+  core.forOrg(orgId).portals.attach({ id: portalId, recordId });
+
+/** The website's row comes off its portal in core; the portal and its accounts stay the organisation's. */
+export const detachInCore = (orgId: string, recordId: string) =>
+  core.forOrg(orgId).portals.detach({ recordId });
 
 /**
  * The website's portal id in core, saved there the first time it is needed (a website made

@@ -1,5 +1,5 @@
-import { useMutation } from '@tanstack/react-query';
-import { Button, CopyText, Input, Label, Textarea } from 'erxes-ui';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Button, CopyText, Input, Label, Select, Textarea } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -37,8 +37,99 @@ const PortalIdRow = ({ portalId }: { portalId: string | null }) => {
   );
 };
 
+/** A portal made in Settings › Portals that has no hotel website on it takes this one. */
+const PortalPicker = ({ propertyId }: { propertyId: string }) => {
+  const { t } = useTranslation('pms');
+  const [portalId, setPortalId] = useState('');
+  const query = useQuery(orpc.website.portals.queryOptions({ input: { propertyId } }));
+  const attach = useMutation(orpc.website.attach.mutationOptions(useAfterChange()));
+
+  const free = (query.data ?? []).filter((portal) => !portal.plugins.includes('pms'));
+
+  // Nothing to pick while the portals load, when they fail, or when each has a hotel website.
+  if (!free.length) return null;
+
+  return (
+    <div className="flex flex-col gap-1">
+      <Label htmlFor="shared-portal">{t('website-share-portal', 'Share a portal')}</Label>
+      <span className="text-xs text-muted-foreground">
+        {t(
+          'website-share-portal-hint',
+          'Put this website on a portal made in Settings › Portals, and guests sign in once for every plugin on it. Its web addresses move to Settings › Portals.',
+        )}
+      </span>
+      <div className="flex items-center gap-2">
+        <Select value={portalId} onValueChange={setPortalId}>
+          <Select.Trigger
+            id="shared-portal"
+            variant="bordered"
+            className="max-w-xs"
+            aria-label={t('website-share-portal', 'Share a portal')}
+          >
+            <Select.Value placeholder={t('website-pick-portal', 'Pick a portal')} />
+          </Select.Trigger>
+          <Select.Content>
+            {free.map((portal) => (
+              <Select.Item key={portal.id} value={portal.id}>
+                {portal.name}
+              </Select.Item>
+            ))}
+          </Select.Content>
+        </Select>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!portalId || attach.isPending}
+          onClick={() => attach.mutate({ propertyId, portalId })}
+        >
+          {t('website-use-portal', 'Use this portal')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+/** Takes the website off the portal it shares and gives it one of its own again. */
+const SharedPortal = ({ propertyId }: { propertyId: string }) => {
+  const { t } = useTranslation('pms');
+  const detach = useMutation(orpc.website.detach.mutationOptions(useAfterChange()));
+
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-xs text-muted-foreground">
+        {t(
+          'website-shared-hint',
+          'This website shares a portal made in Settings › Portals. Its web addresses and sign-in methods are managed there, and guests sign in once for every plugin on it.',
+        )}
+      </span>
+      <div>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          disabled={detach.isPending}
+          onClick={() => detach.mutate({ propertyId })}
+        >
+          {t('website-detach-portal', 'Take the website off the portal')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
 /** Where guests sign in: the website's name and the web addresses its pages run on. */
-export const WebsiteSignIn = ({ access, propertyId }: { access: Access; propertyId: string }) => {
+export const WebsiteSignIn = ({ access, propertyId }: { access: Access; propertyId: string }) => (
+  <div className="flex flex-col gap-4">
+    <SignInForm access={access} propertyId={propertyId} />
+    {access.portalShared ? (
+      <SharedPortal propertyId={propertyId} />
+    ) : (
+      <PortalPicker propertyId={propertyId} />
+    )}
+  </div>
+);
+
+const SignInForm = ({ access, propertyId }: { access: Access; propertyId: string }) => {
   const { t } = useTranslation('pms');
   const nameId = useId();
   const domainId = useId();
@@ -89,22 +180,24 @@ export const WebsiteSignIn = ({ access, propertyId }: { access: Access; property
           {t('website-domain-hint', 'The public booking site address, such as book.example.mn.')}
         </span>
       </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor={originsId}>{t('Web addresses')}</Label>
-        <Textarea
-          id={originsId}
-          rows={3}
-          value={origins}
-          aria-describedby={`${originsId}-hint`}
-          onChange={(event) => setOrigins(event.target.value)}
-        />
-        <span id={`${originsId}-hint`} className="text-xs text-muted-foreground">
-          {t(
-            'website-origins-hint',
-            'One per line, such as https://book.example.mn, with no path. Up to 20. Browsers on other addresses cannot sign guests in.',
-          )}
-        </span>
-      </div>
+      {!access.portalShared && (
+        <div className="flex flex-col gap-1">
+          <Label htmlFor={originsId}>{t('Web addresses')}</Label>
+          <Textarea
+            id={originsId}
+            rows={3}
+            value={origins}
+            aria-describedby={`${originsId}-hint`}
+            onChange={(event) => setOrigins(event.target.value)}
+          />
+          <span id={`${originsId}-hint`} className="text-xs text-muted-foreground">
+            {t(
+              'website-origins-hint',
+              'One per line, such as https://book.example.mn, with no path. Up to 20. Browsers on other addresses cannot sign guests in.',
+            )}
+          </span>
+        </div>
+      )}
       <div>
         <Button type="submit" size="sm" disabled={save.isPending}>
           {t('Save sign-in')}
