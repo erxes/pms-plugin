@@ -46,7 +46,8 @@ const PortalPicker = ({ propertyId }: { propertyId: string }) => {
 
   const free = (query.data ?? []).filter((portal) => !portal.plugins.includes('pms'));
 
-  if (query.data && !free.length) return null;
+  // Nothing to pick while the portals load, when they fail, or when each has a hotel website.
+  if (!free.length) return null;
 
   return (
     <div className="flex flex-col gap-1">
@@ -59,7 +60,12 @@ const PortalPicker = ({ propertyId }: { propertyId: string }) => {
       </span>
       <div className="flex items-center gap-2">
         <Select value={portalId} onValueChange={setPortalId}>
-          <Select.Trigger id="shared-portal" variant="bordered" className="max-w-xs">
+          <Select.Trigger
+            id="shared-portal"
+            variant="bordered"
+            className="max-w-xs"
+            aria-label={t('website-share-portal', 'Share a portal')}
+          >
             <Select.Value placeholder={t('website-pick-portal', 'Pick a portal')} />
           </Select.Trigger>
           <Select.Content>

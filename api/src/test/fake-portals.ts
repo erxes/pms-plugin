@@ -3,11 +3,15 @@ import type { Portal } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 /**
- * Core's portals, per organisation: a record's own (`portals.save`, deleted with its last
- * record) or a member's from Settings › Portals (empty of records until `attach`). Tests
- * read them with `corePortal` and make member ones with `addPortal`.
+ * Core's portals, per organisation, as `portals.service.ts` keeps them: a portal holds one
+ * record per plugin (`records`), and a record is on one portal. `save` makes a record's portal
+ * the first time and renames it after; `attach` moves a record onto a portal; `detach` takes it
+ * off and leaves the portal and its accounts. Tests read them with `corePortal` and make a
+ * member's from Settings › Portals with `addPortal`.
  */
-type Entry = { portal: Portal; autoCreated: boolean; records: Map<string, string> };
+type Entry = { portal: Portal; records: Map<string, string> };
+
+const PLUGIN = 'pms';
 
 const byOrg = new Map<string, Map<string, Entry>>();
 
@@ -19,7 +23,10 @@ const portalsIn = (org: string) => {
   return found;
 };
 
-const unknownPortal = () => new ORPCError('UNKNOWN_PORTAL', { message: 'No such portal' });
+const notFound = () => new ORPCError('NOT_FOUND', { status: 404, message: 'Portal not found' });
+
+const unknownPortal = () =>
+  new ORPCError('UNKNOWN_PORTAL', { status: 400, message: 'No such portal' });
 
 const newPortal = (name: string, origins: string[]): Portal => {
   const at = new Date().toISOString();
@@ -51,15 +58,15 @@ const newPortal = (name: string, origins: string[]): Portal => {
 };
 
 const entryOfRecord = (org: string, recordId: string) =>
-  [...portalsIn(org).entries()].find(([, entry]) => entry.records.get('pms') === recordId);
+  [...portalsIn(org).values()].find((entry) => entry.records.get(PLUGIN) === recordId);
 
 const withPlugins = ({ portal, records }: Entry) => ({
   ...portal,
-  plugins: [...records.keys()],
+  plugins: [...records.keys()].toSorted(),
   accounts: 0,
 });
 
-/** Core's portals, as `portals.save` keeps them for the plugin's websites. */
+/** Core's portals, as `portals.save`, `attach` and `detach` keep them for the plugin's websites. */
 export const fakePortals = (org: string) => ({
   list: async () => ({
     data: [...portalsIn(org).values()].map(withPlugins),
@@ -67,53 +74,49 @@ export const fakePortals = (org: string) => ({
   get: async ({ id }: { id: string }) => {
     const entry = portalsIn(org).get(id);
 
-    if (!entry) throw unknownPortal();
+    if (!entry) throw notFound();
 
     return withPlugins(entry);
   },
   save: async (input: { recordId: string; name: string; origins: string[] }) => {
     const found = entryOfRecord(org, input.recordId);
-    const at = new Date().toISOString();
 
     if (found) {
-      found[1].portal = {
-        ...found[1].portal,
+      found.portal = {
+        ...found.portal,
         name: input.name,
         origins: input.origins,
-        updatedAt: at,
+        updatedAt: new Date().toISOString(),
       };
 
-      return found[1].portal;
+      return found.portal;
     }
 
     const portal = newPortal(input.name, input.origins);
 
-    portalsIn(org).set(portal.id, {
-      portal,
-      autoCreated: true,
-      records: new Map([['pms', input.recordId]]),
-    });
+    portalsIn(org).set(portal.id, { portal, records: new Map([[PLUGIN, input.recordId]]) });
 
     return portal;
   },
   attach: async ({ id, recordId }: { id: string; recordId: string }) => {
     const entry = portalsIn(org).get(id);
 
-    if (!entry) throw unknownPortal();
+    if (!entry) throw notFound();
 
-    entry.records.set('pms', recordId);
+    // Off the portal it was on, in place of the plugin's record there before.
+    const before = entryOfRecord(org, recordId);
 
-    return { portalId: id, plugin: 'pms', recordId };
+    if (before && before !== entry) before.records.delete(PLUGIN);
+    entry.records.set(PLUGIN, recordId);
+
+    return { portalId: id, plugin: PLUGIN, recordId };
   },
   detach: async ({ recordId }: { recordId: string }) => {
     const found = entryOfRecord(org, recordId);
 
     if (!found) throw unknownPortal();
 
-    found[1].records.delete('pms');
-
-    // As core: a record's own portal dies with its last record; a member's stays.
-    if (found[1].autoCreated && !found[1].records.size) portalsIn(org).delete(found[0]);
+    found.records.delete(PLUGIN);
 
     return { ok: true as const };
   },
@@ -123,7 +126,7 @@ export const fakePortals = (org: string) => ({
 export const addPortal = (org: string, name: string, origins: string[] = []) => {
   const portal = newPortal(name, origins);
 
-  portalsIn(org).set(portal.id, { portal, autoCreated: false, records: new Map() });
+  portalsIn(org).set(portal.id, { portal, records: new Map() });
 
   return portal;
 };

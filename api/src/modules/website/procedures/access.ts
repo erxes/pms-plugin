@@ -3,7 +3,7 @@ import { WebOrigin } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
-import { config } from '#/config.ts';
+import { config, PLUGIN } from '#/config.ts';
 import { PERMISSIONS, core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
@@ -165,15 +165,14 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
     });
 
     // A shared website's portal name and web addresses are the portal's, set in
-    // Settings › Portals: its own name and public domain stay the website's.
-    const portalId = row.portalShared
-      ? row.portalId
-      : await saveInCore(orgId, { id: row.id, name, origins });
+    // Settings › Portals: its own name and public domain stay the website's, and it stays shared.
+    const shared = row.portalShared;
+    const portalId = shared ? null : await saveInCore(orgId, { id: row.id, name, origins });
 
     return withOrg(orgId, async (tx) => {
       await tx
         .update(websiteAccess)
-        .set({ name, domain, ...(row.portalShared ? {} : { origins }) })
+        .set({ name, domain, ...(shared ? {} : { origins }) })
         .where(eq(websiteAccess.propertyId, propertyId));
 
       if (portalId) await keepPortalId(tx, propertyId, portalId);
@@ -183,18 +182,32 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
         action: 'pms.website.sign_in_updated',
         targetType: 'settings',
         targetId: propertyId,
-        changes: { propertyId, name, domain, origins },
+        changes: { propertyId, name, domain, ...(shared ? {} : { origins }) },
       });
 
       return readAccess(tx, propertyId, name);
     });
   });
 
+/** A portal of the organisation in core, with its plugins; 404 when core has no such portal. */
+const sharedPortal = (orgId: string, portalId: string) =>
+  core
+    .forOrg(orgId)
+    .portals.get({ id: portalId })
+    .catch((error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'NOT_FOUND')
+        throw new ORPCError('NOT_FOUND', { message: 'No such portal' });
+
+      throw error;
+    });
+
 /** The portals a website may join, each with the plugins already on it. */
 const portals = callsCore(PERMISSIONS.settingsManage)
   .input(InProperty)
   .output(z.array(z.object({ id: z.string(), name: z.string(), plugins: z.array(z.string()) })))
-  .handler(async ({ context: { member } }) => {
+  .handler(async ({ input, context: { member } }) => {
+    await withOrg(member.orgId, (tx) => loadProperty(tx, input.propertyId));
+
     const { data } = await core.forOrg(member.orgId).portals.list({});
 
     return data.map((portal) => ({ id: portal.id, name: portal.name, plugins: portal.plugins }));
@@ -217,20 +230,14 @@ const attach = callsCore(PERMISSIONS.settingsManage)
       return websiteRow(tx, orgId, propertyId, property.name);
     });
 
-    const portal = await core
-      .forOrg(orgId)
-      .portals.get({ id: portalId })
-      .catch(() => {
-        throw new ORPCError('NOT_FOUND', { message: 'No such portal' });
-      });
+    const portal = await sharedPortal(orgId, portalId);
 
-    if (portal.plugins.includes('pms'))
+    if (portal.plugins.includes(PLUGIN))
       throw new ORPCError('BAD_REQUEST', {
         message: 'That portal already has a hotel website on it — a portal takes one',
       });
 
-    await attachInCore(orgId, portalId, row.id);
-
+    // Core's attach goes last in the website's transaction: when core refuses, nothing here changed.
     return withOrg(orgId, async (tx) => {
       await tx
         .update(websiteAccess)
@@ -245,6 +252,7 @@ const attach = callsCore(PERMISSIONS.settingsManage)
         targetId: propertyId,
         changes: { propertyId, portalId },
       });
+      await attachInCore(orgId, portalId, row.id);
 
       return readAccess(tx, propertyId, row.name);
     });
@@ -276,9 +284,22 @@ const detach = callsCore(PERMISSIONS.settingsManage)
       throw error;
     });
 
-    const portalId = await saveInCore(orgId, { id: row.id, name: row.name, origins: row.origins });
+    // The website's own portal starts at the shared portal's web addresses as they are now.
+    const origins = row.portalId
+      ? await core
+          .forOrg(orgId)
+          .portals.get({ id: row.portalId })
+          .then((portal) => portal.origins)
+          .catch(() => row.origins)
+      : row.origins;
+
+    const portalId = await saveInCore(orgId, { id: row.id, name: row.name, origins });
 
     return withOrg(orgId, async (tx) => {
+      await tx
+        .update(websiteAccess)
+        .set({ origins })
+        .where(eq(websiteAccess.propertyId, propertyId));
       await keepPortalId(tx, propertyId, portalId);
       await recordAudit(tx, {
         orgId,

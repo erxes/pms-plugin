@@ -103,7 +103,7 @@ describe('website API on a portal', () => {
       origins: ['https://elsewhere.example.mn'],
     });
 
-    expect(saved.origins).toEqual(['https://book.example.mn']);
+    expect(saved).toMatchObject({ portalShared: true, origins: ['https://book.example.mn'] });
     expect(corePortal(org)?.name).toBe('Temptation');
 
     // A portal takes one hotel website: another property's is refused.
@@ -118,6 +118,7 @@ describe('website API on a portal', () => {
 
     expect(own.portalShared).toBe(false);
     expect(own.portalId).not.toBe(shared.id);
+    expect(own.origins).toEqual(['https://book.example.mn']);
     await expect(client.website.detach({ propertyId: property.id })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
