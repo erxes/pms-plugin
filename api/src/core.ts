@@ -98,7 +98,7 @@ const FRONT_DESK: Permission[] = [
 ];
 
 export const manifest = {
-  title: 'Property management',
+  title: 'PMS',
   translations: TRANSLATIONS,
   description:
     'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios',

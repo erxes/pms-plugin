@@ -8,6 +8,7 @@ import type { PluginTranslations } from '@erxes/core-contract';
  */
 const mn = {
   // The plugin and its record types.
+  PMS: 'PMS',
   'Property management': 'Зочид буудлын удирдлага',
   'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios':
     'Буудал, өрөө, үнэ, захиалга, байрлалт, өрөө цэвэрлэгээ, засвар үйлчилгээ ба фолио',
