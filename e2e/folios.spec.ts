@@ -142,6 +142,10 @@ test('a property picks payment accounts in place and the desk asks for an online
     return gatewayIds.map((id) => gateways.find((gateway) => gateway.id === id)?.name);
   };
 
+  // The list loads after the page: read its order once both new gateways are in it.
+  await expect(row(first)).toBeVisible();
+  await expect(row(second)).toBeVisible();
+
   const before = await rowOrder();
 
   await expect(box(first)).not.toBeChecked();
