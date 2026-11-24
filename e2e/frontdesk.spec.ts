@@ -106,7 +106,9 @@ test('the sidebar changes the active property and keeps it after reload', async 
   // The list's row opens the side panel; the sidebar's link opens the property.
   await page.getByRole('table').getByText(second.name, { exact: true }).click();
   await expect(page).toHaveURL(/\/pms\?panel=/);
-  await page.keyboard.press('Escape');
+  // Core's panel closes from its Close button; Escape does not close it.
+  await page.getByRole('button', { name: 'Хаах', exact: true }).click();
+  await expect(page).toHaveURL('/pms');
   await page.getByRole('link', { name: second.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
   await expect(switcher).toContainText(second.name);
