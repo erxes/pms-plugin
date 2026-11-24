@@ -2,6 +2,7 @@ import { ScrollArea } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { CalendarGridProps, CalendarView } from '@/calendar/types/grid.ts';
 import { columnsOf } from '@/calendar/utils/lanes.ts';
+import { useCalendarDrag } from '@/calendar/hooks/useCalendarDrag.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { CalendarHeader } from './CalendarHeader.tsx';
 import { CalendarRoomTypeRows } from './CalendarRoomTypeRows.tsx';
@@ -11,6 +12,7 @@ export const CalendarGrid = ({ grid, from, timezone, days, type, onNew }: Calend
   const { t } = useTranslation('pms');
   const { can, readOnly } = useAccess();
   const cssVariables: Record<`--${string}`, string> = { '--days': String(days.length) };
+  const drag = useCalendarDrag(grid.rooms);
 
   const view: CalendarView = {
     grid,
@@ -20,6 +22,7 @@ export const CalendarGrid = ({ grid, from, timezone, days, type, onNew }: Calend
     canAssign: !readOnly && can('pms.reservation.manage'),
     canMove: !readOnly && can('pms.stay.manage'),
     onNew,
+    drag,
   };
 
   const selected = grid.roomTypes.find(({ id }) => id === type);

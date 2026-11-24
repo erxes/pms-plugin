@@ -1,13 +1,10 @@
-import type { Bar, DayColumn, DayKind, Placed, Pick } from '@/calendar/types/grid.ts';
-import { IconArrowsExchange, IconBed, IconPlus } from '@tabler/icons-react';
-import { Button, cn, useOpenRecord } from 'erxes-ui';
+import type { Bar, DayColumn, DayKind, Pick } from '@/calendar/types/grid.ts';
+import type { CalendarDrag } from '@/calendar/types/drag.ts';
+import { IconPlus } from '@tabler/icons-react';
+import { Button } from 'erxes-ui';
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { coveredBy, lanesOf, placeAll } from '@/calendar/utils/lanes.ts';
-import { BAR_TONES, FALLBACK_TONE } from '@/calendar/constants/tones.ts';
-import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
-import { RECORDS } from '~/lib/records.ts';
+import { CalendarBar } from './CalendarBar.tsx';
 
 const CELL_KINDS: Record<DayKind, string> = {
   plain: 'pms-cell border-l',
@@ -15,77 +12,25 @@ const CELL_KINDS: Record<DayKind, string> = {
   today: 'pms-cell border-l bg-primary/5',
 };
 
-const CalendarBar = ({ bar }: { bar: Placed }) => {
-  const { canOpen, open } = useOpenRecord();
-  const openAction = useOpenReservationAction();
-  const { t } = useTranslation('pms');
-
-  const cssVariables: Record<`--${string}`, string> = {
-    '--start': String(bar.start + 2),
-    '--span': String(bar.span),
-    '--lane': String(bar.lane + 1),
-  };
-
-  const className = BAR_TONES[bar.tone] ?? FALLBACK_TONE;
-
-  if (!bar.to) {
-    return (
-      <div title={bar.title} className={className} style={cssVariables}>
-        <span aria-hidden>{bar.label}</span>
-        <span className="sr-only">{bar.title}</span>
-      </div>
-    );
-  }
-
-  const record = { contentType: RECORDS.reservation.type, contentId: bar.id };
-  const roomAction = canOpen && bar.roomAction ? t(bar.roomAction) : null;
-  const RoomIcon = bar.roomAction === 'Assign room' ? IconBed : IconArrowsExchange;
-
-  return (
-    <div className={cn(className, 'flex min-w-0 overflow-visible p-0')} style={cssVariables}>
-      <Link
-        to={bar.to}
-        title={bar.title}
-        className="flex min-w-0 flex-1 items-center rounded pl-1 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
-        onClick={(event) => {
-          // Modified clicks keep the link's normal full-page behavior.
-          if (
-            canOpen &&
-            event.button === 0 &&
-            !event.metaKey &&
-            !event.ctrlKey &&
-            !event.shiftKey &&
-            !event.altKey
-          ) {
-            event.preventDefault();
-            open(record);
-          }
-        }}
-      >
-        <span className="truncate">{bar.label}</span>
-      </Link>
-      {roomAction && (
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-6 shrink-0 self-center"
-          aria-label={`${roomAction} · ${bar.title}`}
-          title={roomAction}
-          onClick={() => openAction(bar.id, bar.roomAction === 'Move room' ? 'move' : 'room')}
-        >
-          <RoomIcon aria-hidden />
-        </Button>
-      )}
-    </div>
-  );
-};
-
-/** One night of a row, shaded for a weekend or for today. */
-export const DayCell = ({ column, children }: { column: DayColumn; children?: ReactNode }) => {
+/** One night of a row, shaded for a weekend or for today. A room's night takes a dragged bar. */
+export const DayCell = ({
+  column,
+  roomId,
+  children,
+}: {
+  column: DayColumn;
+  roomId?: string;
+  children?: ReactNode;
+}) => {
   const cssVariables: Record<`--${string}`, string> = { '--start': String(column.index + 2) };
 
   return (
-    <div className={CELL_KINDS[column.kind]} style={cssVariables}>
+    <div
+      className={CELL_KINDS[column.kind]}
+      style={cssVariables}
+      data-pms-day={column.day}
+      data-pms-room={roomId}
+    >
       {children}
     </div>
   );
@@ -97,15 +42,28 @@ export const CalendarRow = ({
   columns,
   bars,
   pick,
+  roomId,
+  drag,
+  landing,
 }: {
   label: ReactNode;
   columns: DayColumn[];
   bars: Bar[];
   pick?: Pick;
+  /** The room the row shows, so a dragged bar can land on its nights. */
+  roomId?: string;
+  drag?: CalendarDrag;
+  /** Where a dragged bar would land in this row. */
+  landing?: { start: number; span: number } | null;
 }) => {
   const placed = placeAll(bars);
   const covered = coveredBy(bars);
   const cssVariables: Record<`--${string}`, string> = { '--lanes': String(lanesOf(placed)) };
+
+  const landingVariables: Record<`--${string}`, string> = {
+    '--start': String((landing?.start ?? 0) + 2),
+    '--span': String(landing?.span ?? 1),
+  };
 
   return (
     <div className="pms-calendar pms-lanes border-t" style={cssVariables}>
@@ -113,7 +71,7 @@ export const CalendarRow = ({
         {label}
       </div>
       {columns.map((column) => (
-        <DayCell key={column.day} column={column}>
+        <DayCell key={column.day} column={column} roomId={roomId}>
           {pick && !column.past && !covered.has(column.index) && (
             <Button
               variant="cell"
@@ -131,8 +89,15 @@ export const CalendarRow = ({
         </DayCell>
       ))}
       {placed.map((bar) => (
-        <CalendarBar key={bar.id} bar={bar} />
+        <CalendarBar key={bar.id} bar={bar} drag={drag} />
       ))}
+      {landing && (
+        <div
+          aria-hidden
+          className="pms-landing pointer-events-none z-20 m-0.5 rounded border-2 border-dashed border-primary bg-primary/10"
+          style={landingVariables}
+        />
+      )}
     </div>
   );
 };

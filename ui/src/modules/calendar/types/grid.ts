@@ -1,4 +1,5 @@
 import type { Outputs } from '~/lib/api.ts';
+import type { CalendarDrag, DragSource } from './drag.ts';
 
 export interface Bar {
   id: string;
@@ -7,6 +8,8 @@ export interface Bar {
   tone: string;
   to: string | null;
   roomAction?: 'Assign room' | 'Change room' | 'Move room';
+  /** What dragging the bar changes, when the member may change it. */
+  drag?: DragSource;
   start: number;
   span: number;
 }
@@ -40,6 +43,7 @@ export interface CalendarView {
   canAssign: boolean;
   canMove: boolean;
   onNew?: (room: GridRoom, day: string) => void;
+  drag?: CalendarDrag;
 }
 
 export interface CalendarGridProps {

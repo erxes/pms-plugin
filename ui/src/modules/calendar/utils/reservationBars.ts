@@ -14,6 +14,25 @@ const roomActionOf = (view: CalendarView, row: GridReservation): Bar['roomAction
   return undefined;
 };
 
+const dragOf = (view: CalendarView, row: GridReservation): Bar['drag'] => {
+  const dates = {
+    number: row.number,
+    checkIn: row.checkIn,
+    checkOut: row.checkOut,
+    roomId: row.roomId,
+  };
+
+  if (view.canMove && row.status === 'checked_in') {
+    const stay = view.grid.stays.find((candidate) => candidate.reservationId === row.id);
+
+    return stay ? { kind: 'stay', id: stay.id, ...dates } : undefined;
+  }
+
+  return view.canAssign && (row.status === 'pending' || row.status === 'confirmed')
+    ? { kind: 'booking', id: row.id, ...dates }
+    : undefined;
+};
+
 export const reservationBars = (view: CalendarView, roomId: string | null, typeId: string) =>
   view.grid.reservations
     .filter((row) => row.roomId === roomId && (roomId !== null || row.roomTypeId === typeId))
@@ -33,6 +52,7 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
               tone: row.status,
               to: RECORDS.reservation.path(row.id),
               roomAction: roomActionOf(view, row),
+              drag: dragOf(view, row),
               ...span,
             },
           ]

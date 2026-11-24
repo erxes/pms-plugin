@@ -353,6 +353,6 @@ describe('availability', () => {
     });
     await expect(
       clientAs(org, ['pms.reservation.view']).calendar.grid(range),
-    ).resolves.toMatchObject({ reservations: [{ status: 'confirmed' }] });
+    ).resolves.toMatchObject({ reservations: [{ status: 'confirmed' }], stays: [] });
   });
 });

@@ -215,5 +215,5 @@ which uses the email or phone core has for them.
 - Split folios, city ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
-- Drag and drop on the calendar; a checklist editor for housekeeping.
+- A checklist editor for housekeeping.
 - Deleting a room type or a rate plan (they are made inactive).

@@ -2,7 +2,7 @@ import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
-import { holds, reservations } from '#/db/schema/reservations.ts';
+import { holds, reservations, stays } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
@@ -43,6 +43,8 @@ const grid = reads(PERMISSIONS.reservationView)
         }),
       ),
       nights: z.array(Night),
+      /** The stay of each guest in house, so the chart moves or extends it. */
+      stays: z.array(z.object({ id: z.string(), reservationId: z.string() })),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -120,6 +122,10 @@ const grid = reads(PERMISSIONS.reservationView)
         from: input.from,
         to: input.to,
       }),
+      stays: await tx
+        .select({ id: stays.id, reservationId: stays.reservationId })
+        .from(stays)
+        .where(and(eq(stays.propertyId, property.id), eq(stays.status, 'in_house'))),
     };
   });
 

@@ -1,19 +1,33 @@
 import { useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { CalendarRoomRowProps } from '@/calendar/types/grid.ts';
+import { landingOf } from '@/calendar/utils/drag.ts';
+import { spanOf } from '@/calendar/utils/lanes.ts';
 import { CalendarRoomLabel } from './CalendarRoomLabel.tsx';
 import { CalendarRow } from './CalendarRow.tsx';
 
 export const CalendarRoomRow = ({ view, room, bars }: CalendarRoomRowProps) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { onNew } = view;
+  const { onNew, drag } = view;
+  const landing = landingOf(drag?.dragging ?? null);
 
   return (
     <CalendarRow
       label={<CalendarRoomLabel room={room} />}
       columns={view.columns}
       bars={bars}
+      roomId={room.id}
+      drag={drag}
+      landing={
+        landing?.roomId === room.id
+          ? spanOf(
+              { from: view.from, days: view.columns.length },
+              landing.checkIn,
+              landing.checkOut,
+            )
+          : null
+      }
       pick={
         onNew && room.sellable
           ? {
