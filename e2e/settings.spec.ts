@@ -50,13 +50,11 @@ test('website settings stay with the selected property', async ({ page, pms, hot
     currency: 'MNT',
   });
 
-  // A property gets its portal once its website has a row: saving its settings as they are
-  // makes one without changing what the other specs rely on.
-  const current = await pms.website.get({ propertyId });
-
-  await pms.website.update({ propertyId, enabled: current.enabled, access: current.access });
-
-  const { portalId } = await pms.website.get({ propertyId });
+  // The hotel's website goes on a new portal of its own; the other property has none yet.
+  const { portalId } = await pms.website.setPortal({
+    propertyId,
+    portal: { kind: 'new', name: hotel.property.name, origins: [] },
+  });
 
   expect(portalId).toBeTruthy();
 
@@ -66,10 +64,12 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   const domain = page.getByRole('textbox', { name: 'Сайтын хаяг', exact: true });
 
   await expect(page.getByText(portalId ?? '', { exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('link', { name: 'Тохиргоо › Порталууд хэсэгт нээх' }),
+  ).toHaveAttribute('href', `/settings/portals/${portalId ?? ''}`);
   await expect(page.getByText('Харуулах буудлууд', { exact: true })).toHaveCount(0);
   await domain.fill('book.example.mn');
-  await page.getByRole('textbox', { name: 'Вэб хаягууд' }).fill('https://book.example.mn');
-  await page.getByRole('button', { name: 'Нэвтрэлтийг хадгалах' }).click();
+  await page.getByRole('button', { name: 'Сайтын хаягийг хадгалах' }).click();
   await expect
     .poll(async () => (await pms.website.get({ propertyId })).domain)
     .toBe('book.example.mn');
@@ -77,10 +77,16 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   await switcher.click();
   await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/settings/website?property=${other.id}`);
-  await expect(
-    page.getByText('ID авахын тулд вэб хаягуудаа хадгална уу.', { exact: true }),
-  ).toBeVisible();
+  await expect(page.getByText(/^Одоохондоо портал алга/u)).toBeVisible();
   await expect(domain).toHaveValue('');
+  // A new portal takes the property's name unless the member types another.
+  await expect(page.getByRole('textbox', { name: 'Порталын нэр' })).toHaveValue(other.name);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Энэ порталыг ашиглах' }).click();
+  await expect
+    .poll(async () => (await pms.website.get({ propertyId: other.id })).portalId)
+    .toBeTruthy();
+  await expect(page.getByRole('button', { name: 'Портал солих' })).toBeVisible();
 
   await switcher.click();
   await page.getByRole('menuitemradio', { name: hotel.property.name, exact: true }).click();

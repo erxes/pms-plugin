@@ -39,6 +39,9 @@ it('keeps a single property website as a portal and retires a key shared by seve
     DROP INDEX pms_website_access_org_portal_key;
     ALTER TABLE pms_website_access RENAME COLUMN portal_id TO core_website_id;
     ALTER TABLE pms_website_access ADD COLUMN key_hash text, ADD COLUMN key_preview text;
+    ALTER TABLE pms_website_access
+      ADD COLUMN name text NOT NULL DEFAULT 'Hotel website',
+      ADD COLUMN origins text[] NOT NULL DEFAULT '{}';
     CREATE UNIQUE INDEX pms_website_access_org_key ON pms_website_access (org_id);
   `);
 
@@ -47,12 +50,13 @@ it('keeps a single property website as a portal and retires a key shared by seve
 
   await db.transaction((tx) => tx.execute(sql.raw(migration('0020_property_websites'))));
   await db.transaction((tx) => tx.execute(sql.raw(migration('0021_portals'))));
+  await db.transaction((tx) => tx.execute(sql.raw(migration('0022_deep_gorgon'))));
+  await db.transaction((tx) => tx.execute(sql.raw(migration('0023_magenta_luckman'))));
 
   await expect(client.website.get({ propertyId: single.property.id })).resolves.toMatchObject({
     enabled: true,
     access: ['catalog'],
     portalId: org,
-    origins: ['https://old.example.org'],
   });
 
   for (const place of [first, second]) {

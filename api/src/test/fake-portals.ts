@@ -6,8 +6,9 @@ import { ORPCError } from '@orpc/server';
  * Core's portals, per organisation, as `portals.service.ts` keeps them: a portal holds one
  * record per plugin (`records`), and a record is on one portal. `save` makes a record's portal
  * the first time and renames it after; `attach` moves a record onto a portal; `detach` takes it
- * off and leaves the portal and its accounts. Tests read them with `corePortal` and make a
- * member's from Settings › Portals with `addPortal`.
+ * off and leaves the portal and its accounts. Tests read them with `corePortal`, make a
+ * member's from Settings › Portals with `addPortal` and change its web addresses with
+ * `setPortalOrigins`.
  */
 type Entry = { portal: Portal; records: Map<string, string> };
 
@@ -129,6 +130,15 @@ export const addPortal = (org: string, name: string, origins: string[] = []) => 
   portalsIn(org).set(portal.id, { portal, records: new Map() });
 
   return portal;
+};
+
+/** A member changes a portal's web addresses in Settings › Portals. */
+export const setPortalOrigins = (org: string, portalId: string, origins: string[]) => {
+  const entry = portalsIn(org).get(portalId);
+
+  if (!entry) throw new Error(`no portal ${portalId}`);
+
+  entry.portal = { ...entry.portal, origins, updatedAt: new Date().toISOString() };
 };
 
 /** The organisation's first portal in core: most tests have one hotel website. */

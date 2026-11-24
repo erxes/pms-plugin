@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vite-plus/test';
 import { CUSTOMER_TOKEN_SCHEME, PORTAL_TOKEN_SCHEME } from '@erxes/core-contract';
 import { z } from 'zod';
 import { inOrder } from '#/lib/sequence.ts';
-import { addPortal, corePortal } from '#/test/fake-portals.ts';
 import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
   ALL_GROUPS,
@@ -56,75 +55,8 @@ describe('website API on a portal', () => {
       'address',
       'domain',
       'enabled',
-      'name',
-      'origins',
       'portalId',
-      'portalShared',
     ]);
-  });
-
-  it('saves a website made before sign-in as a portal in core once staff open its settings', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { property } = await hotel(client);
-
-    expect((await client.website.get({ propertyId: property.id })).portalId).toBeNull();
-
-    await client.website.update({ propertyId: property.id, enabled: true, access: ['catalog'] });
-
-    const { portalId } = await client.website.get({ propertyId: property.id });
-
-    expect(corePortal(org)).toMatchObject({ id: portalId, name: property.name, origins: [] });
-    expect((await client.website.get({ propertyId: property.id })).portalId).toBe(portalId);
-  });
-
-  it('lets a website share a portal made in Settings › Portals, and leave it again', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { property } = await hotel(client);
-    const shared = addPortal(org, 'Temptation', ['https://book.example.mn']);
-
-    await expect(
-      client.website.attach({ propertyId: property.id, portalId: shared.id }),
-    ).resolves.toMatchObject({
-      portalId: shared.id,
-      portalShared: true,
-      origins: ['https://book.example.mn'],
-    });
-    await expect(
-      client.website.attach({ propertyId: property.id, portalId: 'no-such-portal' }),
-    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
-
-    // Its web addresses are the portal's now: saving sign-in keeps them.
-    const saved = await client.website.updateSignIn({
-      propertyId: property.id,
-      name: 'The hotel',
-      domain: '',
-      origins: ['https://elsewhere.example.mn'],
-    });
-
-    expect(saved).toMatchObject({ portalShared: true, origins: ['https://book.example.mn'] });
-    expect(corePortal(org)?.name).toBe('Temptation');
-
-    // A portal takes one hotel website: another property's is refused.
-    const other = await hotel(client);
-
-    await expect(
-      client.website.attach({ propertyId: other.property.id, portalId: shared.id }),
-    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-
-    // Off it again: the website gets a portal of its own; the shared one stays the organisation's.
-    const own = await client.website.detach({ propertyId: property.id });
-
-    expect(own.portalShared).toBe(false);
-    expect(own.portalId).not.toBe(shared.id);
-    expect(own.origins).toEqual(['https://book.example.mn']);
-    await expect(client.website.detach({ propertyId: property.id })).rejects.toMatchObject({
-      code: 'BAD_REQUEST',
-    });
-    await expect(
-      clientAs(newOrg(), []).website.portals({ propertyId: property.id }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 
   it("sees only its own organisation's properties", async () => {

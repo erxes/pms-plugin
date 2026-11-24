@@ -6,12 +6,18 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { Identity } from '@/properties/types/form.ts';
 import { PROPERTY_TYPES } from '@/properties/utils/propertyValues.ts';
 
-export const PropertyIdentity = ({ property }: { property?: Identity }) => {
+export const PropertyIdentity = ({
+  property,
+  onNameChange,
+}: {
+  property?: Identity;
+  onNameChange?: (name: string) => void;
+}) => {
   const { t } = useTranslation('pms');
 
   return (
     <>
-      <RowsNameCode name={property?.name} code={property?.code} />
+      <RowsNameCode name={property?.name} code={property?.code} onNameChange={onNameChange} />
       <RowSelect
         label={t('Type')}
         icon={FIELD_ICONS.type}

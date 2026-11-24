@@ -83,11 +83,9 @@ export const websiteKey = async (
 ) => {
   await client.website.update({ propertyId, enabled: true, access });
 
-  const { portalId } = await client.website.updateSignIn({
+  const { portalId } = await client.website.setPortal({
     propertyId,
-    name: 'Khan Hotel',
-    domain: 'book.example.org',
-    origins: WEBSITE_ORIGINS,
+    portal: { kind: 'new', name: 'Khan Hotel', origins: WEBSITE_ORIGINS },
   });
 
   const orgId = portalId && orgOfPortal(portalId);
