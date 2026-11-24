@@ -1,15 +1,35 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Checkbox, CopyText, Label, Skeleton, Switch } from 'erxes-ui';
-import { useId } from 'react';
+import { Checkbox, Label, Skeleton, Switch } from 'erxes-ui';
+import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { Section } from './form/Section.tsx';
+import { Section } from '@/settings/components/form/Section.tsx';
+import { AddressCard } from '@/settings/components/website/AddressCard.tsx';
+import { DomainCard } from '@/settings/components/website/DomainCard.tsx';
+import { PortalCard } from '@/settings/components/website/PortalCard.tsx';
 import type { Access, Group, Save } from '@/settings/types/websiteAccess.ts';
 import { GROUP_ORDER } from '@/settings/constants/websiteAccess.ts';
-import { WebsiteSignIn } from './WebsiteSignIn.tsx';
+
+/** The page's first card: the switch and what the website may call. */
+const ApiCard = ({ children }: { children: ReactNode }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Section
+      id="website"
+      title={t('Website API')}
+      description={t(
+        'website-api-hint',
+        'Your website, mobile apps and server call it with the portal’s token.',
+      )}
+    >
+      {children}
+    </Section>
+  );
+};
 
 const CheckRow = ({
   label,
@@ -19,7 +39,7 @@ const CheckRow = ({
   onChange,
 }: {
   label: string;
-  hint?: string;
+  hint: string;
   checked: boolean;
   disabled?: boolean;
   onChange: (on: boolean) => void;
@@ -35,32 +55,10 @@ const CheckRow = ({
         onCheckedChange={(value) => onChange(value)}
       />
       <label htmlFor={id} className="flex min-w-0 cursor-pointer flex-col gap-0.5 text-sm">
-        <span>{label}</span>
-        {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+        <span className="font-medium">{label}</span>
+        <span className="text-xs text-muted-foreground">{hint}</span>
       </label>
     </li>
-  );
-};
-
-/** Where the website's apps and server call, and how they get their token: a portal key from core. */
-const AddressRow = ({ access }: { access: Access }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="flex flex-col gap-3 text-sm">
-      <div className="flex min-w-0 flex-col gap-1">
-        <Label>{t('API address')}</Label>
-        <CopyText value={access.address}>
-          <code className="break-all">{access.address}</code>
-        </CopyText>
-      </div>
-      <span className="text-xs text-muted-foreground">
-        {t(
-          'website-key-hint',
-          "Make a key in Settings › API keys › Portal keys, for this website's portal: publishable for a website or mobile app, secret for your server. Trade it at erxes for a portal token and send it as X-Portal-Token.",
-        )}
-      </span>
-    </div>
   );
 };
 
@@ -118,7 +116,7 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
         />
       </div>
       <div className="flex flex-col gap-2">
-        <Label>{t('What the website can do')}</Label>
+        <span className="text-sm font-medium">{t('What the website can do')}</span>
         <ul className="flex flex-col divide-y rounded-md border">
           {GROUP_ORDER.map((group) => (
             <CheckRow
@@ -143,42 +141,53 @@ const PropertyWebsite = ({
   propertyId: string;
   propertyName: string;
 }) => {
-  const access = useQuery(orpc.website.get.queryOptions({ input: { propertyId } }));
+  const website = useQuery(orpc.website.get.queryOptions({ input: { propertyId } }));
 
-  if (access.error) return <ErrorText error={access.error} />;
+  if (!website.data) {
+    return (
+      <ApiCard>
+        {website.error ? <ErrorText error={website.error} /> : <Skeleton className="h-40 w-full" />}
+      </ApiCard>
+    );
+  }
 
-  if (!access.data) return <Skeleton className="h-40 w-full" />;
+  const { portalId } = website.data;
 
   return (
     <>
-      <AddressRow access={access.data} />
-      <AccessRows access={access.data} propertyId={propertyId} />
-      <WebsiteSignIn
-        key={access.data.portalId ?? 'new'}
-        access={access.data}
+      <ApiCard>
+        <AccessRows access={website.data} propertyId={propertyId} />
+      </ApiCard>
+      <PortalCard
+        key={portalId ?? 'none'}
+        portalId={portalId}
         propertyId={propertyId}
         propertyName={propertyName}
       />
+      {portalId && <AddressCard address={website.data.address} />}
+      <DomainCard domain={website.data.domain} propertyId={propertyId} />
     </>
   );
 };
 
+/**
+ * Settings › Website API for the sidebar's property: the API's switch and access, the portal its
+ * guests sign in on, what a developer needs to call it, and the booking site's domain. Each card
+ * saves its own change.
+ */
 export const WebsiteApi = () => {
   const { t } = useTranslation('pms');
   const { property, error, loading } = useProperty();
 
+  if (property) {
+    return (
+      <PropertyWebsite key={property.id} propertyId={property.id} propertyName={property.name} />
+    );
+  }
+
   return (
-    <Section
-      id="website"
-      title={t('Website API')}
-      description={t(
-        'website-hint',
-        'Connect this property’s booking website and apps. A secret portal key stays on your server. Access changes save at once.',
-      )}
-    >
-      {property ? (
-        <PropertyWebsite key={property.id} propertyId={property.id} propertyName={property.name} />
-      ) : error ? (
+    <ApiCard>
+      {error ? (
         <ErrorText error={error} />
       ) : loading ? (
         <Skeleton className="h-40 w-full" />
@@ -187,6 +196,6 @@ export const WebsiteApi = () => {
           {t('website-no-property', 'Add a property to connect its booking website.')}
         </p>
       )}
-    </Section>
+    </ApiCard>
   );
 };

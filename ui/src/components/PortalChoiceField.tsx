@@ -111,10 +111,7 @@ const NewPortal = ({
           onChange={(event) => onChange({ origins: event.target.value })}
         />
         <span id={`${originsId}-hint`} className="text-xs text-muted-foreground">
-          {t(
-            'portal-origins-hint',
-            'One per line, such as https://book.example.mn, with no path. Up to 20. Change them later in Settings › Portals.',
-          )}
+          {t('portal-origins-hint', 'One per line, such as https://shop.example.mn')}
         </span>
       </div>
     </>

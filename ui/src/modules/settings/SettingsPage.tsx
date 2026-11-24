@@ -12,7 +12,7 @@ import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsHome } from '@/settings/components/SettingsHome.tsx';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
-import { WebsiteApi } from '@/settings/components/WebsiteApi.tsx';
+import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
 
 const Loading = () => (
   <div className="flex flex-col gap-4">

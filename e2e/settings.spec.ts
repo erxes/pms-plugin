@@ -68,6 +68,10 @@ test('website settings stay with the selected property', async ({ page, pms, hot
     page.getByRole('link', { name: 'Тохиргоо › Порталууд хэсэгт нээх' }),
   ).toHaveAttribute('href', `/settings/portals/${portalId ?? ''}`);
   await expect(page.getByText('Харуулах буудлууд', { exact: true })).toHaveCount(0);
+  // A portal brings the address and the way to a token.
+  await expect(
+    page.getByRole('link', { name: 'Тохиргоо › API түлхүүр › Порталын түлхүүр' }),
+  ).toHaveAttribute('href', '/settings/api-keys?tab=portal');
   await domain.fill('book.example.mn');
   await page.getByRole('button', { name: 'Сайтын хаягийг хадгалах' }).click();
   await expect
@@ -77,12 +81,13 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   await switcher.click();
   await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/settings/website?property=${other.id}`);
-  await expect(page.getByText(/^Одоохондоо портал алга/u)).toBeVisible();
+  await expect(page.getByText(/^Портал алга\./u)).toBeVisible();
+  await expect(page.getByText('Хаяг ба токен', { exact: true })).toHaveCount(0);
   await expect(domain).toHaveValue('');
   // A new portal takes the property's name unless the member types another.
   await expect(page.getByRole('textbox', { name: 'Порталын нэр' })).toHaveValue(other.name);
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Энэ порталыг ашиглах' }).click();
+  await page.getByRole('button', { name: 'Порталыг хадгалах' }).click();
   await expect
     .poll(async () => (await pms.website.get({ propertyId: other.id })).portalId)
     .toBeTruthy();
