@@ -237,13 +237,16 @@ const attach = callsCore(PERMISSIONS.settingsManage)
         message: 'That portal already has a hotel website on it — a portal takes one',
       });
 
-    // Core's attach goes last in the website's transaction: when core refuses, nothing here changed.
+    // Core's attach runs inside the website's transaction, so a refusal from core changes nothing
+    // here, and before the website's audit entry: that entry holds the organisation's audit
+    // chain until commit, and core's own entry for the attach would wait on it.
     return withOrg(orgId, async (tx) => {
       await tx
         .update(websiteAccess)
         .set({ origins: portal.origins })
         .where(eq(websiteAccess.propertyId, propertyId));
       await keepPortalId(tx, propertyId, portalId, true);
+      await attachInCore(orgId, portalId, row.id);
       await recordAudit(tx, {
         orgId,
         userId: member.userId,
@@ -252,7 +255,6 @@ const attach = callsCore(PERMISSIONS.settingsManage)
         targetId: propertyId,
         changes: { propertyId, portalId },
       });
-      await attachInCore(orgId, portalId, row.id);
 
       return readAccess(tx, propertyId, row.name);
     });
