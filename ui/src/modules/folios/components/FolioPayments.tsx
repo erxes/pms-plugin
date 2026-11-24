@@ -84,7 +84,7 @@ const PaymentActions = ({
         {
           label: t('Refund'),
           icon: IconReceiptRefund,
-          hidden: !(manage && invoice && paid),
+          hidden: !(manage && paid && (invoice || editable)),
           onClick: () => onOpen({ kind: 'refund', payment }),
         },
         {
@@ -141,7 +141,7 @@ const ActiveForm = ({
 
   return (
     <DetailSection title={t('Refund')} icon={IconReceiptRefund}>
-      <RefundForm payment={active.payment} currency={folio.currency} done={done} />
+      <RefundForm payment={active.payment} folio={folio} done={done} />
     </DetailSection>
   );
 };

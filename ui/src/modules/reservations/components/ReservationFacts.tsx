@@ -1,3 +1,4 @@
+import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import { daysBetween } from '@pms/api/dates';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Collapsible, useFormat, useOpenRecord } from 'erxes-ui';
@@ -92,10 +93,7 @@ const Balance = ({ folio }: { folio: ReservationDetail['folio'] }) => {
   if (!can('pms.folio.view')) return null;
 
   return (
-    <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
-      <span className="font-semibold tabular-nums">
-        <Money amount={folio.totals.balance} currency={folio.currency} />
-      </span>
+    <BalanceRow balance={folio.totals.balance} currency={folio.currency}>
       {canOpen && (
         <Button
           type="button"
@@ -106,7 +104,7 @@ const Balance = ({ folio }: { folio: ReservationDetail['folio'] }) => {
           {t('Open the folio')}
         </Button>
       )}
-    </DetailRow>
+    </BalanceRow>
   );
 };
 

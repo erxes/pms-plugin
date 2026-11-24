@@ -1,6 +1,6 @@
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
-import { Button, fromAmountInput, toAmountInput } from 'erxes-ui';
+import { Button, fromAmountInput, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
@@ -23,9 +23,17 @@ export const RecordPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave(done)));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
+  const money = useMoney();
   const amount = dueOf(folio, amountDue);
   // One key for this form: a double press records the payment once.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
+  // A deposit before check-in is paid ahead of its charges, so more than the balance is taken
+  // and the row only says how much the folio will owe the guest.
+  const [typed, setTyped] = useState(amount);
+
+  const over = typed
+    ? fromAmountInput(typed, folio.currency) - Math.max(folio.totals.balance, 0)
+    : 0;
 
   const save = (form: FormData) => {
     const method = recorded.find((on) => on === text(form, 'method'));
@@ -64,6 +72,18 @@ export const RecordPaymentForm = ({ folio, amountDue, done }: FormProps) => {
         required
         defaultValue={amount}
         max={amountDue === undefined ? undefined : amount}
+        onChange={(event) => setTyped(event.target.value)}
+        hint={
+          over > 0
+            ? t(
+                'overpay-hint',
+                'This is {{over}} more than the balance: the folio will owe the guest {{over}}',
+                {
+                  over: money(over, folio.currency),
+                },
+              )
+            : undefined
+        }
       />
       <RowInput label={t('Reference')} icon={FIELD_ICONS.code} name="reference" />
     </PanelForm>
@@ -187,31 +207,53 @@ export const RemovePaymentForm = ({
 
 export const RefundForm = ({
   payment,
-  currency,
+  folio,
   done,
 }: {
   payment: Payment;
-  currency: string;
+  folio: FormProps['folio'];
   done: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const refund = useMutation(orpc.payment.refund.mutationOptions(useAfterSave(done)));
-  const left = toAmountInput(payment.paidAmount - payment.refundedAmount, currency);
+  const afterSave = useAfterSave(done);
+  const refund = useMutation(orpc.payment.refund.mutationOptions(afterSave));
+  const refundRecorded = useMutation(orpc.payment.refundRecorded.mutationOptions(afterSave));
+  const { currency } = folio;
+  // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
+  const recorded = payment.method !== 'invoice';
+  const saving = recorded ? refundRecorded : refund;
+  const left = payment.paidAmount - payment.refundedAmount;
+  // A guest who overpaid is offered what they are owed, else what the payment still holds.
+  const owed = -folio.totals.balance;
+  const offered = recorded && owed > 0 ? Math.min(left, owed) : left;
 
-  const save = (form: FormData) =>
-    refund.mutate({
+  const save = (form: FormData) => {
+    const reason = text(form, 'reason');
+
+    if (!recorded) {
+      refund.mutate({
+        paymentId: payment.id,
+        amount: amountOf(form, currency),
+        reason,
+        manual: checked(form, 'manual'),
+      });
+
+      return;
+    }
+
+    refundRecorded.mutate({
       paymentId: payment.id,
-      amount: amountOf(form, currency),
-      reason: text(form, 'reason'),
-      manual: checked(form, 'manual'),
+      amount: fromAmountInput(text(form, 'amount'), currency),
+      reason,
     });
+  };
 
   return (
     <PanelForm
       save={save}
       onCancel={done}
-      pending={refund.isPending}
-      error={refund.error}
+      pending={saving.isPending}
+      error={saving.error}
       submit={t('Refund')}
     >
       <PaymentRow payment={payment} currency={currency} />
@@ -220,15 +262,23 @@ export const RefundForm = ({
         currency={currency}
         range="positive"
         name="amount"
-        max={left}
-        defaultValue={left}
+        required={recorded}
+        max={toAmountInput(left, currency)}
+        defaultValue={toAmountInput(offered, currency)}
+        hint={
+          recorded
+            ? t('recorded-refund-hint', 'Hand the money back first: this records that it went back')
+            : undefined
+        }
       />
-      <RowSwitch
-        label={t('Refunded by hand')}
-        hint={t('manual-refund-hint', 'The money went back outside the payment gateway')}
-        icon={FIELD_ICONS.paymentMethod}
-        name="manual"
-      />
+      {!recorded && (
+        <RowSwitch
+          label={t('Refunded by hand')}
+          hint={t('manual-refund-hint', 'The money went back outside the payment gateway')}
+          icon={FIELD_ICONS.paymentMethod}
+          name="manual"
+        />
+      )}
       <ReasonRow />
     </PanelForm>
   );

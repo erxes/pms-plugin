@@ -67,7 +67,11 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   payment, a refund, nights taken off by an early check-out. Core's answers can arrive out of
   order; one older than what is kept changes nothing, and a paid invoice that was never kept
   here is kept when core reports it.
-  Cash and card are recorded with the outside reference, once for one `idempotencyKey`.
+  Cash and card are recorded with the outside reference, once for one `idempotencyKey`. They may
+  exceed the balance (a deposit is paid before the nights are posted at check-in); a negative
+  balance shows as overpaid. Money handed back at the desk is recorded on its payment
+  (`payment.refundRecorded`, up to what it holds, with a reason). A payment with a refund is kept;
+  one entered by mistake, with none, is removed.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,

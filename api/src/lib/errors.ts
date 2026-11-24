@@ -122,6 +122,8 @@ export const ERRORS = {
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
   USE_REFUND: { status: 409 },
+  REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int() }) },
+  HAS_REFUNDS: { status: 409 },
   NOT_AN_INVOICE: { status: 409 },
   NOT_MOVABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },

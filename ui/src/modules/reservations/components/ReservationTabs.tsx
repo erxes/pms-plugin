@@ -1,3 +1,4 @@
+import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import { IconPlus } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Badge, Button, cn, type TRecordSlotProps, useConfirm } from 'erxes-ui';
@@ -193,9 +194,7 @@ const Folio = ({ reservation }: { reservation: ReservationDetail }) => {
         <DetailRow label={t('Refunded')} icon={FIELD_ICONS.amount}>
           {money(folio.totals.refunded)}
         </DetailRow>
-        <DetailRow label={t('Balance')} icon={FIELD_ICONS.amount}>
-          {money(folio.totals.balance)}
-        </DetailRow>
+        <BalanceRow balance={folio.totals.balance} currency={folio.currency} />
       </DetailSection>
     </TabBody>
   );
