@@ -4,7 +4,7 @@ For a hotel's own website, booking engine, mobile app or server. Rooms left and 
 
 **Address:** `https://<plugin address>/portal/v1`. Settings › Website API shows it. Before 2026-11-23 it was `/public/v1`, which still answers while sites move.
 
-**Portal token:** each property's website is on a portal in erxes, picked when the property is made or later in Settings › Website API, which shows its **portal id**. A website with no portal has no keys. PMS issues no keys:
+**Portal token:** each property's website is on a portal in erxes, picked when the property is made or later in Settings › Website API, which shows its **portal ID**. A website with no portal has no keys. PMS issues no keys:
 
 1. In erxes, open Settings › API keys › Portal keys and make a key for the website's portal, of one of two kinds:
    - **Publishable** (`erxpk_…`) for a website or mobile app: it goes inside the app, where anyone can read it. A browser may trade it and call only from the website's web addresses; a mobile app sends no `Origin`.
@@ -55,7 +55,7 @@ Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 
 
 Guests sign in with erxes, not with this API. They sign in to the property's website: its portal in erxes, the same one the portal token is for.
 
-1. Staff put the website on a portal: a new one or one made in erxes Settings › Portals, when making the property or in Settings › Website API › Guest sign-in, which then shows the **portal id**. The portal's name and web addresses (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20) are edited in Settings › Portals. Every sign-in call below sends the website's portal token as `X-Portal-Token`, the same token this API takes; it names the portal, so no call names it.
+1. Staff put the website on a portal: a new one or one made in erxes Settings › Portals, when making the property or in Settings › Website API › Portal, which then shows the **portal ID**. The portal's name and web addresses (`https://book.example.mn`, or `http://localhost:3000` while developing; no path, up to 20) are edited in Settings › Portals. Every sign-in call below sends the website's portal token as `X-Portal-Token`, the same token this API takes; it names the portal, so no call names it.
 2. **Create an account:** `GET /core/v1/portal/auth/fields` lists the extra fields guests may fill in. `POST /core/v1/portal/auth/sign-up` with `{ "kind": "email", "value": "saraa@example.com", "firstName", "lastName"?, "birthDate"?, "customFields"? }` emails a 6-digit code; `POST /core/v1/portal/auth/sign-up/confirm` with `{ "kind", "value", "code" }` makes the account and signs in. An address that already has one gets a code too, and confirming it signs in.
 3. **Sign in:** `POST /core/v1/portal/auth/code` with `{ "kind": "email", "value" }` emails a code to an address with an account (any other gets none, with the same answer); `POST /core/v1/portal/auth/sign-in` with the `code`. Both ways return `accessToken`, `refreshToken` and `expiresIn`; `POST /core/v1/portal/auth/refresh` with `{ "refreshToken" }` gets new ones. Phone codes are refused until erxes can send texts.
 
