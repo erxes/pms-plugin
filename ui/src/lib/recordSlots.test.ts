@@ -40,14 +40,14 @@ describe('PMS record panels', () => {
     expect(addResourceBundle).toHaveBeenCalledWith(
       'en',
       'pms',
-      expect.objectContaining({ Pms: 'Property management' }),
+      expect.objectContaining({ Pms: 'PMS' }),
       true,
       false,
     );
     expect(addResourceBundle).toHaveBeenCalledWith(
       'mn',
       'pms',
-      expect.objectContaining({ Pms: 'Зочид буудлын удирдлага' }),
+      expect.objectContaining({ Pms: 'PMS' }),
       true,
       false,
     );

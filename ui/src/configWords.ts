@@ -1,18 +1,13 @@
 import { getI18n } from 'react-i18next';
 import { PLUGIN } from '~/orpc.ts';
 
-const NAME = { en: 'Property management', mn: 'Зочид буудлын удирдлага' };
+/** The plugin's short name, the same in every language. */
+const NAME = 'PMS';
 
 /** The plugin's name and the config's words: the English is the key. */
 export const registerConfigWords = () => {
-  for (const [language, name] of Object.entries(NAME)) {
-    getI18n()?.addResourceBundle(
-      language,
-      PLUGIN,
-      { Pms: name, 'Property management': name },
-      true,
-      false,
-    );
+  for (const language of ['en', 'mn']) {
+    getI18n()?.addResourceBundle(language, PLUGIN, { Pms: NAME }, true, false);
   }
 
   // The config's words, which core shows in the member's language: the English is the key.
@@ -28,6 +23,7 @@ export const registerConfigWords = () => {
       Hours: 'Цагийн хуваарь',
       'Housekeeping task': 'Цэвэрлэгээний даалгавар',
       'Maintenance order': 'Засварын захиалга',
+      'Property management': 'Зочид буудлын удирдлага',
       Description: 'Тайлбар',
       Orders: 'Захиалга',
       Payments: 'Төлбөр',
