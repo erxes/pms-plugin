@@ -45,3 +45,13 @@ export interface CalendarDrag {
   /** Swallows the click that ends a drag, so the bar's link does not open. */
   onClickCapture: (event: MouseEvent<HTMLElement>) => void;
 }
+
+/** Where the press began: its night, and the point a drag is measured from. */
+export interface Press {
+  source: DragSource;
+  grip: Grip;
+  origin: string;
+  x: number;
+  y: number;
+  element: HTMLElement;
+}

@@ -1,7 +1,8 @@
+import type { ReactNode } from 'react';
 import type { Outputs } from '~/lib/api.ts';
 import type { CalendarDrag, DragSource } from './drag.ts';
 
-export interface Bar {
+export interface Bar extends Span {
   id: string;
   label: string;
   title: string;
@@ -10,8 +11,6 @@ export interface Bar {
   roomAction?: 'Assign room' | 'Change room' | 'Move room';
   /** What dragging the bar changes, when the member may change it. */
   drag?: DragSource;
-  start: number;
-  span: number;
 }
 
 export interface Placed extends Bar {
@@ -67,7 +66,37 @@ export interface CalendarRoomRowProps {
 }
 
 /** What a free night of a room does when picked: its button's name, and the action. */
-export interface Pick {
+interface Pick {
   name: (day: string) => string;
   open: (day: string) => void;
+}
+
+/** Where a bar sits among the nights shown: the first night's place and how many it covers. */
+export interface Span {
+  start: number;
+  span: number;
+}
+
+export interface DayCellProps {
+  column: DayColumn;
+  /** The room the night belongs to, so a dragged bar can land on it. */
+  roomId?: string;
+  children?: ReactNode;
+}
+
+export interface CalendarRowProps {
+  label: ReactNode;
+  columns: DayColumn[];
+  bars: Bar[];
+  pick?: Pick;
+  /** The room the row shows, so a dragged bar can land on its nights. */
+  roomId?: string;
+  drag?: CalendarDrag;
+  /** Where a dragged bar would land in this row. */
+  landing?: Span | null;
+}
+
+export interface CalendarBarProps {
+  bar: Placed;
+  drag?: CalendarDrag;
 }
