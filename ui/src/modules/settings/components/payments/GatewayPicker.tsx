@@ -5,7 +5,7 @@ import {
   IconQrcode,
   IconWallet,
 } from '@tabler/icons-react';
-import { Button, Checkbox } from 'erxes-ui';
+import { Badge, Button, Checkbox, cn } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
@@ -23,50 +23,33 @@ const PaysIcon = ({ pays }: { pays: string }) => {
   return <IconWallet className={className} aria-hidden />;
 };
 
-/** The picked gateways first, in their order, then the rest in core's order. */
-const ordered = (gateways: Gateway[], picked: string[]) => [
-  ...picked.flatMap((id) => gateways.filter((gateway) => gateway.id === id)),
-  ...gateways.filter((gateway) => !picked.includes(gateway.id)),
-];
-
-const swapped = (ids: string[], at: number, by: -1 | 1) => {
-  const next = [...ids];
-  const [moved] = next.splice(at, 1);
-
-  if (moved !== undefined) next.splice(at + by, 0, moved);
-
-  return next;
-};
-
 const GatewayRow = ({
   gateway,
-  picked,
   at,
   count,
   disabled,
-  onChange,
+  onToggle,
+  onMove,
 }: {
   gateway: Gateway;
-  picked: string[];
   /** Its place among the picked ones; -1 when it is not picked. */
   at: number;
   count: number;
   disabled: boolean;
-  onChange: (ids: string[]) => void;
+  onToggle: (id: string, on: boolean) => void;
+  onMove: (id: string, by: -1 | 1) => void;
 }) => {
   const { t } = useTranslation('pms');
   const id = useId();
-
-  const toggle = (on: boolean) =>
-    onChange(on ? [...picked, gateway.id] : picked.filter((one) => one !== gateway.id));
+  const picked = at !== -1;
 
   return (
     <li className="flex items-center gap-3 px-3 py-2.5">
       <Checkbox
         id={id}
-        checked={at !== -1}
+        checked={picked}
         disabled={disabled}
-        onCheckedChange={(on) => toggle(on)}
+        onCheckedChange={(on) => onToggle(gateway.id, on)}
       />
       <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
         <PaysIcon pays={gateway.pays} />
@@ -75,60 +58,72 @@ const GatewayRow = ({
           <span className="text-xs text-muted-foreground">{gateway.integrationName}</span>
         </span>
       </label>
-      {at !== -1 && count > 1 && (
-        <span className="flex shrink-0 items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={disabled || at === 0}
-            aria-label={t('move-gateway-up', 'Move {{name}} up', { name: gateway.name })}
-            onClick={() => onChange(swapped(picked, at, -1))}
-          >
-            <IconArrowUp aria-hidden />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            disabled={disabled || at === count - 1}
-            aria-label={t('move-gateway-down', 'Move {{name}} down', { name: gateway.name })}
-            onClick={() => onChange(swapped(picked, at, 1))}
-          >
-            <IconArrowDown aria-hidden />
-          </Button>
-        </span>
+      {picked && (
+        <Badge variant="secondary">
+          <span aria-hidden>{at + 1}</span>
+          <span className="sr-only">
+            {t('gateway-position', 'Order {{position}} of {{count}}', { position: at + 1, count })}
+          </span>
+        </Badge>
       )}
+      {/* Kept in place on every row, so a tick never shifts what is beside it. */}
+      <span
+        className={cn('flex shrink-0 items-center gap-1', (!picked || count < 2) && 'invisible')}
+      >
+        <Button
+          variant="ghost"
+          size="icon"
+          disabled={disabled || at <= 0}
+          aria-label={t('move-gateway-up', 'Move {{name}} up', { name: gateway.name })}
+          onClick={() => onMove(gateway.id, -1)}
+        >
+          <IconArrowUp aria-hidden />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon"
+          disabled={disabled || at === count - 1}
+          aria-label={t('move-gateway-down', 'Move {{name}} down', { name: gateway.name })}
+          onClick={() => onMove(gateway.id, 1)}
+        >
+          <IconArrowDown aria-hidden />
+        </Button>
+      </span>
     </li>
   );
 };
 
 /**
- * Core's active gateways as rows to tick: the ticked ones are what the property offers, the
- * first shown first, and the arrows set their order.
+ * Core's active gateways as rows to tick, always in core's order, so a click never moves a row.
+ * The ticked ones are what the property offers; each shows its place in the property's order,
+ * which only the arrows change. A newly ticked one comes last.
  */
 export const GatewayPicker = ({
   gateways,
   labelledBy,
   picked,
   disabled,
-  onChange,
+  onToggle,
+  onMove,
 }: {
   gateways: Gateway[];
   /** The id of the heading that names the list. */
   labelledBy: string;
   picked: string[];
   disabled: boolean;
-  onChange: (ids: string[]) => void;
+  onToggle: (id: string, on: boolean) => void;
+  onMove: (id: string, by: -1 | 1) => void;
 }) => (
   <ul aria-labelledby={labelledBy} className="flex flex-col divide-y rounded-md border">
-    {ordered(gateways, picked).map((gateway) => (
+    {gateways.map((gateway) => (
       <GatewayRow
         key={gateway.id}
         gateway={gateway}
-        picked={picked}
         at={picked.indexOf(gateway.id)}
         count={picked.length}
         disabled={disabled}
-        onChange={onChange}
+        onToggle={onToggle}
+        onMove={onMove}
       />
     ))}
   </ul>

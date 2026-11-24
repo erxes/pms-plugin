@@ -1039,5 +1039,6 @@
   "move-gateway-down": "«{{name}}»-г доош зөөх",
   "On at the desk": "Хүлээн авах дээр асаалттай",
   "error-NO_GATEWAY": "Энэ төлбөрийн данс erxes-д холбогдоогүй эсвэл унтарсан байна.",
-  "error-NO_EBARIMT": "Энэ eBarimt тохиргоо erxes-д алга."
+  "error-NO_EBARIMT": "Энэ eBarimt тохиргоо erxes-д алга.",
+  "gateway-position": "Дараалал {{position}}/{{count}}"
 }
