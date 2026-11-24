@@ -9,7 +9,6 @@ import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { PermissionsSettings } from '@/settings/components/permissions/PermissionsSettings.tsx';
 import { sectionOf } from '@/settings/utils/sections.ts';
-import { SettingsHome } from '@/settings/components/SettingsHome.tsx';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
 import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
@@ -53,11 +52,9 @@ export const SettingsPage = () => {
   const { section: id } = useParams();
   const section = sectionOf(id);
 
-  if (id !== undefined && !section) return <Navigate to="/pms/settings" replace />;
+  if (!section) return <Navigate to="/pms/settings" replace />;
 
-  const crumbs = section
-    ? [{ label: t('Settings'), to: '/pms/settings' }, { label: t(section.name) }]
-    : [{ label: t('Settings') }];
+  const crumbs = [{ label: t('Settings'), to: '/pms/settings' }, { label: t(section.name) }];
 
   if (settings.error && !settings.data) {
     return (
@@ -72,22 +69,21 @@ export const SettingsPage = () => {
       <div
         className={cn(
           'mx-auto w-full px-4 pt-4 pb-6 sm:px-6 lg:pt-6',
-          section?.wide ? 'max-w-5xl' : 'max-w-3xl',
+          section.wide ? 'max-w-5xl' : 'max-w-3xl',
         )}
       >
         <div className="flex min-w-0 flex-col gap-4">
-          {!section && <SettingsHome settings={settings.data} />}
           {/* The pages that save at once, each drawn only while it is open. */}
-          {section?.id === 'permissions' && <PermissionsSettings />}
-          {section?.id === 'website' && <WebsiteApi />}
-          {section?.id === 'payments' && <PaymentsCard />}
+          {section.id === 'permissions' && <PermissionsSettings />}
+          {section.id === 'website' && <WebsiteApi />}
+          {section.id === 'payments' && <PaymentsCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
             <SettingsForm settings={settings.data} usage={usage.data} />
           ) : (
-            section?.saves === 'form' && <Loading />
+            section.saves === 'form' && <Loading />
           )}
-          {section?.id === 'tax' && <ReceiptPrinting />}
+          {section.id === 'tax' && <ReceiptPrinting />}
         </div>
       </div>
     </Page>
