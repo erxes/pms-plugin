@@ -162,13 +162,6 @@
       "when": 1795508343657,
       "tag": "0022_deep_gorgon",
       "breakpoints": true
-    },
-    {
-      "idx": 23,
-      "version": "7",
-      "when": 1795531733201,
-      "tag": "0023_magenta_luckman",
-      "breakpoints": true
     }
   ]
 }

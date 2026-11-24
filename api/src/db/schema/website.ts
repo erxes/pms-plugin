@@ -21,7 +21,13 @@ export const websiteAccess = table(
     propertyId: text(),
     propertyIds: text().array().notNull().default([]),
     domain: text().notNull().default(''),
+    /** Retired: core's portal has the name now. Nothing reads or writes it. */
+    name: text().notNull().default('Hotel website'),
+    /** Retired: core's portal has the web addresses now. Nothing reads or writes it. */
+    origins: text().array().notNull().default([]),
     portalId: text(),
+    /** Retired: core's portal records say which plugins share it now. Nothing reads or writes it. */
+    portalShared: boolean().notNull().default(false),
   },
   (t) => [
     uniqueIndex('pms_website_access_org_property_key').on(t.orgId, t.propertyId),
