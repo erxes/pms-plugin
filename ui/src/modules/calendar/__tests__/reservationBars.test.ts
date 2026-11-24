@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
+import type { DragSource } from '@/calendar/types/drag.ts';
 import type { Bar, CalendarView } from '@/calendar/types/grid.ts';
 import { columnsOf } from '@/calendar/utils/lanes.ts';
 import { reservationBars } from '@/calendar/utils/reservationBars.ts';
@@ -78,9 +79,18 @@ const calendar = (
     blocks: [],
     holds: [],
     nights: [],
-    stays: [],
+    stays: [{ id: 'stay-1', reservationId: 'in-house' }],
   },
   ...access,
+});
+
+const source = (kind: DragSource['kind'], id: string): DragSource => ({
+  kind,
+  id,
+  number: 'RS-000001',
+  checkIn: firstDay,
+  checkOut: '2026-11-23',
+  roomId: '101',
 });
 
 interface RoomActionCase {
@@ -172,4 +182,35 @@ describe('calendar reservation bars', () => {
       },
     ]);
   });
+
+  const drags: {
+    id: string;
+    status: Booking['status'];
+    canAssign: boolean;
+    canMove: boolean;
+    drag: DragSource | undefined;
+  }[] = [
+    { id: 'r', status: 'pending', canAssign: true, canMove: false, drag: source('booking', 'r') },
+    { id: 'r', status: 'confirmed', canAssign: true, canMove: false, drag: source('booking', 'r') },
+    { id: 'r', status: 'confirmed', canAssign: false, canMove: true, drag: undefined },
+    {
+      id: 'in-house',
+      status: 'checked_in',
+      canAssign: false,
+      canMove: true,
+      drag: source('stay', 'stay-1'),
+    },
+    { id: 'in-house', status: 'checked_in', canAssign: true, canMove: false, drag: undefined },
+    { id: 'no-stay', status: 'checked_in', canAssign: true, canMove: true, drag: undefined },
+    { id: 'r', status: 'checked_out', canAssign: true, canMove: true, drag: undefined },
+  ];
+
+  it.each(drags)(
+    'gives $id a drag when $status with assignment $canAssign and moves $canMove',
+    ({ id, status, canAssign, canMove, drag }) => {
+      const view = calendar([booking({ id, status, roomId: '101' })], { canAssign, canMove });
+
+      expect(reservationBars(view, '101', 'standard')[0]?.drag).toEqual(drag);
+    },
+  );
 });

@@ -196,3 +196,39 @@ test('the open calendar removes a temporary hold when it expires', async ({ page
   await expect(main.getByRole('button', { name: /^Огноо/u })).toBeVisible();
   await expect(pms.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({ live: false });
 });
+
+test('a click opens a booking from the calendar, and a drag moves it to another room', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 1, nights: 3, room: 0 });
+
+  await page.goto('/pms/calendar');
+
+  const main = page.getByRole('main');
+  const bar = main.getByTitle(`${reservation.number} · Сараа Дорж`);
+  const panel = page.getByRole('complementary').filter({ hasText: reservation.number });
+
+  await bar.click();
+  await expect(panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
+  await panel.getByRole('button', { name: 'Хаах', exact: true }).click();
+  await expect(panel).toBeHidden();
+
+  // Picked up on its middle night and dropped a night later in room 203.
+  await bar.dragTo(main.getByRole('button', { name: /^Шинэ захиалга: 203 өрөө/u }).nth(3));
+
+  const dialog = page.getByRole('alertdialog');
+
+  await expect(dialog).toContainText(reservation.number);
+  await expect(dialog).toContainText('203 өрөөнд');
+  await dialog.getByRole('button', { name: 'Батлах' }).click();
+  await expect
+    .poll(async () => {
+      const moved = await pms.reservation.get({ id: reservation.id });
+
+      return [moved.roomNumber, moved.checkIn, moved.checkOut];
+    })
+    .toEqual(['203', daysFromNow(2), daysFromNow(5)]);
+  await expect(panel).toBeHidden();
+});

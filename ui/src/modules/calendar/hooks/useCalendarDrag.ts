@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useConfirm, useFormat, usePageHotkey } from 'erxes-ui';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type {
   CalendarDrag,
@@ -36,14 +36,6 @@ const cellAt = (x: number, y: number): DragCell | null => {
 
   return night?.roomId ? { day: night.day, roomId: night.roomId } : null;
 };
-
-interface Press {
-  source: DragSource;
-  grip: Grip;
-  origin: string;
-  x: number;
-  y: number;
-}
 
 /** Saves a drop after the member confirms it, saying what will change. */
 const useSaveDrop = (rooms: GridRoom[]) => {
@@ -95,14 +87,27 @@ const useSaveDrop = (rooms: GridRoom[]) => {
     void confirm({ message: messageOf(drop, number), options }).then(() => run(drop));
 };
 
+/** Where the press began: its night, and the point a drag is measured from. */
+interface Press {
+  source: DragSource;
+  grip: Grip;
+  origin: string;
+  x: number;
+  y: number;
+  element: HTMLElement;
+}
+
 /**
  * Dragging a bar on the chart: its body moves a booking to other nights or another room, its
  * edges change the arrival or departure. A guest in house moves room or stays longer.
+ *
+ * The window follows the pointer from the press on, so a fast move off the bar still drags. The
+ * pointer is captured only once the bar moves, so a plain click still reaches the bar's link.
  */
 export const useCalendarDrag = (rooms: GridRoom[]): CalendarDrag => {
   const [dragging, setDragging] = useState<Dragging | null>(null);
-  const press = useRef<Press | null>(null);
   const held = useRef<Dragging | null>(null);
+  const stop = useRef<(() => void) | null>(null);
   const swallowClick = useRef(false);
   const save = useSaveDrop(rooms);
 
@@ -112,12 +117,58 @@ export const useCalendarDrag = (rooms: GridRoom[]): CalendarDrag => {
   };
 
   const release = () => {
-    press.current = null;
+    stop.current?.();
     hold(null);
   };
 
   // Escape puts the bar back where it was.
   usePageHotkey('escape', release, { when: () => held.current !== null });
+
+  useEffect(() => () => stop.current?.(), []);
+
+  const follow = (press: Press) => {
+    const move = (event: PointerEvent) => {
+      const far = Math.hypot(event.clientX - press.x, event.clientY - press.y) >= THRESHOLD;
+
+      if (!held.current && !far) return;
+
+      if (!press.element.hasPointerCapture(event.pointerId)) {
+        press.element.setPointerCapture(event.pointerId);
+      }
+
+      const over = cellAt(event.clientX, event.clientY);
+      const current = held.current?.over;
+
+      if (over && (over.day !== current?.day || over.roomId !== current.roomId)) {
+        hold({ source: press.source, grip: press.grip, origin: press.origin, over });
+      }
+    };
+
+    const drop = () => {
+      const last = held.current;
+
+      release();
+
+      if (!last) return;
+
+      swallowClick.current = true;
+
+      const change = dropOf(last);
+
+      if (change) save(change, last.source.number);
+    };
+
+    stop.current = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', drop);
+      window.removeEventListener('pointercancel', release);
+      stop.current = null;
+    };
+
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', drop);
+    window.addEventListener('pointercancel', release);
+  };
 
   return {
     dragging,
@@ -130,46 +181,18 @@ export const useCalendarDrag = (rooms: GridRoom[]): CalendarDrag => {
 
         if (event.button !== 0 || event.pointerType === 'touch' || fromButton || !origin) return;
 
+        // An edge's press is its own: the bar's body does not start a move as well.
         event.stopPropagation();
-        event.currentTarget.setPointerCapture(event.pointerId);
-        press.current = {
+        release();
+        follow({
           source,
           grip,
           origin: origin.day,
           x: event.clientX,
           y: event.clientY,
-        };
+          element: event.currentTarget,
+        });
       },
-      onPointerMove: (event) => {
-        const pressed = press.current;
-
-        if (!pressed) return;
-
-        const far = Math.hypot(event.clientX - pressed.x, event.clientY - pressed.y) >= THRESHOLD;
-
-        if (!held.current && !far) return;
-
-        const over = cellAt(event.clientX, event.clientY);
-        const current = held.current?.over;
-
-        if (over && (over.day !== current?.day || over.roomId !== current.roomId)) {
-          hold({ source: pressed.source, grip: pressed.grip, origin: pressed.origin, over });
-        }
-      },
-      onPointerUp: () => {
-        const last = held.current;
-
-        release();
-
-        if (!last) return;
-
-        swallowClick.current = true;
-
-        const drop = dropOf(last);
-
-        if (drop) save(drop, last.source.number);
-      },
-      onPointerCancel: release,
     }),
     onClickCapture: (event) => {
       if (!swallowClick.current) return;

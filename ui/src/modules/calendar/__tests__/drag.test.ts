@@ -85,4 +85,45 @@ describe('dragging a bar on the calendar', () => {
     });
     expect(landingOf(null)).toBeNull();
   });
+
+  it('moves a booking to another room on the same nights', () => {
+    expect(
+      dropOf(drag(booking, 'move', { roomId: '102', day: '2026-11-22' }, '2026-11-22')),
+    ).toEqual({
+      kind: 'booking',
+      id: 'reservation-1',
+      checkIn: '2026-11-21',
+      checkOut: '2026-11-23',
+      roomId: '102',
+    });
+  });
+
+  it('moves the arrival earlier from the start edge', () => {
+    expect(dropOf(drag(booking, 'start', { roomId: '101', day: '2026-11-19' }))).toMatchObject({
+      checkIn: '2026-11-19',
+      checkOut: '2026-11-23',
+    });
+  });
+
+  it('saves nothing when a stay is dragged to its own last night', () => {
+    expect(dropOf(drag(stay, 'end', { roomId: '101', day: '2026-11-22' }))).toBeNull();
+    expect(dropOf(drag(stay, 'start', { roomId: '101', day: '2026-11-19' }))).toBeNull();
+  });
+
+  it('outlines a booking in the room it lands on, and nothing when it has no room', () => {
+    expect(landingOf(drag(booking, 'end', { roomId: '101', day: '2026-11-23' }))).toEqual({
+      kind: 'booking',
+      id: 'reservation-1',
+      checkIn: '2026-11-21',
+      checkOut: '2026-11-24',
+      roomId: '101',
+    });
+    expect(
+      landingOf(drag({ ...booking, roomId: null }, 'end', { roomId: '101', day: '2026-11-23' })),
+    ).toBeNull();
+    expect(
+      landingOf(drag({ ...stay, roomId: null }, 'end', { roomId: '101', day: '2026-11-23' })),
+    ).toBeNull();
+    expect(landingOf(drag(booking, 'move', { roomId: '101', day: '2026-11-21' }))).toBeNull();
+  });
 });

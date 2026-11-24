@@ -36,9 +36,6 @@ export type Drop =
 
 interface GripHandlers {
   onPointerDown: (event: PointerEvent<HTMLElement>) => void;
-  onPointerMove: (event: PointerEvent<HTMLElement>) => void;
-  onPointerUp: (event: PointerEvent<HTMLElement>) => void;
-  onPointerCancel: () => void;
 }
 
 /** The chart's drag: what is held now, and the pointer handlers for a bar's grips. */
