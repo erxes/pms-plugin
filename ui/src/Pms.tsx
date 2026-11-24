@@ -1,12 +1,13 @@
 import { IconSettings } from '@tabler/icons-react';
 import { AppLayout, AppLayoutFooterLink, Spinner } from 'erxes-ui';
 import { Suspense } from 'react';
+import { settingsByGroup } from '@/settings/utils/sections.ts';
 import { NAV } from './layout/nav.ts';
 import { PmsSidebar } from './layout/PmsSidebar.tsx';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
@@ -53,13 +54,24 @@ const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
 /** Settings, each on its own page: `/pms/settings/<section>`. */
 const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
+  const { search } = useLocation();
+  const first = settingsByGroup().flatMap(({ sections }) => sections)[0];
 
   return (
     <SettingsLayout back={home}>
       <AccessGuard action={SETTINGS.action} page={t(SETTINGS.name)} wayOut={wayOut}>
         <Suspense fallback={<Loading />}>
           <Routes>
-            <Route path=":section?" element={<SettingsPage />} />
+            <Route
+              index
+              element={
+                <Navigate
+                  to={{ pathname: first ? `/pms/settings/${first.id}` : home, search }}
+                  replace
+                />
+              }
+            />
+            <Route path=":section" element={<SettingsPage />} />
             <Route path="*" element={<Navigate to="/pms/settings" replace />} />
           </Routes>
         </Suspense>

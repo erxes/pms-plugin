@@ -93,7 +93,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(settings).toHaveCount(1);
   await expect(settings).toHaveAccessibleName('Тохиргоо');
   await settings.click();
-  await expect(page).toHaveURL('/pms/settings');
+  await expect(page).toHaveURL('/pms/settings/numbering');
   await expect(page.getByRole('link', { name: 'Буудлууд', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
   await expect(overview).toHaveAttribute('aria-current', 'page');

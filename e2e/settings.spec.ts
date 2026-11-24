@@ -1,6 +1,23 @@
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
+for (const root of ['/pms/settings', '/pms/settings/']) {
+  test(`settings root ${root} opens the first sidebar section`, async ({ page, hotel }) => {
+    await page.goto('/pms/overview');
+    await page.goto(`${root}?property=${hotel.property.id}`);
+    await expect(page).toHaveURL(`/pms/settings/numbering?property=${hotel.property.id}`);
+    const sidebar = page.getByRole('complementary');
+
+    await expect(sidebar.getByRole('link', { name: 'Бүх тохиргоо', exact: true })).toHaveCount(0);
+    await expect(sidebar.getByRole('link', { name: 'Дугаарлалт', exact: true })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await page.goBack();
+    await expect(page).toHaveURL('/pms/overview');
+  });
+}
+
 test('the settings sidebar switches properties without leaving the section', async ({
   page,
   pms,
