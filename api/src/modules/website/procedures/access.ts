@@ -1,15 +1,23 @@
 import { eq } from 'drizzle-orm';
 import { WebOrigin } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { config } from '#/config.ts';
-import { PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS, core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { WEBSITE_GROUPS, websiteAccess } from '#/db/schema/website.ts';
 import { callsCore, needs, signedIn, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
-import { keepPortalId, linkedPortal, saveInCore, websiteRow } from '../services/corePortal.ts';
+import {
+  attachInCore,
+  detachInCore,
+  keepPortalId,
+  linkedPortal,
+  saveInCore,
+  websiteRow,
+} from '../services/corePortal.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 
 export type WebsiteGroup = (typeof WEBSITE_GROUPS)[number];
@@ -40,6 +48,8 @@ const Settings = Access.extend({
   address: z.string(),
   /** Core's portal of the website: what its keys and their tokens are for. */
   portalId: z.string().nullable(),
+  /** The website shares a portal made in Settings › Portals; core owns its origins. */
+  portalShared: z.boolean(),
 });
 
 const ADDRESS = `${config.publicUrl}/portal/v1`;
@@ -68,6 +78,7 @@ const readAccess = async (tx: Tx, propertyId: string, name: string) => {
       name: websiteAccess.name,
       origins: websiteAccess.origins,
       portalId: websiteAccess.portalId,
+      portalShared: websiteAccess.portalShared,
     })
     .from(websiteAccess)
     .where(eq(websiteAccess.propertyId, propertyId));
@@ -80,6 +91,7 @@ const readAccess = async (tx: Tx, propertyId: string, name: string) => {
       name,
       origins: [],
       portalId: null,
+      portalShared: false,
     }),
     address: ADDRESS,
   };
@@ -152,14 +164,19 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
       return websiteRow(tx, orgId, propertyId, property.name);
     });
 
-    const portalId = await saveInCore(orgId, { id: row.id, name, origins });
+    // A shared website's portal name and web addresses are the portal's, set in
+    // Settings › Portals: its own name and public domain stay the website's.
+    const portalId = row.portalShared
+      ? row.portalId
+      : await saveInCore(orgId, { id: row.id, name, origins });
 
     return withOrg(orgId, async (tx) => {
       await tx
         .update(websiteAccess)
-        .set({ name, domain, origins })
+        .set({ name, domain, ...(row.portalShared ? {} : { origins }) })
         .where(eq(websiteAccess.propertyId, propertyId));
-      await keepPortalId(tx, propertyId, portalId);
+
+      if (portalId) await keepPortalId(tx, propertyId, portalId);
       await recordAudit(tx, {
         orgId,
         userId: member.userId,
@@ -173,4 +190,107 @@ const updateSignIn = callsCore(PERMISSIONS.settingsManage)
     });
   });
 
-export const websiteAccessProcedures = { get, update, updateSignIn };
+/** The portals a website may join, each with the plugins already on it. */
+const portals = callsCore(PERMISSIONS.settingsManage)
+  .input(InProperty)
+  .output(z.array(z.object({ id: z.string(), name: z.string(), plugins: z.array(z.string()) })))
+  .handler(async ({ context: { member } }) => {
+    const { data } = await core.forOrg(member.orgId).portals.list({});
+
+    return data.map((portal) => ({ id: portal.id, name: portal.name, plugins: portal.plugins }));
+  });
+
+/**
+ * Puts the property's website on a portal made in Settings › Portals: its guests then sign in
+ * once for every plugin on it. The website's own portal stays in core, no record's.
+ */
+const attach = callsCore(PERMISSIONS.settingsManage)
+  .input(InProperty.extend({ portalId: Id }))
+  .output(Settings)
+  .handler(async ({ input, context: { member } }) => {
+    const { orgId } = member;
+    const { propertyId, portalId } = input;
+
+    const row = await withOrg(orgId, async (tx) => {
+      const property = await loadProperty(tx, propertyId);
+
+      return websiteRow(tx, orgId, propertyId, property.name);
+    });
+
+    const portal = await core
+      .forOrg(orgId)
+      .portals.get({ id: portalId })
+      .catch(() => {
+        throw new ORPCError('NOT_FOUND', { message: 'No such portal' });
+      });
+
+    if (portal.plugins.includes('pms'))
+      throw new ORPCError('BAD_REQUEST', {
+        message: 'That portal already has a hotel website on it — a portal takes one',
+      });
+
+    await attachInCore(orgId, portalId, row.id);
+
+    return withOrg(orgId, async (tx) => {
+      await tx
+        .update(websiteAccess)
+        .set({ origins: portal.origins })
+        .where(eq(websiteAccess.propertyId, propertyId));
+      await keepPortalId(tx, propertyId, portalId, true);
+      await recordAudit(tx, {
+        orgId,
+        userId: member.userId,
+        action: 'pms.website.portal_attached',
+        targetType: 'settings',
+        targetId: propertyId,
+        changes: { propertyId, portalId },
+      });
+
+      return readAccess(tx, propertyId, row.name);
+    });
+  });
+
+/**
+ * Takes the website off the portal it shares and makes it one of its own again, so its sign-in
+ * settings are its to edit. The shared portal and its accounts stay the organisation's.
+ */
+const detach = callsCore(PERMISSIONS.settingsManage)
+  .input(InProperty)
+  .output(Settings)
+  .handler(async ({ input, context: { member } }) => {
+    const { orgId } = member;
+    const { propertyId } = input;
+
+    const row = await withOrg(orgId, async (tx) => {
+      const property = await loadProperty(tx, propertyId);
+
+      return websiteRow(tx, orgId, propertyId, property.name);
+    });
+
+    if (!row.portalShared)
+      throw new ORPCError('BAD_REQUEST', { message: 'This website is on its own portal' });
+
+    await detachInCore(orgId, row.id).catch((error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'UNKNOWN_PORTAL') return;
+
+      throw error;
+    });
+
+    const portalId = await saveInCore(orgId, { id: row.id, name: row.name, origins: row.origins });
+
+    return withOrg(orgId, async (tx) => {
+      await keepPortalId(tx, propertyId, portalId);
+      await recordAudit(tx, {
+        orgId,
+        userId: member.userId,
+        action: 'pms.website.portal_detached',
+        targetType: 'settings',
+        targetId: propertyId,
+        changes: { propertyId, portalId },
+      });
+
+      return readAccess(tx, propertyId, row.name);
+    });
+  });
+
+export const websiteAccessProcedures = { get, update, updateSignIn, portals, attach, detach };

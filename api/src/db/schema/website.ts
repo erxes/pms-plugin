@@ -26,6 +26,8 @@ export const websiteAccess = table(
     name: text().notNull().default(WEBSITE_NAME),
     origins: text().array().notNull().default([]),
     portalId: text(),
+    /** The website shares a portal made in Settings › Portals (`portals.attach`); core owns its origins. */
+    portalShared: boolean().notNull().default(false),
   },
   (t) => [
     uniqueIndex('pms_website_access_org_property_key').on(t.orgId, t.propertyId),
