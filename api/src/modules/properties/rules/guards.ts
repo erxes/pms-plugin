@@ -1,8 +1,9 @@
 import { and, count, eq, gt, inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
-import { reservations } from '#/db/schema/reservations.ts';
-import { services } from '#/db/schema/services.ts';
+import { folios } from '#/db/schema/folios.ts';
+import { reservations, stays } from '#/db/schema/reservations.ts';
+import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail } from '#/lib/errors.ts';
 import { todayIn } from '#/lib/dates.ts';
 
@@ -75,6 +76,44 @@ export const assertNothingAhead = async (tx: Tx, property: Place) => {
       'PROPERTY_IN_USE',
       `${property.name} still has ${reservationsAhead} reservations to finish or cancel`,
       { reservations: reservationsAhead },
+    );
+  }
+};
+
+/**
+ * A property is deleted only while nothing was ever booked, stayed or charged there: reservations,
+ * stays, folios and service orders are the hotel's records and stay. Such a property is archived
+ * instead.
+ */
+export const assertNoHistory = async (tx: Tx, property: Place) => {
+  const [booked] = await tx
+    .select({ value: count() })
+    .from(reservations)
+    .where(eq(reservations.propertyId, property.id));
+
+  const reservationCount = booked?.value ?? 0;
+
+  const used =
+    reservationCount > 0 ||
+    (await some(
+      tx.select({ id: stays.id }).from(stays).where(eq(stays.propertyId, property.id)).limit(1),
+    )) ||
+    (await some(
+      tx.select({ id: folios.id }).from(folios).where(eq(folios.propertyId, property.id)).limit(1),
+    )) ||
+    (await some(
+      tx
+        .select({ id: serviceOrders.id })
+        .from(serviceOrders)
+        .where(eq(serviceOrders.propertyId, property.id))
+        .limit(1),
+    ));
+
+  if (used) {
+    throw fail(
+      'PROPERTY_HAS_HISTORY',
+      `${property.name} has reservations, stays or charges: archive it instead`,
+      { reservations: reservationCount },
     );
   }
 };

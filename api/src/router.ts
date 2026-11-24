@@ -12,6 +12,7 @@ import {
 } from '#/modules/inventory/procedures/search.ts';
 import { maintenanceProcedures } from '#/modules/maintenance/procedures/orders.ts';
 import { propertyProcedures } from '#/modules/properties/procedures/properties.ts';
+import { remove as removeProperty } from '#/modules/properties/procedures/remove.ts';
 import { roomTypeProcedures } from '#/modules/properties/procedures/roomTypes.ts';
 import { ratePlanProcedures } from '#/modules/rates/procedures/plans.ts';
 import { rateProcedures } from '#/modules/rates/procedures/rules.ts';
@@ -37,7 +38,7 @@ import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts'
 export const router = {
   settings: settingsProcedures,
   website: websiteAccessProcedures,
-  property: propertyProcedures,
+  property: { ...propertyProcedures, remove: removeProperty },
   roomType: roomTypeProcedures,
   room: { ...roomProcedures, ...blockProcedures },
   ratePlan: ratePlanProcedures,
