@@ -74,6 +74,8 @@ const CORE_ENGLISH = [
   /^Navigation bar$/,
   /^(January|February|March|April|May|June|July|August|September|October|November|December)( \d{4})?$/,
   /^(Su|Mo|Tu|We|Th|Fr|Sa)$/,
+  // The name core gives its test payment gateway, as it names QPay.
+  /^Test$/,
 ];
 
 /** Core's built-in role names (or their keys, until core's list loads), English in core too. */

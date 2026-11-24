@@ -1,0 +1,1 @@
+ALTER TABLE "pms_settings" ADD COLUMN "payment_gateway_ids" text[] DEFAULT '{}' NOT NULL;

@@ -62,6 +62,8 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   needs none. Rate plans still price the nights.
 - **PMS owns no payment.** A folio keeps charge lines and payment references. Online payments are
   core invoices (`payments.createInvoice`); core's `core.payment.*` events update the reference.
+  Settings › Payments picks core's gateways (`paymentGatewayIds`, one of each kind) and the desk
+  asks through one of them; none picked: the organisation's default gateway.
   An unpaid invoice is cancelled in core (the `void_invoices` job) once nothing is owed: the folio
   closes, the reservation ends, or the guest pays another way or through another invoice. Whatever leaves a closed folio unsettled reopens it: a late
   payment, a refund, nights taken off by an early check-out. Core's answers can arrive out of

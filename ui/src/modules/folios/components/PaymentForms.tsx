@@ -1,5 +1,5 @@
 import { RowAmount } from '~/components/AmountRow.tsx';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, fromAmountInput, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -125,6 +125,8 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
 export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const request = useMutation(orpc.payment.request.mutationOptions(useAfterSave()));
+  const gateways = useQuery(orpc.payment.gateways.queryOptions());
+  const offered = (gateways.data ?? []).filter((gateway) => gateway.offered);
   const amount = dueOf(folio, amountDue);
 
   const save = (form: FormData) =>
@@ -132,6 +134,7 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
       folioId: folio.id,
       amount: amountOf(form, folio.currency),
       expiresInMinutes: optionalInt(form, 'expiresInMinutes') ?? undefined,
+      gatewayId: text(form, 'gatewayId') || undefined,
       ...receiptOf(form),
     });
 
@@ -145,6 +148,18 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
       error={request.error}
       submit={t('Request')}
     >
+      {offered.length > 0 && (
+        <RowSelect
+          label={t('Gateway')}
+          icon={FIELD_ICONS.paymentMethod}
+          name="gatewayId"
+          options={offered.map((gateway) => gateway.id)}
+          names={Object.fromEntries(
+            offered.map((gateway) => [gateway.id, gateway.integrationName]),
+          )}
+          defaultValue={offered[0]?.id}
+        />
+      )}
       <RowAmount
         label={t('Amount')}
         currency={folio.currency}

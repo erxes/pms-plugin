@@ -66,6 +66,8 @@ export const settings = table(
       .array()
       .notNull()
       .default([...PAYMENT_METHODS]),
+    /** Core's gateways online payments go through, in the desk's order; none: the default one. */
+    paymentGatewayIds: text().array().notNull().default([]),
     requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
     notifications: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
     guestMessages: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),

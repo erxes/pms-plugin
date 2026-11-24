@@ -163,6 +163,8 @@ interface InvoiceAsked {
   expiresInMinutes?: number;
   taxBuyer?: TaxBuyer;
   taxReceipt?: boolean;
+  /** Core's gateway; none: the organisation's default. */
+  gatewayId?: string;
 }
 
 type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
@@ -194,6 +196,7 @@ export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: I
     expiresInMinutes: asked.expiresInMinutes,
     taxBuyer: asked.taxBuyer,
     taxReceipt: asked.taxReceipt,
+    gatewayId: asked.gatewayId,
   });
 
 /**

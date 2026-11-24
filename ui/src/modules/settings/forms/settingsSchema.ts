@@ -55,6 +55,7 @@ export const settingsSchema = (t: Translate) => {
     paymentMethods: z
       .array(z.enum(PAYMENT_METHODS))
       .min(1, t('payment-methods-required', 'Keep at least one payment method on')),
+    paymentGatewayIds: z.array(z.string()),
     requiredGuestDetails: z.array(z.enum(GUEST_DETAILS)),
     notifications: z.array(
       z.custom<NoticeRule>((value) => typeof value === 'object' && value !== null),
