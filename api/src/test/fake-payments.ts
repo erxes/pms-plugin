@@ -15,6 +15,7 @@ interface FakeInvoice {
   refunded?: number;
   cancelled?: boolean;
   expiresInMinutes: number | null;
+  gatewayId: string | null;
 }
 
 type FakeReceipt = Pick<
@@ -90,10 +91,29 @@ export const refuseInvoices = (org: string, message: string) => {
   refusals.set(org, message);
 };
 
+/** Core's gateways: two QPay accounts and Stripe on, StorePay off. */
+export const FAKE_GATEWAYS = [
+  { id: 'qpay-1', key: 'qpay', name: 'Hotel LLC', integrationName: 'QPay', pays: 'bank-qr' },
+  { id: 'qpay-2', key: 'qpay', name: 'Owner', integrationName: 'QPay', pays: 'bank-qr' },
+  { id: 'stripe-1', key: 'stripe', name: 'Cards', integrationName: 'Stripe', pays: 'card-wallet' },
+].map((gateway) => ({ ...gateway, status: 'active', settings: {}, createdAt: '2026-01-01' }));
+
+const OFF_GATEWAY = {
+  id: 'storepay-1',
+  key: 'storepay',
+  name: 'Installments',
+  integrationName: 'StorePay',
+  pays: 'installments',
+  status: 'disabled',
+  settings: {},
+  createdAt: '2026-01-01',
+};
+
 export const fakePayments = (org: string) => {
   const data = dataOf(org);
 
   return {
+    gateways: async () => ({ data: [...FAKE_GATEWAYS, OFF_GATEWAY] }),
     createInvoice: async (input: {
       amount: number;
       referenceType?: string;
@@ -102,6 +122,7 @@ export const fakePayments = (org: string) => {
       taxBuyer?: TaxBuyer;
       taxReceipt?: boolean;
       expiresInMinutes?: number;
+      gatewayId?: string;
     }) => {
       const refusal = refusals.get(org);
 
@@ -121,6 +142,7 @@ export const fakePayments = (org: string) => {
         taxBuyer: input.taxBuyer ?? null,
         taxReceipt: input.taxReceipt ?? true,
         expiresInMinutes: input.expiresInMinutes ?? null,
+        gatewayId: input.gatewayId ?? null,
       };
 
       data.invoices.set(invoice.id, invoice);

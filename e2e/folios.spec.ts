@@ -109,3 +109,48 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await page.getByRole('tab', { name: 'Дэлгэрэнгүй' }).last().click();
   await balanceIs(detail, 'MNT 0.00');
 });
+
+test('settings turn on a gateway and the desk asks for an online payment through it', async ({
+  page,
+  pms,
+  api,
+  hotel,
+}) => {
+  // Core's test gateway: nothing is charged. Light and dark each connect one; settings keep one
+  // of a kind on, so either is what the desk asks through.
+  const name = `PMS ${String(Date.now()).slice(-6)}`;
+
+  await api.integrations.connect({ key: 'test', name, keys: {} });
+
+  await page.goto('/pms/settings/payments');
+
+  const gateway = page.getByRole('switch', { name });
+
+  await expect(gateway).not.toBeChecked();
+  await gateway.click();
+  await expect(gateway).toBeChecked();
+  await expectMongolian(page);
+  await expectAccessible(page);
+  await page.getByRole('button', { name: 'Хадгалах' }).click();
+  await expect(page.getByRole('button', { name: 'Хадгалах' })).toBeDisabled();
+
+  const reservation = await book(pms, hotel);
+
+  await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
+
+  const detail = await openFolio(page, reservation.id);
+
+  await detail.getByRole('button', { name: 'Онлайн төлбөр хүсэх' }).click();
+  await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
+  await expectMongolian(page);
+  await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
+  await expect(detail).toContainText('Төлбөрийн хүсэлт илгээгдлээ');
+
+  const { payments } = await pms.folio.get({
+    id: (await pms.reservation.get({ id: reservation.id })).folio.id,
+  });
+
+  const invoice = await api.payments.getInvoice({ id: payments[0]?.invoiceId ?? '' });
+
+  expect(invoice.gatewayKind).toBe('test');
+});

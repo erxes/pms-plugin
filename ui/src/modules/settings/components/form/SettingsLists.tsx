@@ -11,6 +11,7 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { Choice } from '@/settings/types/formFields.ts';
+import { GatewayList } from './GatewayList.tsx';
 import { ToggleList } from './SettingsFields.tsx';
 import { Section } from './Section.tsx';
 import type { GuestDetail, PaymentMethod } from '@/settings/types/settings.ts';
@@ -64,6 +65,7 @@ export const Payments = () => {
           } satisfies Record<PaymentMethod, Choice>
         }
       />
+      <GatewayList />
     </Section>
   );
 };

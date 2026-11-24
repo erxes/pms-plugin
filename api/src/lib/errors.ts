@@ -122,6 +122,7 @@ export const ERRORS = {
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
+  GATEWAY_OFF: { status: 409, data: z.object({ gatewayId: z.string() }) },
   USE_REFUND: { status: 409 },
   REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int() }) },
   HAS_REFUNDS: { status: 409 },
