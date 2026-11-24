@@ -103,7 +103,11 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page).toHaveURL('/pms');
   await expect(page.getByRole('link', { name: first.name, exact: true })).toBeVisible();
   await expectAccessible(page);
+  // The list's row opens the side panel; the sidebar's link opens the property.
   await page.getByRole('table').getByText(second.name, { exact: true }).click();
+  await expect(page).toHaveURL(/\/pms\?panel=/);
+  await page.keyboard.press('Escape');
+  await page.getByRole('link', { name: second.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
   await expect(switcher).toContainText(second.name);
 });

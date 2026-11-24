@@ -41,6 +41,12 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
 
   expect((await pms.website.get({ propertyId: property?.id ?? '' })).portalId).toBeTruthy();
 
+  // The list opens the property in the side panel, without leaving the page.
+  await page.goto('/pms');
+  await page.getByRole('table').getByText(name, { exact: true }).click();
+  await expect(page).toHaveURL(/\/pms\?panel=/);
+  await expect(page.getByRole('textbox', { name: 'Утас' })).toHaveValue('70112233');
+
   await page.goto(`/pms/properties/${property?.id ?? ''}`);
   await expect(page.getByRole('textbox', { name: 'Утас' })).toHaveValue('70112233');
   await expect(page.getByRole('textbox', { name: 'Хот' })).toHaveValue('Улаанбаатар');
