@@ -110,29 +110,36 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await balanceIs(detail, 'MNT 0.00');
 });
 
-test('settings turn on a gateway and the desk asks for an online payment through it', async ({
+test('a property picks a payment account and the desk asks for an online payment through it', async ({
   page,
   pms,
   api,
   hotel,
 }) => {
-  // Core's test gateway: nothing is charged. Light and dark each connect one; settings keep one
-  // of a kind on, so either is what the desk asks through.
+  // Core's test gateway: nothing is charged. Light and dark each connect one, and each picks
+  // its own for its own hotel.
   const name = `PMS ${String(Date.now()).slice(-6)}`;
 
   await api.integrations.connect({ key: 'test', name, keys: {} });
 
-  await page.goto('/pms/settings/payments');
+  await page.goto(`/pms/settings/payments?property=${hotel.property.id}`);
 
-  const gateway = page.getByRole('switch', { name });
+  const account = page.getByRole('checkbox', { name: new RegExp(name) });
 
-  await expect(gateway).not.toBeChecked();
-  await gateway.click();
-  await expect(gateway).toBeChecked();
+  await expect(account).not.toBeChecked();
+  await expect(
+    page.getByText('Сонгоогүй бол байгууллагын үндсэн төлбөрийн хэрэгсэл.'),
+  ).toBeVisible();
+  await account.click();
+  await expect(account).toBeChecked();
   await expectMongolian(page);
   await expectAccessible(page);
-  await page.getByRole('button', { name: 'Хадгалах' }).click();
-  await expect(page.getByRole('button', { name: 'Хадгалах' })).toBeDisabled();
+  // Saved at once: no Save, and the pick is there after a reload.
+  await expect
+    .poll(async () => (await pms.property.payments({ propertyId: hotel.property.id })).gatewayIds)
+    .toHaveLength(1);
+  await page.reload();
+  await expect(page.getByRole('checkbox', { name: new RegExp(name) })).toBeChecked();
 
   const reservation = await book(pms, hotel);
 

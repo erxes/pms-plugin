@@ -21,6 +21,7 @@ import {
   voidPendingInvoices,
 } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { gatewayProcedures } from './gateways.ts';
 
 const PaymentRequest = FolioPayment.extend({
@@ -69,25 +70,18 @@ const request = callsCore(PERMISSIONS.paymentManage)
       taxBuyer: TaxBuyer.optional(),
       // False: no receipt for this payment.
       taxReceipt: z.boolean().optional(),
-      // One of the gateways PMS settings offer; without it, the first of them, else core's default.
+      // One of the gateways the folio's property offers (any active one when it offers none);
+      // without it, the property's first, else core's default.
       gatewayId: Id.optional(),
     }),
   )
   .output(PaymentRequest)
   .handler(async ({ input, context: { member } }) => {
-    const { folio, amount, dedupeKey, gatewayId } = await withOrg(member.orgId, async (tx) => {
+    const { folio, amount, dedupeKey, choice } = await withOrg(member.orgId, async (tx) => {
       const locked = await lockFolio(tx, input.folioId);
 
       assertOpen(locked);
       await assertMethodOn(tx, member.orgId, 'invoice');
-
-      const { paymentGatewayIds } = await settingsOf(tx, member.orgId);
-
-      if (input.gatewayId && !paymentGatewayIds.includes(input.gatewayId)) {
-        throw fail('GATEWAY_OFF', 'PMS settings do not offer that gateway', {
-          gatewayId: input.gatewayId,
-        });
-      }
 
       const due = (await totalOf(tx, locked.id)).balance;
       const asked = input.amount ?? due;
@@ -100,15 +94,17 @@ const request = callsCore(PERMISSIONS.paymentManage)
         folio: locked,
         amount: asked,
         dedupeKey: await invoiceKey(tx, locked, asked),
-        gatewayId: input.gatewayId ?? paymentGatewayIds[0],
+        choice: await paymentChoiceOf(tx, locked.propertyId),
       };
     });
 
+    const route = await routeInvoice(member.orgId, choice, input.gatewayId);
+
     const invoice = await createFolioInvoice(member.orgId, folio, {
       ...input,
+      ...route,
       amount,
       dedupeKey,
-      gatewayId,
     });
 
     const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));

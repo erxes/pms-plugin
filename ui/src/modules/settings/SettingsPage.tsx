@@ -12,6 +12,7 @@ import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsHome } from '@/settings/components/SettingsHome.tsx';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
+import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
 
 const Loading = () => (
@@ -79,6 +80,7 @@ export const SettingsPage = () => {
           {/* The pages that save at once, each drawn only while it is open. */}
           {section?.id === 'permissions' && <PermissionsSettings />}
           {section?.id === 'website' && <WebsiteApi />}
+          {section?.id === 'payments' && <PaymentsCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
             <SettingsForm settings={settings.data} usage={usage.data} />

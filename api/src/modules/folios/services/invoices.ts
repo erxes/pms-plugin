@@ -165,6 +165,8 @@ interface InvoiceAsked {
   taxReceipt?: boolean;
   /** Core's gateway; none: the organisation's default. */
   gatewayId?: string;
+  /** Core's eBarimt config that issues the receipt; none: the organisation's default. */
+  ebarimtId?: string;
 }
 
 type InvoicedFolio = Pick<FolioRow, 'id' | 'number' | 'currency' | 'reservationId'>;
@@ -197,6 +199,7 @@ export const createFolioInvoice = (orgId: string, folio: InvoicedFolio, asked: I
     taxBuyer: asked.taxBuyer,
     taxReceipt: asked.taxReceipt,
     gatewayId: asked.gatewayId,
+    ebarimtId: asked.ebarimtId,
   });
 
 /**

@@ -44,6 +44,12 @@ describe('desk settings', () => {
     await expect(client.settings.get()).resolves.toMatchObject({ paymentMethods: ['card'] });
   });
 
+  it('leaves gateways to each property', async () => {
+    const client = clientAs(newOrg());
+
+    expect(await client.settings.get()).not.toHaveProperty('paymentGatewayIds');
+  });
+
   it('refuses check-in until the guest has the details the settings need', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client);

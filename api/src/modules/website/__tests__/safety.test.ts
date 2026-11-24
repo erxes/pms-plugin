@@ -50,6 +50,28 @@ describe('website booking safety', () => {
     expect(coreInvoice(org, payment?.invoiceId ?? '')?.expiresInMinutes).toBeLessThanOrEqual(5);
   });
 
+  it('asks through the property’s first gateway and its eBarimt config', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const plan = await depositPlan(client, place, 30);
+    const key = await websiteKey(client, place.property.id);
+
+    await client.property.setPayments({
+      propertyId: place.property.id,
+      gatewayIds: ['stripe-1', 'qpay-1'],
+      ebarimtId: 'ebarimt-1',
+    });
+
+    const { code } = Booked.parse((await book(key, place, plan.id, 'routed')).body);
+
+    await call('/reservations/pay', key, { code, email: guest.email });
+
+    const [invoice] = payableInvoices(org);
+
+    expect(invoice).toMatchObject({ gatewayId: 'stripe-1', ebarimtId: 'ebarimt-1' });
+  });
+
   it('keeps each guest to their own booking when two share a phone number', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);

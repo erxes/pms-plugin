@@ -11,7 +11,6 @@ import {
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import type { Choice } from '@/settings/types/formFields.ts';
-import { GatewayList } from './GatewayList.tsx';
 import { ToggleList } from './SettingsFields.tsx';
 import { Section } from './Section.tsx';
 import type { GuestDetail, PaymentMethod } from '@/settings/types/settings.ts';
@@ -22,7 +21,7 @@ export const Payments = () => {
   return (
     <Section
       id="payments"
-      title={t('Payments')}
+      title={t('Payment methods')}
       description={t(
         'payments-hint',
         'How the desk can take money on a folio. A method that is off can’t be recorded or requested.',
@@ -30,7 +29,7 @@ export const Payments = () => {
     >
       <ToggleList
         name="paymentMethods"
-        label={t('Payment methods')}
+        label={t('On at the desk', 'On at the desk')}
         keepOne={t('pay-keep-one', 'At least one method stays on.')}
         options={
           {
@@ -65,7 +64,6 @@ export const Payments = () => {
           } satisfies Record<PaymentMethod, Choice>
         }
       />
-      <GatewayList />
     </Section>
   );
 };

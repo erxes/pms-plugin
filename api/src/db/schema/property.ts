@@ -66,7 +66,7 @@ export const settings = table(
       .array()
       .notNull()
       .default([...PAYMENT_METHODS]),
-    /** Core's gateways online payments go through, in the desk's order; none: the default one. */
+    /** Retired: each property picks its gateways now. Nothing reads or writes it. */
     paymentGatewayIds: text().array().notNull().default([]),
     requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
     notifications: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
@@ -103,6 +103,10 @@ export const properties = table(
     taxPercent: percent(),
     taxIncluded: boolean(),
     requireInspection: boolean(),
+    /** Core's gateways the property's invoices go through, the first shown first; none: the default. */
+    paymentGatewayIds: text().array().notNull().default([]),
+    /** Core's eBarimt config that issues its receipts; null: the organisation's default. */
+    ebarimtId: text(),
     createdBy: text().notNull(),
   },
   (t) => [
