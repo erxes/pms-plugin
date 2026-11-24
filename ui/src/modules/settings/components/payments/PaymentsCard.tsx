@@ -10,6 +10,7 @@ import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Section } from '@/settings/components/form/Section.tsx';
 import { useSavePayments } from '@/settings/hooks/payments/useSavePayments.ts';
+import { movedGateway, toggledGateway } from '@/settings/utils/gatewayOrder.ts';
 import { EbarimtPicker } from './EbarimtPicker.tsx';
 import { GatewayPicker } from './GatewayPicker.tsx';
 
@@ -79,7 +80,12 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
               labelledBy={heading}
               picked={gatewayIds}
               disabled={disabled}
-              onChange={(ids) => save({ gatewayIds: ids })}
+              onToggle={(id, on) =>
+                save((now) => ({ gatewayIds: toggledGateway(now.gatewayIds, id, on) }))
+              }
+              onMove={(id, by) =>
+                save((now) => ({ gatewayIds: movedGateway(now.gatewayIds, id, by) }))
+              }
             />
             {!gatewayIds.length && (
               <p className="text-xs text-muted-foreground">
@@ -105,7 +111,7 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
             configs={ebarimtConfigs}
             picked={ebarimtId}
             disabled={disabled}
-            onChange={(id) => save({ ebarimtId: id })}
+            onChange={(id) => save(() => ({ ebarimtId: id }))}
           />
         ) : (
           <Muted>

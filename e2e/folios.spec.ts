@@ -110,36 +110,70 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await balanceIs(detail, 'MNT 0.00');
 });
 
-test('a property picks a payment account and the desk asks for an online payment through it', async ({
+test('a property picks payment accounts in place and the desk asks for an online payment through one', async ({
   page,
   pms,
   api,
   hotel,
 }) => {
-  // Core's test gateway: nothing is charged. Light and dark each connect one, and each picks
+  // Core's test gateways: nothing is charged. Light and dark each connect two, and each picks
   // its own for its own hotel.
   const name = `PMS ${String(Date.now()).slice(-6)}`;
+  const first = `${name} A`;
+  const second = `${name} B`;
 
-  await api.integrations.connect({ key: 'test', name, keys: {} });
+  await api.integrations.connect({ key: 'test', name: first, keys: {} });
+  await api.integrations.connect({ key: 'test', name: second, keys: {} });
 
   await page.goto(`/pms/settings/payments?property=${hotel.property.id}`);
 
-  const account = page.getByRole('checkbox', { name: new RegExp(name) });
+  const list = page.getByRole('list', { name: 'Төлбөрийн данс' });
+  const row = (gateway: string) => list.getByRole('listitem').filter({ hasText: gateway });
+  const box = (gateway: string) => page.getByRole('checkbox', { name: new RegExp(gateway) });
 
-  await expect(account).not.toBeChecked();
+  const rowOrder = () =>
+    list
+      .getByRole('listitem')
+      .evaluateAll((items) => items.map((item) => item.querySelector('label')?.textContent ?? ''));
+
+  const saved = async () => {
+    const { gateways, gatewayIds } = await pms.property.payments({ propertyId: hotel.property.id });
+
+    return gatewayIds.map((id) => gateways.find((gateway) => gateway.id === id)?.name);
+  };
+
+  const before = await rowOrder();
+
+  await expect(box(first)).not.toBeChecked();
   await expect(
     page.getByText('Сонгоогүй бол байгууллагын үндсэн төлбөрийн хэрэгсэл.'),
   ).toBeVisible();
-  await account.click();
-  await expect(account).toBeChecked();
+  // Two quick ticks: neither is lost, and no row moves.
+  await box(second).click();
+  await box(first).click();
+  await expect(box(second)).toBeChecked();
+  await expect(box(first)).toBeChecked();
+  expect(await rowOrder()).toEqual(before);
+  await expect(row(second)).toContainText('Дараалал 1/2');
+  await expect(row(first)).toContainText('Дараалал 2/2');
   await expectMongolian(page);
   await expectAccessible(page);
-  // Saved at once: no Save, and the pick is there after a reload.
-  await expect
-    .poll(async () => (await pms.property.payments({ propertyId: hotel.property.id })).gatewayIds)
-    .toHaveLength(1);
+  // Saved at once, with no Save: the order is the order of the ticks.
+  await expect.poll(saved).toEqual([second, first]);
+
+  // Only the arrows change the order, and the rows stay where they are.
+  await page.getByRole('button', { name: `«${first}»-г дээш зөөх` }).click();
+  await expect(row(first)).toContainText('Дараалал 1/2');
+  await expect.poll(saved).toEqual([first, second]);
+  expect(await rowOrder()).toEqual(before);
+
+  await box(second).click();
+  await expect(box(second)).not.toBeChecked();
+  expect(await rowOrder()).toEqual(before);
+  await expect.poll(saved).toEqual([first]);
   await page.reload();
-  await expect(page.getByRole('checkbox', { name: new RegExp(name) })).toBeChecked();
+  await expect(box(first)).toBeChecked();
+  await expect(box(second)).not.toBeChecked();
 
   const reservation = await book(pms, hotel);
 
@@ -159,5 +193,8 @@ test('a property picks a payment account and the desk asks for an online payment
 
   const invoice = await api.payments.getInvoice({ id: payments[0]?.invoiceId ?? '' });
 
+  const { gateways } = await pms.property.payments({ propertyId: hotel.property.id });
+
   expect(invoice.gatewayKind).toBe('test');
+  expect(invoice.gatewayId).toBe(gateways.find((gateway) => gateway.name === first)?.id);
 });

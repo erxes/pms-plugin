@@ -6,8 +6,8 @@ import { orpc } from '~/orpc.ts';
 type Choice = { gatewayIds: string[]; ebarimtId: string | null };
 
 /**
- * Saves a change to the property's payments at once. The page shows it before the API answers,
- * and saves of one property go in order, so quick clicks are neither lost nor reordered.
+ * Saves a change to the property's payments at once. The page shows it in the same click, and
+ * saves of one property go in order, so quick clicks are neither lost nor reordered.
  */
 export const useSavePayments = (propertyId: string) => {
   const queryClient = useQueryClient();
@@ -18,13 +18,6 @@ export const useSavePayments = (propertyId: string) => {
   const save = useMutation(
     orpc.property.setPayments.mutationOptions({
       scope: { id: `pms-payments:${propertyId}` },
-      onMutate: async (next) => {
-        await queryClient.cancelQueries({ queryKey: shown });
-        queryClient.setQueryData(
-          shown,
-          (old) => old && { ...old, gatewayIds: next.gatewayIds, ebarimtId: next.ebarimtId },
-        );
-      },
       onError: (error) => toast({ variant: 'destructive', title: errorText(error) }),
       // The last save of a burst reads back what the API kept, and what the desk now offers.
       onSettled: () => {
@@ -36,16 +29,20 @@ export const useSavePayments = (propertyId: string) => {
     }),
   );
 
-  // Each change starts from what the page shows now, which earlier clicks already changed.
-  return (change: Partial<Choice>) => {
+  /**
+   * `change` gets what the page shows now, which earlier clicks already changed, so a click that
+   * lands before the page draws the last one still builds on it.
+   */
+  return (change: (now: Choice) => Partial<Choice>) => {
     const now = queryClient.getQueryData(shown);
 
     if (!now) return;
 
-    save.mutate({
-      propertyId,
-      gatewayIds: change.gatewayIds ?? now.gatewayIds,
-      ebarimtId: change.ebarimtId === undefined ? now.ebarimtId : change.ebarimtId,
-    });
+    const next = { gatewayIds: now.gatewayIds, ebarimtId: now.ebarimtId, ...change(now) };
+
+    // A read still on its way would draw the old choice over this one.
+    void queryClient.cancelQueries({ queryKey: shown });
+    queryClient.setQueryData(shown, { ...now, ...next });
+    save.mutate({ propertyId, ...next });
   };
 };
