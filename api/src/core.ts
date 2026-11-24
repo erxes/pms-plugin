@@ -149,7 +149,7 @@ export const manifest = {
   })),
   permissions: [
     permission(P.view, 'View properties, rooms, rates and the calendar'),
-    permission(P.propertyManage, 'Create, change and archive properties and room types'),
+    permission(P.propertyManage, 'Create, change, archive and delete properties and room types'),
     permission(P.roomManage, 'Create and change rooms'),
     permission(P.roomStatus, 'Change room status and block rooms'),
     permission(P.rateManage, 'Create and change rate plans and prices'),
