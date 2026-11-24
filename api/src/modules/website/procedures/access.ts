@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm';
 import { WebOrigin } from '@erxes/core-contract';
+import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { ORPCError } from '@orpc/server';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -98,11 +99,16 @@ const readAccess = async (tx: Tx, propertyId: string, name: string) => {
 };
 
 const get = signedIn
-  .use(({ context: { member }, next }) => {
-    needs(member, PERMISSIONS.settingsManage, 'see the website settings');
+  .use(
+    checksPermission(
+      signedIn.middleware(({ context: { member }, next }) => {
+        needs(member, PERMISSIONS.settingsManage, 'see the website settings');
 
-    return next();
-  })
+        return next();
+      }),
+      [PERMISSIONS.settingsManage],
+    ),
+  )
   .input(InProperty)
   .output(Settings)
   .handler(async ({ input: { propertyId }, context: { member } }) => {

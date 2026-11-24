@@ -1,3 +1,4 @@
+import { readsByPost } from '@erxes/core-contract/common';
 import { getTableColumns, isNull, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -228,6 +229,7 @@ const usage = reads(PERMISSIONS.view)
   });
 
 const me = signedIn
+  .route({ spec: readsByPost })
   .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
   .handler(({ context: { member } }) => ({
     userId: member.userId,

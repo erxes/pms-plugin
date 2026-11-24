@@ -1,4 +1,6 @@
+import { readsByPost } from '@erxes/core-contract/common';
 import type { PluginMember } from '@erxes/plugin-sdk';
+import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
@@ -16,25 +18,36 @@ const allowed = (member: PluginMember, action: Permission, change: boolean) => {
   }
 };
 
+/** The API document names `action` on each route, so the assistant offers it only to who holds it. */
 const inOrg = (action: Permission, change: boolean) =>
-  base.middleware(async ({ context: { member }, next }) => {
-    allowed(member, action, change);
+  checksPermission(
+    base.middleware(async ({ context: { member }, next }) => {
+      allowed(member, action, change);
 
-    return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
-  });
+      return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
+    }),
+    [action],
+  );
 
-export const reads = (action: Permission) => base.use(inOrg(action, false));
+/** A read. The API document marks it one (`readsByPost`), so agents and MCP clients run it without asking. */
+export const reads = (action: Permission) =>
+  base.route({ spec: readsByPost }).use(inOrg(action, false));
 
 export const writes = (action: Permission) => base.use(inOrg(action, true));
 
 export const signedIn = base;
 
 export const callsCore = (action: Permission) =>
-  base.use(({ context: { member }, next }) => {
-    allowed(member, action, true);
+  base.use(
+    checksPermission(
+      base.middleware(({ context: { member }, next }) => {
+        allowed(member, action, true);
 
-    return next();
-  });
+        return next();
+      }),
+      [action],
+    ),
+  );
 
 export const needs = (member: PluginMember, action: Permission, what: string) => {
   if (!member.can(action)) {
