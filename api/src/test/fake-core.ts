@@ -110,6 +110,17 @@ const products = (data: OrgData) => ({
 
     return product;
   },
+  lookup: async ({ ids }: { ids: string }) => {
+    assertUp(data);
+
+    return {
+      data: ids.split(',').flatMap((id) => {
+        const product = data.products.get(id);
+
+        return product ? [product] : [];
+      }),
+    };
+  },
   create: async (input: ProductFields & { name: string }) => {
     assertUp(data);
 
@@ -177,6 +188,18 @@ const products = (data: OrgData) => ({
   },
 });
 
+const files = (data: OrgData) => ({
+  get: async ({ id }: { id: string }) => {
+    assertUp(data);
+
+    const downloadUrl = data.files.get(id);
+
+    if (downloadUrl === undefined) throw missing();
+
+    return { id, downloadUrl };
+  },
+});
+
 const plans = new Map<string, 'full' | 'warning' | 'read_only' | 'off'>();
 
 /** What core says the organisation's plan lets the plugin do (`full` unless set). */
@@ -191,6 +214,7 @@ export const fakeCore = {
     return {
       customers: customers(data),
       products: products(data),
+      files: files(data),
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
@@ -262,4 +286,13 @@ export const setCoreDown = (org: string, down: boolean) => {
 /** Core refuses the organisation's next customer or product call with `refusal` (a 4xx). */
 export const refuseNextInCore = (org: string, refusal: ORPCError<string, unknown>) => {
   dataOf(org).refusal = refusal;
+};
+
+/** A file someone uploaded to erxes, at a storage link that lasts minutes. */
+export const addCoreFile = (org: string) => {
+  const id = randomUUID();
+
+  dataOf(org).files.set(id, `https://storage.example.com/${id}?signature=short-lived`);
+
+  return id;
 };

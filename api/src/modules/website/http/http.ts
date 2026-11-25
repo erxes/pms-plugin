@@ -83,7 +83,8 @@ const portalCall = async (req: Request, res: Response, next: NextFunction) => {
   next();
 };
 
-const TOO_MANY = {
+/** The body of a 429 on every route a website calls. */
+export const TOO_MANY = {
   code: 'RATE_LIMITED',
   status: 429,
   message: 'Too many requests, try again in a minute',

@@ -1,13 +1,17 @@
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { MEAL_PLANS, ratePlans } from '#/db/schema/rates.ts';
+import { roomTypeColumns } from '#/modules/inventory/availability.ts';
+import { fromPrices } from '#/modules/rates/services/fromPrice.ts';
+import { ratePlanColumns } from '#/modules/rates/services/quote.ts';
 import { properties, PROPERTY_TYPES, roomTypes } from '#/db/schema/property.ts';
 import { searchStay } from '#/modules/inventory/procedures/search.ts';
 import { rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { offeredTransfer, PublicBankAccount } from '#/modules/properties/rules/bankTransfer.ts';
 import { Day, Id } from '#/lib/validation.ts';
-import { type Site, site } from '../middleware/site.ts';
+import { type Site, site, siteReadsCore } from '../middleware/site.ts';
+import { photosOf } from '../services/photos.ts';
 import { fail } from '#/lib/errors.ts';
 
 const Tier = z.object({ withinDays: z.int(), penaltyPercent: z.int() });
@@ -23,6 +27,10 @@ const PublicRoomType = z.object({
   maxOccupancy: z.int(),
   bedConfiguration: z.string(),
   amenities: z.array(z.string()),
+  /** Photo addresses for `<img src>`, main image first; they need no key. */
+  images: z.array(z.string()),
+  /** The lowest night's price over the next 60 nights, for one adult; null: none is priced. */
+  fromPrice: z.int().nullable(),
 });
 
 const PublicRatePlan = z.object({
@@ -88,37 +96,55 @@ const list = site('catalog')
     items: await tx.select().from(properties).where(allowedTo(current)),
   }));
 
-const get = site('catalog')
+/** The property's details from PMS's own tables; photos come from erxes after. */
+const detailsOf = async (tx: Tx, current: Site, id: string) => {
+  const property = await propertyFor(tx, current, id);
+  const rules = await rulesFor(tx, current, property);
+
+  const types = await tx
+    .select(roomTypeColumns)
+    .from(roomTypes)
+    .where(and(eq(roomTypes.propertyId, property.id), eq(roomTypes.status, 'active')))
+    .orderBy(asc(roomTypes.name));
+
+  const plans = await tx
+    .select(ratePlanColumns)
+    .from(ratePlans)
+    .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
+    .orderBy(asc(ratePlans.name));
+
+  const prices = await fromPrices(tx, {
+    propertyId: property.id,
+    today: rules.today,
+    types,
+    plans,
+  });
+
+  return {
+    ...property,
+    ...rules,
+    roomTypes: types.map((type) => ({ ...type, fromPrice: prices.get(type.id) ?? null })),
+    ratePlans: plans.map((plan) => ({
+      ...plan,
+      cancellationPolicy: plan.cancellationPolicy.length
+        ? plan.cancellationPolicy
+        : rules.cancellationPolicy,
+    })),
+    bankTransfer: await offeredTransfer(tx, current.orgId, property),
+  };
+};
+
+const get = siteReadsCore('catalog')
   .route({ method: 'GET', path: '/properties/{id}', tags: ['Catalog'] })
   .input(z.object({ id: Id }))
   .output(PublicProperty)
-  .handler(async ({ input, context: { tx, site: current } }) => {
-    const property = await propertyFor(tx, current, input.id);
-    const rules = await rulesFor(tx, current, property);
-
-    const types = await tx
-      .select()
-      .from(roomTypes)
-      .where(and(eq(roomTypes.propertyId, property.id), eq(roomTypes.status, 'active')))
-      .orderBy(asc(roomTypes.name));
-
-    const plans = await tx
-      .select()
-      .from(ratePlans)
-      .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
-      .orderBy(asc(ratePlans.name));
+  .handler(async ({ input, context: { site: current } }) => {
+    const details = await withOrg(current.orgId, (tx) => detailsOf(tx, current, input.id));
+    const photos = await photosOf(current.orgId, details.roomTypes);
 
     return {
-      ...property,
-      ...rules,
-      roomTypes: types,
-      ratePlans: plans.map((plan) => ({
-        ...plan,
-        cancellationPolicy: plan.cancellationPolicy.length
-          ? plan.cancellationPolicy
-          : rules.cancellationPolicy,
-      })),
-      bankTransfer: await offeredTransfer(tx, current.orgId, property),
+      ...details,
+      roomTypes: details.roomTypes.map((type) => ({ ...type, images: photos.get(type.id) ?? [] })),
     };
   });
 

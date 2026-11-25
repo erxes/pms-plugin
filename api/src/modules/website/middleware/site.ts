@@ -78,6 +78,14 @@ export const site = (group: WebsiteGroup, changes = false) =>
     return withOrg(current.orgId, async (tx) => next({ context: { tx, member } }));
   });
 
+/** As a `site` that reads, with no transaction open, for procedures that also read from core. */
+export const siteReadsCore = (group: WebsiteGroup) =>
+  base.use(({ context: { site: current }, next }) => {
+    allowed(current, group);
+
+    return next();
+  });
+
 /** As a `site` that changes, with no transaction open, for procedures that call core first. */
 export const siteCallsCore = (group: WebsiteGroup) =>
   base.use(async ({ context: { site: current }, next }) => {

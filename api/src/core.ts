@@ -118,6 +118,8 @@ export const manifest = {
     'customers:write',
     'products:read',
     'products:write',
+    // Room type photos on the hotel's website (`modules/website/http/images.ts`).
+    'files:read',
     'payments:read',
     'payments:write',
     'notifications:write',
