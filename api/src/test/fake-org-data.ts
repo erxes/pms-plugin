@@ -8,6 +8,8 @@ export interface OrgData {
   customers: Map<string, Customer>;
   merged: Map<string, string>;
   products: Map<string, Product>;
+  /** Core's files: each one's storage link. */
+  files: Map<string, string>;
 }
 
 const orgs = new Map<string, OrgData>();
@@ -23,6 +25,7 @@ export const dataOf = (org: string) => {
     customers: new Map(),
     merged: new Map(),
     products: new Map(),
+    files: new Map(),
   };
 
   orgs.set(org, data);

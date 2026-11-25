@@ -24,14 +24,21 @@ Revoking the key in erxes stops its tokens within 15 minutes. Turning the proper
 
 **Limits** are per visitor in each organisation: 1200 calls a minute. A publishable key's caller is one visitor by address, at 300. A server with a secret key is one visitor unless it names the visitor it calls for in `X-Visitor-Ip` (their IP address). Past a limit, calls answer 429 until the minute ends; the `RateLimit` header says when. Each API server counts on its own, so with several servers the limit is that many times higher.
 
-| Group        | Route                                                                            | Purpose                                                                                |
-| ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| Catalog      | `GET /properties`                                                                | The active property for this portal, in an array                                       |
-| Catalog      | `GET /properties/{id}`                                                           | Details, policies, check-in times, tax, room types, rate plans with cancellation rules |
-| Availability | `GET /availability?propertyId=&checkIn=&checkOut=&adults=&children=&roomTypeId=` | Rooms left per room type, and each rate plan's price per night and total               |
-| Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                               |
-| Booking      | `POST /reservations`                                                             | Book the held room for a guest                                                         |
-| Booking      | `POST /reservations/lookup`, `/pay`, `/cancel`                                   | With the booking code and email: read, pay online, cancel                              |
+| Group        | Route                                                                            | Purpose                                                                                                              |
+| ------------ | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| Catalog      | `GET /properties`                                                                | The active property for this portal, in an array                                                                     |
+| Catalog      | `GET /properties/{id}`                                                           | Details, policies, check-in times, tax, room types with photos and "from" prices, rate plans with cancellation rules |
+| Availability | `GET /availability?propertyId=&checkIn=&checkOut=&adults=&children=&roomTypeId=` | Rooms left per room type, and each rate plan's price per night and total                                             |
+| Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                                                             |
+| Booking      | `POST /reservations`                                                             | Book the held room for a guest                                                                                       |
+| Booking      | `POST /reservations/lookup`, `/pay`, `/cancel`                                   | With the booking code and email: read, pay online, cancel                                                            |
+
+## Room types
+
+Each room type in `GET /properties/{id}` has:
+
+- `images`: photo addresses, main image first, from the room type's product in erxes (Products › its images). Put them straight in `<img src>`: `<plugin address>/public/images/{orgId}/{roomTypeId}/{fileId}` needs no token and redirects to a storage link that lasts a minute. It answers 404 once the room type, the property or the website's catalog is off, or the photo leaves the product. The list is empty while erxes does not answer.
+- `fromPrice`: the cheapest night, for one adult, over the next 60 nights from today in the property's time zone, across the active rate plans, on nights with a room free. It is a night's price as `/availability` shows it: before tax unless `taxIncluded`. Minimum and maximum stays are left out, so a stay may cost more a night. `null`: no such night has a price.
 
 ## Availability
 
@@ -72,7 +79,3 @@ A browser must run on one of the website's web addresses, with a publishable key
 - **Limits** on `/me` are per guest, on top of the visitor's: 300 calls a minute, 20 payments and cancels, 20 service orders and their cancels.
 
 The token lasts 15 minutes; a signed-out guest's token works until then.
-
-## Not here yet
-
-Photos: PMS stores none yet.

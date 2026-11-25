@@ -14,6 +14,7 @@ import { eventsRouter } from '#/events.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
+import { imagesRouter } from '#/modules/website/http/images.ts';
 import { router } from '#/router.ts';
 
 /** No member call needs more: a larger body is refused (413) before it is read. */
@@ -109,6 +110,8 @@ export const createApp = (log = logger) => {
   app.use('/portal/v1', websiteApi('/portal/v1'));
   app.use('/public/v1', websiteApi('/public/v1'));
   app.use('/customer', customerApi());
+  // Room type photos for the website's <img src>: no token.
+  app.use('/public/images', imagesRouter());
   // The plugin UI calls this API from web, at whatever address the organisation
   // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.

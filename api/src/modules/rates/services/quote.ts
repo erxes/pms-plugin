@@ -15,7 +15,13 @@ export const rateRuleColumns = rateColumns;
 
 export type RatePlanRow = Omit<typeof ratePlans.$inferSelect, 'orgId'>;
 
-type RateRow = Omit<typeof rates.$inferSelect, 'orgId'>;
+export type RateRow = Omit<typeof rates.$inferSelect, 'orgId'>;
+
+/** A plan priced off a parent uses the parent's rates, adjusted by its own percent. */
+export const pricedBy = (plan: RatePlanRow) => ({
+  ratePlanId: plan.parentId ?? plan.id,
+  adjustPercent: plan.parentId ? plan.adjustPercent : 0,
+});
 
 export const loadRatePlan = async (tx: Tx, id: string) =>
   found((await tx.select(planColumns).from(ratePlans).where(eq(ratePlans.id, id)))[0], 'rate_plan');
@@ -42,7 +48,7 @@ const outranks = (a: RateRow, b: RateRow) => {
   return index >= 0 && (left[index] ?? 0) > (right[index] ?? 0);
 };
 
-const rateFor = (rules: RateRow[], night: string) =>
+export const rateFor = (rules: RateRow[], night: string) =>
   rules
     .filter((rate) => covers(rate, night))
     .reduce<RateRow | undefined>(
@@ -50,17 +56,18 @@ const rateFor = (rules: RateRow[], night: string) =>
       undefined,
     );
 
-interface Party {
+export interface Party {
   adults: number;
   children: number;
 }
 
+export const fits = (type: RoomTypeRow, party: Party) =>
+  party.adults <= type.maxAdults &&
+  party.children <= type.maxChildren &&
+  party.adults + party.children <= type.maxOccupancy;
+
 const assertFits = (type: RoomTypeRow, party: Party) => {
-  if (
-    party.adults > type.maxAdults ||
-    party.children > type.maxChildren ||
-    party.adults + party.children > type.maxOccupancy
-  ) {
+  if (!fits(type, party)) {
     throw fail(
       'OCCUPANCY',
       `${type.name} takes up to ${type.maxAdults} adults and ${type.maxChildren} children, ${type.maxOccupancy} in all`,
@@ -69,7 +76,12 @@ const assertFits = (type: RoomTypeRow, party: Party) => {
   }
 };
 
-const nightPrice = (rate: RateRow, type: RoomTypeRow, party: Party, adjustPercent: number) => {
+export const nightPrice = (
+  rate: RateRow,
+  type: RoomTypeRow,
+  party: Party,
+  adjustPercent: number,
+) => {
   const extraAdults = Math.max(party.adults - type.baseOccupancy, 0);
 
   const extraChildren = Math.max(
@@ -119,12 +131,13 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
   assertLength(plan, dates.length);
   assertFits(roomType, request);
 
+  const { ratePlanId, adjustPercent: adjust } = pricedBy(plan);
+
   const rules = await tx
     .select(rateColumns)
     .from(rates)
-    .where(and(eq(rates.ratePlanId, plan.parentId ?? plan.id), eq(rates.roomTypeId, roomType.id)));
+    .where(and(eq(rates.ratePlanId, ratePlanId), eq(rates.roomTypeId, roomType.id)));
 
-  const adjust = plan.parentId ? plan.adjustPercent : 0;
   const kept = new Map((request.keep?.nights ?? []).map((night) => [night.date, night]));
 
   const nights = dates.map((date) => {
