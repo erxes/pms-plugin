@@ -1,6 +1,6 @@
 import { ACCOUNT_BANKS, mongolianBank } from '@erxes/core-contract/mongolianBanks';
 import { Button, Form, Input, Select, Skeleton, Switch } from 'erxes-ui';
-import { useFormContext } from 'react-hook-form';
+import { useFormContext, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -134,6 +134,18 @@ const OfferField = () => {
   );
 };
 
+/** Save, enabled once something changed: `useFormState` subscribes, as the compiled form can't. */
+const SaveButton = ({ saving }: { saving: boolean }) => {
+  const { t } = useTranslation('pms');
+  const { isDirty } = useFormState<BankTransferValues>();
+
+  return (
+    <Button type="submit" size="sm" className="self-end" disabled={saving || !isDirty}>
+      {t('Save')}
+    </Button>
+  );
+};
+
 const BankTransferForm = ({ property }: { property: Property }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
@@ -154,16 +166,7 @@ const BankTransferForm = ({ property }: { property: Property }) => {
           <AccountRow name="accountNumber" label={t('Account number')} numeric />
         </div>
         <AccountRow name="recipient" label={t('Recipient')} />
-        {!disabled && (
-          <Button
-            type="submit"
-            size="sm"
-            className="self-end"
-            disabled={saving || !form.formState.isDirty}
-          >
-            {t('Save')}
-          </Button>
-        )}
+        {!disabled && <SaveButton saving={saving} />}
       </form>
     </Form>
   );
