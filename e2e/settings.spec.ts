@@ -247,3 +247,56 @@ test('saving a PMS permission asks before removing stale plugin grants', async (
     await core.roles.remove({ key: role.key });
   }
 });
+
+test('a property’s bank transfer account is picked from the bank list and kept after a reload', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const propertyId = hotel.property.id;
+
+  await page.goto(`/pms/settings/payments?property=${propertyId}`);
+
+  const card = page.getByRole('form', { name: 'Банкны шилжүүлэг' });
+  const offer = card.getByRole('switch', { name: 'Санал болгох' });
+  const bank = card.getByRole('combobox', { name: /^Банк/u });
+  const accountNumber = card.getByRole('textbox', { name: 'Дансны дугаар' });
+  const recipient = card.getByRole('textbox', { name: 'Хүлээн авагч' });
+  const save = card.getByRole('button', { name: 'Хадгалах', exact: true });
+
+  await expect(
+    page.getByText(
+      'Харилцагч энэ дансанд шилжүүлнэ; мөнгө орж ирэхэд ажилтан төлбөрийг баталгаажуулна.',
+    ),
+  ).toBeVisible();
+  await expect(offer).not.toBeChecked();
+
+  // On with nothing filled in: each field asks for a value, and nothing is saved.
+  await offer.click();
+  await save.click();
+  await expect(card.getByText('Банкны шилжүүлэг асаалттай үед заавал бөглөнө')).toHaveCount(3);
+
+  await bank.click();
+  await page.getByRole('option', { name: 'Хаан банк', exact: true }).click();
+  await accountNumber.fill('5012345678');
+  await recipient.fill('Хаан Зочид Буудал ХХК');
+  await expectMongolian(page);
+  await expectAccessible(page);
+  await save.click();
+
+  const saved = async () =>
+    (await pms.property.list({})).items.find((property) => property.id === propertyId);
+
+  await expect.poll(saved).toMatchObject({
+    bankTransferOn: true,
+    bankCode: '050000',
+    bankAccountNumber: '5012345678',
+    bankRecipient: 'Хаан Зочид Буудал ХХК',
+  });
+
+  await page.reload();
+  await expect(offer).toBeChecked();
+  await expect(bank).toContainText('Хаан банк');
+  await expect(accountNumber).toHaveValue('5012345678');
+  await expect(recipient).toHaveValue('Хаан Зочид Буудал ХХК');
+});

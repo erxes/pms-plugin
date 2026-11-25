@@ -176,6 +176,13 @@
       "when": 1795547742632,
       "tag": "0024_glamorous_gravity",
       "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1795567857146,
+      "tag": "0025_bank_transfer",
+      "breakpoints": true
     }
   ]
 }

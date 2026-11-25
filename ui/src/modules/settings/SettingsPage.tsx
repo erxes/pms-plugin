@@ -11,6 +11,7 @@ import { PermissionsSettings } from '@/settings/components/permissions/Permissio
 import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
+import { BankTransferCard } from '@/settings/components/payments/BankTransferCard.tsx';
 import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
 
@@ -77,6 +78,7 @@ export const SettingsPage = () => {
           {section.id === 'permissions' && <PermissionsSettings />}
           {section.id === 'website' && <WebsiteApi />}
           {section.id === 'payments' && <PaymentsCard />}
+          {section.id === 'payments' && <BankTransferCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
             <SettingsForm settings={settings.data} usage={usage.data} />

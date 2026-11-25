@@ -44,6 +44,7 @@ const newPortal = (name: string, origins: string[]): Portal => {
     phoneConnectionId: null,
     phoneTexts: true,
     smsConnectionId: null,
+    mailConnectionId: null,
     fromEmail: null,
     replyTo: null,
     codeLanguage: 'en',

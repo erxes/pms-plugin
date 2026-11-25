@@ -78,6 +78,14 @@ const paidOn = async (tx: Tx, reservationId: string) => {
   return folio ? kept(await totalOf(tx, folio.id)) : 0;
 };
 
+/** What a website booking is paid up to: its deposit while pending, the whole stay once confirmed. */
+const targetOf = (reservation: ReservationRow) =>
+  reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
+
+/** What the booking owes now, by the same rule `/pay` asks it by. */
+export const owedNow = async (tx: Tx, reservation: ReservationRow) =>
+  Math.max(0, targetOf(reservation) - (await paidOn(tx, reservation.id)));
+
 export const shownReservation = async (tx: Tx, orgId: string, reservation: ReservationRow) => ({
   ...reservation,
   nights: reservation.price.nights,
@@ -215,10 +223,7 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
 
   if (!folio) throw fail('NO_FOLIO', 'This booking has no folio');
 
-  const target =
-    reservation.status === 'pending' ? reservation.depositAmount : reservation.totalAmount;
-
-  const amount = target - kept(await totalOf(tx, folio.id));
+  const amount = targetOf(reservation) - kept(await totalOf(tx, folio.id));
 
   if (amount < 1) throw fail('NOTHING_DUE', 'Nothing is due', { due: 0 });
 

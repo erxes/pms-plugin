@@ -31,6 +31,13 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
         <StatusBadge status={reservation.status} />
       </DetailRow>
+      {reservation.awaitingTransfer && (
+        <DetailRow label={t('Payment')} icon={FIELD_ICONS.paymentMethod}>
+          {t('awaiting-transfer', 'Awaiting bank transfer: reference {{number}}', {
+            number: reservation.number,
+          })}
+        </DetailRow>
+      )}
       {propertyName && (
         <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
           {propertyName}

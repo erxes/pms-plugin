@@ -8,6 +8,7 @@ import { customers } from '#/db/schema/customers.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
+import { websiteBookings } from '#/db/schema/website.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { Folio, folioColumns } from '#/modules/folios/models/model.ts';
 import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
@@ -49,7 +50,18 @@ const Detail = ReservationListed.extend({
   guests: z.array(Guest.extend({ isPrimary: z.boolean() })),
   folio: Folio.extend({ totals: Totals }),
   stay: Stay.nullable(),
+  /** Booked on the website to pay by bank transfer, and still pending: staff wait for the money. */
+  awaitingTransfer: z.boolean(),
 });
+
+const paysByTransfer = async (tx: Tx, reservationId: string) => {
+  const [booking] = await tx
+    .select({ payBy: websiteBookings.payBy })
+    .from(websiteBookings)
+    .where(eq(websiteBookings.reservationId, reservationId));
+
+  return booking?.payBy === 'bank_transfer';
+};
 
 const FILTER: FilterFields = {
   'subject.number': { expr: reservations.number, type: 'text' },
@@ -151,6 +163,8 @@ const get = reads(PERMISSIONS.reservationView)
       guests: people.map(({ isPrimary, ...guest }) => ({ ...shown(guest), isPrimary })),
       folio,
       stay,
+      awaitingTransfer:
+        reservation.status === 'pending' && (await paysByTransfer(tx, reservation.id)),
     };
   });
 
