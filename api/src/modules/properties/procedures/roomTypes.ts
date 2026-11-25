@@ -83,6 +83,9 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
+  .route({
+    summary: 'List room types with their property name and sellable room count; filter by property',
+  })
   .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
   .output(
     z.object({
@@ -128,6 +131,7 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .route({ summary: 'Get one room type by id' })
   .input(z.object({ id: Id }))
   .output(RoomType)
   .handler(async ({ input, context: { tx } }) => loadRoomType(tx, input.id));
@@ -223,6 +227,7 @@ const saveRoomTypes = async (
 };
 
 const create = callsCore(PERMISSIONS.propertyManage)
+  .route({ summary: 'Create a room type in a property and its per-night product in core' })
   .input(Fields.extend({ propertyId: Id }))
   .output(RoomType)
   .handler(async ({ input: { propertyId, ...draft }, context: { member } }) => {
@@ -232,6 +237,10 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const createMany = callsCore(PERMISSIONS.propertyManage)
+  .route({
+    summary:
+      'Create up to 50 room types in a property at once, each with a per-night core product; all or none',
+  })
   .input(z.object({ propertyId: Id, roomTypes: z.array(Fields).min(1).max(50) }))
   .output(z.object({ count: z.int() }))
   .handler(async ({ input, context: { member } }) => {
@@ -241,6 +250,9 @@ const createMany = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = callsCore(PERMISSIONS.propertyManage)
+  .route({
+    summary: 'Change a room type; a new name or description also renames its product in core',
+  })
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(RoomType)
   .handler(async ({ input: { id, ...fields }, context: { member } }) => {

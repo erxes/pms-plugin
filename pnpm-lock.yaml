@@ -67,8 +67,8 @@ importers:
         specifier: 0.1.0-v2.50
         version: 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/plugin-sdk':
-        specifier: 0.1.0-v2.50
-        version: 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)
+        specifier: 0.1.0-v2.51
+        version: 0.1.0-v2.51(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)
       '@opentelemetry/instrumentation-express':
         specifier: ^0.73.0
         version: 0.73.0(@opentelemetry/api@1.10.0)
@@ -84,9 +84,6 @@ importers:
       '@opentelemetry/sdk-node':
         specifier: ^0.301.1
         version: 0.301.2(@opentelemetry/api@1.10.0)
-      '@orpc/openapi':
-        specifier: 1.16.2
-        version: 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@orpc/server':
         specifier: 1.16.2
         version: 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
@@ -527,8 +524,8 @@ packages:
     peerDependencies:
       vite-plus: ^1.6.0
 
-  '@erxes/plugin-sdk@0.1.0-v2.50':
-    resolution: {integrity: sha512-AzSO43pk9psyQ070VsDDeLHuXD7zBTKgq1va8iet9eqmoTENOFoqW0xBHDN1YPym4itIFWI3nZJ36Kuub+95wQ==}
+  '@erxes/plugin-sdk@0.1.0-v2.51':
+    resolution: {integrity: sha512-lg1tKHz0dUrqXr+GOrOyWYbnGtfNIrPsW11RbCf16MbqZvfd/LmBNzgRzrDvGgTZn3SugA2bHE8pr9Imbhd2Lg==}
     peerDependencies:
       drizzle-orm: 0.45.4
 
@@ -5458,13 +5455,15 @@ snapshots:
       - '@typescript-eslint/parser'
       - eslint
 
-  '@erxes/plugin-sdk@0.1.0-v2.50(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)':
+  '@erxes/plugin-sdk@0.1.0-v2.51(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)':
     dependencies:
       '@erxes/core-contract': 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/json-schema': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
       '@orpc/openapi': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
       '@orpc/openapi-client': 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/server': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
       '@orpc/zod': 1.16.2(@opentelemetry/api@1.10.0)(@orpc/contract@1.16.2(@opentelemetry/api@1.10.0))(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3))(ws@8.21.3)(zod@4.6.7)
       drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       jose: 6.2.17
@@ -5482,7 +5481,6 @@ snapshots:
       - '@netlify/db'
       - '@op-engineering/op-sqlite'
       - '@opentelemetry/api'
-      - '@orpc/server'
       - '@planetscale/database'
       - '@prisma/client'
       - '@tanstack/query-core'
@@ -5509,13 +5507,15 @@ snapshots:
       - sqlite3
       - ws
 
-  '@erxes/plugin-sdk@0.1.0-v2.50(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)':
+  '@erxes/plugin-sdk@0.1.0-v2.51(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)':
     dependencies:
       '@erxes/core-contract': 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/json-schema': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@orpc/openapi': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@orpc/openapi-client': 1.16.2(@opentelemetry/api@1.10.0)
+      '@orpc/server': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
       '@orpc/zod': 1.16.2(@opentelemetry/api@1.10.0)(@orpc/contract@1.16.2(@opentelemetry/api@1.10.0))(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0))(ws@8.23.0)(zod@4.6.7)
       drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)
       jose: 6.2.17
@@ -5533,7 +5533,6 @@ snapshots:
       - '@netlify/db'
       - '@op-engineering/op-sqlite'
       - '@opentelemetry/api'
-      - '@orpc/server'
       - '@planetscale/database'
       - '@prisma/client'
       - '@tanstack/query-core'
@@ -6909,13 +6908,12 @@ snapshots:
   '@pms/api@file:api(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(ws@8.21.3)':
     dependencies:
       '@erxes/core-contract': 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
-      '@erxes/plugin-sdk': 0.1.0-v2.50(@opentelemetry/api@1.10.0)(@orpc/server@1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3))(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)
+      '@erxes/plugin-sdk': 0.1.0-v2.51(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)
       '@opentelemetry/instrumentation-express': 0.73.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-pg': 0.78.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-pino': 0.71.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/sdk-node': 0.301.2(@opentelemetry/api@1.10.0)
-      '@orpc/openapi': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
       '@orpc/server': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
       cors: 2.8.6
       drizzle-orm: 0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1)

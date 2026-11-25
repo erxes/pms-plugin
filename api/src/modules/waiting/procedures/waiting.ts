@@ -14,6 +14,10 @@ const Waiting = z.number().int().nonnegative().nullable();
 
 /** What waits for staff at one property: the numbers the sidebar shows beside its pages. */
 const counts = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'Count what waits at a property today: arrivals and departures due, open tasks, work and service orders',
+  })
   .input(z.object({ propertyId: Id }))
   .output(
     z.object({

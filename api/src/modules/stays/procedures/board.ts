@@ -83,6 +83,10 @@ const balancesOfReservations = async (tx: Tx, ids: string[]) => {
 };
 
 export const board = reads(PERMISSIONS.reservationView)
+  .route({
+    summary:
+      'Get the front desk board of a property for today: arrivals, overdue arrivals, departures, in house',
+  })
   .input(z.object({ propertyId: Id }))
   .output(
     z.object({

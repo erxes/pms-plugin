@@ -140,6 +140,10 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
 };
 
 const addCharge = callsCore(PERMISSIONS.folioCharge)
+  .route({
+    summary:
+      'Post a service or fee charge to an open folio, priced from a core product or a minor-unit price',
+  })
   .input(ChargeInput)
   .output(FolioItem)
   .handler(async ({ input, context: { member } }) => {
@@ -153,6 +157,10 @@ const addCharge = callsCore(PERMISSIONS.folioCharge)
   });
 
 const adjust = writes(PERMISSIONS.folioAdjust)
+  .route({
+    summary:
+      'Post an adjustment or discount line to a folio; amount in minor units, a discount always lowers it',
+  })
   .input(
     z.object({
       folioId: Id,
@@ -210,6 +218,9 @@ const lockedItem = async (tx: Tx, id: string) => {
 };
 
 const voidItem = writes(PERMISSIONS.folioAdjust)
+  .route({
+    summary: 'Void one charge line on an open folio with a reason, removing it from the balance',
+  })
   .input(z.object({ itemId: Id, reason: Short.min(1) }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -232,6 +243,7 @@ const voidItem = writes(PERMISSIONS.folioAdjust)
   });
 
 const transfer = writes(PERMISSIONS.folioAdjust)
+  .route({ summary: 'Move one charge line to another open folio in the same currency' })
   .input(z.object({ itemId: Id, toFolioId: Id }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {

@@ -89,6 +89,10 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'List rate plans with their price count and property name; filter by property or search',
+  })
   .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
   .output(
     z.object({
@@ -134,11 +138,16 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .route({ summary: 'Get one rate plan by id' })
   .input(z.object({ id: Id }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx } }) => loadRatePlan(tx, input.id));
 
 const create = writes(PERMISSIONS.rateManage)
+  .route({
+    summary:
+      'Create a rate plan for a property: stay limits in nights, deposit %, or derived from a parent by a %',
+  })
   .input(Fields.extend({ propertyId: Id }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -163,6 +172,10 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .route({
+    summary:
+      "Edit a rate plan's code, name, meal plan, stay limits in nights, deposit %, cancellation or parent",
+  })
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(RatePlan)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -198,6 +211,7 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const setStatus = writes(PERMISSIONS.ratePublish)
+  .route({ summary: 'Set a rate plan to draft, active or inactive' })
   .input(z.object({ id: Id, status: z.enum(RATE_PLAN_STATUSES) }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx, member } }) => {

@@ -16,6 +16,10 @@ import { roomTypeColumns } from '../availability.ts';
 import { fail } from '#/lib/errors.ts';
 
 const grid = reads(PERMISSIONS.reservationView)
+  .route({
+    summary:
+      'Get the room calendar of a property for 1 to 62 days (YYYY-MM-DD): rooms, reservations, blocks, holds',
+  })
   .input(z.object({ propertyId: Id, from: Day, to: Day }))
   .output(
     z.object({

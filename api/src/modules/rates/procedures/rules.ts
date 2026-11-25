@@ -74,6 +74,10 @@ const loadRate = async (tx: Tx, id: string) =>
   found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'price');
 
 const list = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      "List a rate plan's nightly prices per room type, with seasons and weekdays; amounts in minor units",
+  })
   .input(z.object({ ratePlanId: Id }))
   .output(z.object({ items: z.array(Rate) }))
   .handler(async ({ input, context: { tx } }) => ({
@@ -85,6 +89,10 @@ const list = reads(PERMISSIONS.view)
   }));
 
 const create = writes(PERMISSIONS.rateManage)
+  .route({
+    summary:
+      'Add a nightly price in minor units to a plan for a room type, optional YYYY-MM-DD season and weekdays 0=Sun',
+  })
   .input(Fields.extend({ ratePlanId: Id }))
   .output(Rate)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -103,6 +111,10 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .route({
+    summary:
+      'Replace a nightly price: amount and extras in minor units, YYYY-MM-DD season and weekdays 0=Sun',
+  })
   .input(Fields.extend({ id: Id }))
   .output(Rate)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -123,6 +135,7 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const remove = writes(PERMISSIONS.rateManage)
+  .route({ summary: 'Delete one nightly price from a rate plan; irreversible' })
   .input(z.object({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {

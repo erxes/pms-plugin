@@ -1,6 +1,5 @@
 import { bearerOf, verifyPluginSession } from '@erxes/plugin-sdk';
-import { pluginOpenApi } from '@erxes/plugin-sdk/openapi';
-import { OpenAPIHandler } from '@orpc/openapi/node';
+import { pluginOpenApi, pluginRestHandler } from '@erxes/plugin-sdk/openapi';
 import { onError } from '@orpc/server';
 import { BodyLimitPlugin, RPCHandler } from '@orpc/server/node';
 import cors from 'cors';
@@ -26,7 +25,7 @@ const rpc = new RPCHandler(router, {
   plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
 });
 
-const rest = new OpenAPIHandler(router, {
+const rest = pluginRestHandler(router, {
   interceptors: [onError(logFailure)],
   plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
 });

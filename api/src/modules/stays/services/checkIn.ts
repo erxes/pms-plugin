@@ -50,6 +50,10 @@ const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
 };
 
 export const checkIn = writes(PERMISSIONS.stayManage)
+  .route({
+    summary:
+      'Check in a confirmed reservation to a ready room, mark it occupied and post room charges to the folio',
+  })
   .input(
     z.object({
       reservationId: Id,

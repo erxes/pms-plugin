@@ -17,6 +17,9 @@ import { Room, stateOn } from '#/modules/rooms/services/status.ts';
 import { reads } from '#/orpc.ts';
 
 export const checkInRooms = reads(PERMISSIONS.stayManage)
+  .route({
+    summary: 'List the ready, free rooms a confirmed reservation can be checked in to today',
+  })
   .input(z.object({ reservationId: Id }))
   .output(z.object({ items: z.array(Room.pick({ id: true, number: true, state: true })) }))
   .handler(async ({ input, context: { tx } }) => {

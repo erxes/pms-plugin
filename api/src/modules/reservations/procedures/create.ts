@@ -191,6 +191,10 @@ export const createReservation = async (
 };
 
 const create = callsCore(PERMISSIONS.reservationManage)
+  .route({
+    summary:
+      'Book a room type and rate plan for YYYY-MM-DD dates, held or confirmed; creates new guests in core',
+  })
   .input(CreateInput)
   .output(Reservation)
   .handler(async ({ input: { customerId, guests, ...booking }, context: { member } }) => {
@@ -200,6 +204,10 @@ const create = callsCore(PERMISSIONS.reservationManage)
   });
 
 const duplicate = writes(PERMISSIONS.reservationManage)
+  .route({
+    summary:
+      'Copy a reservation into a new held one with the same room type, plan, dates and party, in one group',
+  })
   .input(z.object({ id: Id, groupName: Short.optional() }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -236,6 +244,10 @@ const duplicate = writes(PERMISSIONS.reservationManage)
   });
 
 const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
+  .route({
+    summary:
+      'Turn an inventory hold into a confirmed reservation for its room type and dates; creates new guests in core',
+  })
   .input(
     CreateInput.omit({
       propertyId: true,

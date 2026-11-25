@@ -1,7 +1,7 @@
 import { TaxBuyer } from '@erxes/core-contract';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { core, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
@@ -9,7 +9,13 @@ import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { settingsOf } from '#/modules/settings/procedures/settings.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
-import { assertOpen, FolioPayment, lockFolio, paymentColumns } from '../models/model.ts';
+import {
+  assertOpen,
+  FolioPayment,
+  loadPayment,
+  lockFolio,
+  paymentColumns,
+} from '../models/model.ts';
 import { balanceChanged, totalOf } from '../services/balances.ts';
 import { announcePayment } from '../services/announce.ts';
 import {
@@ -17,12 +23,12 @@ import {
   invoiceKey,
   payable,
   saveInvoice,
-  syncInvoice,
   voidPendingInvoices,
 } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { gatewayProcedures } from './gateways.ts';
+import { invoicePaymentProcedures } from './invoicePayments.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 const PaymentRequest = FolioPayment.extend({
@@ -51,13 +57,11 @@ export const assertMethodOn = async (
   }
 };
 
-const loadPayment = async (tx: Tx, id: string) =>
-  found(
-    (await tx.select(paymentColumns).from(folioPayments).where(eq(folioPayments.id, id)))[0],
-    'payment',
-  );
-
 const request = callsCore(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      'Create a core payment invoice for a folio balance (minor units) and return its QR code and links',
+  })
   .input(
     z.object({
       folioId: Id,
@@ -114,6 +118,10 @@ const request = callsCore(PERMISSIONS.paymentManage)
   });
 
 const record = writes(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      'Record a cash, card, bank transfer or other payment on an open folio; amount in minor units',
+  })
   .input(
     z.object({
       folioId: Id,
@@ -189,6 +197,9 @@ const record = writes(PERMISSIONS.paymentManage)
   });
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
+  .route({
+    summary: 'Remove a hand-recorded payment with no refunds from an open folio, with a reason',
+  })
   .input(z.object({ paymentId: Id, reason: Short.min(1) }))
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -237,6 +248,10 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
 // Money taken at the desk and handed back at the desk, most often a guest's overpaid balance in
 // cash. The refund is recorded, never removed, and is at most what the payment still holds.
 const refundRecorded = writes(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      'Record a desk refund of part or all of a hand-recorded payment; amount in minor units',
+  })
   .input(z.object({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -298,59 +313,11 @@ const refundRecorded = writes(PERMISSIONS.paymentManage)
     return refunded;
   });
 
-export const invoiceOf = async (orgOf: string, paymentId: string) => {
-  const payment = await withOrg(orgOf, (tx) => loadPayment(tx, paymentId));
-
-  if (!payment.invoiceId) {
-    throw fail('NOT_AN_INVOICE', 'This payment was recorded by hand');
-  }
-
-  return { payment, invoiceId: payment.invoiceId };
-};
-
-const refund = callsCore(PERMISSIONS.paymentManage)
-  .input(
-    z.object({
-      paymentId: Id,
-      amount: Money.min(1).optional(),
-      reason: z.string().trim().min(1).max(255),
-      manual: z.boolean().default(false),
-    }),
-  )
-  .output(FolioPayment)
-  .handler(async ({ input, context: { member } }) => {
-    const { payment, invoiceId } = await invoiceOf(member.orgId, input.paymentId);
-
-    if (payment.status !== 'paid')
-      throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
-
-    const { invoice } = await core.forOrg(member.orgId).payments.refund({
-      id: invoiceId,
-      amount: input.amount,
-      reason: input.reason,
-      manual: input.manual,
-      dedupeKey: `${payment.id}:${payment.refundedAmount}:${input.amount ?? 'rest'}`,
-    });
-
-    return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
-  });
-
-const refresh = callsCore(PERMISSIONS.paymentManage)
-  .input(z.object({ paymentId: Id }))
-  .output(FolioPayment)
-  .handler(async ({ input, context: { member } }) => {
-    const { invoiceId } = await invoiceOf(member.orgId, input.paymentId);
-    const invoice = await core.forOrg(member.orgId).payments.getInvoice({ id: invoiceId });
-
-    return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
-  });
-
 export const paymentProcedures = {
   ...gatewayProcedures,
+  ...invoicePaymentProcedures,
   request,
   record,
   cancelRecorded,
   refundRecorded,
-  refund,
-  refresh,
 };

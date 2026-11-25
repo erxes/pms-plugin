@@ -32,6 +32,7 @@ const selectListed = (tx: Tx) =>
     .innerJoin(properties, eq(properties.id, housekeepingTasks.propertyId));
 
 export const get = reads(PERMISSIONS.housekeepingView)
+  .route({ summary: 'Get one housekeeping task by id, with its room number and property name' })
   .input(z.object({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
@@ -39,6 +40,10 @@ export const get = reads(PERMISSIONS.housekeepingView)
   );
 
 export const list = reads(PERMISSIONS.housekeepingView)
+  .route({
+    summary:
+      'List housekeeping tasks, newest first; filter by property, room, statuses, assignee or search',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),

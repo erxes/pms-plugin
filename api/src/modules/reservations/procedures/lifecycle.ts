@@ -97,6 +97,10 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
 };
 
 const confirm = writes(PERMISSIONS.reservationConfirm)
+  .route({
+    summary:
+      'Confirm a pending reservation so it keeps its room; refused once its check-out date has passed',
+  })
   .input(z.object({ id: Id }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -174,11 +178,19 @@ export const cancelReservation = async (
 };
 
 const cancel = writes(PERMISSIONS.reservationCancel)
+  .route({
+    summary:
+      'Cancel a pending or confirmed reservation for good; posts its cancellation fee to the folio unless waived',
+  })
   .input(Cancelling)
   .output(Reservation)
   .handler(({ input, context: { tx, member } }) => cancelReservation(tx, member, input));
 
 const noShow = writes(PERMISSIONS.reservationCancel)
+  .route({
+    summary:
+      'Mark a confirmed reservation a no-show from its arrival day and post the no-show fee unless waived',
+  })
   .input(z.object({ id: Id, waiveFee: z.boolean().default(false) }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {

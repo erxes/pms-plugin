@@ -226,6 +226,10 @@ export const releaseBlocksOf = async (tx: Tx, member: PluginMember, maintenanceO
 };
 
 const block = writes(PERMISSIONS.roomStatus)
+  .route({
+    summary:
+      'Take a room out of order or service from a YYYY-MM-DD day (default today) to an end day, or open-ended',
+  })
   .input(
     z.object({
       roomId: Id,
@@ -239,6 +243,10 @@ const block = writes(PERMISSIONS.roomStatus)
   .handler(async ({ input, context: { tx, member } }) => blockRoom(tx, member, input));
 
 const unblock = writes(PERMISSIONS.roomStatus)
+  .route({
+    summary:
+      'Release a room block; a started block returns the room dirty and clears its maintenance out-of-order flag',
+  })
   .input(z.object({ id: Id }))
   .output(Block)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -251,6 +259,10 @@ const unblock = writes(PERMISSIONS.roomStatus)
   });
 
 const blocks = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      "List a property's room blocks, latest first, up to 500; open ones only unless open is false",
+  })
   .input(z.object({ propertyId: Id, roomId: Id.optional(), open: z.boolean().default(true) }))
   .output(z.object({ items: z.array(Block.extend({ roomNumber: z.string() })) }))
   .handler(async ({ input, context: { tx } }) => ({

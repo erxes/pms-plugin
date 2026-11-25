@@ -58,6 +58,10 @@ const openWork = async (tx: Tx, propertyId: string) => {
 };
 
 const overview = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      "Today's snapshot of a property: occupancy, arrivals, departures, room states, open work; money in minor units",
+  })
   .input(z.object({ propertyId: Id }))
   .output(
     z.object({
@@ -232,6 +236,10 @@ const workOf = async (
 };
 
 const summary = reads(PERMISSIONS.reportView)
+  .route({
+    summary:
+      'Report a property over YYYY-MM-DD from..to (inclusive, max 366 days): occupancy, revenue in minor units, work',
+  })
   .input(z.object({ propertyId: Id, from: DayInput, to: DayInput }))
   .output(
     z.object({
