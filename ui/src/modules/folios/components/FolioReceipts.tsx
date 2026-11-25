@@ -55,7 +55,8 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
   );
 
   const current = receipts.data?.find(
-    (receipt) => receipt.invoiceId === payment.invoiceId && inForce(receipt),
+    (receipt) =>
+      receipt.invoiceId !== null && receipt.invoiceId === payment.invoiceId && inForce(receipt),
   );
 
   return (
@@ -234,7 +235,10 @@ export const FolioReceipts = ({
             actions={
               <ReceiptActions
                 receipt={receipt}
-                payment={folio.payments.find((payment) => payment.invoiceId === receipt.invoiceId)}
+                payment={folio.payments.find(
+                  (payment) =>
+                    receipt.invoiceId !== null && payment.invoiceId === receipt.invoiceId,
+                )}
                 onEmail={onEmail}
               />
             }

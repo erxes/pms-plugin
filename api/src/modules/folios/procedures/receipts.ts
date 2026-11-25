@@ -12,7 +12,8 @@ import { invoiceOf } from './payments.ts';
 /** A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. */
 const Receipt = z.object({
   id: z.string(),
-  invoiceId: z.string(),
+  // Null for a receipt core recorded without an invoice of its own.
+  invoiceId: z.string().nullable(),
   kind: z.enum(['put', 'return']),
   status: EbarimtReceiptStatus,
   buyerType: z.string().nullable(),
