@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { withOrg } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import {
   Booking,
   createReservation,
@@ -13,8 +13,10 @@ import { propertyFor } from './catalog.ts';
 import { codeOf, rememberBooking } from '../services/codes.ts';
 import { hideCoreRefusal } from '../rules/own.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
-import { PublicReservation, shownReservation } from './reservations.ts';
-import { site, siteCallsCore } from '../middleware/site.ts';
+import { owedNow, PublicReservation, shownReservation } from './reservations.ts';
+import { PAY_BY } from '#/db/schema/website.ts';
+import { offeredTransfer, PublicBankAccount } from '#/modules/properties/rules/bankTransfer.ts';
+import { type Site, site, siteCallsCore } from '../middleware/site.ts';
 import { fail } from '#/lib/errors.ts';
 
 const PublicHold = z.object({
@@ -114,6 +116,27 @@ const Guest = z.object({
   phone: z.union([z.string().trim().min(3).max(40), z.literal('')]).default(''),
 });
 
+/**
+ * The account a bank-transfer booking is paid to. A property that offers none refuses it, as
+ * the desk refuses a method that is off.
+ */
+const transferAccount = async (tx: Tx, current: Site, propertyId: string) => {
+  const account = await offeredTransfer(
+    tx,
+    current.orgId,
+    await propertyFor(tx, current, propertyId),
+  );
+
+  if (!account) {
+    throw fail('METHOD_OFF', 'This property takes no bank transfers', { method: 'bank_transfer' });
+  }
+
+  return account;
+};
+
+/** What the guest transfers, where to, and the reservation number to write in the note. */
+const Transfer = PublicBankAccount.extend({ amount: z.int(), reference: z.string() });
+
 const reserve = siteCallsCore('booking')
   .route({ method: 'POST', path: '/reservations', tags: ['Booking'] })
   .input(
@@ -124,10 +147,18 @@ const reserve = siteCallsCore('booking')
       children: z.int().min(0).max(50).default(0),
       guest: Guest,
       specialRequests: Text.default(''),
+      // `bank_transfer`: the guest transfers to the property's account and staff confirm it.
+      payBy: z.enum(PAY_BY).default('online'),
       idempotencyKey: IdempotencyKey,
     }),
   )
-  .output(PublicReservation.extend({ code: z.string() }))
+  .output(
+    PublicReservation.extend({
+      code: z.string(),
+      // Set for a bank-transfer booking: the account, what to send and the reference.
+      bankTransfer: Transfer.nullable(),
+    }),
+  )
   .handler(async ({ input, context: { site: current, member } }) => {
     const bookingOn = (hold: Awaited<ReturnType<typeof loadHold>>, confirm: boolean) =>
       Booking.parse({
@@ -154,6 +185,8 @@ const reserve = siteCallsCore('booking')
       // A repeated call: the reservation is there, and is answered below as it was made.
       if (hold.status === 'confirmed') return false;
 
+      if (input.payBy === 'bank_transfer') await transferAccount(tx, current, hold.propertyId);
+
       if (!hold.live) throw fail('HOLD_GONE', 'That hold has expired or was released');
 
       return (await priceBooking(tx, member, bookingOn(hold, false))).deposit === 0;
@@ -179,16 +212,34 @@ const reserve = siteCallsCore('booking')
         });
       }
 
-      await rememberBooking(tx, {
+      const payBy = await rememberBooking(tx, {
         orgId: current.orgId,
         reservationId: reservation.id,
         email: input.guest.email,
         customerId: current.customer?.customerId ?? null,
+        payBy: input.payBy,
       });
+
+      // Null only if the property stopped offering it since the booking was made.
+      const account =
+        payBy === 'bank_transfer'
+          ? await offeredTransfer(
+              tx,
+              current.orgId,
+              await propertyFor(tx, current, reservation.propertyId),
+            )
+          : null;
+
+      const bankTransfer = account && {
+        ...account,
+        amount: await owedNow(tx, reservation),
+        reference: reservation.number,
+      };
 
       return {
         ...(await shownReservation(tx, current.orgId, reservation)),
         code: codeOf(current.orgId, reservation.id),
+        bankTransfer,
       };
     });
   });

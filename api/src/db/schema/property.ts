@@ -107,6 +107,13 @@ export const properties = table(
     paymentGatewayIds: text().array().notNull().default([]),
     /** Core's eBarimt config that issues its receipts; null: the organisation's default. */
     ebarimtId: text(),
+    /** Whether guests may pay by bank transfer to the account below; offered only when complete. */
+    bankTransferOn: boolean().notNull().default(false),
+    /** The account's bank, by its interbank code (`@erxes/core-contract/mongolianBanks`). */
+    bankCode: text(),
+    bankAccountNumber: text().notNull().default(''),
+    /** The account holder's name, as the guest's bank shows it. */
+    bankRecipient: text().notNull().default(''),
     createdBy: text().notNull(),
   },
   (t) => [

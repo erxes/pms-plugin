@@ -5,6 +5,9 @@ import { properties } from './property.ts';
 
 export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
 
+/** How a website guest said they would pay: online through core, or by bank transfer. */
+export const PAY_BY = ['online', 'bank_transfer'] as const;
+
 /**
  * A property's website: what its server may do through the website API, and where its guests
  * sign in. The row is the plugin's record on a portal in core (`portalId`, null until a member
@@ -57,6 +60,7 @@ export const websiteBookings = table(
     codeHash: text().notNull(),
     email: text().notNull(),
     customerId: text(),
+    payBy: text({ enum: PAY_BY }).notNull().default('online'),
   },
   (t) => [
     uniqueIndex('pms_website_bookings_org_reservation_key').on(t.orgId, t.reservationId),

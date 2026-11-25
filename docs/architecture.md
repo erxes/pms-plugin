@@ -211,7 +211,7 @@ which uses the email or phone core has for them.
   A guest still in house after their check-out day keeps the room off sale for that night, and
   the late check-out reminder names them, but the extra nights are charged only when the desk
   extends the stay.
-- Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online).
+- Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online, or by a bank transfer staff record on its folio).
 - Split folios, city ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.

@@ -23,6 +23,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { gatewayProcedures } from './gateways.ts';
+import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 const PaymentRequest = FolioPayment.extend({
   qrImage: z.string().nullable(),
@@ -164,6 +165,9 @@ const record = writes(PERMISSIONS.paymentManage)
     });
 
     if (balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);
+
+    // A website booking's deposit sent by bank transfer, now recorded: it is booked, as when paid online.
+    await confirmIfDepositPaid(tx, member.orgId, folio.id);
 
     await announcePayment(tx, folio, payment, {
       orgId: member.orgId,

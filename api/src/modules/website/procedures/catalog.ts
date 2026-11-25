@@ -5,6 +5,7 @@ import { MEAL_PLANS, ratePlans } from '#/db/schema/rates.ts';
 import { properties, PROPERTY_TYPES, roomTypes } from '#/db/schema/property.ts';
 import { searchStay } from '#/modules/inventory/procedures/search.ts';
 import { rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { offeredTransfer, PublicBankAccount } from '#/modules/properties/rules/bankTransfer.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { type Site, site } from '../middleware/site.ts';
 import { fail } from '#/lib/errors.ts';
@@ -60,6 +61,8 @@ const PublicProperty = PropertySummary.extend({
   taxIncluded: z.boolean(),
   roomTypes: z.array(PublicRoomType),
   ratePlans: z.array(PublicRatePlan),
+  /** The account a guest may transfer to when booking (`payBy: bank_transfer`); null: not offered. */
+  bankTransfer: PublicBankAccount.nullable(),
 });
 
 const noSuchProperty = () => fail('NOT_FOUND', 'No such property', { record: 'property' });
@@ -115,6 +118,7 @@ const get = site('catalog')
           ? plan.cancellationPolicy
           : rules.cancellationPolicy,
       })),
+      bankTransfer: await offeredTransfer(tx, current.orgId, property),
     };
   });
 
