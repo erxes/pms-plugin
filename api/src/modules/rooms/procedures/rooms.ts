@@ -79,6 +79,10 @@ const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() 
 const MOST_ROOMS = 2000;
 
 const list = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      "List rooms with today's state; filter by property, room type or search; up to 2000 unless paged",
+  })
   .input(
     Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() })
       .extend(OptionalPage.shape)
@@ -132,6 +136,7 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .route({ summary: "Get one room by id with its state today in the property's time zone" })
   .input(z.object({ id: Id }))
   .output(Room)
   .handler(async ({ input, context: { tx } }) => {
@@ -142,6 +147,10 @@ const get = reads(PERMISSIONS.view)
   });
 
 const create = writes(PERMISSIONS.roomManage)
+  .route({
+    summary:
+      'Add a room to a property under one of its room types; the number must be unique in the property',
+  })
   .input(Fields.extend({ propertyId: Id }))
   .output(Room)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -159,6 +168,10 @@ const create = writes(PERMISSIONS.roomManage)
   });
 
 const createMany = writes(PERMISSIONS.roomManage)
+  .route({
+    summary:
+      'Add up to 200 rooms of one room type at once by number; fails whole if any number is taken',
+  })
   .input(
     Fields.omit({ number: true }).extend({
       propertyId: Id,
@@ -198,6 +211,10 @@ const createMany = writes(PERMISSIONS.roomManage)
   });
 
 const update = writes(PERMISSIONS.roomManage)
+  .route({
+    summary:
+      'Edit a room; changing its type or making it unsellable fails if it holds or would oversell bookings',
+  })
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Room)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
@@ -233,6 +250,9 @@ const update = writes(PERMISSIONS.roomManage)
   });
 
 const setStatus = writes(PERMISSIONS.roomStatus)
+  .route({
+    summary: 'Set a vacant room to clean, dirty or inspected by hand; an occupied room is refused',
+  })
   .input(
     z.object({
       id: Id,

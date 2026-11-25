@@ -19,6 +19,10 @@ import {
 import { complete, inspect, reopen } from '../services/cleaning.ts';
 
 const create = writes(PERMISSIONS.housekeepingManage)
+  .route({
+    summary:
+      'Create a housekeeping task for a room, optionally assigned, with a due ISO date-time and checklist',
+  })
   .input(
     z.object({
       roomId: Id,
@@ -42,6 +46,10 @@ const create = writes(PERMISSIONS.housekeepingManage)
   });
 
 const assign = writes(PERMISSIONS.housekeepingManage)
+  .route({
+    summary:
+      'Assign or unassign an open or in-progress task, set its priority or due time; notifies a new assignee',
+  })
   .input(
     z.object({
       id: Id,
@@ -81,6 +89,7 @@ const assign = writes(PERMISSIONS.housekeepingManage)
   });
 
 const start = writes(PERMISSIONS.housekeepingWork)
+  .route({ summary: 'Start an open housekeeping task and assign it to the signed-in member' })
   .input(z.object({ id: Id }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -101,6 +110,7 @@ const start = writes(PERMISSIONS.housekeepingWork)
   });
 
 const cancel = writes(PERMISSIONS.housekeepingManage)
+  .route({ summary: 'Cancel an open or in-progress housekeeping task' })
   .input(z.object({ id: Id }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {

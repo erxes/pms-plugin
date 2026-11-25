@@ -21,6 +21,10 @@ import { leaveEarly } from './leaveEarly.ts';
 import { lockStay, Stay, stayColumns } from '../models/model.ts';
 
 export const checkOut = writes(PERMISSIONS.stayManage)
+  .route({
+    summary:
+      'Check out an in-house stay; the room turns dirty, an early leave may charge a fee, an unpaid folio may refuse',
+  })
   .input(
     z.object({
       id: Id,

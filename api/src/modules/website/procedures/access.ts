@@ -6,7 +6,7 @@ import { PERMISSIONS, core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { WEBSITE_GROUPS, websiteAccess } from '#/db/schema/website.ts';
-import { callsCore, needs, signedIn, writes } from '#/orpc.ts';
+import { callsCore, reads, readsCore, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { joinPortal, keepPortal, PortalChoice, websiteRow } from '../services/corePortal.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
@@ -73,23 +73,24 @@ const readAccess = async (tx: Tx, propertyId: string) => {
   };
 };
 
-const get = signedIn
-  .use(({ context: { member }, next }) => {
-    needs(member, PERMISSIONS.settingsManage, 'see the website settings');
-
-    return next();
+const get = reads(PERMISSIONS.settingsManage)
+  .route({
+    summary:
+      "Get a property's public website API settings: on or off, allowed groups, domain, portal and address",
   })
   .input(InProperty)
   .output(Settings)
-  .handler(async ({ input: { propertyId }, context: { member } }) =>
-    withOrg(member.orgId, async (tx) => {
-      await loadProperty(tx, propertyId);
+  .handler(async ({ input: { propertyId }, context: { tx } }) => {
+    await loadProperty(tx, propertyId);
 
-      return readAccess(tx, propertyId);
-    }),
-  );
+    return readAccess(tx, propertyId);
+  });
 
 const update = writes(PERMISSIONS.settingsManage)
+  .route({
+    summary:
+      "Turn a property's website API on or off and set what it exposes; each group adds the ones it needs",
+  })
   .input(
     InProperty.extend({
       enabled: z.boolean(),
@@ -121,6 +122,10 @@ const update = writes(PERMISSIONS.settingsManage)
 
 /** The public booking site's host name, for staff and the site's developers; core never sees it. */
 const setDomain = writes(PERMISSIONS.settingsManage)
+  .route({
+    summary:
+      "Set or clear the host name of a property's public booking site, such as book.example.mn",
+  })
   .input(InProperty.extend({ domain: Domain }))
   .output(Settings)
   .handler(async ({ input: { propertyId, domain }, context: { tx, member } }) => {
@@ -145,12 +150,10 @@ const setDomain = writes(PERMISSIONS.settingsManage)
  * The organisation's portals, each with the plugins already on it: where a website may go. For
  * the property create form too, which has no property yet.
  */
-const portals = signedIn
-  .use(({ context: { member }, next }) => {
-    if (!member.can(PERMISSIONS.propertyManage))
-      needs(member, PERMISSIONS.settingsManage, 'see the portals');
-
-    return next();
+const portals = readsCore([PERMISSIONS.settingsManage, PERMISSIONS.propertyManage])
+  .route({
+    summary:
+      "List the organisation's core portals with the plugins on each, where a property website can go",
   })
   .output(z.array(z.object({ id: z.string(), name: z.string(), plugins: z.array(z.string()) })))
   .handler(async ({ context: { member } }) => {
@@ -164,6 +167,9 @@ const portals = signedIn
  * called before the website's transaction, which then keeps the portal id with its audit entry.
  */
 const setPortal = callsCore(PERMISSIONS.settingsManage)
+  .route({
+    summary: "Move a property's website to an existing core portal or a new one created in core",
+  })
   .input(InProperty.extend({ portal: PortalChoice }))
   .output(Settings)
   .handler(async ({ input: { propertyId, portal }, context: { member } }) => {

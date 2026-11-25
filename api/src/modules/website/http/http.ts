@@ -1,5 +1,5 @@
 import { PortalRequestError, verifyCustomerToken, verifyPortalRequest } from '@erxes/plugin-sdk';
-import { OpenAPIHandler } from '@orpc/openapi/node';
+import { pluginRestHandler } from '@erxes/plugin-sdk/openapi';
 import { onError } from '@orpc/server';
 import { BodyLimitPlugin } from '@orpc/server/node';
 import cors from 'cors';
@@ -39,7 +39,7 @@ const noRoute = (_req: Request, res: Response) => {
 };
 
 const handlerOf = () =>
-  new OpenAPIHandler(websiteRouter, {
+  pluginRestHandler(websiteRouter, {
     interceptors: [onError(logFailure)],
     plugins: [new BodyLimitPlugin({ maxBodySize: MAX_BODY })],
   });

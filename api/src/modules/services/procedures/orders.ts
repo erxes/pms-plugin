@@ -83,6 +83,10 @@ const FILTER: FilterFields = {
 };
 
 const get = reads(PERMISSIONS.serviceView)
+  .route({
+    summary:
+      'Get one service order by id with its stay, room, guest, currency and charged amount in minor units',
+  })
   .input(z.object({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
@@ -90,6 +94,10 @@ const get = reads(PERMISSIONS.serviceView)
   );
 
 const list = reads(PERMISSIONS.serviceView)
+  .route({
+    summary:
+      'List service orders, newest first; filter by property, reservation, service, statuses or search',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
@@ -124,6 +132,10 @@ const list = reads(PERMISSIONS.serviceView)
   });
 
 const create = writes(PERMISSIONS.serviceWork)
+  .route({
+    summary:
+      'Order a menu service for a checked-in stay at its menu price; wantedAt is ISO date-time in opening hours',
+  })
   .input(OrderFields.extend({ reservationId: Id }))
   .output(ServiceOrder)
   .handler(({ input, context: { tx, member } }) =>
@@ -131,6 +143,7 @@ const create = writes(PERMISSIONS.serviceWork)
   );
 
 const accept = writes(PERMISSIONS.serviceWork)
+  .route({ summary: 'Accept a requested service order and assign it to the signed-in member' })
   .input(z.object({ id: Id }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -147,6 +160,7 @@ const accept = writes(PERMISSIONS.serviceWork)
 
 /** Marks an order done and charges its folio, once: the charge's source is the order. */
 const complete = writes(PERMISSIONS.serviceWork)
+  .route({ summary: "Mark a service order done and charge it to the stay's folio" })
   .input(z.object({ id: Id }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -187,6 +201,9 @@ const complete = writes(PERMISSIONS.serviceWork)
   });
 
 const cancel = writes(PERMISSIONS.serviceWork)
+  .route({
+    summary: 'Cancel a requested or accepted service order with a reason; nothing is charged',
+  })
   .input(z.object({ id: Id, reason: Short.default('') }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {

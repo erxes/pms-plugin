@@ -67,6 +67,10 @@ const menu = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, cursor?
   );
 
 const list = reads(PERMISSIONS.serviceView)
+  .route({
+    summary:
+      'List all menu services by name, prices in minor units; filter by property, active or search',
+  })
   .input(MenuFilter.default({}))
   .output(z.array(Service))
   .handler(({ input, context: { tx, member } }) =>
@@ -74,6 +78,10 @@ const list = reads(PERMISSIONS.serviceView)
   );
 
 const page = reads(PERMISSIONS.serviceView)
+  .route({
+    summary:
+      'List menu services a page at a time, newest first; filter by property, active or search',
+  })
   .input(MenuFilter.extend(Page.shape))
   .output(z.object({ items: z.array(Service), nextCursor: z.string().nullable() }))
   .handler(async ({ input, context: { tx, member } }) =>
@@ -86,6 +94,7 @@ const page = reads(PERMISSIONS.serviceView)
   );
 
 const get = reads(PERMISSIONS.serviceView)
+  .route({ summary: 'Get one menu service by id' })
   .input(z.object({ id: Id }))
   .output(Service)
   .handler(({ input, context: { tx } }) => loadService(tx, input.id));
@@ -141,6 +150,10 @@ const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
 };
 
 const create = callsCore(PERMISSIONS.serviceManage)
+  .route({
+    summary:
+      'Add a service to a property menu from a core product, or a new one created in core; price in minor units',
+  })
   .input(Added)
   .output(Service)
   .handler(async ({ input, context: { member } }) => {
@@ -188,6 +201,10 @@ const productChanges = (before: { name: string }, input: z.infer<typeof OfProduc
 };
 
 const update = callsCore(PERMISSIONS.serviceManage)
+  .route({
+    summary:
+      'Edit a menu service: price in minor units, HH:MM hours, active; name, code or images update the core product',
+  })
   .input(
     OfProduct.extend({
       ...serviceHours,

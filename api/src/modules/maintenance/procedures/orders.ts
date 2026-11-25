@@ -61,11 +61,19 @@ const audit = (
   });
 
 const create = writes(PERMISSIONS.maintenanceManage)
+  .route({
+    summary:
+      'Create a maintenance order; planned days are YYYY-MM-DD and outOfOrder blocks the room for them',
+  })
   .input(OrderInput)
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => createOrder(tx, member, input));
 
 const update = writes(PERMISSIONS.maintenanceManage)
+  .route({
+    summary:
+      'Edit an open or in-progress maintenance order; new planned days move its room block, notifies a new assignee',
+  })
   .input(
     OrderInput.omit({ propertyId: true, roomId: true, outOfOrder: true })
       .partial()
@@ -113,6 +121,7 @@ const update = writes(PERMISSIONS.maintenanceManage)
   });
 
 const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
+  .route({ summary: "Take an order's room off sale for the planned days, or give it back" })
   .input(z.object({ id: Id, outOfOrder: z.boolean() }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -133,6 +142,7 @@ const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
   });
 
 const start = writes(PERMISSIONS.maintenanceWork)
+  .route({ summary: 'Start an open maintenance order and assign it to the signed-in member' })
   .input(z.object({ id: Id }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -149,6 +159,10 @@ const start = writes(PERMISSIONS.maintenanceWork)
   });
 
 const complete = writes(PERMISSIONS.maintenanceWork)
+  .route({
+    summary:
+      'Mark a maintenance order completed with its resolution and cost in minor units; the room stays blocked',
+  })
   .input(
     z.object({
       id: Id,
@@ -194,6 +208,7 @@ const complete = writes(PERMISSIONS.maintenanceWork)
   });
 
 const close = writes(PERMISSIONS.maintenanceClose)
+  .route({ summary: 'Close a completed maintenance order and free its room for sale' })
   .input(z.object({ id: Id }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -207,6 +222,10 @@ const close = writes(PERMISSIONS.maintenanceClose)
   });
 
 const cancel = writes(PERMISSIONS.maintenanceManage)
+  .route({
+    summary:
+      'Cancel an open or in-progress maintenance order with a reason and free its room for sale',
+  })
   .input(z.object({ id: Id, reason: Short.default('') }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {

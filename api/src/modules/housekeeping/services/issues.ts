@@ -11,6 +11,10 @@ import { lockTask } from '../models/model.ts';
  * maintenance's call, so `outOfOrder` needs that permission too.
  */
 export const reportIssue = writes(PERMISSIONS.housekeepingWork)
+  .route({
+    summary:
+      "Open a maintenance order for a housekeeping task's room; outOfOrder also blocks the room from sale",
+  })
   .input(
     z.object({
       id: Id,

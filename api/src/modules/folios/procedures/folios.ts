@@ -58,6 +58,10 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.folioView)
+  .route({
+    summary:
+      'List folios, newest first, with totals in minor units; filter by property, status or unsettled',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
@@ -107,6 +111,9 @@ const list = reads(PERMISSIONS.folioView)
   });
 
 const get = reads(PERMISSIONS.folioView)
+  .route({
+    summary: 'Get one folio by id with its charge lines, payments and totals in minor units',
+  })
   .input(z.object({ id: Id }))
   .output(Listed.extend({ items: z.array(FolioItem), payments: z.array(FolioPayment) }))
   .handler(async ({ input, context: { tx } }) => {
@@ -134,6 +141,10 @@ const get = reads(PERMISSIONS.folioView)
   });
 
 const setClosed = writes(PERMISSIONS.folioClose)
+  .route({
+    summary:
+      'Close a settled folio (zero balance, no open orders) and void its pending invoices, or reopen it',
+  })
   .input(z.object({ id: Id, closed: z.boolean() }))
   .output(Folio)
   .handler(async ({ input, context: { tx, member } }) => {

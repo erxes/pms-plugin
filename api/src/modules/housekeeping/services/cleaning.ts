@@ -53,6 +53,10 @@ const cleanedSince = async (tx: Tx, task: TaskRow) => {
 };
 
 export const complete = writes(PERMISSIONS.housekeepingWork)
+  .route({
+    summary:
+      'Finish a cleaning task; marks a dirty room clean, or awaits inspection if the property requires it',
+  })
   .input(z.object({ id: Id, checklist: Checklist.optional(), notes: Text.optional() }))
   .output(Task)
   .handler(async ({ input: { id, ...result }, context: { tx, member } }) => {
@@ -102,6 +106,10 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
   });
 
 export const inspect = writes(PERMISSIONS.housekeepingInspect)
+  .route({
+    summary:
+      'Pass or fail a cleaned task awaiting inspection; a pass marks the room inspected, a fail reopens it',
+  })
   .input(z.object({ id: Id, passed: z.boolean(), notes: Text.optional() }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -139,6 +147,10 @@ export const inspect = writes(PERMISSIONS.housekeepingInspect)
   });
 
 export const reopen = writes(PERMISSIONS.housekeepingInspect)
+  .route({
+    summary:
+      'Reopen a done or awaiting-inspection task and mark its room dirty unless it was cleaned again since',
+  })
   .input(z.object({ id: Id, notes: Text.optional() }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {

@@ -116,10 +116,18 @@ const shown = <T extends { notifications: unknown; guestMessages: unknown }>(row
 });
 
 const get = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      "Get the organisation's PMS settings: number prefixes, default times, tax, payment methods, notices",
+  })
   .output(Settings)
   .handler(async ({ context: { tx, member } }) => shown(await settingsOf(tx, member.orgId)));
 
 const update = writes(PERMISSIONS.settingsManage)
+  .route({
+    summary:
+      "Change the organisation's PMS settings; times as HH:MM, hold in minutes, tax as a percent",
+  })
   .input(
     z
       .object({
@@ -176,6 +184,10 @@ const OVERRIDABLE = [
 ] as const;
 
 const usage = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'Get the next reservation, folio and work order numbers, and which properties override each default',
+  })
   .output(
     z.object({
       next: z.object({ reservation: z.int(), folio: z.int(), maintenance: z.int() }),
@@ -230,6 +242,9 @@ const usage = reads(PERMISSIONS.view)
   });
 
 const me = signedIn
+  .route({
+    summary: "Get the signed-in member's user id, PMS permissions and whether they are read-only",
+  })
   .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
   .handler(({ context: { member } }) => ({
     userId: member.userId,

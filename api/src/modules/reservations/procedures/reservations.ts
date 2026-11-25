@@ -80,6 +80,10 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.reservationView)
+  .route({
+    summary:
+      'List reservations newest first, filtered by property, status, YYYY-MM-DD dates, guest or group; paginated',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
@@ -150,6 +154,10 @@ const detailOf = async (tx: Tx, id: string) => {
 };
 
 const get = reads(PERMISSIONS.reservationView)
+  .route({
+    summary:
+      'Get one reservation with its guests, folio totals in minor units, stay and the property IANA time zone',
+  })
   .input(z.object({ id: Id }))
   .output(Detail)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -171,6 +179,9 @@ const get = reads(PERMISSIONS.reservationView)
 const GuestList = z.object({ items: z.array(Guest.extend({ isPrimary: z.boolean() })) });
 
 const addGuest = callsCore(PERMISSIONS.reservationManage)
+  .route({
+    summary: 'Add a guest to a reservation, creating them in core if new; returns all its guests',
+  })
   .input(z.object({ reservationId: Id, guest: GuestRef }))
   .output(GuestList)
   .handler(async ({ input, context: { member } }) => {
@@ -198,6 +209,7 @@ const addGuest = callsCore(PERMISSIONS.reservationManage)
   });
 
 const removeGuest = writes(PERMISSIONS.reservationManage)
+  .route({ summary: 'Remove a guest from a reservation' })
   .input(z.object({ reservationId: Id, customerId: Id }))
   .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
@@ -215,6 +227,7 @@ const removeGuest = writes(PERMISSIONS.reservationManage)
   });
 
 const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
+  .route({ summary: 'Make a guest of a reservation its primary guest, the one who checks in' })
   .input(z.object({ reservationId: Id, customerId: Id }))
   .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
@@ -241,6 +254,7 @@ const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
   });
 
 const setCustomer = callsCore(PERMISSIONS.reservationManage)
+  .route({ summary: 'Set the core customer who booked a reservation, or clear it with null' })
   .input(z.object({ id: Id, customerId: Id.nullable() }))
   .output(Reservation)
   .handler(async ({ input, context: { member } }) => {

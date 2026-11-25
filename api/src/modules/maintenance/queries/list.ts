@@ -35,6 +35,7 @@ const selectListed = (tx: Tx) =>
     .leftJoin(rooms, eq(rooms.id, maintenanceOrders.roomId));
 
 export const get = reads(PERMISSIONS.maintenanceView)
+  .route({ summary: 'Get one maintenance order by id, with its room number and property name' })
   .input(z.object({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
@@ -45,6 +46,10 @@ export const get = reads(PERMISSIONS.maintenanceView)
   );
 
 export const list = reads(PERMISSIONS.maintenanceView)
+  .route({
+    summary:
+      'List maintenance orders, newest first; filter by property, room, statuses, assignee or search',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),

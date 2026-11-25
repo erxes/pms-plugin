@@ -1,5 +1,6 @@
 import type { PluginManifest } from '@erxes/core-contract';
 import { createCoreClient } from '@erxes/plugin-sdk';
+import { ASSISTANT_SKILLS } from '#/assistant.ts';
 import { EVENT_MANIFEST } from '#/manifest/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
 import { NOTIFICATION_KINDS } from '#/modules/notifications/rules/notices.ts';
@@ -240,4 +241,5 @@ export const manifest = {
       ],
     },
   ],
+  assistant: { skills: ASSISTANT_SKILLS },
 } satisfies PluginManifest;

@@ -2,14 +2,18 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { Id } from '#/lib/validation.ts';
-import { callsCore } from '#/orpc.ts';
+import { readsCore } from '#/orpc.ts';
 import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services/gateways.ts';
 
 /**
  * Core's active gateways for a property's invoices. `offered`: the property picked it; the
  * offered ones come first in the property's order. None offered: any of them, or core's default.
  */
-const gateways = callsCore(PERMISSIONS.view)
+const gateways = readsCore(PERMISSIONS.view)
+  .route({
+    summary:
+      "List core's active payment gateways for a property, the ones it offers first and flagged",
+  })
   .input(z.object({ propertyId: Id }))
   .output(z.array(Gateway.extend({ offered: z.boolean() })))
   .handler(async ({ input, context: { member } }) => {

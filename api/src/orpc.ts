@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
@@ -6,9 +7,19 @@ import { ERRORS, fail } from '#/lib/errors.ts';
 
 const base = os.$context<{ member: PluginMember }>().errors(ERRORS);
 
-const allowed = (member: PluginMember, action: Permission, change: boolean) => {
-  if (!member.can(action)) {
-    throw fail('NOT_ALLOWED', `You need the ${action} permission`, { permission: action });
+/** A permission, or a list of them any one of which lets the member in. */
+type Action = Permission | readonly [Permission, ...Permission[]];
+
+const listOf = (action: Action): readonly [Permission, ...Permission[]] =>
+  typeof action === 'string' ? [action] : action;
+
+const allowed = (member: PluginMember, action: Action, change: boolean) => {
+  const actions = listOf(action);
+
+  if (!actions.some((one) => member.can(one))) {
+    throw fail('NOT_ALLOWED', `You need the ${actions.join(' or ')} permission`, {
+      permission: actions[0],
+    });
   }
 
   if (change && !member.canChange()) {
@@ -16,25 +27,43 @@ const allowed = (member: PluginMember, action: Permission, change: boolean) => {
   }
 };
 
-const inOrg = (action: Permission, change: boolean) =>
-  base.middleware(async ({ context: { member }, next }) => {
-    allowed(member, action, change);
+const inOrg = (action: Action, change: boolean) =>
+  checksPermission(
+    base.middleware(async ({ context: { member }, next }) => {
+      allowed(member, action, change);
 
-    return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
-  });
+      return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
+    }),
+    listOf(action),
+    { reads: !change },
+  );
 
-export const reads = (action: Permission) => base.use(inOrg(action, false));
+const outsideOrg = (action: Action, change: boolean) =>
+  checksPermission(
+    base.middleware(({ context: { member }, next }) => {
+      allowed(member, action, change);
 
-export const writes = (action: Permission) => base.use(inOrg(action, true));
+      return next();
+    }),
+    listOf(action),
+    { reads: !change },
+  );
 
-export const signedIn = base;
+export const reads = (action: Action) => base.use(inOrg(action, false));
 
-export const callsCore = (action: Permission) =>
-  base.use(({ context: { member }, next }) => {
-    allowed(member, action, true);
+export const writes = (action: Action) => base.use(inOrg(action, true));
 
-    return next();
-  });
+export const signedIn = base.use(
+  checksPermission(
+    base.middleware(({ next }) => next()),
+    [],
+    { reads: true },
+  ),
+);
+
+export const readsCore = (action: Action) => base.use(outsideOrg(action, false));
+
+export const callsCore = (action: Action) => base.use(outsideOrg(action, true));
 
 export const needs = (member: PluginMember, action: Permission, what: string) => {
   if (!member.can(action)) {

@@ -5,9 +5,9 @@ import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { fail, fromCore } from '#/lib/errors.ts';
-import { callsCore } from '#/orpc.ts';
+import { callsCore, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
-import { invoiceOf } from './payments.ts';
+import { invoiceOf } from './invoicePayments.ts';
 
 /** A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. */
 const Receipt = z.object({
@@ -33,7 +33,11 @@ const Receipt = z.object({
 });
 
 /** The folio's receipts, newest first: the active one has no `inactiveAt`. */
-const list = callsCore(PERMISSIONS.folioView)
+const list = readsCore(PERMISSIONS.folioView)
+  .route({
+    summary:
+      "List a folio's eBarimt tax receipts from core, newest first; the active one has no inactiveAt",
+  })
   .input(z.object({ folioId: Id }))
   .output(z.array(Receipt))
   .handler(async ({ input, context: { member } }) => {
@@ -46,6 +50,10 @@ const list = callsCore(PERMISSIONS.folioView)
 
 /** Who a payment's receipt is for, or that it gets none: core replaces or returns an issued one. */
 const setBuyer = callsCore(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      "Set who a gateway payment's eBarimt receipt is for, or turn it off; core reissues or returns it",
+  })
   .input(
     z.object({ paymentId: Id, taxBuyer: TaxBuyer.optional(), taxReceipt: z.boolean().optional() }),
   )
@@ -74,6 +82,10 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
 
 /** Sends a failed receipt again. */
 const resend = callsCore(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      "Send a gateway payment's failed eBarimt receipt to the tax service again through core",
+  })
   .input(z.object({ paymentId: Id }))
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {
@@ -98,7 +110,11 @@ const receiptFailed = (error: unknown): never => {
 };
 
 /** An issued receipt as a whole HTML page, in the organisation's print template. */
-const print = callsCore(PERMISSIONS.folioView)
+const print = readsCore(PERMISSIONS.folioView)
+  .route({
+    summary:
+      "Get an issued eBarimt receipt as a full HTML page in the organisation's print template",
+  })
   .input(z.object({ id: Id }))
   .output(PrintedReceipt)
   .handler(({ input, context: { member } }) =>
@@ -107,6 +123,10 @@ const print = callsCore(PERMISSIONS.folioView)
 
 /** Emails one of the folio's issued receipts, its QR code inline. */
 const email = callsCore(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      "Email one of a folio's issued eBarimt receipts, QR code inline, to an address through core",
+  })
   .input(z.object({ id: Id, folioId: Id, to: z.email().max(320) }))
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {

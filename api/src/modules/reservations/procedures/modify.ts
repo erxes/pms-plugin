@@ -184,6 +184,10 @@ const restay = async (
 };
 
 const modify = writes(PERMISSIONS.reservationManage)
+  .route({
+    summary:
+      'Change a pending or confirmed reservation; new dates, room or plan reprice it, a shorter stay may charge a fee',
+  })
   .input(
     ModifyInput.refine(
       ({ waiveFee: _waiveFee, ...input }) => changesSomething('id')(input),
@@ -226,6 +230,9 @@ const modify = writes(PERMISSIONS.reservationManage)
   });
 
 const assignRoom = writes(PERMISSIONS.reservationManage)
+  .route({
+    summary: 'Assign a room to a pending or confirmed reservation, or unassign it with roomId null',
+  })
   .input(z.object({ id: Id, roomId: Id.nullable() }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {

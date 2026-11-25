@@ -21,6 +21,10 @@ import { loadProperty } from './properties.ts';
  * portal then serves nothing of this plugin.
  */
 export const remove = callsCore(PERMISSIONS.propertyManage)
+  .route({
+    summary:
+      'Delete a never-used property with its rooms, rates and website, and detach it from its portal; irreversible',
+  })
   .input(z.object({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { member } }) => {

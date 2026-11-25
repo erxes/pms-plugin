@@ -26,6 +26,10 @@ const BankTransfer = z.object({
  * transfer to. Staff confirm each transfer by recording it on the folio.
  */
 const setBankTransfer = writes(PERMISSIONS.settingsManage)
+  .route({
+    summary:
+      "Turn bank transfer on or off for a property's website guests and set the bank account to pay into",
+  })
   .input(BankTransferInput)
   .output(BankTransfer)
   .handler(async ({ input: { propertyId, ...account }, context: { tx, member } }) => {

@@ -174,16 +174,22 @@ export const convertHold = async (
 };
 
 const create = writes(PERMISSIONS.reservationManage)
+  .route({
+    summary:
+      'Hold one room of a room type for YYYY-MM-DD dates for some minutes so it cannot be sold meanwhile',
+  })
   .input(HoldRequest)
   .output(Hold)
   .handler(async ({ input, context: { tx, member } }) => placeHold(tx, member, input));
 
 const get = reads(PERMISSIONS.reservationView)
+  .route({ summary: 'Get one inventory hold, with whether it still keeps its room' })
   .input(z.object({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx } }) => loadHold(tx, input.id));
 
 const release = writes(PERMISSIONS.reservationManage)
+  .route({ summary: 'Release an inventory hold so its room is for sale again' })
   .input(z.object({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx, member } }) => {

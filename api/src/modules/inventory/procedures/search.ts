@@ -142,6 +142,10 @@ export const searchStay = async (
 };
 
 const search = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'Find room types free for YYYY-MM-DD dates, with nightly availability and a price per active rate plan',
+  })
   .input(SearchStay)
   .output(
     z.object({
@@ -159,6 +163,10 @@ const search = reads(PERMISSIONS.view)
   .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));
 
 const quoteStay = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'Price a stay for one room type and rate plan over YYYY-MM-DD dates in minor units, with rooms free',
+  })
   .input(Stay.extend({ roomTypeId: Id, ratePlanId: Id, discount: Money.default(0) }))
   .output(z.object({ currency: z.string(), available: z.int(), price: PriceSnapshot }))
   .handler(async ({ input, context: { tx, member } }) => {

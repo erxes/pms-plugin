@@ -33,6 +33,10 @@ const inHouse = (stay: StayRow) => {
 };
 
 const move = writes(PERMISSIONS.stayManage)
+  .route({
+    summary:
+      'Move an in-house guest to another ready room; the old room turns dirty with a housekeeping task',
+  })
   .input(z.object({ id: Id, roomId: Id, reason: Short.default('') }))
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -114,6 +118,10 @@ const move = writes(PERMISSIONS.stayManage)
   });
 
 const extend = writes(PERMISSIONS.stayManage)
+  .route({
+    summary:
+      'Extend an in-house stay to a later YYYY-MM-DD check-out and post the added nights to the folio',
+  })
   .input(z.object({ id: Id, checkOut: Day }))
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -191,6 +199,7 @@ const extend = writes(PERMISSIONS.stayManage)
   });
 
 const update = writes(PERMISSIONS.stayManage)
+  .route({ summary: 'Set the ID-verified flag or notes of a stay' })
   .input(
     z
       .object({ id: Id, idVerified: z.boolean().optional(), notes: Text.optional() })
@@ -208,6 +217,7 @@ const update = writes(PERMISSIONS.stayManage)
   });
 
 const get = reads(PERMISSIONS.reservationView)
+  .route({ summary: 'Get one stay with the rooms it has used' })
   .input(z.object({ id: Id }))
   .output(Stay.extend({ rooms: z.array(StayRoom) }))
   .handler(async ({ input, context: { tx } }) => {

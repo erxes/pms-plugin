@@ -126,6 +126,10 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
+  .route({
+    summary:
+      'List properties with room and sellable room counts; paged newest first when a limit or cursor is set',
+  })
   .input(Narrow.extend(OptionalPage.shape).default({}))
   .output(
     z.object({
@@ -169,6 +173,7 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .route({ summary: 'Get one property by id' })
   .input(z.object({ id: Id }))
   .output(Property)
   .handler(async ({ input, context: { tx } }) => loadProperty(tx, input.id));
@@ -179,6 +184,10 @@ const get = reads(PERMISSIONS.view)
  * that fails after the property exists is logged, and Settings › Website API offers it again.
  */
 const create = callsCore(PERMISSIONS.propertyManage)
+  .route({
+    summary:
+      'Create a property (IANA time zone, currency code) and optionally link its website to a core portal',
+  })
   .input(Fields.extend({ portal: PortalChoice.optional() }))
   .output(Property)
   .handler(async ({ input: { portal, ...fields }, context: { member } }) => {
@@ -222,6 +231,10 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = writes(PERMISSIONS.propertyManage)
+  .route({
+    summary:
+      "Change a property's details; the currency changes only while nothing uses the old one",
+  })
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Property)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
@@ -247,6 +260,10 @@ const update = writes(PERMISSIONS.propertyManage)
   });
 
 const setArchived = writes(PERMISSIONS.propertyManage)
+  .route({
+    summary:
+      'Archive a property with no current or upcoming reservations so it takes no new ones, or restore it',
+  })
   .input(z.object({ id: Id, archived: z.boolean() }))
   .output(Property)
   .handler(async ({ input, context: { tx, member } }) => {

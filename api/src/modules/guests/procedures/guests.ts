@@ -37,6 +37,10 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.guestView)
+  .route({
+    summary:
+      'List guests newest first; search name, email or phone; ID documents hidden without permission',
+  })
   .input(Page.extend(Narrow.shape))
   .output(z.object({ items: z.array(Guest), nextCursor: z.string().nullable() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -64,6 +68,10 @@ const list = reads(PERMISSIONS.guestView)
   });
 
 const get = reads(PERMISSIONS.guestView)
+  .route({
+    summary:
+      'Get one guest by core customer id; ID documents hidden without the personal-data permission',
+  })
   .input(z.object({ customerId: Id }))
   .output(Guest)
   .handler(async ({ input, context: { tx, member } }) =>
@@ -71,6 +79,10 @@ const get = reads(PERMISSIONS.guestView)
   );
 
 const create = callsCore(PERMISSIONS.guestManage)
+  .route({
+    summary:
+      'Add a guest from an existing core customer id, or a new person matched or created in core',
+  })
   .input(z.union([z.object({ customerId: Id }), NewGuest]))
   .output(Guest)
   .handler(async ({ input, context: { member } }) => {
@@ -100,6 +112,10 @@ const create = callsCore(PERMISSIONS.guestManage)
   });
 
 const update = writes(PERMISSIONS.guestManage)
+  .route({
+    summary:
+      "Change a guest's nationality, ID document, preferences or notes; the document needs personal-data access",
+  })
   .input(
     Profile.partial()
       .extend({ customerId: Id })

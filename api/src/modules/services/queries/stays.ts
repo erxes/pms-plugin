@@ -23,6 +23,10 @@ const InHouse = ReservationListed.pick({
  * number. Service staff have no other view of reservations.
  */
 export const inHouse = reads(PERMISSIONS.serviceWork)
+  .route({
+    summary:
+      'Find checked-in stays by room, guest name or reservation number, to take a service order for',
+  })
   .input(
     z.object({
       search: z.string().trim().max(200).optional(),
