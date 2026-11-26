@@ -36,7 +36,9 @@ test.describe('a role shows only its own work', () => {
 
   test('a cook sees the kitchen and nothing else', async ({ page, hotel }) => {
     await page.goto(`/pms/kitchen?property=${hotel.property.id}`);
-    await expect(page.getByRole('link', { name: 'Гал тогоо', exact: true })).toBeVisible();
+    await expect(
+      page.getByRole('complementary').getByRole('link', { name: 'Гал тогоо', exact: true }),
+    ).toBeVisible();
     expect(await linksIn(page)).toEqual(['/pms/kitchen']);
     await expect(page.getByRole('link', { name: 'Касс' })).toHaveCount(0);
     await expectMongolian(page);
