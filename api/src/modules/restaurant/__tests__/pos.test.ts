@@ -72,17 +72,24 @@ describe('the kitchen', () => {
     await expect(
       waiter.check.updateLine({ id: firstIds[0] ?? '', quantity: 3 }),
     ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'sent' } });
-    await expect(waiter.kitchen.mark({ lineIds: firstIds, status: 'ready' })).rejects.toMatchObject(
-      { code: 'NOT_ALLOWED', data: { permission: 'pms.kitchen.work' } },
-    );
+    await expect(
+      waiter.kitchen.mark({ outletId: outlet.id, lineIds: firstIds, status: 'ready' }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.kitchen.work' } });
 
-    await cook.kitchen.mark({ lineIds: firstIds, status: 'ready' });
+    await cook.kitchen.mark({ outletId: outlet.id, lineIds: firstIds, status: 'ready' });
 
     await expect(waiter.check.get({ id: check.id })).resolves.toMatchObject({ ready: 2 });
-    const served = await cook.kitchen.mark({ lineIds: firstIds, status: 'served' });
+
+    const served = await cook.kitchen.mark({
+      outletId: outlet.id,
+      lineIds: firstIds,
+      status: 'served',
+    });
 
     expect(served.ids.toSorted()).toEqual(firstIds.toSorted());
-    await expect(cook.kitchen.mark({ lineIds: firstIds, status: 'ready' })).rejects.toMatchObject({
+    await expect(
+      cook.kitchen.mark({ outletId: outlet.id, lineIds: firstIds, status: 'ready' }),
+    ).rejects.toMatchObject({
       code: 'WRONG_STATUS',
       data: { status: 'served' },
     });

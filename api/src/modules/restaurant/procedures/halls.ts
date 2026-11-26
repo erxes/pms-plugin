@@ -13,12 +13,14 @@ import { refuseBusy, saveTables } from '../services/hallTables.ts';
 import {
   checkFixtures,
   checkOutline,
+  checkTables,
   Fixtures,
   floorOf,
   Hall,
   hallColumns,
   hallTables,
   loadHall,
+  lockHall,
   Outline,
   PlacedTable,
   TableInput,
@@ -95,18 +97,13 @@ export const insertHall = async (
   orgId: string,
   room: { outletId: string; name: string; width: number; depth: number; outline?: Point[] },
 ) => {
-  const [last] = await tx
-    .select({ next: sql`coalesce(max(${outletHalls.sort}), -1) + 1`.mapWith(Number) })
-    .from(outletHalls)
-    .where(eq(outletHalls.outletId, room.outletId));
-
   const [saved] = await tx
     .insert(outletHalls)
     .values({
       ...room,
       orgId,
       outline: room.outline ?? rectangle(room.width, room.depth),
-      sort: last?.next ?? 0,
+      sort: sql`(select coalesce(max(${outletHalls.sort}), -1) + 1 from ${outletHalls} where ${outletHalls.outletId} = ${room.outletId})`,
     })
     .returning(hallColumns);
 
@@ -140,7 +137,7 @@ const removeHall = writes(PERMISSIONS.hallManage)
   .input(z.object({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
-    const room = await loadHall(tx, input.id);
+    const room = await lockHall(tx, input.id);
     const standing = await hallTables(tx, room.id);
 
     await refuseBusy(
@@ -176,7 +173,8 @@ const saveHall = writes(PERMISSIONS.hallManage)
         tables: z.array(TableInput).max(300),
       })
       .superRefine(checkOutline)
-      .superRefine(checkFixtures),
+      .superRefine(checkFixtures)
+      .superRefine(checkTables),
   )
   .output(Floor)
   .handler(async ({ input: { id, version, tables, ...plan }, context: { tx, member } }) => {

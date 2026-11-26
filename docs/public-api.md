@@ -67,7 +67,9 @@ A table's QR code opens `https://<website domain>/t/<table id>`; the domain is t
 
 1. `GET /tables/{tableId}`: the table, its outlet and the `dishes` on sale, each with its `price` in the currency's smallest unit before tax as the menu shows it, its `categoryId` (erxes product category), `prepMinutes` and `dietary` tags. A table of another property, turned off, or at an outlet turned off answers 404.
 2. `POST /tables/{tableId}/orders` with `lines` (`dishId`, `quantity` 1 to 50, `note`), a `note` and an `idempotencyKey`. The dishes are priced from the menu now, with the property's tax. The answer is the order, `pending`, with its `total` and a `payment`: show its `qrImage`, `shortUrl` or bank app `links`. The same `idempotencyKey` again returns the first order.
-3. Once core's payment gateway says it is paid, the order becomes a check at the table, its dishes go to the kitchen and its charges settle the folio the guest paid. Poll `GET /orders/{id}`: `status` goes from `pending` to `preparing`, `ready` and `served` as the kitchen works. One not paid within 15 minutes reads `expired`; `POST /orders/{id}/pay` asks for a new invoice. Staff never see an order unpaid.
+3. Once core's payment gateway says it is paid, the order becomes a check at the table, its dishes go to the kitchen and its charges settle the folio the guest paid. Poll `GET /orders/{id}`: `status` goes from `pending` to `preparing`, `ready` and `served` as the kitchen works. Until then `POST /orders/{id}/pay` answers the order's invoice, or a new one once that lapsed. One not paid within 15 minutes reads `expired` and its pay answers 409 `WRONG_STATUS`: the guest orders again. Staff never see an order unpaid.
+
+Limits on top of the 1200, a minute: 120 orders and 120 payments, each counted on its own, or 20 of each per visitor for a publishable key's caller or a server that sends `X-Visitor-Ip`. Guests on a restaurant's wifi share one address, so they share those 20.
 
 ## Customers
 

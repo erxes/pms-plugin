@@ -123,6 +123,24 @@ export const checkFixtures = (
   }
 };
 
+/** Refuses a table off the plan, by its unturned box, as the editor keeps it on the plan. */
+export const checkTables = (
+  plan: { width: number; depth: number; tables: TableInput[] },
+  ctx: z.RefinementCtx,
+) => {
+  const off = plan.tables.find(
+    (table) => table.x + table.width > plan.width || table.y + table.height > plan.depth,
+  );
+
+  if (off) {
+    ctx.addIssue({
+      code: 'custom',
+      message: `Table ${off.name} is off the ${plan.width} × ${plan.depth} floor plan`,
+      path: ['tables'],
+    });
+  }
+};
+
 /** A hall's tables in use, top to bottom and left to right, as a floor reads. */
 export const hallTables = (tx: Tx, hallId: string) => {
   const { orgId: _tableOrg, ...tableColumns } = getTableColumns(outletTables);
@@ -134,17 +152,22 @@ export const hallTables = (tx: Tx, hallId: string) => {
     .orderBy(asc(outletTables.y), asc(outletTables.x), asc(outletTables.name));
 };
 
+const selectHall = (tx: Tx, id: string) =>
+  tx
+    .select(hallColumns)
+    .from(outletHalls)
+    .where(and(eq(outletHalls.id, id), eq(outletHalls.active, true)));
+
 /** A hall in use, or NOT_FOUND. */
 export const loadHall = async (tx: Tx, id: string) =>
-  found(
-    (
-      await tx
-        .select(hallColumns)
-        .from(outletHalls)
-        .where(and(eq(outletHalls.id, id), eq(outletHalls.active, true)))
-    )[0],
-    'outlet_hall',
-  );
+  found((await selectHall(tx, id))[0], 'outlet_hall');
+
+/**
+ * A hall in use, locked as a booking locks it (`lockPlace`), so taking it off the floor and
+ * booking it go one at a time; or NOT_FOUND.
+ */
+export const lockHall = async (tx: Tx, id: string) =>
+  found((await selectHall(tx, id).for('update'))[0], 'outlet_hall');
 
 /** The hall and the tables on its floor plan. */
 export const floorOf = async (tx: Tx, id: string) => ({

@@ -2,7 +2,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { outletHalls, outletTables } from '#/db/schema/restaurant.ts';
+import { outletHalls, outletTables, PLAN_UNITS } from '#/db/schema/restaurant.ts';
 import { reads, writes } from '#/orpc.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
@@ -16,6 +16,10 @@ import { insertHall } from './halls.ts';
 const SQUARE = { width: 4, height: 4 };
 const GAP = 2;
 const PER_ROW = 6;
+const STEP = SQUARE.width + GAP;
+
+/** The rows a plan's depth holds: past it, a row takes more tables instead. */
+const MOST_ROWS = Math.floor((PLAN_UNITS - GAP) / STEP);
 
 const tables = reads(PERMISSIONS.view)
   .route({ summary: "List an outlet's tables with their hall and place on its floor" })
@@ -23,7 +27,7 @@ const tables = reads(PERMISSIONS.view)
   .output(z.array(OutletTable))
   .handler(({ input, context: { tx } }) => tablesOf(tx, input.outletId));
 
-/** The outlet's first hall, or a new one sized for `count` tables in rows of six. */
+/** The outlet's first hall, or a new one sized for `count` tables, in rows of six or more. */
 const hallFor = async (tx: Tx, orgId: string, outletId: string, name: string, count: number) => {
   const [first] = await tx
     .select(hallColumns)
@@ -34,13 +38,13 @@ const hallFor = async (tx: Tx, orgId: string, outletId: string, name: string, co
 
   if (first) return first;
 
-  const step = SQUARE.width + GAP;
+  const perRow = Math.max(PER_ROW, Math.ceil(count / MOST_ROWS));
 
   return insertHall(tx, orgId, {
     outletId,
     name,
-    width: GAP + step * Math.min(Math.max(count, 1), PER_ROW),
-    depth: GAP + step * Math.ceil(Math.max(count, 1) / PER_ROW),
+    width: GAP + STEP * Math.min(count, perRow),
+    depth: GAP + STEP * Math.ceil(count / perRow),
   });
 };
 

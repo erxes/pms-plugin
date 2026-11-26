@@ -1,7 +1,7 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { eventsTo } from '#/test/core-events.ts';
-import { addProduct, coreProduct, editProduct } from '#/test/fake-core.ts';
+import { addProduct, coreProduct, coreProducts, editProduct } from '#/test/fake-core.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 import { servedApp } from '#/test/website.ts';
 
@@ -18,6 +18,12 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 });
 
 const deliver = eventsTo(servedApp());
+
+/** A 400 that names the field it refuses. */
+const refused = (path: string, message: string) => ({
+  status: 400,
+  data: { issues: [{ path: [path], message }] },
+});
 
 describe('the point of sale’s outlets and menu', () => {
   it('keeps the quick notes a waiter taps, in order, each once', async () => {
@@ -177,5 +183,68 @@ describe('the point of sale’s outlets and menu', () => {
       items: [{ name: 'Steak' }, { name: 'Salad' }, { name: 'Soup' }],
     });
     await expect(clientAs(newOrg()).outlet.menu({})).resolves.toMatchObject({ items: [] });
+    await expect(client.outlet.menu({ active: false })).resolves.toMatchObject({
+      items: [{ name: 'Beer' }],
+    });
+    expect((await client.outlet.menu({ search: 'Be' })).items.map((item) => item.name)).toEqual([
+      'Beer',
+    ]);
+  });
+
+  it('refuses a line with no name, a name on an erxes product, or a new one with no price', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Kitchen' });
+    const tea = await addProduct(org, { name: 'Tea', price: 3_000_00 });
+    const before = coreProducts(org).map((product) => product.name);
+
+    await expect(client.outlet.addItem({ outletId: outlet.id, price: 100 })).rejects.toMatchObject(
+      refused('name', 'Name the dish or drink'),
+    );
+    await expect(
+      client.outlet.addItem({ outletId: outlet.id, productId: tea.id, name: 'Chai' }),
+    ).rejects.toMatchObject(refused('name', 'A product erxes has keeps its own name'));
+    await expect(
+      client.outlet.addItem({ outletId: outlet.id, name: 'Soup' }),
+    ).rejects.toMatchObject(refused('price', 'A new dish or drink needs a price'));
+    await expect(client.outlet.menu({})).resolves.toMatchObject({ items: [] });
+    expect(coreProducts(org).map((product) => product.name)).toEqual(before);
+  });
+
+  it('refuses an erxes product twice on one menu and leaves it in erxes', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Kitchen' });
+    const tea = await addProduct(org, { name: 'Tea', price: 3_000_00 });
+
+    await client.outlet.addItem({ outletId: outlet.id, productId: tea.id });
+    await expect(
+      client.outlet.addItem({ outletId: outlet.id, productId: tea.id }),
+    ).rejects.toMatchObject({
+      code: 'TAKEN',
+      message: 'This product is on the menu already',
+      data: { field: 'productId' },
+    });
+    expect(coreProduct(org, tea.id)?.archivedAt).toBeNull();
+  });
+
+  it('takes back a new dish’s erxes product when PostgreSQL refuses its line', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Kitchen' });
+
+    await expect(
+      client.outlet.addItem({
+        outletId: outlet.id,
+        name: 'Soup',
+        price: 100,
+        description: 'Embedded\u0000null',
+      }),
+    ).rejects.toMatchObject({ cause: { code: '22021' } });
+    await expect(client.outlet.menu({})).resolves.toMatchObject({ items: [] });
+    expect(coreProducts(org).find((product) => product.name === 'Soup')?.archivedAt).toBeTruthy();
   });
 });

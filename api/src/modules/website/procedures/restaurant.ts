@@ -68,10 +68,12 @@ const order = siteCallsCore('restaurant')
   .handler(async ({ input, context: { site: current, member } }) => {
     const placed = await withOrg(member.orgId, (tx) => placeOrder(tx, member, current, input));
 
-    const payment =
-      placed.status === 'pending' ? await payDue(member, (tx) => dueFor(tx, member, placed)) : null;
+    const now = await withOrg(member.orgId, (tx) => shown(tx, placed));
 
-    return { ...(await withOrg(member.orgId, (tx) => shown(tx, placed))), payment };
+    const payment =
+      now.status === 'pending' ? await payDue(member, (tx) => dueFor(tx, member, placed)) : null;
+
+    return { ...now, payment };
   });
 
 const get = site('restaurant')
@@ -82,7 +84,10 @@ const get = site('restaurant')
     shown(tx, await orderOf(tx, current, input.id)),
   );
 
-/** An invoice for an order still unpaid: the pending one, or a new one once that lapsed. */
+/**
+ * An invoice for an order still unpaid: the pending one, or a new one once that lapsed. An order
+ * past its fifteen minutes is not paid any more: the guest orders again.
+ */
 const pay = siteCallsCore('restaurant')
   .route({ method: 'POST', path: '/orders/{id}/pay', tags: ['Restaurant'] })
   .input(z.object({ id: Id }))

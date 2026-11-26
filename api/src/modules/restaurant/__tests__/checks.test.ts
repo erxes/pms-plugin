@@ -102,6 +102,12 @@ describe('checks', () => {
       { description: 'Tea', quantity: 1, amount: 3_000_00 },
     ]);
     expect(charged.folioId).toBe(folio.id);
+    // The stay's folio holds the room too: the check shows what it is due, not the stay's balance.
+    await expect(staff.check.get({ id: check.id })).resolves.toMatchObject({
+      due: 33_000_00,
+      paid: null,
+      balance: null,
+    });
     await expect(
       staff.check.chargeToRoom({ id: check.id, reservationId: reservation.id }),
     ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'closed' } });

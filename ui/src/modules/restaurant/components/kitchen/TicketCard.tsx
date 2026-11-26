@@ -4,14 +4,9 @@ import { Button, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { KitchenTicket } from '@/restaurant/types.ts';
+import { lateAfter } from '@/restaurant/utils/tickets.ts';
 
 type Line = KitchenTicket['lines'][number];
-
-/** How long a ticket may wait before it shows late: its slowest dish, else this. */
-const DEFAULT_MINUTES = 15;
-
-const lateAfter = (ticket: KitchenTicket) =>
-  Math.max(...ticket.lines.map((line) => line.prepMinutes ?? DEFAULT_MINUTES));
 
 /** The minutes since the ticket went to the kitchen. */
 export const waitedOf = (ticket: KitchenTicket, now: Date) => minutesSince(ticket.sentAt, now);
@@ -21,7 +16,7 @@ type Tone = 'fresh' | 'close' | 'late';
 /** Fresh, close to its time (three quarters of it) or late. */
 export const toneOf = (ticket: KitchenTicket, now: Date): Tone => {
   const waited = waitedOf(ticket, now);
-  const limit = lateAfter(ticket);
+  const limit = lateAfter(ticket.lines);
 
   if (waited >= limit) return 'late';
 
@@ -142,7 +137,7 @@ const Bump = ({ ticket, busy, onMark }: { ticket: KitchenTicket; busy: boolean; 
         <Button
           variant="secondary"
           className="w-full"
-          disabled={busy}
+          disabled={busy || !ready.length}
           onClick={() =>
             onMark(
               ready.map((line) => line.id),

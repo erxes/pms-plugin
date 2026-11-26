@@ -56,6 +56,26 @@ export const auditOf = async (orgId: string) => {
   return rows.filter((row) => row.org_id === orgId);
 };
 
+/** Each audit entry with its target type and changes, for tests that pin what was recorded. */
+export const auditEntriesOf = async (orgId: string) => {
+  const { rows } = await db.execute<{
+    org_id: string;
+    action: string;
+    target_type: string | null;
+    target_id: string;
+    changes: Record<string, unknown> | null;
+  }>(sql`select org_id, action, target_type, target_id, changes from test_core_audit order by id`);
+
+  return rows
+    .filter((row) => row.org_id === orgId)
+    .map(({ action, target_type, target_id, changes }) => ({
+      action,
+      targetType: target_type,
+      targetId: target_id,
+      changes,
+    }));
+};
+
 export const daysFromNow = (days: number) => {
   const date = new Date(`${new Date().toISOString().slice(0, 10)}T00:00:00Z`);
 

@@ -24,8 +24,7 @@ const endedOn = (place: Place, day: string) =>
   and(
     eq(checks.propertyId, place.id),
     isNotNull(checks.closedAt),
-    sql`${checks.closedAt} >= (${day}::timestamp at time zone ${place.timezone})`,
-    sql`${checks.closedAt} < (${addDays(day, 1)}::timestamp at time zone ${place.timezone})`,
+    onDay(sql`${checks.closedAt}`, place, day),
   );
 
 const soldOn = (place: Place, day: string) => and(endedOn(place, day), closed);
@@ -59,9 +58,17 @@ export const openNow = async (tx: Tx, place: Place) => {
   return open ?? { count: 0, total: 0 };
 };
 
-/** What sold most on the day, by the plate. */
+/**
+ * What sold most on the day, by the plate. A line's amount is after its check's discount, in
+ * proportion to its share of the check, so the items add up to what the checks sold.
+ */
 export const topItemsOn = (tx: Tx, place: Place, day: string) => {
-  const amount = int(sql`sum(${checkLines.quantity} * ${checkLines.unitPrice})`);
+  const gross = sql`(${checkLines.quantity} * ${checkLines.unitPrice})`;
+
+  const amount = int(
+    sql`round(sum(${gross} - ${gross} * ${discountSql}::numeric / nullif(${subtotalSql}, 0)))`,
+  );
+
   const quantity = int(sql`sum(${checkLines.quantity})`);
 
   return tx
@@ -102,21 +109,40 @@ export const byHourOn = async (tx: Tx, place: Place, day: string) => {
   }));
 };
 
-/** What the day's paid checks took, by how they were paid: cash, card, transfer and the rest. */
+/** The day, in the property's time zone, as SQL bounds on `at`. */
+const onDay = (at: SQL, place: Place, day: string) =>
+  and(
+    sql`${at} >= (${day}::timestamp at time zone ${place.timezone})`,
+    sql`${at} < (${addDays(day, 1)}::timestamp at time zone ${place.timezone})`,
+  );
+
+/**
+ * What was paid at the tills on the day, by how: cash, card, transfer and the rest. A payment counts
+ * on the day it was taken, not the day its check closed, so a check billed one night and paid the
+ * next morning is in the next day's takings.
+ */
 export const byMethodOn = (tx: Tx, place: Place, day: string) => {
   const amount = int(
     sql`coalesce(sum(${folioPayments.paidAmount} - ${folioPayments.refundedAmount}), 0)`,
   );
 
-  const paidChecks = tx
+  const checkFolios = tx
     .select({ folioId: checks.folioId })
     .from(checks)
-    .where(and(soldOn(place, day), isNull(checks.reservationId), isNotNull(checks.folioId)));
+    .where(
+      and(eq(checks.propertyId, place.id), isNull(checks.reservationId), isNotNull(checks.folioId)),
+    );
 
   return tx
     .select({ method: folioPayments.method, amount })
     .from(folioPayments)
-    .where(and(eq(folioPayments.status, 'paid'), inArray(folioPayments.folioId, paidChecks)))
+    .where(
+      and(
+        eq(folioPayments.status, 'paid'),
+        onDay(sql`${folioPayments.createdAt}`, place, day),
+        inArray(folioPayments.folioId, checkFolios),
+      ),
+    )
     .groupBy(folioPayments.method)
     .orderBy(desc(amount));
 };

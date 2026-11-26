@@ -9,6 +9,7 @@ import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { timeIn } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
+import { lockHall } from './floor.ts';
 
 const { orgId: _bookingOrg, ...bookingColumns } = getTableColumns(tableBookings);
 
@@ -98,12 +99,13 @@ export const withinHours = (
   if (outlet.opensAt === outlet.closesAt) return true;
 
   const opens = minutesOf(outlet.opensAt);
-  const closes = minutesOf(outlet.closesAt) + (outlet.closesAt <= outlet.opensAt ? 1440 : 0);
+  const closes = minutesOf(outlet.closesAt) + (outlet.closesAt < outlet.opensAt ? 1440 : 0);
   const local = minutesOf(timeIn(outlet.timezone, startsAt));
+  // A start before opening is taken as the next day's, so every start is at or after opening.
   const start = local < opens ? local + 1440 : local;
   const length = (endsAt.getTime() - startsAt.getTime()) / 60_000;
 
-  return start >= opens && start + length <= closes;
+  return start + length <= closes;
 };
 
 /** The outlet a booking is at, with its hours and its property's time zone. */
@@ -154,35 +156,22 @@ const checkTimes = (
  * tables asked for, which stand in it. A booking names tables, or the whole of a bookable hall.
  */
 const lockPlace = async (tx: Tx, place: Place) => {
-  const [hall] = await tx
-    .select({
-      id: outletHalls.id,
-      outletId: outletHalls.outletId,
-      name: outletHalls.name,
-      bookable: outletHalls.bookable,
-    })
-    .from(outletHalls)
-    .where(and(eq(outletHalls.id, place.hallId), eq(outletHalls.active, true)))
-    .for('update');
-
-  const room = found(hall, 'outlet_hall');
+  const room = await lockHall(tx, place.hallId);
 
   if (place.wholeHall === place.tableIds.length > 0 || (place.wholeHall && !room.bookable)) {
     throw fail('WRONG_PLACE', 'Book tables, or the whole of a hall guests book whole');
   }
 
-  const standing = place.tableIds.length
-    ? await tx
-        .select({ id: outletTables.id })
-        .from(outletTables)
-        .where(
-          and(
-            eq(outletTables.hallId, room.id),
-            eq(outletTables.active, true),
-            inArray(outletTables.id, place.tableIds),
-          ),
-        )
-    : [];
+  const standing = await tx
+    .select({ id: outletTables.id })
+    .from(outletTables)
+    .where(
+      and(
+        eq(outletTables.hallId, room.id),
+        eq(outletTables.active, true),
+        inArray(outletTables.id, place.tableIds),
+      ),
+    );
 
   if (standing.length !== place.tableIds.length) {
     throw fail('NOT_FOUND', `A table is not in ${room.name}`, { record: 'outlet_table' });
@@ -220,7 +209,11 @@ const refuseClash = async (tx: Tx, place: Place, except?: string) => {
 };
 
 /** Refuses naming a guest who stays at another property than the outlet's. */
-const checkStay = async (tx: Tx, propertyId: string, reservationId: string | null | undefined) => {
+export const checkStay = async (
+  tx: Tx,
+  propertyId: string,
+  reservationId: string | null | undefined,
+) => {
   if (!reservationId) return;
 
   const [stay] = await tx

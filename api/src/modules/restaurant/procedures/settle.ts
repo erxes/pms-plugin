@@ -1,6 +1,7 @@
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import { lockKey } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { checks, DISCOUNT_KINDS } from '#/db/schema/checks.ts';
@@ -72,9 +73,12 @@ const pay = writes(PERMISSIONS.paymentManage)
   )
   .output(Check)
   .handler(async ({ input, context: { tx, member } }) => {
+    // A second press waits for the first to commit, then finds its payment and replays it.
+    await lockKey(tx, member.orgId, `check-pay:${input.id}:${input.idempotencyKey}`);
+
     const paid = await loadCheck(tx, input.id);
 
-    if (paid.status === 'closed' && paid.folioId) {
+    if (paid.folioId) {
       const [again] = await tx
         .select({ id: folioPayments.id })
         .from(folioPayments)
@@ -90,18 +94,16 @@ const pay = writes(PERMISSIONS.paymentManage)
 
     // A check billed already (say for a QR code the guest didn't pay) takes the cash or card on
     // its own walk-in folio; an open one is billed first, which needs the waiter's permission.
-    const billed = paid.status === 'closed' && paid.folioId && !paid.reservationId;
+    // Only closing a check gives it a folio, so one without a room is billed.
+    const billedOn = paid.reservationId ? null : paid.folioId;
 
-    if (!billed && !member.can(PERMISSIONS.checkWork)) {
+    if (!billedOn && !member.can(PERMISSIONS.checkWork)) {
       throw fail('NOT_ALLOWED', 'Billing a check needs pms.check.work', {
         permission: PERMISSIONS.checkWork,
       });
     }
 
-    const folio = await lockFolio(
-      tx,
-      billed && paid.folioId ? paid.folioId : await billCheck(tx, member, input.id),
-    );
+    const folio = await lockFolio(tx, billedOn ?? (await billCheck(tx, member, input.id)));
 
     const { balance } = await totalOf(tx, folio.id);
     const handed = input.payments.reduce((sum, payment) => sum + payment.amount, 0);

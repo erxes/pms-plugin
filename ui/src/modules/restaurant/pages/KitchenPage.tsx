@@ -103,7 +103,7 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
               timezone={timezone}
               canWork={can('pms.kitchen.work')}
               busy={mark.isPending}
-              onMark={(lineIds, status) => mark.mutate({ lineIds, status })}
+              onMark={(lineIds, status) => mark.mutate({ outletId: outlet.id, lineIds, status })}
             />
           ))}
         </div>

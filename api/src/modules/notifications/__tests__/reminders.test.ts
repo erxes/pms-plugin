@@ -5,6 +5,7 @@ import { REMIND_JOB } from '#/core.ts';
 import { addMember, sentNotifications, sentToGuests } from '#/test/fake-team.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
+import { logger } from '#/runtime/logger.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof Sdk>()),
@@ -19,6 +20,7 @@ serveApi();
 
 afterEach(() => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const at = (days: number, time: string) => {
@@ -52,14 +54,19 @@ describe('reminders', () => {
 
     await client.reservation.create({ ...stayOf(place, 0, 2), guests: [guest], confirm: true });
 
+    const info = vi.spyOn(logger, 'info');
+    const jobsDone = () => info.mock.calls.filter(([, message]) => message === 'job done');
+
     at(0, '06:30');
     await remind(org);
     expect(told(org, 'pms.reminder.today')).toEqual([]);
+    expect(jobsDone()).toEqual([]);
 
     at(0, '07:05');
     await remind(org);
     at(0, '08:05');
     await remind(org);
+    expect(jobsDone()).toEqual([[{ orgId: org, job: REMIND_JOB, done: 2 }, 'job done']]);
 
     expect(told(org, 'pms.reminder.today')).toEqual([
       expect.objectContaining({

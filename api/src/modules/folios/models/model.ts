@@ -177,8 +177,6 @@ export const voidItems = async (
   member: PluginMember,
   voiding: { itemIds: string[]; reason: string },
 ) => {
-  if (!voiding.itemIds.length) return [];
-
   return tx
     .update(folioItems)
     .set({ voidedAt: new Date(), voidedBy: member.userId, voidReason: voiding.reason })

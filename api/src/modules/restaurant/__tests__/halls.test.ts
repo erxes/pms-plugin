@@ -107,20 +107,53 @@ describe('an outlet’s halls', () => {
 
     expect(trimmed.tables.map((table) => table.name)).toEqual(['A', 'C']);
 
-    // A table left outside the walls still saves: the editor only warns of it.
-    const outside = await client.outlet.saveHall({
-      ...trimmed,
-      tables: [...trimmed.tables, { ...square, name: 'Out', x: 38, y: 0 }],
+    // A table off the plan is refused, by its width and by its depth; one at the edge fits.
+    await expect(
+      client.outlet.saveHall({
+        ...trimmed,
+        tables: [...trimmed.tables, { ...square, name: 'Off', x: 37, y: 0 }],
+      }),
+    ).rejects.toMatchObject({
+      status: 400,
+      data: {
+        issues: [{ message: 'Table Off is off the 40 × 24 floor plan', path: ['tables'] }],
+      },
+    });
+    await expect(
+      client.outlet.saveHall({
+        ...trimmed,
+        tables: [...trimmed.tables, { ...square, name: 'Low', x: 0, y: 21 }],
+      }),
+    ).rejects.toMatchObject({
+      data: { issues: [{ message: 'Table Low is off the 40 × 24 floor plan' }] },
     });
 
-    expect(outside.tables.map((table) => table.name)).toContain('Out');
+    // A table on the plan but outside the walls still saves: the editor only warns of it.
+    const outside = await client.outlet.saveHall({
+      ...trimmed,
+      outline: [
+        { x: 0, y: 0 },
+        { x: 30, y: 0 },
+        { x: 30, y: 24 },
+        { x: 0, y: 24 },
+      ],
+      tables: [
+        ...trimmed.tables.filter((table) => table.name !== 'C'),
+        { ...square, name: 'Out', x: 36, y: 20 },
+      ],
+    });
+
+    expect(outside.tables.map(({ name, x, y }) => ({ name, x, y }))).toEqual([
+      { name: 'A', x: 20, y: 10 },
+      { name: 'Out', x: 36, y: 20 },
+    ]);
 
     // Renamed or opened to whole-room bookings from its panel, its plan's version moves on.
     await expect(
       client.outlet.updateHall({ id: hall.id, name: 'Patio', bookable: true }),
     ).resolves.toMatchObject({ name: 'Patio', bookable: true, version: outside.version + 1 });
     await expect(client.outlet.saveHall(outside)).rejects.toMatchObject({ code: 'PLAN_CHANGED' });
-    await expect(client.outlet.tables({ outletId: outlet.id })).resolves.toHaveLength(3);
+    await expect(client.outlet.tables({ outletId: outlet.id })).resolves.toHaveLength(2);
   });
 
   it('keeps a table with an open check on the floor, and its name on the check', async () => {

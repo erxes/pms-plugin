@@ -1,9 +1,10 @@
-import { and, eq, gt, inArray, notInArray, or, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, notInArray, or, type SQL, sql } from 'drizzle-orm';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
-import { outletTables } from '#/db/schema/restaurant.ts';
+import { outletHalls, outletTables } from '#/db/schema/restaurant.ts';
 import { checks } from '#/db/schema/checks.ts';
 import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { fail } from '#/lib/errors.ts';
+import { HOLDING } from '../rules/bookings.ts';
 import { hallTables, type TableInput } from '../rules/floor.ts';
 
 export const nameTaken = (error: unknown): never => {
@@ -14,22 +15,13 @@ export const nameTaken = (error: unknown): never => {
   throw error;
 };
 
-/** Refuses taking tables or a hall off the floor while a booking still to come holds them. */
-const refuseBooked = async (tx: Tx, tableIds: string[], hallId?: string) => {
+/** Refuses taking tables, a hall or an outlet out of use while a booking still to come holds it. */
+const refuseBooked = async (tx: Tx, holds: SQL | undefined) => {
   const [held] = await tx
     .select({ guest: tableBookings.guestName })
     .from(tableBookings)
     .where(
-      and(
-        inArray(tableBookings.status, ['requested', 'booked', 'seated']),
-        gt(tableBookings.endsAt, new Date()),
-        or(
-          tableIds.length
-            ? sql`${tableBookings.tableIds} && ${sql.param(tableIds)}::text[]`
-            : undefined,
-          hallId ? eq(tableBookings.hallId, hallId) : undefined,
-        ),
-      ),
+      and(inArray(tableBookings.status, [...HOLDING]), gt(tableBookings.endsAt, new Date()), holds),
     )
     .limit(1);
 
@@ -45,9 +37,15 @@ const refuseBooked = async (tx: Tx, tableIds: string[], hallId?: string) => {
 export const refuseBusy = async (tx: Tx, tableIds: string[], hallId?: string) => {
   if (!tableIds.length && !hallId) return;
 
-  await refuseBooked(tx, tableIds, hallId);
-
-  if (!tableIds.length) return;
+  await refuseBooked(
+    tx,
+    or(
+      tableIds.length
+        ? sql`${tableBookings.tableIds} && ${sql.param(tableIds)}::text[]`
+        : undefined,
+      hallId ? eq(tableBookings.hallId, hallId) : undefined,
+    ),
+  );
 
   const [busy] = await tx
     .select({ number: checks.number, table: checks.tableName })
@@ -58,6 +56,29 @@ export const refuseBusy = async (tx: Tx, tableIds: string[], hallId?: string) =>
     throw fail('TABLE_IN_USE', `Check ${busy.number} is open at table ${busy.table}`, {
       check: busy.number,
     });
+  }
+};
+
+/**
+ * Refuses turning an outlet off while a check is open there or a booking still to come holds it.
+ * Its halls are locked first, as a booking locks its hall, so a booking made meanwhile waits and
+ * then finds the outlet off.
+ */
+export const refuseOutletBusy = async (tx: Tx, outletId: string) => {
+  await tx
+    .select({ id: outletHalls.id })
+    .from(outletHalls)
+    .where(eq(outletHalls.outletId, outletId))
+    .for('update');
+  await refuseBooked(tx, eq(tableBookings.outletId, outletId));
+
+  const [busy] = await tx
+    .select({ number: checks.number })
+    .from(checks)
+    .where(and(eq(checks.outletId, outletId), eq(checks.status, 'open')));
+
+  if (busy) {
+    throw fail('TABLE_IN_USE', `Check ${busy.number} is still open`, { check: busy.number });
   }
 };
 

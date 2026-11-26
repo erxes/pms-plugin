@@ -24,9 +24,15 @@ interface Held {
   moved: boolean;
 }
 
-/** The table row under the pointer, as its `data-table` and `data-hall` name it. */
-const rowAt = (x: number, y: number) => {
-  const row = document.elementFromPoint(x, y)?.closest<HTMLElement>('[data-table]');
+/**
+ * The table row under the pointer, as its `data-table` and `data-hall` name it. The dragged block
+ * sits under the pointer itself and inside the row it came from, so it is looked through.
+ */
+const rowAt = (x: number, y: number, dragged: Element) => {
+  const row = document
+    .elementsFromPoint(x, y)
+    .find((element) => !dragged.contains(element))
+    ?.closest<HTMLElement>('[data-table]');
 
   return row ? { tableId: row.dataset.table ?? '', hallId: row.dataset.hall ?? '' } : null;
 };
@@ -78,7 +84,7 @@ export const useBlockDrag = (window: DayWindow) => {
 
     const minutes = ((event.clientX - current.x) / current.width) * minutesIn(window);
     const shift = Math.round(minutes / STEP) * STEP * 60_000;
-    const target = rowAt(event.clientX, event.clientY);
+    const target = rowAt(event.clientX, event.clientY, event.currentTarget);
     const [only] = booking.tableIds;
 
     const moveTable =

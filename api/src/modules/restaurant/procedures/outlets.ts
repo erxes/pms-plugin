@@ -8,6 +8,7 @@ import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { found } from '#/lib/errors.ts';
 import { loadOutlet, Outlet, selectOutlets } from '../models/model.ts';
+import { refuseOutletBusy } from '../services/hallTables.ts';
 import { hallProcedures } from './halls.ts';
 import { menuProcedures } from './menu.ts';
 import { tableProcedures } from './tables.ts';
@@ -95,6 +96,9 @@ const update = writes(PERMISSIONS.outletManage)
   .output(Outlet)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     await loadOutlet(tx, id);
+
+    if (fields.active === false) await refuseOutletBusy(tx, id);
+
     await tx.update(outlets).set(fields).where(eq(outlets.id, id));
 
     return loadOutlet(tx, id);

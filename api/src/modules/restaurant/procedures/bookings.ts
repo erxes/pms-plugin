@@ -8,6 +8,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import {
   checkPlace,
+  checkStay,
   Guest,
   GuestChanges,
   HOLDING,
@@ -17,7 +18,7 @@ import {
   TableBooking,
   TableIds,
 } from '../rules/bookings.ts';
-import { openCheck } from '../services/openCheck.ts';
+import { seatCheck } from '../services/openCheck.ts';
 import { freeProcedure } from './bookingFree.ts';
 
 /** At most a week of bookings at once, as a timeline or a list shows them. */
@@ -96,6 +97,22 @@ const holding = async (tx: Tx, id: string) => {
   return booking;
 };
 
+/** Whether a booking's place or time differs from the one it holds. */
+const movesFrom = (current: Place, place: Place) =>
+  place.hallId !== current.hallId ||
+  place.wholeHall !== current.wholeHall ||
+  place.startsAt.getTime() !== current.startsAt.getTime() ||
+  place.endsAt.getTime() !== current.endsAt.getTime() ||
+  place.tableIds.length !== current.tableIds.length ||
+  place.tableIds.some((tableId) => !current.tableIds.includes(tableId));
+
+/** A place and time checked as a new booking's are, with the outlet it is at. */
+const movedTo = async (tx: Tx, place: Parameters<typeof checkPlace>[1], except: string) => {
+  const { outlet } = await checkPlace(tx, place, except);
+
+  return { ...place, propertyId: outlet.propertyId, outletId: outlet.id };
+};
+
 /** Moves a booking to other tables or another time, or changes its guest's details. */
 const update = writes(PERMISSIONS.tableBookingManage)
   .route({ summary: 'Move a table booking or change its party, guest or tables' })
@@ -122,15 +139,19 @@ const update = writes(PERMISSIONS.tableBookingManage)
       endsAt: changes.endsAt ?? current.endsAt,
     };
 
-    const { outlet } = await checkPlace(
-      tx,
-      { ...place, reservationId: changes.reservationId ?? current.reservationId },
-      id,
-    );
+    // The place and time are checked again only once they change: the guest's name or note
+    // still change after the outlet's hours do.
+    const moved = movesFrom(current, place)
+      ? await movedTo(
+          tx,
+          { ...place, reservationId: changes.reservationId ?? current.reservationId },
+          id,
+        )
+      : await checkStay(tx, current.propertyId, changes.reservationId).then(() => ({}));
 
     await tx
       .update(tableBookings)
-      .set({ ...changes, ...place, propertyId: outlet.propertyId, outletId: outlet.id })
+      .set({ ...changes, ...moved })
       .where(eq(tableBookings.id, id));
 
     return loadBooking(tx, id);
@@ -189,7 +210,7 @@ const setStatus = writes(PERMISSIONS.tableBookingManage)
     }
 
     if (input.status === 'seated') {
-      const checkId = await openCheck(tx, member, {
+      const checkId = await seatCheck(tx, member, {
         outletId: moved.outletId,
         tableId: moved.tableIds[0] ?? null,
         covers: Math.min(moved.partySize, 100),

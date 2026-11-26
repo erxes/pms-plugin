@@ -79,11 +79,25 @@ const addLine = writes(PERMISSIONS.checkWork)
     return found(saved, 'check_line');
   });
 
-const lockLine = async (tx: Tx, id: string) => {
-  const [line] = await tx.select(lineColumns).from(checkLines).where(eq(checkLines.id, id));
-  const kept = found(line, 'check_line');
+const lineOn = async (tx: Tx, id: string, checkId?: string) =>
+  found(
+    (
+      await tx
+        .select(lineColumns)
+        .from(checkLines)
+        .where(and(eq(checkLines.id, id), checkId ? eq(checkLines.checkId, checkId) : undefined))
+    )[0],
+    'check_line',
+  );
 
-  return { line: kept, check: await lockOpenCheck(tx, kept.checkId) };
+/**
+ * A line with its open check, locked. The line is read again under the check's lock: a send that
+ * ran meanwhile sent it, and a split moved it off, so what it is now decides what may change.
+ */
+const lockLine = async (tx: Tx, id: string) => {
+  const check = await lockOpenCheck(tx, (await lineOn(tx, id)).checkId);
+
+  return { line: await lineOn(tx, id, check.id), check };
 };
 
 /** A line changes until it goes to the kitchen: the kitchen cooks what it was sent. */
@@ -169,7 +183,8 @@ const send = writes(PERMISSIONS.checkWork)
 
 /**
  * Moves lines, or part of a line, to a new check at the same table, so each party pays its own.
- * A part keeps where it is in the kitchen.
+ * A part keeps where it is in the kitchen. A percent off the check goes with it; an amount off
+ * stays.
  */
 const split = writes(PERMISSIONS.checkWork)
   .route({ summary: 'Move lines, or part of one, to a new check at the same table' })
@@ -205,6 +220,22 @@ const split = writes(PERMISSIONS.checkWork)
       return { line, quantity: moved.quantity };
     });
 
+    const left =
+      lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0) -
+      moves.reduce((sum, { line, quantity }) => sum + quantity * line.unitPrice, 0);
+
+    // A percent off goes with the lines to the new check, so each part is the same share off. An
+    // amount off stays on this check, whole: a split that leaves it less than that is refused, so
+    // the amount never shrinks to fit what is left.
+    if (check.discountKind === 'amount' && check.discountValue > left) {
+      throw fail(
+        'DISCOUNT_TOO_BIG',
+        `The discount on check ${check.number} is more than what stays on it: change it first`,
+      );
+    }
+
+    const percent = check.discountKind === 'percent';
+
     const [saved] = await tx
       .insert(checks)
       .values({
@@ -214,6 +245,9 @@ const split = writes(PERMISSIONS.checkWork)
         outletId: check.outletId,
         tableId: check.tableId,
         tableName: check.tableName,
+        discountKind: percent ? 'percent' : null,
+        discountValue: percent ? check.discountValue : 0,
+        discountReason: percent ? check.discountReason : '',
         createdBy: member.userId,
       })
       .returning({ id: checks.id });

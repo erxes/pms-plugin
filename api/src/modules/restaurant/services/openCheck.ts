@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { checks } from '#/db/schema/checks.ts';
@@ -70,4 +70,32 @@ export const openCheck = async (
     .returning({ id: checks.id });
 
   return found(saved, 'check').id;
+};
+
+/**
+ * The check a booked party seated at a table runs on. A waiter often opens it at the table before
+ * the host marks the booking seated, so the check already open there is the party's; a second one
+ * would split their order in two. With none open, a new one opens.
+ */
+export const seatCheck = async (
+  tx: Tx,
+  member: { orgId: string; userId: string },
+  input: { outletId: string; tableId: string | null; covers: number },
+) => {
+  const [open] = input.tableId
+    ? await tx
+        .select({ id: checks.id })
+        .from(checks)
+        .where(
+          and(
+            eq(checks.outletId, input.outletId),
+            eq(checks.tableId, input.tableId),
+            eq(checks.status, 'open'),
+          ),
+        )
+        .orderBy(asc(checks.createdAt))
+        .limit(1)
+    : [];
+
+  return open?.id ?? openCheck(tx, member, input);
 };

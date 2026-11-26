@@ -4,14 +4,16 @@ import { Button, Dialog, Spinner, useMoney } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
-import type { Outputs } from '~/lib/api.ts';
+import { useLabel } from '~/lib/format.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { useReceiptPrint } from '@/folios/components/FolioReceipts.tsx';
 import { inForce } from '@/folios/utils/receiptValues.ts';
 import { imageOf } from '@/folios/utils/paymentValues.ts';
+import { usePayCheck, type Requested } from '@/restaurant/hooks/usePayCheck.ts';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
+import { isWaiting } from '@/restaurant/utils/pay.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { type Method, MethodPicker, type Tender, TenderEntry, TenderList } from './PayTender.tsx';
 
@@ -28,30 +30,49 @@ const Due = ({ label, amount, currency }: { label: string; amount: number; curre
   );
 };
 
-type Requested = Outputs['payment']['request'];
-
-/** The QR code for what is left, until the guest's bank pays it. */
+/**
+ * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
+ * final or can't be asked about: an expired or failed one goes back to choosing how to pay.
+ */
 const QrStage = ({
   asked,
   currency,
   onPaid,
+  onBack,
 }: {
   asked: Requested;
   currency: string;
   onPaid: () => void;
+  onBack: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { mutate: check, data: checked } = useMutation(orpc.payment.refresh.mutationOptions());
+  const label = useLabel();
+  // Paid refetches the check, as the other payments do; still waiting refetches nothing.
+  const { onSuccess: settled } = useAfterSave(onPaid);
+
+  const {
+    mutate: refresh,
+    data: checked,
+    error,
+  } = useMutation(orpc.payment.refresh.mutationOptions());
+
+  const status = checked?.status;
+  const waiting = isWaiting(status) && !error;
 
   useEffect(() => {
-    const timer = setInterval(() => check({ paymentId: asked.id }), POLL_MS);
+    if (!waiting) return undefined;
+
+    const timer = setInterval(
+      () =>
+        refresh(
+          { paymentId: asked.id },
+          { onSuccess: (payment) => payment.status === 'paid' && settled(payment) },
+        ),
+      POLL_MS,
+    );
 
     return () => clearInterval(timer);
-  }, [asked.id, check]);
-
-  useEffect(() => {
-    if (checked?.status === 'paid') onPaid();
-  }, [checked, onPaid]);
+  }, [waiting, refresh, settled, asked.id]);
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -63,10 +84,28 @@ const QrStage = ({
           {t('No payment link is available yet. The payment gateway sent no link or QR code.')}
         </p>
       )}
-      <p className="flex items-center gap-2 text-sm text-muted-foreground">
-        <Spinner className="size-4" />
-        {t('Waiting for the payment…')}
-      </p>
+      {waiting ? (
+        <p className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner className="size-4" />
+          {t('Waiting for the payment…')}
+        </p>
+      ) : (
+        <>
+          {status && status !== 'paid' && (
+            <p className="text-sm text-destructive">
+              {t('qr-not-paid', 'The QR payment is {{status}}: ask again or pay another way', {
+                status: label(status).toLowerCase(),
+              })}
+            </p>
+          )}
+          <ErrorText error={error} />
+          {status !== 'paid' && (
+            <Button variant="outline" onClick={onBack}>
+              {t('Back')}
+            </Button>
+          )}
+        </>
+      )}
     </div>
   );
 };
@@ -120,6 +159,54 @@ const DoneStage = ({
   );
 };
 
+/** The tenders so far and, while some is left, the way and the amount of the next one. */
+const Tenders = ({
+  tendered,
+  onChange,
+  methods,
+  method,
+  onChoose,
+  left,
+  currency,
+}: {
+  tendered: Tender[];
+  onChange: (next: (now: Tender[]) => Tender[]) => void;
+  methods: Method[];
+  method: Method;
+  onChoose: (method: Method) => void;
+  left: number;
+  currency: string;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <>
+      <TenderList
+        tendered={tendered}
+        currency={currency}
+        onRemove={(id) => onChange((now) => now.filter((tender) => tender.id !== id))}
+      />
+      {left > 0 && (
+        <>
+          {tendered.length > 0 && (
+            <Due label={t('Left to pay')} amount={left} currency={currency} />
+          )}
+          <MethodPicker methods={methods} chosen={method} onChoose={onChoose} />
+          {method !== 'invoice' && (
+            <TenderEntry
+              key={`${method}-${left}`}
+              method={method}
+              left={left}
+              currency={currency}
+              onAdd={(tender) => onChange((now) => [...now, tender])}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+};
+
 /**
  * Takes the table's payment: cash, a card or more than one way, then what is left by QR code if
  * it is on. The check closes on its own folio, which closes once paid.
@@ -129,81 +216,41 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   const { recorded, online } = usePaymentMethods();
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
-  const [tendered, setTendered] = useState<Tender[]>([]);
-  const [asked, setAsked] = useState<Requested>();
-  const [paid, setPaid] = useState(false);
-  const [idempotencyKey] = useState(() => crypto.randomUUID());
-  const after = useAfterSave();
-  const pay = useMutation(orpc.check.pay.mutationOptions(after));
-  const bill = useMutation(orpc.check.bill.mutationOptions(after));
-  const request = useMutation(orpc.payment.request.mutationOptions(after));
-  // Billed on its own folio already, what an earlier payment left is what is still to pay.
-  const owed = check.folioId && !check.reservationId ? (check.balance ?? check.due) : check.due;
-  const handed = tendered.reduce((sum, tender) => sum + tender.amount, 0);
-  const left = Math.max(owed - handed, 0);
-  const change = tendered.reduce((sum, tender) => sum + tender.given - tender.amount, 0);
-  const busy = pay.isPending || bill.isPending || request.isPending;
-  const payments = tendered.map(({ method: by, amount }) => ({ method: by, amount }));
 
-  const settle = () =>
-    pay.mutate({ id: check.id, payments, idempotencyKey }, { onSuccess: () => setPaid(true) });
-
-  const ask = (folioId: string | null) =>
-    request.mutate({ folioId: folioId ?? '', amount: left }, { onSuccess: setAsked });
-
-  const askQr = () => {
-    // Billed already when an earlier ask failed: the folio waits for the rest.
-    if (check.folioId) ask(check.folioId);
-    else if (payments.length) {
-      pay.mutate(
-        { id: check.id, payments, idempotencyKey },
-        { onSuccess: (closed) => ask(closed.folioId) },
-      );
-    } else bill.mutate({ id: check.id }, { onSuccess: (closed) => ask(closed.folioId) });
-  };
+  const { tendered, setTendered, owed, left, change, asked, paid, busy, error, ...act } =
+    usePayCheck(check);
 
   if (paid) return <DoneStage check={check} change={change} onDone={onDone} />;
 
   if (asked) {
-    return <QrStage asked={asked} currency={check.currency} onPaid={() => setPaid(true)} />;
+    return (
+      <QrStage asked={asked} currency={check.currency} onPaid={act.qrPaid} onBack={act.qrBack} />
+    );
   }
 
   return (
     <div className="flex flex-col gap-4">
       <Due label={t('To pay')} amount={owed} currency={check.currency} />
-      <TenderList
+      <Tenders
         tendered={tendered}
+        onChange={setTendered}
+        methods={methods}
+        method={method}
+        onChoose={setMethod}
+        left={left}
         currency={check.currency}
-        onRemove={(id) => setTendered((now) => now.filter((tender) => tender.id !== id))}
       />
-      {left > 0 && (
-        <>
-          {tendered.length > 0 && (
-            <Due label={t('Left to pay')} amount={left} currency={check.currency} />
-          )}
-          <MethodPicker methods={methods} chosen={method} onChoose={setMethod} />
-          {method !== 'invoice' && (
-            <TenderEntry
-              key={`${method}-${left}`}
-              method={method}
-              left={left}
-              currency={check.currency}
-              onAdd={(tender) => setTendered((now) => [...now, tender])}
-            />
-          )}
-        </>
-      )}
       {change > 0 && (
         <Due label={t('Change to give back')} amount={change} currency={check.currency} />
       )}
-      <ErrorText error={pay.error ?? bill.error ?? request.error} />
+      <ErrorText error={error} />
       {left === 0 && (
-        <Button disabled={busy} onClick={settle}>
+        <Button disabled={busy} onClick={act.settle}>
           {t('Take the payment')}
         </Button>
       )}
       {left > 0 && method === 'invoice' && (
-        <Button disabled={busy} onClick={askQr}>
+        <Button disabled={busy} onClick={act.askQr}>
           {t('Show the QR code')}
         </Button>
       )}

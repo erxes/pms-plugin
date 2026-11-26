@@ -1,6 +1,6 @@
 import { IconArmchair, IconHourglass, IconLayoutBoard } from '@tabler/icons-react';
 import { PanelFormRow, Select, Switch } from 'erxes-ui';
-import { useState } from 'react';
+import { type ChangeEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowDate, TimeSelect } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
@@ -9,6 +9,7 @@ import { text } from '~/lib/form.ts';
 import { useHalls } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Outlet, TableBooking } from '@/restaurant/types.ts';
 import { dayIn, timeIn } from '@pms/api/dates';
+import { wholeIn } from '@/restaurant/utils/numbers.ts';
 import { momentOf } from './bookingTime.ts';
 import { TablePicker } from './TablePicker.tsx';
 
@@ -81,6 +82,8 @@ const inputOf = (place: BookingPlace, form: FormData, timezone: string) => {
 
 export type BookingInput = ReturnType<typeof inputOf>;
 
+type Whole = 'minutes' | 'partySize';
+
 type Set = <K extends keyof BookingPlace>(key: K, value: BookingPlace[K]) => void;
 
 const HallRows = ({ outlet, place, set }: { outlet: Outlet; place: BookingPlace; set: Set }) => {
@@ -141,8 +144,21 @@ const PlaceRows = ({
 }) => {
   const { t } = useTranslation('pms');
 
-  const whole = (key: 'minutes' | 'partySize', typed: string, min: number) =>
-    set(key, Math.max(min, Number.parseInt(typed, 10) || min));
+  // What is being typed stays as typed, "6" on the way to "60"; it is held to its bounds on blur.
+  const [typed, setTyped] = useState<Partial<Record<Whole, string>>>({});
+
+  const whole = (key: Whole, min: number, max: number) => ({
+    min,
+    max,
+    value: typed[key] ?? place[key],
+    onChange: (event: ChangeEvent<HTMLInputElement>) => {
+      const entered = event.target.value;
+
+      setTyped((now) => ({ ...now, [key]: entered }));
+      set(key, wholeIn(entered, min, max));
+    },
+    onBlur: () => setTyped((now) => ({ ...now, [key]: undefined })),
+  });
 
   return (
     <>
@@ -166,22 +182,16 @@ const PlaceRows = ({
         icon={IconHourglass}
         name="minutes"
         type="number"
-        min={15}
-        max={720}
         step={15}
-        value={place.minutes}
-        onChange={(event) => whole('minutes', event.target.value, 15)}
+        {...whole('minutes', 15, 720)}
       />
       <RowInput
         label={t('Guests')}
         icon={FIELD_ICONS.guests}
         name="partySize"
         type="number"
-        min={1}
-        max={500}
         required
-        value={place.partySize}
-        onChange={(event) => whole('partySize', event.target.value, 1)}
+        {...whole('partySize', 1, 500)}
       />
       <HallRows outlet={outlet} place={place} set={set} />
       {place.hallId && (

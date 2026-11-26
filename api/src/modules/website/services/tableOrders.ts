@@ -20,6 +20,10 @@ import { recentInvoiceOf } from '../procedures/reservations.ts';
 /** A guest has this long to pay an order before it lapses. */
 const PAY_MINUTES = 15;
 
+/** The whole minutes an order has left to be paid in; under one, it is expired. */
+const minutesLeft = (order: typeof guestOrders.$inferSelect) =>
+  Math.floor((order.expiresAt.getTime() - Date.now()) / 60_000);
+
 /** A table of the website's property, at an outlet open for orders; NOT_FOUND otherwise. */
 export const tableOf = async (tx: Tx, current: Site, tableId: string) =>
   found(
@@ -104,7 +108,7 @@ export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
 
   const status = order.checkId
     ? await kitchenOf(tx, order.checkId)
-    : order.expiresAt < new Date()
+    : minutesLeft(order) < 1
       ? ('expired' as const)
       : ('pending' as const);
 
@@ -127,6 +131,12 @@ export const dueFor = async (
     throw fail('WRONG_STATUS', 'This order is paid', { status: order.status });
   }
 
+  const left = minutesLeft(order);
+
+  if (left < 1) {
+    throw fail('WRONG_STATUS', 'This order expired: order again', { status: 'expired' });
+  }
+
   await assertMethodOn(tx, member.orgId, 'invoice');
 
   const folio = await lockFolio(tx, order.folioId);
@@ -134,7 +144,7 @@ export const dueFor = async (
   return {
     folio,
     amount: order.total,
-    expiresInMinutes: PAY_MINUTES,
+    expiresInMinutes: Math.min(left, PAY_MINUTES),
     invoiceId: await recentInvoiceOf(tx, folio.id, order.total),
     dedupeKey: await invoiceKey(tx, folio, order.total),
     choice: await paymentChoiceOf(tx, folio.propertyId),
@@ -164,7 +174,7 @@ export const placeOrder = async (
   current: Site,
   input: z.infer<typeof OrderInput>,
 ) => {
-  const key = `website:${input.idempotencyKey}`;
+  const key = input.idempotencyKey;
 
   await lockKey(tx, member.orgId, key);
 
@@ -173,8 +183,7 @@ export const placeOrder = async (
   if (again) return again;
 
   const table = await tableOf(tx, current, input.tableId);
-  const ids = input.lines.map((line) => line.dishId);
-  const dishes = (await dishesOf(tx, table.outletId)).filter((dish) => ids.includes(dish.id));
+  const dishes = await dishesOf(tx, table.outletId);
 
   const lines = input.lines.map((line) => {
     const dish = found(

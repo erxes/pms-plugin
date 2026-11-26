@@ -80,8 +80,9 @@ const list = reads(PERMISSIONS.checkView)
   );
 
 /**
- * A check with its lines and what it is due with the property's tax. Once it is on a folio, the
- * folio says what was paid and what is left.
+ * A check with its lines and what it is due with the property's tax. Billed on a walk-in folio of
+ * its own, that folio says what was paid and what is left. One charged to a room is the stay's to
+ * pay, with the rest of its folio, so it shows neither.
  */
 const get = reads(PERMISSIONS.checkView)
   .route({
@@ -101,7 +102,7 @@ const get = reads(PERMISSIONS.checkView)
     const check = await loadCheck(tx, input.id);
     const lines = await linesOf(tx, input.id);
     const rules = await rulesFor(tx, member, await loadProperty(tx, check.propertyId));
-    const folio = check.folioId ? await totalOf(tx, check.folioId) : null;
+    const folio = check.folioId && !check.reservationId ? await totalOf(tx, check.folioId) : null;
 
     return {
       ...check,

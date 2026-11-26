@@ -30,10 +30,10 @@ export const refreshCustomer = (tx: Tx, customer: Customer) =>
       ),
     );
 
-const absorb = async (tx: Tx, keepId: string, mergedId: string) => {
-  const [merged] = await tx.select().from(customers).where(eq(customers.customerId, mergedId));
+type Profile = typeof customers.$inferSelect;
 
-  if (!merged) return;
+const absorb = async (tx: Tx, keepId: string, merged: Profile) => {
+  const mergedId = merged.customerId;
 
   await tx
     .update(customers)
@@ -66,17 +66,12 @@ const absorb = async (tx: Tx, keepId: string, mergedId: string) => {
 
   const led = doubled.filter((link) => link.isPrimary).map((link) => link.reservationId);
 
-  if (led.length) {
-    await tx
-      .update(reservationGuests)
-      .set({ isPrimary: true })
-      .where(
-        and(
-          eq(reservationGuests.customerId, keepId),
-          inArray(reservationGuests.reservationId, led),
-        ),
-      );
-  }
+  await tx
+    .update(reservationGuests)
+    .set({ isPrimary: true })
+    .where(
+      and(eq(reservationGuests.customerId, keepId), inArray(reservationGuests.reservationId, led)),
+    );
 
   await tx
     .update(reservationGuests)
@@ -87,22 +82,23 @@ const absorb = async (tx: Tx, keepId: string, mergedId: string) => {
 };
 
 export const mergeCustomers = async (tx: Tx, keepId: string, mergedIds: string[]) => {
-  if (!mergedIds.length) return;
-
   const known = await tx
-    .select({ id: customers.customerId })
+    .select()
     .from(customers)
     .where(inArray(customers.customerId, [keepId, ...mergedIds]));
 
-  const profiles = new Set(known.map((profile) => profile.id));
-  const merged = mergedIds.filter((id) => profiles.has(id));
+  const keeps = known.some((profile) => profile.customerId === keepId);
+  const merged = known.filter((profile) => profile.customerId !== keepId);
   const [first, ...rest] = merged;
 
-  if (!profiles.has(keepId) && first) {
-    await tx.update(customers).set({ customerId: keepId }).where(eq(customers.customerId, first));
+  if (!keeps && first) {
+    await tx
+      .update(customers)
+      .set({ customerId: keepId })
+      .where(eq(customers.customerId, first.customerId));
   }
 
-  await inOrder(profiles.has(keepId) ? merged : rest, (id) => absorb(tx, keepId, id));
+  await inOrder(keeps ? merged : rest, (profile) => absorb(tx, keepId, profile));
 
   await tx
     .update(reservations)
@@ -186,8 +182,6 @@ export const refreshMenus = async (tx: Tx, product: Product) => {
       and(eq(services.productId, product.id), lt(services.syncedAt, new Date(product.updatedAt))),
     )
     .returning({ id: services.id });
-
-  if (!renamed.length) return;
 
   await tx
     .update(serviceOrders)

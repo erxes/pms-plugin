@@ -62,6 +62,8 @@ export const TenderEntry = ({
   const [typed, setTyped] = useState(() => toAmountInput(left, currency));
   const given = typed ? fromAmountInput(typed, currency) : 0;
   const tooMuch = method !== 'cash' && given > left;
+  // A typed amount that isn't a positive number (empty, negative or not a number) adds nothing.
+  const addable = given > 0 && !tooMuch;
 
   const add = (handed: number) => {
     onAdd({ id: crypto.randomUUID(), method, amount: Math.min(handed, left), given: handed });
@@ -82,7 +84,7 @@ export const TenderEntry = ({
             aria-invalid={tooMuch}
           />
         </label>
-        <Button disabled={!given || tooMuch} onClick={() => add(given)}>
+        <Button disabled={!addable} onClick={() => add(given)}>
           {t('Add')}
         </Button>
       </div>

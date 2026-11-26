@@ -69,11 +69,11 @@ export const MenuTile = ({
         <span className="font-medium tabular-nums">
           <Money amount={item.price} currency={item.currency} />
         </span>
-        {item.prepMinutes && (
+        {item.prepMinutes ? (
           <span className="whitespace-nowrap text-muted-foreground">
             <Minutes count={item.prepMinutes} />
           </span>
-        )}
+        ) : null}
       </span>
     </span>
   </button>

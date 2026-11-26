@@ -96,11 +96,15 @@ export const wallsOf = (outline: Point[]): [Point, Point][] =>
 /** Rounding room for turned tables, whose corners are not whole units. */
 const EPSILON = 1e-7;
 
+/** Twice the area of the triangle `abc`: its sign says which side of the line `ab` `c` is on. */
+const cross = (a: Point, b: Point, c: Point) =>
+  (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+
 /** Which side of the line `ab` the point `c` is on: 1, -1, or 0 on the line. */
 const side = (a: Point, b: Point, c: Point) => {
-  const cross = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+  const offset = cross(a, b, c);
 
-  return Math.abs(cross) < EPSILON ? 0 : Math.sign(cross);
+  return Math.abs(offset) < EPSILON ? 0 : Math.sign(offset);
 };
 
 /** `point`, on the line through `a` and `b`, lies between them. */
@@ -113,15 +117,13 @@ const between = (a: Point, point: Point, b: Point) =>
 const onWall = ([a, b]: [Point, Point], point: Point) =>
   side(a, b, point) === 0 && between(a, point, b);
 
-/** Whether the walls `ab` and `cd` cross or touch. */
-const meet = ([a, b]: [Point, Point], [c, d]: [Point, Point]) => {
-  const ab = [side(a, b, c), side(a, b, d)];
-  const cd = [side(c, d, a), side(c, d, b)];
-
-  if (ab[0] !== ab[1] && cd[0] !== cd[1] && !ab.includes(0) && !cd.includes(0)) return true;
-
-  return onWall([a, b], c) || onWall([a, b], d) || onWall([c, d], a) || onWall([c, d], b);
-};
+/**
+ * Whether the walls `ab` and `cd`, which share no corner, cross or touch: each has its ends on
+ * different sides of the other's line, or one end on it. Two walls along one line overlap only
+ * where a wall next to one of them leaves the line, and that wall touches the other.
+ */
+const meet = ([a, b]: [Point, Point], [c, d]: [Point, Point]) =>
+  side(a, b, c) !== side(a, b, d) && side(c, d, a) !== side(c, d, b);
 
 const same = (a: Point, b: Point) => a.x === b.x && a.y === b.y;
 
@@ -212,34 +214,29 @@ export const footprintCorners = ({ x, y, width, height, rotation }: Footprint): 
 };
 
 /**
- * Whether a wall runs through the inside of a convex footprint: the part of the wall within it
- * has its middle strictly inside. A wall the table only stands against doesn't.
+ * Whether a wall runs through the inside of a footprint: the part of the wall within it has its
+ * middle strictly inside. A footprint's corners go clockwise on the plan, so its inside is on
+ * the positive side of each edge. A wall the table only stands against doesn't. A wall that
+ * misses the footprint leaves no stretch, and the middle of none is outside an edge.
  */
-const throughFootprint = (corners: Point[], centre: Point, [a, b]: [Point, Point]) => {
+const throughFootprint = (corners: Point[], [a, b]: [Point, Point]) => {
   let [from, to] = [0, 1];
-  const sides = wallsOf(corners);
+  const edges = wallsOf(corners);
 
-  for (const [c, d] of sides) {
-    const inward = side(c, d, centre);
-    const [fa, fb] = [side(c, d, a) * inward, side(c, d, b) * inward];
-    const cross = (p: Point) => ((d.x - c.x) * (p.y - c.y) - (d.y - c.y) * (p.x - c.x)) * inward;
+  for (const [c, d] of edges) {
+    const [fromA, fromB] = [cross(c, d, a), cross(c, d, b)];
+    // Where the wall's line crosses this edge's line, as a share of the way from a to b.
+    const at = fromA / (fromA - fromB);
 
-    if (fa < 0 && fb < 0) return false;
+    if (fromA < 0) from = Math.max(from, at);
 
-    if (fa < 0 || fb < 0) {
-      const at = cross(a) / (cross(a) - cross(b));
-
-      if (fa < 0) from = Math.max(from, at);
-      else to = Math.min(to, at);
-    }
+    if (fromB < 0) to = Math.min(to, at);
   }
-
-  if (to - from < EPSILON) return false;
 
   const halfway = (from + to) / 2;
   const middle = { x: a.x + (b.x - a.x) * halfway, y: a.y + (b.y - a.y) * halfway };
 
-  return sides.every(([c, d]) => side(c, d, middle) === side(c, d, centre));
+  return edges.every(([c, d]) => side(c, d, middle) > 0);
 };
 
 /**
@@ -251,8 +248,7 @@ export const tableInRoom = (outline: Point[], table: Footprint) => {
   const centre = { x: table.x + table.width / 2, y: table.y + table.height / 2 };
 
   return (
-    inRoom(outline, centre) &&
-    !wallsOf(outline).some((wall) => throughFootprint(corners, centre, wall))
+    inRoom(outline, centre) && !wallsOf(outline).some((wall) => throughFootprint(corners, wall))
   );
 };
 
@@ -265,7 +261,8 @@ const crowds = (a: Omit<Footprint, 'rotation'>, b: Omit<Footprint, 'rotation'>, 
 
 /**
  * Where a table of this size can stand in the room, unturned, `gap` units clear of the walls and
- * the tables standing: every whole-unit spot, the top row first, left to right.
+ * the tables standing: every whole-unit spot, the top row first, left to right. A spot whose
+ * table would reach past the plan's edge has a wall through it, so the room check drops it.
  */
 export const freeSpots = (
   room: { outline: Point[]; width: number; depth: number },
@@ -273,8 +270,8 @@ export const freeSpots = (
   standing: Omit<Footprint, 'rotation'>[],
   gap = 0,
 ): Point[] =>
-  Array.from({ length: Math.max(room.depth - size.height + 1, 0) }, (_, y) =>
-    Array.from({ length: Math.max(room.width - size.width + 1, 0) }, (__, x) => ({ x, y })),
+  Array.from({ length: room.depth }, (_, y) =>
+    Array.from({ length: room.width }, (__, x) => ({ x, y })),
   )
     .flat()
     .filter(

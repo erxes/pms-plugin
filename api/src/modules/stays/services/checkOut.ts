@@ -85,9 +85,11 @@ interface Departure {
 const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
   const { reservation } = departure;
 
+  const checkedOutAt = new Date();
+
   const [saved] = await tx
     .update(stays)
-    .set({ status: 'checked_out', checkedOutAt: new Date(), checkedOutBy: member.userId })
+    .set({ status: 'checked_out', checkedOutAt, checkedOutBy: member.userId })
     .where(eq(stays.id, departure.stayId))
     .returning(stayColumns);
 
@@ -135,7 +137,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
       balance: departure.balance,
       earlyDepartureFee: departure.early.fee,
       feeWaived: departure.early.waived,
-      checkedOutAt: stay.checkedOutAt?.toISOString() ?? null,
+      checkedOutAt: checkedOutAt.toISOString(),
     },
     summary: `Checked out of room ${room.number} (${reservation.number})`,
     actorUserId: member.userId,

@@ -89,7 +89,13 @@ export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: 
         empty={!check.lines.length && t('check-empty', 'Nothing on the check yet')}
       >
         {check.lines.map((line) => (
-          <LineRow key={line.id} line={line} currency={check.currency} editable={editable} />
+          <LineRow
+            key={line.id}
+            line={line}
+            currency={check.currency}
+            // A line the kitchen has comes off on the POS, with a reason.
+            editable={editable && line.status === 'new'}
+          />
         ))}
       </RecordRows>
       <p className="flex justify-between px-2 pt-2 text-sm font-medium">
