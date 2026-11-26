@@ -188,11 +188,9 @@ export const newTable = (kind: TableKind, draft: Draft): DraftTable => {
   const middle = { x: (draft.width - width) / 2, y: (draft.depth - height) / 2 };
   const away = (spot: Point) => Math.hypot(spot.x - middle.x, spot.y - middle.y);
 
-  const [free] = freeSpots(
-    { ...draft, outline: draft.outline },
-    { width, height },
-    draft.tables,
-  ).toSorted((a, b) => away(a) - away(b));
+  const [free] = [
+    ...freeSpots({ ...draft, outline: draft.outline }, { width, height }, draft.tables),
+  ].toSorted((a, b) => away(a) - away(b));
 
   return placed(
     {

@@ -261,26 +261,29 @@ const crowds = (a: Omit<Footprint, 'rotation'>, b: Omit<Footprint, 'rotation'>, 
 
 /**
  * Where a table of this size can stand in the room, unturned, `gap` units clear of the walls and
- * the tables standing: every whole-unit spot, the top row first, left to right. A spot whose
- * table would reach past the plan's edge has a wall through it, so the room check drops it.
+ * the tables standing: every whole-unit spot, the top row first, left to right, found as it is
+ * asked for, so taking the first stops there. A spot whose table would reach past the plan's
+ * edge has a wall through it, so the room check drops it.
  */
-export const freeSpots = (
+export function* freeSpots(
   room: { outline: Point[]; width: number; depth: number },
   size: { width: number; height: number },
   standing: Omit<Footprint, 'rotation'>[],
   gap = 0,
-): Point[] =>
-  Array.from({ length: room.depth }, (_, y) =>
-    Array.from({ length: room.width }, (__, x) => ({ x, y })),
-  )
-    .flat()
-    .filter(
-      (spot) =>
+): Generator<Point, void, undefined> {
+  for (let y = 0; y < room.depth; y += 1) {
+    for (let x = 0; x < room.width; x += 1) {
+      const clear =
+        !standing.some((table) => crowds(table, { x, y, ...size }, gap)) &&
         tableInRoom(room.outline, {
-          x: spot.x - gap,
-          y: spot.y - gap,
+          x: x - gap,
+          y: y - gap,
           width: size.width + gap * 2,
           height: size.height + gap * 2,
           rotation: 0,
-        }) && !standing.some((table) => crowds(table, { ...spot, ...size }, gap)),
-    );
+        });
+
+      if (clear) yield { x, y };
+    }
+  }
+}

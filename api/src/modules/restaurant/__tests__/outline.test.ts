@@ -220,7 +220,7 @@ describe('freeSpots', () => {
   const square = { width: 2, height: 2 };
 
   it('lists every spot row by row, the far wall included', () => {
-    expect(freeSpots({ outline: rectangle(4, 3), width: 4, depth: 3 }, square, [])).toEqual([
+    expect([...freeSpots({ outline: rectangle(4, 3), width: 4, depth: 3 }, square, [])]).toEqual([
       at(0, 0),
       at(1, 0),
       at(2, 0),
@@ -231,11 +231,9 @@ describe('freeSpots', () => {
   });
 
   it('keeps the gap from the walls', () => {
-    expect(freeSpots({ outline: rectangle(6, 4), width: 6, depth: 4 }, square, [], 1)).toEqual([
-      at(1, 1),
-      at(2, 1),
-      at(3, 1),
-    ]);
+    expect([...freeSpots({ outline: rectangle(6, 4), width: 6, depth: 4 }, square, [], 1)]).toEqual(
+      [at(1, 1), at(2, 1), at(3, 1)],
+    );
   });
 
   it('keeps the gap from the tables standing', () => {
@@ -243,13 +241,13 @@ describe('freeSpots', () => {
     const deep = { outline: rectangle(4, 12), width: 4, depth: 12 };
     const standing = { width: 2, height: 2 };
 
-    expect(freeSpots(wide, square, [{ ...standing, x: 5, y: 1 }], 1)).toEqual(
+    expect([...freeSpots(wide, square, [{ ...standing, x: 5, y: 1 }], 1)]).toEqual(
       [1, 2, 8, 9].map((x) => at(x, 1)),
     );
-    expect(freeSpots(deep, square, [{ ...standing, x: 1, y: 5 }], 1)).toEqual(
+    expect([...freeSpots(deep, square, [{ ...standing, x: 1, y: 5 }], 1)]).toEqual(
       [1, 2, 8, 9].map((y) => at(1, y)),
     );
-    expect(freeSpots(wide, square, [{ ...standing, x: 4, y: 0 }])).toEqual([
+    expect([...freeSpots(wide, square, [{ ...standing, x: 4, y: 0 }])]).toEqual([
       ...[0, 1, 2, 6, 7, 8, 9, 10].map((x) => at(x, 0)),
       ...[0, 1, 2, 6, 7, 8, 9, 10].map((x) => at(x, 1)),
       ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((x) => at(x, 2)),
