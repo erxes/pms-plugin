@@ -114,7 +114,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
     type: 'checkout',
     stayId: stay.id,
   });
-  await closeIfSettled(tx, member, folio);
+  await closeIfSettled(tx, folio, member.userId);
 
   if (departure.balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);
 

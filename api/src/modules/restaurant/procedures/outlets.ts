@@ -1,0 +1,111 @@
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { outlets } from '#/db/schema/restaurant.ts';
+import { reads, writes } from '#/orpc.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
+import { found } from '#/lib/errors.ts';
+import { loadOutlet, Outlet, selectOutlets } from '../models/model.ts';
+import { hallProcedures } from './halls.ts';
+import { menuProcedures } from './menu.ts';
+import { tableProcedures } from './tables.ts';
+
+/** The notes a waiter adds to a line with a tap, in order, each once. */
+const QuickNotes = z
+  .array(z.string().trim().min(1).max(60))
+  .max(30)
+  .transform((notes) => [...new Set(notes)]);
+
+/** A local time of day, 00:00 to 23:59. */
+const Time = z.string().regex(/^(?:[01]\d|2[0-3]):[0-5]\d$/u, 'Enter a time such as 09:30');
+
+const Hours = {
+  opensAt: Time.optional(),
+  closesAt: Time.optional(),
+  bookingMinutes: z.int().min(15).max(720).optional(),
+};
+
+const FILTER: FilterFields = {
+  'subject.name': { expr: outlets.name, type: 'text' },
+  'subject.propertyId': { expr: outlets.propertyId, type: 'select' },
+  'subject.active': { expr: outlets.active, type: 'boolean' },
+};
+
+const list = reads(PERMISSIONS.view)
+  .route({ summary: "List a property's restaurants and bars, active or all" })
+  .input(Narrow.extend({ propertyId: Id.optional(), active: z.boolean().optional() }).default({}))
+  .output(z.array(Outlet))
+  .handler(({ input, context: { tx, member } }) =>
+    selectOutlets(tx)
+      .where(
+        and(
+          input.propertyId ? eq(outlets.propertyId, input.propertyId) : undefined,
+          input.active === undefined ? undefined : eq(outlets.active, input.active),
+          narrowed(input, { fields: FILTER, search: [outlets.name], userId: member.userId }),
+        ),
+      )
+      .orderBy(asc(outlets.name), asc(outlets.id)),
+  );
+
+const get = reads(PERMISSIONS.view)
+  .route({ summary: 'Get one restaurant or bar by id' })
+  .input(z.object({ id: Id }))
+  .output(Outlet)
+  .handler(({ input, context: { tx } }) => loadOutlet(tx, input.id));
+
+const create = writes(PERMISSIONS.outletManage)
+  .route({ summary: 'Add a restaurant or bar to a property' })
+  .input(z.object({ propertyId: Id, name: Name, quickNotes: QuickNotes.default([]), ...Hours }))
+  .output(Outlet)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const property = await loadProperty(tx, input.propertyId);
+
+    const [saved] = await tx
+      .insert(outlets)
+      .values({
+        orgId: member.orgId,
+        propertyId: property.id,
+        name: input.name,
+        quickNotes: input.quickNotes,
+        opensAt: input.opensAt,
+        closesAt: input.closesAt,
+        bookingMinutes: input.bookingMinutes,
+      })
+      .returning({ id: outlets.id });
+
+    return loadOutlet(tx, found(saved, 'outlet').id);
+  });
+
+/** An outlet is turned off, never deleted: its checks are the hotel's records. */
+const update = writes(PERMISSIONS.outletManage)
+  .route({ summary: "Change a restaurant or bar's name, hours or quick notes, or turn it off" })
+  .input(
+    z
+      .object({
+        id: Id,
+        name: Name.optional(),
+        active: z.boolean().optional(),
+        quickNotes: QuickNotes.optional(),
+        ...Hours,
+      })
+      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+  )
+  .output(Outlet)
+  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+    await loadOutlet(tx, id);
+    await tx.update(outlets).set(fields).where(eq(outlets.id, id));
+
+    return loadOutlet(tx, id);
+  });
+
+export const outletProcedures = {
+  list,
+  get,
+  create,
+  update,
+  ...tableProcedures,
+  ...hallProcedures,
+  ...menuProcedures,
+};

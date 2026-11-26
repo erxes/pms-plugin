@@ -5,6 +5,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   reservationPrefix: settings.reservationPrefix,
   folioPrefix: settings.folioPrefix,
   maintenancePrefix: settings.maintenancePrefix,
+  checkPrefix: settings.checkPrefix,
   holdMinutes: settings.holdMinutes,
   checkInTime: settings.checkInTime,
   checkOutTime: settings.checkOutTime,

@@ -3,6 +3,7 @@ import { and, eq, inArray, lt, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { roomTypes } from '#/db/schema/property.ts';
+import { outletItems } from '#/db/schema/restaurant.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
@@ -142,19 +143,42 @@ export const refreshRoomTypes = (tx: Tx, product: Product) =>
       and(eq(roomTypes.productId, product.id), lt(roomTypes.syncedAt, new Date(product.updatedAt))),
     );
 
-/**
- * A menu line keeps its product's name; its price and description are the hotel's own.
- * Its orders follow it, so the list reads the same as the menu. A folio line already
- * charged keeps the name it was charged under.
- */
-/** A product erxes archived or removed is no longer sold: its menu lines go off. */
-export const retireServices = (tx: Tx, productId: string) =>
-  tx
+/** A product erxes archived or removed is no longer sold: its service and outlet lines go off. */
+export const retireMenus = async (tx: Tx, productId: string) => {
+  await tx
     .update(services)
     .set({ active: false })
     .where(and(eq(services.productId, productId), eq(services.active, true)));
+  await tx
+    .update(outletItems)
+    .set({ active: false })
+    .where(and(eq(outletItems.productId, productId), eq(outletItems.active, true)));
+};
 
-export const refreshServices = async (tx: Tx, product: Product) => {
+/** What an outlet's menu line copies of its product, so the point of sale needs no erxes call. */
+export const outletItemCopy = (product: Product) => ({
+  name: product.name,
+  categoryId: product.categoryId,
+  imageId: product.imageIds[0] ?? null,
+  syncedAt: new Date(product.updatedAt),
+});
+
+/**
+ * A menu line keeps its product's name, and an outlet's line its category and main image too;
+ * its price and description are the hotel's own. A service's orders follow it, so the list reads
+ * the same as the menu. A check line or a folio line keeps the name it was sold under.
+ */
+export const refreshMenus = async (tx: Tx, product: Product) => {
+  await tx
+    .update(outletItems)
+    .set(outletItemCopy(product))
+    .where(
+      and(
+        eq(outletItems.productId, product.id),
+        lt(outletItems.syncedAt, new Date(product.updatedAt)),
+      ),
+    );
+
   const renamed = await tx
     .update(services)
     .set({ name: product.name, syncedAt: new Date(product.updatedAt) })

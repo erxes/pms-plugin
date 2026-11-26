@@ -1,4 +1,3 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -92,11 +91,11 @@ export const balanceChanged = async (
   return totals;
 };
 
-export const closeIfSettled = async (tx: Tx, member: PluginMember, folio: FolioRow) => {
+export const closeIfSettled = async (tx: Tx, folio: FolioRow, closedBy: string | null) => {
   if (folio.status === 'closed' || (await totalOf(tx, folio.id)).balance !== 0) return;
 
   await tx
     .update(folios)
-    .set({ status: 'closed', closedAt: new Date(), closedBy: member.userId })
+    .set({ status: 'closed', closedAt: new Date(), closedBy })
     .where(eq(folios.id, folio.id));
 };

@@ -9,7 +9,7 @@ import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { logger } from '#/runtime/logger.ts';
 import { announcePayment } from './announce.ts';
 import { folioColumns, type FolioRow, lockFolio, paymentColumns } from '../models/model.ts';
-import { balanceChanged, totalOf } from './balances.ts';
+import { balanceChanged, closeIfSettled, totalOf } from './balances.ts';
 import { found } from '#/lib/errors.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
@@ -145,6 +145,9 @@ export const syncInvoice = async (
 
     // Paid in full: any other invoice asked for the same debt must stop taking money.
     if (payment.status === 'paid' && balance <= 0) await voidPendingInvoices(tx, orgOf, folio.id);
+
+    // A walk-in bill has no stay to end: it closes once it is paid.
+    if (!folio.reservationId) await closeIfSettled(tx, folio, actorUserId);
 
     await announcePayment(tx, folio, payment, {
       orgId: orgOf,

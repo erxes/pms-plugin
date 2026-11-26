@@ -183,6 +183,13 @@
       "when": 1795567857146,
       "tag": "0025_bank_transfer",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1795724032266,
+      "tag": "0026_restaurant",
+      "breakpoints": true
     }
   ]
 }

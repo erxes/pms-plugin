@@ -2,7 +2,7 @@ import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the desk adds a room and it opens as vacant and clean', async ({ page, hotel }) => {
-  await page.goto(`/pms/rooms?property=${hotel.property.id}`);
+  await page.goto(`/pms/settings/rooms?property=${hotel.property.id}`);
   await page.getByRole('button', { name: 'Шинэ өрөө' }).click();
 
   const form = page.locator('form').filter({ hasText: 'Өрөө үүсгэх' });

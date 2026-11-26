@@ -94,6 +94,13 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
         'Hold rooms, book, pay a deposit online, and look up or cancel by booking code and email.',
       ),
     },
+    restaurant: {
+      name: t('Restaurant'),
+      hint: t(
+        'website-restaurant-hint',
+        'A table’s menu from its QR code, and orders guests place and pay for there.',
+      ),
+    },
   };
 
   const toggleGroup = (group: Group, on: boolean) =>

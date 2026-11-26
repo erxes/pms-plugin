@@ -32,6 +32,7 @@ export const settingsSchema = (t: Translate) => {
     reservationPrefix: prefix,
     folioPrefix: prefix,
     maintenancePrefix: prefix,
+    checkPrefix: prefix,
     holdMinutes: whole(1, 60 * 24 * 14),
     checkInTime: time,
     checkOutTime: time,

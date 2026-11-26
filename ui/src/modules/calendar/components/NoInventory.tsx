@@ -28,7 +28,7 @@ export const NoInventory = ({ hasTypes }: { hasTypes: boolean }) => {
       </Empty.Header>
       <Empty.Content>
         <Link
-          to={hasTypes ? '/pms/rooms' : '/pms/room-types'}
+          to={hasTypes ? '/pms/settings/rooms' : '/pms/settings/room-types'}
           className={buttonVariants({ variant: 'default' })}
         >
           {hasTypes ? t('Rooms') : t('Room types')}

@@ -1,13 +1,13 @@
 import { IconSettings } from '@tabler/icons-react';
 import { AppLayout, AppLayoutFooterLink, Spinner } from 'erxes-ui';
 import { Suspense } from 'react';
-import { settingsByGroup } from '@/settings/utils/sections.ts';
+import { SETTINGS_SECTIONS, sectionOf, sectionsFor } from '@/settings/utils/sections.ts';
 import { NAV } from './layout/nav.ts';
 import { PmsSidebar } from './layout/PmsSidebar.tsx';
 import { SettingsLayout } from './layout/SettingsLayout.tsx';
-import { page, ROUTES } from './routes.tsx';
+import { page, ROUTES, SETTINGS_PAGES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
@@ -17,7 +17,10 @@ addPmsStyles();
 registerTranslations();
 
 /** Pages the sidebar doesn't list, by the first word of their path, for the no-access notice. */
-const OFF_NAV = [{ name: 'Properties', path: 'properties' }];
+const OFF_NAV = [
+  { name: 'Properties', path: 'properties' },
+  ...SETTINGS_SECTIONS.map(({ id, name }) => ({ name, path: id })),
+];
 
 const Loading = () => (
   <div className="flex h-full items-center justify-center">
@@ -25,7 +28,7 @@ const Loading = () => (
   </div>
 );
 
-const SETTINGS = { name: 'Settings', action: 'pms.settings.manage' } as const;
+const SETTINGS = 'Settings';
 
 const SettingsPage = page(() => import('@/settings/SettingsPage.tsx'), 'SettingsPage');
 
@@ -51,15 +54,33 @@ const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
   );
 };
 
-/** Settings, each on its own page: `/pms/settings/<section>`. */
-const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
+/** One settings page, for a member whose role includes its permission. */
+const SettingsSection = ({ wayOut }: { wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
+  const section = sectionOf(useParams().section);
+
+  if (!section) return <Navigate to="/pms/settings" replace />;
+
+  const Records = SETTINGS_PAGES[section.id];
+
+  return (
+    <AccessGuard action={section.action} page={t(section.name)} wayOut={wayOut}>
+      {Records ? <Records /> : <SettingsPage />}
+    </AccessGuard>
+  );
+};
+
+/** Settings, each on its own page: `/pms/settings/<section>`, the first the member may open. */
+const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { search } = useLocation();
-  const first = settingsByGroup().flatMap(({ sections }) => sections)[0];
+  const { can, loading } = useAccess();
+  const first = sectionsFor(can)[0];
 
   return (
     <SettingsLayout back={home}>
-      <AccessGuard action={SETTINGS.action} page={t(SETTINGS.name)} wayOut={wayOut}>
+      {loading ? (
+        <Loading />
+      ) : (
         <Suspense fallback={<Loading />}>
           <Routes>
             <Route
@@ -71,11 +92,11 @@ const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }
                 />
               }
             />
-            <Route path=":section" element={<SettingsPage />} />
+            <Route path=":section" element={<SettingsSection wayOut={wayOut} />} />
             <Route path="*" element={<Navigate to="/pms/settings" replace />} />
           </Routes>
         </Suspense>
-      </AccessGuard>
+      )}
     </SettingsLayout>
   );
 };
@@ -94,8 +115,8 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
       sidebar={<PmsSidebar />}
       footer={
         !loading &&
-        (error !== null || can(SETTINGS.action)) && (
-          <AppLayoutFooterLink to="/pms/settings" name={t(SETTINGS.name)} icon={IconSettings} />
+        (error !== null || sectionsFor(can).length > 0) && (
+          <AppLayoutFooterLink to="/pms/settings" name={t(SETTINGS)} icon={IconSettings} />
         )
       }
     >

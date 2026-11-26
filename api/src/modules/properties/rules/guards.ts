@@ -3,6 +3,8 @@ import type { Tx } from '#/db/client.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { reservations, stays } from '#/db/schema/reservations.ts';
+import { checks } from '#/db/schema/checks.ts';
+import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail } from '#/lib/errors.ts';
 import { todayIn } from '#/lib/dates.ts';
@@ -82,7 +84,7 @@ export const assertNothingAhead = async (tx: Tx, property: Place) => {
 
 /**
  * A property is deleted only while nothing was ever booked, stayed or charged there: reservations,
- * stays, folios and service orders are the hotel's records and stay. Such a property is archived
+ * stays, folios, service orders and checks are the hotel's records and stay. Such a property is archived
  * instead.
  */
 export const assertNoHistory = async (tx: Tx, property: Place) => {
@@ -106,6 +108,16 @@ export const assertNoHistory = async (tx: Tx, property: Place) => {
         .select({ id: serviceOrders.id })
         .from(serviceOrders)
         .where(eq(serviceOrders.propertyId, property.id))
+        .limit(1),
+    )) ||
+    (await some(
+      tx.select({ id: checks.id }).from(checks).where(eq(checks.propertyId, property.id)).limit(1),
+    )) ||
+    (await some(
+      tx
+        .select({ id: tableBookings.id })
+        .from(tableBookings)
+        .where(eq(tableBookings.propertyId, property.id))
         .limit(1),
     ));
 

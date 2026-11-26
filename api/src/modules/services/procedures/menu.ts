@@ -13,20 +13,19 @@ import {
   Id,
   Money,
   NOTHING_TO_CHANGE,
-  Short,
   Text,
   TimeOfDay,
 } from '#/lib/validation.ts';
 import { Page, pageOf } from '#/lib/pagination.ts';
 import {
-  createProduct,
-  getProduct,
   markUsed,
+  productForMenu,
   productPriceIn,
   updateProduct,
   withdrawProduct,
 } from '#/modules/sync/core-products.ts';
-import { refreshServices } from '#/modules/sync/copies.ts';
+import { refreshMenus } from '#/modules/sync/copies.ts';
+import { OfProduct, ProductDetails, productChanges } from '#/modules/sync/product-fields.ts';
 import {
   DurationMinutes,
   loadService,
@@ -99,15 +98,6 @@ const get = reads(PERMISSIONS.serviceView)
   .output(Service)
   .handler(({ input, context: { tx } }) => loadService(tx, input.id));
 
-const ProductDetails = z.object({
-  code: z.string().trim().min(1).max(100).nullable().optional(),
-  categoryId: Id.nullable().optional(),
-  /** Core file ids; the first is the main image. */
-  imageIds: z.array(Id).max(20).optional(),
-});
-
-const OfProduct = ProductDetails.extend({ name: Short.min(1).optional() });
-
 const serviceHours = {
   opensAt: TimeOfDay.nullable().optional(),
   closesAt: TimeOfDay.nullable().optional(),
@@ -137,16 +127,18 @@ const Added = OfProduct.extend({
   });
 
 const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
-  if (input.productId) return getProduct(orgId, input.productId);
-
   const { currency } = await withOrg(orgId, (tx) => loadProperty(tx, input.propertyId));
 
-  return createProduct(orgId, {
-    ...ProductDetails.parse(input),
-    name: input.name ?? '',
-    price: input.price ?? 0,
+  return productForMenu(
+    orgId,
+    {
+      ...ProductDetails.parse(input),
+      productId: input.productId,
+      name: input.name,
+      price: input.price,
+    },
     currency,
-  });
+  );
 };
 
 const create = callsCore(PERMISSIONS.serviceManage)
@@ -192,13 +184,6 @@ const create = callsCore(PERMISSIONS.serviceManage)
 
     return line;
   });
-
-const productChanges = (before: { name: string }, input: z.infer<typeof OfProduct>) => {
-  const { name, ...rest } = OfProduct.parse(input);
-  const changes = { ...rest, ...(name !== undefined && name !== before.name ? { name } : {}) };
-
-  return Object.values(changes).some((value) => value !== undefined) ? changes : null;
-};
 
 const update = callsCore(PERMISSIONS.serviceManage)
   .route({
@@ -246,7 +231,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
       };
 
       return withOrg(orgId, async (tx) => {
-        if (product) await refreshServices(tx, product);
+        if (product) await refreshMenus(tx, product);
 
         if (Object.values(fields).some((value) => value !== undefined)) {
           await tx.update(services).set(fields).where(eq(services.id, id));

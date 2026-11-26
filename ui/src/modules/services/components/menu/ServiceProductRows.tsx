@@ -2,11 +2,11 @@ import type { Product } from '@erxes/core-contract';
 import { useTranslation } from 'react-i18next';
 import { TextRow } from '~/components/TextRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import type { SaveService } from '@/services/types/menu.ts';
+import type { SaveProduct } from '@/services/types/menu.ts';
 import { CategoryRow } from './CategoryRow.tsx';
 
-/** The product's code and category among the service's rows. */
-export const ProductRows = ({ product, save }: { product: Product; save: SaveService }) => {
+/** The product's code and category among a menu line's rows. */
+export const ProductRows = ({ product, save }: { product: Product; save: SaveProduct }) => {
   const { t } = useTranslation('pms');
 
   return (

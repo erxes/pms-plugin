@@ -1,0 +1,114 @@
+import { IconBellRinging, IconUsers } from '@tabler/icons-react';
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Money } from '~/components/Cells.tsx';
+import { Group } from '~/components/Figures.tsx';
+import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
+import type { CheckListed, OutletTable } from '@/restaurant/types.ts';
+
+export const TILE =
+  'flex min-h-20 flex-col justify-between gap-1.5 rounded-lg border p-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50';
+
+/** How long a table has sat: "45 min", "2 h 4 min". */
+const Waited = ({ since }: { since: Date }) => useWaitText()(minutesSince(since, useNow()));
+
+const Seats = ({ count }: { count: number | null }) =>
+  count ? (
+    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+      <IconUsers className="size-3.5" aria-hidden />
+      {count}
+    </span>
+  ) : null;
+
+export const BusyTile = ({
+  label,
+  check,
+  onPick,
+}: {
+  label: string;
+  check: CheckListed;
+  onPick: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <button
+      type="button"
+      className={`${TILE} border-primary/40 bg-primary/5 hover:bg-primary/10`}
+      onClick={onPick}
+    >
+      <span className="flex items-start justify-between gap-2">
+        <span className="font-semibold wrap-anywhere">{label}</span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          <Waited since={check.createdAt} />
+        </span>
+      </span>
+      {(check.ready > 0 || check.unsent > 0) && (
+        <span className="flex flex-wrap items-center gap-1 text-xs">
+          {check.ready > 0 && (
+            <span className="flex items-center gap-1 rounded-sm bg-success/15 px-1.5 font-medium text-success-text">
+              <IconBellRinging className="size-3" aria-hidden />
+              {t('{{count}} ready', { count: check.ready })}
+            </span>
+          )}
+          {check.unsent > 0 && (
+            <span className="rounded-sm bg-warning/15 px-1.5 font-medium text-warning-text">
+              {t('{{count}} not sent', { count: check.unsent })}
+            </span>
+          )}
+        </span>
+      )}
+      <span className="flex items-end justify-between gap-2">
+        <span className="font-medium tabular-nums">
+          <Money amount={check.total} currency={check.currency} />
+        </span>
+        <Seats count={check.covers} />
+      </span>
+    </button>
+  );
+};
+
+export const FreeTile = ({
+  table,
+  disabled,
+  onOpen,
+}: {
+  table: OutletTable;
+  disabled: boolean;
+  onOpen: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <button
+      type="button"
+      className={`${TILE} bg-background hover:border-primary/40 hover:bg-accent`}
+      disabled={disabled}
+      onClick={onOpen}
+    >
+      <span className="font-semibold wrap-anywhere">{table.name}</span>
+      <span className="flex items-end justify-between gap-2 text-muted-foreground">
+        {t('Free')}
+        <Seats count={table.seats} />
+      </span>
+    </button>
+  );
+};
+
+const GRID = 'grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8';
+
+export const Area = ({
+  name,
+  count,
+  children,
+}: {
+  name: string;
+  count: number;
+  children: ReactNode;
+}) => (
+  <section aria-label={name}>
+    <Group title={name} count={count}>
+      <div className={GRID}>{children}</div>
+    </Group>
+  </section>
+);

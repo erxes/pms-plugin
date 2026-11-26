@@ -57,6 +57,7 @@ export const CursorTable = <T extends { id: string }>({
   fetchNextPage,
   records,
   empty,
+  children,
 }: {
   tableId: string;
   columns: RecordTableColumnDef<T>[];
@@ -67,6 +68,8 @@ export const CursorTable = <T extends { id: string }>({
   fetchNextPage?: () => void;
   records?: string;
   empty: ListEmpty;
+  /** What reads the table's selection, such as a bar of bulk actions. */
+  children?: ReactNode;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -77,7 +80,11 @@ export const CursorTable = <T extends { id: string }>({
     <RecordTable.Provider
       columns={columns}
       data={rows}
-      stickyColumns={['more', 'name']}
+      stickyColumns={
+        columns.some((column) => column.id === 'checkbox')
+          ? ['checkbox', 'more', 'name']
+          : ['more', 'name']
+      }
       className="m-3 flex flex-col pms-list-table"
       tableId={tableId}
     >
@@ -111,6 +118,7 @@ export const CursorTable = <T extends { id: string }>({
         ) : (
           <EmptyList empty={empty} />
         ))}
+      {children}
     </RecordTable.Provider>
   );
 };

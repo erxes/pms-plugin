@@ -1,0 +1,63 @@
+import { orpc as core } from '@erxes/core-contract/client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useAccess } from '~/lib/access.tsx';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import type { OutletItem, SaveMenuItem } from '@/restaurant/types.ts';
+
+/** Other waiters and the kitchen change checks too, so the floor is read again now and then. */
+const FLOOR_REFRESH_MS = 10_000;
+
+export const useCheck = (id: string) =>
+  useQuery(orpc.check.get.queryOptions({ input: { id }, enabled: Boolean(id) }));
+
+export const useOutlet = (id: string) =>
+  useQuery(orpc.outlet.get.queryOptions({ input: { id }, enabled: Boolean(id) }));
+
+export const useTables = (outletId: string) =>
+  useQuery(orpc.outlet.tables.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }));
+
+export const useHalls = (outletId: string) =>
+  useQuery(orpc.outlet.halls.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }));
+
+export const useMenu = (outletId: string, active?: boolean) =>
+  useQuery(
+    orpc.outlet.items.queryOptions({ input: { outletId, active }, enabled: Boolean(outletId) }),
+  );
+
+export const useMenuItem = (id: string) =>
+  useQuery(orpc.outlet.getItem.queryOptions({ input: { id } }));
+
+/** The outlet's open checks, read again as the floor changes. */
+export const useOpenChecks = (outletId: string) =>
+  useQuery({
+    ...orpc.check.list.queryOptions({
+      input: { outletId, statuses: ['open'], limit: 200 },
+      enabled: Boolean(outletId),
+    }),
+    refetchInterval: FLOOR_REFRESH_MS,
+  });
+
+/** erxes' product categories, to name and group the menu's. */
+export const useCategories = () => useQuery(core.productCategories.list.queryOptions());
+
+/** Saves the fields a section changed, at once; null for a member who may not change the menu. */
+export const useSaveMenuItem = (item: Pick<OutletItem, 'id' | 'productId'>): SaveMenuItem => {
+  const { can } = useAccess();
+  const queryClient = useQueryClient();
+
+  // The code, category and pictures are read from erxes, so they are read again.
+  const update = useMutation(
+    orpc.outlet.updateItem.mutationOptions({
+      ...useAfterChange(
+        () => void queryClient.invalidateQueries({ queryKey: core.products.key() }),
+      ),
+      // Each image save replaces the list, so send saves for the same product in order.
+      scope: { id: `pms-menu-product-${item.productId}` },
+    }),
+  );
+
+  return can('pms.outlet.manage')
+    ? (fields, onFailed) => update.mutate({ id: item.id, ...fields }, { onError: onFailed })
+    : null;
+};

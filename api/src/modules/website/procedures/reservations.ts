@@ -17,7 +17,7 @@ import {
   saveInvoice,
 } from '#/modules/folios/services/invoices.ts';
 import { paymentChoiceOf, routeInvoice } from '#/modules/folios/services/gateways.ts';
-import { assertMethodOn } from '#/modules/folios/procedures/payments.ts';
+import { assertMethodOn } from '#/modules/folios/services/record.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { cancelReservation } from '#/modules/reservations/procedures/lifecycle.ts';
 import {
@@ -175,7 +175,7 @@ export const Payment = z.object({
 const INVOICE_MINUTES = 30;
 
 /** The pending invoice the folio already has for `amount`, asked for in the last half hour. */
-const recentInvoiceOf = async (tx: Tx, folioId: string, amount: number) => {
+export const recentInvoiceOf = async (tx: Tx, folioId: string, amount: number) => {
   const [open] = await tx
     .select({ invoiceId: folioPayments.invoiceId })
     .from(folioPayments)
@@ -248,16 +248,16 @@ const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
   return invoice.status === 'pending' ? invoice : null;
 };
 
+/** What a folio is asked to take online, with the invoice it may already have for it. */
+export type OnlineDue = Awaited<ReturnType<typeof dueOnline>>;
+
 /**
- * An invoice for what the booking still owes: the pending one it already has, or a new one.
- * Core is called with no transaction open; presses of pay at once share a dedupe key, so
- * core answers them all with one invoice.
+ * An invoice for what is due on a folio: the pending one it already has, or a new one. Core is
+ * called with no transaction open; presses of pay at once share a dedupe key, so core answers
+ * them all with one invoice.
  */
-export const payOnline = async (
-  member: PluginMember,
-  bookingOf: (tx: Tx) => Promise<ReservationRow>,
-) => {
-  const due = await withOrg(member.orgId, async (tx) => dueOnline(tx, member, await bookingOf(tx)));
+export const payDue = async (member: PluginMember, dueOf: (tx: Tx) => Promise<OnlineDue>) => {
+  const due = await withOrg(member.orgId, dueOf);
 
   const shown = (invoice: Invoice) => ({ amount: due.amount, ...payable(invoice) });
   const open = await pendingInvoice(member.orgId, due.invoiceId);
@@ -277,6 +277,10 @@ export const payOnline = async (
 
   return shown(invoice);
 };
+
+/** An invoice for what the booking still owes. */
+export const payOnline = (member: PluginMember, bookingOf: (tx: Tx) => Promise<ReservationRow>) =>
+  payDue(member, async (tx) => dueOnline(tx, member, await bookingOf(tx)));
 
 const pay = siteCallsCore('booking')
   .route({ method: 'POST', path: '/reservations/pay', tags: ['Booking'] })

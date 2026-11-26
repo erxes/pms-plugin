@@ -3,7 +3,7 @@ import { boolean, check, foreignKey, index, text, uniqueIndex } from 'drizzle-or
 import { base, table } from '../table.ts';
 import { properties } from './property.ts';
 
-export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking'] as const;
+export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking', 'restaurant'] as const;
 
 /** How a website guest said they would pay: online through core, or by bank transfer. */
 export const PAY_BY = ['online', 'bank_transfer'] as const;

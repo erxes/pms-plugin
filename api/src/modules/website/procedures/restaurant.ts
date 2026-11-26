@@ -1,0 +1,94 @@
+import { z } from 'zod';
+import { withOrg } from '#/db/client.ts';
+import { DIETARY_TAGS } from '#/db/schema/restaurant.ts';
+import { Id } from '#/lib/validation.ts';
+import { site, siteCallsCore } from '../middleware/site.ts';
+import { Payment, payDue } from './reservations.ts';
+import {
+  dishesOf,
+  dueFor,
+  OrderInput,
+  orderOf,
+  placeOrder,
+  shown,
+  tableOf,
+} from '../services/tableOrders.ts';
+
+const PublicDish = z.object({
+  id: z.string(),
+  name: z.string(),
+  description: z.string(),
+  categoryId: z.string().nullable(),
+  imageId: z.string().nullable(),
+  price: z.int(),
+  prepMinutes: z.int().nullable(),
+  dietary: z.array(z.enum(DIETARY_TAGS)),
+});
+
+const PublicTable = z.object({
+  id: z.string(),
+  name: z.string(),
+  hallName: z.string(),
+  outletName: z.string(),
+  currency: z.string(),
+  dishes: z.array(PublicDish),
+});
+
+/** How far an order has got: waiting for payment or lapsed, then in the kitchen and served. */
+const PublicOrder = z.object({
+  id: z.string(),
+  status: z.enum(['pending', 'expired', 'preparing', 'ready', 'served']),
+  tableName: z.string(),
+  lines: z.array(
+    z.object({ name: z.string(), quantity: z.int(), unitPrice: z.int(), note: z.string() }),
+  ),
+  total: z.int(),
+  currency: z.string(),
+  expiresAt: z.iso.datetime(),
+});
+
+const menu = site('restaurant')
+  .route({ method: 'GET', path: '/tables/{tableId}', tags: ['Restaurant'] })
+  .input(z.object({ tableId: Id }))
+  .output(PublicTable)
+  .handler(async ({ input, context: { tx, site: current } }) => {
+    const table = await tableOf(tx, current, input.tableId);
+
+    return { ...table, dishes: await dishesOf(tx, table.outletId) };
+  });
+
+/**
+ * A guest orders from their table: the dishes, priced from the menu now with the property's tax,
+ * and an invoice to pay them by. Staff and the kitchen see the order once it is paid.
+ */
+const order = siteCallsCore('restaurant')
+  .route({ method: 'POST', path: '/tables/{tableId}/orders', tags: ['Restaurant'] })
+  .input(OrderInput)
+  .output(PublicOrder.extend({ payment: Payment.nullable() }))
+  .handler(async ({ input, context: { site: current, member } }) => {
+    const placed = await withOrg(member.orgId, (tx) => placeOrder(tx, member, current, input));
+
+    const payment =
+      placed.status === 'pending' ? await payDue(member, (tx) => dueFor(tx, member, placed)) : null;
+
+    return { ...(await withOrg(member.orgId, (tx) => shown(tx, placed))), payment };
+  });
+
+const get = site('restaurant')
+  .route({ method: 'GET', path: '/orders/{id}', tags: ['Restaurant'] })
+  .input(z.object({ id: Id }))
+  .output(PublicOrder)
+  .handler(async ({ input, context: { tx, site: current } }) =>
+    shown(tx, await orderOf(tx, current, input.id)),
+  );
+
+/** An invoice for an order still unpaid: the pending one, or a new one once that lapsed. */
+const pay = siteCallsCore('restaurant')
+  .route({ method: 'POST', path: '/orders/{id}/pay', tags: ['Restaurant'] })
+  .input(z.object({ id: Id }))
+  .output(Payment)
+  .handler(({ input, context: { site: current, member } }) =>
+    payDue(member, async (tx) => dueFor(tx, member, await orderOf(tx, current, input.id))),
+  );
+
+export const websiteRestaurant = { tables: { get: menu, order }, orders: { get, pay } };

@@ -1,7 +1,5 @@
 import type * as Sdk from '@erxes/plugin-sdk';
-import { DeliveredEvent } from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { payInvoice } from '#/test/fake-payments.ts';
 import {
   clientAs,
   daysFromNow,
@@ -11,7 +9,7 @@ import {
   newOrg,
   NIGHT,
 } from '#/test/helpers.ts';
-import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
+import { paidIn, servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -29,44 +27,7 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 const address = servedApp();
 const call = websiteCaller(address);
 
-const paidInCore = async (org: string, invoiceId: string) => {
-  payInvoice(org, invoiceId);
-
-  const at = new Date().toISOString();
-  const id = `paid-${invoiceId}`;
-
-  const event = DeliveredEvent.parse({
-    id,
-    type: 'core.payment.paid',
-    organizationId: org,
-    createdAt: at,
-    data: {
-      id,
-      source: 'core',
-      type: 'core.payment.paid',
-      version: 1,
-      payload: { invoiceId, referenceType: 'pms_folio' },
-      summary: null,
-      link: null,
-      subjectType: null,
-      subjectId: null,
-      entityType: null,
-      entityId: null,
-      actorType: 'user',
-      actorId: 'someone',
-      occurredAt: at,
-      createdAt: at,
-    },
-  });
-
-  const response = await fetch(`${address()}/api/events`, {
-    method: 'POST',
-    headers: { authorization: 'Bearer event', 'content-type': 'application/json' },
-    body: JSON.stringify(event),
-  });
-
-  expect(response.status).toBeLessThan(300);
-};
+const paidInCore = paidIn(address);
 
 const book = booker(call);
 

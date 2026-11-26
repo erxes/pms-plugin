@@ -8,7 +8,7 @@ import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioItems } from '#/db/schema/folios.ts';
 import { callsCore, writes } from '#/orpc.ts';
-import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { loadProperty, type Rules, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { taxOn } from '#/modules/rates/utils/pricing.ts';
 import { Day, hasDecimals, Id, MAX_MONEY, Money, Short } from '#/lib/validation.ts';
 import { getProduct, markUsed, productPriceIn } from '#/modules/sync/core-products.ts';
@@ -87,6 +87,30 @@ const lineOf = (input: ChargeInput, product: Product | null) => {
 
 type ChargeLine = ReturnType<typeof lineOf>;
 
+/** A line's amount at the property's tax: on top of the price, or in it. */
+export const priced = (
+  rules: Pick<Rules, 'taxPercent' | 'taxIncluded'>,
+  quantity: number,
+  unitPrice: number,
+) => {
+  const net = Math.round(quantity * unitPrice);
+
+  if (net > MAX_MONEY) {
+    throw fail('AMOUNT_TOO_LARGE', 'That quantity at that price is more than a line can hold', {
+      max: MAX_MONEY,
+    });
+  }
+
+  const taxAmount = taxOn(net, rules.taxPercent, rules.taxIncluded);
+
+  return {
+    quantity,
+    unitPrice,
+    taxAmount,
+    amount: rules.taxIncluded ? net : net + taxAmount,
+  };
+};
+
 /** Posts one charge; one with a source posts once, so posting it again returns the first. */
 export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine) => {
   const { folioId, quantity, priceIn, ...charge } = line;
@@ -112,25 +136,12 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
   }
 
   const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
-  const unitPrice = priceIn(folio);
-  const net = Math.round(quantity * unitPrice);
-
-  if (net > MAX_MONEY) {
-    throw fail('AMOUNT_TOO_LARGE', 'That quantity at that price is more than a line can hold', {
-      max: MAX_MONEY,
-    });
-  }
-
-  const tax = taxOn(net, rules.taxPercent, rules.taxIncluded);
 
   const [item] = await postItems(tx, member, folio, [
     {
       ...charge,
-      quantity,
-      unitPrice,
+      ...priced(rules, quantity, priceIn(folio)),
       serviceDate: charge.serviceDate ?? rules.today,
-      taxAmount: tax,
-      amount: rules.taxIncluded ? net : net + tax,
     },
   ]);
 

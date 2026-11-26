@@ -89,13 +89,19 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     column<FolioListed>('name', t('Folio'), FIELD_ICONS.number, 150, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 150, (row) => (
-      <NameCell
-        onOpen={() => open({ contentType: RECORDS.reservation.type, contentId: row.reservationId })}
-      >
-        {row.reservationNumber}
-      </NameCell>
-    )),
+    column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 150, (row) => {
+      const { reservationId } = row;
+
+      return reservationId === null ? (
+        <TextCell>{t('Walk-in')}</TextCell>
+      ) : (
+        <NameCell
+          onOpen={() => open({ contentType: RECORDS.reservation.type, contentId: reservationId })}
+        >
+          {row.reservationNumber}
+        </NameCell>
+      );
+    }),
     column<FolioListed>('customer', t('Customer'), FIELD_ICONS.customer, 200, (row) => (
       <CustomerCell row={row} />
     )),

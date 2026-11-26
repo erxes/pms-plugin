@@ -7,7 +7,6 @@ import { Page } from '~/components/Page.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { PermissionsSettings } from '@/settings/components/permissions/PermissionsSettings.tsx';
 import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
@@ -75,7 +74,6 @@ export const SettingsPage = () => {
       >
         <div className="flex min-w-0 flex-col gap-4">
           {/* The pages that save at once, each drawn only while it is open. */}
-          {section.id === 'permissions' && <PermissionsSettings />}
           {section.id === 'website' && <WebsiteApi />}
           {section.id === 'payments' && <PaymentsCard />}
           {section.id === 'payments' && <BankTransferCard />}

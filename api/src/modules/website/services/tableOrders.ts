@@ -1,0 +1,226 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, asc, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { lockKey, type Tx } from '#/db/client.ts';
+import { guestOrders } from '#/db/schema/guestOrders.ts';
+import { properties } from '#/db/schema/property.ts';
+import { outletHalls, outletItems, outlets, outletTables } from '#/db/schema/restaurant.ts';
+import { checkLines } from '#/db/schema/checks.ts';
+import { invoiceKey } from '#/modules/folios/services/invoices.ts';
+import { paymentChoiceOf } from '#/modules/folios/services/gateways.ts';
+import { assertMethodOn } from '#/modules/folios/services/record.ts';
+import { lockFolio, openFolio } from '#/modules/folios/models/model.ts';
+import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { chargesOf, dueOf } from '#/modules/restaurant/services/pricing.ts';
+import { fail, found } from '#/lib/errors.ts';
+import { Id, IdempotencyKey } from '#/lib/validation.ts';
+import { type Site } from '../middleware/site.ts';
+import { recentInvoiceOf } from '../procedures/reservations.ts';
+
+/** A guest has this long to pay an order before it lapses. */
+const PAY_MINUTES = 15;
+
+/** A table of the website's property, at an outlet open for orders; NOT_FOUND otherwise. */
+export const tableOf = async (tx: Tx, current: Site, tableId: string) =>
+  found(
+    (
+      await tx
+        .select({
+          id: outletTables.id,
+          name: outletTables.name,
+          hallName: outletHalls.name,
+          outletId: outlets.id,
+          outletName: outlets.name,
+          propertyId: outlets.propertyId,
+          currency: properties.currency,
+        })
+        .from(outletTables)
+        .innerJoin(outletHalls, eq(outletHalls.id, outletTables.hallId))
+        .innerJoin(outlets, eq(outlets.id, outletTables.outletId))
+        .innerJoin(properties, eq(properties.id, outlets.propertyId))
+        .where(
+          and(
+            eq(outletTables.id, tableId),
+            eq(outletTables.active, true),
+            eq(outlets.active, true),
+            eq(outlets.propertyId, current.propertyId),
+          ),
+        )
+    )[0],
+    'outlet_table',
+  );
+
+export const dishesOf = (tx: Tx, outletId: string) =>
+  tx
+    .select({
+      id: outletItems.id,
+      productId: outletItems.productId,
+      name: outletItems.name,
+      description: outletItems.description,
+      categoryId: outletItems.categoryId,
+      imageId: outletItems.imageId,
+      price: outletItems.price,
+      prepMinutes: outletItems.prepMinutes,
+      dietary: outletItems.dietary,
+    })
+    .from(outletItems)
+    .where(and(eq(outletItems.outletId, outletId), eq(outletItems.active, true)))
+    .orderBy(asc(outletItems.name));
+
+/** Where a paid order is: its dishes' slowest step in the kitchen. */
+const kitchenOf = async (tx: Tx, checkId: string) => {
+  const lines = await tx
+    .select({ status: checkLines.status })
+    .from(checkLines)
+    .where(eq(checkLines.checkId, checkId));
+
+  if (lines.every((line) => line.status === 'served')) return 'served' as const;
+
+  return lines.every((line) => line.status !== 'sent')
+    ? ('ready' as const)
+    : ('preparing' as const);
+};
+
+export const orderOf = async (tx: Tx, current: Site, id: string) => {
+  const [order] = await tx
+    .select()
+    .from(guestOrders)
+    .where(and(eq(guestOrders.id, id), eq(guestOrders.propertyId, current.propertyId)));
+
+  return found(order, 'check');
+};
+
+export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
+  const table = found(
+    (
+      await tx
+        .select({ name: outletTables.name, currency: properties.currency })
+        .from(outletTables)
+        .innerJoin(properties, eq(properties.id, order.propertyId))
+        .where(eq(outletTables.id, order.tableId))
+    )[0],
+    'outlet_table',
+  );
+
+  const status = order.checkId
+    ? await kitchenOf(tx, order.checkId)
+    : order.expiresAt < new Date()
+      ? ('expired' as const)
+      : ('pending' as const);
+
+  return {
+    ...order,
+    status,
+    tableName: table.name,
+    currency: table.currency,
+    expiresAt: order.expiresAt.toISOString(),
+  };
+};
+
+/** What the order's folio is asked to take: the order's total, while it waits for it. */
+export const dueFor = async (
+  tx: Tx,
+  member: PluginMember,
+  order: typeof guestOrders.$inferSelect,
+) => {
+  if (order.status !== 'pending') {
+    throw fail('WRONG_STATUS', 'This order is paid', { status: order.status });
+  }
+
+  await assertMethodOn(tx, member.orgId, 'invoice');
+
+  const folio = await lockFolio(tx, order.folioId);
+
+  return {
+    folio,
+    amount: order.total,
+    expiresInMinutes: PAY_MINUTES,
+    invoiceId: await recentInvoiceOf(tx, folio.id, order.total),
+    dedupeKey: await invoiceKey(tx, folio, order.total),
+    choice: await paymentChoiceOf(tx, folio.propertyId),
+  };
+};
+
+export const OrderInput = z.object({
+  tableId: Id,
+  lines: z
+    .array(
+      z.object({
+        dishId: Id,
+        quantity: z.int().min(1).max(50),
+        note: z.string().trim().max(200).default(''),
+      }),
+    )
+    .min(1)
+    .max(50),
+  note: z.string().trim().max(500).default(''),
+  idempotencyKey: IdempotencyKey,
+});
+
+/** The order as priced from the menu now, on a walk-in folio of its own. */
+export const placeOrder = async (
+  tx: Tx,
+  member: PluginMember,
+  current: Site,
+  input: z.infer<typeof OrderInput>,
+) => {
+  const key = `website:${input.idempotencyKey}`;
+
+  await lockKey(tx, member.orgId, key);
+
+  const [again] = await tx.select().from(guestOrders).where(eq(guestOrders.idempotencyKey, key));
+
+  if (again) return again;
+
+  const table = await tableOf(tx, current, input.tableId);
+  const ids = input.lines.map((line) => line.dishId);
+  const dishes = (await dishesOf(tx, table.outletId)).filter((dish) => ids.includes(dish.id));
+
+  const lines = input.lines.map((line) => {
+    const dish = found(
+      dishes.find((each) => each.id === line.dishId),
+      'outlet_item',
+    );
+
+    return {
+      itemId: dish.id,
+      productId: dish.productId,
+      name: dish.name,
+      quantity: line.quantity,
+      unitPrice: dish.price,
+      note: line.note,
+    };
+  });
+
+  const rules = await rulesFor(tx, member, await loadProperty(tx, table.propertyId));
+  const priced = lines.map((line, index) => ({ ...line, id: String(index) }));
+  const { due } = dueOf(chargesOf(rules, { id: '', discount: 0, discountReason: '' }, priced));
+
+  // Refused before anything is kept, so an order that can't be paid leaves no folio behind.
+  await assertMethodOn(tx, member.orgId, 'invoice');
+
+  const folio = await openFolio(
+    tx,
+    member,
+    { propertyId: table.propertyId, currency: table.currency },
+    null,
+  );
+
+  const [saved] = await tx
+    .insert(guestOrders)
+    .values({
+      orgId: member.orgId,
+      propertyId: table.propertyId,
+      outletId: table.outletId,
+      tableId: table.id,
+      folioId: folio.id,
+      lines,
+      total: due,
+      note: input.note,
+      idempotencyKey: key,
+      expiresAt: new Date(Date.now() + PAY_MINUTES * 60_000),
+    })
+    .returning();
+
+  return found(saved, 'check');
+};

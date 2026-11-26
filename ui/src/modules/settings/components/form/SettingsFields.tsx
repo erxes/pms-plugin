@@ -13,7 +13,7 @@ export const PrefixRow = ({
   label,
   next,
 }: {
-  name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix';
+  name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix' | 'checkPrefix';
   label: string;
   next: number | undefined;
 }) => {

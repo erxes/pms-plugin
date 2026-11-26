@@ -11,14 +11,17 @@ import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailSection } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import type { SaveService, MenuLine } from '@/services/types/menu.ts';
+import type { MenuLine, SavePricing } from '@/services/types/menu.ts';
 
 export const ServicePricing = ({
   service,
   save,
+  activeHint,
 }: {
   service: Pick<MenuLine, 'id' | 'price' | 'currency' | 'active'>;
-  save: SaveService;
+  save: SavePricing;
+  /** What turning it off does, where the guests' hint does not fit. */
+  activeHint?: string;
 }) => {
   const { t } = useTranslation('pms');
   const money = useMoney();
@@ -40,7 +43,7 @@ export const ServicePricing = ({
       </PanelField>
       <PanelFormRow
         label={t('On the menu')}
-        hint={t('menu-active-hint', 'Off hides it from guests; past orders keep it')}
+        hint={activeHint ?? t('menu-active-hint', 'Off hides it from guests; past orders keep it')}
         icon={FIELD_ICONS.status}
         htmlFor={switchId}
       >

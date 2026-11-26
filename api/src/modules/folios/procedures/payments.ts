@@ -1,13 +1,12 @@
 import { TaxBuyer } from '@erxes/core-contract';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import {
   assertOpen,
@@ -17,45 +16,19 @@ import {
   paymentColumns,
 } from '../models/model.ts';
 import { balanceChanged, totalOf } from '../services/balances.ts';
+import { assertMethodOn, recordPayment } from '../services/record.ts';
 import { announcePayment } from '../services/announce.ts';
-import {
-  createFolioInvoice,
-  invoiceKey,
-  payable,
-  saveInvoice,
-  voidPendingInvoices,
-} from '../services/invoices.ts';
+import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
-import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 const PaymentRequest = FolioPayment.extend({
   qrImage: z.string().nullable(),
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
 });
-
-const METHOD_NAMES = {
-  invoice: 'Online payments',
-  cash: 'Cash payments',
-  card: 'Card payments',
-  bank_transfer: 'Bank transfers',
-  other: 'Other payments',
-} satisfies Record<(typeof PAYMENT_METHODS)[number], string>;
-
-export const assertMethodOn = async (
-  tx: Tx,
-  org: string,
-  method: (typeof PAYMENT_METHODS)[number],
-) => {
-  const { paymentMethods } = await settingsOf(tx, org);
-
-  if (!paymentMethods.includes(method)) {
-    throw fail('METHOD_OFF', `${METHOD_NAMES[method]} are turned off in PMS settings`, { method });
-  }
-};
 
 const request = callsCore(PERMISSIONS.paymentManage)
   .route({
@@ -133,68 +106,9 @@ const record = writes(PERMISSIONS.paymentManage)
     }),
   )
   .output(FolioPayment)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, input.folioId);
-
-    assertOpen(folio);
-    await assertMethodOn(tx, member.orgId, input.method);
-
-    if (input.idempotencyKey) {
-      const [recorded] = await tx
-        .select(paymentColumns)
-        .from(folioPayments)
-        .where(
-          and(
-            eq(folioPayments.folioId, folio.id),
-            eq(folioPayments.idempotencyKey, input.idempotencyKey),
-          ),
-        );
-
-      if (recorded) return recorded;
-    }
-
-    const [saved] = await tx
-      .insert(folioPayments)
-      .values({
-        ...input,
-        orgId: member.orgId,
-        paidAmount: input.amount,
-        status: 'paid',
-        createdBy: member.userId,
-      })
-      .returning(paymentColumns);
-
-    const payment = found(saved, 'payment');
-
-    const { balance } = await balanceChanged(tx, folio, {
-      orgId: member.orgId,
-      reason: `Payment recorded (${input.method.replace('_', ' ')})`,
-      actorUserId: member.userId,
-    });
-
-    if (balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);
-
-    // A website booking's deposit sent by bank transfer, now recorded: it is booked, as when paid online.
-    await confirmIfDepositPaid(tx, member.orgId, folio.id);
-
-    await announcePayment(tx, folio, payment, {
-      orgId: member.orgId,
-      receivedBy: member.userId,
-      refundedBy: member.userId,
-      refundedBefore: 0,
-    });
-    await recordAudit(tx, {
-      orgId: member.orgId,
-      userId: member.userId,
-      action: 'pms.folio.payment_recorded',
-      targetType: 'folio',
-      targetId: folio.id,
-      targetLabel: folio.number,
-      changes: { method: input.method, amount: input.amount, reference: input.reference },
-    });
-
-    return payment;
-  });
+  .handler(async ({ input: { folioId, ...payment }, context: { tx, member } }) =>
+    recordPayment(tx, member, await lockFolio(tx, folioId), payment),
+  );
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
   .route({

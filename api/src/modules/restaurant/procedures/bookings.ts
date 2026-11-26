@@ -1,0 +1,211 @@
+import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { TABLE_BOOKING_STATUSES, tableBookings } from '#/db/schema/tableBookings.ts';
+import { reads, writes } from '#/orpc.ts';
+import { fail, found } from '#/lib/errors.ts';
+import { Id } from '#/lib/validation.ts';
+import {
+  checkPlace,
+  Guest,
+  GuestChanges,
+  HOLDING,
+  loadBooking,
+  Place,
+  selectBookings,
+  TableBooking,
+  TableIds,
+} from '../rules/bookings.ts';
+import { openCheck } from '../services/openCheck.ts';
+import { freeProcedure } from './bookingFree.ts';
+
+/** At most a week of bookings at once, as a timeline or a list shows them. */
+const MAX_RANGE_MS = 7 * 24 * 3_600_000;
+
+/** The bookings that overlap a stretch of time, at an outlet or a property, by their start. */
+const list = reads(PERMISSIONS.tableBookingView)
+  .route({ summary: "List an outlet's table bookings between two times" })
+  .input(
+    z
+      .object({
+        propertyId: Id.optional(),
+        outletId: Id.optional(),
+        from: z.coerce.date(),
+        to: z.coerce.date(),
+        statuses: z.array(z.enum(TABLE_BOOKING_STATUSES)).optional(),
+      })
+      .refine((input) => input.to.getTime() - input.from.getTime() <= MAX_RANGE_MS, {
+        message: 'Ask for a week at most',
+      }),
+  )
+  .output(z.array(TableBooking))
+  .handler(({ input, context: { tx } }) =>
+    selectBookings(tx)
+      .where(
+        and(
+          input.propertyId ? eq(tableBookings.propertyId, input.propertyId) : undefined,
+          input.outletId ? eq(tableBookings.outletId, input.outletId) : undefined,
+          input.statuses ? inArray(tableBookings.status, input.statuses) : undefined,
+          lt(tableBookings.startsAt, input.to),
+          gt(tableBookings.endsAt, input.from),
+        ),
+      )
+      .orderBy(asc(tableBookings.startsAt), asc(tableBookings.id))
+      .limit(1000),
+  );
+
+const get = reads(PERMISSIONS.tableBookingView)
+  .route({ summary: 'Get one table booking by id' })
+  .input(z.object({ id: Id }))
+  .output(TableBooking)
+  .handler(({ input, context: { tx } }) => loadBooking(tx, input.id));
+
+/** Staff book tables, or a whole hall guests book whole, for a party: it is booked at once. */
+const create = writes(PERMISSIONS.tableBookingManage)
+  .route({ summary: 'Book tables of a hall, or a whole hall, for a party at a time' })
+  .input(Place.extend(Guest.shape))
+  .output(TableBooking)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const { outlet } = await checkPlace(tx, input);
+
+    const [created] = await tx
+      .insert(tableBookings)
+      .values({
+        ...input,
+        orgId: member.orgId,
+        propertyId: outlet.propertyId,
+        outletId: outlet.id,
+        status: 'booked',
+        source: 'staff',
+        createdBy: member.userId,
+      })
+      .returning({ id: tableBookings.id });
+
+    return loadBooking(tx, found(created, 'table_booking').id);
+  });
+
+/** A booking that still holds its tables, or WRONG_STATUS. */
+const holding = async (tx: Tx, id: string) => {
+  const booking = await loadBooking(tx, id);
+
+  if (!HOLDING.some((status) => status === booking.status)) {
+    throw fail('WRONG_STATUS', `The booking is ${booking.status}`, { status: booking.status });
+  }
+
+  return booking;
+};
+
+/** Moves a booking to other tables or another time, or changes its guest's details. */
+const update = writes(PERMISSIONS.tableBookingManage)
+  .route({ summary: 'Move a table booking or change its party, guest or tables' })
+  .input(
+    z.object({
+      id: Id,
+      hallId: Id.optional(),
+      tableIds: TableIds.optional(),
+      wholeHall: z.boolean().optional(),
+      startsAt: z.coerce.date().optional(),
+      endsAt: z.coerce.date().optional(),
+      ...GuestChanges.shape,
+    }),
+  )
+  .output(TableBooking)
+  .handler(async ({ input: { id, ...changes }, context: { tx } }) => {
+    const current = await holding(tx, id);
+
+    const place = {
+      hallId: changes.hallId ?? current.hallId,
+      tableIds: changes.tableIds ?? (changes.wholeHall ? [] : current.tableIds),
+      wholeHall: changes.wholeHall ?? (changes.tableIds?.length ? false : current.wholeHall),
+      startsAt: changes.startsAt ?? current.startsAt,
+      endsAt: changes.endsAt ?? current.endsAt,
+    };
+
+    const { outlet } = await checkPlace(
+      tx,
+      { ...place, reservationId: changes.reservationId ?? current.reservationId },
+      id,
+    );
+
+    await tx
+      .update(tableBookings)
+      .set({ ...changes, ...place, propertyId: outlet.propertyId, outletId: outlet.id })
+      .where(eq(tableBookings.id, id));
+
+    return loadBooking(tx, id);
+  });
+
+/** Which status each step leads from. */
+const STEPS = {
+  booked: ['requested'],
+  seated: ['booked', 'requested'],
+  completed: ['seated'],
+  cancelled: ['requested', 'booked'],
+  no_show: ['booked', 'requested'],
+} as const satisfies Partial<Record<(typeof TABLE_BOOKING_STATUSES)[number], readonly string[]>>;
+
+const stampOf = (status: keyof typeof STEPS, now: Date) =>
+  ({
+    booked: {},
+    seated: { seatedAt: now },
+    completed: { completedAt: now },
+    cancelled: { cancelledAt: now },
+    no_show: {},
+  })[status];
+
+/**
+ * Moves a booking on, one step at a time: `booked` confirms a request, `seated` opens the party's
+ * check at its first table, `completed` when they leave, `cancelled` or `no_show`.
+ */
+const setStatus = writes(PERMISSIONS.tableBookingManage)
+  .route({ summary: 'Seat, cancel or mark a table booking a no-show' })
+  .input(
+    z.object({ id: Id, status: z.enum(['booked', 'seated', 'completed', 'cancelled', 'no_show']) }),
+  )
+  .output(TableBooking)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const [moved] = await tx
+      .update(tableBookings)
+      .set({ status: input.status, ...stampOf(input.status, new Date()) })
+      .where(
+        and(
+          eq(tableBookings.id, input.id),
+          inArray(tableBookings.status, [...STEPS[input.status]]),
+        ),
+      )
+      .returning({
+        outletId: tableBookings.outletId,
+        tableIds: tableBookings.tableIds,
+        partySize: tableBookings.partySize,
+      });
+
+    if (!moved) {
+      const { status } = await loadBooking(tx, input.id);
+
+      throw fail('WRONG_STATUS', `The booking is ${status}, it can't be ${input.status} now`, {
+        status,
+      });
+    }
+
+    if (input.status === 'seated') {
+      const checkId = await openCheck(tx, member, {
+        outletId: moved.outletId,
+        tableId: moved.tableIds[0] ?? null,
+        covers: Math.min(moved.partySize, 100),
+      });
+
+      await tx.update(tableBookings).set({ checkId }).where(eq(tableBookings.id, input.id));
+    }
+
+    return loadBooking(tx, input.id);
+  });
+
+export const tableBookingProcedures = {
+  list,
+  get,
+  free: freeProcedure,
+  create,
+  update,
+  setStatus,
+};

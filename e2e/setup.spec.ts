@@ -67,7 +67,7 @@ test('a new room type gets a price in a new rate plan that goes live', async ({
   pms,
   hotel,
 }) => {
-  await page.goto(`/pms/room-types?property=${hotel.property.id}`);
+  await page.goto(`/pms/settings/room-types?property=${hotel.property.id}`);
   await page.getByRole('button', { name: 'Шинэ өрөөний төрөл' }).click();
 
   const typeForm = page.locator('form').filter({ hasText: 'Өрөөний төрөл үүсгэх' });

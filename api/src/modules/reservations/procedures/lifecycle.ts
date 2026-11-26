@@ -65,7 +65,7 @@ const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
     actorUserId: member.userId,
   });
 
-  await closeIfSettled(tx, member, folio);
+  await closeIfSettled(tx, folio, member.userId);
   // The stay is off, so nothing more is to be paid online for it.
   await voidPendingInvoices(tx, member.orgId, folio.id);
   await publishEvent(tx, {

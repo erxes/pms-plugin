@@ -5,6 +5,7 @@ import { EVENT_MANIFEST } from '#/manifest/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
 import { NOTIFICATION_KINDS } from '#/modules/notifications/rules/notices.ts';
 import { RELATIONS } from '#/manifest/relations.ts';
+import { permissionSetsOf } from '#/manifest/roles.ts';
 import { TRANSLATIONS } from '#/manifest/translations.ts';
 
 export const core = createCoreClient({
@@ -46,6 +47,14 @@ export const PERMISSIONS = {
   serviceView: 'pms.service.view',
   serviceManage: 'pms.service.manage',
   serviceWork: 'pms.service.work',
+  outletManage: 'pms.outlet.manage',
+  hallManage: 'pms.hall.manage',
+  checkView: 'pms.check.view',
+  checkWork: 'pms.check.work',
+  checkDiscount: 'pms.check.discount',
+  kitchenWork: 'pms.kitchen.work',
+  tableBookingView: 'pms.table_booking.view',
+  tableBookingManage: 'pms.table_booking.manage',
   folioView: 'pms.folio.view',
   folioCharge: 'pms.folio.charge',
   folioAdjust: 'pms.folio.adjust',
@@ -78,25 +87,6 @@ const TIMELINES = [
   ['property', 'Property', P.view],
   ['room_type', 'Room type', P.view],
 ] as const;
-
-const FRONT_DESK: Permission[] = [
-  P.view,
-  P.reservationView,
-  P.reservationManage,
-  P.reservationConfirm,
-  P.reservationCancel,
-  P.stayManage,
-  P.guestView,
-  P.guestManage,
-  P.guestPersonal,
-  P.housekeepingView,
-  P.maintenanceView,
-  P.serviceView,
-  P.serviceWork,
-  P.folioView,
-  P.folioCharge,
-  P.paymentManage,
-];
 
 export const manifest = {
   title: 'PMS',
@@ -177,6 +167,14 @@ export const manifest = {
     permission(P.serviceView, 'View the service menu and service orders'),
     permission(P.serviceManage, 'Change the service menu'),
     permission(P.serviceWork, 'Take, accept, complete and cancel service orders'),
+    permission(P.outletManage, 'Change restaurants, bars and their menus'),
+    permission(P.hallManage, 'Draw halls and their tables'),
+    permission(P.checkView, 'View restaurant checks and their reports'),
+    permission(P.checkWork, 'Open checks, charge them to rooms and bill them'),
+    permission(P.checkDiscount, 'Give discounts on restaurant checks'),
+    permission(P.kitchenWork, 'Mark the kitchen’s orders ready and served'),
+    permission(P.tableBookingView, 'View table bookings'),
+    permission(P.tableBookingManage, 'Book tables, move bookings and seat guests'),
     permission(P.folioView, 'View folios'),
     permission(P.folioCharge, 'Add charges to folios'),
     permission(P.folioAdjust, 'Adjust, void and move folio charges'),
@@ -185,61 +183,6 @@ export const manifest = {
     permission(P.reportView, 'View the overview and reports'),
     permission(P.settingsManage, 'Change property management settings'),
   ],
-  permissionSets: [
-    {
-      key: 'front_desk',
-      label: 'Front desk',
-      description: 'Reservations, check-in, check-out and guest folios',
-      permissions: FRONT_DESK,
-    },
-    {
-      key: 'housekeeper',
-      label: 'Housekeeper',
-      description: 'Sees rooms and does cleaning tasks',
-      permissions: [P.view, P.housekeepingView, P.housekeepingWork],
-    },
-    {
-      key: 'housekeeping_supervisor',
-      label: 'Housekeeping supervisor',
-      description: 'Assigns cleaning, inspects rooms and reports faults',
-      permissions: [
-        P.view,
-        P.roomStatus,
-        P.housekeepingView,
-        P.housekeepingManage,
-        P.housekeepingWork,
-        P.housekeepingInspect,
-        P.maintenanceView,
-        P.maintenanceManage,
-      ],
-    },
-    {
-      key: 'technician',
-      label: 'Maintenance technician',
-      description: 'Sees and completes maintenance orders',
-      permissions: [P.view, P.maintenanceView, P.maintenanceWork],
-    },
-    {
-      key: 'service_staff',
-      label: 'Service staff',
-      description: 'Sees and completes the services guests order',
-      permissions: [P.view, P.serviceView, P.serviceWork],
-    },
-    {
-      key: 'revenue_manager',
-      label: 'Revenue manager',
-      description: 'Rates, reports and price overrides',
-      permissions: [
-        P.view,
-        P.rateManage,
-        P.ratePublish,
-        P.reservationView,
-        P.reservationManage,
-        P.priceOverride,
-        P.folioView,
-        P.reportView,
-      ],
-    },
-  ],
+  permissionSets: permissionSetsOf(PERMISSIONS),
   assistant: { skills: ASSISTANT_SKILLS },
 } satisfies PluginManifest;

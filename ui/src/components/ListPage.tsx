@@ -1,5 +1,5 @@
 import { memberQueries } from '@erxes/core-contract/client';
-import { IconPlus } from '@tabler/icons-react';
+import { IconPlus, IconSettings } from '@tabler/icons-react';
 import {
   Button,
   ListFilter,
@@ -11,6 +11,8 @@ import {
   ViewBar,
 } from 'erxes-ui';
 import { type ComponentProps, type ComponentType, type ReactNode, useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useLocation } from 'react-router-dom';
 import { Header } from './Page.tsx';
 import { ListPageContext } from './RecordList.tsx';
 
@@ -24,6 +26,7 @@ export const ListPage = <const T extends string>({
   count,
   capped,
   action,
+  display,
   children,
 }: {
   icon: ComponentType<{ className?: string }>;
@@ -35,17 +38,30 @@ export const ListPage = <const T extends string>({
   count?: number;
   capped?: boolean;
   action?: ReactNode;
+  /** The list's Display menu, in its filter bar, when it shows other than a table. */
+  display?: ReactNode;
   children: ReactNode;
 }) => {
+  const { t } = useTranslation('pms');
   const { filter, search } = useListFilterParams();
   const empty = count === 0 && !filter && !search;
+  // A list set up in Settings reads as one of its pages.
+  const inSettings = useLocation().pathname.startsWith('/pms/settings/');
 
   // The table's empty state shows the page's icon and offers the same action as its header.
   const page = useMemo(() => ({ icon, action }), [icon, action]);
 
   return (
     <PageContainer>
-      <Header icon={icon} crumbs={[{ label: title }]} actions={empty ? undefined : action} />
+      <Header
+        icon={inSettings ? IconSettings : icon}
+        crumbs={
+          inSettings
+            ? [{ label: t('Settings'), to: '/pms/settings' }, { label: title }]
+            : [{ label: title }]
+        }
+        actions={empty ? undefined : action}
+      />
       <ViewBar recordType={recordType} allLabel={allLabel}>
         <ListFilter
           id={id}
@@ -54,7 +70,9 @@ export const ListPage = <const T extends string>({
           members={memberQueries}
           totalCount={count}
           totalCapped={capped}
-        />
+        >
+          {display}
+        </ListFilter>
       </ViewBar>
       <ListPageContext value={page}>{children}</ListPageContext>
     </PageContainer>

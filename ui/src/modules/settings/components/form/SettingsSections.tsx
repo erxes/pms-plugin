@@ -18,7 +18,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
         'The letters before each new number. Records you already have keep their number.',
       )}
     >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <PrefixRow
           name="reservationPrefix"
           label={t('Reservations')}
@@ -30,6 +30,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
           label={t('Maintenance orders')}
           next={usage?.next.maintenance}
         />
+        <PrefixRow name="checkPrefix" label={t('Restaurant checks')} next={usage?.next.check} />
       </div>
     </Section>
   );

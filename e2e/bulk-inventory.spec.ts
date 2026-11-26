@@ -5,7 +5,7 @@ test('room types and their capacities can be pasted from a spreadsheet', async (
   page,
   hotel,
 }) => {
-  const url = `/pms/room-types?property=${hotel.property.id}`;
+  const url = `/pms/settings/room-types?property=${hotel.property.id}`;
 
   await page.goto(url);
   await page.getByRole('button', { name: 'Олон өрөөний төрөл нэмэх' }).click();
@@ -36,7 +36,7 @@ test('a range and a pasted room number are previewed and added in one batch', as
   page,
   hotel,
 }) => {
-  const url = `/pms/rooms?property=${hotel.property.id}`;
+  const url = `/pms/settings/rooms?property=${hotel.property.id}`;
 
   await page.goto(url);
   await page.getByRole('button', { name: 'Олон өрөө нэмэх' }).click();
@@ -99,10 +99,8 @@ test('a member who can view rooms cannot add inventory in bulk', async ({
     }),
   ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 
-  await page.goto(`/pms/rooms?property=${property.id}`);
-  await expect(page.getByRole('cell', { name: '201', exact: true })).toBeVisible();
+  // Rooms and room types are set up in Settings, which a member who only views can't open.
+  await page.goto(`/pms/settings/rooms?property=${property.id}`);
+  await expect(page.getByText('Та Өрөө-г нээх эрхгүй')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Олон өрөө нэмэх' })).toHaveCount(0);
-  await page.goto(`/pms/room-types?property=${property.id}`);
-  await expect(page.getByRole('cell', { name: roomType.name, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Олон өрөөний төрөл нэмэх' })).toHaveCount(0);
 });
