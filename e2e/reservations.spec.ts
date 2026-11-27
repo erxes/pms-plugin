@@ -271,3 +271,31 @@ test('the desk marks a guest who never came as a no-show', async ({ page, pms, h
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Ирээгүй');
   await expect(action(detail, 'Бүртгэх')).toBeHidden();
 });
+
+test('the desk books the email customer when another customer owns the phone', async ({
+  api,
+  hotel,
+  pms,
+}) => {
+  const phone = '88' + hotel.property.code.slice(1);
+  const email = `desk-${hotel.property.code}@example.com`;
+  const holder = await api.customers.create({ firstName: 'Дорж', primaryPhone: phone });
+  const guest = await api.customers.create({ firstName: 'Бат', primaryEmail: email });
+
+  const reservation = await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    checkIn: daysFromNow(3),
+    checkOut: daysFromNow(4),
+    guests: [{ firstName: 'Батаа', email, phone }],
+  });
+
+  expect((await pms.reservation.get({ id: reservation.id })).customerId).toBe(guest.id);
+  expect(await api.customers.get({ id: guest.id })).toMatchObject({
+    firstName: 'Бат',
+    primaryPhone: null,
+    phones: [],
+  });
+  expect(await api.customers.get({ id: holder.id })).toMatchObject({ primaryPhone: phone });
+});
