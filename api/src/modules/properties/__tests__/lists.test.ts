@@ -4,6 +4,8 @@ import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 const filter = (rules: { path: string; op: string; value?: unknown }[], match = 'all') =>
   JSON.stringify({ match, rules });
 
+const translated = (name: string) => ({ name, translations: { en: { name: `Guest ${name}` } } });
+
 describe('lists the filter bar narrows', () => {
   it('pages the property, room, room-type and rate-plan records by cursor', async () => {
     const client = clientAs(newOrg());
@@ -33,6 +35,44 @@ describe('lists the filter bar narrows', () => {
     await expect(
       clientAs(newOrg()).property.list({ limit: 1, cursor: first.property.id }),
     ).resolves.toMatchObject({ items: [], nextCursor: null });
+  });
+
+  it('keeps translated records in display order and reads the remaining page with only its cursor', async () => {
+    const client = clientAs(newOrg());
+
+    for (const name of ['Alpine', 'Valley', 'Forest']) {
+      const property = await client.property.create({
+        code: name,
+        timezone: 'UTC',
+        currency: 'MNT',
+        ...translated(name),
+      });
+
+      await client.roomType.create({ propertyId: property.id, code: 'STD', ...translated(name) });
+    }
+
+    for (const list of [client.property.list, client.roomType.list]) {
+      const display = await list({});
+
+      expect(display.items).toMatchObject([
+        translated('Alpine'),
+        translated('Forest'),
+        translated('Valley'),
+      ]);
+      expect(display).not.toHaveProperty('nextCursor');
+
+      const first = await list({ limit: 1 });
+
+      expect(first.items).toMatchObject([translated('Forest')]);
+      expect(first.nextCursor).toBe(first.items[0]?.id);
+
+      const remaining = await list({ cursor: first.nextCursor ?? '' });
+
+      expect(remaining).toMatchObject({
+        items: [translated('Valley'), translated('Alpine')],
+        nextCursor: null,
+      });
+    }
   });
 
   it('finds properties by search and by the conditions picked', async () => {

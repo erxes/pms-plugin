@@ -5,6 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { inLanguage, type Language } from '#/lib/translations.ts';
 import { reads } from '#/orpc.ts';
 import { PriceSnapshot } from '#/db/schema/reservations.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
@@ -62,7 +63,11 @@ interface Offered {
   taxIncluded: boolean;
 }
 
-const offersFor = async (tx: Tx, { plans, roomType, stay, ...tax }: Offered) => {
+const offersFor = async (
+  tx: Tx,
+  { plans, roomType, stay, ...tax }: Offered,
+  language?: Language,
+) => {
   const offers: z.infer<typeof Offer>[] = [];
 
   await inOrder(plans, async (plan) => {
@@ -74,7 +79,7 @@ const offersFor = async (tx: Tx, { plans, roomType, stay, ...tax }: Offered) => 
     offers.push({
       ratePlanId: plan.id,
       ratePlanCode: plan.code,
-      ratePlanName: plan.name,
+      ratePlanName: inLanguage(plan, language).name,
       mealPlan: plan.mealPlan,
       ...priced,
     });
@@ -89,6 +94,7 @@ export const searchStay = async (
   tx: Tx,
   owner: { orgId: string },
   input: z.infer<typeof SearchStay>,
+  language?: Language,
 ) => {
   const property = await loadProperty(tx, input.propertyId);
   const rules = await rulesFor(tx, owner, property);
@@ -138,7 +144,7 @@ export const searchStay = async (
       roomType,
       available: freeOf(ofType),
       nights: ofType,
-      offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }),
+      offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }, language),
     });
   });
 

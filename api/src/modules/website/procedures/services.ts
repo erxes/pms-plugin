@@ -140,7 +140,6 @@ const orders = guest()
 
     const language = languageOf(input.lang);
 
-    // An order keeps the name it was placed under; the guest reads it in their language.
     const translated = language
       ? await tx
           .select({ id: services.id, translations: services.translations })

@@ -209,14 +209,7 @@ const availability = site('availability')
     await propertyFor(tx, current, input.propertyId);
 
     const language = languageOf(input.lang);
-    const found = await searchStay(tx, current, input);
-
-    const plans = await tx
-      .select({ id: ratePlans.id, name: ratePlans.name, translations: ratePlans.translations })
-      .from(ratePlans)
-      .where(eq(ratePlans.propertyId, input.propertyId));
-
-    const planNames = new Map(plans.map((plan) => [plan.id, inLanguage(plan, language).name]));
+    const found = await searchStay(tx, current, input, language);
 
     return {
       currency: found.currency,
@@ -224,13 +217,7 @@ const availability = site('availability')
         roomTypeId: roomType.id,
         roomTypeName: inLanguage(roomType, language).name,
         available,
-        offers:
-          available > 0
-            ? offers.map((offer) => ({
-                ...offer,
-                ratePlanName: planNames.get(offer.ratePlanId) ?? offer.ratePlanName,
-              }))
-            : [],
+        offers: available > 0 ? offers : [],
       })),
     };
   });

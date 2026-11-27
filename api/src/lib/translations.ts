@@ -45,9 +45,6 @@ type Texts = Partial<Record<Language, Record<string, string | string[] | undefin
 export const languageOf = (lang: string | undefined): Language | undefined =>
   Language.safeParse(lang?.toLowerCase()).data;
 
-const filled = (value: string | string[] | undefined) =>
-  typeof value === 'string' ? value !== '' : value !== undefined && value.length > 0;
-
 /** The record with each text staff translated into `language` in place of its own. */
 export const inLanguage = <Row extends { translations: Texts }>(
   row: Row,
@@ -59,7 +56,7 @@ export const inLanguage = <Row extends { translations: Texts }>(
 
   return {
     ...row,
-    ...Object.fromEntries(Object.entries(texts).filter(([, value]) => filled(value))),
+    ...Object.fromEntries(Object.entries(texts).filter(([, value]) => Boolean(value?.length))),
   };
 };
 

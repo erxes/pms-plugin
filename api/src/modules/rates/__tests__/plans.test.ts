@@ -41,3 +41,107 @@ describe('derived rate plans', () => {
     expect(await priceOn(child.id)).toBe(0.9 * NIGHT);
   });
 });
+
+describe('editing a translated rate plan', () => {
+  const translations = { mn: { name: 'Гишүүний үнэ', description: 'Гишүүдэд зориулсан үнэ' } };
+
+  it('checks a new stay limit against the saved limit before saving the translation', async () => {
+    const client = clientAs(newOrg());
+    const { property } = await hotel(client);
+    const fields = { propertyId: property.id, code: 'MEM', name: 'Members', translations };
+
+    await expect(
+      client.ratePlan.create({ ...fields, minStay: 3, maxStay: 2 }),
+    ).rejects.toMatchObject({ code: 'MIN_STAY_ABOVE_MAX' });
+
+    const plan = await client.ratePlan.create({ ...fields, minStay: 2, maxStay: 2 });
+    const id = plan.id;
+
+    for (const change of [{ minStay: 3 }, { maxStay: 1 }]) {
+      await expect(
+        client.ratePlan.update({ id, ...change, translations: {} }),
+      ).rejects.toMatchObject({
+        code: 'MIN_STAY_ABOVE_MAX',
+      });
+    }
+
+    await expect(client.ratePlan.get({ id })).resolves.toMatchObject({
+      minStay: 2,
+      maxStay: 2,
+      translations,
+    });
+    await client.ratePlan.update({ id, maxStay: null, minStay: 3 });
+    await expect(client.ratePlan.get({ id })).resolves.toMatchObject({
+      minStay: 3,
+      maxStay: null,
+      translations,
+    });
+  });
+
+  it('derives from a base plan in the same property and keeps the saved parent on refusal', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const other = await hotel(client);
+    const propertyId = place.property.id;
+
+    const sibling = await client.ratePlan.create({
+      propertyId,
+      code: 'FAMILY',
+      name: 'Family',
+      parentId: place.plan.id,
+    });
+
+    const member = await client.ratePlan.create({ propertyId, code: 'MEM', name: 'Members' });
+    const id = member.id;
+
+    await expect(client.ratePlan.update({ id, parentId: id, translations })).rejects.toMatchObject({
+      code: 'INVALID_PARENT',
+    });
+    await client.ratePlan.update({ id, parentId: place.plan.id, translations });
+
+    for (const parentId of [sibling.id, other.plan.id]) {
+      await expect(
+        client.ratePlan.update({ id, parentId, translations: {} }),
+      ).rejects.toMatchObject({
+        code: 'INVALID_PARENT',
+      });
+    }
+
+    await expect(client.ratePlan.get({ id })).resolves.toMatchObject({
+      name: 'Members',
+      parentId: place.plan.id,
+      translations,
+    });
+  });
+
+  it('refuses a duplicate code on creation or edit without changing either plan', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const propertyId = place.property.id;
+    const code = place.plan.code;
+    const taken = { code: 'TAKEN', data: { field: 'code' } };
+
+    await expect(
+      client.ratePlan.create({ propertyId, code, name: 'Members', translations }),
+    ).rejects.toMatchObject(taken);
+
+    const member = await client.ratePlan.create({
+      propertyId,
+      code: 'MEM',
+      name: 'Members',
+      translations,
+    });
+
+    await expect(
+      client.ratePlan.update({ id: member.id, code, translations: {} }),
+    ).rejects.toMatchObject(taken);
+    await expect(client.ratePlan.get({ id: member.id })).resolves.toMatchObject({
+      code: 'MEM',
+      translations,
+    });
+    await expect(client.ratePlan.get({ id: place.plan.id })).resolves.toMatchObject({
+      code,
+      translations: {},
+    });
+  });
+});
