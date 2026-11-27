@@ -44,6 +44,13 @@ export interface NavFold {
 
 const DESK: Need = ['pms.reservation.view', 'pms.property.view'];
 
+export const PRICING_RULES = {
+  name: 'Pricing rules',
+  path: 'pricing',
+  icon: IconTags,
+  action: ['pms.rate.manage', 'pms.property.view'],
+} as const satisfies NavLink;
+
 /**
  * The sidebar, top to bottom: the day's work first, money and reports last. Setting the hotel up
  * (room types, rooms, services, outlets and menus) is in Settings. Each page shows only to a
@@ -100,12 +107,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   },
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.rate.manage' },
-  {
-    name: 'Pricing rules',
-    path: 'pricing',
-    icon: IconTags,
-    action: ['pms.rate.manage', 'pms.property.view'],
-  },
+  PRICING_RULES,
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ];
 
