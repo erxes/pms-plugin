@@ -230,7 +230,7 @@ describe('website catalog', () => {
     ).toMatchObject(missing);
     expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject({
       status: 400,
-      body: { code: 'WRONG_PROPERTY' },
+      body: { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } },
     });
   });
 
