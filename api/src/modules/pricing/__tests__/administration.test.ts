@@ -39,6 +39,7 @@ describe('pricing administration', () => {
 
   it('lists only the selected property, newest first, with optional search and status filters', async () => {
     const { client, create, propertyId } = await setup();
+    await create('Winter price');
     const older = await create('Older summer price');
     const newer = await create('Newer summer price');
 
@@ -57,7 +58,9 @@ describe('pricing administration', () => {
     });
     const page = await client.pricingRule.list({ propertyId, search: 'summer', limit: 1 });
     expect(page).toMatchObject({ items: [{ id: newer.id }], nextCursor: newer.id });
-    expect(await client.pricingRule.list({ propertyId, cursor: newer.id })).toMatchObject({
+    expect(
+      await client.pricingRule.list({ propertyId, search: 'summer', cursor: newer.id }),
+    ).toMatchObject({
       items: [{ id: older.id }],
       nextCursor: null,
     });

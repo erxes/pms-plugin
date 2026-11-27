@@ -134,3 +134,71 @@ describe('previewing a pricing rule', () => {
     expect(await eligible('2026-12-05')).toBe(false);
   });
 });
+
+describe('calendar limits on a saved rule', () => {
+  it('treats a start-only rule, end-only rule and a single blackout as independent local dates', async () => {
+    const { api, id } = await setup();
+    const settings = { method: 'fixed' as const, value: 7 };
+
+    const on = async (checkoutAt: string) =>
+      (await api.preview({ ...sale, id, checkoutAt })).eligible;
+
+    const nov30 = '2026-11-30T15:59:00Z';
+    const dec01 = '2026-11-30T16:00:00Z';
+    const dec02 = '2026-12-01T16:00:00Z';
+
+    await api.update({ id, settings: { ...settings, startDate: '2026-12-01' } });
+    expect(await on(nov30)).toBe(false);
+    expect(await on(dec01)).toBe(true);
+    expect(await on(dec02)).toBe(true);
+    await api.update({ id, settings: { ...settings, endDate: '2026-12-01' } });
+    expect(await on(nov30)).toBe(true);
+    expect(await on(dec01)).toBe(true);
+    expect(await on(dec02)).toBe(false);
+    await api.update({ id, settings: { ...settings, closedDates: ['2026-12-01'] } });
+    expect(await on(nov30)).toBe(true);
+    expect(await on(dec01)).toBe(false);
+    expect(await on(dec02)).toBe(true);
+  });
+
+  it('accepts either of two shifts on the chosen weekday and excludes their closing minutes', async () => {
+    const { api, id } = await setup();
+
+    const windows = [
+      { weekdays: [5], start: '08:00', end: '10:00' },
+      { weekdays: [5], start: '18:00', end: '19:00' },
+    ];
+
+    await api.update({ id, settings: { method: 'amount', value: 7, windows } });
+
+    const eligible = async (at: string) =>
+      (await api.preview({ ...sale, id, checkoutAt: at + ':00+08:00' })).eligible;
+
+    for (const [time, result] of [
+      ['2026-12-04T07:59', false],
+      ['2026-12-04T08:00', true],
+      ['2026-12-04T09:59', true],
+      ['2026-12-04T10:00', false],
+      ['2026-12-04T18:30', true],
+      ['2026-12-04T19:00', false],
+      ['2026-12-03T08:15', false],
+      ['2026-12-05T18:45', false],
+    ] as const) {
+      expect(await eligible(time)).toBe(result);
+    }
+
+    await api.update({
+      id,
+      settings: { method: 'amount', value: 7, windows: [{ weekdays: [5] }] },
+    });
+    expect(await eligible('2026-12-04T00:00')).toBe(true);
+    expect(await eligible('2026-12-04T23:59')).toBe(true);
+    expect(await eligible('2026-12-05T00:00')).toBe(false);
+    await api.update({
+      id,
+      settings: { method: 'amount', value: 7, windows: [{ start: '12:00', end: '13:00' }] },
+    });
+    expect(await eligible('2026-12-05T12:30')).toBe(true);
+    expect(await eligible('2026-12-05T13:00')).toBe(false);
+  });
+});

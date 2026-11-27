@@ -120,6 +120,42 @@ describe('automatic room pricing', () => {
     ]);
   });
 
+  it('keeps an agreed night after its tariff is withdrawn and prices only the new night', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const dates = stayOf(place, 10, 11);
+    const [rate] = (await client.rate.list({ ratePlanId: dates.ratePlanId })).items;
+    const reservation = await client.reservation.create({ ...dates, confirm: true });
+    const [night] = reservation.price.nights;
+    expect(night).toEqual({
+      date: dates.checkIn,
+      rateId: rate?.id,
+      price: NIGHT,
+      tax: 0,
+    });
+
+    await client.rate.remove({ id: rate?.id ?? '' });
+
+    const added = await client.rate.create({
+      roomTypeId: dates.roomTypeId,
+      ratePlanId: dates.ratePlanId,
+      dateFrom: dates.checkOut,
+      amount: 65_000,
+    });
+
+    const checkOut = daysFromNow(12);
+    await expect(client.accommodation.quote({ ...dates, checkOut })).rejects.toMatchObject({
+      code: 'NO_RATE',
+      data: { date: dates.checkIn },
+    });
+    const extended = await client.reservation.modify({ id: reservation.id, checkOut });
+    expect(extended.price.nights).toEqual([
+      night,
+      { date: dates.checkOut, rateId: added.id, price: 65_000, tax: 0 },
+    ]);
+    expect(extended.totalAmount).toBe(NIGHT + 65_000);
+  });
+
   it('confirms a free booking and asks for its deposit if the offer ends while resolving the guest', async () => {
     const org = newOrg();
     const client = clientAs(org);

@@ -115,6 +115,58 @@ describe('automatic restaurant pricing', () => {
     });
   });
 
+  it('keeps the catalog price for management and refreshes ticket lines only when their price changes', async () => {
+    const { org, client, outlet, dish, rule } = await restaurant();
+    await client.pricingRule.update({ id: rule.id, settings: { method: 'amount', value: 250 } });
+    await expect(client.outlet.items({ outletId: outlet.id })).resolves.toMatchObject([
+      { id: dish.id, price: 1_000 },
+    ]);
+    await expect(
+      client.outlet.items({ outletId: outlet.id, selling: true }),
+    ).resolves.toMatchObject([{ id: dish.id, price: 750 }]);
+    const check = await client.check.open({ outletId: outlet.id });
+    const first = await client.check.addLine({ checkId: check.id, itemId: dish.id });
+    const reviewed = await client.check.review({ id: check.id });
+    const stored = await client.check.get({ id: check.id });
+    expect(reviewed.lines).toMatchObject([{ id: first.id, unitPrice: 750 }]);
+    const updatedAt = stored.lines[0]?.updatedAt;
+    await client.check.review({ id: check.id });
+    await expect(client.check.get({ id: check.id })).resolves.toMatchObject({
+      lines: [{ updatedAt }],
+    });
+    await client.pricingRule.update({ id: rule.id, status: 'archived' });
+    const viewer = clientAs(org, ['pms.check.view']);
+    await expect(viewer.check.get({ id: check.id })).resolves.toMatchObject({ total: 1_000 });
+    await expect(viewer.check.list({ outletId: outlet.id })).resolves.toMatchObject({
+      items: [{ total: 750 }],
+    });
+    const worker = clientAs(org, ['pms.check.work']);
+    await expect(worker.check.review({ id: check.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      message: 'You need the pms.check.view permission to view this check',
+    });
+  });
+
+  it('reprices each split basket before checking that its remaining discount fits', async () => {
+    const { client, outlet, dish, rule } = await restaurant();
+    await client.pricingRule.update({
+      id: rule.id,
+      settings: { method: 'percent', value: 20, minSubtotal: 3_000 },
+    });
+    const check = await client.check.open({ outletId: outlet.id });
+    const main = await client.check.addLine({ checkId: check.id, itemId: dish.id, quantity: 5 });
+    expect(main.unitPrice).toBe(800);
+    await client.check.discount({ id: check.id, kind: 'amount', value: 1_500 });
+    const split = await client.check.split({ id: check.id, lines: [{ id: main.id, quantity: 2 }] });
+    expect(split).toMatchObject({ total: 2_000, discount: 0 });
+    const { items } = await client.check.list({ outletId: outlet.id });
+    expect(items.find((ticket) => ticket.id === check.id)).toMatchObject({
+      subtotal: 2_400,
+      discount: 1_500,
+      total: 900,
+    });
+  });
+
   it('clamps a manual amount to discounted merchandise and closes the free check without payment', async () => {
     const { org, client, outlet, dish, rule } = await restaurant();
     const check = await client.check.open({ outletId: outlet.id });
@@ -171,7 +223,12 @@ describe('automatic restaurant pricing', () => {
 
   it('quotes the QR basket, freezes the amount for retries, and fulfils a free order once without an invoice', async () => {
     const { org, client, property, outlet, dish, rule } = await restaurant();
-    const [table] = await client.outlet.addTables({ outletId: outlet.id, names: ['7'] });
+
+    const [table, otherTable] = await client.outlet.addTables({
+      outletId: outlet.id,
+      names: ['7', '8'],
+    });
+
     const key = await websiteKey(client, property.id);
     const route = `/tables/${table?.id ?? ''}`;
 
@@ -198,7 +255,25 @@ describe('automatic restaurant pricing', () => {
     await expect(call(`${route}/orders`, key, request)).resolves.toMatchObject({
       body: { id: first.body.id, total: 2_640 },
     });
+    await expect(
+      call(`/tables/${otherTable?.id ?? ''}/orders`, key, request),
+    ).resolves.toMatchObject({
+      status: 409,
+      body: { code: 'TAKEN', data: { field: 'idempotencyKey' } },
+    });
+    const another = await hotel(client);
+    const anotherKey = await websiteKey(client, another.property.id);
+    await expect(call(`${route}/orders`, anotherKey, request)).resolves.toMatchObject({
+      status: 409,
+      body: { code: 'TAKEN' },
+    });
+    await client.settings.update({ paymentMethods: ['cash'] });
     const freeRequest = { lines, idempotencyKey: 'restaurant-free' };
+
+    await client.pricingRule.update({ id: rule.id, status: 'archived' });
+    const refused = await call(`${route}/orders`, key, freeRequest);
+    expect(refused).toMatchObject({ status: 409, body: { code: 'METHOD_OFF' } });
+    await client.pricingRule.update({ id: rule.id, status: 'active' });
 
     const [free, retry] = await Promise.all([
       call(`${route}/orders`, key, freeRequest),
