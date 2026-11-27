@@ -53,7 +53,13 @@ export const sender =
   (base: () => string) =>
   async (
     path: string,
-    options: { token?: string; key?: string; body?: unknown; origin?: string } = {},
+    options: {
+      token?: string;
+      key?: string;
+      body?: unknown;
+      origin?: string;
+      visitor?: string;
+    } = {},
   ) => {
     const response = await fetch(`${base()}${path}`, {
       method: options.body === undefined ? 'GET' : 'POST',
@@ -61,6 +67,7 @@ export const sender =
         ...(options.token ? { authorization: `Bearer ${options.token}` } : {}),
         ...(options.key ? { 'x-portal-token': options.key } : {}),
         ...(options.origin ? { origin: options.origin } : {}),
+        ...(options.visitor ? { 'x-visitor-ip': options.visitor } : {}),
         ...(options.body === undefined ? {} : { 'content-type': 'application/json' }),
       },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),

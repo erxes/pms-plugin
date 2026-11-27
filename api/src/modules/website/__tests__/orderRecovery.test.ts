@@ -33,8 +33,12 @@ const restaurant = async (org = newOrg()) => {
   const path = (index = 0) => `/portal/v1/tables/${tables[index]?.id ?? ''}/orders`;
   const key = await websiteKey(client, property.id);
 
-  const place = () =>
-    call(path(), { key, body: { idempotencyKey, lines: [{ dishId: dish.id, quantity: 2 }] } });
+  const place = (visitor?: string) =>
+    call(path(), {
+      key,
+      visitor,
+      body: { idempotencyKey, lines: [{ dishId: dish.id, quantity: 2 }] },
+    });
 
   const recover = () => call(`${path()}/recover`, { key, body: { idempotencyKey } });
 
@@ -119,6 +123,22 @@ describe('recovering a table order after losing its response', () => {
       status: 200,
       body: { id, status: 'pending' },
     });
+  });
+
+  it('limits recovery per visitor without using up their order placements', async () => {
+    const { key, path, place } = await restaurant();
+    const visitor = '203.0.113.7';
+
+    const lookup = (address: string) =>
+      call(`${path()}/recover`, { key, visitor: address, body: { idempotencyKey } });
+
+    for (let request = 0; request < 20; request += 1) {
+      await expect(lookup(visitor)).resolves.toEqual({ status: 200, body: null });
+    }
+
+    await expect(lookup(visitor)).resolves.toMatchObject({ status: 429 });
+    await expect(lookup('203.0.113.8')).resolves.toEqual({ status: 200, body: null });
+    await expect(place(visitor)).resolves.toMatchObject({ status: 200, body: { total: 1000 } });
   });
 });
 
