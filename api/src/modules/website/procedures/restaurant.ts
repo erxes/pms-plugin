@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
 import { DIETARY_TAGS } from '#/db/schema/restaurant.ts';
 import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
-import { Id } from '#/lib/validation.ts';
+import { Id, IdempotencyKey } from '#/lib/validation.ts';
 import { priceMenu } from '#/modules/restaurant/services/menuPrices.ts';
 import { site, siteCallsCore } from '../middleware/site.ts';
 import { Payment, payDue } from './reservations.ts';
@@ -10,7 +10,7 @@ import {
   BasketInput,
   dishesOf,
   dueFor,
-  linesIn,
+  lockedOrderForKey,
   OrderInput,
   orderOf,
   placeOrder,
@@ -109,15 +109,27 @@ const order = siteCallsCore('restaurant')
     return { ...now, payment };
   });
 
+const recover = site('restaurant')
+  .route({ method: 'POST', path: '/tables/{tableId}/orders/recover', tags: ['Restaurant'] })
+  .input(InLanguage.extend({ tableId: Id, idempotencyKey: IdempotencyKey }))
+  .output(PublicOrder.nullable())
+  .handler(async ({ input, context: { tx, site: current } }) => {
+    const placed = await lockedOrderForKey(tx, current.orgId, input.idempotencyKey);
+
+    if (!placed || placed.propertyId !== current.propertyId || placed.tableId !== input.tableId) {
+      return null;
+    }
+
+    return shown(tx, placed, languageOf(input.lang));
+  });
+
 const get = site('restaurant')
   .route({ method: 'GET', path: '/orders/{id}', tags: ['Restaurant'] })
   .input(InLanguage.extend({ id: Id }))
   .output(PublicOrder)
-  .handler(async ({ input, context: { tx, site: current } }) => {
-    const now = await shown(tx, await orderOf(tx, current, input.id));
-
-    return { ...now, lines: await linesIn(tx, now.lines, languageOf(input.lang)) };
-  });
+  .handler(async ({ input, context: { tx, site: current } }) =>
+    shown(tx, await orderOf(tx, current, input.id), languageOf(input.lang)),
+  );
 
 /**
  * An invoice for an order still unpaid: the pending one, or a new one once that lapsed. An order
@@ -131,4 +143,7 @@ const pay = siteCallsCore('restaurant')
     payDue(member, async (tx) => dueFor(tx, member, await orderOf(tx, current, input.id))),
   );
 
-export const websiteRestaurant = { tables: { get: menu, quote, order }, orders: { get, pay } };
+export const websiteRestaurant = {
+  tables: { get: menu, quote, order, recover },
+  orders: { get, pay },
+};

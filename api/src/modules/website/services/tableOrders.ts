@@ -102,7 +102,11 @@ export const orderOf = async (tx: Tx, current: Site, id: string) => {
   return found(order, 'check');
 };
 
-export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
+export const shown = async (
+  tx: Tx,
+  order: typeof guestOrders.$inferSelect,
+  language?: Language,
+) => {
   const table = found(
     (
       await tx
@@ -122,6 +126,7 @@ export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
 
   return {
     ...order,
+    lines: await linesIn(tx, order.lines, language),
     status,
     tableName: table.name,
     currency: table.currency,
@@ -133,7 +138,7 @@ export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
  * The order's dishes by the names staff translated into `language`. The order itself keeps the
  * names they were ordered under, which the kitchen knows them by.
  */
-export const linesIn = async (
+const linesIn = async (
   tx: Tx,
   lines: GuestOrderLine[],
   language: Language | undefined,
@@ -204,6 +209,14 @@ export const OrderInput = BasketInput.extend({
   expectedTotal: z.int().nonnegative().optional(),
 });
 
+/** Wait for any placement with this key to commit before looking up the saved order. */
+export const lockedOrderForKey = async (tx: Tx, orgId: string, key: string) => {
+  await lockKey(tx, orgId, key);
+  const [order] = await tx.select().from(guestOrders).where(eq(guestOrders.idempotencyKey, key));
+
+  return order;
+};
+
 /** The same basket the order will save, before creating a folio or taking a payment. */
 export const quoteOrder = async (
   tx: Tx,
@@ -255,9 +268,7 @@ export const placeOrder = async (
 ) => {
   const key = input.idempotencyKey;
 
-  await lockKey(tx, member.orgId, key);
-
-  const [again] = await tx.select().from(guestOrders).where(eq(guestOrders.idempotencyKey, key));
+  const again = await lockedOrderForKey(tx, member.orgId, key);
 
   if (again) {
     if (again.tableId !== input.tableId || again.propertyId !== current.propertyId) {

@@ -37,6 +37,7 @@ Revoking the key in erxes stops its tokens within 15 minutes. Turning the proper
 | Restaurant   | `GET /tables/{tableId}`                                                          | A table's restaurant or bar and the dishes on sale there                                                             |
 | Restaurant   | `POST /tables/{tableId}/quote`                                                   | Price the whole basket before ordering, including offers that require a minimum quantity or subtotal                 |
 | Restaurant   | `POST /tables/{tableId}/orders`, `GET /orders/{id}`, `POST /orders/{id}/pay`     | Order from the table, pay online, then follow the order to the table                                                 |
+| Restaurant   | `POST /tables/{tableId}/orders/recover`                                          | Find the order for this table after losing the response to placement                                                 |
 
 ## Room types
 
@@ -71,9 +72,10 @@ A table's QR code opens `https://<website domain>/t/<table id>`; the domain is t
 1. `GET /tables/{tableId}`: the table, its outlet and the `dishes` on sale, each with its `price` in the currency's smallest unit before tax as the menu shows it, its `categoryId` (erxes product category), `prepMinutes` and `dietary` tags. A table of another property, turned off, or at an outlet turned off answers 404.
 2. Send the basket's `lines` to `POST /tables/{tableId}/quote` before showing the amount payable. Each line names a `dishId`, a `quantity` from 1 to 50 and an optional `note`. The result includes the priced lines, `total` and `currency`. A quantity or subtotal discount may bring the total below the sum of single servings on the menu.
 3. Place the order with `POST /tables/{tableId}/orders`, the same lines, an optional note, a new `idempotencyKey` and the quoted `expectedTotal`. HTTP 409 with `PRICE_CHANGED` asks the caller to quote again and confirm the new total. Reusing a successful order's key returns its saved prices. For a positive total the order is `pending`; show the invoice's `qrImage`, `shortUrl` or bank app `links`. A free order goes to the kitchen immediately and returns `payment: null`.
-4. Once core confirms payment, the dishes go to the kitchen and the charges settle the guest's folio. Poll `GET /orders/{id}` to follow `preparing`, `ready` and `served`. For a pending order, `POST /orders/{id}/pay` returns the invoice. After 15 minutes an unpaid order reads `expired` and the guest can order again.
+4. If the placement response is lost, send the original `idempotencyKey` to `POST /tables/{tableId}/orders/recover` in a JSON body. An optional `lang` in that body selects the dish names. The route returns the same public order as `GET /orders/{id}`, or HTTP 200 with JSON `null` if this table has no order with that key. To retry placement, reuse the same key.
+5. Once core confirms payment, the dishes go to the kitchen and the charges settle the guest's folio. Poll `GET /orders/{id}` to follow `preparing`, `ready` and `served`. For a pending order, `POST /orders/{id}/pay` returns the invoice. After 15 minutes an unpaid order reads `expired` and the guest can order again.
 
-Limits on top of the 1200, a minute: 120 orders and 120 payments, each counted on its own, or 20 of each per visitor for a publishable key's caller or a server that sends `X-Visitor-Ip`. Guests on a restaurant's wifi share one address, so they share those 20.
+Order placements, recoveries and payments each allow 120 calls a minute, in addition to the overall limit. A publishable key's caller or a server that sends `X-Visitor-Ip` gets 20 a minute for each operation. Guests on a restaurant's wifi share one address, so they share those 20.
 
 ## Customers
 
