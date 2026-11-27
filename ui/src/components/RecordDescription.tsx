@@ -2,6 +2,8 @@ import { IconPencil } from '@tabler/icons-react';
 import { Button, Textarea } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { Blank } from './Blank.tsx';
 import { PanelForm } from './Panel.tsx';
 import { TabBody } from './TabBody.tsx';
 
@@ -67,9 +69,15 @@ export const RecordDescription = ({
           <IconPencil /> {t('Edit')}
         </Button>
       ) : null}
-      <p className="max-w-prose text-sm wrap-anywhere whitespace-pre-wrap">
-        {value || <span className="text-muted-foreground">{t('No description')}</span>}
-      </p>
+      {value ? (
+        <p className="max-w-prose text-sm wrap-anywhere whitespace-pre-wrap">{value}</p>
+      ) : (
+        <Blank
+          icon={FIELD_ICONS.description}
+          title={t('No description')}
+          hint={save && t('description-empty-hint', 'Edit to add a few lines on what this is.')}
+        />
+      )}
     </TabBody>
   );
 };

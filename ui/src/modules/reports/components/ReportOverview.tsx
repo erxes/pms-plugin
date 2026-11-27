@@ -1,7 +1,9 @@
 import { IconCalendar, IconChartBar } from '@tabler/icons-react';
-import { Button, Empty, Skeleton } from 'erxes-ui';
+import { Button, Skeleton } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
+import { Group } from '~/components/Figures.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
 
@@ -17,28 +19,22 @@ const NothingSold = ({ onChangePeriod }: { onChangePeriod: () => void }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Empty variant="outline">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconChartBar />
-        </Empty.Media>
-        <Empty.Title>
-          {t('report-no-nights-sold', 'No room nights sold in this period.')}
-        </Empty.Title>
-        <Empty.Description>
-          {t(
-            'report-no-nights-hint',
-            'Only confirmed, checked-in and checked-out reservations count. Try a longer period.',
-          )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <Button variant="outline" onClick={onChangePeriod}>
-          <IconCalendar aria-hidden />
-          {t('Change period')}
-        </Button>
-      </Empty.Content>
-    </Empty>
+    <Group title={t('Occupancy by day')}>
+      <Blank
+        icon={IconChartBar}
+        title={t('report-no-nights-sold', 'No room nights sold in this period')}
+        hint={t(
+          'report-no-nights-hint',
+          'Only confirmed, checked-in and checked-out reservations count. Try a longer period.',
+        )}
+        action={
+          <Button variant="outline" onClick={onChangePeriod}>
+            <IconCalendar aria-hidden />
+            {t('Change period')}
+          </Button>
+        }
+      />
+    </Group>
   );
 };
 

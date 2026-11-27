@@ -4,6 +4,8 @@ import {
   BookingList,
   BookingListSkeleton,
 } from '~/modules/reservations/components/BookingList.tsx';
+import { ARRIVALS, DEPARTURES } from '@/frontdesk/constants/queues.ts';
+import type { QueueEmpty } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -16,7 +18,7 @@ const List = ({
   today,
 }: {
   rows: ReservationListed[] | undefined;
-  empty: string;
+  empty: QueueEmpty;
   today?: string;
 }) =>
   rows ? (
@@ -45,12 +47,15 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
       <Group title={t('Arrivals')} count={data && data.overdue.length + data.arrivals.length}>
         <List
           rows={data && [...data.overdue, ...data.arrivals]}
-          empty={t('No arrivals today')}
+          empty={{ icon: ARRIVALS.icon, title: t(ARRIVALS.empty), hint: t(ARRIVALS.hint) }}
           today={data?.today}
         />
       </Group>
       <Group title={t('Departures')} count={data?.departures.length}>
-        <List rows={data?.departures} empty={t('No departures today')} />
+        <List
+          rows={data?.departures}
+          empty={{ icon: DEPARTURES.icon, title: t(DEPARTURES.empty), hint: t(DEPARTURES.hint) }}
+        />
       </Group>
     </div>
   );

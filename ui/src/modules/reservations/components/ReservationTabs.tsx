@@ -6,7 +6,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection, Loaded, PanelForm, RowInput } from '~/components/Panel.tsx';
-import { Note, RecordRow } from '~/components/RecordRows.tsx';
+import { Blank } from '~/components/Blank.tsx';
+import { RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { GuestField } from '@/guests/GuestField.tsx';
 import { type GuestPick } from '@/guests/types/picker.ts';
@@ -143,7 +144,17 @@ const Guests = ({ reservation }: { reservation: ReservationDetail }) => {
           ))}
         </ul>
       ) : (
-        <Note>{t('No guests on this reservation')}</Note>
+        <Blank
+          icon={FIELD_ICONS.guests}
+          title={t('No guests on this reservation')}
+          hint={
+            manage &&
+            t(
+              'reservation-no-guests-hint',
+              'Add everyone who stays, so check-in has their details.',
+            )
+          }
+        />
       )}
       {manage && (
         <Button variant="ghost" size="sm" className="self-start" onClick={() => setAdding(true)}>

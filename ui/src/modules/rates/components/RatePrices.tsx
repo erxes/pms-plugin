@@ -10,6 +10,7 @@ import { DetailSection, Loaded } from '~/components/Panel.tsx';
 import { Note, RecordRows } from '~/components/RecordRows.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { Rate, RoomType } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
@@ -144,6 +145,12 @@ const Prices = ({
         loading={rates.isPending}
         error={rates.error}
         empty={!items.length && t('No prices yet')}
+        icon={FIELD_ICONS.ratePlan}
+        hint={
+          plan.parentId
+            ? t('no-parent-prices-hint', 'This plan follows its parent, which has no prices yet.')
+            : t('no-prices-hint', 'Set what each room type costs, by season if it changes.')
+        }
       >
         {items.map((rate) => (
           <LineRow

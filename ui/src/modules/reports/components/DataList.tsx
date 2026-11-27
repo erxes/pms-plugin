@@ -1,6 +1,8 @@
-import { Empty, RecordTable } from 'erxes-ui';
+import type { Icon } from '@tabler/icons-react';
+import { RecordTable } from 'erxes-ui';
 import type { RecordTableColumnDef } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { TextCell } from '~/components/RecordList.tsx';
 import type { Column } from '@/reports/types/table.ts';
 
@@ -24,18 +26,15 @@ export const DataList = <T extends object>({
 }: {
   columns: Column<T>[];
   rows: T[];
-  empty: string;
+  /** What shows when there are no rows. */
+  empty: { icon: Icon; title: string; hint: string };
   rowKey: (row: T) => string;
   fitHeight?: boolean;
 }) => {
   const { t } = useTranslation('pms');
 
   if (!rows.length) {
-    return (
-      <Empty variant="outline">
-        <Empty.Description>{empty}</Empty.Description>
-      </Empty>
-    );
+    return <Blank icon={empty.icon} title={empty.title} hint={empty.hint} />;
   }
 
   return (

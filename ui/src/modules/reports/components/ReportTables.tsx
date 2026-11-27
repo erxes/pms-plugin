@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { Meter } from '~/components/Figures.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { DataList } from '~/modules/reports/components/DataList.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
@@ -118,7 +119,11 @@ export const DayTable = ({ summary }: { summary: Summary }) => {
     <DataList
       rows={rows}
       columns={columnsOf(summary.currency)}
-      empty={t('No days')}
+      empty={{
+        icon: FIELD_ICONS.date,
+        title: t('report-no-days', 'No days in this period'),
+        hint: t('report-no-days-hint', 'Pick a period to see each day’s figures.'),
+      }}
       rowKey={(row) => row.day}
       fitHeight
     />

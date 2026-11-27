@@ -1,8 +1,9 @@
-import { IconCircleCheck, IconPrinter } from '@tabler/icons-react';
+import { IconCircleCheck, IconPrinter, IconQrcodeOff } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Dialog, Spinner, useMoney } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
@@ -80,9 +81,14 @@ const QrStage = ({
       {asked.qrImage ? (
         <img src={imageOf(asked.qrImage)} alt={t('Payment QR code')} className="size-48" />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {t('No payment link is available yet. The payment gateway sent no link or QR code.')}
-        </p>
+        <Blank
+          icon={IconQrcodeOff}
+          title={t('pay-no-qr', 'No QR code to scan')}
+          hint={t(
+            'pay-no-qr-hint',
+            'The payment gateway sent no QR code. Go back and pay another way.',
+          )}
+        />
       )}
       {waiting ? (
         <p className="flex items-center gap-2 text-sm text-muted-foreground">

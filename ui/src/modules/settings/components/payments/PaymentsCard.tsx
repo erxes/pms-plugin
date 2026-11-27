@@ -1,9 +1,11 @@
-import { IconExternalLink } from '@tabler/icons-react';
+import { IconCreditCard, IconExternalLink, IconReceipt } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
-import { type ReactNode, useId } from 'react';
+import { type ComponentProps, type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Blank } from '~/components/Blank.tsx';
+import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useProperty } from '~/lib/property.tsx';
@@ -38,16 +40,55 @@ const PaymentsSection = ({ children }: { children: ReactNode }) => {
 const ManageLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link
     to={to}
-    className="inline-flex items-center gap-1 self-start text-xs text-primary-text underline-offset-4 hover:underline"
+    className="inline-flex items-center gap-1 text-xs text-primary-text underline-offset-4 hover:underline"
   >
     {children}
     <IconExternalLink className="size-3.5" aria-hidden />
   </Link>
 );
 
-const Muted = ({ children }: { children: ReactNode }) => (
-  <p className="text-sm text-muted-foreground">{children}</p>
-);
+const IntegrationsLink = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <ManageLink to={INTEGRATIONS_PATH}>
+      {t('manage-integrations', 'Manage in Settings › Integrations')}
+    </ManageLink>
+  );
+};
+
+const EbarimtLink = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <ManageLink to={EBARIMT_PATH}>{t('manage-ebarimt', 'Manage in Settings › eBarimt')}</ManageLink>
+  );
+};
+
+/** The eBarimt config that issues this property's receipts, or a way to add the first. */
+const EbarimtField = (props: ComponentProps<typeof EbarimtPicker>) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <div className="flex flex-col gap-2">
+      {props.configs.length ? (
+        <>
+          <EbarimtPicker {...props} />
+          <div>
+            <EbarimtLink />
+          </div>
+        </>
+      ) : (
+        <Blank
+          icon={IconReceipt}
+          title={t('no-ebarimt-configs', 'No eBarimt config yet')}
+          hint={t('no-ebarimt-configs-hint', 'Add one to issue receipts for this property.')}
+          action={<EbarimtLink />}
+        />
+      )}
+    </div>
+  );
+};
 
 const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
@@ -92,36 +133,28 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
                 {t('gateways-none-picked', 'None picked: the organisation’s default gateway.')}
               </p>
             )}
+            <div>
+              <IntegrationsLink />
+            </div>
           </>
         ) : (
-          <Muted>
-            {t(
-              'no-payment-accounts',
-              'No payment accounts yet. Connect one in Settings › Integrations.',
+          <Blank
+            icon={IconCreditCard}
+            title={t('no-payment-accounts', 'No payment accounts yet')}
+            hint={t(
+              'no-payment-accounts-hint',
+              'Connect a bank or QPay account to take payments online.',
             )}
-          </Muted>
-        )}
-        <ManageLink to={INTEGRATIONS_PATH}>
-          {t('manage-integrations', 'Manage in Settings › Integrations')}
-        </ManageLink>
-      </div>
-      <div className="flex flex-col gap-2">
-        {ebarimtConfigs.length ? (
-          <EbarimtPicker
-            configs={ebarimtConfigs}
-            picked={ebarimtId}
-            disabled={disabled}
-            onChange={(id) => save(() => ({ ebarimtId: id }))}
+            action={<IntegrationsLink />}
           />
-        ) : (
-          <Muted>
-            {t('no-ebarimt-configs', 'No eBarimt config yet. Add one in Settings › eBarimt.')}
-          </Muted>
         )}
-        <ManageLink to={EBARIMT_PATH}>
-          {t('manage-ebarimt', 'Manage in Settings › eBarimt')}
-        </ManageLink>
       </div>
+      <EbarimtField
+        configs={ebarimtConfigs}
+        picked={ebarimtId}
+        disabled={disabled}
+        onChange={(id) => save(() => ({ ebarimtId: id }))}
+      />
     </>
   );
 };
@@ -143,7 +176,9 @@ export const PaymentsCard = () => {
       ) : loading ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <Muted>{t('payments-no-property', 'Add a property to choose how its guests pay.')}</Muted>
+        <NoProperty
+          hint={t('payments-no-property-hint', 'Each property picks how its guests pay.')}
+        />
       )}
     </PaymentsSection>
   );

@@ -1,10 +1,11 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Input, Skeleton } from 'erxes-ui';
+import { Button, Input, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
-import { Note } from '~/components/RecordRows.tsx';
+import { Blank } from '~/components/Blank.tsx';
 import { MenuTile, useSections } from '@/restaurant/components/MenuGrid.tsx';
+import { NoMenu } from '@/restaurant/components/SetUp.tsx';
 import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
 import type { OutletItem } from '@/restaurant/types.ts';
 
@@ -72,6 +73,8 @@ export const PosMenu = ({
 
   if (menu.isPending) return <Skeleton className="h-64 flex-1" />;
 
+  if (menu.data && !items.length) return <NoMenu />;
+
   const counts = new Map<string, number>();
 
   for (const item of items) counts.set(sectionOf(item), (counts.get(sectionOf(item)) ?? 0) + 1);
@@ -94,12 +97,18 @@ export const PosMenu = ({
             onChange={(event) => setSearch(event.target.value)}
           />
         </label>
-        {menu.data && !items.length && (
-          <Note>
-            {t('menu-empty-outlet', 'The menu is empty: add dishes and drinks on the outlet')}
-          </Note>
+        {items.length > 0 && !shown.length && (
+          <Blank
+            icon={IconSearch}
+            title={t('pos-no-match', 'No dish or drink matches “{{search}}”', { search })}
+            hint={t('pos-no-match-hint', 'Check the spelling, or look through a category.')}
+            action={
+              <Button variant="secondary" onClick={() => setSearch('')}>
+                {t('Clear search')}
+              </Button>
+            }
+          />
         )}
-        {items.length > 0 && !shown.length && <Note>{t('Nothing matches')}</Note>}
         <div className="grid min-h-0 grid-cols-2 content-start gap-2 overflow-y-auto md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {shown.map((item) => (
             <MenuTile key={item.id} item={item} disabled={disabled} onPick={() => onPick(item)} />

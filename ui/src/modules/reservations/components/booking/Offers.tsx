@@ -1,5 +1,7 @@
 import { Accordion } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { OffersProps } from '@/reservations/types/booking.ts';
 import { RoomTypeOffers } from './RoomTypeOffers.tsx';
 
@@ -31,7 +33,14 @@ export const Offers = ({ availability, choice, onChoose }: OffersProps) => {
           </Accordion>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground">{t('No room types to sell')}</p>
+        <Blank
+          icon={FIELD_ICONS.roomType}
+          title={t('No room types to sell')}
+          hint={t(
+            'offers-no-room-types-hint',
+            'Add a room type with rooms and a rate plan to sell it here.',
+          )}
+        />
       )}
     </section>
   );

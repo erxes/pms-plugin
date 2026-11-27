@@ -1,5 +1,6 @@
 import { useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import type { Summary } from '@/reports/types/summary.ts';
 import { Donut } from './Donut.tsx';
@@ -19,7 +20,14 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
     <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
       <Donut
         title={t('By channel')}
-        empty={t('No reservations')}
+        empty={{
+          icon: FIELD_ICONS.reservation,
+          title: t('report-no-arrivals', 'No arrivals in this period'),
+          hint: t(
+            'report-no-channels-hint',
+            'Confirmed reservations that arrive in these dates show here by channel.',
+          ),
+        }}
         formatValue={amount}
         total={sum(channels.map((channel) => channel.amount))}
         slices={channels.map((channel) => ({
@@ -35,7 +43,14 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
       />
       <Donut
         title={t('Reservations by status')}
-        empty={t('No reservations')}
+        empty={{
+          icon: FIELD_ICONS.status,
+          title: t('report-no-reservations', 'No reservations in this period'),
+          hint: t(
+            'report-no-statuses-hint',
+            'Reservations that arrive in these dates show here by status.',
+          ),
+        }}
         formatValue={(count) => format.number(count)}
         total={sum(statuses.map((status) => status.count))}
         slices={statuses.map((status) => ({
@@ -46,7 +61,14 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
       />
       <Donut
         title={t('Folio revenue by kind')}
-        empty={t('No revenue')}
+        empty={{
+          icon: FIELD_ICONS.folio,
+          title: t('report-no-charges', 'No charges in this period'),
+          hint: t(
+            'report-no-charges-hint',
+            'Folio charges dated in this period show here by kind.',
+          ),
+        }}
         formatValue={amount}
         total={sum(revenue.map((kind) => kind.amount))}
         slices={revenue.map((kind) => ({

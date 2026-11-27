@@ -1,11 +1,13 @@
-import { IconCalendarEvent } from '@tabler/icons-react';
+import { IconCalendarOff } from '@tabler/icons-react';
 import { useQueries } from '@tanstack/react-query';
-import { Empty, Skeleton } from 'erxes-ui';
+import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
 import { type DayWindow, windowOf } from '@/restaurant/components/bookings/bookingTime.ts';
+import { NoHalls } from '@/restaurant/components/SetUp.tsx';
 import { useBookingRange, useNewBooking } from '@/restaurant/hooks/useBookings.ts';
 import { useHalls } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Floor, Outlet, TableBooking } from '@/restaurant/types.ts';
@@ -72,29 +74,13 @@ const HallRows = ({
   );
 };
 
-const NoHalls = () => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Empty className="flex-1">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconCalendarEvent />
-        </Empty.Media>
-        <Empty.Title>{t('no-halls', 'No halls yet')}</Empty.Title>
-        <Empty.Description>
-          {t('timeline-no-halls', 'Draw a hall and its tables, then book them here.')}
-        </Empty.Description>
-      </Empty.Header>
-    </Empty>
-  );
-};
-
 /**
  * The day's bookings as a PMS draws them: a row per table under its hall, the outlet's hours
  * across. A click on an empty slot books it; a booking drags to another time or table.
  */
 export const BookingTimeline = ({ outlet, day }: { outlet: Outlet; day: string }) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const window = windowOf(outlet, day, outlet.timezone);
   const halls = useHalls(outlet.id);
 
@@ -116,7 +102,11 @@ export const BookingTimeline = ({ outlet, day }: { outlet: Outlet; day: string }
     return <Skeleton className="h-96" />;
   }
 
-  if (!drawn.length) return <NoHalls />;
+  if (!drawn.length) {
+    return (
+      <NoHalls hint={t('timeline-no-halls', 'Draw a hall and its tables, then book them here.')} />
+    );
+  }
 
   return (
     // A native scroll box: the hours and row names stick inside it as it scrolls both ways.
@@ -137,6 +127,28 @@ export const BookingTimeline = ({ outlet, day }: { outlet: Outlet; day: string }
           ))}
         </div>
       </div>
+      {bookings.data && !bookings.data.length && (
+        // Kept under the rows, in view however far the hours scroll.
+        <div className="sticky left-0 w-full py-6">
+          <Blank
+            icon={IconCalendarOff}
+            title={t('timeline-no-bookings', 'No bookings this day')}
+            hint={
+              !drawn.some((floor) => floor.tables.length || floor.bookable)
+                ? t(
+                    'timeline-no-tables',
+                    'These halls have no tables yet: draw them on a hall’s floor plan to book them.',
+                  )
+                : can('pms.table_booking.manage')
+                  ? t('timeline-no-bookings-hint', 'Click a free slot on a table’s row to book it.')
+                  : t(
+                      'timeline-no-bookings-view',
+                      'Bookings made for this day show on the rows above.',
+                    )
+            }
+          />
+        </div>
+      )}
     </div>
   );
 };

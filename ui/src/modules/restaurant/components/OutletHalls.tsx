@@ -1,3 +1,4 @@
+import { IconLayoutBoard } from '@tabler/icons-react';
 import type { TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DetailSection, Loaded } from '~/components/Panel.tsx';
@@ -21,6 +22,8 @@ const HallsOf = ({ outlet }: { outlet: Outlet }) => {
         loading={halls.isPending}
         error={halls.error}
         empty={halls.data?.length === 0 && t('no-halls', 'No halls yet')}
+        icon={IconLayoutBoard}
+        hint={t('outlet-halls-empty-hint', 'A hall holds the tables guests sit and book at.')}
       >
         {halls.data?.map((hall) => (
           <RecordRow

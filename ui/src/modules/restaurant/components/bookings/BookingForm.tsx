@@ -88,12 +88,22 @@ type Set = <K extends keyof BookingPlace>(key: K, value: BookingPlace[K]) => voi
 
 const HallRows = ({ outlet, place, set }: { outlet: Outlet; place: BookingPlace; set: Set }) => {
   const { t } = useTranslation('pms');
-  const halls = useHalls(outlet.id).data ?? [];
+  const query = useHalls(outlet.id);
+  const halls = query.data ?? [];
   const hall = halls.find((each) => each.id === place.hallId);
 
   return (
     <>
-      <PanelFormRow label={t('Hall')} icon={IconLayoutBoard} required>
+      <PanelFormRow
+        label={t('Hall')}
+        icon={IconLayoutBoard}
+        required
+        hint={
+          query.data && !halls.length
+            ? t('booking-no-halls', 'This outlet has no halls yet: add one in Floor plans first.')
+            : undefined
+        }
+      >
         <Select
           value={place.hallId}
           onValueChange={(hallId: string | null) => {

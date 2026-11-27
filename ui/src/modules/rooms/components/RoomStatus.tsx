@@ -1,4 +1,5 @@
 import { addDays } from '@pms/api/dates';
+import { IconBarrierBlock } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -146,6 +147,11 @@ export const RoomBlocksList = ({ room }: { room: Room }) => {
         loading={blocks.isPending}
         error={blocks.error}
         empty={!blocks.items.length && t('No room blocks')}
+        icon={IconBarrierBlock}
+        hint={t(
+          'no-room-blocks-hint',
+          'Taking the room out of order or service blocks it for those days.',
+        )}
       >
         {blocks.items.map((block) => (
           <BlockLine

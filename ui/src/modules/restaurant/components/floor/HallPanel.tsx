@@ -252,6 +252,11 @@ export const HallNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         options={all.map((outlet) => outlet.id)}
         names={Object.fromEntries(all.map((outlet) => [outlet.id, outlet.name]))}
         defaultValue={Defaults.safeParse(defaults).data?.outletId ?? all[0]?.id}
+        hint={
+          outlets.data && !all.length
+            ? t('no-outlets-hint-short', 'Add a restaurant or bar in Outlets first')
+            : undefined
+        }
         loading={outlets.isPending}
       />
       <RowInput label={t('Name')} icon={FIELD_ICONS.name} name="name" required maxLength={100} />

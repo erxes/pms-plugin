@@ -1,4 +1,6 @@
+import { IconQrcode } from '@tabler/icons-react';
 import { RowAmount } from '~/components/AmountRow.tsx';
+import { Blank } from '~/components/Blank.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, fromAmountInput, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
@@ -98,9 +100,11 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
     <div className="flex flex-col items-start gap-3 p-3 text-xs">
       <p>{t('The payment request was made. It is pending under Payments.')}</p>
       {nothingToShow && (
-        <p className="text-muted-foreground">
-          {t('No payment link is available yet. The payment gateway sent no link or QR code.')}
-        </p>
+        <Blank
+          icon={IconQrcode}
+          title={t('no-payment-link', 'No payment link yet')}
+          hint={t('no-payment-link-hint', 'The payment gateway sent no link or QR code.')}
+        />
       )}
       {requested.qrImage && (
         <img src={imageOf(requested.qrImage)} alt={t('Payment QR code')} className="size-48" />

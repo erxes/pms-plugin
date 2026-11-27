@@ -17,9 +17,9 @@ import { useProperty } from '~/lib/property.tsx';
 import { momentOf } from '@/restaurant/components/bookings/bookingTime.ts';
 import { BookingTimeline } from '@/restaurant/components/bookings/timeline/Timeline.tsx';
 import { OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
+import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import { useNewBooking } from '@/restaurant/hooks/useBookings.ts';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
-import { NoOutlets } from './PosPage.tsx';
 
 const DAY_QUERY = 'day';
 

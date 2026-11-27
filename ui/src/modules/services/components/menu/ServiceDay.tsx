@@ -1,3 +1,4 @@
+import { IconChecklist } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { DetailSection } from '~/components/Panel.tsx';
@@ -25,6 +26,8 @@ export const ServiceDay = ({
         loading={orders.isPending}
         error={orders.error}
         empty={!orders.timed.length && t('No service orders for this day')}
+        icon={IconChecklist}
+        hint={t('service-day-empty-hint', 'Orders booked for this day show here by time.')}
       >
         {orders.timed.map(({ order, time }) => (
           <RecordRow

@@ -1,9 +1,10 @@
-import { IconExternalLink } from '@tabler/icons-react';
+import { IconExternalLink, IconWorld } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, buttonVariants, Spinner } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Blank } from '~/components/Blank.tsx';
 import { PortalChoiceField } from '~/components/PortalChoiceField.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { choiceOf, newPortalDraft } from '~/lib/portalChoice.ts';
@@ -121,12 +122,14 @@ export const PortalCard = ({
         </div>
       ) : (
         <div className="flex flex-col gap-4">
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'website-no-portal',
-              'No portal yet. Customers can’t sign in and the website API has no portal keys until you pick one.',
+          <Blank
+            icon={IconWorld}
+            title={t('No portal yet')}
+            hint={t(
+              'website-no-portal-hint',
+              'Customers can’t sign in and the website API has no portal keys until you pick one below.',
             )}
-          </p>
+          />
           <PortalChooser propertyId={propertyId} propertyName={propertyName} />
         </div>
       )}

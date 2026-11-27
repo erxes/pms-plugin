@@ -122,7 +122,7 @@ const Policy = ({ plan }: { plan?: Plan }) => {
       </p>
       <PolicyFields
         tiers={plan?.cancellationPolicy ?? []}
-        whenEmpty={t('plan-policy-hint', 'With no tiers the plan uses the policy in Settings.')}
+        whenEmpty={t('plan-policy-hint', 'The plan follows the policy in Settings.')}
       />
     </PanelSection>
   );

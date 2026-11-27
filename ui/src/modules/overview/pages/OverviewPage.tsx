@@ -4,6 +4,7 @@ import { buttonVariants, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
@@ -23,13 +24,15 @@ const Loading = () => (
 );
 
 const SETUP = [
-  { to: '/pms/settings/room-types', name: 'Room types' },
-  { to: '/pms/settings/rooms', name: 'Rooms' },
-  { to: '/pms/rates', name: 'Rates' },
+  { to: '/pms/settings/room-types', name: 'Room types', need: 'pms.property.manage' },
+  { to: '/pms/settings/rooms', name: 'Rooms', need: 'pms.room.manage' },
+  { to: '/pms/rates', name: 'Rates', need: 'pms.rate.manage' },
 ] as const;
 
 const GettingStarted = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const steps = SETUP.filter((step) => can(step.need));
 
   return (
     <Empty className="min-h-72">
@@ -39,23 +42,27 @@ const GettingStarted = ({ propertyId }: { propertyId: string }) => {
         </Empty.Media>
         <Empty.Title>{t('overview-no-rooms', 'This property has no rooms yet')}</Empty.Title>
         <Empty.Description>
-          {t(
-            'overview-no-rooms-hint',
-            'Add room types, then rooms and their rates to start taking reservations.',
-          )}
+          {steps.length
+            ? t(
+                'overview-no-rooms-hint',
+                'Add room types, then rooms and their rates to start taking reservations.',
+              )
+            : t('setup-ask-manager', 'A manager sets this up in Settings.')}
         </Empty.Description>
       </Empty.Header>
-      <Empty.Content className="flex-row flex-wrap justify-center">
-        {SETUP.map(({ to, name }, index) => (
-          <Link
-            key={to}
-            to={`${to}${propertySearch(propertyId)}`}
-            className={buttonVariants({ variant: index === 0 ? 'default' : 'outline' })}
-          >
-            {t(name)}
-          </Link>
-        ))}
-      </Empty.Content>
+      {steps.length > 0 && (
+        <Empty.Content className="flex-row flex-wrap justify-center">
+          {steps.map(({ to, name }, index) => (
+            <Link
+              key={to}
+              to={`${to}${propertySearch(propertyId)}`}
+              className={buttonVariants({ variant: index === 0 ? 'default' : 'outline' })}
+            >
+              {t(name)}
+            </Link>
+          ))}
+        </Empty.Content>
+      )}
     </Empty>
   );
 };
@@ -112,7 +119,12 @@ export const OverviewPage = () => {
       scope={scope}
       icon={IconLayoutDashboard}
       crumbs={[{ label: t('Overview') }]}
-      actions={frontDesk}
+      actions={
+        <>
+          <RefreshButton queryKeys={[orpc.report.overview.key(), orpc.stay.board.key()]} />
+          {frontDesk}
+        </>
+      }
     >
       {(property) => <Overview key={property.id} property={property} />}
     </ScopedPage>

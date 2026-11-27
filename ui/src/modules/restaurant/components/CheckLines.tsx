@@ -1,15 +1,16 @@
-import { IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconMinus, IconPlus, IconReceipt2, IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { DetailSection } from '~/components/Panel.tsx';
-import { Note, RecordRows } from '~/components/RecordRows.tsx';
+import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { MenuGrid } from './MenuGrid.tsx';
+import { NoMenu } from './SetUp.tsx';
 
 const MAX_QUANTITY = 999;
 
@@ -87,6 +88,10 @@ export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: 
         loading={false}
         error={null}
         empty={!check.lines.length && t('check-empty', 'Nothing on the check yet')}
+        icon={IconReceipt2}
+        hint={
+          editable ? t('check-empty-hint', 'Pick a dish or drink from the menu below.') : undefined
+        }
       >
         {check.lines.map((line) => (
           <LineRow
@@ -119,9 +124,7 @@ export const CheckMenu = ({ check }: { check: CheckRecord }) => {
   return (
     <DetailSection title={t('Menu')}>
       {menu.data && !items.length ? (
-        <Note>
-          {t('menu-empty-outlet', 'The menu is empty: add dishes and drinks on the outlet')}
-        </Note>
+        <NoMenu size="section" />
       ) : (
         <RecordRows loading={menu.isPending} error={menu.error} empty={false}>
           <li className="p-1">

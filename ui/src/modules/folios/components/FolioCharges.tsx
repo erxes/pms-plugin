@@ -1,4 +1,4 @@
-import { IconArrowsExchange, IconBan } from '@tabler/icons-react';
+import { IconArrowsExchange, IconBan, IconReceipt } from '@tabler/icons-react';
 import { type TRecordSlotProps, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,7 +70,16 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
 
   return (
     <TabBody>
-      <RecordRows loading={false} error={null} empty={!folio.items.length && t('No charges yet')}>
+      <RecordRows
+        loading={false}
+        error={null}
+        empty={!folio.items.length && t('No charges yet')}
+        icon={IconReceipt}
+        hint={t(
+          'no-charges-hint',
+          'Room nights post at check-in. Services and orders post their own.',
+        )}
+      >
         {folio.items.map((item) => (
           <LineRow
             key={item.id}

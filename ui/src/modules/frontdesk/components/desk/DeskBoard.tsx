@@ -1,27 +1,12 @@
-import {
-  IconArrowDownLeft,
-  IconArrowUpRight,
-  IconBed,
-  IconClockExclamation,
-} from '@tabler/icons-react';
-import { Card, cn, Empty, Input, RecordList, Tabs, useFormat } from 'erxes-ui';
+import { IconSearch } from '@tabler/icons-react';
+import { Card, cn, Input, RecordList, Tabs, useFormat } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Board } from '@/frontdesk/types/board.ts';
+import { type Queue, QUEUES } from '@/frontdesk/constants/queues.ts';
+import { Blank } from '~/components/Blank.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { type DeskAccess, type DeskBooking, DeskRow } from './DeskRow.tsx';
-
-const QUEUES = [
-  { key: 'arrivals', name: 'Arrivals', empty: 'No arrivals today', icon: IconArrowDownLeft },
-  {
-    key: 'overdue',
-    name: 'Overdue arrivals',
-    empty: 'No overdue arrivals',
-    icon: IconClockExclamation,
-  },
-  { key: 'inHouse', name: 'In house', empty: 'Nobody in house', icon: IconBed },
-  { key: 'departures', name: 'Departures', empty: 'No departures today', icon: IconArrowUpRight },
-] as const;
 
 const matches = (row: DeskBooking, term: string) =>
   [row.number, row.guestName, row.customerName, row.roomNumber].some((value) =>
@@ -30,31 +15,36 @@ const matches = (row: DeskBooking, term: string) =>
 
 const QueueRows = ({
   rows,
-  empty,
-  title,
+  queue,
+  searching,
   today,
   access,
 }: {
   rows: DeskBooking[];
-  empty: string;
-  title: string;
+  queue: Queue;
+  searching: boolean;
   today: string;
   access: DeskAccess;
 }) => {
+  const { t } = useTranslation('pms');
   const id = useId();
 
-  if (!rows.length) {
+  if (!rows.length && searching) {
     return (
-      <Empty>
-        <Empty.Description>{empty}</Empty.Description>
-      </Empty>
+      <Blank
+        icon={IconSearch}
+        title={t('No reservations match your search')}
+        hint={t('Try another guest name, room or booking number.')}
+      />
     );
   }
+
+  if (!rows.length) return <Blank icon={queue.icon} title={t(queue.empty)} hint={t(queue.hint)} />;
 
   return (
     <RecordList.Provider listId={id}>
       <RecordList
-        groups={[{ id, label: title, rows }]}
+        groups={[{ id, label: t(queue.name), rows }]}
         rowId={(row) => row.id}
         rowLabel={(row) => row.number}
         grouped={false}
@@ -95,11 +85,11 @@ export const DeskBoard = ({ board }: { board: Board }) => {
             aria-label={t('Front desk')}
             className="grid w-full grid-cols-2 @xl:grid-cols-4"
           >
-            {queues.map(({ key, name, icon: Icon, rows }) => (
+            {queues.map(({ key, name, icon: QueueIcon, rows }) => (
               <Tabs.Trigger key={key} value={key} className="min-w-0">
                 <span className="flex min-h-16 w-full flex-col justify-center gap-1.5 text-start whitespace-normal">
                   <span className="flex items-center gap-1.5">
-                    <Icon className="size-4 shrink-0" aria-hidden />
+                    <QueueIcon className="size-4 shrink-0" aria-hidden />
                     {t(name)}
                   </span>
                   <span
@@ -127,12 +117,12 @@ export const DeskBoard = ({ board }: { board: Board }) => {
             onChange={(event) => setSearch(event.target.value)}
           />
         </div>
-        {queues.map(({ key, name, empty, rows }) => (
-          <Tabs.Content key={key} value={key}>
+        {queues.map((queue) => (
+          <Tabs.Content key={queue.key} value={queue.key}>
             <QueueRows
-              rows={rows}
-              title={t(name)}
-              empty={t(term ? 'No reservations match your search' : empty)}
+              rows={queue.rows}
+              queue={queue}
+              searching={Boolean(term)}
               today={board.today}
               access={access}
             />

@@ -14,6 +14,7 @@ import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
@@ -133,6 +134,11 @@ export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
         loading={roomTypes.isPending}
         error={roomTypes.error}
         empty={!items.length && t('No room types yet')}
+        icon={FIELD_ICONS.roomType}
+        hint={t(
+          'no-room-types-hint',
+          'A room type is what guests book: its beds, size and how many it sleeps.',
+        )}
       >
         {items.map((roomType) => (
           <RecordRow
