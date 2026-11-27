@@ -6,6 +6,7 @@ import { outletHalls, outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { checks } from '#/db/schema/checks.ts';
 import { reads, writes } from '#/orpc.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { NamedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { loadOutlet } from '../models/model.ts';
@@ -200,7 +201,12 @@ const updateHall = writes(PERMISSIONS.hallManage)
   .route({ summary: 'Rename a hall or set whether guests book it whole' })
   .input(
     z
-      .object({ id: Id, name: HallName.optional(), bookable: z.boolean().optional() })
+      .object({
+        id: Id,
+        name: HallName.optional(),
+        translations: NamedTranslations.optional(),
+        bookable: z.boolean().optional(),
+      })
       .refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
   .output(Hall)

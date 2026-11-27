@@ -10,6 +10,7 @@ import {
   TABLE_KINDS,
 } from '#/db/schema/restaurant.ts';
 import { found } from '#/lib/errors.ts';
+import { NamedTranslations } from '#/lib/translations.ts';
 import { Id } from '#/lib/validation.ts';
 import {
   MAX_CORNERS,
@@ -52,6 +53,7 @@ const Corner = z.object({
 export const Hall = createSelectSchema(outletHalls, {
   outline: z.array(Corner),
   fixtures: z.array(Fixture),
+  translations: NamedTranslations,
 }).omit({ orgId: true });
 
 /** A table on a hall's floor plan. */

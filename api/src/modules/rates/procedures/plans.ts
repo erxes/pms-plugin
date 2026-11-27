@@ -18,18 +18,21 @@ import {
   NOTHING_TO_CHANGE,
   Text,
 } from '#/lib/validation.ts';
+import { DescribedTranslations } from '#/lib/translations.ts';
 import { OptionalPage, pageOf } from '#/lib/pagination.ts';
 import { loadRatePlan, ratePlanColumns } from '../services/quote.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 export const RatePlan = createSelectSchema(ratePlans, {
   cancellationPolicy: CancellationPolicy,
+  translations: DescribedTranslations,
 }).omit({ orgId: true });
 
 const Fields = z.object({
   code: Code,
   name: Name,
   description: Text.optional(),
+  translations: DescribedTranslations.optional(),
   mealPlan: z.enum(MEAL_PLANS).optional(),
   minStay: z.int().min(1).max(365).optional(),
   maxStay: z.int().min(1).max(365).nullable().optional(),

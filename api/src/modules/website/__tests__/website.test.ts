@@ -315,4 +315,39 @@ describe('website document', () => {
     ]);
     expect((await fetch(`${address()}/api/openapi/customer.json`)).status).toBe(404);
   });
+
+  it("documents the language each read of the hotel's text takes", async () => {
+    const doc = z
+      .object({
+        paths: z.record(
+          z.string(),
+          z.record(
+            z.string(),
+            z.object({
+              parameters: z.array(z.object({ name: z.string(), in: z.string() })).optional(),
+            }),
+          ),
+        ),
+      })
+      .parse(await (await fetch(`${address()}/api/openapi/portal.json`)).json());
+
+    const reads = [
+      '/portal/v1/properties',
+      '/portal/v1/properties/{id}',
+      '/portal/v1/availability',
+      '/portal/v1/tables/{tableId}',
+      '/portal/v1/me/reservations/{number}/services',
+      '/portal/v1/me/reservations/{number}/orders',
+      '/portal/v1/orders/{id}',
+    ];
+
+    const withoutLanguage = reads.filter(
+      (path) =>
+        !doc.paths[path]?.get?.parameters?.some(
+          (parameter) => parameter.name === 'lang' && parameter.in === 'query',
+        ),
+    );
+
+    expect(withoutLanguage).toEqual([]);
+  });
 });

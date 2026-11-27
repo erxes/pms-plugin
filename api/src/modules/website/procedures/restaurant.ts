@@ -1,12 +1,14 @@
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
 import { DIETARY_TAGS } from '#/db/schema/restaurant.ts';
+import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Id } from '#/lib/validation.ts';
 import { site, siteCallsCore } from '../middleware/site.ts';
 import { Payment, payDue } from './reservations.ts';
 import {
   dishesOf,
   dueFor,
+  linesIn,
   OrderInput,
   orderOf,
   placeOrder,
@@ -49,12 +51,28 @@ const PublicOrder = z.object({
 
 const menu = site('restaurant')
   .route({ method: 'GET', path: '/tables/{tableId}', tags: ['Restaurant'] })
-  .input(z.object({ tableId: Id }))
+  .input(InLanguage.extend({ tableId: Id }))
   .output(PublicTable)
   .handler(async ({ input, context: { tx, site: current } }) => {
-    const table = await tableOf(tx, current, input.tableId);
+    const language = languageOf(input.lang);
 
-    return { ...table, dishes: await dishesOf(tx, table.outletId) };
+    const { hallTranslations, outletTranslations, ...table } = await tableOf(
+      tx,
+      current,
+      input.tableId,
+    );
+
+    const dishes = await dishesOf(tx, table.outletId);
+
+    const named = (name: string, translations: typeof hallTranslations) =>
+      inLanguage({ name, translations }, language).name;
+
+    return {
+      ...table,
+      hallName: named(table.hallName, hallTranslations),
+      outletName: named(table.outletName, outletTranslations),
+      dishes: dishes.map((dish) => inLanguage(dish, language)),
+    };
   });
 
 /**
@@ -78,11 +96,13 @@ const order = siteCallsCore('restaurant')
 
 const get = site('restaurant')
   .route({ method: 'GET', path: '/orders/{id}', tags: ['Restaurant'] })
-  .input(z.object({ id: Id }))
+  .input(InLanguage.extend({ id: Id }))
   .output(PublicOrder)
-  .handler(async ({ input, context: { tx, site: current } }) =>
-    shown(tx, await orderOf(tx, current, input.id)),
-  );
+  .handler(async ({ input, context: { tx, site: current } }) => {
+    const now = await shown(tx, await orderOf(tx, current, input.id));
+
+    return { ...now, lines: await linesIn(tx, now.lines, languageOf(input.lang)) };
+  });
 
 /**
  * An invoice for an order still unpaid: the pending one, or a new one once that lapsed. An order

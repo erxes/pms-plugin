@@ -22,6 +22,8 @@ import type { RoomType } from '@/properties/types/roomType.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
 import { RoomTypeBulkForm } from './RoomTypeBulkForm.tsx';
+import { Translations } from '~/components/Translations.tsx';
+import { RoomTypeTranslations } from '@pms/api/languages';
 
 const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
   const { t } = useTranslation('pms');
@@ -221,6 +223,34 @@ export const RoomTypeDescription = ({ contentId }: TRecordSlotProps) => {
               : undefined
           }
           reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const RoomTypeTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOne(contentId);
+  const update = useMutation(orpc.roomType.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <Translations
+          key={record.updatedAt.toString()}
+          value={record.translations}
+          fields={['name', 'description', 'bedConfiguration', 'amenities']}
+          schema={RoomTypeTranslations}
+          save={
+            can('pms.property.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
           pending={update.isPending}
           error={update.error}
         />

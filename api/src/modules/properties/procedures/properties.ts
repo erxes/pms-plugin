@@ -24,6 +24,7 @@ import {
   Text,
   TimeOfDay,
 } from '#/lib/validation.ts';
+import { PropertyTranslations } from '#/lib/translations.ts';
 import { OptionalPage, pageOf } from '#/lib/pagination.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
@@ -39,7 +40,9 @@ const { orgId, ...columns } = getTableColumns(properties);
 
 export type PropertyRow = Omit<typeof properties.$inferSelect, 'orgId'>;
 
-const Property = createSelectSchema(properties).omit({ orgId: true });
+const Property = createSelectSchema(properties, { translations: PropertyTranslations }).omit({
+  orgId: true,
+});
 
 const Timezone = z
   .string()
@@ -61,6 +64,7 @@ const Fields = z.object({
   currency: Currency,
   amenities: Labels.optional(),
   policies: Text.optional(),
+  translations: PropertyTranslations.optional(),
   holdMinutes: z
     .int()
     .min(1)

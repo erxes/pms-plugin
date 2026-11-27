@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { SERVICE_ORDER_STATUSES, serviceOrders, services } from '#/db/schema/services.ts';
@@ -12,6 +12,7 @@ import {
   selectServices,
 } from '#/modules/services/models/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '#/modules/services/services/place.ts';
+import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { ByNumber, ownReservation } from '../rules/own.ts';
 import { guest } from '../middleware/site.ts';
@@ -81,7 +82,7 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
 
 const menu = guest()
   .route({ method: 'GET', path: '/me/reservations/{number}/services', tags: ['Customer'] })
-  .input(ByNumber)
+  .input(ByNumber.extend(InLanguage.shape))
   .output(z.array(MenuLine))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
@@ -92,8 +93,10 @@ const menu = guest()
       .where(and(eq(services.propertyId, reservation.propertyId), eq(services.active, true)))
       .orderBy(asc(services.name), asc(services.id));
 
-    return lines.map(
-      ({
+    const language = languageOf(input.lang);
+
+    return lines.map((line) => {
+      const {
         id,
         name,
         description,
@@ -103,7 +106,9 @@ const menu = guest()
         weeklyHours,
         durationMinutes,
         timezone,
-      }) => ({
+      } = inLanguage(line, language);
+
+      return {
         id,
         name,
         description,
@@ -114,13 +119,13 @@ const menu = guest()
         ...(weeklyHours ? { weeklyHours } : {}),
         durationMinutes,
         ...pricing,
-      }),
-    );
+      };
+    });
   });
 
 const orders = guest()
   .route({ method: 'GET', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
-  .input(ByNumber)
+  .input(ByNumber.extend(InLanguage.shape))
   .output(z.array(GuestOrder))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
@@ -133,7 +138,23 @@ const orders = guest()
       .orderBy(desc(serviceOrders.createdAt), desc(serviceOrders.id))
       .limit(100);
 
-    return rows.map((row) => shown(row, pricing));
+    const language = languageOf(input.lang);
+
+    const translated = language
+      ? await tx
+          .select({ id: services.id, translations: services.translations })
+          .from(services)
+          .where(inArray(services.id, [...new Set(rows.map((row) => row.serviceId))]))
+      : [];
+
+    const textsOf = new Map(translated.map((line) => [line.id, line.translations]));
+
+    return rows.map((row) =>
+      shown(
+        inLanguage({ ...row, translations: textsOf.get(row.serviceId) ?? {} }, language),
+        pricing,
+      ),
+    );
   });
 
 const order = guest(undefined, true)

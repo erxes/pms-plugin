@@ -12,7 +12,8 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { base, percent, table } from '../table.ts';
+import type { PropertyTexts, RoomTypeTexts } from '#/lib/translations.ts';
+import { base, percent, table, translations } from '../table.ts';
 
 export const PROPERTY_TYPES = [
   'hotel',
@@ -97,6 +98,7 @@ export const properties = table(
     currency: text().notNull(),
     amenities: text().array().notNull().default([]),
     policies: text().notNull().default(''),
+    translations: translations<PropertyTexts>(),
     status: text({ enum: PROPERTY_STATUSES }).notNull().default('active'),
     archivedAt: timestamp({ withTimezone: true }),
     holdMinutes: integer(),
@@ -142,6 +144,7 @@ export const roomTypes = table(
     maxOccupancy: integer().notNull().default(ROOM_TYPE_OCCUPANCY.maxOccupancy),
     bedConfiguration: text().notNull().default(''),
     amenities: text().array().notNull().default([]),
+    translations: translations<RoomTypeTexts>(),
     status: text({ enum: ROOM_TYPE_STATUSES }).notNull().default('active'),
     productId: text(),
     syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

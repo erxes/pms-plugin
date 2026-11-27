@@ -26,6 +26,7 @@ export const registerConfigWords = () => {
       'Maintenance order': 'Засварын захиалга',
       'Property management': 'Зочид буудлын удирдлага',
       Description: 'Тайлбар',
+      Translations: 'Орчуулга',
       'Dish or drink': 'Хоол, ундаа',
       Menu: 'Цэс',
       Orders: 'Захиалга',
