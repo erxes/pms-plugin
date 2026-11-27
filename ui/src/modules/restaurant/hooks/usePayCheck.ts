@@ -4,6 +4,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { Tender } from '@/restaurant/components/pos/PayTender.tsx';
+import { useRefreshChangedPrice } from './useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { changeOf, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
 
@@ -21,7 +22,7 @@ export const usePayCheck = (check: CheckRecord) => {
   const [asked, setAsked] = useState<Requested>();
   const [paid, setPaid] = useState(false);
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
-  const after = useAfterSave();
+  const after = { ...useAfterSave(), ...useRefreshChangedPrice() };
   const pay = useMutation(orpc.check.pay.mutationOptions(after));
   const bill = useMutation(orpc.check.bill.mutationOptions(after));
   const request = useMutation(orpc.payment.request.mutationOptions(after));
@@ -52,23 +53,31 @@ export const usePayCheck = (check: CheckRecord) => {
     busy: pay.isPending || bill.isPending || request.isPending,
     error: pay.error ?? bill.error ?? request.error,
     /** Takes the tenders, which cover what is left, and closes the check. */
-    settle: () =>
+    settle: () => {
+      if (owed === 0 && !payments.length) {
+        if (check.folioId) setPaid(true);
+        else bill.mutate({ id: check.id, expectedDue: 0 }, { onSuccess: () => setPaid(true) });
+
+        return;
+      }
+
       pay.mutate(
-        { id: check.id, payments, idempotencyKey },
+        { id: check.id, payments, idempotencyKey, expectedDue: owed },
         {
           onSuccess: () => {
             taken();
             setPaid(true);
           },
         },
-      ),
+      );
+    },
     /** Takes the tenders first, if any, then asks the folio's QR code for the rest. */
     askQr: () => {
       const rest = left;
 
       if (payments.length) {
         pay.mutate(
-          { id: check.id, payments, idempotencyKey },
+          { id: check.id, payments, idempotencyKey, expectedDue: owed },
           {
             onSuccess: (closed) => {
               taken();
@@ -79,7 +88,11 @@ export const usePayCheck = (check: CheckRecord) => {
       }
       // Billed already when an earlier ask failed: the folio waits for the rest.
       else if (check.folioId) ask(check.folioId, rest);
-      else bill.mutate({ id: check.id }, { onSuccess: (closed) => ask(closed.folioId, rest) });
+      else
+        bill.mutate(
+          { id: check.id, expectedDue: check.due },
+          { onSuccess: (closed) => ask(closed.folioId, rest) },
+        );
     },
     qrPaid: () => setPaid(true),
     qrBack: () => setAsked(undefined),

@@ -12,6 +12,7 @@ import { loadProperty, rulesFor } from '#/modules/properties/procedures/properti
 import { loadRoomType, RoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { quote, ratePlanColumns } from '#/modules/rates/services/quote.ts';
 import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
+import { loadRoomPricing, type RoomPricing } from '#/modules/rates/services/roomPricing.ts';
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
 import type { Night } from '#/modules/inventory/types/availability.ts';
@@ -61,6 +62,7 @@ interface Offered {
   stay: z.infer<typeof Stay>;
   taxPercent: number;
   taxIncluded: boolean;
+  pricing: RoomPricing;
 }
 
 const offersFor = async (
@@ -137,6 +139,7 @@ export const searchStay = async (
     offers: z.infer<typeof Offer>[];
   }[] = [];
 
+  const pricing = await loadRoomPricing(tx, property.id);
   await inOrder(types, async (roomType) => {
     const ofType = nights.filter((night) => night.roomTypeId === roomType.id);
 
@@ -144,7 +147,7 @@ export const searchStay = async (
       roomType,
       available: freeOf(ofType),
       nights: ofType,
-      offers: await offersFor(tx, { plans, roomType, stay: input, ...rules }, language),
+      offers: await offersFor(tx, { plans, roomType, stay: input, pricing, ...rules }, language),
     });
   });
 

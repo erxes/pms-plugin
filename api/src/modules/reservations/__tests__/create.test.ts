@@ -46,6 +46,24 @@ describe('making a reservation', () => {
     expect(loose.heldUntil).toBeNull();
   });
 
+  it('requires confirmation permission even when the member opts out of a pending hold', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const dates = stayOf(place, 3, 4);
+    const clerk = clientAs(org, without(PERMISSIONS.reservationConfirm));
+
+    await expect(
+      clerk.reservation.create({ ...dates, hold: false, confirm: true }),
+    ).rejects.toMatchObject(refused(PERMISSIONS.reservationConfirm, 'confirm a reservation'));
+    await client.reservation.create({ ...dates, hold: false, confirm: true });
+    await expect(client.accommodation.quote(dates)).resolves.toMatchObject({ available: 0 });
+    await expect(
+      client.reservation.create({ ...dates, hold: false, confirm: true, discount: 1_000_000 }),
+    ).rejects.toMatchObject({ code: 'NO_AVAILABILITY', data: { nights: [dates.checkIn] } });
+    expect((await client.reservation.list({})).items).toHaveLength(1);
+  });
+
   it('asks to make reservations before turning a hold into one', async () => {
     const org = newOrg();
     const client = clientAs(org);

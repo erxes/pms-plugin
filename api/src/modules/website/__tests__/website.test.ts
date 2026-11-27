@@ -288,6 +288,7 @@ describe('website document', () => {
         '/portal/v1/properties',
         '/portal/v1/properties/{id}',
         '/portal/v1/availability',
+        '/portal/v1/tables/{tableId}/orders/recover',
         '/portal/v1/me',
         '/portal/v1/me/reservations',
         '/portal/v1/me/reservations/{number}',

@@ -35,6 +35,8 @@ import {
   WeeklyHours,
 } from '../models/model.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { servicePrices } from '../services/price.ts';
+import { OrderFields } from '../services/place.ts';
 
 const onMenuAlready = (error: unknown): never => {
   if (uniqueViolation(error) === 'pms_services_org_property_product_key') {
@@ -248,4 +250,18 @@ const update = callsCore(PERMISSIONS.serviceManage)
     },
   );
 
-export const serviceProcedures = { list, page, get, create, update };
+const quote = reads(PERMISSIONS.serviceView)
+  .route({
+    summary:
+      'Quote a service at the requested quantity, in the property currency before additional tax',
+  })
+  .input(z.object({ id: Id, quantity: OrderFields.shape.quantity }))
+  .output(z.object({ unitPrice: Money, currency: Service.shape.currency }))
+  .handler(async ({ input, context: { tx } }) => {
+    const service = await loadService(tx, input.id);
+    const price = await servicePrices(tx, service.propertyId);
+
+    return { unitPrice: price(service, input.quantity), currency: service.currency };
+  });
+
+export const serviceProcedures = { list, page, get, create, update, quote };

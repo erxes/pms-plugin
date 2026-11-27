@@ -62,9 +62,39 @@ describe('what an order may ask for', () => {
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
 
     await expect(order(1, '01:30')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+    await expect(order(1, '18:00')).resolves.toMatchObject({ status: 'requested' });
     await expect(order(1, '22:00')).resolves.toMatchObject({ status: 'requested' });
     await expect(order(2, '02:00')).resolves.toMatchObject({ status: 'requested' });
     await expect(order(2, '18:00')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+  });
+
+  it('honours a daytime weekly window without carrying it into the next day', async () => {
+    const { client, massage, reservation } = await inHouse();
+    const day = weekdayOf(daysFromNow(1));
+
+    const order = (offset: number, time: string) =>
+      client.serviceOrder.create({
+        reservationId: reservation.id,
+        serviceId: massage.id,
+        wantedAt: at(offset, time),
+      });
+
+    const setHours = async (opensAt: string | null, closesAt: string | null) =>
+      client.service.update({
+        id: massage.id,
+        weeklyHours: Array.from({ length: 7 }, (_, weekday) =>
+          weekday === day ? { opensAt, closesAt } : null,
+        ),
+      });
+
+    await setHours('09:00', '17:00');
+    await expect(order(1, '08:59')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+    await expect(order(1, '09:00')).resolves.toMatchObject({ status: 'requested' });
+    await expect(order(1, '17:01')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+    await expect(order(2, '08:30')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
+    await setHours('09:00', '09:00');
+    await expect(order(1, '09:00')).resolves.toMatchObject({ status: 'requested' });
+    await expect(order(1, '09:01')).rejects.toMatchObject({ code: 'SERVICE_CLOSED' });
   });
 
   it('takes a wanted time during the stay and in the service hours', async () => {
@@ -73,6 +103,7 @@ describe('what an order may ask for', () => {
     const order = (serviceId: string, wantedAt: Date) =>
       client.serviceOrder.create({ reservationId: reservation.id, serviceId, wantedAt });
 
+    await expect(order(massage.id, at(1, '08:00'))).resolves.toMatchObject({ status: 'requested' });
     await expect(order(massage.id, at(1, '10:00'))).resolves.toMatchObject({ status: 'requested' });
     await expect(order(massage.id, at(2, '18:30'))).resolves.toMatchObject({ status: 'requested' });
     await expect(order(bar.id, at(1, '23:30'))).resolves.toMatchObject({ status: 'requested' });

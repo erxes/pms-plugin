@@ -8,7 +8,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services, type ServiceWindow } from '#/db/schema/services.ts';
 import { dayIn, timeIn, weekdayOf } from '#/lib/dates.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
-import { Id, Text } from '#/lib/validation.ts';
+import { Id, Money, Text } from '#/lib/validation.ts';
 import {
   DurationMinutes,
   labelOf,
@@ -19,10 +19,13 @@ import {
   selectServices,
 } from '../models/model.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { confirmDue } from '#/modules/pricing/confirm.ts';
+import { servicePrices } from './price.ts';
 
 /** What the desk or a guest asks for; the guest's routes name the stay by its number. */
 export const OrderFields = z.object({
   serviceId: Id,
+  expectedUnitPrice: Money.optional(),
   quantity: z.int().min(1).max(99).default(1),
   // A time, as the typed client sends it or as ISO text: nothing else is read as a date.
   wantedAt: z
@@ -209,6 +212,15 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
 
   if (request.wantedAt) assertWanted(request.wantedAt, reservation, service);
 
+  const price = await servicePrices(tx, reservation.propertyId);
+  const unitPrice = price(service, request.quantity);
+  confirmDue(
+    unitPrice * request.quantity,
+    request.expectedUnitPrice === undefined
+      ? undefined
+      : request.expectedUnitPrice * request.quantity,
+  );
+
   const [saved] = await tx
     .insert(serviceOrders)
     .values({
@@ -218,7 +230,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       serviceId: service.id,
       name: service.name,
       quantity: request.quantity,
-      unitPrice: service.price,
+      unitPrice,
       wantedAt: request.wantedAt,
       durationMinutes:
         request.durationMinutes === undefined ? service.durationMinutes : request.durationMinutes,

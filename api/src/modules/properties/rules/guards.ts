@@ -1,5 +1,6 @@
 import { and, count, eq, gt, inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import { pricingRules } from '#/db/schema/pricing.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { reservations, stays } from '#/db/schema/reservations.ts';
@@ -39,6 +40,13 @@ export const assertCurrencyFree = async (tx: Tx, property: Place, currency: stri
         .select({ id: ratePlans.id })
         .from(ratePlans)
         .where(eq(ratePlans.propertyId, property.id))
+        .limit(1),
+    )) ||
+    (await some(
+      tx
+        .select({ id: pricingRules.id })
+        .from(pricingRules)
+        .where(eq(pricingRules.propertyId, property.id))
         .limit(1),
     )) ||
     (await some(

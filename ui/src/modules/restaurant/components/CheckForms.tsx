@@ -12,7 +12,7 @@ import { orpc } from '~/orpc.ts';
 import { StayList } from '@/services/components/orders/StayList.tsx';
 import type { InHouse } from '@/services/types/orders.ts';
 import { stayName } from '@/services/utils/serviceOrder.ts';
-import { useTables } from '@/restaurant/hooks/useRestaurant.ts';
+import { useTables, useRefreshChangedPrice } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 
 const NO_TABLE = 'none';
@@ -142,7 +142,14 @@ export const ChargeToRoomForm = ({ check, done }: { check: CheckRecord; done: ()
   const { t } = useTranslation('pms');
   const [stay, setStay] = useState<InHouse>();
   const [asked, setAsked] = useState(false);
-  const charge = useMutation(orpc.check.chargeToRoom.mutationOptions(useAfterSave(done)));
+
+  const charge = useMutation(
+    orpc.check.chargeToRoom.mutationOptions({
+      ...useAfterSave(done),
+      ...useRefreshChangedPrice(),
+    }),
+  );
+
   const missing = asked && !stay ? { message: t('Pick a guest in the house') } : null;
 
   return (
@@ -150,7 +157,7 @@ export const ChargeToRoomForm = ({ check, done }: { check: CheckRecord; done: ()
       save={() => {
         setAsked(true);
 
-        if (stay) charge.mutate({ id: check.id, reservationId: stay.id });
+        if (stay) charge.mutate({ id: check.id, reservationId: stay.id, expectedDue: check.due });
       }}
       onCancel={done}
       pending={charge.isPending}

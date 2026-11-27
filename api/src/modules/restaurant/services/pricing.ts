@@ -1,15 +1,13 @@
+import type { GuestOrderLine } from '#/db/schema/guestOrders.ts';
 import { priced } from '#/modules/folios/procedures/charges.ts';
 import { type Charge, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import type { Rules } from '#/modules/properties/procedures/properties.ts';
 import { taxOn } from '#/modules/rates/utils/pricing.ts';
 
-interface Line {
-  id: string;
-  name: string;
-  productId: string;
-  quantity: number;
-  unitPrice: number;
-}
+export type CheckChargeLine = Pick<
+  GuestOrderLine,
+  'name' | 'productId' | 'quantity' | 'unitPrice' | 'charge'
+> & { id: string };
 
 interface Priceable {
   id: string;
@@ -17,14 +15,19 @@ interface Priceable {
   discountReason: string;
 }
 
-const lineCharge = (rules: Pick<Rules, 'taxPercent' | 'taxIncluded' | 'today'>, line: Line) => ({
+const lineCharge = (
+  rules: Pick<Rules, 'taxPercent' | 'taxIncluded' | 'today'>,
+  line: CheckChargeLine,
+) => ({
   kind: 'service' as const,
   description: line.name,
   productId: line.productId,
   serviceDate: rules.today,
   sourceType: SYSTEM_SOURCES.checkLine,
   sourceId: line.id,
-  ...priced(rules, line.quantity, line.unitPrice),
+  quantity: line.quantity,
+  unitPrice: line.unitPrice,
+  ...(line.charge ?? priced(rules, line.quantity, line.unitPrice)),
 });
 
 /**
@@ -36,7 +39,7 @@ const lineCharge = (rules: Pick<Rules, 'taxPercent' | 'taxIncluded' | 'today'>, 
 export const chargesOf = (
   rules: Pick<Rules, 'taxPercent' | 'taxIncluded' | 'today'>,
   check: Priceable,
-  lines: Line[],
+  lines: CheckChargeLine[],
 ): Charge[] => {
   const charges = lines.map((line) => lineCharge(rules, line));
 

@@ -33,6 +33,7 @@ const order = () => import('@/maintenance/components/OrderPanel.tsx');
 const reservation = () => import('@/reservations/components/ReservationPanel.tsx');
 const reservationTabs = () => import('@/reservations/components/ReservationTabs.tsx');
 const folio = () => import('@/folios/components/FolioPanel.tsx');
+const pricingRule = () => import('@/pricing/RulePanel.tsx');
 const ratePlan = () => import('@/rates/components/RatePlanPanel.tsx');
 
 registerConfigWords();
@@ -159,6 +160,27 @@ export const CONFIG: IUIConfig = {
       ),
       tabs: [descriptionTab(order, (loaded) => loaded.OrderDescription)],
       activity: RECORDS.maintenanceOrder.timeline,
+    },
+    {
+      contentType: RECORDS.pricingRule.type,
+      title: 'Pricing rule',
+      icon: IconTags,
+      detailPath: RECORDS.pricingRule.path,
+      Title: slot(pricingRule, (module) => module.RuleTitle),
+      Detail: slot(pricingRule, (module) => module.RuleDetail),
+      Actions: slot(pricingRule, (module) => module.RuleActions),
+      New: slot(pricingRule, (module) => module.RuleNew),
+      tabs: [
+        {
+          value: 'preview',
+          label: 'Try a price',
+          icon: IconTag,
+          component: slot(
+            () => import('@/pricing/RulePreview.tsx'),
+            (module) => module.RulePreview,
+          ),
+        },
+      ],
     },
     ...SERVICE_RECORDS,
     ...RESTAURANT_RECORDS,

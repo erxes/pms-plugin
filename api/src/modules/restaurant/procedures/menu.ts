@@ -20,6 +20,7 @@ import { Page, pageOf } from '#/lib/pagination.ts';
 import { DescribedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { priceMenu } from '../services/menuPrices.ts';
 import { loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.ts';
 
 /** What the dish is, the same on each outlet's line of its product. */
@@ -54,18 +55,24 @@ const setDish = async (tx: Tx, productId: string, dish: Dish) => {
 
 const items = reads(PERMISSIONS.view)
   .route({ summary: "List an outlet's menu lines with their product's price and category" })
-  .input(z.object({ outletId: Id, active: z.boolean().optional() }))
+  .input(
+    z.object({ outletId: Id, active: z.boolean().optional(), selling: z.boolean().default(false) }),
+  )
   .output(z.array(OutletItem))
-  .handler(({ input, context: { tx } }) =>
-    selectItems(tx)
+  .handler(async ({ input, context: { tx } }) => {
+    const rows = await selectItems(tx)
       .where(
         and(
           eq(outletItems.outletId, input.outletId),
           input.active === undefined ? undefined : eq(outletItems.active, input.active),
         ),
       )
-      .orderBy(asc(outletItems.name), asc(outletItems.id)),
-  );
+      .orderBy(asc(outletItems.name), asc(outletItems.id));
+
+    const propertyId = rows[0]?.propertyId;
+
+    return input.selling && propertyId ? priceMenu(tx, propertyId, rows) : rows;
+  });
 
 const FILTER: FilterFields = {
   'subject.name': { expr: outletItems.name, type: 'text' },

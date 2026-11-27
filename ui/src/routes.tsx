@@ -2,6 +2,7 @@ import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
 import { useParams } from 'react-router-dom';
 import type { Need } from '~/lib/access.tsx';
+import { PRICING_RULES } from '~/layout/nav.ts';
 import { RECORDS } from '~/lib/records.ts';
 
 export const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -15,8 +16,11 @@ const recordPage = (contentType: string) => {
   return RecordRoute;
 };
 
+const PricingPage = page(() => import('@/pricing/PricingPage.tsx'), 'PricingPage');
+
 /** Settings pages that are lists of records set up once, each in core's record panel. */
 export const SETTINGS_PAGES: Record<string, ComponentType> = {
+  [PRICING_RULES.path]: PricingPage,
   'room-types': page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
   rooms: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
   services: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
@@ -183,6 +187,16 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     path: 'folios/:id',
     action: 'pms.folio.view',
     Component: recordPage(RECORDS.folio.type),
+  },
+  {
+    path: PRICING_RULES.path,
+    action: PRICING_RULES.action,
+    Component: PricingPage,
+  },
+  {
+    path: 'pricing/:id',
+    action: 'pms.rate.manage',
+    Component: recordPage(RECORDS.pricingRule.type),
   },
   {
     path: 'rates',

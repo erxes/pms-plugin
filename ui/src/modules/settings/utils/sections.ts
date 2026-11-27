@@ -19,6 +19,7 @@ import {
   type Icon,
 } from '@tabler/icons-react';
 import type { Need } from '~/lib/access.tsx';
+import { PRICING_RULES } from '~/layout/nav.ts';
 
 /** The sidebar's groups of settings pages, in order. The English name is the translation key. */
 const SETTINGS_GROUPS = [
@@ -139,6 +140,14 @@ export const SETTINGS_SECTIONS = [
     icon: IconCalendarX,
     saves: 'form',
     action: SETTINGS,
+  },
+  {
+    id: PRICING_RULES.path,
+    group: 'Money',
+    name: PRICING_RULES.name,
+    icon: PRICING_RULES.icon,
+    saves: 'page',
+    action: PRICING_RULES.action,
   },
   {
     id: 'tax',

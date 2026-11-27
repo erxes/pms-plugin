@@ -34,6 +34,8 @@ export const registerConfigWords = () => {
       Payments: 'Төлбөр',
       Prices: 'Үнэ',
       Property: 'Буудал',
+      'Pricing rule': 'Үнийн дүрэм',
+      'Try a price': 'Үнэ турших',
       'Rate plan': 'Үнийн төлөвлөгөө',
       Reservation: 'Захиалга',
       Reservations: 'Захиалга',

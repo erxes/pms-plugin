@@ -12,11 +12,14 @@ import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
+import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { billCheck, chargeCheckToRoom } from '../services/settle.ts';
+
+const Checkout = z.object({ id: Id, expectedDue: z.int().nonnegative().optional() });
 
 const chargeToRoom = writes(PERMISSIONS.checkWork)
   .route({ summary: "Close a check on an in-house guest's folio" })
-  .input(z.object({ id: Id, reservationId: Id }))
+  .input(Checkout.extend({ reservationId: Id }))
   .output(Check)
   .handler(async ({ input, context: { tx, member } }) => {
     await chargeCheckToRoom(tx, member, input);
@@ -26,10 +29,10 @@ const chargeToRoom = writes(PERMISSIONS.checkWork)
 
 const bill = writes(PERMISSIONS.checkWork)
   .route({ summary: 'Close a check on a walk-in folio of its own, to pay' })
-  .input(z.object({ id: Id }))
+  .input(Checkout)
   .output(Check)
   .handler(async ({ input, context: { tx, member } }) => {
-    await billCheck(tx, member, input.id);
+    await billCheck(tx, member, input.id, input.expectedDue);
 
     return loadCheck(tx, input.id);
   });
@@ -55,8 +58,7 @@ const inTurn = async <T>(
 const pay = writes(PERMISSIONS.paymentManage)
   .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
   .input(
-    z.object({
-      id: Id,
+    Checkout.extend({
       payments: z
         .array(
           z.object({
@@ -103,9 +105,14 @@ const pay = writes(PERMISSIONS.paymentManage)
       });
     }
 
-    const folio = await lockFolio(tx, billedOn ?? (await billCheck(tx, member, input.id)));
+    const folio = await lockFolio(
+      tx,
+      billedOn ?? (await billCheck(tx, member, input.id, input.expectedDue)),
+    );
 
     const { balance } = await totalOf(tx, folio.id);
+    confirmDue(balance, input.expectedDue);
+
     const handed = input.payments.reduce((sum, payment) => sum + payment.amount, 0);
 
     if (handed > balance) {

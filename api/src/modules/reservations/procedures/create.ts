@@ -11,7 +11,12 @@ import { openFolio } from '#/modules/folios/models/model.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
 import { convertHold, holdToUse, loadHold } from '#/modules/inventory/procedures/holds.ts';
 import { openProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
-import { loadRatePlan, quote, type RatePlanRow } from '#/modules/rates/services/quote.ts';
+import {
+  baseNights,
+  loadRatePlan,
+  quote,
+  type RatePlanRow,
+} from '#/modules/rates/services/quote.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Day, Id, IdempotencyKey, Money, Short, Text } from '#/lib/validation.ts';
 import {
@@ -53,7 +58,10 @@ export const Booking = z.object({
   idempotencyKey: IdempotencyKey.optional(),
 });
 
-type Booking = z.infer<typeof Booking>;
+type Booking = Omit<z.infer<typeof Booking>, 'confirm'> & {
+  /** Website bookings confirm against the deposit actually saved. */
+  confirm: boolean | 'ifDepositFree';
+};
 
 const CreateInput = Booking.extend(People.shape);
 
@@ -98,17 +106,13 @@ const termsOf = async (tx: Tx, member: PluginMember, input: Booking, { property,
 };
 
 /**
- * What a booking would cost and ask as a deposit, refusing what `createReservation` would
- * refuse before it looks at who is booking. Writes nothing: for callers that must reach core
- * (to make a customer) only for a booking that can be made.
+ * Refuse an unpriced stay before the website creates its customer in core.
  */
-export const priceBooking = async (tx: Tx, member: PluginMember, input: Booking) => {
+export const assertBookingPrice = async (tx: Tx, member: PluginMember, input: Booking) => {
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);
   const { plan, rules } = await termsOf(tx, member, input, { property, place });
-  const price = await quote(tx, { ...input, plan, roomType: place.booked, ...rules });
-
-  return { total: price.total, deposit: depositOf(price.total, plan) };
+  await baseNights(tx, { ...input, plan, roomType: place.booked, ...rules });
 };
 
 const depositOf = (total: number, plan: RatePlanRow) =>
@@ -138,10 +142,11 @@ export const createReservation = async (
 
   if (input.discount) needs(member, PERMISSIONS.priceOverride, 'give a discount');
 
-  if (input.confirm) needs(member, PERMISSIONS.reservationConfirm, 'confirm a reservation');
+  if (input.confirm !== false)
+    needs(member, PERMISSIONS.reservationConfirm, 'confirm a reservation');
 
   const hold = input.holdId ? await holdToUse(tx, input.holdId, input) : null;
-  const keeps = input.hold || input.confirm || hold !== null;
+  const keeps = input.hold || input.confirm !== false || hold !== null;
 
   if (keeps) await assertPlaceFree(tx, { ...input, exceptHoldId: hold?.id }, place);
 
@@ -187,7 +192,11 @@ export const createReservation = async (
 
   await announce(tx, member, reservation);
 
-  return input.confirm ? confirmReservation(tx, member, { reservation, place }) : reservation;
+  const confirm =
+    input.confirm === true ||
+    (input.confirm === 'ifDepositFree' && reservation.depositAmount === 0);
+
+  return confirm ? confirmReservation(tx, member, { reservation, place }) : reservation;
 };
 
 const create = callsCore(PERMISSIONS.reservationManage)

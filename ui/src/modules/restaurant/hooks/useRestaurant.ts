@@ -1,3 +1,4 @@
+import { ORPCError } from '@orpc/client';
 import { orpc as core } from '@erxes/core-contract/client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '~/lib/access.tsx';
@@ -8,8 +9,26 @@ import type { OutletItem, SaveMenuItem } from '@/restaurant/types.ts';
 /** Other waiters and the kitchen change checks too, so the floor is read again now and then. */
 const FLOOR_REFRESH_MS = 10_000;
 
-export const useCheck = (id: string) =>
-  useQuery(orpc.check.get.queryOptions({ input: { id }, enabled: Boolean(id) }));
+export const useCheck = (id: string) => {
+  const { can, loading, readOnly } = useAccess();
+  const procedure = !readOnly && can('pms.check.work') ? orpc.check.review : orpc.check.get;
+
+  return useQuery(procedure.queryOptions({ input: { id }, enabled: Boolean(id) && !loading }));
+};
+
+export const useRefreshChangedPrice = () => {
+  const queryClient = useQueryClient();
+
+  return {
+    onSettled: (_result: unknown, error: unknown) => {
+      if (error instanceof ORPCError && error.code === 'PRICE_CHANGED') {
+        void queryClient.invalidateQueries({
+          queryKey: orpc.check.key(),
+        });
+      }
+    },
+  };
+};
 
 export const useOutlet = (id: string) =>
   useQuery(orpc.outlet.get.queryOptions({ input: { id }, enabled: Boolean(id) }));
@@ -20,9 +39,12 @@ export const useTables = (outletId: string) =>
 export const useHalls = (outletId: string) =>
   useQuery(orpc.outlet.halls.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }));
 
-export const useMenu = (outletId: string, active?: boolean) =>
+export const useMenu = (outletId: string, selling?: boolean) =>
   useQuery(
-    orpc.outlet.items.queryOptions({ input: { outletId, active }, enabled: Boolean(outletId) }),
+    orpc.outlet.items.queryOptions({
+      input: { outletId, active: selling, selling },
+      enabled: Boolean(outletId),
+    }),
   );
 
 export const useMenuItem = (id: string) =>

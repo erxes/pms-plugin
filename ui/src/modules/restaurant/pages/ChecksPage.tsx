@@ -38,7 +38,12 @@ const useFields = (): TListFilterField[] => {
       icon: FIELD_ICONS.status,
     },
     { path: 'subject.roomNumber', label: t('Room'), type: 'text', icon: FIELD_ICONS.room },
-    { path: 'subject.total', label: t('Total'), type: 'number', icon: FIELD_ICONS.amount },
+    {
+      path: 'subject.total',
+      label: t('Last priced total'),
+      type: 'number',
+      icon: FIELD_ICONS.amount,
+    },
     { path: 'subject.createdBy', label: t('Opened by'), type: 'member', icon: FIELD_ICONS.member },
     { path: 'subject.createdAt', label: t('Opened'), type: 'date', icon: FIELD_ICONS.date },
     { path: 'subject.closedAt', label: t('Closed'), type: 'date', icon: FIELD_ICONS.date },
@@ -62,7 +67,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<CheckLis
     column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<CheckListed>('total', t('Total'), FIELD_ICONS.amount, 140, (row) => (
+    column<CheckListed>('total', t('Last priced total'), FIELD_ICONS.amount, 140, (row) => (
       <TextCell align="end">
         <Money amount={row.total} currency={row.currency} />
       </TextCell>

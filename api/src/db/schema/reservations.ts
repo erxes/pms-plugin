@@ -37,7 +37,16 @@ export const PriceSnapshot = z.object({
   ratePlanCode: z.string(),
   ratePlanName: z.string(),
   mealPlan: z.string(),
-  nights: z.array(z.object({ date: z.string(), rateId: z.string(), price: z.int(), tax: z.int() })),
+  nights: z.array(
+    z.object({
+      date: z.string(),
+      rateId: z.string(),
+      price: z.int(),
+      tax: z.int(),
+      /** The original tariff when a pricing rule changed this night's agreed price. */
+      basePrice: z.int().optional(),
+    }),
+  ),
   roomTotal: z.int(),
   discount: z.int(),
   taxPercent: z.number(),

@@ -80,22 +80,40 @@ describe('the website API at its edges', () => {
     const deskHold = await client.inventoryHold.create(room);
 
     expect(ratePlanId).toBeTruthy();
-    expect((await call(`/holds/${deskHold.id}`, key)).status).toBe(404);
+    expect(await call(`/holds/${deskHold.id}`, key)).toMatchObject({
+      status: 404,
+      body: { code: 'NOT_FOUND', data: { record: 'hold' } },
+    });
     expect((await call(`/holds/${deskHold.id}/release`, key, {})).status).toBe(404);
     expect((await client.inventoryHold.get({ id: deskHold.id })).live).toBe(true);
   });
 
-  it('refuses a hold key sent again for other nights', async () => {
-    const { key, place } = await site();
-    const first = await call('/holds', key, holdFor(place, 'cart-hold-1', 10, 12));
-    const same = await call('/holds', key, holdFor(place, 'cart-hold-1', 10, 12));
-    const other = await call('/holds', key, holdFor(place, 'cart-hold-1', 20, 22));
+  it('answers a hold retry only for the original room type and both original dates', async () => {
+    const { key, place, client } = await site();
+    const request = holdFor(place, 'cart-hold-1', 10, 12);
+    const first = await call('/holds', key, request);
+    const same = await call('/holds', key, request);
 
     expect(Hold.parse(same.body).id).toBe(Hold.parse(first.body).id);
-    expect(other).toMatchObject({
-      status: 409,
-      body: { code: 'TAKEN', data: { field: 'idempotencyKey' } },
+
+    const suite = await client.roomType.create({
+      propertyId: request.propertyId,
+      code: 'SUITE',
+      name: 'Suite',
     });
+
+    const overlaps = holdFor(place, request.idempotencyKey, 11, 13);
+
+    for (const changed of [
+      { roomTypeId: suite.id },
+      { checkIn: overlaps.checkIn },
+      { checkOut: overlaps.checkOut },
+    ]) {
+      expect(await call('/holds', key, { ...request, ...changed })).toMatchObject({
+        status: 409,
+        body: { code: 'TAKEN', data: { field: 'idempotencyKey' } },
+      });
+    }
   });
 
   it('makes no customer in erxes for a booking that cannot be made', async () => {

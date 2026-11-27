@@ -24,6 +24,8 @@ export interface GuestOrderLine {
   quantity: number;
   unitPrice: number;
   note: string;
+  /** The charge agreed before payment. Older orders stored only their unit price. */
+  charge?: { taxAmount: number; amount: number };
 }
 
 /**
