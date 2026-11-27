@@ -6,6 +6,7 @@ import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { Group, Meter } from '~/components/Figures.tsx';
 import { useLabel } from '~/lib/format.ts';
+import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
 import { Donut } from '@/reports/components/Donut.tsx';
 import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
@@ -121,7 +122,13 @@ export const ByOutlet = ({ summary }: { summary: DaySummary }) => {
 };
 
 /** The checks open now, oldest first, with how long each has been open: a click opens it at the POS. */
-export const OpenChecks = ({ checks }: { checks: CheckListed[] }) => {
+export const OpenChecks = ({
+  propertyId,
+  checks,
+}: {
+  propertyId: string;
+  checks: CheckListed[];
+}) => {
   const { t } = useTranslation('pms');
   const now = useNow();
   const wait = useWaitText();
@@ -137,7 +144,7 @@ export const OpenChecks = ({ checks }: { checks: CheckListed[] }) => {
             return (
               <li key={check.id}>
                 <Link
-                  to={`/pms/pos?${new URLSearchParams({ outlet: check.outletId, check: check.id })}`}
+                  to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
                   className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
@@ -176,7 +183,7 @@ export const OpenChecks = ({ checks }: { checks: CheckListed[] }) => {
           {more > 0 && (
             <li>
               <Link
-                to="/pms/checks"
+                to={`/pms/checks${propertySearch(propertyId)}`}
                 className="block px-4 py-2 text-sm text-muted-foreground hover:bg-accent"
               >
                 {t('{{count}} more', { count: more })}

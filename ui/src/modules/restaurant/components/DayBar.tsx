@@ -5,18 +5,16 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePickerText } from '~/components/DateRows.tsx';
 
-const dateOf = (day: string) => new Date(`${day}T00:00:00`);
-
-/** The day as a button that opens a calendar of the days up to today. */
-const DayButton = ({
-  day,
-  today,
-  onPick,
-}: {
+type DayBarProps = {
   day: string;
   today: string;
-  onPick: (day: string) => void;
-}) => {
+  setDay: (day: string) => void;
+  /** Stop at today: sales have no future, bookings do. */
+  upToToday?: boolean;
+};
+
+/** The day as a button that opens a calendar to pick another. */
+const DayButton = ({ day, today, setDay, upToToday }: DayBarProps) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
   const [open, setOpen] = useState(false);
@@ -34,10 +32,10 @@ const DayButton = ({
           inline
           clearable={false}
           value={day}
-          maxDate={dateOf(today)}
+          {...(upToToday && { maxDate: new Date(`${today}T00:00:00`) })}
           onChange={(picked) => {
             if (picked instanceof Date) {
-              onPick(toIsoDay(picked));
+              setDay(toIsoDay(picked));
               setOpen(false);
             }
           }}
@@ -47,17 +45,11 @@ const DayButton = ({
   );
 };
 
-/** Back a day, today, forward a day up to today, and any past day picked. Sales have no future. */
-export const DayBar = ({
-  day,
-  today,
-  onChange,
-}: {
-  day: string;
-  today: string;
-  onChange: (day: string) => void;
-}) => {
+/** Back a day, today, forward a day, and any day picked. */
+export const DayBar = (props: DayBarProps) => {
+  const { day, today, setDay, upToToday } = props;
   const { t } = useTranslation('pms');
+  const last = upToToday && day >= today;
 
   return (
     <div className="flex items-center gap-1">
@@ -65,23 +57,23 @@ export const DayBar = ({
         variant="ghost"
         size="icon"
         aria-label={t('Previous day')}
-        onClick={() => onChange(addDays(day, -1))}
+        onClick={() => setDay(addDays(day, -1))}
       >
         <IconChevronLeft />
       </Button>
-      <Button variant="outline" size="sm" disabled={day >= today} onClick={() => onChange(today)}>
+      <Button variant="outline" size="sm" disabled={day === today} onClick={() => setDay(today)}>
         {t('Today')}
       </Button>
       <Button
         variant="ghost"
         size="icon"
         aria-label={t('Next day')}
-        disabled={day >= today}
-        onClick={() => onChange(addDays(day, 1))}
+        disabled={last}
+        onClick={() => setDay(addDays(day, 1))}
       >
         <IconChevronRight />
       </Button>
-      <DayButton day={day} today={today} onPick={onChange} />
+      <DayButton {...props} />
     </div>
   );
 };

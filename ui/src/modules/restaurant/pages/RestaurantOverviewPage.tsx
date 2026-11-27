@@ -11,7 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, Skeleton } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, Metric } from '~/components/Figures.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
@@ -19,7 +19,7 @@ import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { DayBar } from '@/restaurant/components/overview/DayBar.tsx';
+import { DayBar } from '@/restaurant/components/DayBar.tsx';
 import {
   ByMethod,
   ByOutlet,
@@ -29,9 +29,8 @@ import {
 } from '@/restaurant/components/overview/OverviewGroups.tsx';
 import { SalesByHour } from '@/restaurant/components/overview/SalesByHour.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
+import { useDay } from '@/restaurant/hooks/useDay.ts';
 import type { DaySummary } from '@/restaurant/types.ts';
-
-const DAY_QUERY = 'day';
 
 /** The change from the day before, as a percent: "+12% on the day before". */
 const Change = ({ now, before }: { now: number; before: number | undefined }) => {
@@ -222,7 +221,7 @@ const Overview = ({
         <div className="min-w-0 @4xl:col-span-2">
           <NoSales day={day} today />
         </div>
-        <OpenChecks checks={checks} />
+        <OpenChecks propertyId={property.id} checks={checks} />
       </div>
     ) : (
       <NoSales day={day} today={isToday} />
@@ -245,31 +244,11 @@ const Overview = ({
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <ByMethod summary={data} />
-          {isToday && <OpenChecks checks={checks} />}
+          {isToday && <OpenChecks propertyId={property.id} checks={checks} />}
         </div>
       </div>
     </>
   );
-};
-
-/** The day shown, kept in the address: the property's today until stepped back, never after it. */
-const useDay = (today: string) => {
-  const [params, setParams] = useSearchParams();
-  const asked = params.get(DAY_QUERY);
-  const day = asked && asked < today ? asked : today;
-
-  const setDay = (next: string) =>
-    setParams(
-      (now) => {
-        if (next >= today) now.delete(DAY_QUERY);
-        else now.set(DAY_QUERY, next);
-
-        return now;
-      },
-      { replace: true },
-    );
-
-  return { day, setDay };
 };
 
 /** The restaurants' day at a glance: what sold, when, how it was paid, and what is open now. */
@@ -278,7 +257,7 @@ export const RestaurantOverviewPage = () => {
   const { can } = useAccess();
   const scope = useProperty();
   const today = useHotelToday(scope.property?.id);
-  const { day, setDay } = useDay(today);
+  const { day, setDay } = useDay(today, { upToToday: true });
 
   return (
     <ScopedPage
@@ -287,8 +266,8 @@ export const RestaurantOverviewPage = () => {
       crumbs={[{ label: t('Restaurant overview') }]}
       actions={
         <>
-          <RefreshButton queryKeys={[orpc.check.key()]} />
-          <DayBar day={day} today={today} onChange={setDay} />
+          <RefreshButton queryKeys={[orpc.check.key(), orpc.outlet.key()]} />
+          <DayBar day={day} today={today} setDay={setDay} upToToday />
           {can('pms.check.work') && (
             <Link
               to={`/pms/pos${propertySearch(scope.property?.id)}`}
