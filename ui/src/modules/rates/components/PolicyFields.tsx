@@ -1,13 +1,14 @@
-import { IconPlus, IconTrash } from '@tabler/icons-react';
+import { IconCalendarCancel, IconPlus, IconTrash } from '@tabler/icons-react';
 import { Button, InputGroup } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import type { Tier, Row } from '@/rates/types/policy.ts';
 import { numberOf, nextTier } from '@/rates/utils/cancellationPolicy.ts';
 
 const rowOf = (tier: Tier): Row => ({ ...tier, key: crypto.randomUUID() });
 
-const PolicySummary = ({ tiers, whenEmpty }: { tiers: Tier[]; whenEmpty?: string }) => {
+const PolicySummary = ({ tiers }: { tiers: Tier[] }) => {
   const { t } = useTranslation('pms');
 
   const sorted = tiers
@@ -16,14 +17,6 @@ const PolicySummary = ({ tiers, whenEmpty }: { tiers: Tier[]; whenEmpty?: string
         all.findIndex((other) => other.withinDays === tier.withinDays) === index,
     )
     .toSorted((a, b) => a.withinDays - b.withinDays);
-
-  if (sorted.length === 0) {
-    return (
-      <p className="text-sm text-muted-foreground">
-        {whenEmpty ?? t('policy-free', 'Guests can cancel for free at any time.')}
-      </p>
-    );
-  }
 
   const longest = sorted.at(-1)?.withinDays ?? 0;
 
@@ -159,10 +152,12 @@ export const PolicyFields = ({
 
   if (rows.length === 0) {
     return (
-      <div className="flex flex-col items-start gap-3 rounded-md border border-dashed p-4">
-        <PolicySummary tiers={rows} whenEmpty={whenEmpty} />
-        {add}
-      </div>
+      <Blank
+        icon={IconCalendarCancel}
+        title={t('no-policy-tiers', 'No cancellation tiers')}
+        hint={whenEmpty ?? t('policy-free', 'Guests can cancel for free at any time.')}
+        action={add}
+      />
     );
   }
 
@@ -180,7 +175,7 @@ export const PolicyFields = ({
         />
       ))}
       <div>{add}</div>
-      <PolicySummary tiers={rows} whenEmpty={whenEmpty} />
+      <PolicySummary tiers={rows} />
     </div>
   );
 };

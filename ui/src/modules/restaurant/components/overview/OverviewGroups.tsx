@@ -1,169 +1,240 @@
-import { IconUsers } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { IconCreditCard, IconReceipt2, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
+import { cn, Empty, useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { Group, Meter } from '~/components/Figures.tsx';
-import { Note } from '~/components/RecordRows.tsx';
 import { useLabel } from '~/lib/format.ts';
-import { orpc } from '~/orpc.ts';
+import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
+import { Donut } from '@/reports/components/Donut.tsx';
 import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
-import type { DaySummary } from '@/restaurant/types.ts';
+import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
 
 const OPEN_SHOWN = 8;
 
-const Row = ({ label, children }: { label: string; children: ReactNode }) => (
-  <li className="flex items-center justify-between gap-3 px-4 py-2 text-sm">
-    <span className="min-w-0 wrap-anywhere">{label}</span>
-    <span className="flex-none tabular-nums">{children}</span>
-  </li>
-);
+/** A check open this long is worth a look: the table may have left without paying. */
+const LONG_OPEN_MINUTES = 120;
 
-/** How the day was paid: each way money came in, what went on rooms, discounts and voids. */
+const share = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0);
+
+/** How the day was paid: each way money came in and what went on rooms, as shares of the whole. */
 export const ByMethod = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
-  const { currency } = summary;
-  const quiet = !summary.byMethod.length && !summary.toRooms;
+  const money = useMoney();
+
+  const slices = [
+    ...summary.byMethod.map((one) => ({
+      key: one.method,
+      label: one.method === 'invoice' ? t('QR code') : label(one.method),
+      value: one.amount,
+    })),
+    ...(summary.toRooms > 0
+      ? [{ key: 'rooms', label: t('Charged to rooms'), value: summary.toRooms }]
+      : []),
+  ];
 
   return (
-    <Group title={t('Payments')}>
-      {quiet ? (
-        <Note>{t('Nothing paid yet')}</Note>
-      ) : (
-        <ul className="divide-y">
-          {summary.byMethod.map((one) => (
-            <Row
-              key={one.method}
-              label={one.method === 'invoice' ? t('QR code') : label(one.method)}
-            >
-              <Money amount={one.amount} currency={currency} />
-            </Row>
-          ))}
-          {summary.toRooms > 0 && (
-            <Row label={t('Charged to rooms')}>
-              <Money amount={summary.toRooms} currency={currency} />
-            </Row>
-          )}
-        </ul>
-      )}
-      <ul className="divide-y border-t bg-muted/40 text-muted-foreground">
-        <Row label={t('Discounts')}>
-          <Money amount={summary.discounts} currency={currency} />
-        </Row>
-        <Row label={t('Voided checks')}>{summary.voided}</Row>
-      </ul>
-    </Group>
+    <Donut
+      title={t('Payments')}
+      slices={slices}
+      total={slices.reduce((sum, slice) => sum + slice.value, 0)}
+      formatValue={(value) => money(value, summary.currency)}
+      empty={{
+        icon: IconCreditCard,
+        title: t('Nothing paid yet'),
+        hint: t('restaurant-payments-hint', 'Payments taken at the point of sale show here.'),
+      }}
+    />
   );
 };
 
+/** What sold most by the plate: each bar against the top seller, with its share of sales below. */
 export const TopItems = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
+  const format = useFormat();
+  const most = Math.max(0, ...summary.topItems.map((item) => item.quantity));
 
   return (
     <Group title={t('Sold most')} count={summary.topItems.length}>
       {summary.topItems.length ? (
         <ol className="divide-y">
           {summary.topItems.map((item, index) => (
-            <li key={item.name} className="flex items-center gap-3 px-4 py-2 text-sm">
-              <span className="w-4 text-muted-foreground tabular-nums">{index + 1}</span>
-              <span className="min-w-0 flex-1 wrap-anywhere">{item.name}</span>
-              <span className="text-muted-foreground tabular-nums">×{item.quantity}</span>
-              <span className="w-28 text-right tabular-nums">
-                <Money amount={item.amount} currency={summary.currency} />
+            <li key={item.name} className="flex items-start gap-3 px-4 py-2.5 text-sm">
+              <span className="w-4 flex-none text-muted-foreground tabular-nums">{index + 1}</span>
+              <span className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 font-medium wrap-anywhere">{item.name}</span>
+                  <span className="flex-none tabular-nums">
+                    {t('{{count}} sold', { count: item.quantity })}
+                  </span>
+                </span>
+                <Meter percent={share(item.quantity, most)} />
+                <span className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
+                  <Money amount={item.amount} currency={summary.currency} />
+                  <span>
+                    {t('restaurant-share-of-sales', '{{share}}% of sales', {
+                      share: format.number(Math.round(share(item.amount, summary.sales))),
+                    })}
+                  </span>
+                </span>
               </span>
             </li>
           ))}
         </ol>
       ) : (
-        <Note>{t('Nothing sold yet')}</Note>
+        <Blank
+          icon={IconToolsKitchen2}
+          title={t('Nothing sold yet')}
+          hint={t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.')}
+        />
       )}
     </Group>
   );
 };
 
+/** Each outlet's sales and checks, as shares of the day. Shown when there is more than one. */
 export const ByOutlet = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
   const total = summary.byOutlet.reduce((sum, outlet) => sum + outlet.sales, 0);
 
   return (
     <Group title={t('By outlet')} count={summary.byOutlet.length}>
-      {summary.byOutlet.length ? (
-        <ul className="divide-y">
-          {summary.byOutlet.map((outlet) => (
-            <li key={outlet.outletId} className="flex flex-col gap-1 px-4 py-2.5 text-sm">
-              <span className="flex justify-between gap-2">
-                <span className="font-medium wrap-anywhere">{outlet.name}</span>
-                <span className="tabular-nums">
-                  <Money amount={outlet.sales} currency={summary.currency} />
-                </span>
+      <ul className="divide-y">
+        {summary.byOutlet.map((outlet) => (
+          <li key={outlet.outletId} className="flex flex-col gap-1 px-4 py-2.5 text-sm">
+            <span className="flex justify-between gap-2">
+              <span className="font-medium wrap-anywhere">{outlet.name}</span>
+              <span className="tabular-nums">
+                <Money amount={outlet.sales} currency={summary.currency} />
               </span>
-              <Meter percent={total ? (outlet.sales / total) * 100 : 0} />
-              <span className="text-xs text-muted-foreground">
-                {t('{{count}} checks', { count: outlet.checks })}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Note>{t('Nothing sold yet')}</Note>
-      )}
+            </span>
+            <Meter percent={share(outlet.sales, total)} />
+            <span className="text-xs text-muted-foreground">
+              {t('{{count}} checks', { count: outlet.checks })}
+            </span>
+          </li>
+        ))}
+      </ul>
     </Group>
   );
 };
 
-/** The checks open now, oldest first: a click opens one at the point of sale. */
-export const OpenChecks = ({ propertyId }: { propertyId: string }) => {
+/** The checks open now, oldest first, with how long each has been open: a click opens it at the POS. */
+export const OpenChecks = ({
+  propertyId,
+  checks,
+}: {
+  propertyId: string;
+  checks: CheckListed[];
+}) => {
   const { t } = useTranslation('pms');
   const now = useNow();
   const wait = useWaitText();
-
-  const open = useQuery(
-    orpc.check.list.queryOptions({ input: { propertyId, statuses: ['open'], limit: 200 } }),
-  );
-
-  const checks = (open.data?.items ?? []).toSorted(
-    (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
-  );
+  const more = checks.length - OPEN_SHOWN;
 
   return (
     <Group title={t('Open now')} count={checks.length}>
       {checks.length ? (
         <ul className="divide-y">
-          {checks.slice(0, OPEN_SHOWN).map((check) => (
-            <li key={check.id}>
+          {checks.slice(0, OPEN_SHOWN).map((check) => {
+            const minutes = minutesSince(check.createdAt, now);
+
+            return (
+              <li key={check.id}>
+                <Link
+                  to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
+                  className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent"
+                >
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="font-medium wrap-anywhere">
+                      {check.tableName
+                        ? t('Table {{table}}', { table: check.tableName })
+                        : check.number}
+                    </span>
+                    <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+                      {check.outletName}
+                      {check.covers && (
+                        <span className="flex items-center gap-0.5">
+                          <IconUsers className="size-3" aria-hidden />
+                          {check.covers}
+                        </span>
+                      )}
+                    </span>
+                  </span>
+                  <span className="flex flex-none flex-col items-end tabular-nums">
+                    <Money amount={check.total} currency={check.currency} />
+                    <span
+                      className={cn(
+                        'text-xs',
+                        minutes >= LONG_OPEN_MINUTES
+                          ? 'font-medium text-warning-text'
+                          : 'text-muted-foreground',
+                      )}
+                    >
+                      {wait(minutes)}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+          {more > 0 && (
+            <li>
               <Link
-                to={`/pms/pos?${new URLSearchParams({ outlet: check.outletId, check: check.id })}`}
-                className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent"
+                to={`/pms/checks${propertySearch(propertyId)}`}
+                className="block px-4 py-2 text-sm text-muted-foreground hover:bg-accent"
               >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="font-medium wrap-anywhere">
-                    {check.tableName
-                      ? t('Table {{table}}', { table: check.tableName })
-                      : check.number}
-                  </span>
-                  <span className="flex items-center gap-2 text-xs text-muted-foreground">
-                    {check.outletName}
-                    {check.covers && (
-                      <span className="flex items-center gap-0.5">
-                        <IconUsers className="size-3" aria-hidden />
-                        {check.covers}
-                      </span>
-                    )}
-                    <span>{wait(minutesSince(check.createdAt, now))}</span>
-                  </span>
-                </span>
-                <span className="tabular-nums">
-                  <Money amount={check.total} currency={check.currency} />
-                </span>
+                {t('{{count}} more', { count: more })}
               </Link>
             </li>
-          ))}
+          )}
         </ul>
       ) : (
-        <Note>{t('No open checks')}</Note>
+        <Blank
+          icon={IconReceipt2}
+          title={t('No open checks')}
+          hint={t(
+            'restaurant-open-checks-hint',
+            'Checks opened at the point of sale wait here until paid.',
+          )}
+        />
       )}
     </Group>
+  );
+};
+
+/** A day nothing was closed or paid at the restaurants: one state for the page, not one per card. */
+export const NoSales = ({ day, today }: { day: string; today: boolean }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  return (
+    <Empty variant="outline" className="min-h-64 @4xl:min-h-80">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <IconReceipt2 />
+        </Empty.Media>
+        <Empty.Title>
+          {today
+            ? t('restaurant-no-sales-today', 'No sales yet today')
+            : t('restaurant-no-sales-on', 'No sales on {{day}}', {
+                day: format.date(`${day}T00:00:00`, 'EEE, MMM d'),
+              })}
+        </Empty.Title>
+        <Empty.Description>
+          {today
+            ? t(
+                'restaurant-no-sales-today-hint',
+                'Checks closed at the point of sale add up here as the day goes.',
+              )
+            : t(
+                'restaurant-no-sales-on-hint',
+                'No check was closed or paid at the restaurants that day.',
+              )}
+        </Empty.Description>
+      </Empty.Header>
+    </Empty>
   );
 };

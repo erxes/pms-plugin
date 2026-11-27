@@ -1,6 +1,7 @@
-import { IconArrowUpRight, IconPlus } from '@tabler/icons-react';
+import { type Icon, IconArrowUpRight, IconPlus } from '@tabler/icons-react';
 import { Button, cn, Skeleton, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
+import { Blank } from './Blank.tsx';
 import { ErrorText } from './Page.tsx';
 import { tabRowSize } from './TabBody.tsx';
 
@@ -9,22 +10,27 @@ export const Note = ({ children }: { children: ReactNode }) => (
   <p className="px-2 py-1 text-sm text-muted-foreground">{children}</p>
 );
 
+/** A tab's child records. `empty` is what shows when there are none, with `icon` and `hint`. */
 export const RecordRows = ({
   loading,
   error,
   empty,
+  icon,
+  hint,
   children,
 }: {
   loading: boolean;
   error: { message: string } | null;
   empty: string | false;
+  icon?: Icon;
+  hint?: ReactNode;
   children: ReactNode;
 }) => {
   if (loading) return <Skeleton className="mx-2 h-8 max-w-sm" />;
 
   if (error) return <ErrorText error={error} />;
 
-  if (empty) return <Note>{empty}</Note>;
+  if (empty) return <Blank icon={icon} title={empty} hint={hint} />;
 
   return <ul className="divide-y">{children}</ul>;
 };

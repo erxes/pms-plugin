@@ -1,4 +1,5 @@
 import {
+  IconCash,
   IconMail,
   IconReceipt,
   IconReceiptRefund,
@@ -165,6 +166,8 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
         loading={false}
         error={null}
         empty={!folio.payments.length && t('No payments yet')}
+        icon={IconCash}
+        hint={t('no-payments-hint', 'Payments you record or request online show here.')}
       >
         {folio.payments.map((payment) => (
           <LineRow

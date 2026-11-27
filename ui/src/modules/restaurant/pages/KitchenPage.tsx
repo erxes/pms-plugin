@@ -1,6 +1,6 @@
 import { IconCashRegister, IconChefHat } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { buttonVariants, Card, Empty, Skeleton } from 'erxes-ui';
+import { buttonVariants, Card, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
@@ -10,6 +10,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
+import { AreaEmpty, NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import {
   FullScreenToggle,
   OutletTabs,
@@ -56,21 +57,15 @@ const PassFigures = ({ tickets, now }: { tickets: KitchenTicket[]; now: Date }) 
   );
 };
 
-const NothingToCook = () => {
+const NothingToCook = ({ outlet }: { outlet: Outlet }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Empty className="flex-1">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconChefHat />
-        </Empty.Media>
-        <Empty.Title>{t('kitchen-empty', 'Nothing to cook')}</Empty.Title>
-        <Empty.Description>
-          {t('kitchen-empty-hint', 'What waiters send from the point of sale shows here.')}
-        </Empty.Description>
-      </Empty.Header>
-    </Empty>
+    <AreaEmpty
+      icon={IconChefHat}
+      title={t('kitchen-empty-at', 'Nothing to cook at {{outlet}}', { outlet: outlet.name })}
+      hint={t('kitchen-empty-hint', 'What waiters send from the point of sale shows here.')}
+    />
   );
 };
 
@@ -108,7 +103,7 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
           ))}
         </div>
       ) : (
-        <NothingToCook />
+        !tickets.error && <NothingToCook outlet={outlet} />
       )}
     </div>
   );
@@ -124,7 +119,7 @@ const Kitchen = ({ property }: { property: ActiveProperty }) => {
   return outlet ? (
     <Tickets key={outlet.id} outlet={outlet} timezone={property.timezone} />
   ) : (
-    <NothingToCook />
+    <NoOutlets />
   );
 };
 

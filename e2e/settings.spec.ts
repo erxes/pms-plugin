@@ -98,7 +98,7 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   await switcher.click();
   await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/settings/website?property=${other.id}`);
-  await expect(page.getByText(/^Портал алга\./u)).toBeVisible();
+  await expect(page.getByText('Одоохондоо порталгүй', { exact: true })).toBeVisible();
   await expect(page.getByText('Хаяг ба токен', { exact: true })).toHaveCount(0);
   await expect(domain).toHaveValue('');
   // A new portal takes the property's name unless the member types another.

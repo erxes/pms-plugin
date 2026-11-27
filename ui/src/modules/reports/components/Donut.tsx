@@ -1,6 +1,8 @@
-import { ChartContainer, ChartTooltipContent, Empty, useFormat } from 'erxes-ui';
+import type { Icon } from '@tabler/icons-react';
+import { ChartContainer, ChartTooltipContent, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Pie, PieChart, Tooltip } from 'recharts';
+import { Blank } from '~/components/Blank.tsx';
 import { Group } from '~/components/Figures.tsx';
 
 export interface Slice {
@@ -125,7 +127,8 @@ export const Donut = ({
   slices: Slice[];
   total: number;
   formatValue: Format;
-  empty: string;
+  /** What shows when there are no slices. */
+  empty: { icon: Icon; title: string; hint: string };
 }) => {
   const { t } = useTranslation('pms');
 
@@ -153,9 +156,7 @@ export const Donut = ({
           </div>
         </div>
       ) : (
-        <Empty>
-          <Empty.Description>{empty}</Empty.Description>
-        </Empty>
+        <Blank icon={empty.icon} title={empty.title} hint={empty.hint} />
       )}
     </Group>
   );

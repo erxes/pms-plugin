@@ -1,14 +1,16 @@
-import { cn, Empty, RecordList, useOpenRecord } from 'erxes-ui';
+import { cn, RecordList, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { QueueEmpty } from '@/frontdesk/types/board.ts';
 import type { ReservationListed } from '~/lib/api.ts';
 import { RECORDS } from '~/lib/records.ts';
+import { Blank } from '~/components/Blank.tsx';
 import { DayText, RowButton } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 
 interface Props<T extends ReservationListed> {
   rows: T[];
-  empty: string;
+  empty: QueueEmpty;
   title?: string;
   day: 'checkIn' | 'checkOut';
   renderGuest: (row: T) => ReactNode;
@@ -85,13 +87,7 @@ export const BookingList = <T extends ReservationListed>({
 }: Props<T>) => {
   const id = useId();
 
-  if (!rows.length) {
-    return (
-      <Empty>
-        <Empty.Description>{empty}</Empty.Description>
-      </Empty>
-    );
-  }
+  if (!rows.length) return <Blank icon={empty.icon} title={empty.title} hint={empty.hint} />;
 
   return (
     <RecordList.Provider listId={id}>

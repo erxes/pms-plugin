@@ -28,7 +28,7 @@ import type { CheckRecord } from '@/restaurant/types.ts';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
 import { ChargeToRoomForm, CheckEditForm, VoidCheckForm } from './CheckForms.tsx';
 import { DiscountForm, SplitForm } from './CheckSettleForms.tsx';
-import { CheckLines, CheckMenu } from './CheckLines.tsx';
+import { CheckLines, CheckMenu, NoOrdering } from './CheckLines.tsx';
 
 export { CheckNew } from './CheckForms.tsx';
 
@@ -244,6 +244,7 @@ const CheckDetailOf = ({ check }: { check: CheckRecord }) => {
       <Facts check={check} />
       <CheckLines check={check} editable={editable} />
       {editable && <CheckMenu check={check} />}
+      {check.status === 'open' && !editable && <NoOrdering open />}
     </WithActions>
   );
 };

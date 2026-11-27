@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Skeleton } from 'erxes-ui';
 import type { TRecordSectionProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -86,23 +87,33 @@ const AddAsGuest = ({ customerId }: { customerId: string }) => {
   const { can } = useAccess();
   const create = useMutation(orpc.guest.create.mutationOptions(useAfterSave()));
 
-  if (!can('pms.guest.manage')) {
-    return <p className="px-2 py-1 text-xs text-muted-foreground">{t('Not a guest yet')}</p>;
-  }
+  const manage = can('pms.guest.manage');
 
   return (
-    <div className="flex flex-col items-start gap-1 p-2">
-      <Button
-        variant="secondary"
-        size="sm"
-        disabled={create.isPending}
-        onClick={() => create.mutate({ customerId })}
-      >
-        <IconUserPlus />
-        {t('Add as guest')}
-      </Button>
+    <>
+      <Blank
+        icon={FIELD_ICONS.guests}
+        title={t('Not a guest yet')}
+        hint={t(
+          'not-a-guest-hint',
+          'A guest record keeps their ID, nationality and preferences for each stay.',
+        )}
+        action={
+          manage && (
+            <Button
+              variant="secondary"
+              size="sm"
+              disabled={create.isPending}
+              onClick={() => create.mutate({ customerId })}
+            >
+              <IconUserPlus />
+              {t('Add as guest')}
+            </Button>
+          )
+        }
+      />
       <ErrorText error={create.error} />
-    </div>
+    </>
   );
 };
 

@@ -1,15 +1,24 @@
-import { IconMinus, IconPlus, IconTrash } from '@tabler/icons-react';
+import {
+  IconLock,
+  IconMinus,
+  IconPlus,
+  IconReceipt2,
+  IconReceiptOff,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { DetailSection } from '~/components/Panel.tsx';
-import { Note, RecordRows } from '~/components/RecordRows.tsx';
+import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { MenuGrid } from './MenuGrid.tsx';
+import { NoMenu } from './SetUp.tsx';
 
 const MAX_QUANTITY = 999;
 
@@ -87,6 +96,10 @@ export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: 
         loading={false}
         error={null}
         empty={!check.lines.length && t('check-empty', 'Nothing on the check yet')}
+        icon={IconReceipt2}
+        hint={
+          editable ? t('check-empty-hint', 'Pick a dish or drink from the menu below.') : undefined
+        }
       >
         {check.lines.map((line) => (
           <LineRow
@@ -119,9 +132,7 @@ export const CheckMenu = ({ check }: { check: CheckRecord }) => {
   return (
     <DetailSection title={t('Menu')}>
       {menu.data && !items.length ? (
-        <Note>
-          {t('menu-empty-outlet', 'The menu is empty: add dishes and drinks on the outlet')}
-        </Note>
+        <NoMenu size="section" />
       ) : (
         <RecordRows loading={menu.isPending} error={menu.error} empty={false}>
           <li className="p-1">
@@ -134,5 +145,27 @@ export const CheckMenu = ({ check }: { check: CheckRecord }) => {
         </RecordRows>
       )}
     </DetailSection>
+  );
+};
+
+/** In place of the menu, when nothing more can go on the check: why not. */
+export const NoOrdering = ({ open }: { open: boolean }) => {
+  const { t } = useTranslation('pms');
+
+  return open ? (
+    <Blank
+      icon={IconLock}
+      title={t('pos-view-only', 'You can view this check only')}
+      hint={t('pos-view-only-hint', 'Ordering takes the right to work checks. A manager gives it.')}
+    />
+  ) : (
+    <Blank
+      icon={IconReceiptOff}
+      title={t('pos-closed-title', 'This check is closed')}
+      hint={t(
+        'pos-closed-hint',
+        'It was paid, charged to a room or voided. Open a new check for more.',
+      )}
+    />
   );
 };

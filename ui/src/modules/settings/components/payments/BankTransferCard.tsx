@@ -2,6 +2,7 @@ import { ACCOUNT_BANKS, mongolianBank } from '@erxes/core-contract/mongolianBank
 import { Button, Form, Input, Select, Skeleton, Switch } from 'erxes-ui';
 import { useFormContext, useFormState } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
@@ -196,9 +197,9 @@ export const BankTransferCard = () => {
       ) : loading ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {t('payments-no-property', 'Add a property to choose how its guests pay.')}
-        </p>
+        <NoProperty
+          hint={t('bank-transfer-no-property-hint', 'Each property has its own transfer account.')}
+        />
       )}
     </Section>
   );

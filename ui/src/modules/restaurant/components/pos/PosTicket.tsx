@@ -1,8 +1,9 @@
-import { IconChefHat, IconDots, IconUsers } from '@tabler/icons-react';
+import { IconChefHat, IconDots, IconReceipt2, IconUsers } from '@tabler/icons-react';
 import { Button, Dialog, DropdownMenu, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DetailAction } from '~/components/Actions.tsx';
+import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -47,9 +48,17 @@ const Lines = ({
 
   if (!check.lines.length) {
     return (
-      <p className="flex flex-1 items-center justify-center p-6 text-center text-sm text-muted-foreground">
-        {t('pos-empty-check', 'Tap a dish or drink to add it.')}
-      </p>
+      <div className="flex flex-1 items-center justify-center p-4">
+        <Blank
+          icon={IconReceipt2}
+          title={t('check-empty', 'Nothing on the check yet')}
+          hint={
+            check.status === 'open'
+              ? onPick && t('pos-empty-check', 'Tap a dish or drink to add it.')
+              : t('pos-check-closed', 'This check is closed: nothing more goes on it.')
+          }
+        />
+      </div>
     );
   }
 

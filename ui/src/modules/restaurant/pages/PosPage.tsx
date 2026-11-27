@@ -2,11 +2,10 @@ import {
   IconArrowLeft,
   IconCashRegister,
   IconPencil,
-  IconChefHat,
   IconToolsKitchen2,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, buttonVariants, Empty, Skeleton } from 'erxes-ui';
+import { Button, buttonVariants, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -20,6 +19,8 @@ import { CoversDialog } from '@/restaurant/components/pos/CoversDialog.tsx';
 import { PosFloor } from '@/restaurant/components/pos/PosFloor.tsx';
 import { PosMenu } from '@/restaurant/components/pos/PosMenu.tsx';
 import { PosTicket } from '@/restaurant/components/pos/PosTicket.tsx';
+import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
+import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import { FullScreenToggle, OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
 import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
 import { CHECK_QUERY, useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
@@ -72,9 +73,7 @@ const Order = ({
             onPick={(item) => add.mutate({ checkId, itemId: item.id })}
           />
         ) : (
-          <p className="p-6 text-center text-sm text-muted-foreground">
-            {t('pos-check-closed', 'This check is closed: nothing more goes on it.')}
-          </p>
+          check.data && <NoOrdering open={check.data.status === 'open'} />
         )}
       </div>
       <ErrorText error={check.error} />
@@ -123,29 +122,6 @@ const Floor = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => voi
         }
       />
     </div>
-  );
-};
-
-export const NoOutlets = () => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Empty className="flex-1">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconChefHat />
-        </Empty.Media>
-        <Empty.Title>{t('no-outlets', 'No restaurants or bars yet')}</Empty.Title>
-        <Empty.Description>
-          {t('no-outlets-hint-short', 'Add a restaurant or bar in Outlets first')}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <Link to="/pms/settings/outlets" className={buttonVariants({ variant: 'default' })}>
-          {t('Outlets')}
-        </Link>
-      </Empty.Content>
-    </Empty>
   );
 };
 

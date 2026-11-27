@@ -5,6 +5,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { NoHalls, NoTables } from '@/restaurant/components/SetUp.tsx';
 import { useHalls, useOpenChecks, useTables } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckListed, FloorTable, Hall, Outlet, OutletTable } from '@/restaurant/types.ts';
 import { Area, BusyTile, FreeTile, TILE } from './FloorTiles.tsx';
@@ -153,6 +154,44 @@ const HallTiles = ({
   </Area>
 );
 
+/** The hall picked, as its plan or its tables as tiles, or what is missing to seat guests. */
+const HallArea = ({
+  outlet,
+  hall,
+  view,
+  tables,
+  checks,
+  actions,
+}: {
+  outlet: Outlet;
+  hall: Hall | undefined;
+  view: View;
+  tables: OutletTable[];
+  checks: CheckListed[];
+  actions: FloorActions;
+}) => {
+  const { t } = useTranslation('pms');
+
+  if (!hall) {
+    return (
+      <NoHalls
+        hint={t(
+          'pos-no-halls',
+          'Draw a hall and its tables to seat guests. Takeaway still opens below.',
+        )}
+      />
+    );
+  }
+
+  if (view === 'plan') {
+    return <FloorPlan outlet={outlet} hall={hall} checks={checks} actions={actions} />;
+  }
+
+  if (!tables.length) return <NoTables hall={hall} />;
+
+  return <HallTiles hall={hall} tables={tables} checks={checks} actions={actions} />;
+};
+
 /**
  * The outlet's floor, hall by hall: its plan, or its tables as tiles. A free table opens a check
  * at a tap, a taken one shows its check: what it is at, how long it has sat, and what waits at
@@ -207,12 +246,14 @@ export const PosFloor = ({
         onHall={(id) => set(HALL_QUERY, id)}
         onView={(next) => set(VIEW_QUERY, next)}
       />
-      {hall && view === 'plan' && (
-        <FloorPlan outlet={outlet} hall={hall} checks={checks} actions={actions} />
-      )}
-      {hall && view === 'list' && (
-        <HallTiles hall={hall} tables={inHall} checks={checks} actions={actions} />
-      )}
+      <HallArea
+        outlet={outlet}
+        hall={hall}
+        view={view}
+        tables={inHall}
+        checks={checks}
+        actions={actions}
+      />
       <Area name={t('Without a table')} count={elsewhere.length}>
         {elsewhere.map((check) => (
           <BusyTile

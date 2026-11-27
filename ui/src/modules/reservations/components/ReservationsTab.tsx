@@ -5,6 +5,7 @@ import { Money, Stay } from '~/components/Cells.tsx';
 import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { TabBody } from '~/components/TabBody.tsx';
@@ -41,7 +42,9 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
             ? { message: t('no-reservations-access', 'Your role doesn’t include reservations.') }
             : error)
         }
-        empty={!items.length && t('No reservations')}
+        empty={!items.length && t('no-reservations', 'No reservations yet')}
+        icon={FIELD_ICONS.reservation}
+        hint={t('customer-no-reservations-hint', 'Their stays show here once they book.')}
       >
         {items.map((reservation) => (
           <RecordRow

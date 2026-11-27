@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Checkbox, Label, Skeleton, Switch } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
@@ -199,9 +200,9 @@ export const WebsiteApi = () => {
       ) : loading ? (
         <Skeleton className="h-40 w-full" />
       ) : (
-        <p className="text-sm text-muted-foreground">
-          {t('website-no-property', 'Add a property to connect its booking website.')}
-        </p>
+        <NoProperty
+          hint={t('website-no-property', 'Add a property to connect its booking website.')}
+        />
       )}
     </ApiCard>
   );

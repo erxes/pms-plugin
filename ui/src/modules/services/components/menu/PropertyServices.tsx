@@ -1,3 +1,4 @@
+import { IconBellRinging } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { editorText, type TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -23,6 +24,11 @@ export const PropertyServices = ({ contentId }: TRecordSlotProps) => {
         loading={menu.isPending}
         error={menu.error}
         empty={!lines.length && t('No services yet')}
+        icon={IconBellRinging}
+        hint={t(
+          'no-services-hint',
+          'Add what guests can order during a stay: a massage, the pool, a sauna.',
+        )}
       >
         {lines.map((line) => (
           <RecordRow

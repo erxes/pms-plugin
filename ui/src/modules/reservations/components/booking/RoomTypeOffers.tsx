@@ -3,6 +3,8 @@ import { Accordion, Badge, Button, ChoiceboxGroup, Collapsible, useMoney } from 
 import { useTranslation } from 'react-i18next';
 import type { Available, Offer, RoomTypeOffersProps } from '@/reservations/types/booking.ts';
 import { bookable } from '@/reservations/utils/offerSelection.ts';
+import { Blank } from '~/components/Blank.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { OfferChoice } from './OfferChoice.tsx';
 import { RefusedOffers } from './RefusedOffers.tsx';
 
@@ -106,7 +108,14 @@ export const RoomTypeOffers = ({ item, currency, selectedRate, onChoose }: RoomT
             </Collapsible>
           )}
           {!offers.length && (
-            <p className="text-xs text-muted-foreground">{t('No active rate plans')}</p>
+            <Blank
+              icon={FIELD_ICONS.ratePlan}
+              title={t('No active rate plans')}
+              hint={t(
+                'offers-no-rate-plans-hint',
+                'Activate a rate plan for this room type in Rates.',
+              )}
+            />
           )}
         </div>
       </Accordion.Panel>

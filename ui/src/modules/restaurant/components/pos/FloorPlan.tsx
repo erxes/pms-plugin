@@ -1,16 +1,13 @@
 import { footprintCorners } from '@pms/api/outline';
-import { IconArmchair } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { buttonVariants, Empty, Skeleton } from 'erxes-ui';
+import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { ErrorText } from '~/components/Page.tsx';
-import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
-import { hallPath } from '@/restaurant/components/OutletHalls.tsx';
 import { Fixtures } from '@/restaurant/components/floor/Fixtures.tsx';
 import { boundsOf } from '@/restaurant/components/floor/geometry.ts';
 import { Room } from '@/restaurant/components/floor/Room.tsx';
+import { NoTables } from '@/restaurant/components/SetUp.tsx';
 import { useUpcomingBookings } from '@/restaurant/hooks/useBookings.ts';
 import type {
   CheckListed,
@@ -21,35 +18,6 @@ import type {
   TableBooking,
 } from '@/restaurant/types.ts';
 import { type FloorActions, TableMark } from './FloorTableMark.tsx';
-
-/** A hall with no tables yet: a manager draws them on its plan. */
-const NoTables = ({ hall }: { hall: Hall }) => {
-  const { t } = useTranslation('pms');
-  const { can } = useAccess();
-
-  return (
-    <Empty className="my-6">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconArmchair />
-        </Empty.Media>
-        <Empty.Title>
-          {t('no-hall-tables', 'No tables in {{hall}}', { hall: hall.name })}
-        </Empty.Title>
-        <Empty.Description>
-          {t('no-hall-tables-hint', 'Place the tables on its floor plan to seat guests here.')}
-        </Empty.Description>
-      </Empty.Header>
-      {can('pms.hall.manage') && (
-        <Empty.Content>
-          <Link to={hallPath(hall.id)} className={buttonVariants({ variant: 'default' })}>
-            {t('edit-floor', 'Edit floor plan')}
-          </Link>
-        </Empty.Content>
-      )}
-    </Empty>
-  );
-};
 
 const Drawing = ({
   floor,

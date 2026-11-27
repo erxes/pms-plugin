@@ -1,5 +1,6 @@
 import { Spinner, type TRecordDraftProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useReservationBooking } from '@/reservations/hooks/booking/useReservationBooking.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
@@ -63,20 +64,13 @@ const ReservationWizard = ({
 };
 
 export const ReservationNew = (props: TRecordDraftProps) => {
-  const { t } = useTranslation('pms');
   const { property, loading, error } = useProperty();
   const propertyId = given(props.defaults.propertyId) ?? property?.id;
 
   if (loading) return <Spinner area="lg" />;
 
   if (!propertyId) {
-    return error ? (
-      <ErrorText error={error} />
-    ) : (
-      <p className="p-4 text-sm text-muted-foreground">
-        {t('no-property', 'Add a property first')}
-      </p>
-    );
+    return error ? <ErrorText error={error} /> : <NoProperty />;
   }
 
   return <ReservationWizard key={propertyId} {...props} propertyId={propertyId} />;

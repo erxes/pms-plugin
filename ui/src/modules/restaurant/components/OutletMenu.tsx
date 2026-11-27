@@ -65,6 +65,8 @@ const MenuOf = ({ outlet }: { outlet: Outlet }) => {
         loading={menu.isPending}
         error={menu.error}
         empty={menu.data?.length === 0 && t('menu-empty-outlet-short', 'No dishes or drinks yet')}
+        icon={IconToolsKitchen2}
+        hint={t('outlet-menu-empty-hint', 'Waiters order from what this outlet sells.')}
       >
         {menu.data?.map((item) => (
           <ItemRow key={item.id} item={item} editable={editable} />

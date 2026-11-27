@@ -1,7 +1,9 @@
-import { IconChartBar, IconRefresh } from '@tabler/icons-react';
-import { Button, Skeleton } from 'erxes-ui';
+import { IconChartBar } from '@tabler/icons-react';
+import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { orpc } from '~/orpc.ts';
+import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
@@ -22,15 +24,7 @@ export const ReportsPage = () => {
       fixed
       actions={
         <>
-          <Button
-            size="icon"
-            variant="ghost"
-            aria-label={t('Refresh')}
-            disabled={summary.isFetching}
-            onClick={() => void summary.refetch()}
-          >
-            <IconRefresh />
-          </Button>
+          <RefreshButton queryKeys={[orpc.report.summary.key()]} />
           <ReportPeriod range={range} today={today} selection={selection} />
         </>
       }

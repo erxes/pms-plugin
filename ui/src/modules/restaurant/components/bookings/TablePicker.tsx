@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { cn, Toggle } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { orpc } from '~/orpc.ts';
 import type { FreeTables } from '@/restaurant/types.ts';
@@ -49,6 +50,22 @@ export interface PickAt {
   minutes: number;
   partySize: number;
 }
+
+/** A hall to book tables in that has none drawn yet. */
+const NoTablesYet = ({ hall, closed }: { hall: string; closed: ReactNode }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <>
+      {closed}
+      <p role="alert" className="text-xs text-warning-text">
+        {t('hall-no-tables-yet', '{{hall}} has no tables yet: draw them on its floor plan.', {
+          hall,
+        })}
+      </p>
+    </>
+  );
+};
 
 /**
  * The hall's tables to pick from, each with its seats or that a booking holds it then. A held
@@ -105,6 +122,8 @@ export const TablePicker = ({
       </>
     );
   }
+
+  if (hall && !tables.length) return <NoTablesYet hall={hall.name} closed={closed} />;
 
   return (
     <div className="flex flex-col gap-2">
