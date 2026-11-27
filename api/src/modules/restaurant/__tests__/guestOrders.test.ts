@@ -1,6 +1,7 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
+import { fakeCore } from '#/test/fake-core.ts';
 import { payableInvoices } from '#/test/fake-payments.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 import { paidIn, servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
@@ -236,6 +237,19 @@ describe('guest orders from a table’s QR code', () => {
     const body = { lines: [{ dishId: dish.id, quantity: 1 }], idempotencyKey: 'order-paid' };
     const { id } = Order.parse((await call(`/tables/${table}/orders`, key, body)).body);
     const [invoice] = payableInvoices(org);
+
+    // Less than the order costs reaches its folio first: the kitchen waits for the rest.
+    const part = await fakeCore.forOrg(org).payments.createInvoice({
+      amount: 1,
+      referenceType: 'pms_folio',
+      referenceId: invoice?.referenceId ?? '',
+    });
+
+    await paidInCore(org, part.id);
+    await expect(call(`/orders/${id}`, key)).resolves.toMatchObject({
+      status: 200,
+      body: { status: 'pending' },
+    });
 
     await paidInCore(org, invoice?.id ?? '');
     await expect(call(`/orders/${id}/pay`, key, {})).resolves.toMatchObject({

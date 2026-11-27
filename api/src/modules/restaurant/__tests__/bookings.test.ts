@@ -97,6 +97,56 @@ describe('table bookings', () => {
     ).resolves.toMatchObject({ status: 'booked' });
   });
 
+  it('checks a booking again for any change to its place, and none to its guest', async () => {
+    const { client, outlet, hallId, one, two } = await floor();
+    const terrace = await client.outlet.addHall({ outletId: outlet.id, name: 'Terrace' });
+
+    const outside = await client.outlet.addTables({
+      outletId: outlet.id,
+      hallId: terrace.id,
+      names: ['3'],
+    });
+
+    const three = outside.find((table) => table.name === '3')?.id ?? '';
+    const lunch = { hallId, startsAt: at(12), endsAt: at(14), ...guest };
+    const booking = await client.tableBooking.create({ ...lunch, tableIds: [one, two] });
+
+    await expect(
+      client.tableBooking.update({ id: booking.id, hallId: terrace.id }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'A table is not in Terrace',
+      data: { record: 'outlet_table' },
+    });
+    await expect(
+      client.tableBooking.update({ id: booking.id, wholeHall: true, tableIds: [one, two] }),
+    ).rejects.toMatchObject({ code: 'WRONG_PLACE' });
+    await expect(
+      client.tableBooking.update({ id: booking.id, tableIds: [one, three] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'outlet_table' } });
+
+    await client.outlet.update({ id: outlet.id, opensAt: '13:00', closesAt: '22:00' });
+
+    await expect(
+      client.tableBooking.update({ id: booking.id, tableIds: [one] }),
+    ).rejects.toMatchObject({ code: 'SERVICE_CLOSED', data: { opensAt: '13:00' } });
+    await expect(
+      client.tableBooking.update({ id: booking.id, guestName: 'Dorj' }),
+    ).resolves.toMatchObject({
+      guestName: 'Dorj',
+      hallId,
+      tableNames: ['1', '2'],
+      wholeHall: false,
+    });
+    await expect(
+      client.tableBooking.update({ id: 'no-such-booking', guestName: 'Dorj' }),
+    ).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      message: 'No such table booking',
+      data: { record: 'table_booking' },
+    });
+  });
+
   it('keeps a hall that a booking still to come holds', async () => {
     const { client, hallId, one } = await floor();
 

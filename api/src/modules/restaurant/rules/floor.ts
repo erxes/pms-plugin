@@ -21,6 +21,26 @@ import {
 
 const { orgId: _hallOrg, ...hallColumns } = getTableColumns(outletHalls);
 
+/** A table added in a batch: a 4 × 4 square, two units clear of the walls and the others. */
+export const BATCH_TABLE = { width: 4, height: 4 };
+export const BATCH_GAP = 2;
+
+const PER_ROW = 6;
+const STEP = BATCH_TABLE.width + BATCH_GAP;
+
+/** The rows a plan's depth holds: past it, a row takes more tables instead. */
+const MOST_ROWS = Math.floor((PLAN_UNITS - BATCH_GAP) / STEP);
+
+/** A new hall's size for `count` batch tables: rows of six, or longer rows once the plan is full. */
+export const batchHallSize = (count: number) => {
+  const perRow = Math.max(PER_ROW, Math.ceil(count / MOST_ROWS));
+
+  return {
+    width: BATCH_GAP + STEP * Math.min(count, perRow),
+    depth: BATCH_GAP + STEP * Math.ceil(count / perRow),
+  };
+};
+
 export { hallColumns };
 
 /** A corner of the room, in whole grid units within the floor plan. */

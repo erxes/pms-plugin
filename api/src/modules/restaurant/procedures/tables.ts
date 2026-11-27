@@ -2,24 +2,23 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { outletHalls, outletTables, PLAN_UNITS } from '#/db/schema/restaurant.ts';
+import { outletHalls, outletTables } from '#/db/schema/restaurant.ts';
 import { reads, writes } from '#/orpc.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { loadOutlet, OutletTable, tablesOf } from '../models/model.ts';
-import { hallColumns, hallTables, loadHall, TableName } from '../rules/floor.ts';
+import {
+  BATCH_GAP,
+  BATCH_TABLE,
+  batchHallSize,
+  hallColumns,
+  hallTables,
+  loadHall,
+  TableName,
+} from '../rules/floor.ts';
 import { freeSpots, type Footprint } from '../rules/outline.ts';
 import { nameTaken } from '../services/hallTables.ts';
 import { insertHall } from './halls.ts';
-
-/** A table added in a batch: a 4 × 4 square, two units clear of the others. */
-const SQUARE = { width: 4, height: 4 };
-const GAP = 2;
-const PER_ROW = 6;
-const STEP = SQUARE.width + GAP;
-
-/** The rows a plan's depth holds: past it, a row takes more tables instead. */
-const MOST_ROWS = Math.floor((PLAN_UNITS - GAP) / STEP);
 
 const tables = reads(PERMISSIONS.view)
   .route({ summary: "List an outlet's tables with their hall and place on its floor" })
@@ -38,14 +37,7 @@ const hallFor = async (tx: Tx, orgId: string, outletId: string, name: string, co
 
   if (first) return first;
 
-  const perRow = Math.max(PER_ROW, Math.ceil(count / MOST_ROWS));
-
-  return insertHall(tx, orgId, {
-    outletId,
-    name,
-    width: GAP + STEP * Math.min(count, perRow),
-    depth: GAP + STEP * Math.ceil(count / perRow),
-  });
+  return insertHall(tx, orgId, { outletId, name, ...batchHallSize(count) });
 };
 
 /**
@@ -82,7 +74,7 @@ const addTables = writes(PERMISSIONS.hallManage)
     const standing: Omit<Footprint, 'rotation'>[] = await hallTables(tx, room.id);
 
     const placed = input.names.map((name, index) => {
-      const [spot] = freeSpots(room, SQUARE, standing, GAP);
+      const [spot] = freeSpots(room, BATCH_TABLE, standing, BATCH_GAP);
 
       if (!spot) {
         throw fail('NO_ROOM', `${room.name} has no room for ${input.names.length - index} more`, {
@@ -90,9 +82,9 @@ const addTables = writes(PERMISSIONS.hallManage)
         });
       }
 
-      standing.push({ ...spot, ...SQUARE });
+      standing.push({ ...spot, ...BATCH_TABLE });
 
-      return { name, seats: input.seats, ...spot, ...SQUARE };
+      return { name, seats: input.seats, ...spot, ...BATCH_TABLE };
     });
 
     await tx

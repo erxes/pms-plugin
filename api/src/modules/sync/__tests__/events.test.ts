@@ -159,7 +159,7 @@ describe('events from core', () => {
 
     await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
     await expect(client.service.list({ propertyId: place.property.id })).resolves.toMatchObject([
-      { id: line.id, name: 'Thai massage' },
+      { id: line.id, name: 'Thai massage', active: true },
     ]);
   });
 

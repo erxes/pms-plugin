@@ -298,7 +298,11 @@ describe('a hall’s floor plan', () => {
       data: { tables: 'Bat' },
     };
 
-    await expect(client.outlet.saveHall({ ...plan, tables: [] })).rejects.toMatchObject(held);
+    // Saved as it is, the hall keeps the table the booking holds.
+    const kept = await client.outlet.saveHall(plan);
+
+    expect(kept.tables.map((table) => table.id)).toEqual([six]);
+    await expect(client.outlet.saveHall({ ...kept, tables: [] })).rejects.toMatchObject(held);
     // A table the booking does not hold goes.
     await expect(
       client.outlet.saveHall({ ...main, tables: main.tables.filter((table) => table.id === one) }),
