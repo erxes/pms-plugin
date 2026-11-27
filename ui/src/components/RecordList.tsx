@@ -193,10 +193,10 @@ export const column = <T extends object>(
 
     return (
       <span
-        className="flex items-center gap-1 py-1 font-sans leading-tight whitespace-normal normal-case"
+        className="@container flex items-center gap-1 py-1 font-sans leading-tight whitespace-normal normal-case"
         title={label}
       >
-        <Icon className="size-4 shrink-0" aria-hidden />
+        <Icon className="hidden size-4 shrink-0 @min-[5rem]:block" aria-hidden />
         <span className="min-w-0 wrap-anywhere">{label}</span>
       </span>
     );

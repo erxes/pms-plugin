@@ -2,6 +2,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Checkbox, Label, Skeleton, Switch } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { WEBSITE_GROUPS } from '@pms/api/website-groups';
 import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -12,7 +13,6 @@ import { AddressCard } from '@/settings/components/website/AddressCard.tsx';
 import { DomainCard } from '@/settings/components/website/DomainCard.tsx';
 import { PortalCard } from '@/settings/components/website/PortalCard.tsx';
 import type { Access, Group, Save } from '@/settings/types/websiteAccess.ts';
-import { GROUP_ORDER } from '@/settings/constants/websiteAccess.ts';
 
 /** The page's first card: the switch and what the website may call. */
 const ApiCard = ({ children }: { children: ReactNode }) => {
@@ -126,7 +126,7 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">{t('What the website can do')}</span>
         <ul className="flex flex-col divide-y rounded-md border">
-          {GROUP_ORDER.map((group) => (
+          {WEBSITE_GROUPS.map((group) => (
             <CheckRow
               key={group}
               label={groups[group].name}

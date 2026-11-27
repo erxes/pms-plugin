@@ -44,7 +44,7 @@ Each room type in `GET /properties/{id}` has:
 
 ## Availability
 
-`checkIn` and `checkOut` are `YYYY-MM-DD` in the property's time zone; the check-out day is free for the next guest. A stay is 1 to 365 nights, from today on. `available` is the fewest rooms free on any night. A sold-out room type lists no offers. An offer with `price: null` gives the reason in `unavailable` (minimum stay, too many guests, no price for a night).
+`checkIn` and `checkOut` are `YYYY-MM-DD` in the property's time zone; the check-out day is free for the next guest. A stay is 1 to 365 nights, from today on. `available` is the fewest rooms free on any night. A sold-out room type lists no offers. An offer with `price: null` gives the reason in `unavailable` (minimum stay, too many guests, no price for a night). A `roomTypeId` that does not exist answers 404, and one of another property answers 400 `WRONG_PROPERTY`, the same as `POST /holds`.
 
 A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 days or less before check-in costs half the stay. A rate plan without its own rules uses the organisation's.
 

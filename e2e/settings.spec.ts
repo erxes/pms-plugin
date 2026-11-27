@@ -118,6 +118,32 @@ test('website settings stay with the selected property', async ({ page, pms, hot
   await expectAccessible(page);
 });
 
+test('the website’s restaurant access shows beside the others and is kept', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const propertyId = hotel.property.id;
+
+  await pms.website.update({ propertyId, enabled: true, access: ['catalog'] });
+  await page.goto(`/pms/settings/website?property=${propertyId}`);
+
+  for (const name of ['Каталог', 'Сул өрөө', 'Захиалга']) {
+    await expect(page.getByRole('checkbox', { name: new RegExp(`^${name}`, 'u') })).toBeVisible();
+  }
+
+  // Table QR ordering on the hotel's site needs it.
+  const restaurant = page.getByRole('checkbox', { name: /^Ресторан/u });
+
+  await expect(restaurant).not.toBeChecked();
+  await restaurant.click();
+  await expect
+    .poll(async () => (await pms.website.get({ propertyId })).access)
+    .toEqual(['catalog', 'restaurant']);
+  await page.reload();
+  await expect(restaurant).toBeChecked();
+});
+
 test('Tax and receipts has how the receipts print, with the way to eBarimt’s setup', async ({
   page,
 }) => {

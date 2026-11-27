@@ -8,7 +8,7 @@ import { inOrder } from '#/lib/sequence.ts';
 import { reads } from '#/orpc.ts';
 import { PriceSnapshot } from '#/db/schema/reservations.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
-import { RoomType } from '#/modules/properties/procedures/roomTypes.ts';
+import { loadRoomType, RoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { quote, ratePlanColumns } from '#/modules/rates/services/quote.ts';
 import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
 import { assertDates } from '#/modules/reservations/models/model.ts';
@@ -17,7 +17,7 @@ import type { Night } from '#/modules/inventory/types/availability.ts';
 import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import type { RoomTypeRow } from '../availability.ts';
-import { found, isConflict } from '#/lib/errors.ts';
+import { fail, found, isConflict } from '#/lib/errors.ts';
 
 const Stay = z.object({
   propertyId: Id,
@@ -94,6 +94,10 @@ export const searchStay = async (
   const rules = await rulesFor(tx, owner, property);
 
   assertDates(input, rules.today);
+
+  // A room type asked for by id is refused when it does not exist, as a hold for it would be.
+  if (input.roomTypeId && (await loadRoomType(tx, input.roomTypeId)).propertyId !== property.id)
+    throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 
   const types = await tx
     .select(roomTypeColumns)

@@ -17,7 +17,8 @@
     "./dates": "./src/lib/dates.ts",
     "./outline": "./src/modules/restaurant/rules/outline.ts",
     "./stay-dates": "./src/modules/stays/rules/departure.ts",
-    "./translations": "./src/manifest/translations.ts"
+    "./translations": "./src/manifest/translations.ts",
+    "./website-groups": "./src/modules/website/rules/groups.ts"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=../.env --import ./src/runtime/telemetry.ts --watch-path=src src/main.ts",
