@@ -28,7 +28,7 @@ export const isTimezone = (timezone: string) => {
   }
 };
 
-const partsIn = (timezone: string, at: Date) => {
+export const partsIn = (timezone: string, at: Date) => {
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
     year: 'numeric',

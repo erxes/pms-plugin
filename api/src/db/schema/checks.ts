@@ -94,6 +94,8 @@ export const checkLines = table(
     productId: text().notNull(),
     name: text().notNull(),
     quantity: integer().notNull().default(1),
+    /** The outlet price before automatic rules. Older lines use their original unit price. */
+    baseUnitPrice: money(),
     unitPrice: money().notNull(),
     note: text().notNull().default(''),
     status: text({ enum: LINE_STATUSES }).notNull().default('new'),

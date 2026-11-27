@@ -179,6 +179,14 @@ Amounts are integers in the currency's smallest unit. The price of a reservation
 nights already quoted. Room nights are posted to the folio at check-in, once each. A charge sent by
 another system with `sourceType` and `sourceId` is posted once however often it is sent.
 
+### Automatic pricing
+
+In **PMS → Pricing rules**, a rate manager creates a draft for one property and one sale type. A member with rate publishing permission can activate it. **Try a price** checks the saved rule, even in draft, using the property's clock. The preview changes no orders.
+
+Product selection uses the linked core product. Dish category selection uses the category on the menu item. An excluded product does not qualify. Every matching rule starts at the same base unit price. The lowest eligible price wins. A rule can set a fixed unit price, subtract an amount, or take a percentage off. Money is rounded in minor units and a price can reach zero. For example, three dishes at 10,000 with 10% off from three units cost 27,000 before additional tax. Quantity conditions count nights for a room, units of the same product in a restaurant basket, or units in one service request. The subtotal threshold uses the gross basket before discount and tax. Staff discounts are applied separately after automatic pricing.
+
+A schedule can check order creation, checkout, or either instant. Window times use the hotel's zone. An overnight window belongs to the day it starts and excludes its end time. For rooms and services, the sale happens when the guest accepts the price. Unchanged reservation nights and placed service orders keep their agreed prices. A restaurant list shows last-saved ticket amounts; an open check is priced again for the bill. Settled checks and submitted QR orders keep the charge agreed for payment.
+
 ## Events
 
 All sixteen events of the standard are published through `core_publish_event` in the transaction

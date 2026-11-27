@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { addCustomer, addProduct } from '#/test/fake-core.ts';
 import { clientAs, daysFromNow, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
+import { inHouse, MASSAGE, signedInGuest } from './serviceGuest.ts';
 import { sender, servedApp, websiteKey } from '#/test/website.ts';
 
 const send = sender(servedApp());
@@ -15,9 +16,6 @@ beforeAll(async () => {
 
 /** Ten in the morning on the stay's second day, inside the massage's hours. */
 const WANTED = `${daysFromNow(1)}T10:00:00.000Z`;
-
-/** ₮80,000 in the currency's smallest unit. */
-const MASSAGE = 8_000_000;
 
 /** What a guest's app sends: the service, and a key so sending it twice orders once. */
 const asked = (serviceId: string, idempotencyKey = `first-${serviceId}`) => ({
@@ -42,56 +40,9 @@ const GuestOrder = z.strictObject({
 });
 
 /** A signed-in guest with a booking made at the desk, at a hotel whose menu has massage. */
-const signedInGuest = async () => {
-  const org = newOrg();
-  const client = clientAs(org);
-  const place = await hotel(client);
-
-  const key = await websiteKey(client, place.property.id);
-
-  const customer = addCustomer(org, { firstName: 'Saraa', primaryEmail: 'saraa@example.com' });
-  const token = await tokenFor(org, customer.id);
-
-  const product = await addProduct(org, {
-    name: 'Massage',
-    kind: 'service',
-    price: MASSAGE,
-    currency: 'MNT',
-  });
-
-  const massage = await client.service.create({
-    propertyId: place.property.id,
-    productId: product.id,
-    description: 'Sixty minutes',
-    opensAt: '08:00',
-    closesAt: '18:30',
-    durationMinutes: 60,
-  });
-
-  const reservation = await client.reservation.create({
-    ...stayOf(place, 0, 2),
-    roomId: place.rooms[0]?.id,
-    customerId: customer.id,
-    guests: [{ customerId: customer.id }],
-    confirm: true,
-  });
-
-  const path = `/portal/v1/me/reservations/${reservation.number}`;
-
-  return { org, client, place, key, token, product, massage, reservation, path };
-};
-
-const inHouse = async () => {
-  const setup = await signedInGuest();
-
-  await setup.client.stay.checkIn({ reservationId: setup.reservation.id });
-
-  return setup;
-};
-
 describe('guest service orders', () => {
   it('lets a guest in the house order from the menu, see the order and cancel it', async () => {
-    const { client, key, token, massage, reservation, path } = await inHouse();
+    const { client, key, token, massage, reservation, path } = await inHouse(tokenFor);
 
     const menu = await send(`${path}/services`, { key, token });
 
@@ -156,7 +107,7 @@ describe('guest service orders', () => {
   });
 
   it('shows the menu before check-in, but takes orders only in the house', async () => {
-    const { key, token, massage, path } = await signedInGuest();
+    const { key, token, massage, path } = await signedInGuest(tokenFor);
 
     expect((await send(`${path}/services`, { key, token })).status).toBe(200);
     await expect(
@@ -165,7 +116,7 @@ describe('guest service orders', () => {
   });
 
   it("keeps out other guests, other hotels' guests and other stays' orders", async () => {
-    const { org, client, place, key, token, massage, path } = await inHouse();
+    const { org, client, place, key, token, massage, path } = await inHouse(tokenFor);
     const stranger = addCustomer(org, { firstName: 'Other' });
     const strangerToken = await tokenFor(org, stranger.id);
     const elsewhere = newOrg();
@@ -229,7 +180,7 @@ describe('guest service orders', () => {
   });
 
   it('leaves an order staff accepted to the hotel', async () => {
-    const { client, key, token, massage, path } = await inHouse();
+    const { client, key, token, massage, path } = await inHouse(tokenFor);
     const ordered = await send(`${path}/orders`, { key, token, body: asked(massage.id) });
     const { id } = GuestOrder.parse(ordered.body);
 
@@ -244,7 +195,7 @@ describe('guest service orders', () => {
   });
 
   it('stops ordering once the hotel turns its website off', async () => {
-    const { client, place, key, token, massage, path } = await inHouse();
+    const { client, place, key, token, massage, path } = await inHouse(tokenFor);
 
     await client.website.update({ propertyId: place.property.id, enabled: false, access: [] });
 
@@ -256,7 +207,7 @@ describe('guest service orders', () => {
   });
 
   it('tells the guest when tax comes on top of the price', async () => {
-    const { client, place, key, token, massage, path } = await inHouse();
+    const { client, place, key, token, massage, path } = await inHouse(tokenFor);
 
     await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
 
@@ -270,7 +221,7 @@ describe('guest service orders', () => {
   });
 
   it('orders once when the app sends an order twice', async () => {
-    const { org, client, place, key, token, massage, reservation, path } = await inHouse();
+    const { org, client, place, key, token, massage, reservation, path } = await inHouse(tokenFor);
     const first = await send(`${path}/orders`, { key, token, body: asked(massage.id) });
     const again = await send(`${path}/orders`, { key, token, body: asked(massage.id) });
 
@@ -301,7 +252,7 @@ describe('guest service orders', () => {
   });
 
   it('stops a stay at twenty open orders, and takes more once some are settled', async () => {
-    const { client, key, token, massage, reservation, path } = await inHouse();
+    const { client, key, token, massage, reservation, path } = await inHouse(tokenFor);
     const open = [];
 
     for (let count = 0; count < 20; count += 1) {
@@ -325,7 +276,7 @@ describe('guest service orders', () => {
   });
 
   it("hides a guest's services and orders from another property's website", async () => {
-    const { org, client, reservation, key, token, massage, path } = await inHouse();
+    const { org, client, reservation, key, token, massage, path } = await inHouse(tokenFor);
     const other = await hotel(client);
     const otherKey = await websiteKey(client, other.property.id);
 

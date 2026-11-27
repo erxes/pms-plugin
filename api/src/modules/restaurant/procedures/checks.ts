@@ -2,11 +2,13 @@ import { inMajorUnits } from '#/lib/money.ts';
 import { and, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { CHECK_STATUSES, checks } from '#/db/schema/checks.ts';
-import { reads, writes } from '#/orpc.ts';
+import { needs, reads, writes } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { inHouseFor } from '#/modules/services/queries/stays.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
@@ -24,6 +26,8 @@ import {
   subtotalSql,
 } from '../models/model.ts';
 import { openCheck, tableAt } from '../services/openCheck.ts';
+import { chargedTotal } from '../queries/charged.ts';
+import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts';
 import { chargesOf, dueOf } from '../services/pricing.ts';
 import { lineProcedures } from './lines.ts';
 import { settleProcedures } from './settle.ts';
@@ -84,33 +88,79 @@ const list = reads(PERMISSIONS.checkView)
  * its own, that folio says what was paid and what is left. One charged to a room is the stay's to
  * pay, with the rest of its folio, so it shows neither.
  */
+const CheckDetail = Check.extend({
+  lines: z.array(CheckLine),
+  tax: z.int(),
+  due: z.int(),
+  paid: z.int().nullable(),
+  balance: z.int().nullable(),
+});
+
+const detail = async (tx: Tx, member: PluginMember, id: string, review: boolean) => {
+  await tx
+    .select({ id: checks.id })
+    .from(checks)
+    .where(eq(checks.id, id))
+    .for(review ? 'update' : 'share');
+  const check = await loadCheck(tx, id);
+
+  const lines =
+    check.status === 'open'
+      ? await (review ? refreshCheckPrices : quotedCheckLines)(tx, check)
+      : await linesOf(tx, id);
+
+  const subtotal = lines.reduce((sum, line) => sum + line.unitPrice * line.quantity, 0);
+
+  const discount =
+    check.discountKind === 'percent'
+      ? Math.round((subtotal * check.discountValue) / 100)
+      : Math.min(subtotal, check.discountValue);
+
+  const priced = { ...check, subtotal, discount, total: subtotal - discount };
+
+  const bill =
+    check.status === 'closed'
+      ? await chargedTotal(
+          tx,
+          check.id,
+          lines.map((line) => line.id),
+        )
+      : dueOf(
+          chargesOf(
+            await rulesFor(tx, member, await loadProperty(tx, check.propertyId)),
+            priced,
+            lines,
+          ),
+        );
+
+  const folio = check.folioId && !check.reservationId ? await totalOf(tx, check.folioId) : null;
+
+  return {
+    ...priced,
+    lines,
+    ...bill,
+    paid: folio && folio.paid - folio.refunded,
+    balance: folio?.balance ?? null,
+  };
+};
+
 const get = reads(PERMISSIONS.checkView)
   .route({
     summary: 'Get one check with its lines, tax, what it is due and what its folio was paid',
   })
   .input(z.object({ id: Id }))
-  .output(
-    Check.extend({
-      lines: z.array(CheckLine),
-      tax: z.int(),
-      due: z.int(),
-      paid: z.int().nullable(),
-      balance: z.int().nullable(),
-    }),
-  )
-  .handler(async ({ input, context: { tx, member } }) => {
-    const check = await loadCheck(tx, input.id);
-    const lines = await linesOf(tx, input.id);
-    const rules = await rulesFor(tx, member, await loadProperty(tx, check.propertyId));
-    const folio = check.folioId && !check.reservationId ? await totalOf(tx, check.folioId) : null;
+  .output(CheckDetail)
+  .handler(({ input, context: { tx, member } }) => detail(tx, member, input.id, false));
 
-    return {
-      ...check,
-      lines,
-      ...dueOf(chargesOf(rules, check, lines)),
-      paid: folio && folio.paid - folio.refunded,
-      balance: folio?.balance ?? null,
-    };
+/** Opening a ticket at the till updates its stored price so the floor shows the same amount. */
+const review = writes(PERMISSIONS.checkWork)
+  .route({ summary: 'Refresh an open ticket at current prices and show its detail' })
+  .input(z.object({ id: Id }))
+  .output(CheckDetail)
+  .handler(({ input, context: { tx, member } }) => {
+    needs(member, PERMISSIONS.checkView, 'view this check');
+
+    return detail(tx, member, input.id, true);
   });
 
 const Covers = z.int().min(1).max(500).nullable();
@@ -192,6 +242,7 @@ const voidCheck = writes(PERMISSIONS.checkWork)
 export const checkProcedures = {
   list,
   get,
+  review,
   open,
   update,
   void: voidCheck,

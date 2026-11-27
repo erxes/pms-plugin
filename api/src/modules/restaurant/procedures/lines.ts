@@ -6,6 +6,8 @@ import { recordAudit } from '#/db/outbox.ts';
 import { outletItems } from '#/db/schema/restaurant.ts';
 import { checkLines, checks } from '#/db/schema/checks.ts';
 import { writes } from '#/orpc.ts';
+import { loadPricing } from '#/modules/pricing/evaluate.ts';
+import { refreshCheckPrices } from '../services/checkPrices.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Id, Short } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
@@ -18,6 +20,16 @@ import {
   lockOpenCheck,
   selectItems,
 } from '../models/model.ts';
+
+const refreshedLine = async (
+  tx: Tx,
+  check: Awaited<ReturnType<typeof lockOpenCheck>>,
+  id: string,
+) =>
+  found(
+    (await refreshCheckPrices(tx, check)).find((line) => line.id === id),
+    'check_line',
+  );
 
 const Quantity = z.int().min(1).max(999);
 
@@ -52,14 +64,14 @@ const addLine = writes(PERMISSIONS.checkWork)
           and(
             eq(checkLines.checkId, check.id),
             eq(checkLines.itemId, item.id),
-            eq(checkLines.unitPrice, item.price),
+            sql`coalesce(${checkLines.baseUnitPrice}, ${checkLines.unitPrice}) = ${item.price}`,
             eq(checkLines.note, ''),
             eq(checkLines.status, 'new'),
           ),
         )
         .returning(lineColumns);
 
-      if (same) return same;
+      if (same) return refreshedLine(tx, check, same.id);
     }
 
     const [saved] = await tx
@@ -71,12 +83,15 @@ const addLine = writes(PERMISSIONS.checkWork)
         productId: item.productId,
         name: item.name,
         quantity: input.quantity,
+        baseUnitPrice: item.price,
         unitPrice: item.price,
         note: input.note,
       })
       .returning(lineColumns);
 
-    return found(saved, 'check_line');
+    const id = found(saved, 'check_line').id;
+
+    return refreshedLine(tx, check, id);
   });
 
 const lineOn = async (tx: Tx, id: string, checkId?: string) =>
@@ -106,7 +121,7 @@ const updateLine = writes(PERMISSIONS.checkWork)
   .input(z.object({ id: Id, quantity: Quantity.optional(), note: Short.optional() }))
   .output(CheckLine)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
-    const { line } = await lockLine(tx, id);
+    const { line, check } = await lockLine(tx, id);
 
     if (line.status !== 'new') {
       throw fail(
@@ -116,13 +131,9 @@ const updateLine = writes(PERMISSIONS.checkWork)
       );
     }
 
-    const [saved] = await tx
-      .update(checkLines)
-      .set(fields)
-      .where(eq(checkLines.id, id))
-      .returning(lineColumns);
+    await tx.update(checkLines).set(fields).where(eq(checkLines.id, id));
 
-    return found(saved, 'check_line');
+    return refreshedLine(tx, check, id);
   });
 
 /**
@@ -158,6 +169,7 @@ const removeLine = writes(PERMISSIONS.checkWork)
     }
 
     await tx.delete(checkLines).where(eq(checkLines.id, input.id));
+    await refreshCheckPrices(tx, check);
 
     return { id: input.id };
   });
@@ -180,6 +192,30 @@ const send = writes(PERMISSIONS.checkWork)
 
     return { check: await loadCheck(tx, check.id), sent };
   });
+
+const priceSplit = async (
+  tx: Tx,
+  check: Awaited<ReturnType<typeof lockOpenCheck>>,
+  splitId: string,
+) => {
+  const pricing = await loadPricing(tx, check.propertyId, 'restaurant');
+  const now = new Date();
+  const remaining = await refreshCheckPrices(tx, check, pricing, now);
+
+  // An amount off stays on the original check, even when splitting changes its price tier.
+  if (
+    check.discountKind === 'amount' &&
+    check.discountValue >
+      remaining.reduce((total, line) => total + line.unitPrice * line.quantity, 0)
+  ) {
+    throw fail(
+      'DISCOUNT_TOO_BIG',
+      `The discount on check ${check.number} is more than what stays on it: change it first`,
+    );
+  }
+
+  await refreshCheckPrices(tx, { ...check, id: splitId }, pricing, now);
+};
 
 /**
  * Moves lines, or part of a line, to a new check at the same table, so each party pays its own.
@@ -220,20 +256,6 @@ const split = writes(PERMISSIONS.checkWork)
       return { line, quantity: moved.quantity };
     });
 
-    const left =
-      lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0) -
-      moves.reduce((sum, { line, quantity }) => sum + quantity * line.unitPrice, 0);
-
-    // A percent off goes with the lines to the new check, so each part is the same share off. An
-    // amount off stays on this check, whole: a split that leaves it less than that is refused, so
-    // the amount never shrinks to fit what is left.
-    if (check.discountKind === 'amount' && check.discountValue > left) {
-      throw fail(
-        'DISCOUNT_TOO_BIG',
-        `The discount on check ${check.number} is more than what stays on it: change it first`,
-      );
-    }
-
     const percent = check.discountKind === 'percent';
 
     const [saved] = await tx
@@ -245,6 +267,8 @@ const split = writes(PERMISSIONS.checkWork)
         outletId: check.outletId,
         tableId: check.tableId,
         tableName: check.tableName,
+        // Its dishes were ordered on the original check, including for order-time promotions.
+        createdAt: check.createdAt,
         discountKind: percent ? 'percent' : null,
         discountValue: percent ? check.discountValue : 0,
         discountReason: percent ? check.discountReason : '',
@@ -292,6 +316,8 @@ const split = writes(PERMISSIONS.checkWork)
         })),
       );
     }
+
+    await priceSplit(tx, check, splitId);
 
     return loadCheck(tx, splitId);
   });

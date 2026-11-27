@@ -4,6 +4,7 @@ import { rates } from '#/db/schema/rates.ts';
 import { addDays, nightsOf } from '#/lib/dates.ts';
 import type { RoomTypeRow } from '#/modules/inventory/availability.ts';
 import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { loadRoomPricing, roomPriceFor } from './roomPricing.ts';
 import {
   fits,
   nightPrice,
@@ -68,6 +69,7 @@ export const fromPrices = async (tx: Tx, query: FromPriceQuery) => {
     );
 
   const nights = nightsOf(query.today, to);
+  const pricing = await loadRoomPricing(tx, query.propertyId);
 
   for (const type of query.types.filter((candidate) => fits(candidate, ONE_ADULT))) {
     const openNights = nights.filter((night) => open.has(`${type.id}:${night}`));
@@ -84,7 +86,8 @@ export const fromPrices = async (tx: Tx, query: FromPriceQuery) => {
         const lowest = prices.get(type.id) ?? null;
 
         if (rate) {
-          const price = nightPrice(rate, type, ONE_ADULT, adjustPercent);
+          const base = nightPrice(rate, type, ONE_ADULT, adjustPercent);
+          const price = roomPriceFor(pricing, type.productId, base, 1, base);
 
           prices.set(type.id, lowest === null ? price : Math.min(lowest, price));
         }

@@ -12,16 +12,23 @@ import { balanceChanged, closeIfSettled } from '#/modules/folios/services/balanc
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { fail } from '#/lib/errors.ts';
-import { linesOf, loadCheck, lockOpenCheck } from '../models/model.ts';
-import { chargesOf } from './pricing.ts';
+import { loadCheck, lockOpenCheck } from '../models/model.ts';
+import { refreshCheckPrices } from './checkPrices.ts';
+import { confirmDue } from '#/modules/pricing/confirm.ts';
+import { chargesOf, dueOf, type CheckChargeLine } from './pricing.ts';
 
 /**
  * Posts each line of the check to the folio, at the property's tax, once: a line is the charge's
  * source. Its discount follows them. Then the check is closed on that folio.
  */
-export const closeOn = async (tx: Tx, member: PluginMember, checkId: string, folio: FolioRow) => {
+export const closeOn = async (
+  tx: Tx,
+  member: PluginMember,
+  checkId: string,
+  folio: FolioRow,
+  { lines, expectedDue }: { lines: CheckChargeLine[]; expectedDue?: number },
+) => {
   const check = await loadCheck(tx, checkId);
-  const lines = await linesOf(tx, check.id);
 
   if (!lines.length) {
     throw fail('EMPTY_CHECK', `Check ${check.number} has nothing on it: void it instead`);
@@ -37,7 +44,9 @@ export const closeOn = async (tx: Tx, member: PluginMember, checkId: string, fol
     );
   }
 
-  await postItems(tx, member, folio, chargesOf(await rulesFor(tx, member, property), check, lines));
+  const charges = chargesOf(await rulesFor(tx, member, property), check, lines);
+  confirmDue(dueOf(charges).due, expectedDue);
+  await postItems(tx, member, folio, charges);
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
@@ -67,7 +76,7 @@ export const closeOn = async (tx: Tx, member: PluginMember, checkId: string, fol
 export const chargeCheckToRoom = async (
   tx: Tx,
   member: PluginMember,
-  input: { id: string; reservationId: string },
+  input: { id: string; reservationId: string; expectedDue?: number },
 ) => {
   const reservation = await lockReservation(tx, input.reservationId);
 
@@ -83,14 +92,18 @@ export const chargeCheckToRoom = async (
     });
   }
 
-  await closeOn(tx, member, check.id, await folioOfReservation(tx, reservation.id));
+  const lines = await refreshCheckPrices(tx, check);
+  await closeOn(tx, member, check.id, await folioOfReservation(tx, reservation.id), {
+    lines,
+    expectedDue: input.expectedDue,
+  });
 };
 
 /**
  * Bills a check on a walk-in folio of its own, which takes the payment as any folio does and
  * closes itself once paid.
  */
-export const billCheck = async (tx: Tx, member: PluginMember, id: string) => {
+export const billCheck = async (tx: Tx, member: PluginMember, id: string, expectedDue?: number) => {
   const check = await lockOpenCheck(tx, id);
   const property = await loadProperty(tx, check.propertyId);
 
@@ -101,7 +114,8 @@ export const billCheck = async (tx: Tx, member: PluginMember, id: string) => {
     null,
   );
 
-  await closeOn(tx, member, check.id, folio);
+  const lines = await refreshCheckPrices(tx, check);
+  await closeOn(tx, member, check.id, folio, { lines, expectedDue });
   // Nothing due (a check comped whole) leaves nothing to pay, so the folio closes now.
   await closeIfSettled(tx, folio, member.userId);
 

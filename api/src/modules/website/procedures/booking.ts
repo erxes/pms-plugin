@@ -3,7 +3,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import {
   Booking,
   createReservation,
-  priceBooking,
+  assertBookingPrice,
 } from '#/modules/reservations/procedures/create.ts';
 import { resolveParty } from '#/modules/reservations/services/party.ts';
 import { loadHold, placeHold, releaseHold } from '#/modules/inventory/procedures/holds.ts';
@@ -160,7 +160,7 @@ const reserve = siteCallsCore('booking')
     }),
   )
   .handler(async ({ input, context: { site: current, member } }) => {
-    const bookingOn = (hold: Awaited<ReturnType<typeof loadHold>>, confirm: boolean) =>
+    const bookingOn = (hold: Awaited<ReturnType<typeof loadHold>>) =>
       Booking.parse({
         propertyId: hold.propertyId,
         roomTypeId: hold.roomTypeId,
@@ -173,23 +173,21 @@ const reserve = siteCallsCore('booking')
         specialRequests: input.specialRequests,
         holdId: hold.id,
         hold: true,
-        confirm,
         idempotencyKey: ownKey(input.idempotencyKey),
       });
 
     // Checked before core is asked for a customer: a booking that cannot be made leaves none.
-    // A booking that asks no deposit (a free plan, or a total of nothing) is confirmed at once.
-    const depositFree = await withOrg(current.orgId, async (tx) => {
+    await withOrg(current.orgId, async (tx) => {
       const hold = await holdOfSite(tx, current, input.holdId);
 
       // A repeated call: the reservation is there, and is answered below as it was made.
-      if (hold.status === 'confirmed') return false;
+      if (hold.status === 'confirmed') return;
 
       if (input.payBy === 'bank_transfer') await transferAccount(tx, current, hold.propertyId);
 
       if (!hold.live) throw fail('HOLD_GONE', 'That hold has expired or was released');
 
-      return (await priceBooking(tx, member, bookingOn(hold, false))).deposit === 0;
+      await assertBookingPrice(tx, member, bookingOn(hold));
     });
 
     const party = await resolveParty(member, {
@@ -199,7 +197,13 @@ const reserve = siteCallsCore('booking')
 
     return withOrg(current.orgId, async (tx) => {
       const hold = await holdOfSite(tx, current, input.holdId);
-      const reservation = await createReservation(tx, member, bookingOn(hold, depositFree), party);
+
+      const reservation = await createReservation(
+        tx,
+        member,
+        { ...bookingOn(hold), confirm: 'ifDepositFree' },
+        party,
+      );
 
       const used = await loadHold(tx, hold.id);
 

@@ -92,6 +92,7 @@ export const ERRORS = {
   PRODUCT_REQUIRED: { status: 400 },
   DESCRIPTION_REQUIRED: { status: 400 },
   PRICE_REQUIRED: { status: 400 },
+  PRICE_CHANGED: { status: 409, data: z.object({ due: z.int() }) },
 
   // A record's status or the hotel's state refuses the action.
   WRONG_STATUS: { status: 409, data: z.object({ status: z.string() }) },

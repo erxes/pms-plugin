@@ -185,6 +185,16 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.folio.type),
   },
   {
+    path: 'pricing',
+    action: ['pms.rate.manage', 'pms.property.view'],
+    Component: page(() => import('@/pricing/PricingPage.tsx'), 'PricingPage'),
+  },
+  {
+    path: 'pricing/:id',
+    action: 'pms.rate.manage',
+    Component: recordPage(RECORDS.pricingRule.type),
+  },
+  {
     path: 'rates',
     action: 'pms.rate.manage',
     Component: page(() => import('@/rates/pages/RatesPage.tsx'), 'RatesPage'),

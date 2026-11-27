@@ -13,6 +13,7 @@ import {
   IconReceipt2,
   IconSparkles,
   IconTag,
+  IconTags,
   IconTool,
   IconToolsKitchen2,
   IconUsers,
@@ -99,6 +100,12 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   },
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.rate.manage' },
+  {
+    name: 'Pricing rules',
+    path: 'pricing',
+    icon: IconTags,
+    action: ['pms.rate.manage', 'pms.property.view'],
+  },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ];
 

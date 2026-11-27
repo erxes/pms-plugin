@@ -78,8 +78,11 @@ const Fields = z.object({
   requireInspection: z.boolean().nullable().optional(),
 });
 
-export const loadProperty = async (tx: Tx, id: string) =>
-  found((await tx.select(columns).from(properties).where(eq(properties.id, id)))[0], 'property');
+export const loadProperty = async (tx: Tx, id: string, lock?: 'share' | 'update') => {
+  const query = tx.select(columns).from(properties).where(eq(properties.id, id));
+
+  return found((await (lock ? query.for(lock) : query))[0], 'property');
+};
 
 export const openProperty = async (tx: Tx, id: string) => {
   const property = await loadProperty(tx, id);
@@ -242,7 +245,8 @@ const update = writes(PERMISSIONS.propertyManage)
   .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
   .output(Property)
   .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
-    if (fields.currency) await assertCurrencyFree(tx, await loadProperty(tx, id), fields.currency);
+    if (fields.currency)
+      await assertCurrencyFree(tx, await loadProperty(tx, id, 'update'), fields.currency);
 
     const [saved] = await tx
       .update(properties)

@@ -23,7 +23,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
-import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
+import { useCheck, useRefreshChangedPrice } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
 import { ChargeToRoomForm, CheckEditForm, VoidCheckForm } from './CheckForms.tsx';
@@ -137,11 +137,12 @@ export const useCheckActions = (
   const send = useSendToKitchen();
 
   const bill = useMutation(
-    orpc.check.bill.mutationOptions(
-      useAfterChange((billed) => {
+    orpc.check.bill.mutationOptions({
+      ...useRefreshChangedPrice(),
+      ...useAfterChange((billed) => {
         if (billed.folioId) open({ contentType: RECORDS.folio.type, contentId: billed.folioId });
       }),
-    ),
+    }),
   );
 
   const work = check.status === 'open' && can('pms.check.work');
@@ -174,7 +175,7 @@ export const useCheckActions = (
             { number: check.number },
           ),
           options: confirmLabels,
-        }).then(() => bill.mutate({ id: check.id })),
+        }).then(() => bill.mutate({ id: check.id, expectedDue: check.due })),
     },
     ...useCheckForms(check, onSplit),
   ];

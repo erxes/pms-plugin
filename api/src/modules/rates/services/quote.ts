@@ -6,6 +6,7 @@ import { daysBetween, MAX_NIGHTS, nightsOf, weekdayOf } from '#/lib/dates.ts';
 import type { RoomTypeRow } from '#/modules/inventory/availability.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { taxOn, totalled } from '#/modules/rates/utils/pricing.ts';
+import { loadRoomPricing, roomPriceFor, type RoomPricing } from './roomPricing.ts';
 
 const { orgId, ...planColumns } = getTableColumns(ratePlans);
 const { orgId: _rateOrg, ...rateColumns } = getTableColumns(rates);
@@ -103,6 +104,7 @@ export interface QuoteRequest extends Party {
   taxPercent: number;
   taxIncluded: boolean;
   keep?: Snapshot | null;
+  pricing?: RoomPricing;
 }
 
 const assertLength = (plan: RatePlanRow, nights: number) => {
@@ -124,14 +126,15 @@ const assertLength = (plan: RatePlanRow, nights: number) => {
   }
 };
 
-export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> => {
-  const { plan, roomType, taxPercent, taxIncluded } = request;
+/** Validate the stay and find its nightly tariffs before any automatic discount. */
+export const baseNights = async (tx: Tx, request: QuoteRequest) => {
+  const { plan, roomType } = request;
   const dates = nightsOf(request.checkIn, request.checkOut);
 
   assertLength(plan, dates.length);
   assertFits(roomType, request);
 
-  const { ratePlanId, adjustPercent: adjust } = pricedBy(plan);
+  const { ratePlanId, adjustPercent } = pricedBy(plan);
 
   const rules = await tx
     .select(rateColumns)
@@ -140,10 +143,11 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
 
   const kept = new Map((request.keep?.nights ?? []).map((night) => [night.date, night]));
 
-  const nights = dates.map((date) => {
+  return dates.map((date) => {
     const before = kept.get(date);
 
-    if (before) return before;
+    if (before)
+      return { date, rateId: before.rateId, basePrice: before.basePrice ?? before.price, before };
 
     const rate = rateFor(rules, date);
 
@@ -151,9 +155,33 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
       throw fail('NO_RATE', `${plan.name} has no price for ${roomType.name} on ${date}`, { date });
     }
 
-    const price = nightPrice(rate, roomType, request, adjust);
+    return {
+      date,
+      rateId: rate.id,
+      basePrice: nightPrice(rate, roomType, request, adjustPercent),
+      before,
+    };
+  });
+};
 
-    return { date, rateId: rate.id, price, tax: taxOn(price, taxPercent, taxIncluded) };
+export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> => {
+  const { plan, roomType, taxPercent, taxIncluded } = request;
+  const base = await baseNights(tx, request);
+  const pricing = request.pricing ?? (await loadRoomPricing(tx, roomType.propertyId));
+  const subtotal = base.reduce((sum, night) => sum + night.basePrice, 0);
+
+  const nights = base.map(({ date, rateId, basePrice, before }) => {
+    if (before) return before;
+
+    const price = roomPriceFor(pricing, roomType.productId, basePrice, base.length, subtotal);
+
+    return {
+      date,
+      rateId,
+      price,
+      tax: taxOn(price, taxPercent, taxIncluded),
+      ...(basePrice === price ? {} : { basePrice }),
+    };
   });
 
   if (request.discount > nights.reduce((sum, night) => sum + night.price, 0)) {

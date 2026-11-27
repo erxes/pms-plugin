@@ -8,7 +8,9 @@ import type { MenuLine } from '@/services/types/menu.ts';
 /** How many, when and what staff should know. */
 export const OrderFields = ({
   service,
+  setQuantity,
 }: {
+  setQuantity: (value: number) => void;
   service?: Pick<MenuLine, 'id' | 'durationMinutes'>;
 }) => {
   const { t } = useTranslation('pms');
@@ -24,6 +26,7 @@ export const OrderFields = ({
         max={99}
         step={1}
         defaultValue={1}
+        onChange={(event) => setQuantity(event.currentTarget.valueAsNumber)}
         required
       />
       <RowDateTime

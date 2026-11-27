@@ -1,0 +1,88 @@
+import { and, desc, eq, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { PRICING_KINDS, PRICING_STATUSES, pricingRules } from '#/db/schema/pricing.ts';
+import { partsIn } from '#/lib/dates.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { priceWithRule } from './evaluate.ts';
+import { Page, pageOf } from '#/lib/pagination.ts';
+import { Id, Money } from '#/lib/validation.ts';
+import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { reads } from '#/orpc.ts';
+import { loadRule, PricingRule, ruleColumns } from './model.ts';
+
+const FILTER: FilterFields = {
+  'subject.name': { expr: pricingRules.name, type: 'text' },
+  'subject.kind': { expr: pricingRules.kind, type: 'select' },
+  'subject.status': { expr: pricingRules.status, type: 'select' },
+};
+
+const list = reads(PERMISSIONS.rateManage)
+  .route({ summary: 'List automatic pricing rules for a property, newest first' })
+  .input(
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id,
+      kind: z.enum(PRICING_KINDS).optional(),
+      status: z.enum(PRICING_STATUSES).optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(PricingRule), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rows = await tx
+      .select(ruleColumns)
+      .from(pricingRules)
+      .where(
+        and(
+          eq(pricingRules.propertyId, input.propertyId),
+          input.kind ? eq(pricingRules.kind, input.kind) : undefined,
+          input.status ? eq(pricingRules.status, input.status) : undefined,
+          narrowed(input, { fields: FILTER, search: [pricingRules.name], userId: member.userId }),
+          input.cursor
+            ? sql`(${pricingRules.createdAt},${pricingRules.id}) < (select r.created_at,r.id from pms_pricing_rules r where r.id = ${input.cursor} and r.property_id = ${input.propertyId})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(pricingRules.createdAt), desc(pricingRules.id))
+      .limit(input.limit + 1);
+
+    return pageOf(rows, input.limit);
+  });
+
+const get = reads(PERMISSIONS.rateManage)
+  .route({ summary: 'Get an automatic pricing rule and its eligibility conditions' })
+  .input(z.object({ id: Id }))
+  .output(PricingRule)
+  .handler(({ input, context: { tx } }) => loadRule(tx, input.id));
+
+const preview = reads(PERMISSIONS.rateManage)
+  .route({
+    summary:
+      'Try a saved rule, including drafts, with sample order and checkout times; saves nothing',
+  })
+  .input(
+    z.object({
+      id: Id,
+      unitPrice: Money,
+      quantity: z.int().positive(),
+      subtotal: Money,
+      productId: Id.nullish(),
+      categoryId: Id.nullish(),
+      createdAt: z.iso.datetime({ offset: true }),
+      checkoutAt: z.iso.datetime({ offset: true }),
+    }),
+  )
+  .output(z.object({ unitPrice: Money, eligible: z.boolean() }))
+  .handler(async ({ input, context: { tx } }) => {
+    const rule = await loadRule(tx, input.id);
+    const { timezone } = await loadProperty(tx, rule.propertyId);
+
+    const price = priceWithRule(
+      rule.settings,
+      { ...input, createdAt: new Date(input.createdAt), checkoutAt: new Date(input.checkoutAt) },
+      (at) => partsIn(timezone, at),
+    );
+
+    return { eligible: price !== null, unitPrice: price ?? input.unitPrice };
+  });
+
+export const readPricing = { list, get, preview };

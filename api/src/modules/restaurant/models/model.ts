@@ -168,7 +168,7 @@ export const selectChecks = (tx: Tx) =>
 export const loadCheck = async (tx: Tx, id: string) =>
   found((await selectChecks(tx).where(eq(checks.id, id)))[0], 'check');
 
-export const CheckLine = createSelectSchema(checkLines).omit({ orgId: true });
+export const CheckLine = createSelectSchema(checkLines).omit({ orgId: true, baseUnitPrice: true });
 
 export const linesOf = (tx: Tx, checkId: string) =>
   tx

@@ -11,7 +11,11 @@ import { paymentChoiceOf } from '#/modules/folios/services/gateways.ts';
 import { assertMethodOn } from '#/modules/folios/services/record.ts';
 import { lockFolio, openFolio } from '#/modules/folios/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
-import { chargesOf, dueOf } from '#/modules/restaurant/services/pricing.ts';
+import { loadPricing } from '#/modules/pricing/evaluate.ts';
+import { fulfilOrder } from '#/modules/restaurant/services/guestOrders.ts';
+import { confirmDue } from '#/modules/pricing/confirm.ts';
+import { priceBasket } from '#/modules/restaurant/services/menuPrices.ts';
+import { priced } from '#/modules/folios/procedures/charges.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { inLanguage, type Language } from '#/lib/translations.ts';
 import { Id, IdempotencyKey } from '#/lib/validation.ts';
@@ -180,7 +184,7 @@ export const dueFor = async (
   };
 };
 
-export const OrderInput = z.object({
+export const BasketInput = z.object({
   tableId: Id,
   lines: z
     .array(
@@ -192,9 +196,55 @@ export const OrderInput = z.object({
     )
     .min(1)
     .max(50),
+});
+
+export const OrderInput = BasketInput.extend({
   note: z.string().trim().max(500).default(''),
   idempotencyKey: IdempotencyKey,
+  expectedTotal: z.int().nonnegative().optional(),
 });
+
+/** The same basket the order will save, before creating a folio or taking a payment. */
+export const quoteOrder = async (
+  tx: Tx,
+  member: PluginMember,
+  current: Site,
+  input: z.infer<typeof BasketInput>,
+) => {
+  const table = await tableOf(tx, current, input.tableId);
+  const dishes = await dishesOf(tx, table.outletId);
+
+  const requested = input.lines.map((line) => {
+    const dish = found(
+      dishes.find((each) => each.id === line.dishId),
+      'outlet_item',
+    );
+
+    return {
+      itemId: dish.id,
+      productId: dish.productId,
+      categoryId: dish.categoryId,
+      name: dish.name,
+      quantity: line.quantity,
+      unitPrice: dish.price,
+      note: line.note,
+    };
+  });
+
+  const now = new Date();
+  const pricing = await loadPricing(tx, table.propertyId, 'restaurant');
+  const rules = await rulesFor(tx, member, await loadProperty(tx, table.propertyId));
+
+  const lines = priceBasket(pricing, requested, now, now).map(
+    ({ categoryId: _category, ...line }) => {
+      const { taxAmount, amount } = priced(rules, line.quantity, line.unitPrice);
+
+      return { ...line, charge: { taxAmount, amount } };
+    },
+  );
+
+  return { table, lines, total: lines.reduce((sum, line) => sum + line.charge.amount, 0) };
+};
 
 /** The order as priced from the menu now, on a walk-in folio of its own. */
 export const placeOrder = async (
@@ -209,33 +259,19 @@ export const placeOrder = async (
 
   const [again] = await tx.select().from(guestOrders).where(eq(guestOrders.idempotencyKey, key));
 
-  if (again) return again;
+  if (again) {
+    if (again.tableId !== input.tableId || again.propertyId !== current.propertyId) {
+      throw fail('TAKEN', 'That order key was used at another table', { field: 'idempotencyKey' });
+    }
 
-  const table = await tableOf(tx, current, input.tableId);
-  const dishes = await dishesOf(tx, table.outletId);
+    return again;
+  }
 
-  const lines = input.lines.map((line) => {
-    const dish = found(
-      dishes.find((each) => each.id === line.dishId),
-      'outlet_item',
-    );
+  const { table, lines, total } = await quoteOrder(tx, member, current, input);
+  confirmDue(total, input.expectedTotal);
 
-    return {
-      itemId: dish.id,
-      productId: dish.productId,
-      name: dish.name,
-      quantity: line.quantity,
-      unitPrice: dish.price,
-      note: line.note,
-    };
-  });
-
-  const rules = await rulesFor(tx, member, await loadProperty(tx, table.propertyId));
-  const priced = lines.map((line, index) => ({ ...line, id: String(index) }));
-  const { due } = dueOf(chargesOf(rules, { id: '', discount: 0, discountReason: '' }, priced));
-
-  // Refused before anything is kept, so an order that can't be paid leaves no folio behind.
-  await assertMethodOn(tx, member.orgId, 'invoice');
+  // A complimentary order goes straight to the kitchen without a payment method.
+  if (total > 0) await assertMethodOn(tx, member.orgId, 'invoice');
 
   const folio = await openFolio(
     tx,
@@ -253,12 +289,14 @@ export const placeOrder = async (
       tableId: table.id,
       folioId: folio.id,
       lines,
-      total: due,
+      total,
       note: input.note,
       idempotencyKey: key,
       expiresAt: new Date(Date.now() + PAY_MINUTES * 60_000),
     })
     .returning();
 
-  return found(saved, 'check');
+  const order = found(saved, 'check');
+
+  return total === 0 ? fulfilOrder(tx, member, order) : order;
 };

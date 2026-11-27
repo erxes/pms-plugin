@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -5,6 +6,7 @@ import { guestOrders } from '#/db/schema/guestOrders.ts';
 import { checkLines } from '#/db/schema/checks.ts';
 import { lockFolio } from '#/modules/folios/models/model.ts';
 import { closeIfSettled, totalOf } from '#/modules/folios/services/balances.ts';
+import { found } from '#/lib/errors.ts';
 import { websiteMember } from '#/modules/website/middleware/site.ts';
 import { openCheck } from './openCheck.ts';
 import { closeOn } from './settle.ts';
@@ -13,7 +15,11 @@ import { closeOn } from './settle.ts';
  * A paid order becomes a check at its table: its dishes go straight to the kitchen and its
  * charges onto the folio the guest paid, which they settle.
  */
-const fulfil = async (tx: Tx, member: PluginMember, order: typeof guestOrders.$inferSelect) => {
+export const fulfilOrder = async (
+  tx: Tx,
+  member: PluginMember,
+  order: typeof guestOrders.$inferSelect,
+) => {
   const checkId = await openCheck(tx, member, {
     outletId: order.outletId,
     tableId: order.tableId,
@@ -23,16 +29,12 @@ const fulfil = async (tx: Tx, member: PluginMember, order: typeof guestOrders.$i
 
   const now = new Date();
 
+  const lines = order.lines.map((line) => ({ ...line, id: randomUUID() }));
   await tx.insert(checkLines).values(
-    order.lines.map((line) => ({
+    lines.map(({ charge: _charge, ...line }) => ({
+      ...line,
       orgId: order.orgId,
       checkId,
-      itemId: line.itemId,
-      productId: line.productId,
-      name: line.name,
-      quantity: line.quantity,
-      unitPrice: line.unitPrice,
-      note: line.note,
       status: 'sent' as const,
       sentAt: now,
     })),
@@ -40,13 +42,17 @@ const fulfil = async (tx: Tx, member: PluginMember, order: typeof guestOrders.$i
 
   const folio = await lockFolio(tx, order.folioId);
 
-  await closeOn(tx, member, checkId, folio);
+  await closeOn(tx, member, checkId, folio, { lines });
   // The guest paid first, so the charges settle the folio.
   await closeIfSettled(tx, folio, member.userId);
-  await tx
+
+  const [fulfilled] = await tx
     .update(guestOrders)
-    .set({ status: 'paid', paidAt: now, checkId })
-    .where(eq(guestOrders.id, order.id));
+    .set({ status: 'paid', paidAt: order.total > 0 ? now : null, checkId })
+    .where(eq(guestOrders.id, order.id))
+    .returning();
+
+  return found(fulfilled, 'check');
 };
 
 /**
@@ -63,5 +69,5 @@ export const fulfilPaidOrder = (orgId: string, folioId: string) =>
 
     if (!order || (await totalOf(tx, folioId)).paid < order.total) return;
 
-    await fulfil(tx, websiteMember(orgId), order);
+    await fulfilOrder(tx, websiteMember(orgId), order);
   });

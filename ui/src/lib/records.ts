@@ -20,6 +20,7 @@ export const RECORDS = {
   tableBooking: record('table_booking', 'table-bookings'),
   menuItem: record('outlet_item', 'menu'),
   menuCategory: record('menu_category', 'menu-categories'),
+  pricingRule: record('pricing_rule', 'pricing'),
   ratePlan: record('rate_plan', 'rates'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),
