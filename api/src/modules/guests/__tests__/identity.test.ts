@@ -1,10 +1,19 @@
-import { describe, expect, it } from 'vite-plus/test';
-import { addCustomer, coreCustomer, coreCustomers } from '#/test/fake-core.ts';
+import { ORPCError } from '@orpc/server';
+import { describe, expect, it, onTestFinished, vi } from 'vite-plus/test';
+import { addCustomer, coreCustomer, coreCustomers, fakeCore } from '#/test/fake-core.ts';
 import { Booked, Hold, holdFor } from '#/test/booking.ts';
 import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
 const call = websiteCaller(servedApp());
+
+const refuseCustomerUpdate = (org: string, error: Error) => {
+  const core = fakeCore.forOrg(org);
+  const scoped = vi.spyOn(fakeCore, 'forOrg').mockReturnValue(core);
+
+  onTestFinished(() => scoped.mockRestore());
+  vi.spyOn(core.customers, 'update').mockRejectedValue(error);
+};
 
 describe('who a guest is', () => {
   it('books a website guest as the customer with their email, not the one with their phone', async () => {
@@ -111,6 +120,51 @@ describe('who a guest is', () => {
     expect(coreCustomer(org, holder.id)).toEqual(holder);
   });
 
+  it('books with an existing contact even when core cannot write a phone', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const email = 'saraa@example.com';
+    const phone = '99112233';
+    const known = addCustomer(org, { primaryEmail: email, primaryPhone: phone, phones: [phone] });
+
+    refuseCustomerUpdate(org, new Error('Core unavailable'));
+
+    for (const contact of [{ email }, { email, phone }]) {
+      await expect(
+        client.reservation.create({
+          ...stayOf(place, 3, 4),
+          guests: [{ firstName: 'Saraa', ...contact }],
+        }),
+      ).resolves.toMatchObject({ customerId: known.id });
+    }
+  });
+
+  it.each([
+    { failure: new Error('Core unavailable'), code: 'SERVICE_UNAVAILABLE' },
+    {
+      failure: new ORPCError('TAKEN', { status: 409, data: { field: 'primaryEmail' } }),
+      code: 'TAKEN',
+    },
+    { failure: new ORPCError('NOT_FOUND', { status: 404 }), code: 'NOT_FOUND' },
+  ])('does not book when updating the phone fails with $code', async ({ failure, code }) => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+
+    refuseCustomerUpdate(org, failure);
+
+    await expect(
+      client.reservation.create({
+        ...stayOf(place, 3, 4),
+        guests: [{ firstName: 'Saraa', email: 'saraa@example.com', phone: '99112233' }],
+      }),
+    ).rejects.toMatchObject({ code });
+    await expect(client.reservation.list({ propertyId: place.property.id })).resolves.toMatchObject(
+      { items: [] },
+    );
+  });
+
   it('still finds a guest by phone alone when no email is given', async () => {
     const org = newOrg();
     const known = addCustomer(org, { firstName: 'Saraa', primaryPhone: '99112233' });
@@ -122,49 +176,51 @@ describe('who a guest is', () => {
 });
 
 describe('finding a guest', () => {
-  it('finds guests and their reservations by email or phone', async () => {
+  it('finds a reservation and an in-house stay by either person’s contact details', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
+    const staff = clientAs(org, ['pms.property.view', 'pms.service.view', 'pms.service.work']);
 
-    await client.guest.create({ firstName: 'Nomin', email: 'nomin@example.com' });
-
-    const reservation = await client.reservation.create({
-      ...stayOf(place, 3, 4),
-      guests: [{ firstName: 'Bat', email: 'bat.bold@example.com', phone: '88776655' }],
+    const booker = await client.guest.create({
+      firstName: 'Nomin',
+      email: 'nomin@example.com',
+      phone: '99001122',
     });
-
-    for (const search of ['bat.bold@example', '887766']) {
-      await expect(client.guest.list({ search })).resolves.toMatchObject({
-        items: [{ name: 'Bat' }],
-      });
-      await expect(client.reservation.list({ search })).resolves.toMatchObject({
-        items: [{ id: reservation.id }],
-      });
-    }
-  });
-
-  it('finds a guest in the house by email or phone', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const place = await hotel(client);
-    const staff = clientAs(org, ['pms.view', 'pms.service.view', 'pms.service.work']);
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 0, 2),
       roomId: place.rooms[0]?.id,
+      customerId: booker.customerId,
       guests: [{ firstName: 'Bat', email: 'bat.bold@example.com', phone: '88776655' }],
       confirm: true,
     });
 
+    const contacts = [
+      ['nomin@example', 'Nomin'],
+      ['990011', 'Nomin'],
+      ['bat.bold@example', 'Bat'],
+      ['887766', 'Bat'],
+    ] as const;
+
+    for (const [search, name] of contacts) {
+      await expect(client.guest.list({ search })).resolves.toMatchObject({ items: [{ name }] });
+      await expect(client.reservation.list({ search })).resolves.toMatchObject({
+        items: [{ id: reservation.id }],
+      });
+    }
+
     await client.stay.checkIn({ reservationId: reservation.id });
 
-    for (const search of ['bat.bold@example', '887766']) {
+    for (const [search] of contacts) {
       await expect(staff.serviceOrder.inHouse({ search })).resolves.toMatchObject([
         { id: reservation.id },
       ]);
     }
 
-    await expect(staff.serviceOrder.inHouse({ search: 'nobody@example' })).resolves.toEqual([]);
+    const search = 'nobody@example';
+
+    await expect(client.reservation.list({ search })).resolves.toMatchObject({ items: [] });
+    await expect(staff.serviceOrder.inHouse({ search })).resolves.toEqual([]);
   });
 });
