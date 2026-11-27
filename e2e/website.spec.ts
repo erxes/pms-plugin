@@ -44,7 +44,9 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
     return body;
   };
 
-  const tag = String(Date.now());
+  const tag = hotel.property.code.slice(1);
+  const phone = '99' + tag;
+  const holder = await api.customers.create({ firstName: 'Болд', primaryPhone: phone });
   const email = `nomin.${tag}@example.com`;
 
   const hold = Hold.parse(
@@ -61,7 +63,7 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
     await site('/reservations', {
       holdId: hold.id,
       ratePlanId: hotel.plan.id,
-      guest: { firstName: 'Номин', lastName: 'Бат', email },
+      guest: { firstName: 'Номин', lastName: 'Бат', email, phone },
       idempotencyKey: `book-${tag}`,
     }),
   );
@@ -69,6 +71,11 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
   const [reservation] = (
     await pms.reservation.list({ propertyId: hotel.property.id, search: booked.number })
   ).items;
+
+  const customer = await api.customers.get({ id: reservation?.customerId ?? '' });
+
+  expect(customer).toMatchObject({ primaryEmail: email, primaryPhone: null, phones: [] });
+  expect(await api.customers.get({ id: holder.id })).toMatchObject({ primaryPhone: phone });
 
   const detail = await openReservation(page, {
     id: reservation?.id ?? '',

@@ -1,5 +1,6 @@
-import type { Customer } from '@erxes/core-contract';
+import { type Customer, ERRORS as CORE_ERRORS } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
+import { ORPCError } from '@orpc/server';
 import { eq, getTableColumns, inArray } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -81,24 +82,45 @@ export const customerOf = async (
     ...(person.lastName && { lastName: person.lastName }),
   };
 
+  const customersOf = core.forOrg(org).customers;
+
   if (!person.phone && !person.email) {
-    return core
-      .forOrg(org)
-      .customers.create({ ...name, state: 'customer' })
-      .catch(customersFailed);
+    return customersOf.create({ ...name, state: 'customer' }).catch(customersFailed);
   }
 
-  const result = await core
-    .forOrg(org)
-    .customers.findOrCreate({
+  // The email is who the guest is: they look their bookings up and sign in with it. Core matches
+  // an email or a phone, so the phone is sent only without an email, or a shared phone would
+  // book this guest onto someone else.
+  const { customer } = await customersOf
+    .findOrCreate({
       ...name,
-      ...(person.phone && { primaryPhone: person.phone }),
-      ...(person.email && { primaryEmail: person.email }),
+      ...(person.email ? { primaryEmail: person.email } : { primaryPhone: person.phone }),
       state: 'customer',
     })
     .catch(customersFailed);
 
-  return result.customer;
+  if (!person.email || !person.phone) return customer;
+
+  if ([customer.primaryPhone, ...customer.phones].includes(person.phone)) return customer;
+
+  if (customer.primaryPhone) {
+    return customersOf
+      .update({ id: customer.id, phones: [...customer.phones, person.phone] })
+      .catch(customersFailed);
+  }
+
+  return customersOf.update({ id: customer.id, primaryPhone: person.phone }).catch((error) => {
+    // Core would also promote the first entry in phones to primary. A shared number
+    // cannot be saved on this customer until they have their own primary number.
+    if (
+      error instanceof ORPCError &&
+      error.code === 'TAKEN' &&
+      CORE_ERRORS.TAKEN.data.safeParse(error.data).data?.field === 'primaryPhone'
+    )
+      return customer;
+
+    return customersFailed(error);
+  });
 };
 
 const IDENTITY = ['nationality', 'documentType', 'documentNumber'] as const;
@@ -122,8 +144,9 @@ export const linkCustomer = async (
     .from(customers)
     .where(eq(customers.customerId, customer.id));
 
-  // Someone typed as a new guest with a known customer's phone or email is that customer. Their
-  // identity on file stays: only `guest.update` changes a nationality or a document.
+  // Someone typed as a new guest with a known customer's email (or phone, without one) is that
+  // customer. Their identity on file stays: only `guest.update` changes a nationality or a
+  // document.
   const typed = Object.entries(given(own)).filter(
     ([field]) =>
       !IDENTITY.some((name) => name === field) ||

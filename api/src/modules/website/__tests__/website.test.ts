@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { CUSTOMER_TOKEN_SCHEME, PORTAL_TOKEN_SCHEME } from '@erxes/core-contract';
 import { z } from 'zod';
 import { inOrder } from '#/lib/sequence.ts';
+import { holdFor } from '#/test/booking.ts';
 import { clientAs, daysFromNow, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import {
   ALL_GROUPS,
@@ -209,6 +210,27 @@ describe('website catalog', () => {
 
     expect((await call(stayQuery(place), key)).body).toMatchObject({
       items: [{ available: 0, offers: [] }],
+    });
+  });
+
+  it('answers 404 for a room type that does not exist, as a hold for it does', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const other = await hotel(client);
+    const key = await website(client, place.property.id);
+
+    const missing = {
+      status: 404,
+      body: { code: 'NOT_FOUND', message: 'No such room type', data: { record: 'room_type' } },
+    };
+
+    expect(await call(`${stayQuery(place)}&roomTypeId=no-such-type`, key)).toMatchObject(missing);
+    expect(
+      await call('/holds', key, { ...holdFor(place, 'no-such-type'), roomTypeId: 'no-such-type' }),
+    ).toMatchObject(missing);
+    expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject({
+      status: 400,
+      body: { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } },
     });
   });
 

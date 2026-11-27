@@ -23,6 +23,24 @@ const newReservation = async (page: Page) => {
     .filter({ has: page.getByRole('button', { name: 'Захиалга үүсгэх' }) });
 };
 
+test('every column of the list fits a 1280px screen, down to the total', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const reservation = await book(pms, hotel, { from: 3, nights: 2 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/pms/reservations');
+
+  const table = page.getByRole('table');
+
+  await table.getByText(reservation.number, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: reservation.number })).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: 'Дугаар' })).toBeInViewport();
+  await expect(table.getByRole('columnheader', { name: 'Нийт' })).toBeInViewport({ ratio: 1 });
+  await expect(table.getByText(/300,000\.00/u)).toBeInViewport({ ratio: 1 });
+});
+
 test('the desk books a new guest into a room and the reservation opens', async ({
   page,
   hotel,
@@ -270,4 +288,32 @@ test('the desk marks a guest who never came as a no-show', async ({ page, pms, h
   await detail.getByRole('button', { name: 'Ирээгүй гэж тэмдэглэх' }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Ирээгүй');
   await expect(action(detail, 'Бүртгэх')).toBeHidden();
+});
+
+test('the desk books the email customer when another customer owns the phone', async ({
+  api,
+  hotel,
+  pms,
+}) => {
+  const phone = '88' + hotel.property.code.slice(1);
+  const email = `desk-${hotel.property.code}@example.com`;
+  const holder = await api.customers.create({ firstName: 'Дорж', primaryPhone: phone });
+  const guest = await api.customers.create({ firstName: 'Бат', primaryEmail: email });
+
+  const reservation = await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    checkIn: daysFromNow(3),
+    checkOut: daysFromNow(4),
+    guests: [{ firstName: 'Батаа', email, phone }],
+  });
+
+  expect((await pms.reservation.get({ id: reservation.id })).customerId).toBe(guest.id);
+  expect(await api.customers.get({ id: guest.id })).toMatchObject({
+    firstName: 'Бат',
+    primaryPhone: null,
+    phones: [],
+  });
+  expect(await api.customers.get({ id: holder.id })).toMatchObject({ primaryPhone: phone });
 });

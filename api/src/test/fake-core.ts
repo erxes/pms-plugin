@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
-import type { ORPCError } from '@orpc/server';
+import { ORPCError } from '@orpc/server';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
@@ -45,6 +45,34 @@ interface Person {
   lastName?: string | null;
 }
 
+const contacts = (customer: Customer, kind: 'email' | 'phone') =>
+  kind === 'email'
+    ? [customer.primaryEmail, ...customer.emails]
+    : [customer.primaryPhone, ...customer.phones];
+
+const normalizePhone = (phone: string) => phone.replace(/[\s()-]/g, '');
+
+// Core normalizes phones, keeps the primary first, and promotes the first remaining phone.
+const phoneChanges = (current: Customer, input: Partial<Customer>) => {
+  if (input.primaryPhone === undefined && input.phones === undefined) return {};
+
+  const list = (input.phones ?? current.phones).map(normalizePhone);
+
+  const primary =
+    input.primaryPhone === undefined
+      ? list.find((phone) => phone === current.primaryPhone)
+      : input.primaryPhone && normalizePhone(input.primaryPhone);
+
+  const others =
+    input.primaryPhone === null && input.phones === undefined
+      ? list.filter((phone) => phone !== current.primaryPhone)
+      : list;
+
+  const phones = [...new Set([...(primary ? [primary] : []), ...others.filter(Boolean)])];
+
+  return { primaryPhone: phones[0] ?? null, phones };
+};
+
 const customers = (data: OrgData) => ({
   get: async ({ id }: { id: string }) => {
     assertUp(data);
@@ -58,11 +86,15 @@ const customers = (data: OrgData) => ({
   findOrCreate: async (input: Person) => {
     assertUp(data);
 
-    const found = [...data.customers.values()].find(
+    // As core: any customer with the email or the phone, the one whose primary email it is first.
+    const matching = [...data.customers.values()].filter(
       (customer) =>
-        (input.primaryPhone && customer.primaryPhone === input.primaryPhone) ||
-        (input.primaryEmail && customer.primaryEmail === input.primaryEmail),
+        (input.primaryPhone && contacts(customer, 'phone').includes(input.primaryPhone)) ||
+        (input.primaryEmail && contacts(customer, 'email').includes(input.primaryEmail)),
     );
+
+    const found =
+      matching.find((customer) => customer.primaryEmail === input.primaryEmail) ?? matching[0];
 
     if (found) return { customer: found, created: false };
 
@@ -70,7 +102,9 @@ const customers = (data: OrgData) => ({
       firstName: input.firstName ?? null,
       lastName: input.lastName ?? null,
       primaryPhone: input.primaryPhone ?? null,
+      phones: input.primaryPhone ? [input.primaryPhone] : [],
       primaryEmail: input.primaryEmail ?? null,
+      emails: input.primaryEmail ? [input.primaryEmail] : [],
       source: 'plugin',
     });
 
@@ -94,7 +128,20 @@ const customers = (data: OrgData) => ({
   update: async ({ id, ...input }: Partial<Customer> & { id: string }) => {
     assertUp(data);
 
-    return changed(data.customers, id, input);
+    const current = data.customers.get(id);
+
+    if (!current) throw missing();
+
+    const updated = { ...input, ...phoneChanges(current, input) };
+    const others = [...data.customers.values()].filter((customer) => customer.id !== id);
+
+    for (const field of ['primaryPhone', 'primaryEmail'] as const) {
+      if (updated[field] && others.some((customer) => customer[field] === updated[field])) {
+        throw new ORPCError('TAKEN', { status: 409, data: { field } });
+      }
+    }
+
+    return changed(data.customers, id, updated);
   },
 });
 

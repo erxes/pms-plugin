@@ -58,7 +58,12 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
   const detail = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
 
   await detail.getByRole('button', { name: /^Цуйван\s*MNT/ }).click();
-  await expect(detail.getByRole('listitem').filter({ hasText: 'Цуйван' })).toContainText('1');
+
+  const line = detail.getByRole('listitem').filter({
+    has: page.getByRole('button', { name: 'Цуйван-г хасах' }),
+  });
+
+  await expect(line.getByText('1', { exact: true })).toBeVisible();
   await detail.getByRole('button', { name: /^Цуйван\s*MNT/ }).click();
   await detail.getByRole('button', { name: /Сүүтэй цай/ }).click();
   await totalIs(detail, 'MNT 39,000.00');
