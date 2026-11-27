@@ -50,6 +50,29 @@ const contacts = (customer: Customer, kind: 'email' | 'phone') =>
     ? [customer.primaryEmail, ...customer.emails]
     : [customer.primaryPhone, ...customer.phones];
 
+const normalizePhone = (phone: string) => phone.replace(/[\s()-]/g, '');
+
+// Core normalizes phones, keeps the primary first, and promotes the first remaining phone.
+const phoneChanges = (current: Customer, input: Partial<Customer>) => {
+  if (input.primaryPhone === undefined && input.phones === undefined) return {};
+
+  const list = (input.phones ?? current.phones).map(normalizePhone);
+
+  const primary =
+    input.primaryPhone === undefined
+      ? list.find((phone) => phone === current.primaryPhone)
+      : input.primaryPhone && normalizePhone(input.primaryPhone);
+
+  const others =
+    input.primaryPhone === null && input.phones === undefined
+      ? list.filter((phone) => phone !== current.primaryPhone)
+      : list;
+
+  const phones = [...new Set([...(primary ? [primary] : []), ...others.filter(Boolean)])];
+
+  return { primaryPhone: phones[0] ?? null, phones };
+};
+
 const customers = (data: OrgData) => ({
   get: async ({ id }: { id: string }) => {
     assertUp(data);
@@ -105,17 +128,20 @@ const customers = (data: OrgData) => ({
   update: async ({ id, ...input }: Partial<Customer> & { id: string }) => {
     assertUp(data);
 
-    // As core: a primary phone or email is one customer's in an organisation.
-    const taken = [...data.customers.values()].some(
-      (customer) =>
-        customer.id !== id &&
-        ((input.primaryPhone && customer.primaryPhone === input.primaryPhone) ||
-          (input.primaryEmail && customer.primaryEmail === input.primaryEmail)),
-    );
+    const current = data.customers.get(id);
 
-    if (taken) throw new ORPCError('TAKEN', { status: 409, defined: true });
+    if (!current) throw missing();
 
-    return changed(data.customers, id, input);
+    const updated = { ...input, ...phoneChanges(current, input) };
+    const others = [...data.customers.values()].filter((customer) => customer.id !== id);
+
+    for (const field of ['primaryPhone', 'primaryEmail'] as const) {
+      if (updated[field] && others.some((customer) => customer[field] === updated[field])) {
+        throw new ORPCError('TAKEN', { status: 409, data: { field } });
+      }
+    }
+
+    return changed(data.customers, id, updated);
   },
 });
 

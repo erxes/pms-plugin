@@ -1,4 +1,4 @@
-import type { Customer } from '@erxes/core-contract';
+import { type Customer, ERRORS as CORE_ERRORS } from '@erxes/core-contract';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq, getTableColumns, inArray } from 'drizzle-orm';
@@ -103,20 +103,23 @@ export const customerOf = async (
 
   if ([customer.primaryPhone, ...customer.phones].includes(person.phone)) return customer;
 
-  // The guest's phone stays with the email's customer: as its primary phone when it has none and
-  // nobody else holds it, otherwise among its other phones. Core refuses only a primary phone
-  // another customer holds, and listing phones keeps the current primary.
-  const listed = () =>
-    customersOf
+  if (customer.primaryPhone) {
+    return customersOf
       .update({ id: customer.id, phones: [...customer.phones, person.phone] })
       .catch(customersFailed);
-
-  if (customer.primaryPhone) return listed();
+  }
 
   return customersOf.update({ id: customer.id, primaryPhone: person.phone }).catch((error) => {
-    if (!(error instanceof ORPCError && error.code === 'TAKEN')) return customersFailed(error);
+    // Core would also promote the first entry in phones to primary. A shared number
+    // cannot be saved on this customer until they have their own primary number.
+    if (
+      error instanceof ORPCError &&
+      error.code === 'TAKEN' &&
+      CORE_ERRORS.TAKEN.data.safeParse(error.data).data?.field === 'primaryPhone'
+    )
+      return customer;
 
-    return listed();
+    return customersFailed(error);
   });
 };
 

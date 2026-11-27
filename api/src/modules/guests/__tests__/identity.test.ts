@@ -45,7 +45,7 @@ describe('who a guest is', () => {
       lastName: 'Claude',
       primaryEmail: 'qa.claude+1@example.com',
       primaryPhone: null,
-      phones: ['+97699000000'],
+      phones: [],
     });
     expect(coreCustomer(org, other.id)).toEqual(other);
   });
@@ -66,7 +66,7 @@ describe('who a guest is', () => {
       customerId: byEmail.id,
     });
     expect(coreCustomer(org, byPhone.id)).toEqual(byPhone);
-    expect(coreCustomer(org, byEmail.id)).toMatchObject({ firstName: 'Bat' });
+    expect(coreCustomer(org, byEmail.id)).toEqual(byEmail);
     expect(coreCustomers(org)).toHaveLength(2);
   });
 
@@ -84,8 +84,10 @@ describe('who a guest is', () => {
     expect(coreCustomer(org, saved.customerId)).toMatchObject({ primaryPhone: '99112233' });
   });
 
-  it("adds a new phone to the email's customer without replacing its own", async () => {
+  it("adds a shared phone to the email's customer when it already has its own primary", async () => {
     const org = newOrg();
+
+    const holder = addCustomer(org, { primaryPhone: '99112233' });
 
     const known = addCustomer(org, {
       firstName: 'Saraa',
@@ -106,6 +108,7 @@ describe('who a guest is', () => {
       primaryPhone: '88001122',
       phones: ['88001122', '99112233'],
     });
+    expect(coreCustomer(org, holder.id)).toEqual(holder);
   });
 
   it('still finds a guest by phone alone when no email is given', async () => {
