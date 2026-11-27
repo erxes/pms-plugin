@@ -205,15 +205,16 @@ const Overview = ({
     return <Loading today={isToday} />;
   }
 
-  // Nothing sells without a restaurant or bar: say so, not "no sales".
-  if (!outlets.data.length && !summary.data.checks) return <NoOutlets />;
-
   const checks = (isToday ? (open.data?.items ?? []) : []).toSorted(
     (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
   );
 
   const { data } = summary;
   const quiet = !data.checks && !data.byMethod.length && !data.toRooms;
+
+  // Nothing sells without a restaurant or bar: say so, not "no sales". A day that took
+  // money or left checks open still shows them, even after its outlets closed.
+  if (!outlets.data.length && quiet && !checks.length) return <NoOutlets />;
 
   if (quiet)
     return checks.length ? (

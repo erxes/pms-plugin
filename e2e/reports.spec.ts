@@ -87,8 +87,10 @@ test('the report counts a night sold in its period and none outside it', async (
   await expect(period).toHaveText(new RegExp(`${Number(daysFromNow(-1).slice(8))}$`, 'u'));
   await expect(main).toContainText(/Зарсан 0 \/ \d+ өрөө-шөнө/u);
   await expect(main).toContainText(/Өрөөний орлого\s*MNT\s0\.00/u);
+  // The day-by-day card stays, with the empty state in place of the chart and its switch.
+  await expect(chart).toBeVisible();
   await expect(main.getByText('Энэ хугацаанд өрөө борлуулаагүй')).toBeVisible();
-  await expect(chart).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Дүүргэлт', exact: true })).toHaveCount(0);
   await expect(main.getByText('Энэ хугацаанд тооцоо алга', { exact: true })).toBeVisible();
 
   // The empty overview's button opens the period picker.

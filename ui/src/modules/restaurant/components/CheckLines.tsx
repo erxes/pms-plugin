@@ -1,7 +1,15 @@
-import { IconMinus, IconPlus, IconReceipt2, IconTrash } from '@tabler/icons-react';
+import {
+  IconLock,
+  IconMinus,
+  IconPlus,
+  IconReceipt2,
+  IconReceiptOff,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { DetailSection } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
@@ -137,5 +145,27 @@ export const CheckMenu = ({ check }: { check: CheckRecord }) => {
         </RecordRows>
       )}
     </DetailSection>
+  );
+};
+
+/** In place of the menu, when nothing more can go on the check: why not. */
+export const NoOrdering = ({ open }: { open: boolean }) => {
+  const { t } = useTranslation('pms');
+
+  return open ? (
+    <Blank
+      icon={IconLock}
+      title={t('pos-view-only', 'You can view this check only')}
+      hint={t('pos-view-only-hint', 'Ordering takes the right to work checks. A manager gives it.')}
+    />
+  ) : (
+    <Blank
+      icon={IconReceiptOff}
+      title={t('pos-closed-title', 'This check is closed')}
+      hint={t(
+        'pos-closed-hint',
+        'It was paid, charged to a room or voided. Open a new check for more.',
+      )}
+    />
   );
 };

@@ -1,9 +1,7 @@
 import {
   IconArrowLeft,
   IconCashRegister,
-  IconLock,
   IconPencil,
-  IconReceiptOff,
   IconToolsKitchen2,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -11,7 +9,6 @@ import { Button, buttonVariants, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { Blank } from '~/components/Blank.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -22,6 +19,7 @@ import { CoversDialog } from '@/restaurant/components/pos/CoversDialog.tsx';
 import { PosFloor } from '@/restaurant/components/pos/PosFloor.tsx';
 import { PosMenu } from '@/restaurant/components/pos/PosMenu.tsx';
 import { PosTicket } from '@/restaurant/components/pos/PosTicket.tsx';
+import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import { FullScreenToggle, OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
 import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
@@ -41,28 +39,6 @@ const usePicked = () => {
     });
 
   return { picked: params.get(CHECK_QUERY) ?? '', pick };
-};
-
-/** In place of the menu, when nothing more can go on the check: why not. */
-const NoOrdering = ({ open }: { open: boolean }) => {
-  const { t } = useTranslation('pms');
-
-  return open ? (
-    <Blank
-      icon={IconLock}
-      title={t('pos-view-only', 'You can view this check only')}
-      hint={t('pos-view-only-hint', 'Ordering takes the right to work checks. A manager gives it.')}
-    />
-  ) : (
-    <Blank
-      icon={IconReceiptOff}
-      title={t('pos-closed-title', 'This check is closed')}
-      hint={t(
-        'pos-closed-hint',
-        'It was paid, charged to a room or voided. Open a new check for more.',
-      )}
-    />
-  );
 };
 
 /** One check: the menu to order from beside its ticket. */
