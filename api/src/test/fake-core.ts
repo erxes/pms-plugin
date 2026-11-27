@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
-import type { ORPCError } from '@orpc/server';
+import { ORPCError } from '@orpc/server';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
@@ -45,6 +45,11 @@ interface Person {
   lastName?: string | null;
 }
 
+const contacts = (customer: Customer, kind: 'email' | 'phone') =>
+  kind === 'email'
+    ? [customer.primaryEmail, ...customer.emails]
+    : [customer.primaryPhone, ...customer.phones];
+
 const customers = (data: OrgData) => ({
   get: async ({ id }: { id: string }) => {
     assertUp(data);
@@ -58,11 +63,15 @@ const customers = (data: OrgData) => ({
   findOrCreate: async (input: Person) => {
     assertUp(data);
 
-    const found = [...data.customers.values()].find(
+    // As core: any customer with the email or the phone, the one whose primary email it is first.
+    const matching = [...data.customers.values()].filter(
       (customer) =>
-        (input.primaryPhone && customer.primaryPhone === input.primaryPhone) ||
-        (input.primaryEmail && customer.primaryEmail === input.primaryEmail),
+        (input.primaryPhone && contacts(customer, 'phone').includes(input.primaryPhone)) ||
+        (input.primaryEmail && contacts(customer, 'email').includes(input.primaryEmail)),
     );
+
+    const found =
+      matching.find((customer) => customer.primaryEmail === input.primaryEmail) ?? matching[0];
 
     if (found) return { customer: found, created: false };
 
@@ -70,7 +79,9 @@ const customers = (data: OrgData) => ({
       firstName: input.firstName ?? null,
       lastName: input.lastName ?? null,
       primaryPhone: input.primaryPhone ?? null,
+      phones: input.primaryPhone ? [input.primaryPhone] : [],
       primaryEmail: input.primaryEmail ?? null,
+      emails: input.primaryEmail ? [input.primaryEmail] : [],
       source: 'plugin',
     });
 
@@ -93,6 +104,16 @@ const customers = (data: OrgData) => ({
   },
   update: async ({ id, ...input }: Partial<Customer> & { id: string }) => {
     assertUp(data);
+
+    // As core: a primary phone or email is one customer's in an organisation.
+    const taken = [...data.customers.values()].some(
+      (customer) =>
+        customer.id !== id &&
+        ((input.primaryPhone && customer.primaryPhone === input.primaryPhone) ||
+          (input.primaryEmail && customer.primaryEmail === input.primaryEmail)),
+    );
+
+    if (taken) throw new ORPCError('TAKEN', { status: 409, defined: true });
 
     return changed(data.customers, id, input);
   },
