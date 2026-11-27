@@ -21,13 +21,13 @@ const InHouse = ReservationListed.pick({
 
 /**
  * Guests in the house, for whoever takes a service order or charges a check to a room: found by
- * room, name or reservation number, at one property or all. That staff have no other view of
- * reservations.
+ * room, name, email, phone or reservation number, at one property or all. That staff have no
+ * other view of reservations.
  */
 export const inHouseFor = (permission: Permission) =>
   reads(permission)
     .route({
-      summary: 'Find checked-in stays by room, guest name or reservation number',
+      summary: 'Find checked-in stays by room, guest name, email, phone or reservation number',
     })
     .input(
       z.object({
@@ -45,7 +45,16 @@ export const inHouseFor = (permission: Permission) =>
             input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
             narrowed(input, {
               fields: {},
-              search: [reservations.number, rooms.number, booker.name, customers.name],
+              search: [
+                reservations.number,
+                rooms.number,
+                booker.name,
+                booker.email,
+                booker.phone,
+                customers.name,
+                customers.email,
+                customers.phone,
+              ],
               userId: member.userId,
             }),
           ),

@@ -11,7 +11,6 @@ import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { Email, Id, Short, Text } from '#/lib/validation.ts';
 import { customerCopy } from '#/modules/sync/copies.ts';
-import { logger } from '#/runtime/logger.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(customers);
 
@@ -100,15 +99,24 @@ export const customerOf = async (
     })
     .catch(customersFailed);
 
-  if (!person.email || !person.phone || customer.primaryPhone) return customer;
+  if (!person.email || !person.phone) return customer;
 
-  // A customer without a phone takes the guest's, unless another customer holds it.
+  if ([customer.primaryPhone, ...customer.phones].includes(person.phone)) return customer;
+
+  // The guest's phone stays with the email's customer: as its primary phone when it has none and
+  // nobody else holds it, otherwise among its other phones. Core refuses only a primary phone
+  // another customer holds, and listing phones keeps the current primary.
+  const listed = () =>
+    customersOf
+      .update({ id: customer.id, phones: [...customer.phones, person.phone] })
+      .catch(customersFailed);
+
+  if (customer.primaryPhone) return listed();
+
   return customersOf.update({ id: customer.id, primaryPhone: person.phone }).catch((error) => {
     if (!(error instanceof ORPCError && error.code === 'TAKEN')) return customersFailed(error);
 
-    logger.info({ org, customerId: customer.id }, "a guest's phone belongs to another customer");
-
-    return customer;
+    return listed();
   });
 };
 

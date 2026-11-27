@@ -45,6 +45,7 @@ describe('who a guest is', () => {
       lastName: 'Claude',
       primaryEmail: 'qa.claude+1@example.com',
       primaryPhone: null,
+      phones: ['+97699000000'],
     });
     expect(coreCustomer(org, other.id)).toEqual(other);
   });
@@ -83,6 +84,30 @@ describe('who a guest is', () => {
     expect(coreCustomer(org, saved.customerId)).toMatchObject({ primaryPhone: '99112233' });
   });
 
+  it("adds a new phone to the email's customer without replacing its own", async () => {
+    const org = newOrg();
+
+    const known = addCustomer(org, {
+      firstName: 'Saraa',
+      primaryEmail: 'saraa@example.com',
+      emails: ['saraa@example.com'],
+      primaryPhone: '88001122',
+      phones: ['88001122'],
+    });
+
+    await expect(
+      clientAs(org).guest.create({
+        firstName: 'Saraa',
+        email: 'saraa@example.com',
+        phone: '99112233',
+      }),
+    ).resolves.toMatchObject({ customerId: known.id });
+    expect(coreCustomer(org, known.id)).toMatchObject({
+      primaryPhone: '88001122',
+      phones: ['88001122', '99112233'],
+    });
+  });
+
   it('still finds a guest by phone alone when no email is given', async () => {
     const org = newOrg();
     const known = addCustomer(org, { firstName: 'Saraa', primaryPhone: '99112233' });
@@ -114,5 +139,29 @@ describe('finding a guest', () => {
         items: [{ id: reservation.id }],
       });
     }
+  });
+
+  it('finds a guest in the house by email or phone', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const staff = clientAs(org, ['pms.view', 'pms.service.view', 'pms.service.work']);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
+      guests: [{ firstName: 'Bat', email: 'bat.bold@example.com', phone: '88776655' }],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    for (const search of ['bat.bold@example', '887766']) {
+      await expect(staff.serviceOrder.inHouse({ search })).resolves.toMatchObject([
+        { id: reservation.id },
+      ]);
+    }
+
+    await expect(staff.serviceOrder.inHouse({ search: 'nobody@example' })).resolves.toEqual([]);
   });
 });
