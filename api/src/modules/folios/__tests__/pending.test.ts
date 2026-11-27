@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { eventsTo } from '#/test/core-events.ts';
+import { fakeCore } from '#/test/fake-core.ts';
 import { payableInvoices, payInvoice } from '#/test/fake-payments.ts';
 import { Booked, booker, depositPlan, guest as onlineGuest } from '#/test/booking.ts';
 import {
@@ -79,6 +81,20 @@ describe('pending gateway invoices', () => {
       deliver(org, 'core.payment.paid', { payload: { invoiceId, referenceType: 'pms_folio' } }),
     ).resolves.toBe(204);
     expect(await statuses(client, folioId)).toEqual(['paid']);
+
+    // Paid, for a folio this organisation does not have: there is nothing to apply it to.
+    const stray = await fakeCore.forOrg(org).payments.createInvoice({
+      amount: NIGHT,
+      referenceType: 'pms_folio',
+      referenceId: randomUUID(),
+    });
+
+    payInvoice(org, stray.id);
+    await expect(
+      deliver(org, 'core.payment.paid', {
+        payload: { invoiceId: stray.id, referenceType: 'pms_folio' },
+      }),
+    ).resolves.toBe(204);
   });
 
   it('cancels the QR invoice once the guest has paid in cash', async () => {

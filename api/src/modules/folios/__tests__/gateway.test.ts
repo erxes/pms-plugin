@@ -119,6 +119,8 @@ describe('gateway invoices', () => {
       { invoiceId: invoice.id, method: 'invoice', status: 'paid', paidAmount: NIGHT },
     ]);
     expect(folio.totals).toMatchObject({ paid: NIGHT, balance: 0 });
+    // Paid in full, a stay's folio stays open for what the guest adds before checkout.
+    expect(folio.status).toBe('open');
   });
 
   it('ends paid when core says so before payment.request has its answer', async () => {

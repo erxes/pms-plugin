@@ -142,6 +142,10 @@ describe('payments taken at the desk', () => {
     await expect(
       client.payment.refundRecorded({ paymentId: cash.id, amount: 1, reason: 'Typo' }),
     ).rejects.toMatchObject(closed(folio.number));
+    await expect(
+      client.payment.record({ folioId: folio.id, method: 'cash', amount: 1 }),
+    ).rejects.toMatchObject(closed(folio.number));
+    expect((await client.folio.get({ id: folio.id })).payments).toHaveLength(1);
   });
 });
 

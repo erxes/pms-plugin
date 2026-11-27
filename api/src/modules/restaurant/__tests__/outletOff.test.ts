@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { batchHallSize } from '#/modules/restaurant/rules/floor.ts';
 import { clientAs, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 /** A moment on 15 January 2030 at the test hotel, which keeps UTC. */
@@ -194,7 +195,7 @@ describe('taking a hall off the floor', () => {
 const names = (count: number) => Array.from({ length: count }, (_, index) => `T${index + 1}`);
 
 describe('a hall made for a batch of tables', () => {
-  it('stays within the plan however many tables it takes', async () => {
+  it('sizes a new hall for the tables, in rows of six', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client);
 
@@ -212,7 +213,12 @@ describe('a hall made for a batch of tables', () => {
 
     await expect(sizeFor(1)).resolves.toEqual({ count: 1, width: 8, depth: 8 });
     await expect(sizeFor(7)).resolves.toEqual({ count: 7, width: 38, depth: 14 });
+  });
+
+  it('takes longer rows once rows of six would run past the plan', () => {
     // Thirty-three rows of six fill the plan's depth; past that a row takes seven.
-    await expect(sizeFor(199)).resolves.toEqual({ count: 199, width: 44, depth: 176 });
-  }, 30_000);
+    expect(batchHallSize(198)).toEqual({ width: 38, depth: 200 });
+    expect(batchHallSize(199)).toEqual({ width: 44, depth: 176 });
+    expect(batchHallSize(200)).toEqual({ width: 44, depth: 176 });
+  });
 });

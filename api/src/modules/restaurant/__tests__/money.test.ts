@@ -139,11 +139,20 @@ describe('splitting a discounted check', () => {
       discountValue: 10,
       discountReason: 'Regular',
     });
+    // Whatever share stays, a percent off can always go along with the rest.
+    await expect(
+      client.check.split({ id: shared.id, lines: [{ id: teaLine?.id ?? '', quantity: 1 }] }),
+    ).resolves.toMatchObject({ subtotal: 2_000_00, discountKind: 'percent', discountValue: 10 });
 
     const fixed = await withLines([soup.id, tea.id]);
     const [fixedSoup, fixedTea] = (await client.check.get({ id: fixed.id })).lines;
 
-    await client.check.discount({ id: fixed.id, kind: 'amount', value: 5_000_00 });
+    await client.check.discount({
+      id: fixed.id,
+      kind: 'amount',
+      value: 10_000_00,
+      reason: 'Birthday',
+    });
 
     await expect(
       client.check.split({ id: fixed.id, lines: [{ id: fixedSoup?.id ?? '', quantity: 1 }] }),
@@ -154,10 +163,16 @@ describe('splitting a discounted check', () => {
 
     await expect(
       client.check.split({ id: fixed.id, lines: [{ id: fixedTea?.id ?? '', quantity: 1 }] }),
-    ).resolves.toMatchObject({ subtotal: 2_000_00, discount: 0, discountKind: null });
+    ).resolves.toMatchObject({
+      subtotal: 2_000_00,
+      discount: 0,
+      discountKind: null,
+      discountReason: '',
+    });
     await expect(client.check.get({ id: fixed.id })).resolves.toMatchObject({
       subtotal: 10_000_00,
-      discount: 5_000_00,
+      discount: 10_000_00,
+      discountReason: 'Birthday',
     });
     expect(teaLine?.name).toBe('Tea');
   });
@@ -183,6 +198,14 @@ describe('paying twice at once', () => {
 
     expect(folio.payments).toHaveLength(1);
     expect(folio).toMatchObject({ status: 'closed', totals: { paid: 2_200_00, balance: 0 } });
+
+    // A walk-in bill has no stay to wait on: the desk reopens and closes it again as it likes.
+    await expect(client.folio.setClosed({ id: folio.id, closed: false })).resolves.toMatchObject({
+      status: 'open',
+    });
+    await expect(client.folio.setClosed({ id: folio.id, closed: true })).resolves.toMatchObject({
+      status: 'closed',
+    });
   });
 });
 
