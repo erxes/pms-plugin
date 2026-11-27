@@ -8,6 +8,7 @@ import { Payment, payDue } from './reservations.ts';
 import {
   dishesOf,
   dueFor,
+  linesIn,
   OrderInput,
   orderOf,
   placeOrder,
@@ -95,11 +96,13 @@ const order = siteCallsCore('restaurant')
 
 const get = site('restaurant')
   .route({ method: 'GET', path: '/orders/{id}', tags: ['Restaurant'] })
-  .input(z.object({ id: Id }))
+  .input(InLanguage.extend({ id: Id }))
   .output(PublicOrder)
-  .handler(async ({ input, context: { tx, site: current } }) =>
-    shown(tx, await orderOf(tx, current, input.id)),
-  );
+  .handler(async ({ input, context: { tx, site: current } }) => {
+    const now = await shown(tx, await orderOf(tx, current, input.id));
+
+    return { ...now, lines: await linesIn(tx, now.lines, languageOf(input.lang)) };
+  });
 
 /**
  * An invoice for an order still unpaid: the pending one, or a new one once that lapsed. An order

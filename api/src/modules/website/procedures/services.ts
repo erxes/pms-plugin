@@ -1,4 +1,4 @@
-import { and, asc, desc, eq } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { SERVICE_ORDER_STATUSES, serviceOrders, services } from '#/db/schema/services.ts';
@@ -125,7 +125,7 @@ const menu = guest()
 
 const orders = guest()
   .route({ method: 'GET', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
-  .input(ByNumber)
+  .input(ByNumber.extend(InLanguage.shape))
   .output(z.array(GuestOrder))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
@@ -138,7 +138,24 @@ const orders = guest()
       .orderBy(desc(serviceOrders.createdAt), desc(serviceOrders.id))
       .limit(100);
 
-    return rows.map((row) => shown(row, pricing));
+    const language = languageOf(input.lang);
+
+    // An order keeps the name it was placed under; the guest reads it in their language.
+    const translated = language
+      ? await tx
+          .select({ id: services.id, translations: services.translations })
+          .from(services)
+          .where(inArray(services.id, [...new Set(rows.map((row) => row.serviceId))]))
+      : [];
+
+    const textsOf = new Map(translated.map((line) => [line.id, line.translations]));
+
+    return rows.map((row) =>
+      shown(
+        inLanguage({ ...row, translations: textsOf.get(row.serviceId) ?? {} }, language),
+        pricing,
+      ),
+    );
   });
 
 const order = guest(undefined, true)

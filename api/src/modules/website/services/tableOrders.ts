@@ -1,8 +1,8 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { lockKey, type Tx } from '#/db/client.ts';
-import { guestOrders } from '#/db/schema/guestOrders.ts';
+import { type GuestOrderLine, guestOrders } from '#/db/schema/guestOrders.ts';
 import { properties } from '#/db/schema/property.ts';
 import { outletHalls, outletItems, outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { checkLines } from '#/db/schema/checks.ts';
@@ -13,6 +13,7 @@ import { lockFolio, openFolio } from '#/modules/folios/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { chargesOf, dueOf } from '#/modules/restaurant/services/pricing.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { inLanguage, type Language } from '#/lib/translations.ts';
 import { Id, IdempotencyKey } from '#/lib/validation.ts';
 import { type Site } from '../middleware/site.ts';
 import { recentInvoiceOf } from '../procedures/reservations.ts';
@@ -122,6 +123,31 @@ export const shown = async (tx: Tx, order: typeof guestOrders.$inferSelect) => {
     currency: table.currency,
     expiresAt: order.expiresAt.toISOString(),
   };
+};
+
+/**
+ * The order's dishes by the names staff translated into `language`. The order itself keeps the
+ * names they were ordered under, which the kitchen knows them by.
+ */
+export const linesIn = async (
+  tx: Tx,
+  lines: GuestOrderLine[],
+  language: Language | undefined,
+): Promise<GuestOrderLine[]> => {
+  if (!language || lines.length === 0) return lines;
+
+  const dishes = await tx
+    .select({ id: outletItems.id, translations: outletItems.translations })
+    .from(outletItems)
+    .where(inArray(outletItems.id, [...new Set(lines.map((line) => line.itemId))]));
+
+  const textsOf = new Map(dishes.map((dish) => [dish.id, dish.translations]));
+
+  return lines.map((line) => ({
+    ...line,
+    name: inLanguage({ name: line.name, translations: textsOf.get(line.itemId) ?? {} }, language)
+      .name,
+  }));
 };
 
 /** What the order's folio is asked to take: the order's total, while it waits for it. */

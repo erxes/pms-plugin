@@ -301,7 +301,7 @@ export const HallTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           fields={['name']}
           schema={NamedTranslations}
           save={
-            can('pms.outlet.manage')
+            can('pms.hall.manage')
               ? (translations, onSuccess) =>
                   update.mutate({ id: contentId, translations }, { onSuccess })
               : undefined

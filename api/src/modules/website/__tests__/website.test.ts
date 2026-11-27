@@ -315,6 +315,8 @@ describe('website document', () => {
       '/portal/v1/availability',
       '/portal/v1/tables/{tableId}',
       '/portal/v1/me/reservations/{number}/services',
+      '/portal/v1/me/reservations/{number}/orders',
+      '/portal/v1/orders/{id}',
     ];
 
     const withoutLanguage = reads.filter(

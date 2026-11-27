@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vite-plus/test';
+import { z } from 'zod';
 import { addCustomer } from '#/test/fake-core.ts';
 import { clientAs, daysFromNow, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
@@ -158,13 +159,26 @@ describe('portal text in the language a site asks for', () => {
       },
     });
 
-    // An order keeps the name the kitchen knows the dish by.
-    await expect(
-      call(`${path}/orders`, key, {
-        lines: [{ dishId: dish.id, quantity: 1 }],
-        idempotencyKey: 'translated-order',
-      }),
-    ).resolves.toMatchObject({ body: { lines: [{ name: 'Dumplings' }] } });
+    // An order keeps the name the kitchen knows the dish by; the guest reads it in theirs.
+    const placed = await call(`${path}/orders`, key, {
+      lines: [{ dishId: dish.id, quantity: 1 }],
+      idempotencyKey: 'translated-order',
+    });
+
+    expect(placed).toMatchObject({ body: { lines: [{ name: 'Dumplings' }] } });
+
+    const orderId = z.object({ id: z.string() }).parse(placed.body).id;
+
+    await expect(call(`/orders/${orderId}?lang=mn`, key)).resolves.toMatchObject({
+      status: 200,
+      body: { lines: [{ name: 'Бууз' }] },
+    });
+    await expect(call(`/orders/${orderId}`, key)).resolves.toMatchObject({
+      body: { lines: [{ name: 'Dumplings' }] },
+    });
+    await expect(call(`/orders/${orderId}?lang=fr`, key)).resolves.toMatchObject({
+      body: { lines: [{ name: 'Dumplings' }] },
+    });
   });
 
   it("translates a guest's service menu", async () => {
@@ -185,6 +199,7 @@ describe('portal text in the language a site asks for', () => {
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 0, 2),
+      roomId: place.rooms[0]?.id,
       customerId: customer.id,
       guests: [{ customerId: customer.id }],
       confirm: true,
@@ -198,6 +213,27 @@ describe('portal text in the language a site asks for', () => {
     });
     await expect(send(path, { key, token })).resolves.toMatchObject({
       body: [{ name: 'Massage', description: 'Sixty minutes' }],
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const [massage] = await client.service.list({ propertyId: place.property.id });
+    const orders = `/portal/v1/me/reservations/${reservation.number}/orders`;
+
+    await expect(
+      send(orders, {
+        key,
+        token,
+        body: { serviceId: massage?.id ?? '', quantity: 1, idempotencyKey: 'translated-massage' },
+      }),
+    ).resolves.toMatchObject({ body: { service: 'Massage' } });
+
+    await expect(send(`${orders}?lang=mn`, { key, token })).resolves.toMatchObject({
+      status: 200,
+      body: [{ service: 'Массаж' }],
+    });
+    await expect(send(orders, { key, token })).resolves.toMatchObject({
+      body: [{ service: 'Massage' }],
     });
   });
 });
