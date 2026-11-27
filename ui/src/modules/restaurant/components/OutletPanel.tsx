@@ -13,7 +13,9 @@ import { RowTime, timeOf } from '~/components/DateRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
+import { Translations } from '~/components/Translations.tsx';
+import { NamedTranslations } from '@pms/api/languages';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
@@ -194,5 +196,33 @@ export const OutletNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
       />
       <QuickNotesRow />
     </PanelForm>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const OutletTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOutlet(contentId);
+  const update = useMutation(orpc.outlet.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(outlet) => (
+        <Translations
+          key={outlet.updatedAt.toString()}
+          value={outlet.translations}
+          fields={['name']}
+          schema={NamedTranslations}
+          save={
+            can('pms.outlet.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
   );
 };

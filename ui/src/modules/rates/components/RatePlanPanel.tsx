@@ -11,6 +11,8 @@ import { orpc } from '~/orpc.ts';
 import { RatePlanForm } from './RatePlanForm.tsx';
 import { useRatePlan } from '@/rates/hooks/useRatePlan.ts';
 import { stringOf } from '~/lib/form.ts';
+import { Translations } from '~/components/Translations.tsx';
+import { DescribedTranslations } from '@pms/api/languages';
 
 export const RatePlanTitle = ({ contentId }: TRecordSlotProps) => {
   const plan = useRatePlan(contentId);
@@ -92,6 +94,34 @@ export const RatePlanDescription = ({ contentId }: TRecordSlotProps) => {
               : undefined
           }
           reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const RatePlanTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useRatePlan(contentId);
+  const update = useMutation(orpc.ratePlan.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <Translations
+          key={record.updatedAt.toString()}
+          value={record.translations}
+          fields={['name', 'description']}
+          schema={DescribedTranslations}
+          save={
+            can('pms.rate.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
           pending={update.isPending}
           error={update.error}
         />

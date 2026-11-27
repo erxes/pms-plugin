@@ -29,6 +29,8 @@ import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Floor } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
 import { Fixtures } from './Fixtures.tsx';
+import { Translations } from '~/components/Translations.tsx';
+import { NamedTranslations } from '@pms/api/languages';
 import { PresetToggle, usePresetNames } from './PresetToggle.tsx';
 import { boundsOf } from './geometry.ts';
 import { Room } from './Room.tsx';
@@ -281,5 +283,33 @@ export const HallNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         defaultValue={4}
       />
     </PanelForm>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const HallTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useFloor(contentId);
+  const update = useMutation(orpc.outlet.updateHall.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(floor) => (
+        <Translations
+          key={floor.updatedAt.toString()}
+          value={floor.translations}
+          fields={['name']}
+          schema={NamedTranslations}
+          save={
+            can('pms.outlet.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
   );
 };

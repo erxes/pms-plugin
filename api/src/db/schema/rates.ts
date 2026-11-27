@@ -9,7 +9,8 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { base, money, percent, table } from '../table.ts';
+import type { DescribedTexts } from '#/lib/translations.ts';
+import { base, money, percent, table, translations } from '../table.ts';
 import { type CancellationTier, properties, roomTypes } from './property.ts';
 
 export const MEAL_PLANS = [
@@ -30,6 +31,7 @@ export const ratePlans = table(
     code: text().notNull(),
     name: text().notNull(),
     description: text().notNull().default(''),
+    translations: translations<DescribedTexts>(),
     mealPlan: text({ enum: MEAL_PLANS }).notNull().default('room_only'),
     minStay: integer().notNull().default(1),
     maxStay: integer(),

@@ -1,7 +1,7 @@
 import { IconBellRinging, IconChecklist, IconClock } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { RECORDS } from '~/lib/records.ts';
-import { descriptionTab, slot } from '~/lib/slot.ts';
+import { descriptionTab, slot, translationsTab } from '~/lib/slot.ts';
 
 const service = () => import('@/services/components/menu/ServicePanel.tsx');
 
@@ -20,6 +20,7 @@ export const SERVICE_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
     ),
     tabs: [
       descriptionTab(service, (loaded) => loaded.ServiceDescription),
+      translationsTab(service, (loaded) => loaded.ServiceTranslationsTab),
       {
         value: 'hours',
         label: 'Hours',

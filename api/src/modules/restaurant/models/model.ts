@@ -8,6 +8,7 @@ import { properties, rooms } from '#/db/schema/property.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { outletHalls, outletItems, outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { checkLines, checks } from '#/db/schema/checks.ts';
+import { DescribedTranslations, NamedTranslations } from '#/lib/translations.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { fail, found } from '#/lib/errors.ts';
 
@@ -43,12 +44,14 @@ export const tablesOf = (tx: Tx, outletId: string) =>
  * An outlet with its property's name, the currency its menu is priced in and the domain of its
  * property's website, where a table's QR code opens the menu; empty when none is set.
  */
-export const Outlet = createSelectSchema(outlets).omit({ orgId: true }).extend({
-  propertyName: z.string(),
-  currency: z.string(),
-  timezone: z.string(),
-  siteDomain: z.string(),
-});
+export const Outlet = createSelectSchema(outlets, { translations: NamedTranslations })
+  .omit({ orgId: true })
+  .extend({
+    propertyName: z.string(),
+    currency: z.string(),
+    timezone: z.string(),
+    siteDomain: z.string(),
+  });
 
 export const selectOutlets = (tx: Tx) =>
   tx
@@ -67,7 +70,7 @@ export const loadOutlet = async (tx: Tx, id: string) =>
   found((await selectOutlets(tx).where(eq(outlets.id, id)))[0], 'outlet');
 
 /** A menu line with the outlet and property it sells at, and their currency. */
-export const OutletItem = createSelectSchema(outletItems)
+export const OutletItem = createSelectSchema(outletItems, { translations: DescribedTranslations })
   .omit({ orgId: true, syncedAt: true })
   .extend({
     currency: z.string(),

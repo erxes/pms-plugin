@@ -5,6 +5,7 @@ import { outlets } from '#/db/schema/restaurant.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { NamedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { found } from '#/lib/errors.ts';
 import { loadOutlet, Outlet, selectOutlets } from '../models/model.ts';
@@ -58,7 +59,15 @@ const get = reads(PERMISSIONS.view)
 
 const create = writes(PERMISSIONS.outletManage)
   .route({ summary: 'Add a restaurant or bar to a property' })
-  .input(z.object({ propertyId: Id, name: Name, quickNotes: QuickNotes.default([]), ...Hours }))
+  .input(
+    z.object({
+      propertyId: Id,
+      name: Name,
+      translations: NamedTranslations.default({}),
+      quickNotes: QuickNotes.default([]),
+      ...Hours,
+    }),
+  )
   .output(Outlet)
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
@@ -69,6 +78,7 @@ const create = writes(PERMISSIONS.outletManage)
         orgId: member.orgId,
         propertyId: property.id,
         name: input.name,
+        translations: input.translations,
         quickNotes: input.quickNotes,
         opensAt: input.opensAt,
         closesAt: input.closesAt,
@@ -87,6 +97,7 @@ const update = writes(PERMISSIONS.outletManage)
       .object({
         id: Id,
         name: Name.optional(),
+        translations: NamedTranslations.optional(),
         active: z.boolean().optional(),
         quickNotes: QuickNotes.optional(),
         ...Hours,

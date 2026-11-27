@@ -1,4 +1,4 @@
-import { IconAlignLeft } from '@tabler/icons-react';
+import { IconAlignLeft, IconLanguage } from '@tabler/icons-react';
 import type { TRecordSlotProps } from 'erxes-ui';
 import { type ComponentType, lazy, type LazyExoticComponent } from 'react';
 
@@ -26,4 +26,15 @@ export const descriptionTab = <M>(
   icon: IconAlignLeft,
   component: slot(load, pick),
   expandedOnly: true,
+});
+
+/** The record's text in Mongolian and English, which the hotel site shows in the guest's language. */
+export const translationsTab = <M>(
+  load: () => Promise<M>,
+  pick: (loaded: M) => ComponentType<TRecordSlotProps>,
+) => ({
+  value: 'translations',
+  label: 'Translations',
+  icon: IconLanguage,
+  component: slot(load, pick),
 });

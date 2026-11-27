@@ -12,6 +12,7 @@ import {
   selectServices,
 } from '#/modules/services/models/model.ts';
 import { cancelOrder, OrderFields, placeOrder } from '#/modules/services/services/place.ts';
+import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { ByNumber, ownReservation } from '../rules/own.ts';
 import { guest } from '../middleware/site.ts';
@@ -81,7 +82,7 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
 
 const menu = guest()
   .route({ method: 'GET', path: '/me/reservations/{number}/services', tags: ['Customer'] })
-  .input(ByNumber)
+  .input(ByNumber.extend(InLanguage.shape))
   .output(z.array(MenuLine))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
@@ -92,8 +93,10 @@ const menu = guest()
       .where(and(eq(services.propertyId, reservation.propertyId), eq(services.active, true)))
       .orderBy(asc(services.name), asc(services.id));
 
-    return lines.map(
-      ({
+    const language = languageOf(input.lang);
+
+    return lines.map((line) => {
+      const {
         id,
         name,
         description,
@@ -103,7 +106,9 @@ const menu = guest()
         weeklyHours,
         durationMinutes,
         timezone,
-      }) => ({
+      } = inLanguage(line, language);
+
+      return {
         id,
         name,
         description,
@@ -114,8 +119,8 @@ const menu = guest()
         ...(weeklyHours ? { weeklyHours } : {}),
         durationMinutes,
         ...pricing,
-      }),
-    );
+      };
+    });
   });
 
 const orders = guest()

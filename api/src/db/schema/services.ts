@@ -9,7 +9,8 @@ import {
   unique,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
-import { base, money, table } from '../table.ts';
+import type { DescribedTexts } from '#/lib/translations.ts';
+import { base, money, table, translations } from '../table.ts';
 import { properties } from './property.ts';
 import { reservations } from './reservations.ts';
 
@@ -35,6 +36,7 @@ export const services = table(
     productId: text().notNull(),
     name: text().notNull(),
     description: text().notNull().default(''),
+    translations: translations<DescribedTexts>(),
     opensAt: text(),
     closesAt: text(),
     weeklyHours: jsonb().$type<(ServiceWindow | null)[]>(),

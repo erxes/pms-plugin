@@ -21,6 +21,8 @@ import { orpc } from '~/orpc.ts';
 import { PropertyForm } from './form/PropertyForm.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { TabBody } from '~/components/TabBody.tsx';
+import { Translations } from '~/components/Translations.tsx';
+import { PropertyTranslations } from '@pms/api/languages';
 
 const useOne = (id: string) => useQuery(orpc.property.get.queryOptions({ input: { id } }));
 
@@ -179,6 +181,34 @@ export const PropertyDescription = ({ contentId }: TRecordSlotProps) => {
               : undefined
           }
           reset={update.reset}
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const PropertyTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useOne(contentId);
+  const update = useMutation(orpc.property.update.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <Translations
+          key={record.updatedAt.toString()}
+          value={record.translations}
+          fields={['name', 'description', 'policies']}
+          schema={PropertyTranslations}
+          save={
+            can('pms.property.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
           pending={update.isPending}
           error={update.error}
         />

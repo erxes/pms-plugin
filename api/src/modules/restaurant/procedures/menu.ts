@@ -17,6 +17,7 @@ import { OfProduct, ProductDetails, productChanges } from '#/modules/sync/produc
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { inMajorUnits } from '#/lib/money.ts';
 import { Page, pageOf } from '#/lib/pagination.ts';
+import { DescribedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.ts';
@@ -24,6 +25,7 @@ import { loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.t
 /** What the dish is, the same on each outlet's line of its product. */
 const Dish = z.object({
   description: Text.max(1000).optional(),
+  translations: DescribedTranslations.optional(),
   prepMinutes: z.int().min(1).max(600).nullable().optional(),
   dietary: z
     .array(z.enum(DIETARY_TAGS))
@@ -34,14 +36,14 @@ const Dish = z.object({
 
 type Dish = z.infer<typeof Dish>;
 
-const dishOf = ({ description, prepMinutes, dietary }: Dish) =>
+const dishOf = ({ description, translations, prepMinutes, dietary }: Dish) =>
   Object.fromEntries(
-    Object.entries({ description, prepMinutes, dietary }).filter(
+    Object.entries({ description, translations, prepMinutes, dietary }).filter(
       ([, value]) => value !== undefined,
     ),
   );
 
-/** Gives each outlet's line of the product the dish's new description, time and tags. */
+/** Gives each outlet's line of the product the dish's new description, texts, time and tags. */
 const setDish = async (tx: Tx, productId: string, dish: Dish) => {
   const fields = dishOf(dish);
 
@@ -166,6 +168,7 @@ const addItem = callsCore(PERMISSIONS.outletManage)
       const [sibling] = await tx
         .select({
           description: outletItems.description,
+          translations: outletItems.translations,
           prepMinutes: outletItems.prepMinutes,
           dietary: outletItems.dietary,
         })
@@ -219,7 +222,9 @@ const updateItem = callsCore(PERMISSIONS.outletManage)
   )
   .output(OutletItem)
   .handler(async ({ input, context: { member } }) => {
-    const { id, price, active, description, prepMinutes, dietary, ...ofProduct } = input;
+    const { id, price, active, description, translations, prepMinutes, dietary, ...ofProduct } =
+      input;
+
     const before = await withOrg(member.orgId, (tx) => loadItem(tx, id));
     const changes = productChanges(before, ofProduct);
     const product = changes ? await updateProduct(member.orgId, before.productId, changes) : null;
@@ -227,7 +232,7 @@ const updateItem = callsCore(PERMISSIONS.outletManage)
     return withOrg(member.orgId, async (tx) => {
       if (product) await refreshMenus(tx, product);
 
-      await setDish(tx, before.productId, { description, prepMinutes, dietary });
+      await setDish(tx, before.productId, { description, translations, prepMinutes, dietary });
 
       if (price !== undefined || active !== undefined) {
         await tx.update(outletItems).set({ price, active }).where(eq(outletItems.id, id));

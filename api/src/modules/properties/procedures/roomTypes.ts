@@ -24,6 +24,7 @@ import {
   Short,
   Text,
 } from '#/lib/validation.ts';
+import { RoomTypeTranslations } from '#/lib/translations.ts';
 import { OptionalPage, pageOf } from '#/lib/pagination.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { productCopy } from '#/modules/sync/copies.ts';
@@ -31,7 +32,10 @@ import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/co
 import { loadProperty } from './properties.ts';
 import { fail, found } from '#/lib/errors.ts';
 
-export const RoomType = createSelectSchema(roomTypes).omit({ orgId: true, syncedAt: true });
+export const RoomType = createSelectSchema(roomTypes, { translations: RoomTypeTranslations }).omit({
+  orgId: true,
+  syncedAt: true,
+});
 
 const Fields = z.object({
   code: Code,
@@ -43,6 +47,7 @@ const Fields = z.object({
   maxOccupancy: z.int().min(1).max(50).optional(),
   bedConfiguration: Short.optional(),
   amenities: Labels.optional(),
+  translations: RoomTypeTranslations.optional(),
   status: z.enum(ROOM_TYPE_STATUSES).optional(),
 });
 

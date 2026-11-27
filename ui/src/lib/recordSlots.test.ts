@@ -111,7 +111,12 @@ describe('PMS record panels', () => {
     expect(tab).toMatchObject({ value: 'description', label: 'Description', expandedOnly: true });
     expect(service).toMatchObject({ contentType: 'pms:service', title: 'Service' });
     expect(service?.detailPath?.('spa/west')).toBe('/pms/services/spa%2Fwest');
-    expect(service?.tabs?.map(({ value }) => value)).toEqual(['description', 'hours', 'orders']);
+    expect(service?.tabs?.map(({ value }) => value)).toEqual([
+      'description',
+      'translations',
+      'hours',
+      'orders',
+    ]);
     expect(order).toMatchObject({
       contentType: 'pms:service_order',
       title: 'Service order',

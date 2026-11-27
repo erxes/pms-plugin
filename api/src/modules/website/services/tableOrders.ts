@@ -33,8 +33,10 @@ export const tableOf = async (tx: Tx, current: Site, tableId: string) =>
           id: outletTables.id,
           name: outletTables.name,
           hallName: outletHalls.name,
+          hallTranslations: outletHalls.translations,
           outletId: outlets.id,
           outletName: outlets.name,
+          outletTranslations: outlets.translations,
           propertyId: outlets.propertyId,
           currency: properties.currency,
         })
@@ -61,6 +63,7 @@ export const dishesOf = (tx: Tx, outletId: string) =>
       productId: outletItems.productId,
       name: outletItems.name,
       description: outletItems.description,
+      translations: outletItems.translations,
       categoryId: outletItems.categoryId,
       imageId: outletItems.imageId,
       price: outletItems.price,

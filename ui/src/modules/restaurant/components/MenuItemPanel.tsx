@@ -17,7 +17,10 @@ import {
 import { TextRow } from '~/components/TextRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, optionalInt, stringOf, text } from '~/lib/form.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
+import { useAccess } from '~/lib/access.tsx';
+import { Translations } from '~/components/Translations.tsx';
+import { DescribedTranslations } from '@pms/api/languages';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { CategoryRow } from '@/services/components/menu/CategoryRow.tsx';
@@ -174,5 +177,33 @@ export const MenuItemNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps
         />
       </PanelFormRow>
     </PanelForm>
+  );
+};
+
+/** Its text in Mongolian and English, for the hotel site. */
+export const MenuItemTranslationsTab = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+  const query = useMenuItem(contentId);
+  const update = useMutation(orpc.outlet.updateItem.mutationOptions(useAfterChange()));
+
+  return (
+    <Loaded query={query}>
+      {(item) => (
+        <Translations
+          key={item.updatedAt.toString()}
+          value={item.translations}
+          fields={['name', 'description']}
+          schema={DescribedTranslations}
+          save={
+            can('pms.outlet.manage')
+              ? (translations, onSuccess) =>
+                  update.mutate({ id: contentId, translations }, { onSuccess })
+              : undefined
+          }
+          pending={update.isPending}
+          error={update.error}
+        />
+      )}
+    </Loaded>
   );
 };

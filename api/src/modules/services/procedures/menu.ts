@@ -16,6 +16,7 @@ import {
   Text,
   TimeOfDay,
 } from '#/lib/validation.ts';
+import { DescribedTranslations } from '#/lib/translations.ts';
 import { Page, pageOf } from '#/lib/pagination.ts';
 import {
   markUsed,
@@ -112,6 +113,7 @@ const Added = OfProduct.extend({
   productId: Id.optional(),
   price: Money.optional(),
   description: Text.default(''),
+  translations: DescribedTranslations.default({}),
 })
   .refine((input) => input.productId !== undefined || input.name !== undefined, {
     path: ['name'],
@@ -162,6 +164,7 @@ const create = callsCore(PERMISSIONS.serviceManage)
           productId: product.id,
           name: product.name,
           description: input.description,
+          translations: input.translations,
           opensAt: input.opensAt,
           closesAt: input.closesAt,
           weeklyHours: input.weeklyHours,
@@ -196,6 +199,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
       id: Id,
       price: Money.optional(),
       description: Text.optional(),
+      translations: DescribedTranslations.optional(),
       active: z.boolean().optional(),
     }).refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
@@ -210,6 +214,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
         durationMinutes,
         price,
         description,
+        translations,
         active,
         ...ofProduct
       },
@@ -223,6 +228,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
       const fields = {
         price,
         description,
+        translations,
         active,
         opensAt,
         closesAt,

@@ -19,7 +19,7 @@ import type { IUIConfig } from 'erxes-ui';
 import { folioContacts } from '@/folios/records/folioRecord.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { registerConfigWords } from './configWords.ts';
-import { descriptionTab, slot } from '~/lib/slot.ts';
+import { descriptionTab, slot, translationsTab } from '~/lib/slot.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
@@ -173,6 +173,7 @@ export const CONFIG: IUIConfig = {
       New: slot(ratePlan, (loaded) => loaded.RatePlanNew),
       tabs: [
         descriptionTab(ratePlan, (loaded) => loaded.RatePlanDescription),
+        translationsTab(ratePlan, (loaded) => loaded.RatePlanTranslationsTab),
         {
           value: 'prices',
           label: 'Prices',
@@ -196,6 +197,7 @@ export const CONFIG: IUIConfig = {
       New: slot(property, (loaded) => loaded.PropertyNew),
       tabs: [
         descriptionTab(property, (loaded) => loaded.PropertyDescription),
+        translationsTab(property, (loaded) => loaded.PropertyTranslationsTab),
         {
           value: 'room-types',
           label: 'Room types',
@@ -222,7 +224,10 @@ export const CONFIG: IUIConfig = {
       Title: slot(roomType, (loaded) => loaded.RoomTypeTitle),
       Detail: slot(roomType, (loaded) => loaded.RoomTypeDetail),
       New: slot(roomType, (loaded) => loaded.RoomTypeNew),
-      tabs: [descriptionTab(roomType, (loaded) => loaded.RoomTypeDescription)],
+      tabs: [
+        descriptionTab(roomType, (loaded) => loaded.RoomTypeDescription),
+        translationsTab(roomType, (loaded) => loaded.RoomTypeTranslationsTab),
+      ],
       activity: RECORDS.roomType.timeline,
     },
   ],

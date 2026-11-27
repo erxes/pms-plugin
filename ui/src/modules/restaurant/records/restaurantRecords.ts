@@ -8,7 +8,7 @@ import {
 } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { RECORDS } from '~/lib/records.ts';
-import { slot } from '~/lib/slot.ts';
+import { slot, translationsTab } from '~/lib/slot.ts';
 
 const check = () => import('@/restaurant/components/CheckPanel.tsx');
 const outlet = () => import('@/restaurant/components/OutletPanel.tsx');
@@ -52,6 +52,7 @@ export const RESTAURANT_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
         icon: IconLayoutBoard,
         component: slot(outlet, (loaded) => loaded.OutletHalls),
       },
+      translationsTab(outlet, (loaded) => loaded.OutletTranslationsTab),
     ],
   },
   {
@@ -62,6 +63,7 @@ export const RESTAURANT_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
     Title: slot(menuItem, (loaded) => loaded.MenuItemTitle),
     Detail: slot(menuItem, (loaded) => loaded.MenuItemDetail),
     New: slot(menuItem, (loaded) => loaded.MenuItemNew),
+    tabs: [translationsTab(menuItem, (loaded) => loaded.MenuItemTranslationsTab)],
   },
   {
     contentType: RECORDS.tableBooking.type,
@@ -80,6 +82,7 @@ export const RESTAURANT_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
     Title: slot(hall, (loaded) => loaded.HallTitle),
     Detail: slot(hall, (loaded) => loaded.HallDetail),
     New: slot(hall, (loaded) => loaded.HallNew),
+    tabs: [translationsTab(hall, (loaded) => loaded.HallTranslationsTab)],
   },
   {
     contentType: RECORDS.menuCategory.type,

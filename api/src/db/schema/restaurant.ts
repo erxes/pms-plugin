@@ -12,7 +12,8 @@ import {
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import type { Point } from '#/modules/restaurant/rules/outline.ts';
-import { base, money, table } from '../table.ts';
+import type { DescribedTexts, NamedTexts } from '#/lib/translations.ts';
+import { base, money, table, translations } from '../table.ts';
 import { properties } from './property.ts';
 
 /**
@@ -27,6 +28,7 @@ export const outlets = table(
     ...base(),
     propertyId: text().notNull(),
     name: text().notNull(),
+    translations: translations<NamedTexts>(),
     active: boolean().notNull().default(true),
     quickNotes: text().array().notNull().default([]),
     opensAt: text().notNull().default('10:00'),
@@ -108,6 +110,7 @@ export const outletHalls = table(
     ...base(),
     outletId: text().notNull(),
     name: text().notNull(),
+    translations: translations<NamedTexts>(),
     width: integer().notNull(),
     depth: integer().notNull(),
     outline: jsonb().$type<Point[]>().notNull(),
@@ -186,6 +189,7 @@ export const outletItems = table(
     productId: text().notNull(),
     name: text().notNull(),
     description: text().notNull().default(''),
+    translations: translations<DescribedTexts>(),
     categoryId: text(),
     imageId: text(),
     prepMinutes: integer(),

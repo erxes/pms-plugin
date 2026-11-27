@@ -9,6 +9,7 @@ import { properties, PROPERTY_TYPES, roomTypes } from '#/db/schema/property.ts';
 import { searchStay } from '#/modules/inventory/procedures/search.ts';
 import { rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { offeredTransfer, PublicBankAccount } from '#/modules/properties/rules/bankTransfer.ts';
+import { type Language, inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { type Site, site, siteReadsCore } from '../middleware/site.ts';
 import { photosOf } from '../services/photos.ts';
@@ -91,14 +92,18 @@ export const propertyFor = async (tx: Tx, current: Site, id: string) => {
 
 const list = site('catalog')
   .route({ method: 'GET', path: '/properties', tags: ['Catalog'] })
+  .input(InLanguage)
   .output(z.object({ items: z.array(PropertySummary) }))
-  .handler(async ({ context: { tx, site: current } }) => ({
-    items: await tx.select().from(properties).where(allowedTo(current)),
-  }));
+  .handler(async ({ input, context: { tx, site: current } }) => {
+    const language = languageOf(input.lang);
+    const items = await tx.select().from(properties).where(allowedTo(current));
+
+    return { items: items.map((property) => inLanguage(property, language)) };
+  });
 
 /** The property's details from PMS's own tables; photos come from erxes after. */
-const detailsOf = async (tx: Tx, current: Site, id: string) => {
-  const property = await propertyFor(tx, current, id);
+const detailsOf = async (tx: Tx, current: Site, id: string, language: Language | undefined) => {
+  const property = inLanguage(await propertyFor(tx, current, id), language);
   const rules = await rulesFor(tx, current, property);
 
   const types = await tx
@@ -123,9 +128,12 @@ const detailsOf = async (tx: Tx, current: Site, id: string) => {
   return {
     ...property,
     ...rules,
-    roomTypes: types.map((type) => ({ ...type, fromPrice: prices.get(type.id) ?? null })),
+    roomTypes: types.map((type) => ({
+      ...inLanguage(type, language),
+      fromPrice: prices.get(type.id) ?? null,
+    })),
     ratePlans: plans.map((plan) => ({
-      ...plan,
+      ...inLanguage(plan, language),
       cancellationPolicy: plan.cancellationPolicy.length
         ? plan.cancellationPolicy
         : rules.cancellationPolicy,
@@ -136,10 +144,15 @@ const detailsOf = async (tx: Tx, current: Site, id: string) => {
 
 const get = siteReadsCore('catalog')
   .route({ method: 'GET', path: '/properties/{id}', tags: ['Catalog'] })
-  .input(z.object({ id: Id }))
+  .input(InLanguage.extend({ id: Id }))
   .output(PublicProperty)
   .handler(async ({ input, context: { site: current } }) => {
-    const details = await withOrg(current.orgId, (tx) => detailsOf(tx, current, input.id));
+    const language = languageOf(input.lang);
+
+    const details = await withOrg(current.orgId, (tx) =>
+      detailsOf(tx, current, input.id, language),
+    );
+
     const photos = await photosOf(current.orgId, details.roomTypes);
 
     return {
@@ -170,7 +183,7 @@ const Offer = z.object({
 const availability = site('availability')
   .route({ method: 'GET', path: '/availability', tags: ['Availability'] })
   .input(
-    z.object({
+    InLanguage.extend({
       propertyId: Id,
       checkIn: Day,
       checkOut: Day,
@@ -195,15 +208,29 @@ const availability = site('availability')
   .handler(async ({ input, context: { tx, site: current } }) => {
     await propertyFor(tx, current, input.propertyId);
 
+    const language = languageOf(input.lang);
     const found = await searchStay(tx, current, input);
+
+    const plans = await tx
+      .select({ id: ratePlans.id, name: ratePlans.name, translations: ratePlans.translations })
+      .from(ratePlans)
+      .where(eq(ratePlans.propertyId, input.propertyId));
+
+    const planNames = new Map(plans.map((plan) => [plan.id, inLanguage(plan, language).name]));
 
     return {
       currency: found.currency,
       items: found.items.map(({ roomType, available, offers }) => ({
         roomTypeId: roomType.id,
-        roomTypeName: roomType.name,
+        roomTypeName: inLanguage(roomType, language).name,
         available,
-        offers: available > 0 ? offers : [],
+        offers:
+          available > 0
+            ? offers.map((offer) => ({
+                ...offer,
+                ratePlanName: planNames.get(offer.ratePlanId) ?? offer.ratePlanName,
+              }))
+            : [],
       })),
     };
   });

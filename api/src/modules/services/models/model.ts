@@ -6,6 +6,7 @@ import { properties } from '#/db/schema/property.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { TimeOfDay } from '#/lib/validation.ts';
+import { DescribedTranslations } from '#/lib/translations.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(services);
 
@@ -25,7 +26,10 @@ export const WeeklyHours = z
   .length(7);
 
 /** A menu line with its property: its name, and its currency, which the price is in. */
-export const Service = createSelectSchema(services, { weeklyHours: WeeklyHours.nullable() })
+export const Service = createSelectSchema(services, {
+  weeklyHours: WeeklyHours.nullable(),
+  translations: DescribedTranslations,
+})
   .omit({ orgId: true, syncedAt: true })
   .extend({ currency: z.string(), propertyName: z.string(), timezone: z.string() });
 

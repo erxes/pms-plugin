@@ -17,6 +17,7 @@
     "./dates": "./src/lib/dates.ts",
     "./outline": "./src/modules/restaurant/rules/outline.ts",
     "./stay-dates": "./src/modules/stays/rules/departure.ts",
+    "./languages": "./src/lib/translations.ts",
     "./translations": "./src/manifest/translations.ts"
   },
   "scripts": {
