@@ -28,14 +28,17 @@ test('every column of the list fits a 1280px screen, down to the total', async (
   pms,
   hotel,
 }) => {
-  await book(pms, hotel, { from: 3, nights: 2 });
+  const reservation = await book(pms, hotel, { from: 3, nights: 2 });
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto('/pms/reservations');
 
   const table = page.getByRole('table');
 
+  await table.getByText(reservation.number, { exact: true }).click();
+  await expect(page.getByRole('heading', { name: reservation.number })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Дугаар' })).toBeInViewport();
   await expect(table.getByRole('columnheader', { name: 'Нийт' })).toBeInViewport({ ratio: 1 });
+  await expect(table.getByText(/300,000\.00/u)).toBeInViewport({ ratio: 1 });
 });
 
 test('the desk books a new guest into a room and the reservation opens', async ({
