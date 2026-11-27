@@ -60,6 +60,26 @@ export const createProduct = (
     .catch(productsFailed);
 
 /**
+ * What a new menu line sells: the product erxes has (`productId`), or a new one made from its
+ * name and price.
+ */
+export const productForMenu = (
+  org: string,
+  {
+    productId,
+    name,
+    price,
+    ...details
+  }: { productId?: string; name?: string; price?: number } & Partial<
+    Pick<Product, 'code' | 'categoryId' | 'imageIds'>
+  >,
+  currency: string,
+) =>
+  productId
+    ? getProduct(org, productId)
+    : createProduct(org, { ...details, name: name ?? '', price: price ?? 0, currency });
+
+/**
  * Takes back a product made for a record PMS then could not save, so erxes keeps no product
  * nothing sells. A failure here is logged: the save's own error is the one the member sees.
  */

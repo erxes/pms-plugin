@@ -32,21 +32,19 @@ export const SettingsLayout = ({ back, children }: { back: string; children: Rea
             </Sidebar.Menu>
           </Sidebar.Header>
           <Sidebar.Group variant="compact">
-            <Sidebar.Menu>
-              {can(['pms.settings.manage', 'pms.property.view']) && <PropertySwitcher />}
-            </Sidebar.Menu>
+            <Sidebar.Menu>{can('pms.property.view') && <PropertySwitcher />}</Sidebar.Menu>
           </Sidebar.Group>
-          {settingsByGroup().map(({ group, sections }) => (
+          {settingsByGroup(can).map(({ group, sections }) => (
             <Sidebar.Group key={group} variant="compact">
               <Sidebar.GroupLabel>{t(group)}</Sidebar.GroupLabel>
               <Sidebar.GroupContent>
                 <Sidebar.Menu>
-                  {sections.map(({ id, name, icon }) => (
+                  {sections.map((section) => (
                     <NavigationMenuLinkItem
-                      key={id}
-                      to={`${SETTINGS_HOME}/${id}`}
-                      icon={icon}
-                      name={t(name)}
+                      key={section.id}
+                      to={`${SETTINGS_HOME}/${section.id}`}
+                      icon={section.icon}
+                      name={t(section.name)}
                     />
                   ))}
                 </Sidebar.Menu>

@@ -1,0 +1,162 @@
+import { and, eq } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { lockKey } from '#/db/client.ts';
+import { folioPayments } from '#/db/schema/folios.ts';
+import { PAYMENT_METHODS } from '#/db/schema/property.ts';
+import { checks, DISCOUNT_KINDS } from '#/db/schema/checks.ts';
+import { writes } from '#/orpc.ts';
+import { lockFolio } from '#/modules/folios/models/model.ts';
+import { totalOf } from '#/modules/folios/services/balances.ts';
+import { recordPayment } from '#/modules/folios/services/record.ts';
+import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
+import { fail } from '#/lib/errors.ts';
+import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
+import { billCheck, chargeCheckToRoom } from '../services/settle.ts';
+
+const chargeToRoom = writes(PERMISSIONS.checkWork)
+  .route({ summary: "Close a check on an in-house guest's folio" })
+  .input(z.object({ id: Id, reservationId: Id }))
+  .output(Check)
+  .handler(async ({ input, context: { tx, member } }) => {
+    await chargeCheckToRoom(tx, member, input);
+
+    return loadCheck(tx, input.id);
+  });
+
+const bill = writes(PERMISSIONS.checkWork)
+  .route({ summary: 'Close a check on a walk-in folio of its own, to pay' })
+  .input(z.object({ id: Id }))
+  .output(Check)
+  .handler(async ({ input, context: { tx, member } }) => {
+    await billCheck(tx, member, input.id);
+
+    return loadCheck(tx, input.id);
+  });
+
+/** Runs `step` on each value, one after the other: each payment reads the balance the last left. */
+const inTurn = async <T>(
+  values: T[],
+  step: (value: T, index: number) => Promise<unknown>,
+  index = 0,
+): Promise<void> => {
+  const value = values[index];
+
+  if (value === undefined) return;
+
+  await step(value, index);
+  await inTurn(values, step, index + 1);
+};
+
+/**
+ * Bills a check and takes what the table hands over, in one go: cash, a card or both. What is
+ * left, if anything, is paid on the check's folio, by QR code for one.
+ */
+const pay = writes(PERMISSIONS.paymentManage)
+  .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
+  .input(
+    z.object({
+      id: Id,
+      payments: z
+        .array(
+          z.object({
+            method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
+            amount: Money.min(1),
+            reference: Short.default(''),
+          }),
+        )
+        .min(1)
+        .max(10),
+      // The same for a double press: the check is paid once.
+      idempotencyKey: IdempotencyKey,
+    }),
+  )
+  .output(Check)
+  .handler(async ({ input, context: { tx, member } }) => {
+    // A second press waits for the first to commit, then finds its payment and replays it.
+    await lockKey(tx, member.orgId, `check-pay:${input.id}:${input.idempotencyKey}`);
+
+    const paid = await loadCheck(tx, input.id);
+
+    if (paid.folioId) {
+      const [again] = await tx
+        .select({ id: folioPayments.id })
+        .from(folioPayments)
+        .where(
+          and(
+            eq(folioPayments.folioId, paid.folioId),
+            eq(folioPayments.idempotencyKey, `${input.idempotencyKey}:0`),
+          ),
+        );
+
+      if (again) return paid;
+    }
+
+    // A check billed already (say for a QR code the guest didn't pay) takes the cash or card on
+    // its own walk-in folio; an open one is billed first, which needs the waiter's permission.
+    // Only closing a check gives it a folio, so one without a room is billed.
+    const billedOn = paid.reservationId ? null : paid.folioId;
+
+    if (!billedOn && !member.can(PERMISSIONS.checkWork)) {
+      throw fail('NOT_ALLOWED', 'Billing a check needs pms.check.work', {
+        permission: PERMISSIONS.checkWork,
+      });
+    }
+
+    const folio = await lockFolio(tx, billedOn ?? (await billCheck(tx, member, input.id)));
+
+    const { balance } = await totalOf(tx, folio.id);
+    const handed = input.payments.reduce((sum, payment) => sum + payment.amount, 0);
+
+    if (handed > balance) {
+      throw fail('NOTHING_DUE', 'That is more than the check is due: give the change back', {
+        due: balance,
+      });
+    }
+
+    await inTurn(input.payments, (payment, index) =>
+      recordPayment(tx, member, folio, {
+        ...payment,
+        idempotencyKey: `${input.idempotencyKey}:${index}`,
+      }),
+    );
+
+    return loadCheck(tx, input.id);
+  });
+
+const DiscountInput = z
+  .object({
+    id: Id,
+    kind: z.enum(DISCOUNT_KINDS).nullable(),
+    value: z.int().min(0).max(1_000_000_000_00).default(0),
+    reason: Short.default(''),
+  })
+  .refine((input) => input.kind !== 'percent' || input.value <= 100, {
+    path: ['value'],
+    message: 'A percent is up to 100',
+  })
+  .refine((input) => input.kind === null || input.value > 0, {
+    path: ['value'],
+    message: 'Enter the discount',
+  });
+
+/** A percent off the check's lines, or an amount off them, before tax; null takes it off. */
+const discount = writes(PERMISSIONS.checkDiscount)
+  .route({ summary: "Set or remove a percent or amount off a check's lines before tax" })
+  .input(DiscountInput)
+  .output(Check)
+  .handler(async ({ input, context: { tx } }) => {
+    await lockOpenCheck(tx, input.id);
+    await tx
+      .update(checks)
+      .set({
+        discountKind: input.kind,
+        discountValue: input.kind ? input.value : 0,
+        discountReason: input.kind ? input.reason : '',
+      })
+      .where(eq(checks.id, input.id));
+
+    return loadCheck(tx, input.id);
+  });
+
+export const settleProcedures = { chargeToRoom, bill, pay, discount };

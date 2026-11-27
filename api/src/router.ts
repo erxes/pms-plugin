@@ -26,6 +26,10 @@ import {
 import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
 import { modifyProcedures } from '#/modules/reservations/procedures/modify.ts';
 import { reservationProcedures } from '#/modules/reservations/procedures/reservations.ts';
+import { checkProcedures } from '#/modules/restaurant/procedures/checks.ts';
+import { kitchenProcedures } from '#/modules/restaurant/procedures/kitchen.ts';
+import { tableBookingProcedures } from '#/modules/restaurant/procedures/bookings.ts';
+import { outletProcedures } from '#/modules/restaurant/procedures/outlets.ts';
 import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
 import { roomProcedures } from '#/modules/rooms/procedures/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/procedures/settings.ts';
@@ -66,6 +70,10 @@ export const router = {
   maintenance: maintenanceProcedures,
   service: serviceProcedures,
   serviceOrder: serviceOrderProcedures,
+  outlet: outletProcedures,
+  check: checkProcedures,
+  kitchen: kitchenProcedures,
+  tableBooking: tableBookingProcedures,
   folio: folioProcedures,
   payment: paymentProcedures,
   receipt: receiptProcedures,

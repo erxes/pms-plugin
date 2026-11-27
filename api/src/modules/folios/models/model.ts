@@ -36,6 +36,7 @@ export const SYSTEM_SOURCES = {
   earlyDepartureFee: 'early_departure_fee',
   shorteningFee: 'shortening_fee',
   serviceOrder: 'service_order',
+  checkLine: 'check_line',
 } as const;
 
 export const lockFolio = async (tx: Tx, id: string) =>
@@ -65,21 +66,21 @@ export const assertOpen = (folio: FolioRow) => {
   }
 };
 
-export interface FolioOwner {
-  id: string;
-  propertyId: string;
-  currency: string;
-}
-
-export const openFolio = async (tx: Tx, member: PluginMember, reservation: FolioOwner) => {
+/** A reservation's folio, or a walk-in guest's bill when `reservationId` is null. */
+export const openFolio = async (
+  tx: Tx,
+  member: PluginMember,
+  owner: { propertyId: string; currency: string },
+  reservationId: string | null,
+) => {
   const [saved] = await tx
     .insert(folios)
     .values({
       orgId: member.orgId,
       number: await nextNumber(tx, member.orgId, 'folio'),
-      propertyId: reservation.propertyId,
-      reservationId: reservation.id,
-      currency: reservation.currency,
+      propertyId: owner.propertyId,
+      reservationId,
+      currency: owner.currency,
     })
     .returning(columns);
 
@@ -176,8 +177,6 @@ export const voidItems = async (
   member: PluginMember,
   voiding: { itemIds: string[]; reason: string },
 ) => {
-  if (!voiding.itemIds.length) return [];
-
   return tx
     .update(folioItems)
     .set({ voidedAt: new Date(), voidedBy: member.userId, voidReason: voiding.reason })

@@ -1,0 +1,139 @@
+import type { Permission, PERMISSIONS } from '#/core.ts';
+
+/** The hotel's own jobs: the desk, rooms, maintenance, services and revenue. */
+const hotelRoles = (P: typeof PERMISSIONS) => {
+  const FRONT_DESK: Permission[] = [
+    P.view,
+    P.reservationView,
+    P.reservationManage,
+    P.reservationConfirm,
+    P.reservationCancel,
+    P.stayManage,
+    P.guestView,
+    P.guestManage,
+    P.guestPersonal,
+    P.housekeepingView,
+    P.maintenanceView,
+    P.serviceView,
+    P.serviceWork,
+    P.folioView,
+    P.folioCharge,
+    P.paymentManage,
+  ];
+
+  return [
+    {
+      key: 'front_desk',
+      label: 'Front desk',
+      description: 'Reservations, check-in, check-out and guest folios',
+      permissions: FRONT_DESK,
+    },
+    {
+      key: 'housekeeper',
+      label: 'Housekeeper',
+      description: 'Sees rooms and does cleaning tasks',
+      permissions: [P.view, P.housekeepingView, P.housekeepingWork],
+    },
+    {
+      key: 'housekeeping_supervisor',
+      label: 'Housekeeping supervisor',
+      description: 'Assigns cleaning, inspects rooms and reports faults',
+      permissions: [
+        P.view,
+        P.roomStatus,
+        P.housekeepingView,
+        P.housekeepingManage,
+        P.housekeepingWork,
+        P.housekeepingInspect,
+        P.maintenanceView,
+        P.maintenanceManage,
+      ],
+    },
+    {
+      key: 'technician',
+      label: 'Maintenance technician',
+      description: 'Sees and completes maintenance orders',
+      permissions: [P.view, P.maintenanceView, P.maintenanceWork],
+    },
+    {
+      key: 'service_staff',
+      label: 'Service staff',
+      description: 'Sees and completes the services guests order',
+      permissions: [P.view, P.serviceView, P.serviceWork],
+    },
+    {
+      key: 'revenue_manager',
+      label: 'Revenue manager',
+      description: 'Rates, reports and price overrides',
+      permissions: [
+        P.view,
+        P.rateManage,
+        P.ratePublish,
+        P.reservationView,
+        P.reservationManage,
+        P.priceOverride,
+        P.folioView,
+        P.reportView,
+      ],
+    },
+  ];
+};
+
+/** The restaurants' and bars' jobs: floor staff, hosts, their manager and the kitchen. */
+const restaurantRoles = (P: typeof PERMISSIONS) => {
+  return [
+    {
+      key: 'restaurant_staff',
+      label: 'Restaurant staff',
+      description: 'Opens checks, charges them to rooms and takes payment for them',
+      permissions: [
+        P.view,
+        P.checkView,
+        P.checkWork,
+        P.tableBookingView,
+        P.folioView,
+        P.paymentManage,
+      ],
+    },
+    {
+      key: 'restaurant_host',
+      label: 'Restaurant host',
+      description: 'Books tables and seats guests',
+      permissions: [P.view, P.tableBookingView, P.tableBookingManage],
+    },
+    {
+      key: 'restaurant_manager',
+      label: 'Restaurant manager',
+      description: 'Menus, floor plans, table bookings, discounts and the restaurant’s reports',
+      permissions: [
+        P.view,
+        P.outletManage,
+        P.hallManage,
+        P.checkView,
+        P.checkWork,
+        P.checkDiscount,
+        P.kitchenWork,
+        P.tableBookingView,
+        P.tableBookingManage,
+        P.folioView,
+        P.paymentManage,
+        P.reportView,
+      ],
+    },
+    {
+      key: 'kitchen_staff',
+      label: 'Kitchen staff',
+      description: 'Sees the orders sent to the kitchen and marks them ready',
+      permissions: [P.view, P.kitchenWork],
+    },
+  ];
+};
+
+/**
+ * The ready-made roles core offers when a member's role is set up: each a job at the hotel with
+ * the permissions it needs. Given the permissions, so this file needs nothing of core's at load.
+ */
+export const permissionSetsOf = (P: typeof PERMISSIONS) => [
+  ...hotelRoles(P),
+  ...restaurantRoles(P),
+];

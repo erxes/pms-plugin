@@ -106,6 +106,43 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   sent twice is one order. A guest may take back an order staff have not accepted; managers are
   told, since staff may have served it without accepting. Service staff find the guest with
   `serviceOrder.inHouse`, their only view of reservations.
+- **A check is a table's bill at an outlet.** A property's restaurants and bars (`pms_outlets`)
+  each have a menu that sells core products at the outlet's price, as the service menu does. A
+  check keeps each line at the menu's price when it was added; the same dish again, not sent yet,
+  adds to its quantity. A check closes on a folio: an in-house guest's at the same property
+  (`check.chargeToRoom`, `NOT_IN_HOUSE`), or a walk-in folio of its own with no reservation
+  (`check.bill`), which takes payment as any folio does and closes itself once paid. `check.pay`
+  bills it and records the cash or card handed over in one go; what is left is paid on that folio,
+  by QR code for one. Each line posts once (`check_line`), at the property's tax, then the check's
+  discount (a percent or an amount off the lines before tax, `pms.check.discount`) as one
+  `discount` line. `check.get` quotes the same lines, so the bill shows what the folio will owe. An
+  empty check is voided, not closed (`EMPTY_CHECK`). `check.split` moves lines, or part of one, to
+  a new check at the same table. Restaurant staff find the guest with `check.inHouse`.
+- **Lines go to the kitchen once.** `check.send` sends what is new; a sent line no longer changes,
+  and comes off only with a reason kept in the audit log (`REASON_REQUIRED`). The kitchen screen
+  shows a ticket per send, oldest first, and marks lines `ready` then `served`
+  (`pms.kitchen.work`); billing serves what never went to the kitchen.
+- **Tables stand on a hall's floor plan.** An outlet's halls (`pms_outlet_halls`) are rooms drawn
+  from above in grid units: walls corner by corner, doors, furniture and zones. `outlet.saveHall`
+  saves a plan whole, tables with it, and refuses one made from an older plan (`PLAN_CHANGED`); a
+  table outside the walls saves, and the editor warns. Drawing a plan is `pms.hall.manage`.
+  `outlet.addTables` puts a batch on a hall's free floor (`NO_ROOM`). A table's QR code opens `https://<website domain>/t/<table id>`. A check sits at one
+  table or none and keeps its name. A table or hall is turned off once no open check sits there
+  (`TABLE_IN_USE`) and no booking still to come holds it (`TABLE_TAKEN`). An outlet keeps the notes a waiter adds with a tap (`quickNotes`).
+- **A table booking holds tables at a time.** `pms_table_bookings` names tables of one hall, or the
+  whole of a hall guests book whole (`bookable`), within the outlet's hours at the property's time
+  zone (`SERVICE_CLOSED`). Two bookings that hold a table or the hall at once are refused
+  (`TABLE_TAKEN`), the hall locked so they are checked one at a time. Seating the party opens its
+  check at the first table. The floor marks a table booked within the hour. Hosts need
+  `pms.table_booking.view` and `pms.table_booking.manage`.
+- **A guest order is paid before anyone sees it.** `pms_guest_orders` keeps what a guest ordered from
+  a table's QR code, on a walk-in folio of its own with core's invoice. Once the folio has the order's
+  total, it becomes a check at the table, its lines sent to the kitchen, closed on that folio.
+- A menu line copies its product's name, category and main image, so the point of sale lays the
+  menu out by erxes category without calling core; product events refresh the copies. Its
+  description, minutes to make and dietary tags are the dish's, the same on every outlet's line of
+  the product. `check.summary` adds up a property's day in its time zone: what closed checks
+  sold before tax, and what their folios took by payment method.
 
 ## Lifecycles
 
@@ -130,7 +167,10 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 - Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
   order done without accepting it. A guest cancels only a requested order; staff cancel a
   requested or accepted one.
-- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance.
+- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance; a walk-in
+  folio, once it is paid.
+- Check: `open` → `closed` (on a folio) or `voided`.
+- Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line.
 
 ## Money
 
@@ -215,5 +255,6 @@ which uses the email or phone core has for them.
 - Split folios, city ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
+- Tips on a check.
 - A checklist editor for housekeeping.
 - Deleting a room type or a rate plan (they are made inactive).

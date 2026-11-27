@@ -5,13 +5,13 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailSection } from '~/components/Panel.tsx';
 import { ImagesField, ImagesShown } from './ServiceImages.tsx';
-import type { SaveService } from '@/services/types/menu.ts';
+import type { SaveProduct } from '@/services/types/menu.ts';
 
 /**
  * The pictures, the first one the main one. Each change saves the whole list as it stands, so
  * uploads that finish one after another all stay.
  */
-export const ServiceImages = ({ product, save }: { product: Product; save: SaveService }) => {
+export const ServiceImages = ({ product, save }: { product: Product; save: SaveProduct }) => {
   const { t } = useTranslation('pms');
   const [shown, setShown] = useState(product.imageIds);
   const uploader = useUpload();

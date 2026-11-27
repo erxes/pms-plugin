@@ -32,6 +32,8 @@ Revoking the key in erxes stops its tokens within 15 minutes. Turning the proper
 | Booking      | `POST /holds`, `GET /holds/{id}`, `POST /holds/{id}/release`                     | Keep a room for a while, or give it back                                                                             |
 | Booking      | `POST /reservations`                                                             | Book the held room for a guest                                                                                       |
 | Booking      | `POST /reservations/lookup`, `/pay`, `/cancel`                                   | With the booking code and email: read, pay online, cancel                                                            |
+| Restaurant   | `GET /tables/{tableId}`                                                          | A table's restaurant or bar and the dishes on sale there                                                             |
+| Restaurant   | `POST /tables/{tableId}/orders`, `GET /orders/{id}`, `POST /orders/{id}/pay`     | Order from the table, pay online, then follow the order to the table                                                 |
 
 ## Room types
 
@@ -58,6 +60,16 @@ A cancellation rule `{ withinDays: 2, penaltyPercent: 50 }` means cancelling 2 d
 `/reservations/lookup`, `/pay` and `/cancel` take the booking `code` and the `email` typed when booking (any case). A wrong pair answers 404. Only bookings made on the website can be found this way. `paid` is what the hotel holds: what was paid less what was refunded, and `/pay` asks for the rest. `cancellationFee` is what cancelling now costs; cancelling posts it to the folio and staff refund the rest. Repeating a create call with the same `idempotencyKey` returns the first result, code included; the same key with another hold or rate plan answers 409 `TAKEN` with `data.field` `idempotencyKey`.
 
 Limits on top of the 1200, a minute: 120 holds and reservations, 60 lookups, 60 payments, 60 cancels, each counted on its own. A server that names no visitor shares them between all its guests, so one busy visitor can use them up for everyone. A publishable key's caller, or a server that sends `X-Visitor-Ip`, gets 10 a minute of each per visitor instead.
+
+## Restaurant
+
+A table's QR code opens `https://<website domain>/t/<table id>`; the domain is the one in Settings › Website. That page calls:
+
+1. `GET /tables/{tableId}`: the table, its outlet and the `dishes` on sale, each with its `price` in the currency's smallest unit before tax as the menu shows it, its `categoryId` (erxes product category), `prepMinutes` and `dietary` tags. A table of another property, turned off, or at an outlet turned off answers 404.
+2. `POST /tables/{tableId}/orders` with `lines` (`dishId`, `quantity` 1 to 50, `note`), a `note` and an `idempotencyKey`. The dishes are priced from the menu now, with the property's tax. The answer is the order, `pending`, with its `total` and a `payment`: show its `qrImage`, `shortUrl` or bank app `links`. The same `idempotencyKey` again returns the first order.
+3. Once core's payment gateway says it is paid, the order becomes a check at the table, its dishes go to the kitchen and its charges settle the folio the guest paid. Poll `GET /orders/{id}`: `status` goes from `pending` to `preparing`, `ready` and `served` as the kitchen works. Until then `POST /orders/{id}/pay` answers the order's invoice, or a new one once that lapsed. One not paid within 15 minutes reads `expired` and its pay answers 409 `WRONG_STATUS`: the guest orders again. Staff never see an order unpaid.
+
+Limits on top of the 1200, a minute: 120 orders and 120 payments, each counted on its own, or 20 of each per visitor for a publishable key's caller or a server that sends `X-Visitor-Ip`. Guests on a restaurant's wifi share one address, so they share those 20.
 
 ## Customers
 

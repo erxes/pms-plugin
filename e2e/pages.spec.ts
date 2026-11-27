@@ -23,8 +23,8 @@ const opensThroughSidebar = async (page: Page, href: string) => {
 
   expect(label).not.toBe('');
   await link.click();
-  // Settings open on their first section, Numbering.
-  await expect(page).toHaveURL(href === '/pms/settings' ? '/pms/settings/numbering' : href);
+  // Settings open on their first section, Room types.
+  await expect(page).toHaveURL(href === '/pms/settings' ? '/pms/settings/room-types' : href);
   await expect(page.locator('header').nth(1)).toContainText(label);
   await expectAccessible(page);
   await expectMongolian(page);
@@ -37,13 +37,15 @@ const PAGES = [
   'calendar',
   'reservations',
   'front-desk',
-  'room-types',
-  'rooms',
   'guests',
   'housekeeping',
   'maintenance',
-  'services',
   'service-orders',
+  'restaurant',
+  'pos',
+  'kitchen',
+  'table-bookings',
+  'checks',
   'folios',
   'rates',
   'reports',

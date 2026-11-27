@@ -1,0 +1,172 @@
+import { IconCashRegister, IconChefHat } from '@tabler/icons-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { buttonVariants, Card, Empty, Skeleton } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { useProperty } from '~/lib/property.tsx';
+import { orpc } from '~/orpc.ts';
+import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
+import {
+  FullScreenToggle,
+  OutletTabs,
+  useNow,
+  useWaitText,
+} from '@/restaurant/components/screen/Screen.tsx';
+import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
+import type { KitchenTicket, Outlet } from '@/restaurant/types.ts';
+
+const KITCHEN_REFRESH_MS = 8000;
+const CLOCK_MS = 15_000;
+
+const count = (tickets: KitchenTicket[], status: 'sent' | 'ready') =>
+  tickets.reduce(
+    (sum, ticket) =>
+      sum +
+      ticket.lines
+        .filter((line) => line.status === status)
+        .reduce((dishes, line) => dishes + line.quantity, 0),
+    0,
+  );
+
+/** The pass in four numbers: tickets up, dishes cooking and ready, and the longest wait. */
+const PassFigures = ({ tickets, now }: { tickets: KitchenTicket[]; now: Date }) => {
+  const { t } = useTranslation('pms');
+  const late = tickets.filter((ticket) => toneOf(ticket, now) === 'late').length;
+  const longest = Math.max(0, ...tickets.map((ticket) => waitedOf(ticket, now)));
+  const wait = useWaitText();
+
+  return (
+    <Card>
+      <FigureGrid className="grid-cols-2 sm:grid-cols-4">
+        <Figure
+          label={t('Tickets')}
+          value={tickets.length}
+          hint={late > 0 ? t('{{count}} late', { count: late }) : undefined}
+          tone={late > 0 ? 'warning' : 'default'}
+        />
+        <Figure label={t('Cooking')} value={count(tickets, 'sent')} />
+        <Figure label={t('Ready to hand over')} value={count(tickets, 'ready')} />
+        <Figure label={t('Longest wait')} value={wait(longest)} />
+      </FigureGrid>
+    </Card>
+  );
+};
+
+const NothingToCook = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Empty className="flex-1">
+      <Empty.Header>
+        <Empty.Media variant="icon">
+          <IconChefHat />
+        </Empty.Media>
+        <Empty.Title>{t('kitchen-empty', 'Nothing to cook')}</Empty.Title>
+        <Empty.Description>
+          {t('kitchen-empty-hint', 'What waiters send from the point of sale shows here.')}
+        </Empty.Description>
+      </Empty.Header>
+    </Empty>
+  );
+};
+
+const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => {
+  const { can } = useAccess();
+  const now = useNow(CLOCK_MS);
+
+  const tickets = useQuery({
+    ...orpc.kitchen.tickets.queryOptions({ input: { outletId: outlet.id } }),
+    refetchInterval: KITCHEN_REFRESH_MS,
+  });
+
+  const mark = useMutation(orpc.kitchen.mark.mutationOptions(useAfterChange()));
+
+  if (tickets.isPending) return <Skeleton className="m-4 h-64" />;
+
+  const all = tickets.data ?? [];
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <ErrorText error={tickets.error} />
+      <PassFigures tickets={all} now={now} />
+      {all.length ? (
+        <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          {all.map((ticket) => (
+            <TicketCard
+              key={`${ticket.checkId}-${new Date(ticket.sentAt).toISOString()}`}
+              ticket={ticket}
+              now={now}
+              timezone={timezone}
+              canWork={can('pms.kitchen.work')}
+              busy={mark.isPending}
+              onMark={(lineIds, status) => mark.mutate({ outletId: outlet.id, lineIds, status })}
+            />
+          ))}
+        </div>
+      ) : (
+        <NothingToCook />
+      )}
+    </div>
+  );
+};
+
+const Kitchen = ({ property }: { property: ActiveProperty }) => {
+  const { outlet, query } = useOutletChoice(property.id);
+
+  if (query.error) return <ErrorText error={query.error} />;
+
+  if (query.isPending) return <Skeleton className="m-4 h-56" />;
+
+  return outlet ? (
+    <Tickets key={outlet.id} outlet={outlet} timezone={property.timezone} />
+  ) : (
+    <NothingToCook />
+  );
+};
+
+const PosLink = () => {
+  const { t } = useTranslation('pms');
+  const [params] = useSearchParams();
+  const outlet = params.get('outlet');
+
+  // A cook's role opens the kitchen only.
+  if (!useAccess().can('pms.check.work')) return null;
+
+  return (
+    <Link
+      to={`/pms/pos${outlet ? `?${new URLSearchParams({ outlet })}` : ''}`}
+      className={buttonVariants({ variant: 'outline' })}
+    >
+      <IconCashRegister />
+      {t('Point of sale')}
+    </Link>
+  );
+};
+
+/** The kitchen's page: what each table sent, oldest first, until it is handed over. */
+export const KitchenPage = () => {
+  const { t } = useTranslation('pms');
+  const scope = useProperty();
+
+  return (
+    <ScopedPage
+      scope={scope}
+      fixed
+      icon={IconChefHat}
+      crumbs={[{ label: t('Kitchen') }]}
+      nav={scope.property && <OutletTabs propertyId={scope.property.id} />}
+      actions={
+        <>
+          <PosLink />
+          <FullScreenToggle />
+        </>
+      }
+    >
+      {(property) => <Kitchen key={property.id} property={property} />}
+    </ScopedPage>
+  );
+};

@@ -1,19 +1,20 @@
 import {
-  IconBed,
-  IconBedFlat,
   IconBellRinging,
-  IconBuildingCottage,
   IconCalendar,
+  IconCashRegister,
+  IconChartPie,
+  IconFlame,
   IconCalendarEvent,
+  IconCalendarTime,
   IconChartBar,
-  IconChecklist,
   IconDoor,
   IconLayoutDashboard,
-  IconListDetails,
   IconReceipt,
+  IconReceipt2,
   IconSparkles,
   IconTag,
   IconTool,
+  IconToolsKitchen2,
   IconUsers,
   type Icon,
 } from '@tabler/icons-react';
@@ -42,9 +43,13 @@ export interface NavFold {
 
 const DESK: Need = ['pms.reservation.view', 'pms.property.view'];
 
-/** The sidebar, top to bottom: the day's work first, setting up the hotel last. */
+/**
+ * The sidebar, top to bottom: the day's work first, money and reports last. Setting the hotel up
+ * (room types, rooms, services, outlets and menus) is in Settings. Each page shows only to a
+ * member whose role does its work, so a cook sees the kitchen and a housekeeper the rooms to clean.
+ */
 export const NAV_ENTRIES: (NavLink | NavFold)[] = [
-  { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: 'pms.property.view' },
+  { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: DESK },
   { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: DESK, count: 'frontDesk' },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },
@@ -64,37 +69,37 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'maintenance',
   },
   {
-    fold: 'services',
-    name: 'Guest services',
+    name: 'Service orders',
+    path: 'service-orders',
     icon: IconBellRinging,
+    action: 'pms.service.view',
+    count: 'serviceOrders',
+  },
+  {
+    fold: 'restaurant',
+    name: 'Restaurant',
+    icon: IconToolsKitchen2,
     links: [
       {
-        name: 'Service orders',
-        path: 'service-orders',
-        icon: IconChecklist,
-        action: 'pms.service.view',
-        count: 'serviceOrders',
+        name: 'Restaurant overview',
+        path: 'restaurant',
+        icon: IconChartPie,
+        action: ['pms.check.view', 'pms.report.view'],
       },
+      { name: 'Point of sale', path: 'pos', icon: IconCashRegister, action: 'pms.check.work' },
+      { name: 'Kitchen', path: 'kitchen', icon: IconFlame, action: 'pms.kitchen.work' },
       {
-        name: 'Services',
-        path: 'services',
-        icon: IconListDetails,
-        action: 'pms.service.view',
+        name: 'Table bookings',
+        path: 'table-bookings',
+        icon: IconCalendarTime,
+        action: 'pms.table_booking.view',
       },
+      { name: 'Checks', path: 'checks', icon: IconReceipt2, action: 'pms.check.view' },
     ],
   },
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
+  { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.rate.manage' },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
-  {
-    fold: 'rooms',
-    name: 'Rooms and rates',
-    icon: IconBuildingCottage,
-    links: [
-      { name: 'Room types', path: 'room-types', icon: IconBedFlat, action: 'pms.property.view' },
-      { name: 'Rooms', path: 'rooms', icon: IconBed, action: 'pms.property.view' },
-      { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.property.view' },
-    ],
-  },
 ];
 
 /** Every page the sidebar opens, folded ones included, in the sidebar's order. */

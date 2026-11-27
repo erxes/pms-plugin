@@ -23,8 +23,8 @@ const Loading = () => (
 );
 
 const SETUP = [
-  { to: '/pms/room-types', name: 'Room types' },
-  { to: '/pms/rooms', name: 'Rooms' },
+  { to: '/pms/settings/room-types', name: 'Room types' },
+  { to: '/pms/settings/rooms', name: 'Rooms' },
   { to: '/pms/rates', name: 'Rates' },
 ] as const;
 

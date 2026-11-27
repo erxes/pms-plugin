@@ -13,12 +13,15 @@ import { websiteBooking } from '../procedures/booking.ts';
 import { websiteCatalog } from '../procedures/catalog.ts';
 import { meRouter } from '../procedures/customer.ts';
 import { websiteReservations } from '../procedures/reservations.ts';
+import { websiteRestaurant } from '../procedures/restaurant.ts';
 import type { Site } from '../middleware/site.ts';
 
 export const websiteRouter = {
   ...websiteCatalog,
   holds: websiteBooking.holds,
   reservations: { ...websiteBooking.reservations, ...websiteReservations },
+  /** A table's menu and the orders guests place from its QR code. */
+  ...websiteRestaurant,
   /** The signed-in guest's own: `/me`, `/me/reservations/*`. */
   me: meRouter,
 };
@@ -127,6 +130,12 @@ const limits = {
   lookup: perVisitor(60, 10),
   pay: perVisitor(60, 10),
   cancel: perVisitor(60, 10),
+  /**
+   * A table's QR order opens a walk-in folio and its payment a core invoice. Guests on a
+   * restaurant's wifi share an address, so these allow more per visitor than a booking.
+   */
+  tableOrder: perVisitor(120, 20),
+  orderPay: perVisitor(120, 20),
   guest: perGuest(300),
   guestChanges: perGuest(20),
 };
@@ -176,6 +185,8 @@ export const websiteApi = (prefix: '/portal/v1' | '/public/v1') => {
   router.post('/reservations/lookup', limits.lookup);
   router.post('/reservations/pay', limits.pay);
   router.post('/reservations/cancel', limits.cancel);
+  router.post('/tables/:tableId/orders', limits.tableOrder);
+  router.post('/orders/:id/pay', limits.orderPay);
   guestLimits(router);
   router.use(handle(prefix));
   router.use(noRoute);

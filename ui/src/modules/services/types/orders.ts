@@ -22,6 +22,8 @@ export interface OrderFormProps extends OrderDraft {
 }
 
 export interface StayListProps {
+  /** A check's property: its guests, looked up as restaurant staff. */
+  checkAt?: string;
   value?: InHouse;
   onPick: (stay?: InHouse) => void;
 }

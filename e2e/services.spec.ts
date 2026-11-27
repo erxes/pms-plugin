@@ -33,7 +33,7 @@ test('the desk sets weekly service hours after reopening the service', async ({
   pms,
   hotel,
 }) => {
-  await page.goto('/pms/services');
+  await page.goto('/pms/settings/services');
   await page.getByRole('button', { name: 'Үйлчилгээ нэмэх' }).click();
   const form = page.locator('form').filter({ hasText: 'Үйлчилгээ нэмэх' });
   await form.getByRole('textbox', { name: 'Нэр', exact: true }).fill('Саун');

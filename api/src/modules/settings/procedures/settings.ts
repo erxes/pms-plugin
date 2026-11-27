@@ -32,6 +32,7 @@ const {
   nextReservationNumber: _reservations,
   nextFolioNumber: _folios,
   nextMaintenanceNumber: _orders,
+  nextCheckNumber: _checks,
   propertyMode: _retiredMode,
   paymentGatewayIds: _retiredGateways,
   ...columns
@@ -49,6 +50,7 @@ const Settings = createSelectSchema(settings, {
   nextReservationNumber: true,
   nextFolioNumber: true,
   nextMaintenanceNumber: true,
+  nextCheckNumber: true,
   propertyMode: true,
   paymentGatewayIds: true,
 });
@@ -80,6 +82,11 @@ const COUNTERS = {
     prefix: settings.maintenancePrefix,
     counter: settings.nextMaintenanceNumber,
     bump: { nextMaintenanceNumber: sql`${settings.nextMaintenanceNumber} + 1` },
+  },
+  check: {
+    prefix: settings.checkPrefix,
+    counter: settings.nextCheckNumber,
+    bump: { nextCheckNumber: sql`${settings.nextCheckNumber} + 1` },
   },
 };
 
@@ -134,6 +141,7 @@ const update = writes(PERMISSIONS.settingsManage)
         reservationPrefix: Prefix.optional(),
         folioPrefix: Prefix.optional(),
         maintenancePrefix: Prefix.optional(),
+        checkPrefix: Prefix.optional(),
         holdMinutes: z
           .int()
           .min(1)
@@ -190,7 +198,12 @@ const usage = reads(PERMISSIONS.view)
   })
   .output(
     z.object({
-      next: z.object({ reservation: z.int(), folio: z.int(), maintenance: z.int() }),
+      next: z.object({
+        reservation: z.int(),
+        folio: z.int(),
+        maintenance: z.int(),
+        check: z.int(),
+      }),
       overrides: z.record(
         z.enum(OVERRIDABLE),
         z.array(z.object({ id: z.string(), name: z.string() })),
@@ -205,6 +218,7 @@ const usage = reads(PERMISSIONS.view)
         reservation: settings.nextReservationNumber,
         folio: settings.nextFolioNumber,
         maintenance: settings.nextMaintenanceNumber,
+        check: settings.nextCheckNumber,
       })
       .from(settings);
 

@@ -88,7 +88,7 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
 };
 
 /** Prints a receipt through the browser's print dialog, in the organisation's template. */
-const usePrint = () => {
+export const useReceiptPrint = () => {
   const { t } = useTranslation('pms');
   const errorText = useErrorText();
 
@@ -117,7 +117,7 @@ const ReceiptActions = ({
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const resend = useMutation(orpc.receipt.resend.mutationOptions(useAfterChange()));
-  const print = usePrint();
+  const print = useReceiptPrint();
 
   return (
     <ActionsMenu

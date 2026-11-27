@@ -175,7 +175,7 @@ export const createReservation = async (
     guests: party.guests,
     hasPrimary: false,
   });
-  await openFolio(tx, member, reservation);
+  await openFolio(tx, member, reservation, reservation.id);
 
   if (hold) {
     await convertHold(tx, member, {

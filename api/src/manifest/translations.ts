@@ -165,6 +165,11 @@ const mn = {
   'Change the service menu': 'Үйлчилгээний цэс өөрчлөх',
   'Take, accept, complete and cancel service orders':
     'Үйлчилгээний захиалга авах, хүлээн авах, гүйцэтгэх, цуцлах',
+  'Change restaurants, bars and their menus': 'Ресторан, бар болон тэдгээрийн цэс өөрчлөх',
+  'View restaurant checks and their reports': 'Рестораны чек, тайлан харах',
+  'Open checks, charge them to rooms and bill them': 'Чек нээх, өрөөнд бичих, тооцоо хаах',
+  'Give discounts on restaurant checks': 'Рестораны чект хөнгөлөлт өгөх',
+  'Mark the kitchen’s orders ready and served': 'Гал тогооны захиалгыг бэлэн, өгсөн гэж тэмдэглэх',
   'View folios': 'Фолио харах',
   'Add charges to folios': 'Фолиод төлбөр нэмэх',
   'Adjust, void and move folio charges':
@@ -184,6 +189,20 @@ const mn = {
   'Sees and completes maintenance orders': 'Засварын захиалга харж, гүйцэтгэнэ',
   'Service staff': 'Үйлчилгээний ажилтан',
   'Sees and completes the services guests order': 'Зочдын захиалсан үйлчилгээг харж, гүйцэтгэнэ',
+  'Restaurant staff': 'Рестораны ажилтан',
+  'Opens checks, charges them to rooms and takes payment for them':
+    'Чек нээж, өрөөнд бичиж, төлбөрийг нь авна',
+  'Restaurant host': 'Рестораны хүлээн авагч',
+  'Books tables and seats guests': 'Ширээ захиалж, зочдыг суулгана',
+  'Restaurant manager': 'Рестораны менежер',
+  'Menus, floor plans, table bookings, discounts and the restaurant’s reports':
+    'Цэс, танхимын зураг, ширээний захиалга, хөнгөлөлт, рестораны тайлан',
+  'Draw halls and their tables': 'Танхим, ширээ зурах',
+  'View table bookings': 'Ширээний захиалга харах',
+  'Book tables, move bookings and seat guests': 'Ширээ захиалах, захиалга зөөх, зочдыг суулгах',
+  'Kitchen staff': 'Гал тогооны ажилтан',
+  'Sees the orders sent to the kitchen and marks them ready':
+    'Гал тогоонд ирсэн захиалгыг харж, бэлэн болсныг тэмдэглэнэ',
   'Revenue manager': 'Орлогын менежер',
   'Rates, reports and price overrides': 'Үнэ, тайлан, үнийн өөрчлөлт',
 

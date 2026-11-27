@@ -15,11 +15,25 @@ const recordPage = (contentType: string) => {
   return RecordRoute;
 };
 
+/** Settings pages that are lists of records set up once, each in core's record panel. */
+export const SETTINGS_PAGES: Record<string, ComponentType> = {
+  'room-types': page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
+  rooms: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
+  services: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
+  outlets: page(() => import('@/restaurant/pages/OutletsPage.tsx'), 'OutletsPage'),
+  'floor-plans': page(() => import('@/restaurant/pages/FloorPlansPage.tsx'), 'FloorPlansPage'),
+  menu: page(() => import('@/restaurant/pages/MenuPage.tsx'), 'MenuPage'),
+  'menu-categories': page(
+    () => import('@/restaurant/pages/MenuCategoriesPage.tsx'),
+    'MenuCategoriesPage',
+  ),
+};
+
 /** The pages under `/pms`, but for settings, which have a layout of their own. */
 export const ROUTES: { path: string; action: Need; Component: ComponentType }[] = [
   {
     path: 'overview',
-    action: 'pms.property.view',
+    action: ['pms.reservation.view', 'pms.property.view'],
     Component: page(() => import('@/overview/pages/OverviewPage.tsx'), 'OverviewPage'),
   },
   {
@@ -48,19 +62,9 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.property.type),
   },
   {
-    path: 'room-types',
-    action: 'pms.property.view',
-    Component: page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
-  },
-  {
     path: 'room-types/:id',
     action: 'pms.property.view',
     Component: recordPage(RECORDS.roomType.type),
-  },
-  {
-    path: 'rooms',
-    action: 'pms.property.view',
-    Component: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
   },
   {
     path: 'rooms/:id',
@@ -93,11 +97,6 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.maintenanceOrder.type),
   },
   {
-    path: 'services',
-    action: 'pms.service.view',
-    Component: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
-  },
-  {
     path: 'services/:id',
     action: 'pms.service.view',
     Component: recordPage(RECORDS.service.type),
@@ -113,6 +112,69 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.serviceOrder.type),
   },
   {
+    path: 'restaurant',
+    action: ['pms.check.view', 'pms.report.view'],
+    Component: page(
+      () => import('@/restaurant/pages/RestaurantOverviewPage.tsx'),
+      'RestaurantOverviewPage',
+    ),
+  },
+  {
+    path: 'pos',
+    action: 'pms.check.work',
+    Component: page(() => import('@/restaurant/pages/PosPage.tsx'), 'PosPage'),
+  },
+  {
+    path: 'kitchen',
+    action: 'pms.kitchen.work',
+    Component: page(() => import('@/restaurant/pages/KitchenPage.tsx'), 'KitchenPage'),
+  },
+  {
+    path: 'menu/:id',
+    action: 'pms.check.view',
+    Component: recordPage(RECORDS.menuItem.type),
+  },
+  {
+    path: 'checks',
+    action: 'pms.check.view',
+    Component: page(() => import('@/restaurant/pages/ChecksPage.tsx'), 'ChecksPage'),
+  },
+  {
+    path: 'checks/:id',
+    action: 'pms.check.view',
+    Component: recordPage(RECORDS.check.type),
+  },
+  {
+    path: 'table-bookings',
+    action: 'pms.table_booking.view',
+    Component: page(() => import('@/restaurant/pages/TableBookingsPage.tsx'), 'TableBookingsPage'),
+  },
+  {
+    path: 'table-bookings/:id',
+    action: 'pms.table_booking.view',
+    Component: recordPage(RECORDS.tableBooking.type),
+  },
+  {
+    path: 'menu-categories/:id',
+    action: 'pms.property.view',
+    Component: recordPage(RECORDS.menuCategory.type),
+  },
+  {
+    path: 'floor-plans/:id',
+    action: 'pms.property.view',
+    Component: recordPage(RECORDS.hall.type),
+  },
+  {
+    path: 'halls/:id',
+    action: 'pms.property.view',
+    Component: page(() => import('@/restaurant/pages/HallEditorPage.tsx'), 'HallEditorPage'),
+  },
+  {
+    path: 'outlets/:id',
+    action: 'pms.check.view',
+    Component: recordPage(RECORDS.outlet.type),
+  },
+  {
     path: 'folios',
     action: 'pms.folio.view',
     Component: page(() => import('@/folios/pages/FoliosPage.tsx'), 'FoliosPage'),
@@ -124,7 +186,7 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   },
   {
     path: 'rates',
-    action: 'pms.property.view',
+    action: 'pms.rate.manage',
     Component: page(() => import('@/rates/pages/RatesPage.tsx'), 'RatesPage'),
   },
   {

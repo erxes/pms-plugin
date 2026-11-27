@@ -15,6 +15,11 @@ describe('deleting a property', () => {
     });
     expect((await fakePortals(org).list()).data[0]?.plugins).toEqual(['pms']);
 
+    // A restaurant with a hall of tables goes with it.
+    const outlet = await client.outlet.create({ propertyId: id, name: 'Restaurant' });
+
+    await client.outlet.addTables({ outletId: outlet.id, names: ['1', '2'] });
+
     await expect(clientAs(org, ['pms.view']).property.remove({ id })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });

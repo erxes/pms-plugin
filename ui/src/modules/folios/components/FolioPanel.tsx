@@ -78,17 +78,22 @@ export const FolioActions = ({ contentId }: TRecordSlotProps) => {
 const Facts = ({ folio }: { folio: Folio }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const { reservationId } = folio;
 
   return (
     <DetailSection title={t('Folio')}>
       <DetailRow label={t('Reservation')} icon={FIELD_ICONS.reservation}>
-        <RowButton
-          onClick={() =>
-            open({ contentType: RECORDS.reservation.type, contentId: folio.reservationId })
-          }
-        >
-          {folio.reservationNumber}
-        </RowButton>
+        {reservationId === null ? (
+          t('walk-in-folio', 'None: a walk-in guest’s bill')
+        ) : (
+          <RowButton
+            onClick={() =>
+              open({ contentType: RECORDS.reservation.type, contentId: reservationId })
+            }
+          >
+            {folio.reservationNumber ?? ''}
+          </RowButton>
+        )}
       </DetailRow>
       <DetailRow label={t('Customer')} icon={FIELD_ICONS.customer}>
         <CustomerName id={folio.customerId} name={folio.customerName} />

@@ -7,6 +7,7 @@ import { config, PLUGIN } from '#/config.ts';
 import { core, NOTIFY_JOB, REMIND_JOB, VOID_INVOICES_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
+import { outletItems } from '#/db/schema/restaurant.ts';
 import { services } from '#/db/schema/services.ts';
 import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
@@ -20,10 +21,11 @@ import {
   mergeCustomers,
   refreshCustomer,
   refreshRoomTypes,
-  refreshServices,
-  retireServices,
+  refreshMenus,
+  retireMenus,
 } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/services/deposits.ts';
+import { fulfilPaidOrder } from '#/modules/restaurant/services/guestOrders.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),
@@ -41,7 +43,10 @@ const applyPayment = async (org: string, payload: unknown) => {
 
   const payment = await syncInvoice(org, invoice);
 
-  if (payment?.status === 'paid') await confirmPaidDeposit(org, payment.folioId);
+  if (payment?.status !== 'paid') return;
+
+  await confirmPaidDeposit(org, payment.folioId);
+  await fulfilPaidOrder(org, payment.folioId);
 };
 
 /** What core still has: null for a record deleted there, which leaves nothing to copy. */
@@ -52,7 +57,7 @@ const stillInCore = <T>(read: Promise<T>) =>
     throw error;
   });
 
-/** Whether a room type or a menu line sells the product, so its name is copied here. */
+/** Whether a room type, a service or an outlet menu line sells the product, so its name is copied here. */
 const sells = (org: string, id: string) =>
   withOrg(org, async (tx) => {
     const [roomType] = await tx
@@ -67,7 +72,13 @@ const sells = (org: string, id: string) =>
       .where(eq(services.productId, id))
       .limit(1);
 
-    return Boolean(roomType ?? line);
+    const [item] = await tx
+      .select({ id: outletItems.id })
+      .from(outletItems)
+      .where(eq(outletItems.productId, id))
+      .limit(1);
+
+    return Boolean(roomType ?? line ?? item);
   });
 
 const applyProduct = async (org: string, id: string) => {
@@ -75,13 +86,13 @@ const applyProduct = async (org: string, id: string) => {
 
   const product = await stillInCore(core.forOrg(org).products.get({ id }));
 
-  if (!product || product.archivedAt) await withOrg(org, (tx) => retireServices(tx, id));
+  if (!product || product.archivedAt) await withOrg(org, (tx) => retireMenus(tx, id));
 
   if (!product) return;
 
   await withOrg(org, async (tx) => {
     await refreshRoomTypes(tx, product);
-    await refreshServices(tx, product);
+    await refreshMenus(tx, product);
   });
 };
 

@@ -1,6 +1,8 @@
-import { afterAll, beforeAll } from 'vite-plus/test';
+import { DeliveredEvent } from '@erxes/plugin-sdk';
+import { afterAll, beforeAll, expect } from 'vite-plus/test';
 import { z } from 'zod';
 import { createApp } from '#/server.ts';
+import { payInvoice } from './fake-payments.ts';
 import { orgOfPortal } from './fake-portals.ts';
 import type { Client } from './helpers.ts';
 import { fakePortalTokens } from './session.ts';
@@ -67,7 +69,7 @@ export const sender =
     return { status: response.status, body: z.unknown().parse(await response.json()) };
   };
 
-export const ALL_GROUPS = ['catalog', 'availability', 'booking'] as const;
+export const ALL_GROUPS = ['catalog', 'availability', 'booking', 'restaurant'] as const;
 
 /** Where the hotel's website runs in tests: guests sign in to it there. */
 export const WEBSITE_ORIGINS = ['https://book.example.org', 'http://localhost:3000'];
@@ -93,4 +95,47 @@ export const websiteKey = async (
   if (!portalId || !orgId) throw new Error('The website must be a portal in core');
 
   return (await fakePortalTokens())(orgId, portalId);
+};
+
+/**
+ * Core says an invoice is paid: the fake core marks it, then delivers `core.payment.paid` to the
+ * app at `base()`, as core's event bus would. The test file mocks `verifyCoreEvent` to trust it.
+ */
+export const paidIn = (base: () => string) => async (org: string, invoiceId: string) => {
+  payInvoice(org, invoiceId);
+
+  const at = new Date().toISOString();
+  const id = `paid-${invoiceId}`;
+
+  const event = DeliveredEvent.parse({
+    id,
+    type: 'core.payment.paid',
+    organizationId: org,
+    createdAt: at,
+    data: {
+      id,
+      source: 'core',
+      type: 'core.payment.paid',
+      version: 1,
+      payload: { invoiceId, referenceType: 'pms_folio' },
+      summary: null,
+      link: null,
+      subjectType: null,
+      subjectId: null,
+      entityType: null,
+      entityId: null,
+      actorType: 'user',
+      actorId: 'someone',
+      occurredAt: at,
+      createdAt: at,
+    },
+  });
+
+  const response = await fetch(`${base()}/api/events`, {
+    method: 'POST',
+    headers: { authorization: 'Bearer event', 'content-type': 'application/json' },
+    body: JSON.stringify(event),
+  });
+
+  expect(response.status).toBeLessThan(300);
 };

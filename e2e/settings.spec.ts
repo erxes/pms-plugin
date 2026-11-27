@@ -1,15 +1,15 @@
 import { expect, test } from './fixtures.ts';
-import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 for (const root of ['/pms/settings', '/pms/settings/']) {
   test(`settings root ${root} opens the first sidebar section`, async ({ page, hotel }) => {
     await page.goto('/pms/overview');
     await page.goto(`${root}?property=${hotel.property.id}`);
-    await expect(page).toHaveURL(`/pms/settings/numbering?property=${hotel.property.id}`);
+    await expect(page).toHaveURL(`/pms/settings/room-types?property=${hotel.property.id}`);
     const sidebar = page.getByRole('complementary');
 
     await expect(sidebar.getByRole('link', { name: 'Бүх тохиргоо', exact: true })).toHaveCount(0);
-    await expect(sidebar.getByRole('link', { name: 'Дугаарлалт', exact: true })).toHaveAttribute(
+    await expect(sidebar.getByRole('link', { name: 'Өрөөний төрөл', exact: true })).toHaveAttribute(
       'aria-current',
       'page',
     );
@@ -186,65 +186,6 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
     await expect(hold).toHaveValue(String(holdMinutes + 15));
   } finally {
     await pms.settings.update({ holdMinutes });
-  }
-});
-
-test('saving a PMS permission asks before removing stale plugin grants', async ({
-  page,
-  api: core,
-  errors,
-}) => {
-  const name = `Эрхийн шалгалт ${test.info().project.name}`;
-  const role = await core.roles.create({ name, permissions: ['contacts.view'] });
-  const old = ['restaurant_b.menu.manage', 'restaurant_b.order.manage', 'restaurant_b.order.view'];
-
-  try {
-    await page.route('**/core/v1/roles', async (route) => {
-      if (route.request().method() !== 'GET') return route.continue();
-
-      const listed = await core.roles.list();
-
-      await route.fulfill({
-        json: {
-          data: listed.data.map((item) =>
-            item.key === role.key ? { ...item, permissions: [...item.permissions, ...old] } : item,
-          ),
-        },
-      });
-    });
-
-    await page.goto('/pms/settings/permissions');
-    await page.getByRole('combobox', { name: 'Эрхийн дүр' }).click();
-    await page.getByRole('option', { name }).click();
-
-    const grant = page.getByRole('checkbox', { name: 'Захиалга харах', exact: true });
-    const confirm = page.getByRole('alertdialog', { name: 'Бүртгэлгүй эрхүүдийг хасах уу?' });
-
-    const rejected = page.waitForResponse(
-      (response) => response.url().endsWith(`/roles/${role.key}`) && response.status() === 400,
-    );
-
-    await grant.click();
-    await rejected;
-
-    for (const action of old) {
-      await expect(confirm.getByText(action, { exact: true })).toBeVisible();
-    }
-
-    await confirm.getByRole('button', { name: 'Болих' }).click();
-    await expect(grant).not.toBeChecked();
-
-    await grant.click();
-    await confirm.getByRole('button', { name: 'Хасаад хадгалах' }).click();
-    expectRefused(errors, 400);
-    await expect(grant).toBeChecked();
-    await expect
-      .poll(
-        async () => (await core.roles.list()).data.find(({ key }) => key === role.key)?.permissions,
-      )
-      .toEqual(['contacts.view', 'pms.reservation.view']);
-  } finally {
-    await core.roles.remove({ key: role.key });
   }
 });
 

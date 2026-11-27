@@ -26,6 +26,13 @@ export const RECORDS = [
   'receipt',
   'service',
   'service_order',
+  'outlet',
+  'outlet_item',
+  'outlet_hall',
+  'outlet_table',
+  'table_booking',
+  'check',
+  'check_line',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -47,10 +54,16 @@ export const ERRORS = {
 
   // Input another record or core refuses.
   NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
-  TAKEN: { status: 409, data: Field('code', 'number', 'idempotencyKey', 'productId', 'sourceId') },
+  TAKEN: {
+    status: 409,
+    data: Field('code', 'number', 'idempotencyKey', 'productId', 'sourceId', 'name'),
+  },
   BATCH_TAKEN: { status: 409, data: z.object({ value: z.string() }) },
   INVALID_FILTER: { status: 400 },
-  WRONG_PROPERTY: { status: 400, data: Field('roomTypeId', 'roomId', 'ratePlanId') },
+  WRONG_PROPERTY: {
+    status: 400,
+    data: Field('roomTypeId', 'roomId', 'ratePlanId', 'reservationId'),
+  },
   INVALID_PARENT: { status: 400 },
   PRODUCT_ARCHIVED: { status: 409 },
 
@@ -114,6 +127,16 @@ export const ERRORS = {
     data: z.object({ opensAt: z.string().nullable(), closesAt: z.string().nullable() }),
   },
   ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
+  EMPTY_CHECK: { status: 409 },
+  NOTHING_TO_SEND: { status: 409 },
+  REASON_REQUIRED: { status: 400 },
+  QUANTITY_TOO_BIG: { status: 400, data: z.object({ max: z.int() }) },
+  TABLE_IN_USE: { status: 409, data: z.object({ check: z.string() }) },
+  PLAN_CHANGED: { status: 409 },
+  NO_ROOM: { status: 409, data: z.object({ count: z.int() }) },
+  TABLE_TAKEN: { status: 409, data: z.object({ tables: z.string() }) },
+  WRONG_PLACE: { status: 400 },
+  TOO_LONG: { status: 400, data: z.object({ max: z.int() }) },
   HOLD_GONE: { status: 409 },
 
   // Folios and payments.

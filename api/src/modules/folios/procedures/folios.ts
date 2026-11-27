@@ -26,7 +26,7 @@ import { voidPendingInvoices } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 const Listed = Folio.extend({
-  reservationNumber: z.string(),
+  reservationNumber: z.string().nullable(),
   customerId: z.string().nullable(),
   customerName: z.string().nullable(),
   totals: Totals,
@@ -74,7 +74,7 @@ const list = reads(PERMISSIONS.folioView)
     const rows = await tx
       .select(listed)
       .from(folios)
-      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(reservations, eq(reservations.id, folios.reservationId))
       .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(
         and(
@@ -120,7 +120,7 @@ const get = reads(PERMISSIONS.folioView)
     const [folio] = await tx
       .select(listed)
       .from(folios)
-      .innerJoin(reservations, eq(reservations.id, folios.reservationId))
+      .leftJoin(reservations, eq(reservations.id, folios.reservationId))
       .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(eq(folios.id, input.id));
 
@@ -159,7 +159,7 @@ const setClosed = writes(PERMISSIONS.folioClose)
     }
 
     // An open order is charged to this folio when staff mark it done: it stays open for it.
-    if (input.closed) {
+    if (input.closed && folio.reservationId) {
       const [stay] = await tx
         .select({ id: reservations.id, number: reservations.number })
         .from(reservations)

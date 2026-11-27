@@ -75,8 +75,8 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page.getByText('Өнөөдрийн өрөө', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: second.name })).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Өрөө', exact: true }).click();
-  await expect(page).toHaveURL(`/pms/rooms?property=${second.id}`);
+  // Rooms are set up in Settings, whose sidebar keeps the same property.
+  await page.goto(`/pms/settings/rooms?property=${second.id}`);
 
   const rooms = page.getByRole('table');
 
@@ -84,16 +84,17 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(rooms).not.toContainText('301');
   await switcher.click();
   await firstOption.click();
-  await expect(page).toHaveURL(`/pms/rooms?property=${first.id}`);
+  await expect(page).toHaveURL(`/pms/settings/rooms?property=${first.id}`);
   await expect(rooms).toContainText('301');
   await expect(rooms).not.toContainText('302');
+  await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
 
   const settings = page.getByRole('link', { name: /^(Буудлын тохиргоо|Тохиргоо)$/u });
 
   await expect(settings).toHaveCount(1);
   await expect(settings).toHaveAccessibleName('Тохиргоо');
   await settings.click();
-  await expect(page).toHaveURL('/pms/settings/numbering');
+  await expect(page).toHaveURL(/\/pms\/settings\/room-types/);
   await expect(page.getByRole('link', { name: 'Буудлууд', exact: true })).toHaveCount(0);
   await page.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
   await expect(overview).toHaveAttribute('aria-current', 'page');

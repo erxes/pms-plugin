@@ -1,20 +1,34 @@
 import {
+  IconBed,
+  IconBedFlat,
   IconBell,
+  IconChefHat,
+  IconListDetails,
+  IconMenuOrder,
   IconCalendarX,
+  IconCategory,
   IconChartBar,
   IconClock,
   IconCreditCard,
   IconHash,
+  IconLayoutBoard,
   IconReceiptTax,
-  IconShieldCheck,
   IconSparkles,
   IconUserCheck,
   IconWorld,
   type Icon,
 } from '@tabler/icons-react';
+import type { Need } from '~/lib/access.tsx';
 
 /** The sidebar's groups of settings pages, in order. The English name is the translation key. */
-const SETTINGS_GROUPS = ['Bookings', 'Money', 'Operations', 'Access and connections'] as const;
+const SETTINGS_GROUPS = [
+  'Property',
+  'Services and restaurant',
+  'Bookings',
+  'Money',
+  'Operations',
+  'Connections',
+] as const;
 
 interface SettingsSection {
   id: string;
@@ -24,62 +38,155 @@ interface SettingsSection {
   icon: Icon;
   /**
    * `form`: a page of the one settings form, saved by its Save bar. `instant`: a page whose
-   * changes save at once, so it shows no Save bar.
+   * changes save at once, so it shows no Save bar. `page`: a list of records set up once, such as
+   * the rooms, each saved in its own panel.
    */
-  saves: 'form' | 'instant';
+  saves: 'form' | 'instant' | 'page';
+  /** Who may open it: the permission its changes need, so a menu's manager reaches the menu. */
+  action: Need;
   /** A table needs more room than a column of fields. */
   wide?: boolean;
 }
 
 /** The settings pages in the sidebar's order, group by group: `/pms/settings/<id>`. */
+const SETTINGS: Need = 'pms.settings.manage';
+
 export const SETTINGS_SECTIONS = [
-  { id: 'numbering', group: 'Bookings', name: 'Numbering', icon: IconHash, saves: 'form' },
+  {
+    id: 'room-types',
+    group: 'Property',
+    name: 'Room types',
+    icon: IconBedFlat,
+    saves: 'page',
+    action: 'pms.property.manage',
+  },
+  {
+    id: 'rooms',
+    group: 'Property',
+    name: 'Rooms',
+    icon: IconBed,
+    saves: 'page',
+    action: 'pms.room.manage',
+  },
+  {
+    id: 'services',
+    group: 'Services and restaurant',
+    name: 'Services',
+    icon: IconListDetails,
+    saves: 'page',
+    action: 'pms.service.manage',
+  },
+  {
+    id: 'outlets',
+    group: 'Services and restaurant',
+    name: 'Outlets',
+    icon: IconChefHat,
+    saves: 'page',
+    action: 'pms.outlet.manage',
+  },
+  {
+    id: 'floor-plans',
+    group: 'Services and restaurant',
+    name: 'Floor plans',
+    icon: IconLayoutBoard,
+    saves: 'page',
+    action: 'pms.hall.manage',
+  },
+  {
+    id: 'menu',
+    group: 'Services and restaurant',
+    name: 'Menu',
+    icon: IconMenuOrder,
+    saves: 'page',
+    action: 'pms.outlet.manage',
+  },
+  {
+    id: 'menu-categories',
+    group: 'Services and restaurant',
+    name: 'Menu categories',
+    icon: IconCategory,
+    saves: 'page',
+    action: 'pms.outlet.manage',
+  },
+  {
+    id: 'numbering',
+    group: 'Bookings',
+    name: 'Numbering',
+    icon: IconHash,
+    saves: 'form',
+    action: SETTINGS,
+  },
   {
     id: 'arrivals',
     group: 'Bookings',
     name: 'Arrivals and departures',
     icon: IconClock,
     saves: 'form',
+    action: SETTINGS,
   },
-  { id: 'guests', group: 'Bookings', name: 'Guests', icon: IconUserCheck, saves: 'form' },
+  {
+    id: 'guests',
+    group: 'Bookings',
+    name: 'Guests',
+    icon: IconUserCheck,
+    saves: 'form',
+    action: SETTINGS,
+  },
   {
     id: 'cancellations',
     group: 'Bookings',
     name: 'Cancellations',
     icon: IconCalendarX,
     saves: 'form',
+    action: SETTINGS,
   },
-  { id: 'tax', group: 'Money', name: 'Tax and receipts', icon: IconReceiptTax, saves: 'form' },
-  { id: 'payments', group: 'Money', name: 'Payments', icon: IconCreditCard, saves: 'form' },
+  {
+    id: 'tax',
+    group: 'Money',
+    name: 'Tax and receipts',
+    icon: IconReceiptTax,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'payments',
+    group: 'Money',
+    name: 'Payments',
+    icon: IconCreditCard,
+    saves: 'form',
+    action: SETTINGS,
+  },
   {
     id: 'housekeeping',
     group: 'Operations',
     name: 'Housekeeping',
     icon: IconSparkles,
     saves: 'form',
+    action: SETTINGS,
   },
-  { id: 'reports', group: 'Operations', name: 'Reports', icon: IconChartBar, saves: 'form' },
+  {
+    id: 'reports',
+    group: 'Operations',
+    name: 'Reports',
+    icon: IconChartBar,
+    saves: 'form',
+    action: SETTINGS,
+  },
   {
     id: 'notifications',
     group: 'Operations',
     name: 'Notifications',
     icon: IconBell,
     saves: 'form',
-  },
-  {
-    id: 'permissions',
-    group: 'Access and connections',
-    name: 'Permissions',
-    icon: IconShieldCheck,
-    saves: 'instant',
-    wide: true,
+    action: SETTINGS,
   },
   {
     id: 'website',
-    group: 'Access and connections',
+    group: 'Connections',
     name: 'Website API',
     icon: IconWorld,
     saves: 'instant',
+    action: SETTINGS,
   },
 ] as const satisfies SettingsSection[];
 
@@ -88,9 +195,14 @@ export type SectionId = (typeof SETTINGS_SECTIONS)[number]['id'];
 export const sectionOf = (id: string | undefined): SettingsSection | undefined =>
   SETTINGS_SECTIONS.find((section) => section.id === id);
 
-/** Each group with its pages, in the sidebar's order. */
-export const settingsByGroup = () =>
+type Can = (need: Need) => boolean;
+
+/** The settings pages a member may open, in the sidebar's order. */
+export const sectionsFor = (can: Can) => SETTINGS_SECTIONS.filter((section) => can(section.action));
+
+/** Each group with the pages a member may open, in the sidebar's order; empty groups left out. */
+export const settingsByGroup = (can: Can) =>
   SETTINGS_GROUPS.map((group) => ({
     group,
-    sections: SETTINGS_SECTIONS.filter((section) => section.group === group),
-  }));
+    sections: sectionsFor(can).filter((section) => section.group === group),
+  })).filter(({ sections }) => sections.length > 0);

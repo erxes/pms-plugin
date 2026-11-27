@@ -20,6 +20,7 @@ import { folioContacts } from '@/folios/records/folioRecord.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { registerConfigWords } from './configWords.ts';
 import { descriptionTab, slot } from '~/lib/slot.ts';
+import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
 import { reservationContacts } from '@/reservations/records/reservationRecord.ts';
@@ -160,6 +161,7 @@ export const CONFIG: IUIConfig = {
       activity: RECORDS.maintenanceOrder.timeline,
     },
     ...SERVICE_RECORDS,
+    ...RESTAURANT_RECORDS,
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',

@@ -22,7 +22,8 @@ export const folios = table(
     ...base(),
     number: text().notNull(),
     propertyId: text().notNull(),
-    reservationId: text().notNull(),
+    // None for a walk-in guest's bill, such as a restaurant check paid at the table.
+    reservationId: text(),
     currency: text().notNull(),
     status: text({ enum: FOLIO_STATUSES }).notNull().default('open'),
     closedAt: timestamp({ withTimezone: true }),

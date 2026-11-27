@@ -1,5 +1,7 @@
+import { ORPCError } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { fail, isConflict } from '#/lib/errors.ts';
 import { clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
 /** A refusal the client can branch on: its code is declared, so `error.data` is typed. */
@@ -89,6 +91,18 @@ describe('a refusal answers with a declared code and its data', () => {
 
     await expect(client.reservation.confirm({ id: reservation.id })).rejects.toMatchObject(
       refused('WRONG_STATUS', 409, { status: 'cancelled' }),
+    );
+  });
+});
+
+describe('a conflict', () => {
+  it('is a declared 409, never a bad request, an undeclared 409 or a fault', () => {
+    expect(isConflict(fail('NO_RATE', 'No price', { date: '2026-01-01' }))).toBe(true);
+    expect(isConflict(fail('CHECK_OUT_BEFORE_CHECK_IN', 'Check-out first'))).toBe(false);
+    expect(isConflict(new ORPCError('CONFLICT', { status: 409 }))).toBe(false);
+    expect(isConflict(new Error('down'))).toBe(false);
+    expect(isConflict(Object.assign(new Error('lookalike'), { defined: true, status: 409 }))).toBe(
+      false,
     );
   });
 });

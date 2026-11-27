@@ -1,4 +1,3 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -16,12 +15,6 @@ export const Totals = z.object({
 export type Totals = z.infer<typeof Totals>;
 
 export const totalsOf = async (tx: Tx, folioIds: string[]) => {
-  const totals = new Map<string, Totals>(
-    folioIds.map((id) => [id, { charges: 0, paid: 0, refunded: 0, balance: 0 }]),
-  );
-
-  if (!folioIds.length) return totals;
-
   const charged = await tx
     .select({
       folioId: folioItems.folioId,
@@ -43,22 +36,17 @@ export const totalsOf = async (tx: Tx, folioIds: string[]) => {
     .where(inArray(folioPayments.folioId, folioIds))
     .groupBy(folioPayments.folioId);
 
-  for (const row of charged) {
-    totals.set(row.folioId, { charges: row.charges, paid: 0, refunded: 0, balance: row.charges });
-  }
+  const chargesOf = new Map(charged.map((row) => [row.folioId, row.charges]));
+  const settledOf = new Map(settled.map((row) => [row.folioId, row]));
 
-  for (const row of settled) {
-    const charges = totals.get(row.folioId)?.charges ?? 0;
+  return new Map<string, Totals>(
+    folioIds.map((id) => {
+      const charges = chargesOf.get(id) ?? 0;
+      const { paid, refunded } = settledOf.get(id) ?? { paid: 0, refunded: 0 };
 
-    totals.set(row.folioId, {
-      charges,
-      paid: row.paid,
-      refunded: row.refunded,
-      balance: charges - row.paid + row.refunded,
-    });
-  }
-
-  return totals;
+      return [id, { charges, paid, refunded, balance: charges - paid + refunded }];
+    }),
+  );
 };
 
 export const totalOf = async (tx: Tx, folioId: string) =>
@@ -92,11 +80,11 @@ export const balanceChanged = async (
   return totals;
 };
 
-export const closeIfSettled = async (tx: Tx, member: PluginMember, folio: FolioRow) => {
+export const closeIfSettled = async (tx: Tx, folio: FolioRow, closedBy: string | null) => {
   if (folio.status === 'closed' || (await totalOf(tx, folio.id)).balance !== 0) return;
 
   await tx
     .update(folios)
-    .set({ status: 'closed', closedAt: new Date(), closedBy: member.userId })
+    .set({ status: 'closed', closedAt: new Date(), closedBy })
     .where(eq(folios.id, folio.id));
 };
