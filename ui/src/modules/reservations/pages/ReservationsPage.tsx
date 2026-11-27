@@ -87,6 +87,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
   ];
 };
 
+/** Sized to fit beside both sidebars on a 1280px screen; a wider one stretches them. */
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationListed>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
@@ -94,33 +95,33 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
 
   return [
     moreColumn<ReservationListed>(onOpen),
-    col('name', t('Number'), FIELD_ICONS.number, 140, (row) => (
+    col('name', t('Number'), FIELD_ICONS.number, 96, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    col('guest', t('Guest'), FIELD_ICONS.guests, 180, (row) => (
+    col('guest', t('Guest'), FIELD_ICONS.guests, 130, (row) => (
       <TextCell>
         <GuestName name={row.guestName} />
       </TextCell>
     )),
-    col('roomType', t('Room type'), FIELD_ICONS.roomType, 160, (row) => (
+    col('roomType', t('Room type'), FIELD_ICONS.roomType, 110, (row) => (
       <TextCell>{row.roomTypeName}</TextCell>
     )),
-    col('room', t('Room'), FIELD_ICONS.room, 90, (row) => <TextCell>{row.roomNumber}</TextCell>),
-    col('stay', t('Stay'), FIELD_ICONS.date, 200, (row) => (
+    col('room', t('Room'), FIELD_ICONS.room, 60, (row) => <TextCell>{row.roomNumber}</TextCell>),
+    col('stay', t('Stay'), FIELD_ICONS.date, 140, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />
       </TextCell>
     )),
-    col('nights', t('Nights'), FIELD_ICONS.date, 90, (row) => (
+    col('nights', t('Nights'), FIELD_ICONS.date, 60, (row) => (
       <TextCell align="end">{daysBetween(row.checkIn, row.checkOut)}</TextCell>
     )),
-    col('channel', t('Channel'), FIELD_ICONS.type, 110, (row) => (
+    col('channel', t('Channel'), FIELD_ICONS.type, 84, (row) => (
       <TextCell>{valueName(row.channel)}</TextCell>
     )),
-    col('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
+    col('status', t('Status'), FIELD_ICONS.status, 108, (row) => (
       <StatusCell status={row.status} />
     )),
-    col('total', t('Total'), FIELD_ICONS.amount, 150, (row) => (
+    col('total', t('Total'), FIELD_ICONS.amount, 110, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
       </TextCell>

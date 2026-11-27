@@ -23,6 +23,21 @@ const newReservation = async (page: Page) => {
     .filter({ has: page.getByRole('button', { name: 'Захиалга үүсгэх' }) });
 };
 
+test('every column of the list fits a 1280px screen, down to the total', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  await book(pms, hotel, { from: 3, nights: 2 });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto('/pms/reservations');
+
+  const table = page.getByRole('table');
+
+  await expect(table.getByRole('columnheader', { name: 'Дугаар' })).toBeInViewport();
+  await expect(table.getByRole('columnheader', { name: 'Нийт' })).toBeInViewport({ ratio: 1 });
+});
+
 test('the desk books a new guest into a room and the reservation opens', async ({
   page,
   hotel,

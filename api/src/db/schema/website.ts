@@ -1,9 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { boolean, check, foreignKey, index, text, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
+import { WEBSITE_GROUPS } from '#/modules/website/rules/groups.ts';
 import { properties } from './property.ts';
-
-export const WEBSITE_GROUPS = ['catalog', 'availability', 'booking', 'restaurant'] as const;
 
 /** How a website guest said they would pay: online through core, or by bank transfer. */
 export const PAY_BY = ['online', 'bank_transfer'] as const;
