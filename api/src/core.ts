@@ -32,6 +32,7 @@ export const PERMISSIONS = {
   reservationConfirm: 'pms.reservation.confirm',
   reservationCancel: 'pms.reservation.cancel',
   priceOverride: 'pms.reservation.price_override',
+  reservationImport: 'pms.reservation.import',
   stayManage: 'pms.stay.manage',
   guestView: 'pms.guest.view',
   guestManage: 'pms.guest.manage',
@@ -151,6 +152,10 @@ export const manifest = {
     permission(P.reservationManage, 'Create and change reservations, hold and assign rooms'),
     permission(P.reservationConfirm, 'Confirm reservations'),
     permission(P.reservationCancel, 'Cancel reservations and mark no-shows'),
+    permission(
+      P.reservationImport,
+      'Import past and future reservations, stays and payments from an old system',
+    ),
     permission(P.priceOverride, 'Give discounts and waive fees'),
     permission(P.stayManage, 'Check guests in and out, move rooms and extend stays'),
     permission(P.guestView, 'View guests'),

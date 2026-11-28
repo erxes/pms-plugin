@@ -1,0 +1,462 @@
+/**
+ * Turns one PMS snapshot into out/<workspace>/pms-plan.json: the property, room types, rooms,
+ * rate plan and every reservation (past, cancelled and future) with its charges and payments,
+ * as the 4.0 PMS API takes them. It reads files only; load.ts sends the plan.
+ *
+ *   node pms/transform.ts ekhterelj [--snapshot snapshot/ekhterelj/<stamp>] [--today 2026-11-28]
+ */
+import { readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { arg, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
+import { toMinor } from '../lib/money.ts';
+import { salesInvoiceTypes, singleInvoiceDealId } from './invoices.ts';
+
+import {
+  readSnapshot,
+  type Product,
+  type ProductLine,
+  type Deal,
+  type Invoice,
+} from './snapshot.ts';
+import type { PlannedReservation } from './plan.ts';
+
+const workspace = workspaceOf(process.argv[2]);
+
+const snapshot =
+  arg('--snapshot') ??
+  (() => {
+    const base = join(ROOT, 'snapshot', workspace.name);
+    const latest = readdirSync(base).toSorted().at(-1);
+
+    if (!latest) throw new Error(`No snapshot in ${base}: run export.ts first`);
+
+    return join(base, latest);
+  })();
+
+const source = readSnapshot(snapshot);
+const { manifest } = source;
+
+if (manifest.workspace !== workspace.name || manifest.database !== `erxes_${workspace.orgId}`) {
+  throw new Error(
+    `This snapshot does not belong to the selected PMS workspace (${workspace.name}).`,
+  );
+}
+
+const money = (amount: unknown) => toMinor(amount, workspace.currency);
+
+/** The hotel's local calendar day: 3.x stored a day as its UTC instant (16:00Z = 00:00 UB). */
+const dayOf = (at: string | Date | null | undefined) => {
+  if (!at) return null;
+
+  const local = new Date(new Date(at).getTime() + 8 * 3_600_000);
+
+  return Number.isNaN(local.getTime()) ? null : local.toISOString().slice(0, 10);
+};
+
+const today = arg('--today') ?? new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
+
+const addDays = (day: string, count: number) => {
+  const date = new Date(`${day}T00:00:00Z`);
+
+  date.setUTCDate(date.getUTCDate() + count);
+
+  return date.toISOString().slice(0, 10);
+};
+
+const iso = (at: string | null | undefined) => new Date(at ?? Date.now()).toISOString();
+
+/**
+ * Old stage → 4.0 status. `past`/`future` is by check-out against today. Confirm with the
+ * hotel (B11): a confirmed or prepaid booking whose dates passed is taken as stayed.
+ */
+type Phase = 'unconfirmed' | 'confirmed' | 'in_house' | 'stayed' | 'cancelled' | 'waiting';
+
+const STAGES: Record<string, Phase> = {
+  unconfirmed: 'unconfirmed',
+  баталгаажаагүй: 'unconfirmed',
+  prepay: 'confirmed',
+  confirmed: 'confirmed',
+  'хүн ирнэ': 'confirmed',
+  'хүлээж авсан': 'confirmed',
+  'checked in': 'in_house',
+  inhouse: 'in_house',
+  'одоо байгаа': 'in_house',
+  'checked out': 'stayed',
+  canceled: 'cancelled',
+  cancelled: 'cancelled',
+  цуцлагдсан: 'cancelled',
+  түгжигдсэн: 'cancelled',
+  хүлээлгэ: 'waiting',
+  pending: 'unconfirmed',
+  'in-house': 'in_house',
+  'checked out (ebarimt)': 'stayed',
+  // The receipt was taken back: the stay was refunded.
+  'ebarimt буцаалт': 'cancelled',
+};
+
+const statusOf = (phase: Phase, archived: boolean, checkIn: string, checkOut: string) => {
+  const over = checkOut <= today;
+  const started = checkIn <= today;
+
+  if (phase === 'cancelled') return 'cancelled';
+
+  if (archived && phase !== 'stayed' && phase !== 'in_house') return 'cancelled';
+
+  if (phase === 'stayed') return 'checked_out';
+
+  if (phase === 'in_house') return over ? 'checked_out' : 'checked_in';
+
+  if (phase === 'confirmed') return over ? 'checked_out' : started ? 'checked_in' : 'confirmed';
+
+  // Unconfirmed or on a waiting list: still open when ahead, lapsed when behind.
+  return over || started ? 'cancelled' : 'pending';
+};
+
+const { branches } = source;
+const [branch] = branches;
+
+if (branches.length !== 1 || !branch) {
+  // Flower Hotel has two branches and no rooms set up in either (B8): wait for the answer.
+  throw new Error(`${branches.length} PMS branches: this script maps one branch to one property`);
+}
+
+const pipelineIds = new Set(
+  [branch.pipelineConfig?.pipelineId, ...(workspace.extraPipelineIds ?? [])].filter(Boolean),
+);
+
+const stages = source.stages.filter((stage) => pipelineIds.has(stage.pipelineId));
+const stageOf = new Map(stages.map((row) => [row.id, row]));
+const deals = source.deals.filter((deal) => stageOf.has(deal.stageId));
+const categoryOf = new Map(source.categories.map((row) => [row.id, row]));
+const products = source.products;
+const conformities = source.conformities;
+const customers = new Map(source.customers.map((row) => [row.id, row]));
+
+const paidSalesInvoices = source.invoices.filter(
+  (invoice) => invoice.status === 'paid' && salesInvoiceTypes.includes(invoice.contentType ?? ''),
+);
+
+const transactions = source.transactions;
+const roomCategoryIds = new Set<string>(branch.roomCategories ?? []);
+const productOf = new Map(products.map((row) => [row.id, row]));
+
+const codeSafe = (value: unknown): value is string =>
+  typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/.test(value.trim());
+
+// Room types are the branch's room categories; rooms are their products.
+const roomTypes = Array.from(roomCategoryIds)
+  // The branch fixes the order for generated RT codes, even when Mongo returns rows by index.
+  .flatMap((id) => {
+    const category = categoryOf.get(id);
+
+    return category ? [category] : [];
+  })
+  .map((category, index) => ({
+    ref: category.id,
+    input: {
+      code: codeSafe(category.code) ? category.code.trim() : `RT${index + 1}`,
+      name: category.name.trim(),
+    },
+  }));
+
+const usedNumbers = new Set<string>();
+
+const numberFor = (product: Product) => {
+  const base = (codeSafe(product.code) ? product.code : product.name).trim().slice(0, 26);
+
+  let number = base;
+
+  for (let n = 2; usedNumbers.has(number); n++) number = `${base}-${n}`;
+  usedNumbers.add(number);
+
+  return number;
+};
+
+const rooms = products
+  .filter((product) => roomCategoryIds.has(product.categoryId))
+  .map((product) => ({
+    ref: product.id,
+    roomTypeRef: product.categoryId,
+    input: {
+      number: numberFor(product),
+      sellable: product.status !== 'deleted',
+      notes: `Хуучин системд: ${product.name}`,
+    },
+  }));
+
+// One rate per room type: its cheapest room's price, from today on.
+const rates = roomTypes.map((type) => {
+  const prices = products
+    .filter((product) => product.categoryId === type.ref)
+    .map((product) => Number(product.unitPrice ?? 0))
+    .filter((price) => price > 0);
+
+  return { roomTypeRef: type.ref, amount: money(prices.length ? Math.min(...prices) : 0) };
+});
+
+// Lines whose room or room type is gone (deleted products) land on one closed legacy room.
+const LEGACY = 'legacy';
+let legacyUsed = false;
+
+const placeOf = (line: ProductLine) => {
+  const product = productOf.get(line.productId);
+
+  // A deleted product: the line kept its name, which often is a room's name still on sale.
+  const room =
+    product && roomCategoryIds.has(product.categoryId)
+      ? product
+      : products.find(
+          (row) =>
+            roomCategoryIds.has(row.categoryId) && row.name.trim() === (line.name ?? '').trim(),
+        );
+
+  return room ? { roomTypeRef: room.categoryId, roomRef: room.id } : null;
+};
+
+const guestOf = (customerId: string | null | undefined) => {
+  const customer = customerId ? customers.get(customerId) : undefined;
+
+  if (!customer) return null;
+
+  const email = customer.primaryEmail ?? customer.emails?.[0] ?? '';
+  const phone = (customer.primaryPhone ?? customer.phones?.[0] ?? '').replace(/[\s()-]/g, '');
+
+  const firstName = (customer.firstName ?? '').trim() || (customer.lastName ?? '').trim();
+
+  return {
+    firstName: (firstName || email || phone || 'Зочин').slice(0, 100),
+    lastName:
+      firstName === (customer.lastName ?? '').trim() ? '' : (customer.lastName ?? '').trim(),
+    email: /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email) ? email : '',
+    phone: phone.length >= 3 ? phone.slice(0, 40) : '',
+  };
+};
+
+const customerOfDeal = (deal: Deal) =>
+  deal.customerId ??
+  conformities.find(
+    (row) => row.mainType === 'deal' && row.mainTypeId === deal.id && row.relType === 'customer',
+  )?.relTypeId ??
+  conformities.find(
+    (row) => row.relType === 'deal' && row.relTypeId === deal.id && row.mainType === 'customer',
+  )?.mainTypeId;
+
+const paidAtOf = (invoice: Invoice) =>
+  transactions
+    .filter((row) => row.invoiceId === invoice.id && row.status === 'paid')
+    .flatMap((row) => row.createdAt ?? [])
+    .toSorted()
+    .at(0) ?? invoice.createdAt;
+
+const paymentsOf = (deal: Deal) =>
+  paidSalesInvoices
+    .filter((invoice) => singleInvoiceDealId(invoice.contentTypeId) === deal.id)
+    .map((invoice) => {
+      const kind =
+        transactions.find((row) => row.invoiceId === invoice.id && row.status === 'paid')
+          ?.paymentKind ??
+        invoice.paymentKinds?.[0] ??
+        '';
+
+      return {
+        method: 'other' as const,
+        amount: money(invoice.amount),
+        status: 'paid' as const,
+        reference: [kind, invoice.invoiceNumber].filter(Boolean).join(' ').slice(0, 200),
+        paidAt: iso(paidAtOf(invoice)),
+        externalId: `invoice:${invoice.id}`,
+      };
+    });
+
+const nightsBetween = (checkIn: string, checkOut: string) => {
+  const days: string[] = [];
+
+  for (let day = checkIn; day < checkOut; day = addDays(day, 1)) days.push(day);
+
+  return days;
+};
+
+const reservations: PlannedReservation[] = [];
+const skipped: { deal: string; number?: string | null; why: string }[] = [];
+
+for (const deal of deals) {
+  const stage = stageOf.get(deal.stageId);
+
+  const phase = STAGES[(stage?.name ?? '').trim().toLowerCase()];
+
+  const lines = deal.productsData ?? [];
+
+  const roomLines = lines.filter(
+    (line) => placeOf(line) !== null || line.uom === 'day' || !productOf.get(line.productId),
+  );
+
+  const serviceLines = lines.filter((line) => !roomLines.includes(line));
+
+  if (!phase) {
+    skipped.push({ deal: deal.id, number: deal.number, why: `unknown stage "${stage?.name}"` });
+    continue;
+  }
+
+  if (!roomLines.length) {
+    skipped.push({ deal: deal.id, number: deal.number, why: 'no room line' });
+    continue;
+  }
+
+  const guest = guestOf(customerOfDeal(deal));
+  const payments = paymentsOf(deal);
+  const createdAt = iso(deal.createdAt);
+
+  roomLines.forEach((line, index) => {
+    const place = placeOf(line);
+    const checkIn = dayOf(line.startDate ?? deal.startDate) ?? dayOf(deal.createdAt);
+
+    if (!checkIn) throw new Error(`Invalid check-in date for deal ${deal.id}`);
+    const endDay = dayOf(line.endDate ?? deal.closeDate);
+    const checkOut = endDay && endDay > checkIn ? endDay : addDays(checkIn, 1);
+    const status = statusOf(phase, deal.status === 'archived', checkIn, checkOut);
+    const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
+    const first = index === 0;
+    const stayed = status === 'checked_in' || status === 'checked_out';
+    const nights = nightsBetween(checkIn, status === 'checked_in' ? today : checkOut);
+    const perNight = Math.floor(amount / Math.max(nights.length, 1));
+
+    if (!place) legacyUsed = true;
+
+    const charges = [
+      ...(stayed
+        ? nights.map((day, night) => ({
+            kind: 'room',
+            description: 'Өрөөний төлбөр',
+            serviceDate: day,
+            unitPrice: perNight,
+            amount:
+              night === nights.length - 1 && status === 'checked_out'
+                ? amount - perNight * (nights.length - 1)
+                : perNight,
+          }))
+        : []),
+      ...(first && stayed
+        ? serviceLines.map((service) => ({
+            kind: 'service',
+            description: (
+              productOf.get(service.productId)?.name ??
+              service.name ??
+              'Үйлчилгээ'
+            ).slice(0, 200),
+            serviceDate: dayOf(service.startDate) ?? checkIn,
+            quantity: Math.max(1, Math.round(Number(service.quantity ?? 1))),
+            unitPrice: money(service.unitPrice),
+            amount: money(service.amount),
+          }))
+        : []),
+    ].filter((charge) => charge.amount > 0);
+
+    reservations.push({
+      ref: `deal:${deal.id}:${index}`,
+      roomTypeRef: place?.roomTypeRef ?? LEGACY,
+      roomRef: place?.roomRef ?? LEGACY,
+      input: {
+        externalReference: `deal:${deal.id}:${index}`,
+        checkIn,
+        checkOut,
+        adults: Math.max(1, Number(line.information?.adults ?? 1)),
+        children: Math.max(0, Number(line.information?.children ?? 0)),
+        channel: 'direct',
+        status,
+        totalAmount: amount,
+        groupName:
+          roomLines.length > 1
+            ? `#${deal.number ?? ''} ${deal.name ?? ''}`.trim().slice(0, 200)
+            : '',
+        notes: [
+          `Хуучин deal #${deal.number ?? deal.id}: ${deal.name ?? ''}`,
+          `Үе шат: ${stage?.name}${deal.status === 'archived' ? ' (архивласан)' : ''}`,
+          place ? '' : `Өрөө устсан: ${line.name ?? line.productId}`,
+          (deal.description ?? '').replace(/<[^>]+>/g, ' ').trim(),
+        ]
+          .filter(Boolean)
+          .join('\n')
+          .slice(0, 5000),
+        cancelReason: status === 'cancelled' ? `Хуучин системд: ${stage?.name}` : '',
+        createdAt,
+        confirmedAt: status === 'pending' || phase === 'unconfirmed' ? null : createdAt,
+        cancelledAt:
+          status === 'cancelled'
+            ? iso(deal.stageChangedDate ?? deal.updatedAt ?? deal.createdAt)
+            : null,
+        checkedInAt: stayed ? `${checkIn}T06:00:00.000Z` : null,
+        checkedOutAt: status === 'checked_out' ? `${checkOut}T04:00:00.000Z` : null,
+        guests: guest ? [guest] : [],
+        charges,
+        payments: first ? payments : [],
+      },
+    });
+  });
+}
+
+// Older snapshots contain all invoices. PMS-only exports already excluded unlinked sales invoices.
+const paymentCount = reservations.reduce((sum, row) => sum + row.input.payments.length, 0);
+
+const unmatchedPaidSalesInvoices =
+  (manifest.unmatchedPaidSalesInvoices ?? 0) + paidSalesInvoices.length - paymentCount;
+
+const plan = {
+  workspace: workspace.name,
+  snapshot,
+  today,
+  currency: workspace.currency,
+  property: {
+    ref: branch.id,
+    input: {
+      code: workspace.propertyCode,
+      name: branch.name.trim(),
+      timezone: workspace.timezone,
+      currency: workspace.currency,
+      checkInTime: /^\d\d:\d\d$/.test(branch.checkintime ?? '') ? branch.checkintime : undefined,
+      checkOutTime: /^\d\d:\d\d$/.test(branch.checkouttime ?? '') ? branch.checkouttime : undefined,
+    },
+  },
+  roomTypes: [
+    ...roomTypes,
+    ...(legacyUsed
+      ? [{ ref: LEGACY, input: { code: 'LEGACY', name: 'Хуучин системийн устсан өрөө' } }]
+      : []),
+  ],
+  rooms: [
+    ...rooms,
+    ...(legacyUsed
+      ? [
+          {
+            ref: LEGACY,
+            roomTypeRef: LEGACY,
+            input: { number: 'LEGACY', sellable: false, notes: 'Импортын түүхэнд' },
+          },
+        ]
+      : []),
+  ],
+  ratePlan: { ref: 'base', input: { code: 'BASE', name: 'Үндсэн үнэ' } },
+  rates,
+  reservations,
+  skipped,
+  unmatchedPaidSalesInvoices,
+};
+
+const byStatus = Object.groupBy(reservations, (row) => row.input.status);
+const out = join(ROOT, 'out', workspace.name, 'pms-plan.json');
+
+writeJson(out, plan);
+
+console.log(out);
+
+console.table({
+  roomTypes: plan.roomTypes.length,
+  rooms: plan.rooms.length,
+  reservations: reservations.length,
+  ...Object.fromEntries(
+    Object.entries(byStatus).map(([status, rows]) => [`  ${status}`, rows?.length ?? 0]),
+  ),
+  payments: paymentCount,
+  charges: reservations.reduce((sum, row) => sum + row.input.charges.length, 0),
+  skipped: skipped.length,
+  unmatchedPaidSalesInvoices,
+});

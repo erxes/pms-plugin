@@ -1,0 +1,138 @@
+import { join } from 'node:path';
+import { z } from 'zod';
+import { readJson } from '../lib/files.ts';
+
+const text = z.string().nullish();
+const number = z.union([z.number(), z.string()]).nullish();
+const texts = z.array(z.string()).nullish();
+const Row = z.object({ _id: z.string() });
+
+const Product = Row.extend({
+  name: z.string(),
+  categoryId: z.string(),
+  code: text,
+  unitPrice: number,
+  status: text,
+});
+
+const ProductLine = z.object({
+  productId: z.string(),
+  name: text,
+  startDate: text,
+  endDate: text,
+  amount: number,
+  unitPrice: number,
+  uom: text,
+  quantity: number,
+  information: z.object({ adults: number, children: number }).nullish(),
+});
+
+const Deal = Row.extend({
+  stageId: z.string(),
+  name: text,
+  number: text,
+  status: text,
+  customerId: text,
+  createdAt: z.string(),
+  startDate: text,
+  closeDate: text,
+  stageChangedDate: text,
+  updatedAt: text,
+  description: text,
+  productsData: z.array(ProductLine).nullish(),
+});
+
+const Invoice = Row.extend({
+  status: text,
+  contentType: text,
+  contentTypeId: text,
+  amount: number,
+  paymentKinds: texts,
+  invoiceNumber: text,
+  createdAt: text,
+});
+
+export type Product = ReturnType<typeof readSnapshot>['products'][number];
+
+export type ProductLine = z.infer<typeof ProductLine>;
+
+export type Deal = ReturnType<typeof readSnapshot>['deals'][number];
+
+export type Invoice = ReturnType<typeof readSnapshot>['invoices'][number];
+
+export const readSnapshot = (folder: string) => {
+  const rows = <T extends { _id: string }>(file: string, schema: z.ZodType<T>) =>
+    readJson(join(folder, `${file}.json`), z.array(schema)).map(({ _id: id, ...fields }) => ({
+      ...fields,
+      id,
+    }));
+
+  return {
+    manifest: readJson(
+      join(folder, '_manifest.json'),
+      z.object({
+        workspace: z.string(),
+        database: z.string(),
+        unmatchedPaidSalesInvoices: z.number().optional(),
+      }),
+    ),
+    branches: rows(
+      'pms_branches',
+      Row.extend({
+        name: z.string(),
+        pipelineConfig: z.object({ pipelineId: text }).nullish(),
+        roomCategories: texts,
+        checkintime: text,
+        checkouttime: text,
+      }),
+    ),
+    categories: rows('product_categories', Row.extend({ code: text, name: z.string() })),
+    products: rows('products', Product),
+    stages: rows('sales_stages', Row.extend({ name: text, pipelineId: z.string() })),
+    deals: rows('deals', Deal),
+    conformities: rows(
+      'conformities',
+      Row.extend({
+        mainType: z.string(),
+        mainTypeId: z.string(),
+        relType: z.string(),
+        relTypeId: z.string(),
+      }),
+    ),
+    customers: rows(
+      'customers',
+      Row.extend({
+        firstName: text,
+        lastName: text,
+        primaryEmail: text,
+        emails: z
+          .array(
+            z.union([
+              z.string(),
+              z.object({ email: z.string() }).transform((entry) => entry.email),
+            ]),
+          )
+          .nullish(),
+        primaryPhone: text,
+        phones: z
+          .array(
+            z.union([
+              z.string(),
+              z.object({ phone: z.string() }).transform((entry) => entry.phone),
+            ]),
+          )
+          .nullish(),
+      }),
+    ),
+    invoices: rows('payment_invoices', Invoice),
+    transactions: rows(
+      'payment_transactions',
+      Row.extend({
+        invoiceId: text,
+        status: text,
+        createdAt: text,
+        paymentKind: text,
+      }),
+    ),
+  };
+};

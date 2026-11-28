@@ -1,0 +1,57 @@
+# Legacy hotel migration
+
+Move hotel rooms, rates and reservation history from erxes 3.x MongoDB into erxes 4.0 PMS. Each workspace maps one legacy hotel's booking pipeline and rooms to a destination PMS property. A snapshot with multiple branches needs an explicit room mapping before import.
+
+## Run
+
+Install dependencies with `pnpm install --frozen-lockfile` from the plugin root. In `migration/`, provide a local `workspaces.json` with a key for each hotel. For example:
+
+```json
+{
+  "hotel": {
+    "orgId": "source-organisation-id",
+    "kind": "pms",
+    "currency": "MNT",
+    "timezone": "Asia/Ulaanbaatar",
+    "propertyCode": "HOTEL",
+    "extraPipelineIds": []
+  }
+}
+```
+
+Run the commands below from `migration/`, using the workspace key from that file. The exporter reads `MONGO_URL` from the environment. For a local dry run with an existing snapshot, start at the transform step.
+
+```bash
+set -a
+. ~/.secrets/legacy-migration.env
+set +a
+
+pnpm run export hotel
+pnpm run pms:transform hotel
+pnpm run pms:load hotel
+```
+
+The transform reads the latest snapshot from `snapshot/<workspace>/`. Use `--snapshot <directory>` to select another snapshot of the same workspace. Use `--today YYYY-MM-DD` to reproduce an inventory as of a fixed date. Use the actual cutover date for the final plan. The load command previews the plan locally by default.
+
+For cutover, pause legacy hotel writes, take the final export and check the regenerated plan. Set `ERXES_URL` for the destination organisation and sign in as a member of it with `ERXES_EMAIL` and `ERXES_PASSWORD` (the shared `migration@erxes.io` account; add `ERXES_SUBDOMAIN` when the address does not name the organisation, and `ERXES_2FA_CODE` when the account uses two-factor sign-in). An organisation key in `ERXES_API_KEY` works instead. Its PMS deployment must include `reservation.import`. The member needs `pms.property.manage`, `pms.room.manage`, `pms.rate.manage`, `pms.rate.publish` and `pms.reservation.import`. Apply the reviewed plan from the same directory.
+
+```bash
+pnpm run pms:load hotel --apply
+```
+
+Keep `out/<workspace>/pms-state.json` with that destination. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
+
+## What moves
+
+- The hotel's branch becomes a property. Its room categories and room products become room types and rooms. The lowest positive room price in each type sets its base rate.
+- Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Deleted rooms use a closed `LEGACY` room when required.
+- Guests come from the deal or its customer links. The export includes room products, products used on those deals and the linked guest records.
+- Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once, on its first room line. The import records historical payments without charging the guest again.
+
+## Reconcile
+
+Inspect `out/<workspace>/pms-plan.json`. Compare room and reservation counts, folio charges and credited payments. Check `skipped` for source deals without an importable room line or a recognised stage.
+
+`unmatchedPaidSalesInvoices` counts paid sales invoices that cannot be assigned to a single importable PMS deal. This includes references to other departments, missing deals and ambiguous references. Tourism and POS invoices are outside this count. Unmatched sales invoices appear only as a count. The same rules apply to mixed snapshots exported before the scope changed.
+
+Keep `snapshot/` and `out/` private. Both contain guest or payment data. Operator-specific plans and workspace settings stay local alongside these scripts.
