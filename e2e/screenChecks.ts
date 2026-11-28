@@ -1,5 +1,5 @@
 import { AxeBuilder } from '@axe-core/playwright';
-import { expect, type Locator, type Page } from '@playwright/test';
+import { type ConsoleMessage, expect, type Locator, type Page } from '@playwright/test';
 import { OWNER } from './owner.ts';
 
 /**
@@ -137,9 +137,21 @@ export const expectMongolian = async (target: Page | Locator) => {
 };
 
 /** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */
+/**
+ * Web asks core for the Data Extensions fields of every record it opens, and core answers 400
+ * for a plugin type no one connected under Settings › Data model, which PMS's never are. Web
+ * then shows no Fields tab, so the 400 is core's noise, not a PMS problem.
+ */
+const PMS_FIELDS = /\/core\/v1\/data-fields\?recordType=pms\./;
+
+const coreFieldsNoise = (message: ConsoleMessage) =>
+  message.text().includes('status of 400') && PMS_FIELDS.test(message.location().url);
+
 export const watch = (page: Page, problems: string[]) => {
   page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
+    if (coreFieldsNoise(message)) return;
+
     if (message.type() === 'error' || message.type() === 'warning') {
       problems.push(`console ${message.type()}: ${message.text()}`);
     }
