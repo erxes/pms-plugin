@@ -136,7 +136,6 @@ export const expectMongolian = async (target: Page | Locator) => {
   expect(english, `English on ${root.page().url()}`).toEqual([]);
 };
 
-/** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */
 /**
  * Web asks core for the Data Extensions fields of every record it opens, and core answers 400
  * for a plugin type no one connected under Settings › Data model, which PMS's never are. Web
@@ -147,6 +146,7 @@ const PMS_FIELDS = /\/core\/v1\/data-fields\?recordType=pms\./;
 const coreFieldsNoise = (message: ConsoleMessage) =>
   message.text().includes('status of 400') && PMS_FIELDS.test(message.location().url);
 
+/** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */
 export const watch = (page: Page, problems: string[]) => {
   page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
