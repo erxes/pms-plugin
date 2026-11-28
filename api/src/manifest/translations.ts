@@ -146,6 +146,8 @@ const mn = {
     'Захиалга үүсгэх, засах, өрөө түр барих, оноох',
   'Confirm reservations': 'Захиалга баталгаажуулах',
   'Cancel reservations and mark no-shows': 'Захиалга цуцлах, ирээгүй гэж тэмдэглэх',
+  'Import past and future reservations, stays and payments from an old system':
+    'Хуучин системээс өнгөрсөн болон ирээдүйн захиалга, байрлалт, төлбөр импортлох',
   'Give discounts and waive fees': 'Хөнгөлөлт үзүүлэх, хураамжаас чөлөөлөх',
   'Check guests in and out, move rooms and extend stays':
     'Зочин бүртгэх, гаргах, өрөө шилжүүлэх, байрлалт сунгах',
