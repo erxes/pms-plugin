@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { todayIn } from '#/lib/dates.ts';
 import { addCustomer } from '#/test/fake-core.ts';
 import {
   auditOf,
@@ -29,7 +30,7 @@ describe('reservations', () => {
     });
 
     expect(reservation).toMatchObject({
-      number: 'RS-000001',
+      number: `RS-${todayIn('UTC').replaceAll('-', '')}-0001`,
       status: 'pending',
       roomId: null,
       currency: 'MNT',

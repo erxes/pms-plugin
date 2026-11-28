@@ -51,6 +51,8 @@ export const settings = table(
     folioPrefix: text().notNull().default('FO'),
     maintenancePrefix: text().notNull().default('MO'),
     checkPrefix: text().notNull().default('CH'),
+    reservationNumberFormat: text().notNull().default('{prefix}-{year}{month}{day}-{number}'),
+    reservationNumberDigits: integer().notNull().default(4),
     nextReservationNumber: integer().notNull().default(1),
     nextFolioNumber: integer().notNull().default(1),
     nextMaintenanceNumber: integer().notNull().default(1),

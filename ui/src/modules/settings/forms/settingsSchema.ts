@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isNumberFormat } from '@pms/api/reservation-number';
 import {
   GUEST_DETAILS,
   NO_SHOW,
@@ -30,6 +31,14 @@ export const settingsSchema = (t: Translate) => {
 
   return z.object({
     reservationPrefix: prefix,
+    reservationNumberFormat: z
+      .string()
+      .trim()
+      .refine(
+        isNumberFormat,
+        t('number-format-invalid', 'Use only the listed tokens, with {number} exactly once'),
+      ),
+    reservationNumberDigits: whole(1, 8),
     folioPrefix: prefix,
     maintenancePrefix: prefix,
     checkPrefix: prefix,

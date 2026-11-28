@@ -3,6 +3,8 @@ import type { SettingsValues } from '@/settings/types/settings.ts';
 
 export const valuesOf = (settings: Settings): SettingsValues => ({
   reservationPrefix: settings.reservationPrefix,
+  reservationNumberFormat: settings.reservationNumberFormat,
+  reservationNumberDigits: settings.reservationNumberDigits,
   folioPrefix: settings.folioPrefix,
   maintenancePrefix: settings.maintenancePrefix,
   checkPrefix: settings.checkPrefix,

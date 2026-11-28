@@ -1,0 +1,2 @@
+ALTER TABLE "pms_settings" ADD COLUMN "reservation_number_format" text DEFAULT '{prefix}-{year}{month}{day}-{number}' NOT NULL;--> statement-breakpoint
+ALTER TABLE "pms_settings" ADD COLUMN "reservation_number_digits" integer DEFAULT 4 NOT NULL;

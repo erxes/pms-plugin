@@ -15,6 +15,7 @@
     ".": "./src/router.ts",
     "./actors": "./src/lib/actors.ts",
     "./dates": "./src/lib/dates.ts",
+    "./reservation-number": "./src/modules/reservations/rules/number.ts",
     "./outline": "./src/modules/restaurant/rules/outline.ts",
     "./stay-dates": "./src/modules/stays/rules/departure.ts",
     "./languages": "./src/lib/translations.ts",

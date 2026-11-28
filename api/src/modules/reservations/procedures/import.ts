@@ -11,7 +11,7 @@ import { saveLinks } from '#/modules/guests/link.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan } from '#/modules/rates/services/quote.ts';
 import { changeRoomStatus } from '#/modules/rooms/services/status.ts';
-import { nextNumber } from '#/modules/settings/procedures/settings.ts';
+import { nextReservationNumber } from '../services/number.ts';
 import { Reservation, reservationColumns } from '../models/model.ts';
 import {
   assertConsistent,
@@ -163,7 +163,10 @@ export const importReservation = async (
     .insert(reservations)
     .values({
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'reservation'),
+      number: await nextReservationNumber(tx, member.orgId, {
+        propertyId: input.propertyId,
+        at: new Date(input.createdAt),
+      }),
       propertyId: input.propertyId,
       roomTypeId: input.roomTypeId,
       roomId: input.roomId,

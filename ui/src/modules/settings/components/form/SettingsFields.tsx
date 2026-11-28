@@ -15,7 +15,7 @@ export const PrefixRow = ({
 }: {
   name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix' | 'checkPrefix';
   label: string;
-  next: number | undefined;
+  next?: number;
 }) => {
   const { t } = useTranslation('pms');
   const { control, watch } = useFormContext<SettingsValues>();
@@ -85,7 +85,7 @@ export const NumberRow = ({
   hint,
   step,
 }: {
-  name: 'holdMinutes' | 'taxPercent';
+  name: 'holdMinutes' | 'taxPercent' | 'reservationNumberDigits';
   label: string;
   unit: string;
   hint?: string;

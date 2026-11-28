@@ -17,7 +17,7 @@ import {
   quote,
   type RatePlanRow,
 } from '#/modules/rates/services/quote.ts';
-import { nextNumber } from '#/modules/settings/procedures/settings.ts';
+import { nextReservationNumber } from '../services/number.ts';
 import { Day, Id, IdempotencyKey, Money, Short, Text } from '#/lib/validation.ts';
 import {
   assertDates,
@@ -160,7 +160,7 @@ export const createReservation = async (
       ...input,
       customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'reservation'),
+      number: await nextReservationNumber(tx, member.orgId, input),
       heldUntil: keeps ? sql`now() + make_interval(mins => ${rules.holdMinutes})` : null,
       currency: property.currency,
       price,
