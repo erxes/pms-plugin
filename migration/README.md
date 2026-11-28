@@ -44,7 +44,7 @@ Keep `out/<workspace>/pms-state.json` with that destination. A retry uses the re
 ## What moves
 
 - The hotel's branch becomes a property. Its room categories and room products become room types and rooms. The lowest positive room price in each type sets its base rate.
-- Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Deleted rooms use a closed `LEGACY` room when required.
+- Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Each reservation keeps the stage the hotel left it in, whatever its dates: an unconfirmed one stays pending, a guest marked in house stays checked in. An archived deal stays in its stage too; the archiving is written in the notes. Deleted rooms use a closed `LEGACY` room when required.
 - Guests come from the deal or its customer links. The export includes room products, products used on those deals and the linked guest records.
 - Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once. When the deal has several rooms, the payment is split across their reservations by each room's amount, so every folio settles. The import records historical payments without charging the guest again.
 

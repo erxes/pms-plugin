@@ -66,8 +66,9 @@ const addDays = (day: string, count: number) => {
 const iso = (at: string | null | undefined) => new Date(at ?? Date.now()).toISOString();
 
 /**
- * Old stage → 4.0 status. `past`/`future` is by check-out against today. Confirm with the
- * hotel (B11): a confirmed or prepaid booking whose dates passed is taken as stayed.
+ * Old stage → 4.0 status, kept as the hotel left it in 3.0 whatever the dates: an unconfirmed
+ * booking stays pending, a guest still marked in house stays checked in. Archiving is noted, not
+ * read as cancelling.
  */
 type Phase = 'unconfirmed' | 'confirmed' | 'in_house' | 'stayed' | 'cancelled' | 'waiting';
 
@@ -94,22 +95,13 @@ const STAGES: Record<string, Phase> = {
   'ebarimt буцаалт': 'cancelled',
 };
 
-const statusOf = (phase: Phase, archived: boolean, checkIn: string, checkOut: string) => {
-  const over = checkOut <= today;
-  const started = checkIn <= today;
-
-  if (phase === 'cancelled') return 'cancelled';
-
-  if (archived && phase !== 'stayed' && phase !== 'in_house') return 'cancelled';
-
-  if (phase === 'stayed') return 'checked_out';
-
-  if (phase === 'in_house') return over ? 'checked_out' : 'checked_in';
-
-  if (phase === 'confirmed') return over ? 'checked_out' : started ? 'checked_in' : 'confirmed';
-
-  // Unconfirmed or on a waiting list: still open when ahead, lapsed when behind.
-  return over || started ? 'cancelled' : 'pending';
+const STATUS: Record<Phase, string> = {
+  unconfirmed: 'pending',
+  waiting: 'pending',
+  confirmed: 'confirmed',
+  in_house: 'checked_in',
+  stayed: 'checked_out',
+  cancelled: 'cancelled',
 };
 
 const { branches } = source;
@@ -269,8 +261,12 @@ const paymentsOf = (deal: Deal) =>
       };
     });
 
-/** Only a stay that is over may sit in the unsellable LEGACY room: 4.0 refuses a live one there. */
-const LIVE = new Set(['pending', 'confirmed', 'checked_in']);
+/**
+ * Whether the booking holds its room in 4.0, so can't sit in the unsellable LEGACY room: a pending
+ * one only until its check-in day.
+ */
+const holdsRoom = (status: string, checkIn: string) =>
+  status === 'pending' ? checkIn > today : status === 'confirmed' || status === 'checked_in';
 
 type Payment = ReturnType<typeof paymentsOf>[number];
 
@@ -346,10 +342,10 @@ for (const deal of deals) {
     if (!checkIn) throw new Error(`Invalid check-in date for deal ${deal.id}`);
     const endDay = dayOf(line.endDate ?? deal.closeDate);
     const checkOut = endDay && endDay > checkIn ? endDay : addDays(checkIn, 1);
-    const status = statusOf(phase, deal.status === 'archived', checkIn, checkOut);
+    const status = STATUS[phase];
     const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
 
-    if (!place && LIVE.has(status)) {
+    if (!place && holdsRoom(status, checkIn)) {
       skipped.push({
         deal: deal.id,
         number: deal.number,
