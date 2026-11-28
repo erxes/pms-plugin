@@ -86,8 +86,8 @@ export const pluginClient = async (
  * book, block or move rooms never meet each other. The UI opens on it.
  */
 const newHotel = async (pms: Client) => {
-  // Digits, so a page's text stays free of Latin letters.
-  const tag = String(randomInt(100_000, 1_000_000));
+  // Digits, so a page's text stays free of Latin letters; nine, so ~180 hotels a run never share one.
+  const tag = String(randomInt(100_000_000, 1_000_000_000));
 
   const property = await pms.property.create({
     code: `H${tag}`,
