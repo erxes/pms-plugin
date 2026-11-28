@@ -3,7 +3,7 @@
  * would send. It keeps old → new ids in out/<workspace>/pms-state.json, so a run that stopped
  * picks up where it left off; reservations are idempotent by externalReference as well.
  *
- *   ERXES_URL=... ERXES_API_KEY=... node pms/load.ts ekhterelj [--apply]
+ *   ERXES_URL=... ERXES_EMAIL=... ERXES_PASSWORD=... node pms/load.ts ekhterelj [--apply]
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,8 +1,10 @@
 /**
- * Calls a 4.0 plugin's member REST API the way any script does: an organisation API key
- * (Settings › Developer › API keys) buys a 5-minute plugin session from core.
+ * Calls a 4.0 plugin's member REST API as a signed-in member: core's session (from email and
+ * password, or an organisation API key) buys a 5-minute plugin session.
  *
- *   ERXES_URL=https://<org>.os.erxes.io  ERXES_API_KEY=...  [PLUGIN_API_URL=override]
+ *   ERXES_URL=https://<org>.os.erxes.io  ERXES_EMAIL=...  ERXES_PASSWORD=...
+ *     [ERXES_SUBDOMAIN=<org>] [ERXES_2FA_CODE=123456] [PLUGIN_API_URL=override]
+ *   or ERXES_URL=...  ERXES_API_KEY=...
  */
 import { z } from 'zod';
 
@@ -20,17 +22,71 @@ const ApiDoc = z.object({ paths: z.record(z.string(), z.record(z.string(), Opera
 // The plugin's origin: core hands out `<origin>/api` or `<origin>`.
 const originOf = (url: string) => url.replace(/\/+$/, '').replace(/\/api$/, '');
 
+const SignIn = z.union([
+  z.object({ twoFactorRequired: z.literal(true), challenge: z.string() }),
+  z.looseObject({ twoFactorRequired: z.literal(false).optional() }),
+]);
+
+type AuthBody =
+  | { email?: string; password?: string; subdomain?: string }
+  | { challenge: string; code: string };
+
+const postAuth = (core: string, path: string, body: AuthBody) =>
+  fetch(`${core}/core/v1/auth${path}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+const cookieOf = (response: Response) =>
+  /erxes_session=([^;]+)/.exec(response.headers.get('set-cookie') ?? '')?.[1];
+
+/** The member's core session token: it comes back only as the `erxes_session` cookie. */
+const signIn = async (core: string) => {
+  const { ERXES_EMAIL: email, ERXES_PASSWORD: password, ERXES_SUBDOMAIN: subdomain } = process.env;
+
+  let response = await postAuth(core, '/sign-in', {
+    email,
+    password,
+    ...(subdomain ? { subdomain } : {}),
+  });
+
+  if (!response.ok) throw new Error(`Sign-in: ${response.status} ${await response.text()}`);
+
+  const body = SignIn.parse(await response.json());
+
+  if (body.twoFactorRequired) {
+    const code = process.env.ERXES_2FA_CODE;
+
+    if (!code) throw new Error('This account uses two-factor sign-in: set ERXES_2FA_CODE');
+
+    response = await postAuth(core, '/sign-in/2fa', { challenge: body.challenge, code });
+
+    if (!response.ok) {
+      throw new Error(`Two-factor sign-in: ${response.status} ${await response.text()}`);
+    }
+  }
+
+  const token = cookieOf(response);
+
+  if (!token) throw new Error('Sign-in returned no session cookie');
+
+  return token;
+};
+
 export const pluginApi = async () => {
   const plugin = 'pms';
   const core = process.env.ERXES_URL?.replace(/\/$/, '');
-  const key = process.env.ERXES_API_KEY;
+  const { ERXES_API_KEY, ERXES_EMAIL, ERXES_PASSWORD } = process.env;
 
-  if (!core || !key) {
+  if (!core || !(ERXES_API_KEY || (ERXES_EMAIL && ERXES_PASSWORD))) {
     console.error(
-      'Set ERXES_URL and ERXES_API_KEY (a regular key with PMS write access in the destination organisation)',
+      'Set ERXES_URL and ERXES_EMAIL + ERXES_PASSWORD (a member of the destination organisation with the PMS import permission), or ERXES_API_KEY',
     );
     process.exit(2);
   }
+
+  const key = ERXES_API_KEY || (await signIn(core));
 
   let token = '';
   let expiresAt = 0;

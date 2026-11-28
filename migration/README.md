@@ -33,7 +33,7 @@ pnpm run pms:load hotel
 
 The transform reads the latest snapshot from `snapshot/<workspace>/`. Use `--snapshot <directory>` to select another snapshot of the same workspace. Use `--today YYYY-MM-DD` to reproduce an inventory as of a fixed date. Use the actual cutover date for the final plan. The load command previews the plan locally by default.
 
-For cutover, pause legacy hotel writes, take the final export and check the regenerated plan. Set `ERXES_URL` and `ERXES_API_KEY` for the destination organisation. Its PMS deployment must include `reservation.import`. Use a regular key with PMS write access. Its issuer needs `pms.property.manage`, `pms.room.manage`, `pms.rate.manage`, `pms.rate.publish` and `pms.reservation.import`. Apply the reviewed plan from the same directory.
+For cutover, pause legacy hotel writes, take the final export and check the regenerated plan. Set `ERXES_URL` for the destination organisation and sign in as a member of it with `ERXES_EMAIL` and `ERXES_PASSWORD` (the shared `migration@erxes.io` account; add `ERXES_SUBDOMAIN` when the address does not name the organisation, and `ERXES_2FA_CODE` when the account uses two-factor sign-in). An organisation key in `ERXES_API_KEY` works instead. Its PMS deployment must include `reservation.import`. The member needs `pms.property.manage`, `pms.room.manage`, `pms.rate.manage`, `pms.rate.publish` and `pms.reservation.import`. Apply the reviewed plan from the same directory.
 
 ```bash
 pnpm run pms:load hotel --apply
