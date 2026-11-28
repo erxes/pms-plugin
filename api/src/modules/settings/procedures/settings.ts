@@ -23,6 +23,7 @@ import {
   TimeOfDay,
 } from '#/lib/validation.ts';
 import { found } from '#/lib/errors.ts';
+import { isNumberFormat } from '#/modules/reservations/rules/number.ts';
 
 const {
   orgId,
@@ -68,11 +69,6 @@ export const settingsOf = async (tx: Tx, org: string) => {
 };
 
 const COUNTERS = {
-  reservation: {
-    prefix: settings.reservationPrefix,
-    counter: settings.nextReservationNumber,
-    bump: { nextReservationNumber: sql`${settings.nextReservationNumber} + 1` },
-  },
   folio: {
     prefix: settings.folioPrefix,
     counter: settings.nextFolioNumber,
@@ -139,6 +135,15 @@ const update = writes(PERMISSIONS.settingsManage)
     z
       .object({
         reservationPrefix: Prefix.optional(),
+        reservationNumberFormat: z
+          .string()
+          .trim()
+          .refine(
+            isNumberFormat,
+            'Use only {prefix} {property} {year} {yy} {month} {day} and exactly one {number}',
+          )
+          .optional(),
+        reservationNumberDigits: z.int().min(1).max(8).optional(),
         folioPrefix: Prefix.optional(),
         maintenancePrefix: Prefix.optional(),
         checkPrefix: Prefix.optional(),
@@ -194,12 +199,11 @@ const OVERRIDABLE = [
 const usage = reads(PERMISSIONS.view)
   .route({
     summary:
-      'Get the next reservation, folio and work order numbers, and which properties override each default',
+      'Get the next folio, work order and check numbers, and which properties override each default',
   })
   .output(
     z.object({
       next: z.object({
-        reservation: z.int(),
         folio: z.int(),
         maintenance: z.int(),
         check: z.int(),
@@ -215,7 +219,6 @@ const usage = reads(PERMISSIONS.view)
 
     const [counters] = await tx
       .select({
-        reservation: settings.nextReservationNumber,
         folio: settings.nextFolioNumber,
         maintenance: settings.nextMaintenanceNumber,
         check: settings.nextCheckNumber,

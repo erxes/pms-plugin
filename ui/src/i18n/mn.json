@@ -1555,5 +1555,10 @@
   "pricing-product-hint": "Бүтээгдэхүүн сонгоогүй бол сонгосон хүрээний бүх бүтээгдэхүүнд үйлчилнэ.",
   "pricing-remove-product": "{{name}} бүтээгдэхүүнийг хасах",
   "pricing-rules-unit": "үнийн дүрэм",
-  "remove-pricing-rule": "«{{name}}» дүрмийг устгах уу?"
+  "remove-pricing-rule": "«{{name}}» дүрмийг устгах уу?",
+  "Reservation number": "Захиалгын дугаар",
+  "reservation-number-hint": "{{tokens}} ашиглана. Дугаарын бусад хэсэг өөрчлөгдөх бүрт тоолуур 1-ээс дахин эхэлнэ.",
+  "reservation-number-example": "Жишээ нь: {{number}}",
+  "Counter digits": "Тоолуурын оронгийн тоо",
+  "number-format-invalid": "Зөвхөн жагсаасан хэсгүүдийг ашиглаж, {number}-г яг нэг удаа оруулна уу"
 }

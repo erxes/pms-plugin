@@ -1,6 +1,7 @@
 import { Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { ReservationNumberRows } from './ReservationNumberRows.tsx';
 import { Section } from './Section.tsx';
 import { PolicyFields } from '@/rates/components/PolicyFields.tsx';
 import { NumberRow, PrefixRow, SelectRow, SwitchRow, TimeRow } from './SettingsFields.tsx';
@@ -18,12 +19,9 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
         'The letters before each new number. Records you already have keep their number.',
       )}
     >
+      <ReservationNumberRows />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <PrefixRow
-          name="reservationPrefix"
-          label={t('Reservations')}
-          next={usage?.next.reservation}
-        />
+        <PrefixRow name="reservationPrefix" label={t('Reservations')} />
         <PrefixRow name="folioPrefix" label={t('Folios')} next={usage?.next.folio} />
         <PrefixRow
           name="maintenancePrefix"

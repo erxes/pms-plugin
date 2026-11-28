@@ -204,6 +204,13 @@
       "when": 1795782366352,
       "tag": "0028_pricing_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1795900904760,
+      "tag": "0029_reservation_number_format",
+      "breakpoints": true
     }
   ]
 }

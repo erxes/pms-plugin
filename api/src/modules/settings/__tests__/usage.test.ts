@@ -23,7 +23,7 @@ describe('settings usage', () => {
       { id: place.property.id, name: place.property.name },
     ]);
     expect(usage.overrides.taxPercent).toEqual([]);
-    expect(usage.next).toEqual({ reservation: 1, folio: 1, maintenance: 1, check: 1 });
+    expect(usage.next).toEqual({ folio: 1, maintenance: 1, check: 1 });
 
     await client.maintenance.create({
       propertyId: place.property.id,
