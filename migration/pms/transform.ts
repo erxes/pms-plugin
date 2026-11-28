@@ -197,6 +197,7 @@ const rates = roomTypes.map((type) => {
 // Lines whose room or room type is gone (deleted products) land on one closed legacy room.
 const LEGACY = 'legacy';
 let legacyUsed = false;
+let paymentCount = 0;
 
 const placeOf = (line: ProductLine) => {
   const product = productOf.get(line.productId);
@@ -268,6 +269,38 @@ const paymentsOf = (deal: Deal) =>
       };
     });
 
+/** Only a stay that is over may sit in the unsellable LEGACY room: 4.0 refuses a live one there. */
+const LIVE = new Set(['pending', 'confirmed', 'checked_in']);
+
+type Payment = ReturnType<typeof paymentsOf>[number];
+
+/**
+ * A deal's payments split across its rooms by each room's amount, so every room's folio
+ * settles. A split payment keeps its invoice in the reference and gets one id per room.
+ */
+const shareOut = (payments: Payment[], amounts: number[]) => {
+  const total = amounts.reduce((sum, amount) => sum + amount, 0);
+
+  if (amounts.length < 2 || total <= 0)
+    return amounts.map((_, index) => (index === 0 ? payments : []));
+
+  return amounts.map((amount, index) =>
+    payments
+      .map((payment) => {
+        const before = amounts.slice(0, index).reduce((sum, one) => sum + one, 0);
+        const upTo = (part: number) => Math.floor((payment.amount * part) / total);
+
+        const share =
+          index === amounts.length - 1
+            ? payment.amount - upTo(before)
+            : upTo(before + amount) - upTo(before);
+
+        return { ...payment, amount: share, externalId: `${payment.externalId}:${index}` };
+      })
+      .filter((payment) => payment.amount > 0),
+  );
+};
+
 const nightsBetween = (checkIn: string, checkOut: string) => {
   const days: string[] = [];
 
@@ -306,7 +339,7 @@ for (const deal of deals) {
   const payments = paymentsOf(deal);
   const createdAt = iso(deal.createdAt);
 
-  roomLines.forEach((line, index) => {
+  const kept = roomLines.flatMap((line, index) => {
     const place = placeOf(line);
     const checkIn = dayOf(line.startDate ?? deal.startDate) ?? dayOf(deal.createdAt);
 
@@ -315,9 +348,32 @@ for (const deal of deals) {
     const checkOut = endDay && endDay > checkIn ? endDay : addDays(checkIn, 1);
     const status = statusOf(phase, deal.status === 'archived', checkIn, checkOut);
     const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
-    const first = index === 0;
+
+    if (!place && LIVE.has(status)) {
+      skipped.push({
+        deal: deal.id,
+        number: deal.number,
+        why: `${status} booking for a deleted room "${line.name ?? line.productId}": choose its room`,
+      });
+
+      return [];
+    }
+
+    return [{ line, index, place, checkIn, checkOut, status, amount }];
+  });
+
+  if (kept.length) paymentCount += payments.length;
+
+  const shares = shareOut(
+    payments,
+    kept.map((row) => row.amount),
+  );
+
+  kept.forEach(({ line, index, place, checkIn, checkOut, status, amount }, position) => {
+    const first = position === 0;
     const stayed = status === 'checked_in' || status === 'checked_out';
-    const nights = nightsBetween(checkIn, status === 'checked_in' ? today : checkOut);
+    // In house too, the agreed amount covers every night up to check-out, as its price does.
+    const nights = nightsBetween(checkIn, checkOut);
     const perNight = Math.floor(amount / Math.max(nights.length, 1));
 
     if (!place) legacyUsed = true;
@@ -330,9 +386,7 @@ for (const deal of deals) {
             serviceDate: day,
             unitPrice: perNight,
             amount:
-              night === nights.length - 1 && status === 'checked_out'
-                ? amount - perNight * (nights.length - 1)
-                : perNight,
+              night === nights.length - 1 ? amount - perNight * (nights.length - 1) : perNight,
           }))
         : []),
       ...(first && stayed
@@ -388,14 +442,13 @@ for (const deal of deals) {
         checkedOutAt: status === 'checked_out' ? `${checkOut}T04:00:00.000Z` : null,
         guests: guest ? [guest] : [],
         charges,
-        payments: first ? payments : [],
+        payments: shares[position] ?? [],
       },
     });
   });
 }
 
 // Older snapshots contain all invoices. PMS-only exports already excluded unlinked sales invoices.
-const paymentCount = reservations.reduce((sum, row) => sum + row.input.payments.length, 0);
 
 const unmatchedPaidSalesInvoices =
   (manifest.unmatchedPaidSalesInvoices ?? 0) + paidSalesInvoices.length - paymentCount;

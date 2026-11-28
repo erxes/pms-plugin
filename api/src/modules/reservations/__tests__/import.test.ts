@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addDays } from '#/lib/dates.ts';
-import { ALL, type Client, clientAs, guest, hotel, newOrg } from '#/test/helpers.ts';
+import { coreCustomers } from '#/test/fake-core.ts';
+import { ALL, type Client, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 type Hotel = Awaited<ReturnType<typeof hotel>>;
 
@@ -92,6 +93,107 @@ describe('importing reservations', () => {
     await expect(
       client.reservation.import({ ...future, externalReference: 'deal-3' }),
     ).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
+  });
+
+  it('asks core for the guests only once, however often it runs', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const nameOnly = { firstName: 'Зочин', lastName: '', email: '', phone: '' };
+
+    await client.reservation.import({ ...pastStay(place), guests: [nameOnly] });
+    const before = coreCustomers(org).length;
+
+    await client.reservation.import({ ...pastStay(place), guests: [nameOnly] });
+
+    expect(coreCustomers(org)).toHaveLength(before);
+  });
+
+  it('never returns a desk reservation that has the same reference', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+
+    const desk = await client.reservation.create({
+      ...stayOf(place, 40, 42),
+      guests: [guest],
+      externalReference: 'deal-1',
+    });
+
+    const imported = await client.reservation.import(pastStay(place));
+
+    expect(imported.id).not.toBe(desk.id);
+    expect(imported.status).toBe('checked_out');
+  });
+
+  it('voids the nights an imported in-house guest does not stay', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const nights = [-1, 0, 1, 2].map((day) => addDays(today, day));
+
+    const imported = await client.reservation.import({
+      ...pastStay(place, 'deal-in'),
+      checkIn: addDays(today, -1),
+      checkOut: addDays(today, 3),
+      status: 'checked_in',
+      totalAmount: 1_600_000,
+      checkedInAt: `${addDays(today, -1)}T14:00:00Z`,
+      checkedOutAt: null,
+      charges: nights.map((serviceDate) => ({
+        description: 'Room night',
+        serviceDate,
+        unitPrice: 400_000,
+        amount: 400_000,
+      })),
+      payments: [],
+    });
+
+    const { stay } = await client.reservation.get({ id: imported.id });
+
+    await client.stay.checkOut({ id: stay?.id ?? '', leaveBalance: true });
+
+    const folio = await folioOf(client, place.property.id, imported.id);
+    const rooms = folio.items.filter((item) => item.kind === 'room' && !item.voidedAt);
+
+    const after = await client.reservation.get({ id: imported.id });
+
+    expect(after.checkOut < imported.checkOut).toBe(true);
+    expect(rooms.map((item) => item.serviceDate)).toEqual(
+      nights.filter((night) => night < after.checkOut),
+    );
+  });
+
+  it('keeps the room of an imported unconfirmed booking until it starts', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    const pending = {
+      ...pastStay(place, 'deal-p'),
+      checkIn: addDays(today, 10),
+      checkOut: addDays(today, 12),
+      status: 'pending' as const,
+      confirmedAt: null,
+      checkedInAt: null,
+      checkedOutAt: null,
+      charges: [],
+      payments: [],
+    };
+
+    const held = await client.reservation.import(pending);
+
+    expect(held.heldUntil).toBeInstanceOf(Date);
+    await expect(
+      client.reservation.import({ ...pending, externalReference: 'deal-q' }),
+    ).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
+  });
+
+  it('refuses two payments with one id', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const stay = pastStay(place);
+
+    await expect(
+      client.reservation.import({ ...stay, payments: [...stay.payments, ...stay.payments] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('refuses a past stay without its room', async () => {
