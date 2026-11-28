@@ -44,13 +44,13 @@ Keep `out/<workspace>/pms-state.json` with that destination. A retry uses the re
 ## What moves
 
 - The hotel's branch becomes a property. Its room categories and room products become room types and rooms. The lowest positive room price in each type sets its base rate.
-- Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Each reservation keeps the stage the hotel left it in, whatever its dates: an unconfirmed one stays pending, a guest marked in house stays checked in. An archived deal stays in its stage too; the archiving is written in the notes. Deleted rooms use a closed `LEGACY` room when required.
+- Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Each reservation keeps the stage the hotel left it in, whatever its dates: an unconfirmed one stays pending, a guest marked in house stays checked in. An archived deal stays in its stage too; the archiving is written in the notes. A finished or cancelled stay on a deleted room keeps that room, closed to sale, or the closed `LEGACY` room when the room is gone. A booking that still holds a deleted room is skipped until someone chooses its room.
 - Guests come from the deal or its customer links. The export includes room products, products used on those deals and the linked guest records.
 - Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once. When the deal has several rooms, the payment is split across their reservations by each room's amount, so every folio settles. The import records historical payments without charging the guest again.
 
 ## Reconcile
 
-Inspect `out/<workspace>/pms-plan.json`. Compare room and reservation counts, folio charges and credited payments. Check `skipped` for source deals without an importable room line or a recognised stage.
+Inspect `out/<workspace>/pms-plan.json`. Compare room and reservation counts, folio charges and credited payments. Check `skipped` for source deals without an importable room line, a recognised stage or a room on sale.
 
 `unmatchedPaidSalesInvoices` counts paid sales invoices that cannot be assigned to a single importable PMS deal. This includes references to other departments, missing deals and ambiguous references. Tourism and POS invoices are outside this count. Unmatched sales invoices appear only as a count. The same rules apply to mixed snapshots exported before the scope changed.
 

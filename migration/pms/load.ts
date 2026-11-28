@@ -105,6 +105,13 @@ const reservations = plan.reservations.toSorted((a, b) =>
   a.input.createdAt.localeCompare(b.input.createdAt),
 );
 
+// A row the plan no longer has (now skipped, say) is no longer a failure to retry.
+const planned = new Set(reservations.map((row) => row.ref));
+
+for (const ref of Object.keys(state.failed)) {
+  if (!planned.has(ref)) delete state.failed[ref];
+}
+
 let done = 0;
 
 for (const row of reservations) {

@@ -203,7 +203,9 @@ const placeOf = (line: ProductLine) => {
             roomCategoryIds.has(row.categoryId) && row.name.trim() === (line.name ?? '').trim(),
         );
 
-  return room ? { roomTypeRef: room.categoryId, roomRef: room.id } : null;
+  return room
+    ? { roomTypeRef: room.categoryId, roomRef: room.id, sold: room.status !== 'deleted' }
+    : null;
 };
 
 const guestOf = (customerId: string | null | undefined) => {
@@ -345,7 +347,7 @@ for (const deal of deals) {
     const status = STATUS[phase];
     const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
 
-    if (!place && holdsRoom(status, checkIn)) {
+    if (!place?.sold && holdsRoom(status, checkIn)) {
       skipped.push({
         deal: deal.id,
         number: deal.number,
