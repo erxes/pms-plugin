@@ -63,8 +63,7 @@ test('a guest is found by name, and core’s customer panel shows their details 
   await expect(nationality).toHaveValue('Монгол');
 
   // Core's Reservations tab lists the guest's booking, and it opens.
-  await panel.getByRole('button', { name: /бусад$/u }).click();
-  await page.getByRole('menuitem', { name: 'Захиалга' }).click();
+  await openTab(page, panel, 'Захиалга');
 
   const bookings = panel.getByRole('tabpanel', { name: 'Захиалга' });
 
@@ -72,6 +71,16 @@ test('a guest is found by name, and core’s customer panel shows their details 
   await expect(bookings).toContainText('Баталгаажсан');
   await expectMongolian(bookings);
 });
+
+/** Opens a record panel's tab, from its More menu when the panel has no room for it. */
+const openTab = async (page: Page, panel: Locator, name: string) => {
+  const tab = panel.getByRole('tab', { name });
+
+  if (await tab.count()) return tab.click();
+
+  await panel.getByRole('button', { name: /бусад$/u }).click();
+  await page.getByRole('menuitem', { name }).click();
+};
 
 /** Every tab of a record panel, those under its More menu included. */
 const tabsOf = async (page: Page, panel: Locator) => {
