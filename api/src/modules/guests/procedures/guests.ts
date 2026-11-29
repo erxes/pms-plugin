@@ -1,3 +1,4 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -78,37 +79,58 @@ const get = reads(PERMISSIONS.guestView)
     shownTo(member)(await loadGuest(tx, input.customerId)),
   );
 
+const GuestInput = z.union([z.object({ customerId: Id }), NewGuest]);
+
+const addGuest = async (member: PluginMember, input: z.infer<typeof GuestInput>) => {
+  if ('customerId' in input) {
+    const known = await knownGuests(member.orgId, [input.customerId]);
+
+    if (known.has(input.customerId)) {
+      return withOrg(member.orgId, (tx) => loadGuest(tx, input.customerId));
+    }
+
+    const customer = await getCustomer(member.orgId, input.customerId);
+
+    return withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer));
+  }
+
+  assertProfileAllowed(member, input);
+
+  const customer = await customerOf(member.orgId, input);
+
+  return withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer, input));
+};
+
 const create = callsCore(PERMISSIONS.guestManage)
   .route({
     summary:
       'Add a guest from an existing core customer id, or a new person matched or created in core',
   })
-  .input(z.union([z.object({ customerId: Id }), NewGuest]))
+  .input(GuestInput)
   .output(Guest)
-  .handler(async ({ input, context: { member } }) => {
-    if ('customerId' in input) {
-      const known = await knownGuests(member.orgId, [input.customerId]);
+  .handler(async ({ input, context: { member } }) =>
+    shownTo(member)(await addGuest(member, input)),
+  );
 
-      if (known.has(input.customerId)) {
-        return shownTo(member)(
-          await withOrg(member.orgId, (tx) => loadGuest(tx, input.customerId)),
-        );
-      }
+const importGuest = callsCore(PERMISSIONS.reservationImport)
+  .route({
+    summary:
+      'Bring a guest over from another system, keeping the day they were first added; a known guest keeps the earlier date',
+  })
+  .input(z.intersection(GuestInput, z.object({ createdAt: z.coerce.date() })))
+  .output(Guest)
+  .handler(async ({ input: { createdAt, ...person }, context: { member } }) => {
+    const { customerId } = await addGuest(member, person);
 
-      const customer = await getCustomer(member.orgId, input.customerId);
-
-      return shownTo(member)(
-        await withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer)),
-      );
-    }
-
-    assertProfileAllowed(member, input);
-
-    const customer = await customerOf(member.orgId, input);
-
-    return shownTo(member)(
-      await withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer, input)),
+    const [saved] = await withOrg(member.orgId, (tx) =>
+      tx
+        .update(customers)
+        .set({ createdAt: sql`least(${customers.createdAt}, ${createdAt})` })
+        .where(eq(customers.customerId, customerId))
+        .returning(guestColumns),
     );
+
+    return shownTo(member)(found(saved, 'guest'));
   });
 
 const update = writes(PERMISSIONS.guestManage)
@@ -146,4 +168,4 @@ const update = writes(PERMISSIONS.guestManage)
     return shownTo(member)(guest);
   });
 
-export const guestProcedures = { list, get, create, update };
+export const guestProcedures = { list, get, create, import: importGuest, update };
