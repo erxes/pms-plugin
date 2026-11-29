@@ -139,6 +139,9 @@ describe('the oversold nights', () => {
       client.inventory.oversold({ propertyId, from: daysFromNow(0), to: daysFromNow(501) }),
     ).rejects.toMatchObject(tooMany);
     await expect(
+      client.inventory.oversold({ propertyId, from: daysFromNow(5), to: daysFromNow(6) }),
+    ).resolves.toEqual({ nights: [], reservations: [] });
+    await expect(
       client.inventory.oversold({ propertyId, from: daysFromNow(0), to: daysFromNow(500) }),
     ).resolves.toEqual({ nights: [], reservations: [] });
     await expect(

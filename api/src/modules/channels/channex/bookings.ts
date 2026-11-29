@@ -37,7 +37,7 @@ const Service = z.object({ type: z.string().nullish(), total_price: z.string().n
 /** Channex writes UTC times without a zone, which `Date` would read as the server's local time. */
 const Moment = z
   .string()
-  .transform((value) => (/(?:z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`))
+  .transform((value) => (/(?:Z|[+-]\d{2}:\d{2})$/.test(value) ? value : `${value}Z`))
   .pipe(z.iso.datetime({ offset: true }))
   .transform((value) => new Date(value).toISOString());
 
