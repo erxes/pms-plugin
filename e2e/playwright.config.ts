@@ -18,7 +18,8 @@ export default defineConfig<object, PluginOptions>({
   outputDir: 'test-results',
   fullyParallel: true,
   forbidOnly: Boolean(CI),
-  workers: CI ? 4 : 2,
+  // One per core of CI's 2-core runners, which run the stack too: four starved the browser.
+  workers: 2,
   reporter: CI ? [['github'], ['list']] : 'list',
   // Core's stack is a dozen containers on one machine; a page waits on several of them,
   // and a flow (book, check in, settle, check out) visits many pages.
