@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { channelAccounts } from '#/db/schema/channels.ts';
 import { channexAccount, failChannex, fakeChannex } from '#/test/fake-channex.ts';
@@ -93,5 +94,48 @@ describe('the channel manager key', () => {
     await expect(
       viewer.channel.saveKey({ environment: 'sandbox', key: channexAccount() }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+});
+
+describe('a key the vault lost', () => {
+  it('must be saved again, and is then kept in a new secret', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const key = channexAccount();
+
+    await client.channel.saveKey({ environment: 'sandbox', key });
+
+    expect(integrationOf(org, 'channex')).toEqual({ state: 'ready', count: null });
+
+    const lost = await secretOf(org);
+
+    await core.forOrg(org).secrets.remove({ id: lost });
+
+    await expect(client.channel.properties({})).rejects.toMatchObject({
+      code: 'NO_CHANNEL_ACCOUNT',
+    });
+
+    await client.channel.saveKey({ environment: 'sandbox', key });
+
+    const kept = await secretOf(org);
+
+    expect(kept).not.toBe(lost);
+    expect(vaultValue(org, kept)).toBe(key);
+    await expect(client.channel.properties({})).resolves.toEqual([]);
+  });
+});
+
+describe('a key Channex refuses for another reason', () => {
+  it('says why', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const key = channexAccount();
+
+    failChannex(key, 'GET /properties/options', 422);
+
+    await expect(client.channel.saveKey({ environment: 'sandbox', key })).rejects.toMatchObject({
+      code: 'CHANNEL_REFUSED',
+      data: { reason: 'Channex GET /properties/options answered 422: Failed with 422' },
+    });
   });
 });
