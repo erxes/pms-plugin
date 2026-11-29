@@ -49,7 +49,7 @@ const WindowFields = ({
       </PanelFormRow>
       <RowInput
         name={`months-${id}`}
-        label={t('Months of the year')}
+        label={t('Months')}
         icon={FIELD_ICONS.date}
         placeholder={t('Every month')}
         hint={t('pricing-months-hint', 'Comma-separated: 6, 7, 8')}
@@ -58,7 +58,7 @@ const WindowFields = ({
       />
       <RowInput
         name={`monthDays-${id}`}
-        label={t('Days of the month')}
+        label={t('Days')}
         icon={FIELD_ICONS.date}
         placeholder={t('Every day')}
         hint={t('pricing-month-days-hint', 'Comma-separated: 1, 15, 31')}
@@ -139,7 +139,7 @@ export const RuleSchedule = ({ settings }: { settings?: PricingSettings }) => {
         defaultValue={settings?.endDate ?? ''}
       />
       <RowSelect
-        label={t('Check the schedule at')}
+        label={t('Check at')}
         name="moment"
         icon={FIELD_ICONS.time}
         options={MOMENTS}

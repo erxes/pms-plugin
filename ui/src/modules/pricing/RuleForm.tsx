@@ -30,7 +30,7 @@ const Adjustment = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
     <>
       {' '}
       <RowSelect
-        label={t('Price adjustment')}
+        label={t('Price')}
         name="method"
         icon={FIELD_ICONS.amount}
         options={METHODS}
@@ -45,7 +45,7 @@ const Adjustment = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
       {method === 'percent' ? (
         <RowInput
           key={method}
-          label={t('Percentage off')}
+          label={t('Discount')}
           name="value"
           icon={FIELD_ICONS.percent}
           type="number"
@@ -61,7 +61,7 @@ const Adjustment = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
           key={method}
           currency={currency}
           name="value"
-          label={method === 'fixed' ? t('Fixed unit price') : t('Amount off per unit')}
+          label={method === 'fixed' ? t('Unit price') : t('Off per unit')}
           required
           defaultValue={settings?.method === method ? toAmountInput(settings.value, currency) : ''}
         />
@@ -97,7 +97,7 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
       <Adjustment rule={rule} currency={currency} />
       <PanelSection nested title={t('Eligibility')}>
         <RowSelect
-          label={t('Quantity condition')}
+          label={t('Condition')}
           name="quantityMode"
           icon={FIELD_ICONS.number}
           options={QUANTITIES}
@@ -109,7 +109,7 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
           defaultValue={settings?.quantityMode ?? 'minimum'}
         />
         <RowInput
-          label={kind === 'room' ? t('Number of nights') : t('Quantity')}
+          label={kind === 'room' ? t('Nights') : t('Quantity')}
           name="quantity"
           type="number"
           min={1}
@@ -120,7 +120,7 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
         />
         <RowAmount
           currency={currency}
-          label={t('Minimum order subtotal')}
+          label={t('Min. subtotal')}
           hint={t('pricing-min-subtotal-hint', 'The order total before the discount')}
           name="minSubtotal"
           defaultValue={settings?.minSubtotal ? toAmountInput(settings.minSubtotal, currency) : ''}
