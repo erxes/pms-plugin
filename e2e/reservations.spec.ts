@@ -218,7 +218,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
   const detail = await openReservation(page, reservation);
 
   await action(detail, 'Бүртгэх').click();
-  await detail.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
+  await detail.getByRole('switch', { name: 'Баримт шалгасан' }).click();
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Бүртгэх', exact: true }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Бүртгэгдсэн');

@@ -31,7 +31,7 @@ export const OrderFacts = ({ order }: OrderDetailsProps) => {
         <Money amount={order.quantity * order.unitPrice} currency={order.currency} />
       </DetailRow>
       {order.chargedAmount !== null && (
-        <DetailRow label={t('Charged to the folio')} icon={FIELD_ICONS.folio}>
+        <DetailRow label={t('Charged')} icon={FIELD_ICONS.folio}>
           <Money amount={order.chargedAmount} currency={order.currency} />
         </DetailRow>
       )}

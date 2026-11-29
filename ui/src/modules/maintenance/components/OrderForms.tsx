@@ -43,7 +43,7 @@ export const CompleteForm = ({ order, done }: FormProps) => {
       submit={t('Complete')}
     >
       <RowTextarea
-        label={t('What was done')}
+        label={t('Work done')}
         icon={FIELD_ICONS.description}
         name="resolution"
         rows={3}

@@ -40,10 +40,10 @@ export const ChannelFacts = ({ channel }: { channel: ChannelDetail }) => {
       <DetailRow label={t('Last sent')} icon={IconRefresh}>
         {at(channel.syncedAt)}
       </DetailRow>
-      <DetailRow label={t('Last sent in full')} icon={IconRefresh}>
+      <DetailRow label={t('Full sync')} icon={IconRefresh}>
         {at(channel.fullSyncAt)}
       </DetailRow>
-      <DetailRow label={t('Bookings last checked')} icon={IconHistory}>
+      <DetailRow label={t('Last checked')} icon={IconHistory}>
         {at(channel.pulledAt)}
       </DetailRow>
       <DetailRow label={t('Selling since')} icon={FIELD_ICONS.date}>
