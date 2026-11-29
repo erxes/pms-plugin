@@ -40,7 +40,7 @@ test('a restaurant draft discounts three dishes only during its Saturday lunch w
   const propertyId = hotel.property.id;
   const name = 'Бямба гарагийн өдрийн хоол';
 
-  await page.goto(`/pms/pricing?property=${propertyId}`);
+  await page.goto(`/pms/settings/pricing?property=${propertyId}`);
   await page.getByRole('button', { name: 'Шинэ үнийн дүрэм' }).click();
 
   const draft = page

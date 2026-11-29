@@ -26,7 +26,7 @@ const Loading = () => (
 const SETUP = [
   { to: '/pms/settings/room-types', name: 'Room types', need: 'pms.property.manage' },
   { to: '/pms/settings/rooms', name: 'Rooms', need: 'pms.room.manage' },
-  { to: '/pms/rates', name: 'Rates', need: 'pms.rate.manage' },
+  { to: '/pms/settings/rates', name: 'Rates', need: 'pms.rate.manage' },
 ] as const;
 
 const GettingStarted = ({ propertyId }: { propertyId: string }) => {

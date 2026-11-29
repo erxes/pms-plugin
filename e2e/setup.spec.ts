@@ -81,7 +81,7 @@ test('a new room type gets a price in a new rate plan that goes live', async ({
   await typeForm.getByRole('button', { name: 'Өрөөний төрөл үүсгэх' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
 
-  await page.goto(`/pms/rates?property=${hotel.property.id}`);
+  await page.goto(`/pms/settings/rates?property=${hotel.property.id}`);
   await page.getByRole('button', { name: 'Шинэ үнийн төлөвлөгөө' }).click();
 
   const planForm = page.locator('form').filter({ hasText: 'Үнийн төлөвлөгөө үүсгэх' });
