@@ -7,7 +7,13 @@ import { todayIn } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertNotOversold, lockRoomTypes } from '#/modules/inventory/availability.ts';
 import { reservationsInRoom } from '#/modules/inventory/queries/availability.ts';
-import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import {
+  archivedField,
+  type FilterFields,
+  Narrow,
+  narrowed,
+  unlessArchived,
+} from '#/modules/listFilter.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
@@ -51,7 +57,7 @@ const typeIn = async (tx: Tx, roomTypeId: string, propertyId: string) => {
   return type;
 };
 
-const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
+export const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) => {
   const [taken] = await reservationsInRoom(tx, { room, checkIn: today, checkOut: FOREVER });
 
   if (taken) {
@@ -72,6 +78,7 @@ const FILTER: FilterFields = {
   'subject.building': { expr: rooms.building, type: 'text' },
   'subject.floor': { expr: rooms.floor, type: 'text' },
   'subject.sellable': { expr: rooms.sellable, type: 'boolean' },
+  ...archivedField(rooms.archivedAt),
 };
 
 const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() });
@@ -81,7 +88,7 @@ const MOST_ROOMS = 2000;
 const list = reads(PERMISSIONS.view)
   .route({
     summary:
-      "List rooms with today's state; filter by property, room type or search; up to 2000 unless paged",
+      "List rooms with today's state; filter by property, room type or search; archived ones only by the archived filter; up to 2000 unless paged",
   })
   .input(
     Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() })
@@ -112,6 +119,7 @@ const list = reads(PERMISSIONS.view)
         and(
           input.propertyId ? eq(rooms.propertyId, input.propertyId) : undefined,
           input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
+          unlessArchived(input, rooms.archivedAt),
           input.cursor
             ? sql`(${rooms.createdAt}, ${rooms.id}) < (select r.created_at, r.id from pms_rooms r where r.id = ${input.cursor})`
             : undefined,
@@ -219,6 +227,9 @@ const update = writes(PERMISSIONS.roomManage)
   .output(Room)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     const room = await loadRoom(tx, id);
+
+    if (room.archivedAt) throw fail('ROOM_ARCHIVED', `Room ${room.number} is archived`);
+
     const property = await loadProperty(tx, room.propertyId);
     const today = todayIn(property.timezone);
     const moves = fields.roomTypeId !== undefined && fields.roomTypeId !== room.roomTypeId;

@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, lt } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -104,7 +104,12 @@ export const board = reads(PERMISSIONS.reservationView)
     const expected = (when: ReturnType<typeof eq>) =>
       selectListed(tx)
         .where(
-          and(eq(reservations.propertyId, property.id), eq(reservations.status, 'confirmed'), when),
+          and(
+            eq(reservations.propertyId, property.id),
+            eq(reservations.status, 'confirmed'),
+            isNull(reservations.archivedAt),
+            when,
+          ),
         )
         .orderBy(asc(reservations.checkIn), asc(reservations.id))
         .limit(1000);

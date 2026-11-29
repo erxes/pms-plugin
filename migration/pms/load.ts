@@ -1,6 +1,7 @@
 /**
- * Sends out/<workspace>/pms-plan.json to the 4.0 PMS. Without --apply it only prints what it
- * would send. It keeps old → new ids in out/<workspace>/pms-state.json, so a run that stopped
+ * Sends out/<workspace>/pms-plan.json to the 4.0 PMS: the property, rooms, rates, reservations,
+ * then the guest list and the restaurant menu; last it archives what 3.x had archived and removes
+ * its deleted rooms. Without --apply it only prints what it would send. It keeps old → new ids in out/<workspace>/pms-state.json, so a run that stopped
  * picks up where it left off; reservations are idempotent by externalReference as well.
  *
  *   ERXES_URL=... ERXES_EMAIL=... ERXES_PASSWORD=... node pms/load.ts ekhterelj [--apply]
@@ -32,21 +33,34 @@ const state: z.infer<typeof State> = existsSync(statePath)
 
 const save = () => writeJson(statePath, state);
 
-const call = apply
-  ? await pluginApi()
-  : async (procedure: string, input: unknown) => {
-      console.log(procedure, JSON.stringify(input).slice(0, 160));
+const dryRun = async (what: string, input: unknown) => {
+  console.log(what, JSON.stringify(input ?? null).slice(0, 160));
 
-      return { id: `dry:${procedure}` };
+  return { id: `dry:${what}`, customerId: `dry:${what}`, data: [] };
+};
+
+const api = apply
+  ? await pluginApi()
+  : {
+      plugin: dryRun,
+      core: (method: string, path: string, body?: unknown) => dryRun(`${method} ${path}`, body),
     };
 
+const call = api.plugin;
+const Created = z.object({ id: z.string() });
+
 /** Creates a record once: a rerun finds its id in the state file. */
-const once = async (key: string, procedure: string, input: unknown) => {
+const once = async (
+  key: string,
+  procedure: string,
+  input: unknown,
+  idIn = (created: unknown) => Created.parse(created).id,
+) => {
   const existing = state.ids[key];
 
   if (existing) return existing;
 
-  const { id } = await call(procedure, input);
+  const id = idIn(await call(procedure, input));
 
   if (apply) {
     state.ids[key] = id;
@@ -106,7 +120,10 @@ const reservations = plan.reservations.toSorted((a, b) =>
 );
 
 // A row the plan no longer has (now skipped, say) is no longer a failure to retry.
-const planned = new Set(reservations.map((row) => row.ref));
+const planned = new Set([
+  ...reservations.map((row) => row.ref),
+  ...plan.guests.map((guest) => `guest:${guest.ref}`),
+]);
 
 for (const ref of Object.keys(state.failed)) {
   if (!planned.has(ref)) delete state.failed[ref];
@@ -138,9 +155,142 @@ for (const row of reservations) {
   if (apply) save();
 }
 
+/** A step that may fail on its own row: the failure is kept to retry, the run goes on. */
+const attempt = async (key: string, step: () => Promise<unknown>) => {
+  try {
+    await step();
+    delete state.failed[key];
+
+    return true;
+  } catch (error) {
+    state.failed[key] = error instanceof Error ? error.message : String(error);
+    console.error(key, state.failed[key]);
+
+    return false;
+  } finally {
+    if (apply) save();
+  }
+};
+
+// Guests: core matches a person it knows by email or phone, so a rerun adds nobody twice.
+let guests = 0;
+
+for (const guest of plan.guests) {
+  const key = `guest:${guest.ref}`;
+
+  if (state.ids[key]) continue;
+
+  if (
+    await attempt(key, () =>
+      once(
+        key,
+        'guest.create',
+        guest.input,
+        (created) => z.object({ customerId: z.string() }).parse(created).customerId,
+      ),
+    )
+  ) {
+    guests++;
+  }
+}
+
+// The menu: core holds its categories, the PMS outlet sells the dishes.
+let dishes = 0;
+
+if (plan.menu) {
+  const { outlet, categories, items } = plan.menu;
+
+  const outletId = await once(`outlet:${outlet.ref}`, 'outlet.create', {
+    propertyId,
+    ...outlet.input,
+  });
+
+  const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
+
+  const existing = z
+    .object({ data: z.array(Category) })
+    .parse(await api.core('GET', '/product-categories')).data;
+
+  for (const category of categories) {
+    const key = `category:${category.ref}`;
+
+    if (state.ids[key]) continue;
+
+    const parentId = category.parentRef ? idOf(`category:${category.parentRef}`) : null;
+
+    // A category of that name under that parent is the same one: core refuses a twin.
+    const found = existing.find((row) => row.name === category.name && row.parentId === parentId);
+
+    const id =
+      found?.id ??
+      Created.parse(
+        await api.core('POST', '/product-categories', {
+          name: category.name,
+          ...(parentId ? { parentId } : {}),
+        }),
+      ).id;
+
+    if (apply) {
+      state.ids[key] = id;
+      save();
+    }
+  }
+
+  for (const item of items) {
+    const key = `dish:${item.ref}`;
+
+    if (state.ids[key]) continue;
+
+    if (
+      await attempt(key, () =>
+        once(key, 'outlet.addItem', {
+          outletId,
+          ...item.input,
+          ...(item.categoryRef ? { categoryId: idOf(`category:${item.categoryRef}`) } : {}),
+        }),
+      )
+    ) {
+      dishes++;
+    }
+  }
+}
+
+/** Runs a one-time step and marks it done, so a rerun skips it. */
+const mark = async (key: string, procedure: string, input: unknown) => {
+  if (state.ids[key]) return false;
+
+  return attempt(key, async () => {
+    await call(procedure, input);
+
+    if (apply) state.ids[key] = 'done';
+  });
+};
+
+// What 3.x had archived stays out of the lists; its deleted rooms go (archived, if they have history).
+let archived = 0;
+
+for (const row of reservations.filter((reservation) => reservation.archived)) {
+  const id = state.ids[`reservation:${row.ref}`];
+
+  if (id && (await mark(`archived:${row.ref}`, 'reservation.archive', { id }))) archived++;
+  else if (!apply) await call('reservation.archive', { id: `dry:${row.ref}` });
+}
+
+let removed = 0;
+
+for (const room of plan.rooms.filter((row) => row.remove)) {
+  const id = idOf(`room:${room.ref}`);
+
+  if (await mark(`removed:${room.ref}`, 'room.remove', { id })) removed++;
+}
+
 console.table({
   reservations: plan.reservations.length,
   imported: done,
+  guests,
+  dishes,
+  archived,
+  roomsRemoved: removed,
   failed: Object.keys(state.failed).length,
   dryRun: !apply,
 });

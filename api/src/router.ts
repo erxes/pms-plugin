@@ -33,6 +33,7 @@ import {
   holdConfirmProcedures,
 } from '#/modules/reservations/procedures/create.ts';
 import { importProcedures } from '#/modules/reservations/procedures/import.ts';
+import { archiveProcedures } from '#/modules/reservations/procedures/archive.ts';
 import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
 import { modifyProcedures } from '#/modules/reservations/procedures/modify.ts';
 import { reservationProcedures } from '#/modules/reservations/procedures/reservations.ts';
@@ -41,6 +42,7 @@ import { kitchenProcedures } from '#/modules/restaurant/procedures/kitchen.ts';
 import { tableBookingProcedures } from '#/modules/restaurant/procedures/bookings.ts';
 import { outletProcedures } from '#/modules/restaurant/procedures/outlets.ts';
 import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
+import { remove as removeRoom } from '#/modules/rooms/procedures/remove.ts';
 import { roomProcedures } from '#/modules/rooms/procedures/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/procedures/settings.ts';
 import { serviceProcedures } from '#/modules/services/procedures/menu.ts';
@@ -61,7 +63,7 @@ export const router = {
     remove: removeProperty,
   },
   roomType: roomTypeProcedures,
-  room: { ...roomProcedures, ...blockProcedures },
+  room: { ...roomProcedures, ...blockProcedures, remove: removeRoom },
   ratePlan: ratePlanProcedures,
   rate: rateProcedures,
   restriction: restrictionProcedures,
@@ -76,6 +78,7 @@ export const router = {
     ...reservationProcedures,
     ...createProcedures,
     ...lifecycleProcedures,
+    ...archiveProcedures,
     ...modifyProcedures,
     ...importProcedures,
   },

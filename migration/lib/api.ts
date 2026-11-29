@@ -1,6 +1,7 @@
 /**
  * Calls a 4.0 plugin's member REST API as a signed-in member: core's session (from email and
- * password, or an organisation API key) buys a 5-minute plugin session.
+ * password, or an organisation API key) buys a 5-minute plugin session. The same key calls
+ * core's own REST API too.
  *
  *   ERXES_URL=https://<org>.os.erxes.io  ERXES_EMAIL=...  ERXES_PASSWORD=...
  *     [ERXES_SUBDOMAIN=<org>] [ERXES_2FA_CODE=123456] [PLUGIN_API_URL=override]
@@ -75,18 +76,18 @@ const signIn = async (core: string) => {
 };
 
 export const pluginApi = async () => {
-  const plugin = 'pms';
-  const core = process.env.ERXES_URL?.replace(/\/$/, '');
+  const name = 'pms';
+  const coreUrl = process.env.ERXES_URL?.replace(/\/$/, '');
   const { ERXES_API_KEY, ERXES_EMAIL, ERXES_PASSWORD } = process.env;
 
-  if (!core || !(ERXES_API_KEY || (ERXES_EMAIL && ERXES_PASSWORD))) {
+  if (!coreUrl || !(ERXES_API_KEY || (ERXES_EMAIL && ERXES_PASSWORD))) {
     console.error(
       'Set ERXES_URL and ERXES_EMAIL + ERXES_PASSWORD (a member of the destination organisation with the PMS import permission), or ERXES_API_KEY',
     );
     process.exit(2);
   }
 
-  const key = ERXES_API_KEY || (await signIn(core));
+  const key = ERXES_API_KEY || (await signIn(coreUrl));
 
   let token = '';
   let expiresAt = 0;
@@ -95,13 +96,13 @@ export const pluginApi = async () => {
   const session = async () => {
     if (token && Date.now() < expiresAt - 60_000) return token;
 
-    const response = await fetch(`${core}/core/v1/plugins/${plugin}/session`, {
+    const response = await fetch(`${coreUrl}/core/v1/plugins/${name}/session`, {
       method: 'POST',
       headers: { authorization: `Bearer ${key}` },
     });
 
     if (!response.ok)
-      throw new Error(`Session for ${plugin}: ${response.status} ${await response.text()}`);
+      throw new Error(`Session for ${name}: ${response.status} ${await response.text()}`);
 
     const body = Session.parse(await response.json());
 
@@ -109,7 +110,7 @@ export const pluginApi = async () => {
     expiresAt = new Date(body.expiresAt).getTime();
     origin ||= body.apiUrl ? originOf(body.apiUrl) : '';
 
-    if (!origin) throw new Error(`Core gave no address for ${plugin}: set PLUGIN_API_URL`);
+    if (!origin) throw new Error(`Core gave no address for ${name}: set PLUGIN_API_URL`);
 
     return token;
   };
@@ -133,7 +134,7 @@ export const pluginApi = async () => {
   if (!routes.has('reservation.import'))
     throw new Error('Deploy the PMS reservation import before loading a plan.');
 
-  return async (procedure: string, input: unknown) => {
+  const plugin = async (procedure: string, input: unknown): Promise<unknown> => {
     const route = routes.get(procedure);
 
     if (!route) throw new Error(`PMS does not expose ${procedure}`);
@@ -153,6 +154,23 @@ export const pluginApi = async () => {
       throw error;
     }
 
-    return z.object({ id: z.string() }).parse(JSON.parse(text));
+    return JSON.parse(text);
   };
+
+  const core = async (method: string, path: string, body?: unknown): Promise<unknown> => {
+    const response = await fetch(`${coreUrl}/core/v1${path}`, {
+      method,
+      headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+
+    const text = await response.text();
+
+    if (!response.ok)
+      throw new Error(`core ${method} ${path}: ${response.status} ${text.slice(0, 500)}`);
+
+    return JSON.parse(text);
+  };
+
+  return { plugin, core };
 };

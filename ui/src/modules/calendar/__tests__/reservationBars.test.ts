@@ -60,6 +60,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   confirmedAt: bookedAt,
   cancelledAt: null,
   cancelReason: null,
+  archivedAt: null,
   createdBy: 'receptionist',
   createdAt: bookedAt,
   updatedAt: bookedAt,

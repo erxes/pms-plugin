@@ -174,6 +174,8 @@ const rooms = products
       sellable: product.status !== 'deleted',
       notes: `Хуучин системд: ${product.name}`,
     },
+    // A deleted room keeps its history, then is removed: 4.0 archives a room that has any.
+    remove: product.status === 'deleted',
   }));
 
 // One rate per room type: its cheapest room's price, from today on.
@@ -407,6 +409,7 @@ for (const deal of deals) {
       ref: `deal:${deal.id}:${index}`,
       roomTypeRef: place?.roomTypeRef ?? LEGACY,
       roomRef: place?.roomRef ?? LEGACY,
+      archived: deal.status === 'archived',
       input: {
         externalReference: `deal:${deal.id}:${index}`,
         checkIn,
@@ -448,6 +451,64 @@ for (const deal of deals) {
 
 // Older snapshots contain all invoices. PMS-only exports already excluded unlinked sales invoices.
 
+// Every guest the hotel had, booked or not; one with no name, email or phone tells nobody apart.
+const guests = source.customers.flatMap((customer) => {
+  const guest = guestOf(customer.id);
+
+  return guest && (guest.firstName !== 'Зочин' || guest.email || guest.phone)
+    ? [{ ref: customer.id, input: guest }]
+    : [];
+});
+
+// 3.x names carry tabs and trailing spaces.
+const tidy = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+const menuRoot = source.menuCategories.find((row) => row.id === workspace.menuCategoryId);
+
+const menuItems = source.menuProducts
+  .map((product) => ({
+    ref: product.id,
+    categoryRef: product.categoryId === menuRoot?.id ? null : product.categoryId,
+    input: {
+      name: tidy(product.name).slice(0, 200),
+      price: money(product.unitPrice),
+      code: tidy(product.code) || undefined,
+      description: tidy(product.shortName).slice(0, 1000) || undefined,
+    },
+  }))
+  .filter((item) => item.input.name && item.input.price > 0);
+
+// Only the categories that lead to a dish, parents first; the root is the outlet itself.
+const parentOf = new Map(source.menuCategories.map((row) => [row.id, row.parentId ?? null]));
+const usedCategories = new Set<string>();
+
+for (const item of menuItems) {
+  for (let at = item.categoryRef; at && at !== menuRoot?.id; at = parentOf.get(at) ?? null) {
+    usedCategories.add(at);
+  }
+}
+
+const depthOf = (id: string): number => {
+  const parent = parentOf.get(id);
+
+  return parent && parent !== menuRoot?.id ? depthOf(parent) + 1 : 0;
+};
+
+const menu = menuRoot
+  ? {
+      outlet: { ref: menuRoot.id, input: { name: tidy(menuRoot.name) } },
+      categories: source.menuCategories
+        .filter((row) => usedCategories.has(row.id))
+        .toSorted((a, b) => depthOf(a.id) - depthOf(b.id))
+        .map((row) => ({
+          ref: row.id,
+          parentRef: row.parentId && row.parentId !== menuRoot.id ? row.parentId : null,
+          name: tidy(row.name).slice(0, 100),
+        })),
+      items: menuItems,
+    }
+  : null;
+
 const unmatchedPaidSalesInvoices =
   (manifest.unmatchedPaidSalesInvoices ?? 0) + paidSalesInvoices.length - paymentCount;
 
@@ -481,6 +542,7 @@ const plan = {
             ref: LEGACY,
             roomTypeRef: LEGACY,
             input: { number: 'LEGACY', sellable: false, notes: 'Импортын түүхэнд' },
+            remove: true,
           },
         ]
       : []),
@@ -488,6 +550,8 @@ const plan = {
   ratePlan: { ref: 'base', input: { code: 'BASE', name: 'Үндсэн үнэ' } },
   rates,
   reservations,
+  guests,
+  menu,
   skipped,
   unmatchedPaidSalesInvoices,
 };
@@ -508,6 +572,11 @@ console.table({
   ),
   payments: paymentCount,
   charges: reservations.reduce((sum, row) => sum + row.input.charges.length, 0),
+  archived: reservations.filter((row) => row.archived).length,
+  roomsRemoved: plan.rooms.filter((room) => room.remove).length,
+  guests: guests.length,
+  menuCategories: menu?.categories.length ?? 0,
+  menuItems: menu?.items.length ?? 0,
   skipped: skipped.length,
   unmatchedPaidSalesInvoices,
 });

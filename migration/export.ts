@@ -108,7 +108,7 @@ try {
     },
   );
 
-  const links = await dump<Link>(
+  await dump<Link>(
     'conformities',
     {
       $or: [
@@ -119,14 +119,10 @@ try {
     { mainType: 1, mainTypeId: 1, relType: 1, relTypeId: 1 },
   );
 
-  const customerIds = [
-    ...deals.flatMap((deal) => deal.customerId ?? []),
-    ...links.map((link) => (link.mainType === 'customer' ? link.mainTypeId : link.relTypeId)),
-  ];
-
+  // Every customer moves, not only the ones on bookings: the hotel keeps its guest list.
   await dump(
     'customers',
-    { _id: { $in: customerIds } },
+    {},
     {
       firstName: 1,
       lastName: 1,
@@ -136,6 +132,45 @@ try {
       phones: 1,
     },
   );
+
+  if (workspace.menuCategoryId) {
+    const all = await db
+      .collection<LegacyRow & { name: string; parentId?: string }>('product_categories')
+      .find({}, { projection: { name: 1, parentId: 1 } })
+      .toArray();
+
+    const rows = all.map(({ _id: id, ...row }) => ({ id, ...row }));
+
+    // The menu root and everything under it.
+    const menu = new Set([workspace.menuCategoryId]);
+
+    for (let grew = true; grew;) {
+      grew = false;
+
+      for (const row of rows) {
+        if (row.parentId && menu.has(row.parentId) && !menu.has(row.id)) {
+          menu.add(row.id);
+          grew = true;
+        }
+      }
+    }
+
+    const categories = all.filter(({ _id: id }) => menu.has(id));
+
+    writeJson(join(folder, 'menu_categories.json'), categories);
+    counts.menu_categories = categories.length;
+
+    const items = await db
+      .collection<LegacyRow>('products')
+      .find(
+        { categoryId: { $in: [...menu] }, status: { $ne: 'deleted' } },
+        { projection: { name: 1, shortName: 1, code: 1, categoryId: 1, unitPrice: 1 } },
+      )
+      .toArray();
+
+    writeJson(join(folder, 'menu_products.json'), items);
+    counts.menu_products = items.length;
+  }
 
   // Sales also bills other departments. Inspect references before reading any invoice details.
   const invoiceRefs = await db

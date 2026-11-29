@@ -7,6 +7,7 @@ const Item = Ref.extend({ input: Input });
 const Reservation = Ref.extend({
   roomTypeRef: z.string(),
   roomRef: z.string().nullable(),
+  archived: z.boolean().default(false),
   input: z.looseObject({
     createdAt: z.string(),
     status: z.string(),
@@ -21,9 +22,18 @@ export const Plan = z.object({
   workspace: z.string(),
   property: Item,
   roomTypes: z.array(Item),
-  rooms: z.array(Item.extend({ roomTypeRef: z.string() })),
+  rooms: z.array(Item.extend({ roomTypeRef: z.string(), remove: z.boolean().default(false) })),
   ratePlan: Item,
   rates: z.array(z.object({ roomTypeRef: z.string(), amount: z.number() })),
   reservations: z.array(Reservation),
+  guests: z.array(Item).default([]),
+  menu: z
+    .object({
+      outlet: Item,
+      categories: z.array(Ref.extend({ parentRef: z.string().nullable(), name: z.string() })),
+      items: z.array(Item.extend({ categoryRef: z.string().nullable() })),
+    })
+    .nullable()
+    .default(null),
   unmatchedPaidSalesInvoices: z.number().optional(),
 });

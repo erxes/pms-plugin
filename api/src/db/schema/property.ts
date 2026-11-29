@@ -189,13 +189,12 @@ export const rooms = table(
     status: text({ enum: ROOM_STATUSES }).notNull().default('vacant_clean'),
     sellable: boolean().notNull().default(true),
     notes: text().notNull().default(''),
+    archivedAt: timestamp({ withTimezone: true }),
   },
   (t) => [
-    uniqueIndex('pms_rooms_org_property_number_key').on(
-      t.orgId,
-      t.propertyId,
-      sql`lower(${t.number})`,
-    ),
+    uniqueIndex('pms_rooms_org_property_number_key')
+      .on(t.orgId, t.propertyId, sql`lower(${t.number})`)
+      .where(sql`${t.archivedAt} is null`),
     index('pms_rooms_org_type_idx').on(t.orgId, t.roomTypeId),
     unique('pms_rooms_org_id_key').on(t.orgId, t.id),
     foreignKey({

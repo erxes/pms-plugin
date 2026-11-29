@@ -115,6 +115,8 @@ export const ERRORS = {
   ROOM_TAKEN: { status: 409, data: z.object({ reservationId: z.string(), number: z.string() }) },
   ROOM_BLOCKED: { status: 409 },
   ROOM_OCCUPIED: { status: 409 },
+  ROOM_ARCHIVED: { status: 409 },
+  NOT_FINISHED: { status: 409, data: z.object({ status: z.string(), checkOut: z.iso.date() }) },
   ROOM_NOT_READY: { status: 409, data: z.object({ state: z.string() }) },
   ROOM_REQUIRED: { status: 409 },
   ROOM_ONLY: { status: 400 },

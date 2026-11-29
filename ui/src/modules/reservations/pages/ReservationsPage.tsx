@@ -78,6 +78,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
     text('groupName', t('Group'), FIELD_ICONS.guests),
     text('externalReference', t('Reference'), FIELD_ICONS.code),
     date('createdAt', t('Created')),
+    { path: 'subject.archived', label: t('Archived'), type: 'boolean', icon: FIELD_ICONS.status },
   ];
 };
 

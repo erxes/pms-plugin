@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readJson } from '../lib/files.ts';
@@ -67,6 +68,10 @@ export const readSnapshot = (folder: string) => {
       id,
     }));
 
+  // Older snapshots, and hotels without a restaurant, have no menu files.
+  const optional = <T extends { _id: string }>(file: string, schema: z.ZodType<T>) =>
+    existsSync(join(folder, `${file}.json`)) ? rows(file, schema) : [];
+
   return {
     manifest: readJson(
       join(folder, '_manifest.json'),
@@ -122,6 +127,17 @@ export const readSnapshot = (folder: string) => {
             ]),
           )
           .nullish(),
+      }),
+    ),
+    menuCategories: optional('menu_categories', Row.extend({ name: z.string(), parentId: text })),
+    menuProducts: optional(
+      'menu_products',
+      Row.extend({
+        name: z.string(),
+        shortName: text,
+        code: text,
+        categoryId: z.string(),
+        unitPrice: number,
       }),
     ),
     invoices: rows('payment_invoices', Invoice),

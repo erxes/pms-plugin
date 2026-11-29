@@ -4,7 +4,7 @@ import {
   type FilterFields,
   FilterParam,
 } from '@erxes/plugin-sdk/filter';
-import { and, type Column, ilike, or, type SQL } from 'drizzle-orm';
+import { and, type Column, ilike, isNull, or, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 
 export type { FilterFields };
@@ -26,3 +26,17 @@ export const narrowed = (
       : undefined,
     compileFilter(by.fields, input.filter, { me: by.userId }),
   );
+
+const ARCHIVED = 'subject.archived';
+
+const names = (group: Narrow['filter'], path: string): boolean =>
+  group?.rules.some((rule) => ('path' in rule ? rule.path === path : names(rule, path))) ?? false;
+
+/** The filter field that shows a list's archived rows, which it hides by default. */
+export const archivedField = (archivedAt: Column): FilterFields => ({
+  [ARCHIVED]: { type: 'boolean', expr: sql`${archivedAt} is not null` },
+});
+
+/** Hides archived rows unless the filter asks about them. */
+export const unlessArchived = (input: Narrow, archivedAt: Column) =>
+  names(input.filter, ARCHIVED) ? undefined : isNull(archivedAt);
