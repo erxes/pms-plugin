@@ -209,6 +209,26 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.ratePlan.type),
   },
   {
+    path: 'rate-restrictions/:id',
+    action: 'pms.property.view',
+    Component: recordPage(RECORDS.rateRestriction.type),
+  },
+  {
+    path: 'channels',
+    action: 'pms.channel.view',
+    Component: page(() => import('@/channels/pages/ChannelsPage.tsx'), 'ChannelsPage'),
+  },
+  {
+    path: 'channels/:id',
+    action: 'pms.channel.view',
+    Component: recordPage(RECORDS.channel.type),
+  },
+  {
+    path: 'channel-bookings/:id',
+    action: 'pms.channel.view',
+    Component: recordPage(RECORDS.channelBooking.type),
+  },
+  {
     path: 'reports',
     action: 'pms.report.view',
     Component: page(() => import('@/reports/pages/ReportsPage.tsx'), 'ReportsPage'),

@@ -11,6 +11,7 @@ import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
+import { channelsRouter } from '#/modules/channels/http/webhook.ts';
 import { logger } from '#/runtime/logger.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
 import { imagesRouter } from '#/modules/website/http/images.ts';
@@ -111,6 +112,7 @@ export const createApp = (log = logger) => {
   app.use('/customer', customerApi());
   // Room type photos for the website's <img src>: no token.
   app.use('/public/images', imagesRouter());
+  app.use('/channels/v1', channelsRouter());
   // The plugin UI calls this API from web, at whatever address the organisation
   // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.

@@ -13,6 +13,7 @@ import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { otaName } from '@/channels/utils/otaNames.ts';
 import { CHANNELS, STATUSES } from '@/reservations/constants/options.ts';
 
 const TYPE = RECORDS.reservation.type;
@@ -111,7 +112,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
       <TextCell align="end">{daysBetween(row.checkIn, row.checkOut)}</TextCell>
     )),
     col('channel', t('Channel'), FIELD_ICONS.type, 58, (row) => (
-      <TextCell>{valueName(row.channel)}</TextCell>
+      <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
     col('status', t('Status'), FIELD_ICONS.status, 91, (row) => (
       <TextCell>{valueName(row.status)}</TextCell>

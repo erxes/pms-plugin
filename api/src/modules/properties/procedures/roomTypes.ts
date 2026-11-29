@@ -46,6 +46,7 @@ const Fields = z.object({
   maxChildren: z.int().min(0).max(50).optional(),
   maxOccupancy: z.int().min(1).max(50).optional(),
   bedConfiguration: Short.optional(),
+  sizeSqm: z.int().min(1).max(10_000).nullable().optional(),
   amenities: Labels.optional(),
   translations: RoomTypeTranslations.optional(),
   status: z.enum(ROOM_TYPE_STATUSES).optional(),

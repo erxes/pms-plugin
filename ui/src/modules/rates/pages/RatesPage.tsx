@@ -2,6 +2,7 @@ import { IconTag } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
+import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
 import {
@@ -19,7 +20,10 @@ import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { RateSections } from '@/rates/components/RateSections.tsx';
+import { RestrictionList } from '@/rates/components/RestrictionList.tsx';
 import { MEAL_PLANS, RATE_PLAN_STATUSES } from '@/rates/constants/rateOptions.ts';
+import { rateParams } from '@/rates/states/rateParams.ts';
 
 const TYPE = RECORDS.ratePlan.type;
 
@@ -106,7 +110,7 @@ const useColumns = (
   ];
 };
 
-export const RatesPage = () => {
+const RatePlans = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { open } = useOpenRecord();
@@ -136,6 +140,7 @@ export const RatesPage = () => {
       allLabel={t('All rate plans')}
       recordType={TYPE}
       id="pms-rates"
+      nav={<RateSections active="plans" />}
       fields={useFields()}
       count={plans.data ? rows.length : undefined}
       capped={plans.hasNextPage}
@@ -162,4 +167,11 @@ export const RatesPage = () => {
       />
     </ListPage>
   );
+};
+
+/** Rate plans, and the restrictions that close dates or limit stays, as sections. */
+export const RatesPage = () => {
+  const [{ section }] = useQueryStates(rateParams);
+
+  return section === 'restrictions' ? <RestrictionList /> : <RatePlans />;
 };

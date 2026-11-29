@@ -1,4 +1,4 @@
-import { int, list, text } from '~/lib/form.ts';
+import { int, list, optionalInt, text } from '~/lib/form.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 
 export const fieldsOf = (form: FormData) => ({
@@ -10,6 +10,7 @@ export const fieldsOf = (form: FormData) => ({
   maxChildren: int(form, 'maxChildren'),
   maxOccupancy: int(form, 'maxOccupancy'),
   bedConfiguration: text(form, 'bedConfiguration'),
+  sizeSqm: optionalInt(form, 'sizeSqm'),
   amenities: list(form, 'amenities'),
   status: ROOM_TYPE_STATUSES.find((status) => status === text(form, 'status')) ?? 'active',
 });

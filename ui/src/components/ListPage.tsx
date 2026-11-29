@@ -26,6 +26,7 @@ export const ListPage = <const T extends string>({
   count,
   capped,
   action,
+  nav,
   display,
   children,
 }: {
@@ -38,6 +39,8 @@ export const ListPage = <const T extends string>({
   count?: number;
   capped?: boolean;
   action?: ReactNode;
+  /** Links to the page's other sections, after its breadcrumb. */
+  nav?: ReactNode;
   /** The list's Display menu, in its filter bar, when it shows other than a table. */
   display?: ReactNode;
   children: ReactNode;
@@ -60,6 +63,7 @@ export const ListPage = <const T extends string>({
             ? [{ label: t('Settings'), to: '/pms/settings' }, { label: title }]
             : [{ label: title }]
         }
+        nav={nav}
         actions={empty ? undefined : action}
       />
       <ViewBar recordType={recordType} allLabel={allLabel}>

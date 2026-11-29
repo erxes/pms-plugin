@@ -28,6 +28,10 @@ const shownTexts = (manifest: PluginManifest) => [
     relation.label,
     ...relation.fields.flatMap((field) => [field.label, ...(field.options ?? [])]),
   ]),
+  ...(manifest.integrations ?? []).flatMap((integration) => [
+    integration.name,
+    integration.summary,
+  ]),
 ];
 
 /** The `{{name}}` placeholders in a text, sorted and joined, so two texts compare as strings. */

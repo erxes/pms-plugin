@@ -33,6 +33,10 @@ export const RECORDS = [
   'table_booking',
   'check',
   'check_line',
+  'restriction',
+  'channel_account',
+  'channel_connection',
+  'channel_booking',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -56,7 +60,16 @@ export const ERRORS = {
   NOT_FOUND: { status: 404, data: z.object({ record: z.enum(RECORDS) }) },
   TAKEN: {
     status: 409,
-    data: Field('code', 'number', 'idempotencyKey', 'productId', 'sourceId', 'name'),
+    data: Field(
+      'code',
+      'number',
+      'idempotencyKey',
+      'productId',
+      'sourceId',
+      'name',
+      'propertyId',
+      'externalId',
+    ),
   },
   BATCH_TAKEN: { status: 409, data: z.object({ value: z.string() }) },
   INVALID_FILTER: { status: 400 },
@@ -159,6 +172,20 @@ export const ERRORS = {
   CONTACT_HOTEL: { status: 409 },
   EBARIMT_NOT_SET_UP: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
+
+  // Restrictions and channel managers.
+  CLOSED: {
+    status: 409,
+    data: z.object({
+      field: z.enum(['stopSell', 'closedToArrival', 'closedToDeparture']),
+      date: z.string(),
+    }),
+  },
+  NO_CHANNEL_ACCOUNT: { status: 409 },
+  CHANNEL_KEY_REFUSED: { status: 409 },
+  CHANNEL_REFUSED: { status: 409, data: z.object({ reason: z.string() }) },
+  CHANNEL_DOWN: { status: 502 },
+  NOT_MAPPED: { status: 409 },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

@@ -18,18 +18,11 @@ const productsOf = async (orgId: string, ids: string[]): Promise<Product[]> => {
     ids.slice(index * LOOKUP_MAX, (index + 1) * LOOKUP_MAX),
   );
 
-  try {
-    const found = await Promise.all(
-      batches.map((batch) => core.forOrg(orgId).products.lookup({ ids: batch.join(',') })),
-    );
+  const found = await Promise.all(
+    batches.map((batch) => core.forOrg(orgId).products.lookup({ ids: batch.join(',') })),
+  );
 
-    return found.flatMap((answer) => answer.data);
-  } catch (error) {
-    // The property still answers: its room types show no photos until erxes answers again.
-    logger.warn({ err: error, orgId, productIds: ids }, 'room type photos not read from erxes');
-
-    return [];
-  }
+  return found.flatMap((answer) => answer.data);
 };
 
 interface PhotographedType {
@@ -37,8 +30,8 @@ interface PhotographedType {
   productId: string | null;
 }
 
-/** Each room type's photos from its product in erxes, main image first; none while it is archived. */
-export const photosOf = async (orgId: string, types: PhotographedType[]) => {
+/** Each room type's photos in erxes as file ids, main image first; none while its product is archived. */
+export const photoIdsOf = async (orgId: string, types: PhotographedType[]) => {
   const ids = [...new Set(types.flatMap((type) => (type.productId ? [type.productId] : [])))];
   const products = ids.length ? await productsOf(orgId, ids) : [];
 
@@ -48,10 +41,27 @@ export const photosOf = async (orgId: string, types: PhotographedType[]) => {
       .map((product) => [product.id, product.imageIds]),
   );
 
-  return new Map(
-    types.map((type) => [
-      type.id,
-      (imagesOf.get(type.productId ?? '') ?? []).map((fileId) => imageUrl(orgId, type.id, fileId)),
-    ]),
-  );
+  return new Map(types.map((type) => [type.id, imagesOf.get(type.productId ?? '') ?? []]));
+};
+
+/** Each room type's photo addresses for its website, main image first. */
+export const photosOf = async (orgId: string, types: PhotographedType[]) => {
+  try {
+    const photos = await photoIdsOf(orgId, types);
+
+    return new Map(
+      [...photos].map(([roomTypeId, fileIds]) => [
+        roomTypeId,
+        fileIds.map((fileId) => imageUrl(orgId, roomTypeId, fileId)),
+      ]),
+    );
+  } catch (error) {
+    // The property still answers: its room types show no photos until erxes answers again.
+    logger.warn(
+      { err: error, orgId, roomTypeIds: types.map((type) => type.id) },
+      'room type photos not read from erxes',
+    );
+
+    return new Map<string, string[]>(types.map((type) => [type.id, []]));
+  }
 };

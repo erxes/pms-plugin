@@ -2,11 +2,16 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { folioPayments } from '#/db/schema/folios.ts';
+import { type FOLIO_PAYMENT_METHODS, folioPayments } from '#/db/schema/folios.ts';
 import type { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { settingsOf } from '#/modules/settings/procedures/settings.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { assertOpen, type FolioRow, paymentColumns } from '../models/model.ts';
+import {
+  assertOpen,
+  type FolioPaymentRow,
+  type FolioRow,
+  paymentColumns,
+} from '../models/model.ts';
 import { announcePayment } from './announce.ts';
 import { balanceChanged, closeIfSettled } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
@@ -37,10 +42,12 @@ export interface Recorded {
   idempotencyKey?: string | undefined;
 }
 
-/**
- * Records money taken at the desk on a locked, open folio: once per idempotency key. A walk-in
- * bill has no stay to end, so it closes once it is paid.
- */
+/** Money taken by PMS or, for 'ota', by the OTA that sold the stay. */
+export interface Saved extends Omit<Recorded, 'method'> {
+  method: Exclude<(typeof FOLIO_PAYMENT_METHODS)[number], 'invoice'>;
+}
+
+/** Records money taken at the desk, by a method the hotel has turned on. */
 export const recordPayment = async (
   tx: Tx,
   member: PluginMember,
@@ -49,6 +56,16 @@ export const recordPayment = async (
 ) => {
   assertOpen(folio);
   await assertMethodOn(tx, member.orgId, input.method);
+
+  return savePayment(tx, member, folio, input);
+};
+
+/**
+ * Records a payment on a locked, open folio: once per idempotency key. A walk-in bill has no stay
+ * to end, so it closes once it is paid.
+ */
+export const savePayment = async (tx: Tx, member: PluginMember, folio: FolioRow, input: Saved) => {
+  assertOpen(folio);
 
   if (input.idempotencyKey) {
     const [recorded] = await tx
@@ -108,4 +125,70 @@ export const recordPayment = async (
   });
 
   return payment;
+};
+
+/**
+ * Hands back part or all of a recorded payment on a locked folio. The refund is recorded, never
+ * removed, and is at most what the payment still holds.
+ */
+export const refundPayment = async (
+  tx: Tx,
+  member: PluginMember,
+  folio: FolioRow,
+  payment: FolioPaymentRow,
+  input: { amount: number; reason: string },
+) => {
+  assertOpen(folio);
+
+  if (payment.method === 'invoice') {
+    throw fail('USE_REFUND', 'A gateway payment is refunded through the gateway');
+  }
+
+  if (payment.status !== 'paid') {
+    throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
+  }
+
+  const left = payment.paidAmount - payment.refundedAmount;
+
+  if (input.amount > left) {
+    throw fail('REFUND_TOO_MUCH', 'That is more than this payment holds', { left });
+  }
+
+  const refundedAmount = payment.refundedAmount + input.amount;
+
+  const [saved] = await tx
+    .update(folioPayments)
+    .set({ refundedAmount, status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid' })
+    .where(eq(folioPayments.id, payment.id))
+    .returning(paymentColumns);
+
+  const refunded = found(saved, 'payment');
+
+  await balanceChanged(tx, folio, {
+    orgId: member.orgId,
+    reason: `Payment refunded: ${input.reason}`,
+    actorUserId: member.userId,
+  });
+  await announcePayment(tx, folio, refunded, {
+    orgId: member.orgId,
+    receivedBy: payment.createdBy,
+    refundedBy: member.userId,
+    refundedBefore: payment.refundedAmount,
+  });
+  await recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: 'pms.folio.payment_refunded',
+    targetType: 'folio',
+    targetId: folio.id,
+    targetLabel: folio.number,
+    changes: {
+      paymentId: payment.id,
+      method: payment.method,
+      amount: input.amount,
+      reason: input.reason,
+    },
+  });
+
+  return refunded;
 };

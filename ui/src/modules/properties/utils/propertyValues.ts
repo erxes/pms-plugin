@@ -37,6 +37,8 @@ export const identityOf = (form: FormData) => ({
 export const contactOf = (form: FormData) => ({
   address: text(form, 'address'),
   city: text(form, 'city'),
+  region: text(form, 'region'),
+  postalCode: text(form, 'postalCode'),
   country: text(form, 'country'),
   phone: text(form, 'phone'),
   email: text(form, 'email'),

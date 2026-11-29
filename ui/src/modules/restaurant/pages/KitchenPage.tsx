@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { buttonVariants, Card, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -10,7 +11,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
-import { AreaEmpty, NoOutlets } from '@/restaurant/components/SetUp.tsx';
+import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import {
   FullScreenToggle,
   OutletTabs,

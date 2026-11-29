@@ -64,7 +64,7 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
     {
       key: 'revenue_manager',
       label: 'Revenue manager',
-      description: 'Rates, reports and price overrides',
+      description: 'Rates, channels, reports and price overrides',
       permissions: [
         P.view,
         P.rateManage,
@@ -74,6 +74,8 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
         P.priceOverride,
         P.folioView,
         P.reportView,
+        P.channelView,
+        P.channelManage,
       ],
     },
   ];

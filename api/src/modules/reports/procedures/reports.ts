@@ -6,7 +6,7 @@ import { folioItems, folios } from '#/db/schema/folios.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { ROOM_STATES, rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { addDays, daysBetween } from '#/lib/dates.ts';
+import { addDays } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { stateOn } from '#/modules/rooms/services/status.ts';
@@ -18,8 +18,9 @@ import {
   Outstanding,
   outstandingOf,
   type Period,
+  periodEnd,
 } from '../queries/daily.ts';
-import { fail } from '#/lib/errors.ts';
+import { channels } from './channels.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -254,12 +255,7 @@ const summary = reads(PERMISSIONS.reportView)
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
-    const end = addDays(input.to, 1);
-    const length = daysBetween(input.from, end);
-
-    if (length < 1 || length > 366)
-      throw fail('TOO_MANY_DAYS', 'A report covers 1 to 366 days', { max: 366 });
-
+    const end = periodEnd(input.from, input.to);
     const property = await loadProperty(tx, input.propertyId);
     const { occupancyBase } = await rulesFor(tx, member, property);
     const period = { propertyId: property.id, from: input.from, to: end };
@@ -297,4 +293,4 @@ const summary = reads(PERMISSIONS.reportView)
     };
   });
 
-export const reportProcedures = { overview, summary };
+export const reportProcedures = { overview, summary, channels };

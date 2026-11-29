@@ -34,6 +34,13 @@ export const Facts = z.object({
   currency: z.string().optional(),
   folioId: z.string().optional(),
   roomId: z.string().nullable().optional(),
+  error: z.string().optional(),
+  channelBookingId: z.string().optional(),
+  ota: z.string().optional(),
+  otaReference: z.string().nullable().optional(),
+  issue: z.string().optional(),
+  nights: z.array(z.string()).optional(),
+  short: z.number().optional(),
 });
 
 export type Facts = z.infer<typeof Facts>;

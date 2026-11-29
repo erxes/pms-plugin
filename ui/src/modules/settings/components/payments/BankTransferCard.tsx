@@ -1,9 +1,10 @@
 import { ACCOUNT_BANKS, mongolianBank } from '@erxes/core-contract/mongolianBanks';
-import { Button, Form, Input, Select, Skeleton, Switch } from 'erxes-ui';
-import { useFormContext, useFormState } from 'react-hook-form';
+import { Form, Input, Select, Skeleton, Switch } from 'erxes-ui';
+import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { SaveButton } from '~/components/SaveButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { useProperty } from '~/lib/property.tsx';
@@ -132,18 +133,6 @@ const OfferField = () => {
         </Form.Item>
       )}
     />
-  );
-};
-
-/** Save, enabled once something changed: `useFormState` subscribes, as the compiled form can't. */
-const SaveButton = ({ saving }: { saving: boolean }) => {
-  const { t } = useTranslation('pms');
-  const { isDirty } = useFormState<BankTransferValues>();
-
-  return (
-    <Button type="submit" size="sm" className="self-end" disabled={saving || !isDirty}>
-      {t('Save')}
-    </Button>
   );
 };
 

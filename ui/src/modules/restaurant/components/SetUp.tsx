@@ -5,36 +5,14 @@ import {
   IconLayoutBoard,
   IconToolsKitchen2,
 } from '@tabler/icons-react';
-import { buttonVariants, Empty } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { buttonVariants } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Blank } from '~/components/Blank.tsx';
+import { AreaEmpty, Blank } from '~/components/Blank.tsx';
 import { type Need, useAccess } from '~/lib/access.tsx';
 import { propertySearch, useProperty } from '~/lib/property.tsx';
 import { hallPath } from '@/restaurant/components/OutletHalls.tsx';
 import type { Hall } from '@/restaurant/types.ts';
-
-interface Shown {
-  icon: Icon;
-  title: string;
-  hint: string;
-  action?: ReactNode;
-}
-
-/** A work area with nothing to show: the full-size state the restaurant screens share. */
-export const AreaEmpty = ({ icon: ShownIcon, title, hint, action }: Shown) => (
-  <Empty className="flex-1">
-    <Empty.Header>
-      <Empty.Media variant="icon">
-        <ShownIcon />
-      </Empty.Media>
-      <Empty.Title>{title}</Empty.Title>
-      <Empty.Description>{hint}</Empty.Description>
-    </Empty.Header>
-    {action && <Empty.Content>{action}</Empty.Content>}
-  </Empty>
-);
 
 interface Missing {
   icon: Icon;

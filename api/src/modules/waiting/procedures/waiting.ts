@@ -1,6 +1,9 @@
 import { and, eq, inArray, lte, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
+import { channelBookings } from '#/db/schema/channelBookings.ts';
+import { channelConnections } from '#/db/schema/channels.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders } from '#/db/schema/services.ts';
@@ -12,11 +15,34 @@ import { reads } from '#/orpc.ts';
 /** A count the member may see, or null when the page it belongs to is closed to them. */
 const Waiting = z.number().int().nonnegative().nullable();
 
+/** OTA bookings that could not be applied, and connections that keep failing. */
+const channelsWaiting = async (tx: Tx, propertyId: string) => {
+  const connections = tx
+    .select({ id: channelConnections.id })
+    .from(channelConnections)
+    .where(eq(channelConnections.propertyId, propertyId));
+
+  const attention = await tx.$count(
+    channelBookings,
+    and(
+      inArray(channelBookings.connectionId, connections),
+      eq(channelBookings.state, 'needs_attention'),
+    ),
+  );
+
+  const failing = await tx.$count(
+    channelConnections,
+    and(eq(channelConnections.propertyId, propertyId), eq(channelConnections.status, 'failing')),
+  );
+
+  return attention + failing;
+};
+
 /** What waits for staff at one property: the numbers the sidebar shows beside its pages. */
 const counts = reads(PERMISSIONS.view)
   .route({
     summary:
-      'Count what waits at a property today: arrivals and departures due, open tasks, work and service orders',
+      'Count what waits at a property today: arrivals and departures due, open tasks, work and service orders, OTA bookings to fix',
   })
   .input(z.object({ propertyId: Id }))
   .output(
@@ -25,6 +51,7 @@ const counts = reads(PERMISSIONS.view)
       housekeeping: Waiting,
       maintenance: Waiting,
       serviceOrders: Waiting,
+      channels: Waiting,
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -75,6 +102,7 @@ const counts = reads(PERMISSIONS.view)
           ),
         ),
       ),
+      channels: await ifAllowed(PERMISSIONS.channelView, () => channelsWaiting(tx, property.id)),
     };
   });
 

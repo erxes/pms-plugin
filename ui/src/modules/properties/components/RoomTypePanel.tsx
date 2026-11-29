@@ -22,6 +22,7 @@ import type { RoomType } from '@/properties/types/roomType.ts';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
 import { RoomTypeBulkForm } from './RoomTypeBulkForm.tsx';
+import { RoomTypePhotos } from './RoomTypePhotos.tsx';
 import { Translations } from '~/components/Translations.tsx';
 import { RoomTypeTranslations } from '@pms/api/languages';
 
@@ -84,6 +85,18 @@ const Details = ({
         icon={FIELD_ICONS.room}
         name="bedConfiguration"
         defaultValue={roomType?.bedConfiguration}
+      />
+      <RowInput
+        label={t('Size')}
+        icon={FIELD_ICONS.size}
+        hint={t('room-size-hint', 'Floor area, in whole square metres')}
+        name="sizeSqm"
+        type="number"
+        min={1}
+        max={10000}
+        step={1}
+        unit="m²"
+        defaultValue={roomType?.sizeSqm ?? undefined}
       />
       {roomType && (
         <RowSelect
@@ -183,12 +196,15 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
   return (
     <Loaded query={useOne(contentId)}>
       {(roomType) => (
-        <RoomTypeForm
-          key={roomType.updatedAt.toString()}
-          roomType={roomType}
-          hideDescription={expanded}
-          readOnly={!can('pms.property.manage')}
-        />
+        <>
+          {roomType.productId && <RoomTypePhotos productId={roomType.productId} />}
+          <RoomTypeForm
+            key={roomType.updatedAt.toString()}
+            roomType={roomType}
+            hideDescription={expanded}
+            readOnly={!can('pms.property.manage')}
+          />
+        </>
       )}
     </Loaded>
   );

@@ -50,6 +50,7 @@ const PAGES: Record<EntityType, string | null> = {
   room_type: 'room-types',
   guest: null,
   settings: null,
+  channel: 'channels',
 };
 
 describe('events published to core', () => {

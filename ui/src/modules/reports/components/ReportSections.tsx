@@ -16,6 +16,7 @@ export const ReportSections = ({ active }: { active: Section }) => {
   const labels: Record<Section, string> = {
     overview: t('Overview'),
     daily: t('By day'),
+    channels: t('Channels'),
   };
 
   return (

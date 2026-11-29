@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import { channelConnections } from '#/db/schema/channels.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { properties, rooms, roomTypes } from '#/db/schema/property.ts';
@@ -61,6 +62,16 @@ export const folioFacts = async (tx: Tx, id: string) => {
     .select({ id: folios.id, number: folios.number, reservationId: folios.reservationId })
     .from(folios)
     .where(eq(folios.id, id));
+
+  return row;
+};
+
+export const connectionFacts = async (tx: Tx, id: string) => {
+  const [row] = await tx
+    .select({ id: channelConnections.id, property: properties.name })
+    .from(channelConnections)
+    .innerJoin(properties, eq(properties.id, channelConnections.propertyId))
+    .where(eq(channelConnections.id, id));
 
   return row;
 };

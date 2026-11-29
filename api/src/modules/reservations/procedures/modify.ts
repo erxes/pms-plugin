@@ -3,7 +3,6 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { needs, writes } from '#/orpc.ts';
 import { assertRoomFree } from '#/modules/inventory/availability.ts';
@@ -27,7 +26,7 @@ import {
   reservationColumns,
   type ReservationRow,
 } from '../models/model.ts';
-import { assertPlaceFree, payloadOf, placeOf } from '../services/place.ts';
+import { announceUpdated, assertPlaceFree, placeOf } from '../services/place.ts';
 import { chargeShortening } from '../services/shorten.ts';
 import { fail, found } from '#/lib/errors.ts';
 
@@ -61,37 +60,6 @@ const STAY_FIELDS = [
   'roomId',
   'ratePlanId',
 ] as const;
-
-const announce = async (
-  tx: Tx,
-  member: PluginMember,
-  change: { before: ReservationRow; after: ReservationRow; what: string; fee?: number },
-) => {
-  const { before, after, what, fee = 0 } = change;
-
-  await publishEvent(tx, {
-    orgId: member.orgId,
-    type: 'pms.reservation.updated',
-    entityType: 'reservation',
-    entityId: after.id,
-    customerId: after.customerId,
-    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what, fee },
-    summary: `Reservation ${after.number}: ${what}`,
-    actorUserId: member.userId,
-  });
-
-  if (after.totalAmount !== before.totalAmount) {
-    await recordAudit(tx, {
-      orgId: member.orgId,
-      userId: member.userId,
-      action: 'pms.reservation.repriced',
-      targetType: 'reservation',
-      targetId: after.id,
-      targetLabel: after.number,
-      changes: { from: before.totalAmount, to: after.totalAmount, change: what, fee },
-    });
-  }
-};
 
 const restay = async (
   tx: Tx,
@@ -209,7 +177,7 @@ const modify = writes(PERMISSIONS.reservationManage)
     if (restayed) {
       const { after, fee } = await restay(tx, member, before, { ...changes, waiveFee });
 
-      await announce(tx, member, { before, after, what: 'stay changed', fee });
+      await announceUpdated(tx, member, { before, after, what: 'stay changed', fee });
 
       return after;
     }
@@ -224,7 +192,7 @@ const modify = writes(PERMISSIONS.reservationManage)
 
     const after = found(saved, 'reservation');
 
-    await announce(tx, member, { before, after, what: 'details changed' });
+    await announceUpdated(tx, member, { before, after, what: 'details changed' });
 
     return after;
   });
@@ -253,7 +221,7 @@ const assignRoom = writes(PERMISSIONS.reservationManage)
 
     const after = found(saved, 'reservation');
 
-    await announce(tx, member, {
+    await announceUpdated(tx, member, {
       before,
       after,
       what: place.room ? `room ${place.room.number} assigned` : 'room unassigned',

@@ -1,0 +1,99 @@
+import { IconTrash } from '@tabler/icons-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import {
+  type TRecordDraftProps,
+  type TRecordSlotProps,
+  useConfirm,
+  useRecordPanel,
+} from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { ActionsMenu } from '~/components/Actions.tsx';
+import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { useProperty } from '~/lib/property.tsx';
+import { orpc } from '~/orpc.ts';
+import { RestrictionDates } from '@/rates/components/RestrictionDates.tsx';
+import { RestrictionForm } from '@/rates/components/RestrictionForm.tsx';
+
+const useRestriction = (id: string) =>
+  useQuery(orpc.restriction.get.queryOptions({ input: { id } }));
+
+export const RestrictionTitle = ({ contentId }: TRecordSlotProps) => {
+  const query = useRestriction(contentId);
+
+  return (
+    <PanelTitle loading={query.isPending} error={query.error}>
+      {query.data && <RestrictionDates restriction={query.data} />}
+    </PanelTitle>
+  );
+};
+
+export const RestrictionDetail = ({ contentId }: TRecordSlotProps) => {
+  const { can } = useAccess();
+
+  return (
+    <Loaded query={useRestriction(contentId)}>
+      {(restriction) => (
+        <RestrictionForm
+          key={restriction.updatedAt.toString()}
+          restriction={restriction}
+          propertyId={restriction.propertyId}
+          readOnly={!can('pms.rate.manage')}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+export const RestrictionNew = ({ onCreated, onCancel, defaults }: TRecordDraftProps) => {
+  const { t } = useTranslation('pms');
+  const { property, properties } = useProperty();
+  const scope = properties.find((hotel) => hotel.id === defaults.propertyId) ?? property;
+
+  if (!scope) return <p className="p-3 text-sm">{t('Choose a property')}</p>;
+
+  return (
+    <RestrictionForm
+      key={scope.id}
+      propertyId={scope.id}
+      done={(restriction) => onCreated(restriction.id)}
+      onCancel={onCancel}
+    />
+  );
+};
+
+export const RestrictionActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const panel = useRecordPanel();
+  const { confirm } = useConfirm();
+  const labels = useConfirmLabels();
+  const { data: restriction } = useRestriction(contentId);
+
+  const remove = useMutation(
+    orpc.restriction.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
+  );
+
+  if (!restriction || !can('pms.rate.manage')) return null;
+
+  return (
+    <ActionsMenu
+      label={t('Restriction actions')}
+      actions={[
+        {
+          label: t('Remove'),
+          icon: IconTrash,
+          destructive: true,
+          onClick: () => {
+            void confirm({
+              message: t('remove-restriction', 'Remove this restriction?'),
+              options: labels,
+            }).then(() => remove.mutate({ id: contentId }));
+          },
+        },
+      ]}
+    />
+  );
+};

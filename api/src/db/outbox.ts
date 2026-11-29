@@ -1,7 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
-import { CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
+import { CHANNEL_ACTOR, CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
 import type { EventType, PayloadOf } from '#/manifest/activity.ts';
+import { ariChanged } from '#/modules/channels/services/hook.ts';
 import { queueNotices } from '#/modules/notifications/services/queue.ts';
 import type { Tx } from './client.ts';
 
@@ -20,6 +21,7 @@ export const ENTITY_TYPES = [
   'room_type',
   'guest',
   'settings',
+  'channel',
 ] as const;
 
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -53,6 +55,7 @@ const PAGES: Partial<Record<EntityType, string>> = {
   rate_plan: 'rates',
   property: 'properties',
   room_type: 'room-types',
+  channel: 'channels',
 };
 
 export const linkOf = ({ entityType, entityId }: Entity) => {
@@ -63,10 +66,11 @@ export const linkOf = ({ entityType, entityId }: Entity) => {
 
 export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
 
-export { CORE_ACTOR, WEBSITE_ACTOR };
+export { CHANNEL_ACTOR, CORE_ACTOR, WEBSITE_ACTOR };
 
-export const staffUserOf = (id: string | null | undefined) =>
-  !id || id === WEBSITE_ACTOR || id === CORE_ACTOR ? null : id;
+const ACTORS = new Set([WEBSITE_ACTOR, CORE_ACTOR, CHANNEL_ACTOR]);
+
+export const staffUserOf = (id: string | null | undefined) => (!id || ACTORS.has(id) ? null : id);
 
 export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEvent<Type>) => {
   const { rows } = await tx.execute<{ id: string | null }>(sql`
@@ -85,6 +89,8 @@ export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEve
       p_entity_id => ${event.entityId}
     ) as id
   `);
+
+  await ariChanged(tx, event);
 
   if (rows[0]?.id) await queueNotices(tx, event);
 };

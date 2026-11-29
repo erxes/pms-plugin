@@ -13,6 +13,7 @@ import { useLabel } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
+import { OtaBookingRow } from '@/channels/components/OtaBookingRow.tsx';
 
 const usePropertyName = (id: string) => {
   const { data } = useQuery(orpc.property.list.queryOptions());
@@ -69,6 +70,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
           {reservation.externalReference}
         </DetailRow>
       )}
+      <OtaBookingRow id={reservation.channelBookingId} />
       {reservation.status === 'pending' && (
         <DetailRow label={t('Held until')} icon={FIELD_ICONS.time}>
           {reservation.heldUntil ? (

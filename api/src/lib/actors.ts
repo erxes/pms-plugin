@@ -8,3 +8,6 @@ export const WEBSITE_ACTOR = 'website';
 
 /** Who acts when core's own word changes a record, with no member and no website behind it. */
 export const CORE_ACTOR = 'core';
+
+/** Who acts when a booking arrives from an OTA through a channel manager. */
+export const CHANNEL_ACTOR = 'channel';

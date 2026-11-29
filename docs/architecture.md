@@ -11,18 +11,19 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 
 ## What it owns
 
-| Area         | Tables                                                             | API group                                                      |
-| ------------ | ------------------------------------------------------------------ | -------------------------------------------------------------- |
-| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                 |
-| Rates        | `pms_rate_plans`, `pms_rates`                                      | `ratePlan`, `rate`                                             |
-| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`   |
-| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                         |
-| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                         |
-| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                  |
-| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/portal/v1/me` for guests' orders  |
-| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                             |
-| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests |
-| Other        | `pms_settings`                                                     | `settings`, `report`                                           |
+| Area         | Tables                                                             | API group                                                                 |
+| ------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Properties   | `pms_properties`, `pms_room_types`, `pms_rooms`, `pms_room_blocks` | `property`, `roomType`, `room`                                            |
+| Rates        | `pms_rate_plans`, `pms_rates`, `pms_rate_restrictions`             | `ratePlan`, `rate`, `restriction`                                         |
+| Inventory    | `pms_holds` (availability itself is never stored)                  | `availability`, `accommodation`, `calendar`, `inventoryHold`              |
+| Reservations | `pms_reservations`, `pms_reservation_guests`, `pms_customers`      | `reservation`, `guest`                                                    |
+| Stays        | `pms_stays`, `pms_stay_rooms`                                      | `stay`                                                                    |
+| Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                             |
+| Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/portal/v1/me` for guests' orders             |
+| Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                                        |
+| Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests            |
+| Channels     | `pms_channel_*`                                                    | `channel`, `channelBooking`, `channelListing`, `/channels/v1` for Channex |
+| Other        | `pms_settings`                                                     | `settings`, `report`                                                      |
 
 ## API module layout
 
@@ -143,6 +144,34 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   description, minutes to make and dietary tags are the dish's, the same on every outlet's line of
   the product. `check.summary` adds up a property's day in its time zone: what closed checks
   sold before tax, and what their folios took by payment method.
+- **The strictest restriction wins.** `pms_rate_restrictions` closes a rate plan, or all of them,
+  for a room type, or all, on dates and weekdays: stop-sell, closed to arrival or departure, a
+  shortest and a longest stay. Where rows overlap, the strictest value of each wins. The desk and
+  the website are refused a stay they close (`CLOSED`, `STAY_LENGTH`); a price already agreed
+  keeps. An `everywhere` row holds for everyone, a `channels` row only for the OTAs.
+- **The OTAs sell through Channex.** An organisation keeps one Channex API key in core's vault
+  (Settings › Integrations › Channex); `pms_channel_accounts` keeps its last four characters. A
+  property connects once (`channel.connect`): `create` makes its Channex property, room types and
+  rate plans from PMS, `link` maps one that exists. A member maps each Channex room and rate,
+  checks the listing (`channelListing.validate`) and starts selling with `channel.activate`, which
+  a script's token can't call. Channex's own screen (`channel.screen`) connects the OTAs.
+- **PMS sends what an OTA should show.** An event that can change rooms left, prices or rules
+  queues a `channel_push` job for the property's connection, one per 10-second window, since
+  Channex takes 10 availability and 10 restriction calls a minute per property. A push sends 500
+  days of rooms left, prices and restrictions, only the nights that differ from what it last sent
+  (`pms_channel_ari`), and logs each call in `pms_channel_messages`. A paused connection sends no
+  rooms. Every 10 minutes `channel_reconcile` sends what a push missed, refreshes the OTAs each
+  property sells on, pulls the bookings the webhooks missed and empties payloads and raw bookings
+  after 30 days.
+- **An OTA booking is never refused.** Channex posts each booking revision to
+  `/channels/v1/channex/<org>/<connection>` with the connection's secret. PMS keeps the newest
+  revision in `pms_channel_bookings` and makes one confirmed reservation per OTA room, at the
+  OTA's price and terms, a group for several rooms, with what the OTA collected paid on its folio.
+  It skips the availability check: a room sold that was not free is booked anyway and publishes
+  `pms.inventory.oversold`. A changed revision changes the reservations; a cancelled one cancels
+  them with the OTA's fee. A booking PMS can't apply (an unmapped room, a missing price) waits as
+  `needs_attention` until a member fixes it and retries. PMS acknowledges a revision after its
+  transaction commits, and a revision sent twice books once.
 
 ## Lifecycles
 
@@ -171,6 +200,9 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   folio, once it is paid.
 - Check: `open` → `closed` (on a folio) or `voided`.
 - Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line.
+- Channel connection: `mapping` → `active` ⇄ `paused`. It is `failing` after 30 minutes of failed
+  pushes, or at once when Channex refuses the key, and `active` again once a push gets through.
+- OTA booking: `received` → `applied`, or `needs_attention` until a member retries it.
 
 ## Money
 
@@ -196,7 +228,9 @@ of the change: `pms.reservation.created/updated/confirmed/cancelled/no_show`,
 `pms.maintenance.order_completed`, `pms.folio.balance_changed`. Reservation and stay events carry
 the customer who booked as their subject. Four more feed the Activity tab:
 `pms.maintenance.order_created` and `pms.property/room_type/rate_plan.changed`. Service orders
-add `pms.service.ordered/done/cancelled`, with the stay's booker as their subject.
+add `pms.service.ordered/done/cancelled`, with the stay's booker as their subject. Channels add
+`pms.channel.connected/failing` and `pms.channel_booking.needs_attention` on the connection, and
+`pms.inventory.oversold` on the reservation that took the room.
 
 `api/src/manifest/activity.ts` lists each event's data fields. The manifest declares them, so core's
 automation builder offers them in conditions and Insert data. `publishEvent` takes its payload
@@ -208,11 +242,12 @@ Activity tab. A stay's events sit on its reservation.
 
 ## Notifications
 
-Settings › Notifications lists 21 things the team can hear about, in six groups: reservations
+Settings › Notifications lists 25 things the team can hear about, in seven groups: reservations
 (new, confirmed, changed, cancelled, no-show, paid but no room free), money (payment received,
 refunded), availability (a room type running out or sold out on a night), rooms and work (room
 out of order, cleaning given, room ready to inspect, maintenance opened, given, done), services
-(a service ordered, a guest cancelling one) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
+(a service ordered, a guest cancelling one), channels (a connection failing, an OTA booking
+that needs attention, rooms oversold) and reminders (the day at the hotel, not arrived by 20:00, late check-out, cleaning overdue). Each is on
 or off and goes to picked members, roles and, where it fits, the person responsible (who made the
 reservation, the person given the task, who opened it). A notice not saved there keeps its
 default. The member who did the action is never told. A notice for the person responsible goes
@@ -251,11 +286,11 @@ which uses the email or phone core has for them.
 
 ## Not built yet
 
-- A channel manager. A hotel's own website books through the website API
-  (`docs/public-api.md`).
+- Channel managers other than Channex, and direct OTA connections. Sending the listing: PMS
+  checks and packs it (`channelListing`), and the hotel copies it to each OTA.
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
-- Stop-sell, closed-to-arrival and allotment restrictions; overbooking; packages; night audit.
+- Allotments; overbooking at the desk; packages; night audit.
   A guest still in house after their check-out day keeps the room off sale for that night, and
   the late check-out reminder names them, but the extra nights are charged only when the desk
   extends the stay.

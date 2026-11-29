@@ -18,6 +18,7 @@ describe('what waits for staff', () => {
       housekeeping: 0,
       maintenance: 0,
       serviceOrders: 0,
+      channels: 0,
     });
 
     const booked = (roomIndex: number, from: number, to: number) =>
@@ -94,6 +95,7 @@ describe('what waits for staff', () => {
       housekeeping: 3,
       maintenance: 2,
       serviceOrders: 2,
+      channels: 0,
     });
 
     await withOrg(org, (tx) =>
@@ -117,6 +119,7 @@ describe('what waits for staff', () => {
       housekeeping: 0,
       maintenance: null,
       serviceOrders: null,
+      channels: null,
     });
 
     await expect(clientAs(newOrg()).waiting.counts(input)).rejects.toMatchObject({

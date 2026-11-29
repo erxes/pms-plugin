@@ -7,6 +7,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   text,
   timestamp,
   unique,
@@ -94,6 +95,13 @@ export const properties = table(
     address: text().notNull().default(''),
     city: text().notNull().default(''),
     country: text().notNull().default(''),
+    /** The province or state, for the OTAs' address. */
+    region: text().notNull().default(''),
+    postalCode: text().notNull().default(''),
+    latitude: numeric({ precision: 9, scale: 6, mode: 'number' }),
+    longitude: numeric({ precision: 9, scale: 6, mode: 'number' }),
+    /** Official stars, 1 to 5; null: not rated. */
+    starRating: integer(),
     phone: text().notNull().default(''),
     email: text().notNull().default(''),
     timezone: text().notNull(),
@@ -145,6 +153,8 @@ export const roomTypes = table(
     maxChildren: integer().notNull().default(0),
     maxOccupancy: integer().notNull().default(ROOM_TYPE_OCCUPANCY.maxOccupancy),
     bedConfiguration: text().notNull().default(''),
+    /** Floor area in square metres. */
+    sizeSqm: integer(),
     amenities: text().array().notNull().default([]),
     translations: translations<RoomTypeTexts>(),
     status: text({ enum: ROOM_TYPE_STATUSES }).notNull().default('active'),

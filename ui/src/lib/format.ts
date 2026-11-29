@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 const WRITTEN: Record<string, string> = {
   api: 'API',
   hvac: 'HVAC',
+  ok: 'OK',
   ota: 'OTA',
   walk_in: 'Walk-in',
 };

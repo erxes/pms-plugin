@@ -9,6 +9,7 @@ import { Button, cn, useOpenRecord } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { Board } from '@/frontdesk/types/board.ts';
+import { OtaBadge } from '@/channels/components/OtaBadge.tsx';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
 import { READY } from '@/rooms/constants/pickers.ts';
@@ -122,6 +123,7 @@ export const DeskRow = ({
         <span className="text-xs text-muted-foreground tabular-nums">
           <RowButton onClick={() => show()}>{row.number}</RowButton>
         </span>
+        {row.ota && <OtaBadge ota={row.ota} reference={row.externalReference} />}
       </div>
       <Room row={row} arrival={arrival && row.checkOut > today} />
       <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-2 @3xl:col-span-3">
