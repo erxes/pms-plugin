@@ -35,7 +35,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
 
   const name = 'Өрөөний арван хувийн хөнгөлөлт';
 
-  await page.goto(`/pms/settings/numbering?property=${propertyId}`);
+  await page.goto(`/pms/rates?property=${propertyId}`);
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('button', { name: /Буудал солих/u })).toContainText(
     hotel.property.name,
