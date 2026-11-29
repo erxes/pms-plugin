@@ -1,4 +1,5 @@
 import type { Plan } from '@/rates/types/plan.ts';
+import type { Restriction } from '@/rates/types/restriction.ts';
 
 export const WEEKDAYS = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -17,3 +18,9 @@ export const RATE_PLAN_STATUSES = [
 ] as const satisfies Plan['status'][];
 
 export const NONE = 'none';
+
+/** Everywhere binds the front desk, the website and channels; channels binds only channels. */
+export const RESTRICTION_SCOPES = [
+  'everywhere',
+  'channels',
+] as const satisfies Restriction['appliesTo'][];

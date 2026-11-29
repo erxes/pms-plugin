@@ -3,7 +3,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { todayIn } from '#/lib/dates.ts';
-import { PAYMENT_METHODS } from '#/db/schema/property.ts';
+import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import {
   byHourOn,
@@ -30,7 +30,7 @@ const Summary = z.object({
     z.object({ outletId: z.string(), name: z.string(), sales: z.int(), checks: z.int() }),
   ),
   byHour: z.array(z.object({ hour: z.int(), sales: z.int() })),
-  byMethod: z.array(z.object({ method: z.enum(PAYMENT_METHODS), amount: z.int() })),
+  byMethod: z.array(z.object({ method: z.enum(FOLIO_PAYMENT_METHODS), amount: z.int() })),
 });
 
 /**

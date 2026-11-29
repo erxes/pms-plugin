@@ -18,6 +18,8 @@ export const paymentColumns = paymentFields;
 
 export type FolioRow = Omit<typeof folios.$inferSelect, 'orgId'>;
 
+export type FolioPaymentRow = Omit<typeof folioPayments.$inferSelect, 'orgId'>;
+
 type ItemRow = Omit<typeof folioItems.$inferSelect, 'orgId'>;
 
 export const Folio = createSelectSchema(folios).omit({ orgId: true });

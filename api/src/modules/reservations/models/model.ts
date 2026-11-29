@@ -3,6 +3,7 @@ import { alias } from 'drizzle-orm/pg-core';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
+import { channelBookings } from '#/db/schema/channelBookings.ts';
 import { customers } from '#/db/schema/customers.ts';
 import type { CancellationTier } from '#/db/schema/property.ts';
 import { rooms, roomTypes } from '#/db/schema/property.ts';
@@ -33,6 +34,8 @@ export const ReservationListed = Reservation.extend({
   guestName: z.string().nullable(),
   roomNumber: z.string().nullable(),
   roomTypeName: z.string(),
+  /** The OTA's code (CTP, BDC) when an OTA booking made the reservation. */
+  ota: z.string().nullable(),
 });
 
 export const booker = alias(customers, 'booker');
@@ -44,6 +47,7 @@ const listedColumns = {
   guestName: customers.name,
   roomNumber: rooms.number,
   roomTypeName: roomTypes.name,
+  ota: channelBookings.ota,
 };
 
 export const selectListed = (tx: Tx) =>
@@ -60,7 +64,8 @@ export const selectListed = (tx: Tx) =>
         eq(reservationGuests.isPrimary, true),
       ),
     )
-    .leftJoin(customers, eq(customers.customerId, reservationGuests.customerId));
+    .leftJoin(customers, eq(customers.customerId, reservationGuests.customerId))
+    .leftJoin(channelBookings, eq(channelBookings.id, reservations.channelBookingId));
 
 export const listedReservation = async (tx: Tx, id: string) =>
   found((await selectListed(tx).where(eq(reservations.id, id)))[0], 'reservation');

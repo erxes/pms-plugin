@@ -30,6 +30,19 @@ export const PropertyContact = ({ property }: { property: Contact }) => {
         defaultValue={property.city}
       />
       <RowInput
+        label={t('Region')}
+        icon={FIELD_ICONS.address}
+        hint={t('region-hint', 'Province or state')}
+        name="region"
+        defaultValue={property.region}
+      />
+      <RowInput
+        label={t('Postal code')}
+        icon={FIELD_ICONS.postalCode}
+        name="postalCode"
+        defaultValue={property.postalCode}
+      />
+      <RowInput
         label={t('Country')}
         icon={FIELD_ICONS.country}
         name="country"

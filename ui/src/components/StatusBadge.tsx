@@ -42,6 +42,21 @@ const VARIANTS: Record<string, Variant> = {
   normal: 'secondary',
   high: 'warning',
   urgent: 'destructive',
+  // Channel connections, the bookings OTAs send and the messages to Channex.
+  mapping: 'muted',
+  paused: 'muted',
+  failing: 'destructive',
+  received: 'info',
+  applied: 'success',
+  needs_attention: 'warning',
+  new: 'info',
+  modified: 'info',
+  ok: 'success',
+  warning: 'warning',
+  error: 'destructive',
+  retry: 'warning',
+  refused: 'destructive',
+  unauthorized: 'destructive',
 };
 
 export const StatusBadge = ({ status }: { status: string }) => {

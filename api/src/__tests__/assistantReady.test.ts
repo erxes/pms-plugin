@@ -1,4 +1,8 @@
-import { PERMISSIONS_EXTENSION, READS_EXTENSION } from '@erxes/core-contract';
+import {
+  PEOPLE_ONLY_EXTENSION,
+  PERMISSIONS_EXTENSION,
+  READS_EXTENSION,
+} from '@erxes/core-contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -11,6 +15,7 @@ const Operation = z.object({
   summary: z.string().optional(),
   [READS_EXTENSION]: z.literal(true).optional(),
   [PERMISSIONS_EXTENSION]: z.array(z.string()).optional(),
+  [PEOPLE_ONLY_EXTENSION]: z.literal(true).optional(),
 });
 
 const MemberDoc = z.object({
@@ -75,6 +80,33 @@ describe('the assistant calls the member routes', () => {
 
     expect(create?.[READS_EXTENSION]).toBeUndefined();
     expect(create?.[PERMISSIONS_EXTENSION]).toEqual([PERMISSIONS.reservationManage]);
+  });
+
+  it('reads the channel manager with its permissions and leaves its key and go-live to people', async () => {
+    expect(await operation('report.channels')).toMatchObject({
+      [READS_EXTENSION]: true,
+      [PERMISSIONS_EXTENSION]: [PERMISSIONS.reportView],
+    });
+    expect(await operation('inventory.oversold')).toMatchObject({
+      [READS_EXTENSION]: true,
+      [PERMISSIONS_EXTENSION]: [PERMISSIONS.reservationView],
+    });
+    expect(await operation('channelListing.validate')).toMatchObject({
+      [READS_EXTENSION]: true,
+      [PERMISSIONS_EXTENSION]: [PERMISSIONS.channelView],
+    });
+
+    const retry = await operation('channelBooking.retry');
+
+    expect(retry?.[READS_EXTENSION]).toBeUndefined();
+    expect(retry?.[PERMISSIONS_EXTENSION]).toEqual([PERMISSIONS.channelManage]);
+
+    const forPeople = (await operations())
+      .filter((op) => op[PEOPLE_ONLY_EXTENSION])
+      .map((op) => op.operationId)
+      .toSorted();
+
+    expect(forPeople).toEqual(['channel.activate', 'channel.saveKey', 'channel.screen']);
   });
 
   it('says what every route does', async () => {

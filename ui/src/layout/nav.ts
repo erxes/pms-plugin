@@ -9,6 +9,7 @@ import {
   IconChartBar,
   IconDoor,
   IconLayoutDashboard,
+  IconPlugConnected,
   IconReceipt,
   IconReceipt2,
   IconSparkles,
@@ -108,6 +109,13 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   { name: 'Folios', path: 'folios', icon: IconReceipt, action: 'pms.folio.view' },
   { name: 'Rates', path: 'rates', icon: IconTag, action: 'pms.rate.manage' },
   PRICING_RULES,
+  {
+    name: 'Channels',
+    path: 'channels',
+    icon: IconPlugConnected,
+    action: 'pms.channel.view',
+    count: 'channels',
+  },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
 ];
 

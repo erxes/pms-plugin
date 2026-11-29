@@ -1,6 +1,6 @@
 import { parseAsString, parseAsStringLiteral } from 'nuqs';
 
-export const REPORT_SECTIONS = ['overview', 'daily'] as const;
+export const REPORT_SECTIONS = ['overview', 'daily', 'channels'] as const;
 
 export const reportParams = {
   from: parseAsString,

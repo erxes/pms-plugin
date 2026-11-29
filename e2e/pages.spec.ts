@@ -49,6 +49,7 @@ const PAGES = [
   'folios',
   'rates',
   'pricing',
+  'channels',
   'reports',
   'settings',
 ].map((path) => `/pms/${path}`);

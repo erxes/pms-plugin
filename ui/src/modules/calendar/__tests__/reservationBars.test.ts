@@ -18,6 +18,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   propertyId: 'hotel',
   roomTypeId: 'standard',
   roomTypeName: 'Standard',
+  ota: null,
   roomId: null,
   roomNumber: null,
   customerId: null,
@@ -55,6 +56,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   specialRequests: '',
   notes: '',
   externalReference: null,
+  channelBookingId: null,
   confirmedAt: bookedAt,
   cancelledAt: null,
   cancelReason: null,
@@ -181,6 +183,15 @@ describe('calendar reservation bars', () => {
         span: 2,
       },
     ]);
+  });
+
+  it('names the OTA a booking came from in its title', () => {
+    const view = calendar(
+      [booking({ guestName: 'Saraa', channel: 'ota', ota: 'CTP', roomId: '101' })],
+      { canAssign: false, canMove: false },
+    );
+
+    expect(reservationBars(view, '101', 'standard')[0]?.title).toBe('RS-000001 · Saraa · Trip.com');
   });
 
   const drags: {

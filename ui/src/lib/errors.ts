@@ -38,16 +38,46 @@ const Facts = z
   })
   .partial();
 
+/** A refusal as the API sends it, or as an OTA booking kept it: its code, English text and facts. */
+export type Refusal = { code: string; message: string; data?: unknown };
+
 /**
- * A failure in the member's language. The API's refusals have a code, shown as `error-<CODE>`
- * (with the `field` as i18next context when there is one), never their English `message`. A
- * text the UI wrote itself (`{ message }`) is shown as is.
+ * A refusal in the member's language: its code shown as `error-<CODE>` (with the `field` as
+ * i18next context when there is one), its English `message` only where no text says it.
  */
-export const useErrorText = () => {
+export const useRefusalText = () => {
   const { t } = useTranslation('pms');
   const label = useLabel();
   const format = useFormat();
   const day = (value?: string) => value && format.date(`${value}T00:00:00`);
+
+  return ({ code, message, data }: Refusal): string => {
+    const facts = Facts.safeParse(data).data ?? {};
+
+    return t(`error-${code}`, {
+      defaultValue: message,
+      context: facts.field,
+      ...facts,
+      record: facts.record && label(facts.record),
+      status: facts.status && label(facts.status),
+      state: facts.state && label(facts.state),
+      method: facts.method && label(facts.method),
+      date: day(facts.date),
+      today: day(facts.today),
+      checkIn: day(facts.checkIn),
+      checkOut: day(facts.checkOut),
+      nights: facts.nights?.map(day).join(', '),
+    });
+  };
+};
+
+/**
+ * A failure in the member's language: the API's refusals as `useRefusalText` says them, and a
+ * text the UI wrote itself (`{ message }`) as is.
+ */
+export const useErrorText = () => {
+  const { t } = useTranslation('pms');
+  const refusal = useRefusalText();
 
   return (error: unknown): string => {
     if (error instanceof ORPCError) {
@@ -62,22 +92,7 @@ export const useErrorText = () => {
           : t('error-unexpected', 'Something went wrong. Try again in a moment.');
       }
 
-      const facts = Facts.safeParse(error.data).data ?? {};
-
-      return t(`error-${error.code}`, {
-        defaultValue: error.message,
-        context: facts.field,
-        ...facts,
-        record: facts.record && label(facts.record),
-        status: facts.status && label(facts.status),
-        state: facts.state && label(facts.state),
-        method: facts.method && label(facts.method),
-        date: day(facts.date),
-        today: day(facts.today),
-        checkIn: day(facts.checkIn),
-        checkOut: day(facts.checkOut),
-        nights: facts.nights?.map(day).join(', '),
-      });
+      return refusal(error);
     }
 
     const said = Said.safeParse(error);

@@ -1,0 +1,121 @@
+import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { PERMISSIONS } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { channelMessages, MESSAGE_KINDS } from '#/db/schema/channels.ts';
+import { Page, pageOf } from '#/lib/pagination.ts';
+import { Day, Id } from '#/lib/validation.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { callsCore, reads, readsCore } from '#/orpc.ts';
+import { ADAPTERS } from '../adapters.ts';
+import { accountOf, asked, loadAccount, reportState } from '../services/accounts.ts';
+import { connectChannel } from '../services/connect.ts';
+import { detailOf, listConnections, loadConnection } from '../services/connections.ts';
+import { refuseSupport } from '../services/member.ts';
+import { ConnectionDetail, ListedConnection, Message, RemoteProperty } from '../types/channels.ts';
+
+const list = reads(PERMISSIONS.channelView)
+  .route({
+    summary: 'The properties connected to the channel manager, with how their sync is going',
+  })
+  .input(z.object({ propertyId: Id.optional() }))
+  .output(z.array(ListedConnection))
+  .handler(({ input, context: { tx } }) => listConnections(tx, input.propertyId));
+
+const get = reads(PERMISSIONS.channelView)
+  .route({ summary: 'A connection with the room types and rate plans it sells' })
+  .input(z.object({ id: Id }))
+  .output(ConnectionDetail)
+  .handler(({ input, context: { tx } }) => detailOf(tx, input.id));
+
+const properties = readsCore(PERMISSIONS.channelView)
+  .route({
+    summary: 'The properties on the channel manager account, to link one that is already there',
+  })
+  .input(z.object({}))
+  .output(z.array(RemoteProperty))
+  .handler(async ({ context: { member } }) => {
+    const account = await withOrg(member.orgId, (tx) => loadAccount(tx, 'channex'));
+    const key = await accountOf(member.orgId, account);
+
+    return asked(ADAPTERS[account.adapter].properties(key));
+  });
+
+const Connecting = z.discriminatedUnion('mode', [
+  z.object({ propertyId: Id, mode: z.literal('create') }),
+  z.object({ propertyId: Id, mode: z.literal('link'), externalId: Id }),
+]);
+
+const connect = callsCore(PERMISSIONS.channelManage)
+  .route({
+    summary:
+      'Connects a property to the channel manager: makes it there with its room types and rate plans, or links one already there. Nothing is sold until it is activated',
+  })
+  .input(Connecting)
+  .output(ConnectionDetail)
+  .handler(async ({ input, context: { member } }) => {
+    refuseSupport(member, 'connect a property to a channel manager');
+
+    const connection = await connectChannel(member, input);
+
+    await reportState(member.orgId);
+
+    return withOrg(member.orgId, (tx) => detailOf(tx, connection.id));
+  });
+
+const FAILED = ['retry', 'refused', 'unauthorized'] as const;
+
+const messages = reads(PERMISSIONS.channelView)
+  .route({
+    summary: 'What PMS sent to the channel manager and what it answered, newest first',
+    description: '`from` and `to` are days at the property, inclusive.',
+  })
+  .input(
+    Page.extend({
+      id: Id,
+      kind: z.enum(MESSAGE_KINDS).optional(),
+      failed: z.boolean().optional(),
+      from: Day.optional(),
+      to: Day.optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(Message), nextCursor: z.string().nullable() }))
+  .handler(async ({ input, context: { tx } }) => {
+    const connection = await loadConnection(tx, input.id);
+    const { timezone } = await loadProperty(tx, connection.propertyId);
+    const day = sql`(${channelMessages.createdAt} at time zone ${timezone})::date`;
+
+    const rows = await tx
+      .select({
+        id: channelMessages.id,
+        direction: channelMessages.direction,
+        kind: channelMessages.kind,
+        result: channelMessages.result,
+        httpStatus: channelMessages.httpStatus,
+        summary: channelMessages.summary,
+        error: channelMessages.error,
+        cells: channelMessages.cells,
+        durationMs: channelMessages.durationMs,
+        payload: channelMessages.payload,
+        createdAt: channelMessages.createdAt,
+      })
+      .from(channelMessages)
+      .where(
+        and(
+          eq(channelMessages.connectionId, input.id),
+          input.kind ? eq(channelMessages.kind, input.kind) : undefined,
+          input.failed ? inArray(channelMessages.result, [...FAILED]) : undefined,
+          input.from ? sql`${day} >= ${input.from}::date` : undefined,
+          input.to ? sql`${day} <= ${input.to}::date` : undefined,
+          input.cursor
+            ? sql`(${channelMessages.createdAt}, ${channelMessages.id}) < (select m.created_at, m.id from pms_channel_messages m where m.id = ${input.cursor})`
+            : undefined,
+        ),
+      )
+      .orderBy(desc(channelMessages.createdAt), desc(channelMessages.id))
+      .limit(input.limit + 1);
+
+    return pageOf(rows, input.limit);
+  });
+
+export const connectionProcedures = { list, get, properties, connect, messages };

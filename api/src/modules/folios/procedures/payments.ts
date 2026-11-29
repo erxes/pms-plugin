@@ -16,8 +16,7 @@ import {
   paymentColumns,
 } from '../models/model.ts';
 import { balanceChanged, totalOf } from '../services/balances.ts';
-import { assertMethodOn, recordPayment } from '../services/record.ts';
-import { announcePayment } from '../services/announce.ts';
+import { assertMethodOn, recordPayment, refundPayment } from '../services/record.ts';
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
@@ -170,61 +169,9 @@ const refundRecorded = writes(PERMISSIONS.paymentManage)
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
-    const payment = await loadPayment(tx, input.paymentId);
 
-    assertOpen(folio);
-
-    if (payment.method === 'invoice') {
-      throw fail('USE_REFUND', 'A gateway payment is refunded through the gateway');
-    }
-
-    if (payment.status !== 'paid') {
-      throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
-    }
-
-    const left = payment.paidAmount - payment.refundedAmount;
-
-    if (input.amount > left) {
-      throw fail('REFUND_TOO_MUCH', 'That is more than this payment holds', { left });
-    }
-
-    const refundedAmount = payment.refundedAmount + input.amount;
-
-    const [saved] = await tx
-      .update(folioPayments)
-      .set({ refundedAmount, status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid' })
-      .where(eq(folioPayments.id, payment.id))
-      .returning(paymentColumns);
-
-    const refunded = found(saved, 'payment');
-
-    await balanceChanged(tx, folio, {
-      orgId: member.orgId,
-      reason: `Payment refunded: ${input.reason}`,
-      actorUserId: member.userId,
-    });
-    await announcePayment(tx, folio, refunded, {
-      orgId: member.orgId,
-      receivedBy: payment.createdBy,
-      refundedBy: member.userId,
-      refundedBefore: payment.refundedAmount,
-    });
-    await recordAudit(tx, {
-      orgId: member.orgId,
-      userId: member.userId,
-      action: 'pms.folio.payment_refunded',
-      targetType: 'folio',
-      targetId: folio.id,
-      targetLabel: folio.number,
-      changes: {
-        paymentId: payment.id,
-        method: payment.method,
-        amount: input.amount,
-        reason: input.reason,
-      },
-    });
-
-    return refunded;
+    // Read again under the folio's lock, so two refunds cannot both spend what is left.
+    return refundPayment(tx, member, folio, await loadPayment(tx, input.paymentId), input);
   });
 
 export const paymentProcedures = {

@@ -40,9 +40,11 @@ const { orgId, ...columns } = getTableColumns(properties);
 
 export type PropertyRow = Omit<typeof properties.$inferSelect, 'orgId'>;
 
-const Property = createSelectSchema(properties, { translations: PropertyTranslations }).omit({
-  orgId: true,
-});
+export const Property = createSelectSchema(properties, { translations: PropertyTranslations }).omit(
+  {
+    orgId: true,
+  },
+);
 
 const Timezone = z
   .string()
@@ -58,6 +60,11 @@ const Fields = z.object({
   address: Short.optional(),
   city: Short.optional(),
   country: Short.optional(),
+  region: Short.optional(),
+  postalCode: Short.optional(),
+  latitude: z.number().min(-90).max(90).nullable().optional(),
+  longitude: z.number().min(-180).max(180).nullable().optional(),
+  starRating: z.int().min(1).max(5).nullable().optional(),
   phone: Short.optional(),
   email: Email.optional(),
   timezone: Timezone,

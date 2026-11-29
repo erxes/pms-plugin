@@ -13,6 +13,13 @@ export const Short = z.string().trim().max(200);
 export const Email = z.union([z.email(), z.literal('')]);
 export const Labels = z.array(z.string().trim().min(1).max(100)).max(50);
 
+/** Days of the week, 0 = Sunday, each once and sorted. */
+export const Weekdays = z
+  .array(z.int().min(0).max(6))
+  .min(1)
+  .max(7)
+  .transform((days) => [...new Set(days)].toSorted((a, b) => a - b));
+
 /** The largest amount a line, a price or a payment holds, in the currency's smallest unit. */
 export const MAX_MONEY = 1_000_000_000_00;
 

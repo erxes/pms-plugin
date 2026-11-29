@@ -8,17 +8,11 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { rates } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
-import { Day, Id, Money } from '#/lib/validation.ts';
+import { Day, Id, Money, Weekdays } from '#/lib/validation.ts';
 import { loadRatePlan, type RatePlanRow, rateRuleColumns } from '../services/quote.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 const Rate = createSelectSchema(rates).omit({ orgId: true });
-
-const Weekdays = z
-  .array(z.int().min(0).max(6))
-  .min(1)
-  .max(7)
-  .transform((days) => [...new Set(days)].toSorted((a, b) => a - b));
 
 const Fields = z.object({
   roomTypeId: Id,

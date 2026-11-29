@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
+import { fakeVault, reportIntegration } from './fake-vault.ts';
 import { assertUp, changed, dataOf, missing, now, type OrgData } from './fake-org-data.ts';
 
 const blankCustomer = (fields: Partial<Customer>): Customer => ({
@@ -32,7 +33,6 @@ const blankCustomer = (fields: Partial<Customer>): Customer => ({
   convertedAt: null,
   lastActivityAt: now(),
   tagIds: [],
-  customFields: {},
   createdAt: now(),
   updatedAt: now(),
   ...fields,
@@ -191,7 +191,6 @@ const products = (data: OrgData) => ({
       widthMm: null,
       heightMm: null,
       plugins: ['pms'],
-      customFields: {},
       archivedAt: null,
       ...input,
       createdAt: now(),
@@ -265,6 +264,7 @@ export const fakeCore = {
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
+      secrets: fakeVault(org),
       saas: {
         pluginPlan: async () => ({
           saas: true,
@@ -279,6 +279,7 @@ export const fakeCore = {
     };
   },
   registerManifest: async () => ({ ok: true as const }),
+  reportIntegration,
 };
 
 export const addCustomer = (org: string, fields: Partial<Customer>) => {

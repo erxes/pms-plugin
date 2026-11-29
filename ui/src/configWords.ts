@@ -37,6 +37,7 @@ export const registerConfigWords = () => {
       'Pricing rule': 'Үнийн дүрэм',
       'Try a price': 'Үнэ турших',
       'Rate plan': 'Үнийн төлөвлөгөө',
+      'Rate restriction': 'Борлуулалтын хязгаарлалт',
       Reservation: 'Захиалга',
       Reservations: 'Захиалга',
       Room: 'Өрөө',

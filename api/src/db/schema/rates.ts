@@ -1,5 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
+  check,
   date,
   foreignKey,
   index,
@@ -87,5 +89,65 @@ export const rates = table(
       columns: [t.orgId, t.roomTypeId],
       foreignColumns: [roomTypes.orgId, roomTypes.id],
     }),
+  ],
+);
+
+/** Who a restriction closes: every sale, or only the sales channel managers make on OTAs. */
+export const RESTRICTION_SCOPES = ['everywhere', 'channels'] as const;
+
+/**
+ * Closes or limits a rate on some nights: stop sell, closed to arrival or departure, a shortest or
+ * longest stay. A missing rate plan or room type means all of them. When several rows match a
+ * night the strictest wins, and `everywhere` rows bind the desk and the website too.
+ */
+export const rateRestrictions = table(
+  'rate_restrictions',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    ratePlanId: text(),
+    roomTypeId: text(),
+    appliesTo: text({ enum: RESTRICTION_SCOPES }).notNull().default('everywhere'),
+    dateFrom: date({ mode: 'string' }).notNull(),
+    dateTo: date({ mode: 'string' }).notNull(),
+    daysOfWeek: integer().array(),
+    stopSell: boolean().notNull().default(false),
+    closedToArrival: boolean().notNull().default(false),
+    closedToDeparture: boolean().notNull().default(false),
+    minStay: integer(),
+    maxStay: integer(),
+    createdBy: text(),
+  },
+  (t) => [
+    index('pms_rate_restrictions_org_property_dates_idx').on(
+      t.orgId,
+      t.propertyId,
+      t.dateFrom,
+      t.dateTo,
+    ),
+    check('pms_rate_restrictions_dates_check', sql`${t.dateTo} >= ${t.dateFrom}`),
+    check(
+      'pms_rate_restrictions_stay_check',
+      sql`(${t.minStay} is null or ${t.minStay} >= 1) and (${t.maxStay} is null or ${t.maxStay} >= coalesce(${t.minStay}, 1))`,
+    ),
+    check(
+      'pms_rate_restrictions_rule_check',
+      sql`${t.stopSell} or ${t.closedToArrival} or ${t.closedToDeparture} or ${t.minStay} is not null or ${t.maxStay} is not null`,
+    ),
+    foreignKey({
+      name: 'pms_rate_restrictions_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'pms_rate_restrictions_rate_plan_fk',
+      columns: [t.orgId, t.ratePlanId],
+      foreignColumns: [ratePlans.orgId, ratePlans.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'pms_rate_restrictions_room_type_fk',
+      columns: [t.orgId, t.roomTypeId],
+      foreignColumns: [roomTypes.orgId, roomTypes.id],
+    }).onDelete('cascade'),
   ],
 );

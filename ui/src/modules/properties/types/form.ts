@@ -10,7 +10,12 @@ export interface PropertyFormProps {
 
 export type Identity = Pick<Property, 'name' | 'code' | 'type' | 'currency' | 'timezone'>;
 
-export type Contact = Pick<Property, 'phone' | 'email' | 'city' | 'country' | 'address'>;
+export type Contact = Pick<
+  Property,
+  'phone' | 'email' | 'city' | 'region' | 'postalCode' | 'country' | 'address'
+>;
+
+export type Listing = Pick<Property, 'starRating' | 'latitude' | 'longitude'>;
 
 export type Rules = Pick<
   Property,

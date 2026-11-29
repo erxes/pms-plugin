@@ -4,7 +4,6 @@ import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
-import { publishEvent } from '#/db/outbox.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
@@ -19,17 +18,11 @@ import {
 } from '#/modules/rates/services/quote.ts';
 import { nextReservationNumber } from '../services/number.ts';
 import { Day, Id, IdempotencyKey, Money, Short, Text } from '#/lib/validation.ts';
+import { assertDates, lockReservation, Reservation, reservationColumns } from '../models/model.ts';
 import {
-  assertDates,
-  lockReservation,
-  Reservation,
-  reservationColumns,
-  type ReservationRow,
-} from '../models/model.ts';
-import {
+  announceCreated,
   assertPlaceFree,
   confirmReservation,
-  payloadOf,
   type Place,
   placeOf,
 } from '../services/place.ts';
@@ -76,21 +69,6 @@ const assertOnSale = (propertyId: string, place: Place, plan: RatePlanRow) => {
     throw fail('WRONG_STATUS', `${plan.name} is not active`, { status: plan.status });
   }
 };
-
-const announce = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
-  publishEvent(tx, {
-    orgId: member.orgId,
-    type: 'pms.reservation.created',
-    entityType: 'reservation',
-    entityId: reservation.id,
-    customerId: reservation.customerId,
-    payload: {
-      ...payloadOf(reservation),
-      heldUntil: reservation.heldUntil?.toISOString() ?? null,
-    },
-    summary: `Reservation ${reservation.number}, ${reservation.checkIn} to ${reservation.checkOut}`,
-    actorUserId: member.userId,
-  });
 
 type Sold = { property: Awaited<ReturnType<typeof openProperty>>; place: Place };
 
@@ -190,7 +168,7 @@ export const createReservation = async (
     });
   }
 
-  await announce(tx, member, reservation);
+  await announceCreated(tx, member, reservation);
 
   const confirm =
     input.confirm === true ||

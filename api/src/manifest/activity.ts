@@ -35,6 +35,10 @@ export const EVENTS = [
   ['pms.property.changed', 'Property changed', 'IconBuilding', GREY],
   ['pms.room_type.changed', 'Room type changed', 'IconBed', GREY],
   ['pms.rate_plan.changed', 'Rate plan changed', 'IconTag', GREY],
+  ['pms.channel.connected', 'Channel connection started', 'IconPlugConnected', GREEN],
+  ['pms.channel.failing', 'Channel connection failing', 'IconPlugConnectedX', RED],
+  ['pms.channel_booking.needs_attention', 'OTA booking needs attention', 'IconWorld', YELLOW],
+  ['pms.inventory.oversold', 'Rooms oversold', 'IconAlertTriangle', RED],
 ] as const;
 
 export type EventType = (typeof EVENTS)[number][0];
@@ -64,6 +68,8 @@ const CATEGORY = field('category', 'Category');
 const OUT_OF_ORDER = field('outOfOrder', 'Room out of order', 'boolean');
 const CURRENCY = field('currency', 'Currency');
 const CHANGED = field('changed', 'Changed fields', 'list');
+const CONNECTION = field('connectionId', 'Channel connection');
+const OTA = field('ota', 'OTA');
 
 const RESERVATION_FIELDS = [
   RESERVATION,
@@ -258,6 +264,25 @@ const EVENT_FIELDS = {
   'pms.property.changed': [PROPERTY, CHANGED],
   'pms.room_type.changed': [ROOM_TYPE, CHANGED],
   'pms.rate_plan.changed': [field('ratePlanId', 'Rate plan'), CHANGED],
+  'pms.channel.connected': [CONNECTION, PROPERTY, field('adapter', 'Channel manager')],
+  'pms.channel.failing': [CONNECTION, PROPERTY, field('error', 'Error')],
+  'pms.channel_booking.needs_attention': [
+    CONNECTION,
+    PROPERTY,
+    field('channelBookingId', 'OTA booking'),
+    OTA,
+    field('otaReference', 'OTA booking number'),
+    field('issue', 'What to fix'),
+  ],
+  'pms.inventory.oversold': [
+    PROPERTY,
+    ROOM_TYPE,
+    RESERVATION,
+    NUMBER,
+    OTA,
+    field('nights', 'Oversold nights', 'list'),
+    field('short', 'Rooms short', 'number'),
+  ],
 } satisfies Record<EventType, DataField[]>;
 
 export type PayloadOf<Type extends EventType> = Record<

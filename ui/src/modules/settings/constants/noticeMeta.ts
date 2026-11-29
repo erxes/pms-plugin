@@ -90,6 +90,18 @@ export const META: Record<NoticeKey, Meta> = {
     label: 'Guest cancelled a service',
     hint: 'A guest takes back an order staff had not accepted. Check it was not already served.',
   },
+  'pms.channel.failing': {
+    label: 'Channel connection failing',
+    hint: 'Channex has refused PMS for 30 minutes, so the OTAs get no prices or rooms.',
+  },
+  'pms.channel.needs_attention': {
+    label: 'OTA booking needs attention',
+    hint: 'An OTA booking could not be added. Its page says what to fix.',
+  },
+  'pms.channel.oversold': {
+    label: 'Rooms oversold',
+    hint: 'An OTA sold a room that was not free. Move a guest before they arrive.',
+  },
   'pms.reminder.today': {
     label: 'Today at the hotel',
     hint: 'At 7:00 hotel time: arrivals, departures and rooms to clean.',
@@ -135,6 +147,10 @@ export const GROUPS: { title: string; notices: NoticeKey[] }[] = [
     ],
   },
   { title: 'Services', notices: ['pms.service.ordered', 'pms.service.guest_cancelled'] },
+  {
+    title: 'Channels',
+    notices: ['pms.channel.failing', 'pms.channel.needs_attention', 'pms.channel.oversold'],
+  },
   {
     title: 'Reminders',
     notices: [

@@ -22,6 +22,9 @@ export const RECORDS = {
   menuCategory: record('menu_category', 'menu-categories'),
   pricingRule: record('pricing_rule', 'pricing'),
   ratePlan: record('rate_plan', 'rates'),
+  rateRestriction: record('rate_restriction', 'rate-restrictions'),
+  channel: record('channel', 'channels'),
+  channelBooking: record('channel_booking', 'channel-bookings'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),
 };

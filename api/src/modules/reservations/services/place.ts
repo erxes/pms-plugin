@@ -1,7 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { publishEvent } from '#/db/outbox.ts';
+import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import {
   assertAvailable,
@@ -114,7 +114,28 @@ export const confirmReservation = async (
 
   const confirmed = found(saved, 'reservation');
 
-  await publishEvent(tx, {
+  await announceConfirmed(tx, member, confirmed);
+
+  return confirmed;
+};
+
+export const announceCreated = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
+  publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.reservation.created',
+    entityType: 'reservation',
+    entityId: reservation.id,
+    customerId: reservation.customerId,
+    payload: {
+      ...payloadOf(reservation),
+      heldUntil: reservation.heldUntil?.toISOString() ?? null,
+    },
+    summary: `Reservation ${reservation.number}, ${reservation.checkIn} to ${reservation.checkOut}`,
+    actorUserId: member.userId,
+  });
+
+export const announceConfirmed = (tx: Tx, member: PluginMember, confirmed: ReservationRow) =>
+  publishEvent(tx, {
     orgId: member.orgId,
     type: 'pms.reservation.confirmed',
     entityType: 'reservation',
@@ -125,5 +146,33 @@ export const confirmReservation = async (
     actorUserId: member.userId,
   });
 
-  return confirmed;
+export const announceUpdated = async (
+  tx: Tx,
+  member: PluginMember,
+  change: { before: ReservationRow; after: ReservationRow; what: string; fee?: number },
+) => {
+  const { before, after, what, fee = 0 } = change;
+
+  await publishEvent(tx, {
+    orgId: member.orgId,
+    type: 'pms.reservation.updated',
+    entityType: 'reservation',
+    entityId: after.id,
+    customerId: after.customerId,
+    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what, fee },
+    summary: `Reservation ${after.number}: ${what}`,
+    actorUserId: member.userId,
+  });
+
+  if (after.totalAmount !== before.totalAmount) {
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.reservation.repriced',
+      targetType: 'reservation',
+      targetId: after.id,
+      targetLabel: after.number,
+      changes: { from: before.totalAmount, to: after.totalAmount, change: what, fee },
+    });
+  }
 };

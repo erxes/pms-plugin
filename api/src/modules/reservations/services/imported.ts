@@ -15,6 +15,7 @@ import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
 import { eq } from 'drizzle-orm';
 import { reservationColumns } from '../models/model.ts';
 import { People } from './party.ts';
+import { setPrice, spread } from './setPrice.ts';
 
 /** What one reservation from an old system looks like, and the rules for writing it as it stood. */
 const At = z.coerce.date();
@@ -84,31 +85,12 @@ export const HOLDS_ROOM = new Set<string>(['pending', 'confirmed', 'checked_in']
 export const FINISHED = new Set<string>(['checked_out', 'cancelled', 'no_show']);
 
 /** The old system kept one total, not nightly prices: it is spread over the nights. */
-export const snapshotOf = (input: Imported, plan: RatePlanRow): PriceSnapshot => {
-  const days = nightsOf(input.checkIn, input.checkOut);
-  const gross = input.totalAmount + input.discount;
-  const each = Math.floor(gross / days.length);
-
-  return {
-    ratePlanId: plan.id,
-    ratePlanCode: plan.code,
-    ratePlanName: plan.name,
-    mealPlan: plan.mealPlan,
-    nights: days.map((date, index) => ({
-      date,
-      rateId: '',
-      price: index === days.length - 1 ? gross - each * index : each,
-      tax: 0,
-    })),
-    roomTotal: gross,
+export const snapshotOf = (input: Imported, plan: RatePlanRow): PriceSnapshot =>
+  setPrice(plan, {
+    nights: spread(input.totalAmount + input.discount, nightsOf(input.checkIn, input.checkOut)),
     discount: input.discount,
-    taxPercent: 0,
-    taxIncluded: true,
-    tax: 0,
-    total: input.totalAmount,
-    quotedAt: input.createdAt.toISOString(),
-  };
-};
+    quotedAt: input.createdAt,
+  });
 
 export const assertConsistent = (input: Imported) => {
   if (input.checkOut <= input.checkIn)

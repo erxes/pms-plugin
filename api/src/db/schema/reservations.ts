@@ -14,6 +14,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { base, money, table } from '../table.ts';
+import { channelBookings } from './channelBookings.ts';
 import { customers } from './customers.ts';
 import { type CancellationTier, properties, rooms, roomTypes } from './property.ts';
 import { ratePlans } from './rates.ts';
@@ -121,6 +122,8 @@ export const reservations = table(
     specialRequests: text().notNull().default(''),
     notes: text().notNull().default(''),
     externalReference: text(),
+    /** The OTA booking it came from, when a channel manager sent it. */
+    channelBookingId: text(),
     idempotencyKey: text(),
     confirmedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
@@ -158,6 +161,14 @@ export const reservations = table(
       name: 'pms_reservations_room_fk',
       columns: [t.orgId, t.roomId],
       foreignColumns: [rooms.orgId, rooms.id],
+    }),
+    index('pms_reservations_org_channel_booking_idx')
+      .on(t.orgId, t.channelBookingId)
+      .where(sql`${t.channelBookingId} is not null`),
+    foreignKey({
+      name: 'pms_reservations_channel_booking_fk',
+      columns: [t.orgId, t.channelBookingId],
+      foreignColumns: [channelBookings.orgId, channelBookings.id],
     }),
     foreignKey({
       name: 'pms_reservations_rate_plan_fk',

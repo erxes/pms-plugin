@@ -4,7 +4,15 @@ import { eq } from 'drizzle-orm';
 import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
-import { core, NOTIFY_JOB, REMIND_JOB, VOID_INVOICES_JOB } from '#/core.ts';
+import {
+  CHANNEL_BOOKING_JOB,
+  CHANNEL_RECONCILE_JOB,
+  CHANNEL_PUSH_JOB,
+  core,
+  NOTIFY_JOB,
+  REMIND_JOB,
+  VOID_INVOICES_JOB,
+} from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { outletItems } from '#/db/schema/restaurant.ts';
@@ -13,6 +21,9 @@ import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/services/invoices.ts';
 import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
+import { pushChannel } from '#/modules/channels/services/push.ts';
+import { reconcileChannels } from '#/modules/channels/services/reconcile.ts';
+import { takeBooking } from '#/modules/channels/services/take.ts';
 import { sendReminders } from '#/modules/notifications/services/reminders/run.ts';
 import { settleBlocks } from '#/modules/rooms/services/blockClock.ts';
 import { sendNotices } from '#/modules/notifications/services/send.ts';
@@ -215,4 +226,7 @@ const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => 
   [NOTIFY_JOB]: sendNotices,
   [REMIND_JOB]: async (orgId) => (await settleBlocks(orgId)) + (await sendReminders(orgId)),
   [VOID_INVOICES_JOB]: cancelPendingInvoices,
+  [CHANNEL_PUSH_JOB]: pushChannel,
+  [CHANNEL_BOOKING_JOB]: takeBooking,
+  [CHANNEL_RECONCILE_JOB]: reconcileChannels,
 };

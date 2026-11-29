@@ -17,7 +17,8 @@ export const useReportSummary = () => {
   const summary = useQuery(
     orpc.report.summary.queryOptions({
       input: { propertyId: property?.id ?? '', from, to },
-      enabled: Boolean(property),
+      // The channels section asks for its own report.
+      enabled: Boolean(property) && params.section !== 'channels',
     }),
   );
 

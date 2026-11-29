@@ -20,6 +20,15 @@ export const REMIND_JOB = 'remind';
 
 export const VOID_INVOICES_JOB = 'void_invoices';
 
+/** Sends a connection's changed availability, prices and restrictions to its channel manager. */
+export const CHANNEL_PUSH_JOB = 'channel_push';
+
+/** Turns one booking a channel manager sent into reservations, then confirms it there. */
+export const CHANNEL_BOOKING_JOB = 'channel_booking';
+
+/** Every 10 minutes: pushes what a push missed, pulls missed bookings, flags a failing connection. */
+export const CHANNEL_RECONCILE_JOB = 'channel_reconcile';
+
 export const PERMISSIONS = {
   view: 'pms.property.view',
   propertyManage: 'pms.property.manage',
@@ -63,6 +72,8 @@ export const PERMISSIONS = {
   paymentManage: 'pms.payment.manage',
   reportView: 'pms.report.view',
   settingsManage: 'pms.settings.manage',
+  channelView: 'pms.channel.view',
+  channelManage: 'pms.channel.manage',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -87,6 +98,7 @@ const TIMELINES = [
   ['rate_plan', 'Rate plan', P.view],
   ['property', 'Property', P.view],
   ['room_type', 'Room type', P.view],
+  ['channel', 'Channel connection', P.channelView],
 ] as const;
 
 export const manifest = {
@@ -118,6 +130,8 @@ export const manifest = {
     'users:read',
     // The hotel's website, where guests sign in (`modules/website/services/corePortal.ts`).
     'portals:write',
+    // The channel manager's API key (`modules/channels/services/accounts.ts`).
+    'secrets:write',
   ],
   subscriptions: [
     'core.payment.*',
@@ -131,6 +145,23 @@ export const manifest = {
     { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: VOID_INVOICES_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
+    { name: CHANNEL_PUSH_JOB, retry: { attempts: 10, delay: 30, maxDelay: 900 } },
+    { name: CHANNEL_BOOKING_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
+    {
+      name: CHANNEL_RECONCILE_JOB,
+      cron: '*/10 * * * *',
+      retry: { attempts: 3, delay: 60, maxDelay: 300 },
+    },
+  ],
+  // One per channel manager adapter, keyed by it (`pms_channel_accounts.adapter`).
+  integrations: [
+    {
+      key: 'channex',
+      name: 'Channex',
+      summary: 'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex',
+      category: 'productivity',
+      permission: P.channelManage,
+    },
   ],
   ...EVENT_MANIFEST,
   notificationKinds: NOTIFICATION_KINDS,
@@ -187,6 +218,8 @@ export const manifest = {
     permission(P.paymentManage, 'Ask for payments, record and refund them'),
     permission(P.reportView, 'View the overview and reports'),
     permission(P.settingsManage, 'Change property management settings'),
+    permission(P.channelView, 'View channel connections and the bookings OTAs send'),
+    permission(P.channelManage, 'Connect, map and run channel connections'),
   ],
   permissionSets: permissionSetsOf(PERMISSIONS),
   assistant: { skills: ASSISTANT_SKILLS },

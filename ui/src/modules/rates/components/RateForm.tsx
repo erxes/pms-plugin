@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Checkbox, PanelFormRow, toAmountInput } from 'erxes-ui';
+import { toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
@@ -7,35 +7,8 @@ import type { Rate, RoomType } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import { WEEKDAYS } from '@/rates/constants/rateOptions.ts';
-import { useWeekdayName } from '@/rates/hooks/useWeekdayName.ts';
+import { WeekdaysRow } from '@/rates/components/WeekdaysRow.tsx';
 import { fieldsOf } from '@/rates/utils/rateFields.ts';
-
-const Weekdays = ({ rate }: { rate?: Rate }) => {
-  const { t } = useTranslation('pms');
-  const nameOf = useWeekdayName();
-
-  return (
-    <PanelFormRow
-      label={t('Weekdays')}
-      icon={FIELD_ICONS.date}
-      hint={t('weekdays-hint', 'None: every day')}
-    >
-      <span className="flex flex-wrap gap-3 text-xs">
-        {WEEKDAYS.map((day) => (
-          <label key={day} className="flex items-center gap-1">
-            <Checkbox
-              name="daysOfWeek"
-              value={String(day)}
-              defaultChecked={rate?.daysOfWeek?.includes(day) ?? false}
-            />
-            {nameOf(day)}
-          </label>
-        ))}
-      </span>
-    </PanelFormRow>
-  );
-};
 
 const money = { icon: FIELD_ICONS.amount, type: 'number', min: 0, step: 'any' };
 
@@ -108,7 +81,7 @@ export const RateForm = ({
         hint={t('rate-dates-hint', 'Empty: every day')}
         defaultValue={{ from: rate?.dateFrom ?? '', to: rate?.dateTo ?? '' }}
       />
-      <Weekdays rate={rate} />
+      <WeekdaysRow days={rate?.daysOfWeek} />
     </PanelForm>
   );
 };

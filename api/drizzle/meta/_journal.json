@@ -211,6 +211,13 @@
       "when": 1795900904760,
       "tag": "0029_reservation_number_format",
       "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1795927713482,
+      "tag": "0030_channels",
+      "breakpoints": true
     }
   ]
 }

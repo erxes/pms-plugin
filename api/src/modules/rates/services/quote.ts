@@ -5,6 +5,7 @@ import type { PriceSnapshot as Snapshot } from '#/db/schema/reservations.ts';
 import { daysBetween, MAX_NIGHTS, nightsOf, weekdayOf } from '#/lib/dates.ts';
 import type { RoomTypeRow } from '#/modules/inventory/availability.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { assertOpen } from '#/modules/rates/services/restrictions.ts';
 import { taxOn, totalled } from '#/modules/rates/utils/pricing.ts';
 import { loadRoomPricing, roomPriceFor, type RoomPricing } from './roomPricing.ts';
 
@@ -133,6 +134,19 @@ export const baseNights = async (tx: Tx, request: QuoteRequest) => {
 
   assertLength(plan, dates.length);
   assertFits(roomType, request);
+
+  // A sale keeps to the restrictions; a kept price (a stay already sold) does not.
+  if (!request.keep) {
+    await assertOpen(tx, {
+      propertyId: plan.propertyId,
+      ratePlanId: plan.id,
+      parentId: plan.parentId,
+      roomTypeId: roomType.id,
+      checkIn: request.checkIn,
+      checkOut: request.checkOut,
+      dates,
+    });
+  }
 
   const { ratePlanId, adjustPercent } = pricedBy(plan);
 

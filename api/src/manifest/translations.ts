@@ -52,6 +52,10 @@ const mn = {
   'Property changed': 'Буудал өөрчлөгдсөн',
   'Room type changed': 'Өрөөний төрөл өөрчлөгдсөн',
   'Rate plan changed': 'Үнийн төлөвлөгөө өөрчлөгдсөн',
+  'Channel connection started': 'Сувгийн холболт эхэллээ',
+  'Channel connection failing': 'Сувгийн холболт алдаатай',
+  'OTA booking needs attention': 'OTA захиалгад анхаарал хэрэгтэй',
+  'Rooms oversold': 'Өрөө илүү зарагдсан',
 
   // Event fields, as automations show them.
   'Reservation number': 'Захиалгын дугаар',
@@ -116,6 +120,14 @@ const mn = {
   'Wanted at': 'Хүссэн цаг',
   Note: 'Тэмдэглэл',
   'Done at': 'Гүйцэтгэсэн цаг',
+  'Channel connection': 'Сувгийн холболт',
+  'Channel manager': 'Суваг менежер',
+  Error: 'Алдаа',
+  'OTA booking': 'OTA захиалга',
+  'OTA booking number': 'OTA захиалгын дугаар',
+  'What to fix': 'Юуг засах',
+  'Oversold nights': 'Илүү зарагдсан шөнө',
+  'Rooms short': 'Дутуу өрөө',
 
   // Notification kinds.
   'New reservation': 'Шинэ захиалга',
@@ -206,7 +218,13 @@ const mn = {
   'Sees the orders sent to the kitchen and marks them ready':
     'Гал тогоонд ирсэн захиалгыг харж, бэлэн болсныг тэмдэглэнэ',
   'Revenue manager': 'Орлогын менежер',
-  'Rates, reports and price overrides': 'Үнэ, тайлан, үнийн өөрчлөлт',
+  'Rates, channels, reports and price overrides': 'Үнэ, суваг, тайлан, үнийн өөрчлөлт',
+  'View channel connections and the bookings OTAs send':
+    'Сувгийн холболт, OTA-аас ирсэн захиалгыг харах',
+  'Connect, map and run channel connections': 'Сувгийн холболт үүсгэх, тохируулах, ажиллуулах',
+  Channex: 'Channex',
+  'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex':
+    'Booking.com, Expedia, Trip.com, Airbnb дээр Channex-ээр дамжуулан өрөө зарах',
 
   // The customer filter's relations.
   'Hotel reservations': 'Зочид буудлын захиалга',
@@ -287,6 +305,11 @@ export const NOTICE_TEXTS = {
   '{{property}}: past check-out ({{time}}), {{guests}}':
     '{{property}}: гарах цаг ({{time}}) өнгөрсөн захиалга {{guests}}',
   'Cleaning overdue: room {{room}}': 'Цэвэрлэгээ хоцорлоо: {{room}} өрөө',
+  '{{property}}: OTAs are not getting updates': '{{property}}: OTA-д мэдээлэл очихгүй байна',
+  '{{ota}} booking {{reference}} needs attention':
+    '{{ota}}-ийн {{reference}} захиалгад анхаарал хэрэгтэй',
+  '{{roomType}} oversold by {{short}}: {{dates}}':
+    '{{roomType}} {{short}} өрөөгөөр илүү зарагдлаа: {{dates}}',
 };
 
 export const TRANSLATIONS = { mn: { ...mn, ...NOTICE_TEXTS } } satisfies PluginTranslations;

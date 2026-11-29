@@ -5,6 +5,7 @@ import { CANCELLED_ONLINE } from '#/modules/reservations/models/model.ts';
 import { amount, day, folioFacts, reservationFacts, stayLine } from '../queries/facts.ts';
 import { Facts, type Message, type NoticeEvent } from '../types/model.ts';
 import type { NoticeKey } from '../rules/notices.ts';
+import { channelMessage } from './channelMessages.ts';
 import { type NoticeText, said, type Values } from './words.ts';
 import { serviceMessage, workMessage } from './workMessages.ts';
 
@@ -184,6 +185,8 @@ export const messageOf = (tx: Tx, notice: NoticeKey, event: NoticeEvent) => {
   if (notice.startsWith('pms.availability.')) return availabilityMessage(tx, notice, event);
 
   if (notice.startsWith('pms.service.')) return serviceMessage(tx, notice, event);
+
+  if (notice.startsWith('pms.channel.')) return channelMessage(tx, notice, event);
 
   return workMessage(tx, notice, event);
 };

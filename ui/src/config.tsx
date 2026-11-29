@@ -20,6 +20,8 @@ import { folioContacts } from '@/folios/records/folioRecord.ts';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { registerConfigWords } from './configWords.ts';
 import { descriptionTab, slot, translationsTab } from '~/lib/slot.ts';
+import { CHANNEL_INTEGRATIONS, CHANNEL_RECORDS } from '@/channels/records/channelRecords.ts';
+import { RESTRICTION_RECORDS } from '@/rates/records/restrictionRecords.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
@@ -184,6 +186,8 @@ export const CONFIG: IUIConfig = {
     },
     ...SERVICE_RECORDS,
     ...RESTAURANT_RECORDS,
+    ...RESTRICTION_RECORDS,
+    ...CHANNEL_RECORDS,
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',
@@ -254,6 +258,7 @@ export const CONFIG: IUIConfig = {
     },
   ],
   settings: [{ path: '/pms/settings', label: 'Property management', icon: IconSettings }],
+  integrations: CHANNEL_INTEGRATIONS,
   recordSections: [
     {
       contentType: CUSTOMER_TYPE,

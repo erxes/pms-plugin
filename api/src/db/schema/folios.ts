@@ -4,6 +4,9 @@ import { base, money, quantity, table } from '../table.ts';
 import { PAYMENT_METHODS, properties } from './property.ts';
 import { reservations } from './reservations.ts';
 
+/** How a folio was paid: the desk's methods, and `ota` for money an OTA took and pays on. */
+export const FOLIO_PAYMENT_METHODS = [...PAYMENT_METHODS, 'ota'] as const;
+
 export const FOLIO_STATUSES = ['open', 'closed'] as const;
 export const ITEM_KINDS = ['room', 'service', 'fee', 'adjustment', 'discount'] as const;
 
@@ -87,7 +90,7 @@ export const folioPayments = table(
   {
     ...base(),
     folioId: text().notNull(),
-    method: text({ enum: PAYMENT_METHODS }).notNull().default('invoice'),
+    method: text({ enum: FOLIO_PAYMENT_METHODS }).notNull().default('invoice'),
     invoiceId: text(),
     reference: text().notNull().default(''),
     amount: money().notNull(),

@@ -132,6 +132,23 @@ const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' |
   return { none: 0, first_night: firstNight, full: reservation.totalAmount }[charge];
 };
 
+const cancelled = (
+  tx: Tx,
+  member: PluginMember,
+  reservation: ReservationRow,
+  { reason, fee, today }: { reason: string; fee: number; today: string },
+) =>
+  end(tx, member, {
+    reservation,
+    status: 'cancelled',
+    type: 'pms.reservation.cancelled',
+    reason,
+    fee,
+    feeLabel: 'Cancellation fee',
+    feeSource: SYSTEM_SOURCES.cancellationFee,
+    today,
+  });
+
 const Cancelling = z.object({ id: Id, reason: Short.min(1), waiveFee: z.boolean().default(false) });
 
 export const cancelReservation = async (
@@ -165,16 +182,30 @@ export const cancelReservation = async (
     needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
   }
 
-  return end(tx, member, {
-    reservation,
-    status: 'cancelled',
-    type: 'pms.reservation.cancelled',
+  return cancelled(tx, member, reservation, {
     reason: input.reason,
     fee: input.waiveFee ? 0 : due,
-    feeLabel: 'Cancellation fee',
-    feeSource: SYSTEM_SOURCES.cancellationFee,
     today,
   });
+};
+
+/**
+ * Cancels on another system's terms: an OTA cancels a booking it sold and says what the guest
+ * still owes, so its fee is posted instead of the one the hotel's policy would give.
+ */
+export const cancelWithFee = async (
+  tx: Tx,
+  member: PluginMember,
+  input: { id: string; reason: string; fee: number },
+) => {
+  const reservation = await lockReservation(tx, input.id);
+
+  assertBefore(reservation, ['pending', 'confirmed']);
+
+  const property = await loadProperty(tx, reservation.propertyId);
+  const { today } = await rulesFor(tx, member, property);
+
+  return cancelled(tx, member, reservation, { reason: input.reason, fee: input.fee, today });
 };
 
 const cancel = writes(PERMISSIONS.reservationCancel)

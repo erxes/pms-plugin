@@ -1,4 +1,10 @@
 import type { RouterClient } from '@orpc/server';
+import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
+import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
+import { connectionProcedures } from '#/modules/channels/procedures/channels.ts';
+import { listingProcedures } from '#/modules/channels/procedures/listing.ts';
+import { mappingProcedures } from '#/modules/channels/procedures/mapping.ts';
+import { sellingProcedures } from '#/modules/channels/procedures/selling.ts';
 import { folioProcedures } from '#/modules/folios/procedures/folios.ts';
 import { paymentProcedures } from '#/modules/folios/procedures/payments.ts';
 import { receiptProcedures } from '#/modules/folios/procedures/receipts.ts';
@@ -6,6 +12,7 @@ import { guestProcedures } from '#/modules/guests/procedures/guests.ts';
 import { housekeepingProcedures } from '#/modules/housekeeping/procedures/tasks.ts';
 import { calendarProcedures } from '#/modules/inventory/procedures/calendar.ts';
 import { holdProcedures } from '#/modules/inventory/procedures/holds.ts';
+import { oversoldProcedures } from '#/modules/inventory/procedures/oversold.ts';
 import {
   accommodationProcedures,
   availabilityProcedures,
@@ -18,6 +25,7 @@ import { propertyProcedures } from '#/modules/properties/procedures/properties.t
 import { remove as removeProperty } from '#/modules/properties/procedures/remove.ts';
 import { roomTypeProcedures } from '#/modules/properties/procedures/roomTypes.ts';
 import { ratePlanProcedures } from '#/modules/rates/procedures/plans.ts';
+import { restrictionProcedures } from '#/modules/rates/procedures/restrictions.ts';
 import { rateProcedures } from '#/modules/rates/procedures/rules.ts';
 import { reportProcedures } from '#/modules/reports/procedures/reports.ts';
 import {
@@ -56,11 +64,13 @@ export const router = {
   room: { ...roomProcedures, ...blockProcedures },
   ratePlan: ratePlanProcedures,
   rate: rateProcedures,
+  restriction: restrictionProcedures,
   pricingRule: pricingProcedures,
   availability: availabilityProcedures,
   accommodation: accommodationProcedures,
   calendar: calendarProcedures,
   inventoryHold: { ...holdProcedures, ...holdConfirmProcedures },
+  inventory: oversoldProcedures,
   guest: guestProcedures,
   reservation: {
     ...reservationProcedures,
@@ -83,6 +93,14 @@ export const router = {
   receipt: receiptProcedures,
   report: reportProcedures,
   waiting: waitingProcedures,
+  channel: {
+    ...accountProcedures,
+    ...connectionProcedures,
+    ...mappingProcedures,
+    ...sellingProcedures,
+  },
+  channelBooking: bookingProcedures,
+  channelListing: listingProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

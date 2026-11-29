@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
+import { addDays, daysBetween } from '#/lib/dates.ts';
+import { fail } from '#/lib/errors.ts';
 
 export const Day = z.object({
   day: z.string(),
@@ -22,6 +24,19 @@ export interface Period {
   to: string;
   base: (typeof OCCUPANCY_BASES)[number];
 }
+
+const MAX_DAYS = 366;
+
+/** The day after `to`: a report covers YYYY-MM-DD from..to, both days included, 1 to 366 days. */
+export const periodEnd = (from: string, to: string) => {
+  const end = addDays(to, 1);
+  const length = daysBetween(from, end);
+
+  if (length < 1 || length > MAX_DAYS)
+    throw fail('TOO_MANY_DAYS', `A report covers 1 to ${MAX_DAYS} days`, { max: MAX_DAYS });
+
+  return end;
+};
 
 const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
 
