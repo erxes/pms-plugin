@@ -35,7 +35,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
 
   const name = 'Өрөөний арван хувийн хөнгөлөлт';
 
-  await page.goto(`/pms/settings/numbering?property=${propertyId}`);
+  await page.goto(`/pms/rates?property=${propertyId}`);
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('button', { name: /Буудал солих/u })).toContainText(
     hotel.property.name,
@@ -97,9 +97,6 @@ test('a rate editor can inspect a draft but cannot publish it', async ({
   await page.goto(`/pms/pricing?property=${hotel.property.id}`);
   await expect(page.getByRole('table').getByText(rule.name, { exact: true })).toBeVisible();
   const sidebar = page.getByRole('complementary');
-  await sidebar.getByRole('link', { name: 'Тохиргоо', exact: true }).click();
-  await expect(page).toHaveURL(/\/pms\/settings\/pricing(?:\?|$)/u);
-  await expect(sidebar.getByText('Мөнгө', { exact: true })).toBeVisible();
   await expect(sidebar.getByRole('link', { name: 'Үнийн дүрмүүд', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -127,12 +124,10 @@ test('a property viewer cannot administer pricing rules', async ({
 }) => {
   await asMember(api, hotel.property.code, ['pms.property.view']);
 
-  for (const path of ['/pms/pricing', '/pms/settings/pricing']) {
-    await page.goto(`${path}?property=${hotel.property.id}`);
-    await expect(page.getByText(/Та .* нээх эрхгүй/u)).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Үнийн дүрмүүд', exact: true })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Шинэ үнийн дүрэм' })).toHaveCount(0);
-  }
+  await page.goto(`/pms/pricing?property=${hotel.property.id}`);
+  await expect(page.getByText(/Та .* нээх эрхгүй/u)).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Үнийн дүрмүүд', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Шинэ үнийн дүрэм' })).toHaveCount(0);
 
   const viewer = await pluginClient(page.request, baseURL, pluginURL);
   await expect(

@@ -49,8 +49,8 @@ test('a range and a pasted room number are previewed and added in one batch', as
   await list.fill('031..050\nA-51');
   await page.getByRole('textbox', { name: 'Давхар' }).fill('3');
   await expect(page.getByText('Нэмэх өрөө (21)')).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: '031' })).toBeVisible();
-  await expect(page.getByRole('listitem').filter({ hasText: 'A-51' })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /^031$/u })).toBeVisible();
+  await expect(page.getByRole('listitem').filter({ hasText: /^A-51$/u })).toBeVisible();
   await expectMongolian(page);
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Өрөөнүүдийг үүсгэх' }).click();

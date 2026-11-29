@@ -181,7 +181,7 @@ another system with `sourceType` and `sourceId` is posted once however often it 
 
 ### Automatic pricing
 
-Rate managers can open **Pricing rules** from the PMS sidebar or from **Settings → Money**. Each draft belongs to one property and one sale type. A member with rate publishing permission can activate it. **Try a price** checks the saved rule, even in draft, using the property's clock. The preview changes no orders.
+Rate managers open **Pricing rules** from the PMS sidebar. Each draft belongs to one property and one sale type. A member with rate publishing permission can activate it. **Try a price** checks the saved rule, even in draft, using the property's clock. The preview changes no orders.
 
 Product selection uses the linked core product. Dish category selection uses the category on the menu item. An excluded product does not qualify. Every matching rule starts at the same base unit price. The lowest eligible price wins. A rule can set a fixed unit price, subtract an amount, or take a percentage off. Money is rounded in minor units and a price can reach zero. For example, three dishes at 10,000 with 10% off from three units cost 27,000 before additional tax. Quantity conditions count nights for a room, units of the same product in a restaurant basket, or units in one service request. The subtotal threshold uses the gross basket before discount and tax. Staff discounts are applied separately after automatic pricing.
 
