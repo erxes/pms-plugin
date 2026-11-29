@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { RecordTable, useOpenRecord } from 'erxes-ui';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { column, CursorTable, moreColumn, TextCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -131,8 +131,7 @@ export const MenuPage = () => {
       recordType={TYPE}
       id="pms-menu"
       fields={useFields(categories, filters.propertyId)}
-      count={menu.data ? rows.length : undefined}
-      capped={menu.hasNextPage}
+      count={totalOf(menu.data)}
       action={manage && <AddButton recordType={TYPE}>{t('Add a dish or drink')}</AddButton>}
     >
       <CursorTable

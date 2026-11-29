@@ -7,7 +7,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
-import { Page, pageBy } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageBy, pageOutput } from '#/lib/pagination.ts';
 import {
   assertProfileAllowed,
   customerOf,
@@ -42,9 +42,9 @@ const list = reads(PERMISSIONS.guestView)
       'List guests newest first; search name, email or phone; ID documents hidden without permission',
   })
   .input(Page.extend(Narrow.shape))
-  .output(z.object({ items: z.array(Guest), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Guest))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await tx
+    const query = tx
       .select(guestColumns)
       .from(customers)
       .where(
@@ -58,13 +58,17 @@ const list = reads(PERMISSIONS.guestView)
             ? sql`(${customers.createdAt}, ${customers.customerId}) < (select c.created_at, c.customer_id from pms_customers c where c.customer_id = ${input.cursor})`
             : undefined,
         ),
-      )
+      );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(customers.createdAt), desc(customers.customerId))
       .limit(input.limit + 1);
 
     const page = pageBy(rows, input.limit, (guest) => guest.customerId);
 
-    return { items: page.items.map(shownTo(member)), nextCursor: page.nextCursor };
+    return { items: page.items.map(shownTo(member)), nextCursor: page.nextCursor, ...total };
   });
 
 const get = reads(PERMISSIONS.guestView)

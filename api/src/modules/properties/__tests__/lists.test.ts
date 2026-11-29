@@ -13,24 +13,31 @@ describe('lists the filter bar narrows', () => {
     const second = await hotel(client);
 
     const lists = [
-      { list: client.property.list, expected: second.property.id },
-      { list: client.roomType.list, expected: second.roomType.id },
-      { list: client.ratePlan.list, expected: second.plan.id },
-      { list: client.room.list, expected: second.rooms.at(-1)?.id },
+      { list: client.property.list, expected: second.property.id, total: 2 },
+      { list: client.roomType.list, expected: second.roomType.id, total: 2 },
+      { list: client.ratePlan.list, expected: second.plan.id, total: 2 },
+      { list: client.room.list, expected: second.rooms.at(-1)?.id, total: 4 },
     ];
 
-    for (const { list, expected } of lists) {
+    for (const { list, expected, total } of lists) {
       const page = await list({ limit: 1 });
 
       expect(page.items.map(({ id }) => id)).toEqual([expected]);
       expect(page.nextCursor).toBe(expected);
+      expect(page.totalCount).toBe(total);
 
       const next = await list({ cursor: page.nextCursor ?? '', limit: 20 });
 
       expect(next.items).not.toContainEqual(page.items[0]);
       expect(next.items.length).toBeGreaterThan(0);
       expect(next.nextCursor).toBeNull();
+      expect(next).not.toHaveProperty('totalCount');
+      await expect(list({})).resolves.not.toHaveProperty('totalCount');
     }
+
+    await expect(
+      client.room.list({ limit: 1, propertyId: first.property.id }),
+    ).resolves.toMatchObject({ totalCount: 2 });
 
     await expect(
       clientAs(newOrg()).property.list({ limit: 1, cursor: first.property.id }),

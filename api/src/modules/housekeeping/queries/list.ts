@@ -8,7 +8,7 @@ import { found } from '#/lib/errors.ts';
 import { reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Task, taskColumns } from '../models/model.ts';
 
 const Listed = Task.extend({ roomNumber: z.string(), propertyName: z.string() });
@@ -52,27 +52,30 @@ export const list = reads(PERMISSIONS.housekeepingView)
       roomId: Id.optional(),
     }),
   )
-  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Listed))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await selectListed(tx)
-      .where(
-        and(
-          input.propertyId ? eq(housekeepingTasks.propertyId, input.propertyId) : undefined,
-          narrowed(input, {
-            fields: FILTER,
-            search: [rooms.number, housekeepingTasks.notes],
-            userId: member.userId,
-          }),
-          input.statuses?.length ? inArray(housekeepingTasks.status, input.statuses) : undefined,
-          input.assigneeId ? eq(housekeepingTasks.assigneeId, input.assigneeId) : undefined,
-          input.roomId ? eq(housekeepingTasks.roomId, input.roomId) : undefined,
-          input.cursor
-            ? sql`(${housekeepingTasks.createdAt}, ${housekeepingTasks.id}) < (select t.created_at, t.id from pms_housekeeping_tasks t where t.id = ${input.cursor})`
-            : undefined,
-        ),
-      )
+    const query = selectListed(tx).where(
+      and(
+        input.propertyId ? eq(housekeepingTasks.propertyId, input.propertyId) : undefined,
+        narrowed(input, {
+          fields: FILTER,
+          search: [rooms.number, housekeepingTasks.notes],
+          userId: member.userId,
+        }),
+        input.statuses?.length ? inArray(housekeepingTasks.status, input.statuses) : undefined,
+        input.assigneeId ? eq(housekeepingTasks.assigneeId, input.assigneeId) : undefined,
+        input.roomId ? eq(housekeepingTasks.roomId, input.roomId) : undefined,
+        input.cursor
+          ? sql`(${housekeepingTasks.createdAt}, ${housekeepingTasks.id}) < (select t.created_at, t.id from pms_housekeeping_tasks t where t.id = ${input.cursor})`
+          : undefined,
+      ),
+    );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(housekeepingTasks.createdAt), desc(housekeepingTasks.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });

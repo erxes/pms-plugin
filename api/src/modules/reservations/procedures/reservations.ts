@@ -28,7 +28,7 @@ import {
   shownTo,
 } from '#/modules/guests/link.ts';
 import { Day, Id } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Stay, stayOfReservation } from '#/modules/stays/models/model.ts';
 import { linkGuests } from '../services/party.ts';
 import {
@@ -104,49 +104,52 @@ const list = reads(PERMISSIONS.reservationView)
       unassigned: z.boolean().optional(),
     }),
   )
-  .output(z.object({ items: z.array(ReservationListed), nextCursor: z.string().nullable() }))
+  .output(pageOutput(ReservationListed))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await selectListed(tx)
-      .where(
-        and(
-          input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
-          input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
-          unlessArchived(input, reservations.archivedAt),
-          narrowed(input, {
-            fields: FILTER,
-            search: [
-              reservations.number,
-              reservations.externalReference,
-              booker.name,
-              booker.email,
-              booker.phone,
-              customers.name,
-              customers.email,
-              customers.phone,
-            ],
-            userId: member.userId,
-          }),
-          input.from ? gt(reservations.checkOut, input.from) : undefined,
-          input.to ? lt(reservations.checkIn, input.to) : undefined,
-          input.arrivingOn ? eq(reservations.checkIn, input.arrivingOn) : undefined,
-          input.departingOn ? eq(reservations.checkOut, input.departingOn) : undefined,
-          input.groupId ? eq(reservations.groupId, input.groupId) : undefined,
-          input.unassigned ? isNull(reservations.roomId) : undefined,
-          input.customerId
-            ? or(
-                eq(reservations.customerId, input.customerId),
-                sql`exists (select 1 from pms_reservation_guests rg where rg.reservation_id = ${reservations.id} and rg.customer_id = ${input.customerId})`,
-              )
-            : undefined,
-          input.cursor
-            ? sql`(${reservations.createdAt}, ${reservations.id}) < (select r.created_at, r.id from pms_reservations r where r.id = ${input.cursor})`
-            : undefined,
-        ),
-      )
+    const query = selectListed(tx).where(
+      and(
+        input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
+        input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
+        unlessArchived(input, reservations.archivedAt),
+        narrowed(input, {
+          fields: FILTER,
+          search: [
+            reservations.number,
+            reservations.externalReference,
+            booker.name,
+            booker.email,
+            booker.phone,
+            customers.name,
+            customers.email,
+            customers.phone,
+          ],
+          userId: member.userId,
+        }),
+        input.from ? gt(reservations.checkOut, input.from) : undefined,
+        input.to ? lt(reservations.checkIn, input.to) : undefined,
+        input.arrivingOn ? eq(reservations.checkIn, input.arrivingOn) : undefined,
+        input.departingOn ? eq(reservations.checkOut, input.departingOn) : undefined,
+        input.groupId ? eq(reservations.groupId, input.groupId) : undefined,
+        input.unassigned ? isNull(reservations.roomId) : undefined,
+        input.customerId
+          ? or(
+              eq(reservations.customerId, input.customerId),
+              sql`exists (select 1 from pms_reservation_guests rg where rg.reservation_id = ${reservations.id} and rg.customer_id = ${input.customerId})`,
+            )
+          : undefined,
+        input.cursor
+          ? sql`(${reservations.createdAt}, ${reservations.id}) < (select r.created_at, r.id from pms_reservations r where r.id = ${input.cursor})`
+          : undefined,
+      ),
+    );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(reservations.createdAt), desc(reservations.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });
 
 const detailOf = async (tx: Tx, id: string) => {

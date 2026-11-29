@@ -1,4 +1,4 @@
-import { action, openReservation } from './desk.ts';
+import { action, moreAction, openReservation } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 
 // A member far from the hotel: UTC-11 against the hotel's UTC+14, a day or two apart at any
@@ -28,7 +28,8 @@ test('the desk works on the hotel’s date, not the browser’s', async ({ page,
   const detail = await openReservation(page, reservation);
 
   await expect(action(detail, 'Бүртгэх')).toBeVisible();
-  await expect(action(detail, 'Ирээгүй')).toBeVisible();
+  await expect(await moreAction(detail, 'Ирээгүй')).toBeVisible();
+  await page.keyboard.press('Escape');
 
   // The calendar opens on the hotel's today.
   await page.goto('/pms/calendar');

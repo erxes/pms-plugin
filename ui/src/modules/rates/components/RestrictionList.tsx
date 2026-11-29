@@ -50,24 +50,24 @@ const useColumns = (
 
   return [
     moreColumn<Restriction>(onOpen),
-    column<Restriction>('dates', t('Dates'), FIELD_ICONS.date, 220, (row) => (
+    column<Restriction>('dates', t('Dates'), FIELD_ICONS.date, 180, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>
         <RestrictionDates restriction={row} />
       </NameCell>
     )),
-    column<Restriction>('daysOfWeek', t('Weekdays'), FIELD_ICONS.date, 180, (row) => (
+    column<Restriction>('daysOfWeek', t('Weekdays'), FIELD_ICONS.date, 140, (row) => (
       <TextCell>{text.days(row.daysOfWeek)}</TextCell>
     )),
-    column<Restriction>('rules', t('Restricts'), IconCalendarOff, 260, (row) => (
+    column<Restriction>('rules', t('Restricts'), IconCalendarOff, 220, (row) => (
       <TextCell>{text.rules(row)}</TextCell>
     )),
-    column<Restriction>('roomType', t('Room type'), FIELD_ICONS.roomType, 180, (row) => (
+    column<Restriction>('roomType', t('Room type'), FIELD_ICONS.roomType, 150, (row) => (
       <TextCell>{row.roomTypeId ? typeNames.get(row.roomTypeId) : t('All room types')}</TextCell>
     )),
-    column<Restriction>('ratePlan', t('Rate plan'), FIELD_ICONS.ratePlan, 180, (row) => (
+    column<Restriction>('ratePlan', t('Rate plan'), FIELD_ICONS.ratePlan, 150, (row) => (
       <TextCell>{row.ratePlanId ? planNames.get(row.ratePlanId) : t('All rate plans')}</TextCell>
     )),
-    column<Restriction>('appliesTo', t('Applies to'), IconBroadcast, 180, (row) => (
+    column<Restriction>('appliesTo', t('Applies to'), IconBroadcast, 140, (row) => (
       <TextCell>{text.scopes[row.appliesTo]}</TextCell>
     )),
   ];

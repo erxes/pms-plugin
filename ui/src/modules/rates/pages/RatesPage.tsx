@@ -4,7 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useQueryStates } from 'nuqs';
 import { useTranslation } from 'react-i18next';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -90,9 +90,6 @@ const useColumns = (
     column<RatePlan>('code', t('Code'), FIELD_ICONS.code, 110, (row) => (
       <TextCell>{row.code}</TextCell>
     )),
-    column<RatePlan>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
     column<RatePlan>('mealPlan', t('Meals'), FIELD_ICONS.mealPlan, 140, (row) => (
       <TextCell>{valueName(row.mealPlan)}</TextCell>
     )),
@@ -142,8 +139,7 @@ const RatePlans = () => {
       id="pms-rates"
       nav={<RateSections active="plans" />}
       fields={useFields()}
-      count={plans.data ? rows.length : undefined}
-      capped={plans.hasNextPage}
+      count={totalOf(plans.data)}
       action={
         can('pms.rate.manage') && <AddButton recordType={TYPE}>{t('New rate plan')}</AddButton>
       }

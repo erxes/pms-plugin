@@ -151,18 +151,18 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       form: (done) => <AddChargeForm folio={folio} done={done} />,
     },
     {
-      key: 'adjust',
-      label: t('Adjust or discount'),
-      icon: IconAdjustments,
-      hidden: !editable || !can('pms.folio.adjust'),
-      form: (done) => <AdjustForm folio={folio} done={done} />,
-    },
-    {
       key: 'record',
       label: t('Record payment'),
       icon: IconCash,
       hidden: !takePayments || !methods.recorded.length,
       form: (done) => <RecordPaymentForm folio={folio} done={done} />,
+    },
+    {
+      key: 'adjust',
+      label: t('Adjust or discount'),
+      icon: IconAdjustments,
+      hidden: !editable || !can('pms.folio.adjust'),
+      form: (done) => <AdjustForm folio={folio} done={done} />,
     },
     {
       key: 'request',

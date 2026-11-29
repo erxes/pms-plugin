@@ -8,7 +8,7 @@ import { found } from '#/lib/errors.ts';
 import { reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Order, orderColumns } from '../models/model.ts';
 
 const Listed = Order.extend({ roomNumber: z.string().nullable(), propertyName: z.string() });
@@ -58,27 +58,30 @@ export const list = reads(PERMISSIONS.maintenanceView)
       assigneeId: Id.optional(),
     }),
   )
-  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Listed))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await selectListed(tx)
-      .where(
-        and(
-          input.propertyId ? eq(maintenanceOrders.propertyId, input.propertyId) : undefined,
-          narrowed(input, {
-            fields: FILTER,
-            search: [maintenanceOrders.number, maintenanceOrders.description, rooms.number],
-            userId: member.userId,
-          }),
-          input.statuses?.length ? inArray(maintenanceOrders.status, input.statuses) : undefined,
-          input.roomId ? eq(maintenanceOrders.roomId, input.roomId) : undefined,
-          input.assigneeId ? eq(maintenanceOrders.assigneeId, input.assigneeId) : undefined,
-          input.cursor
-            ? sql`(${maintenanceOrders.createdAt}, ${maintenanceOrders.id}) < (select o.created_at, o.id from pms_maintenance_orders o where o.id = ${input.cursor})`
-            : undefined,
-        ),
-      )
+    const query = selectListed(tx).where(
+      and(
+        input.propertyId ? eq(maintenanceOrders.propertyId, input.propertyId) : undefined,
+        narrowed(input, {
+          fields: FILTER,
+          search: [maintenanceOrders.number, maintenanceOrders.description, rooms.number],
+          userId: member.userId,
+        }),
+        input.statuses?.length ? inArray(maintenanceOrders.status, input.statuses) : undefined,
+        input.roomId ? eq(maintenanceOrders.roomId, input.roomId) : undefined,
+        input.assigneeId ? eq(maintenanceOrders.assigneeId, input.assigneeId) : undefined,
+        input.cursor
+          ? sql`(${maintenanceOrders.createdAt}, ${maintenanceOrders.id}) < (select o.created_at, o.id from pms_maintenance_orders o where o.id = ${input.cursor})`
+          : undefined,
+      ),
+    );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(maintenanceOrders.createdAt), desc(maintenanceOrders.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });

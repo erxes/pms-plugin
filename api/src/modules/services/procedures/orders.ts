@@ -13,7 +13,7 @@ import { postCharge } from '#/modules/folios/procedures/charges.ts';
 import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id, Short } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   assertIn,
   labelOf,
@@ -106,29 +106,32 @@ const list = reads(PERMISSIONS.serviceView)
       statuses: z.array(z.enum(SERVICE_ORDER_STATUSES)).max(4).optional(),
     }),
   )
-  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Listed))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await selectListed(tx)
-      .where(
-        and(
-          input.propertyId ? eq(serviceOrders.propertyId, input.propertyId) : undefined,
-          input.reservationId ? eq(serviceOrders.reservationId, input.reservationId) : undefined,
-          input.serviceId ? eq(serviceOrders.serviceId, input.serviceId) : undefined,
-          input.statuses?.length ? inArray(serviceOrders.status, input.statuses) : undefined,
-          narrowed(input, {
-            fields: FILTER,
-            search: [serviceOrders.name, reservations.number, rooms.number, customers.name],
-            userId: member.userId,
-          }),
-          input.cursor
-            ? sql`(${serviceOrders.createdAt}, ${serviceOrders.id}) < (select o.created_at, o.id from pms_service_orders o where o.id = ${input.cursor})`
-            : undefined,
-        ),
-      )
+    const query = selectListed(tx).where(
+      and(
+        input.propertyId ? eq(serviceOrders.propertyId, input.propertyId) : undefined,
+        input.reservationId ? eq(serviceOrders.reservationId, input.reservationId) : undefined,
+        input.serviceId ? eq(serviceOrders.serviceId, input.serviceId) : undefined,
+        input.statuses?.length ? inArray(serviceOrders.status, input.statuses) : undefined,
+        narrowed(input, {
+          fields: FILTER,
+          search: [serviceOrders.name, reservations.number, rooms.number, customers.name],
+          userId: member.userId,
+        }),
+        input.cursor
+          ? sql`(${serviceOrders.createdAt}, ${serviceOrders.id}) < (select o.created_at, o.id from pms_service_orders o where o.id = ${input.cursor})`
+          : undefined,
+      ),
+    );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(serviceOrders.createdAt), desc(serviceOrders.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });
 
 const create = writes(PERMISSIONS.serviceWork)

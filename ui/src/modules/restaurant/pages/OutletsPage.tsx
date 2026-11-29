@@ -4,14 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
-import {
-  column,
-  CursorTable,
-  moreColumn,
-  NameCell,
-  StatusCell,
-  TextCell,
-} from '~/components/RecordList.tsx';
+import { column, CursorTable, moreColumn, NameCell, StatusCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
@@ -37,9 +30,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Outlet>[
     moreColumn<Outlet>(onOpen),
     column<Outlet>('name', t('Outlet'), FIELD_ICONS.name, 240, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
-    )),
-    column<Outlet>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
     )),
     column<Outlet>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.active ? 'active' : 'inactive'} />

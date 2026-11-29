@@ -12,6 +12,7 @@ import {
 import { useAtom } from 'jotai';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router-dom';
+import { NavLabel } from './NavLabel.tsx';
 import { z } from 'zod';
 import type { Outputs } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
@@ -170,6 +171,7 @@ export const PmsSidebar = () => {
                 isActive={page.isIn(entry)}
                 icon={entry.icon}
                 name={t(entry.name)}
+                label={<NavLabel>{t(entry.name)}</NavLabel>}
               >
                 <Count count={countOf(waiting, entry)} />
               </NavigationMenuLinkItem>

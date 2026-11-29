@@ -48,6 +48,16 @@ export const openReservation = async (
 export const action = (detail: Locator, name: string) =>
   detail.getByRole('button', { name, exact: true });
 
+/**
+ * A detail action past the first three, and every destructive one, such as Cancel: an item in
+ * the "More actions" menu, which this opens.
+ */
+export const moreAction = async (detail: Locator, name: string) => {
+  await detail.getByRole('button', { name: 'Бусад үйлдэл', exact: true }).click();
+
+  return detail.page().getByRole('menuitem', { name, exact: true });
+};
+
 /** The calendar's buttons, named in the member's language (react-day-picker's Mongolian). */
 const MONTH_BUTTON = { next: 'Дараагийн сар руу очих', previous: 'Өмнөх сар руу очих' };
 

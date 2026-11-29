@@ -1,6 +1,7 @@
 import { type Icon, IconDots } from '@tabler/icons-react';
 import { Button, DropdownMenu } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { DetailSection } from './Panel.tsx';
 
 export interface PanelAction {
@@ -46,15 +47,13 @@ export type DetailAction = {
   destructive?: boolean;
 } & ({ form: (done: () => void) => ReactNode } | { run: () => void });
 
-const variantOf = (action: DetailAction, primary: DetailAction | undefined) => {
-  if (action === primary) return 'default';
-
-  return action.destructive ? 'ghost' : 'secondary';
-};
+/** How many actions stay buttons; the rest wait in the ··· menu beside them. */
+const BUTTONS = 3;
 
 /**
  * A detail under its actions. The first action is what the member most likely does next and
- * is the filled button; the rest are quiet and wrap. One with a form swaps the detail for it.
+ * is the filled button, the next two quiet ones; the rest, and every destructive one, are in
+ * the ··· menu. One with a form swaps the detail for it.
  */
 export const WithActions = ({
   actions,
@@ -67,10 +66,13 @@ export const WithActions = ({
   openAction?: string;
   onActionClosed?: () => void;
 }) => {
+  const { t } = useTranslation('pms');
   const [active, setActive] = useState<string | null>(null);
   const shown = actions.filter((action) => !action.hidden);
   const current = shown.find((action) => action.key === (openAction ?? active));
-  const primary = shown.find((action) => !action.destructive);
+  const buttons = shown.filter((action) => !action.destructive).slice(0, BUTTONS);
+  const rest = shown.filter((action) => !buttons.includes(action));
+  const start = (action: DetailAction) => ('run' in action ? action.run() : setActive(action.key));
 
   if (current && 'form' in current) {
     return (
@@ -86,18 +88,22 @@ export const WithActions = ({
   return (
     <>
       {shown.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 px-3 pt-3">
-          {shown.map((action) => (
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
+          {buttons.map((action, index) => (
             <Button
               key={action.key}
-              variant={variantOf(action, primary)}
+              variant={index === 0 ? 'default' : 'secondary'}
               size="sm"
-              onClick={() => ('run' in action ? action.run() : setActive(action.key))}
+              onClick={() => start(action)}
             >
               <action.icon />
               {action.label}
             </Button>
           ))}
+          <ActionsMenu
+            label={t('More actions')}
+            actions={rest.map((action) => ({ ...action, onClick: () => start(action) }))}
+          />
         </div>
       )}
       {children}

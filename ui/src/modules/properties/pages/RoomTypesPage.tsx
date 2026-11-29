@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -52,28 +52,25 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
 
   return [
     moreColumn<RoomType>(onOpen),
-    column<RoomType>('name', t('Room type'), FIELD_ICONS.name, 220, (row) => (
+    column<RoomType>('name', t('Room type'), FIELD_ICONS.name, 200, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
     )),
-    column<RoomType>('code', t('Code'), FIELD_ICONS.code, 110, (row) => (
+    column<RoomType>('code', t('Code'), FIELD_ICONS.code, 100, (row) => (
       <TextCell>{row.code}</TextCell>
     )),
-    column<RoomType>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
-    column<RoomType>('occupancy', t('Occupancy'), FIELD_ICONS.occupancy, 120, (row) => (
+    column<RoomType>('occupancy', t('Occupancy'), FIELD_ICONS.occupancy, 110, (row) => (
       <TextCell align="end">{`${row.baseOccupancy} / ${row.maxOccupancy}`}</TextCell>
     )),
-    column<RoomType>('people', t('Adults / children'), FIELD_ICONS.guests, 220, (row) => (
+    column<RoomType>('people', t('Adults / children'), FIELD_ICONS.guests, 150, (row) => (
       <TextCell align="end">{`${row.maxAdults} / ${row.maxChildren}`}</TextCell>
     )),
-    column<RoomType>('beds', t('Beds'), FIELD_ICONS.room, 160, (row) => (
+    column<RoomType>('beds', t('Beds'), FIELD_ICONS.room, 150, (row) => (
       <TextCell>{row.bedConfiguration}</TextCell>
     )),
-    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 200, (row) => (
+    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 150, (row) => (
       <TextCell align="end">{row.rooms}</TextCell>
     )),
-    column<RoomType>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
+    column<RoomType>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={row.status} />
     )),
   ];
@@ -104,8 +101,7 @@ export const RoomTypesPage = () => {
       recordType={TYPE}
       id="pms-room-types"
       fields={useFields()}
-      count={roomTypes.data ? rows.length : undefined}
-      capped={roomTypes.hasNextPage}
+      count={totalOf(roomTypes.data)}
       action={
         can('pms.property.manage') && (
           <div className="flex flex-wrap justify-end gap-2">

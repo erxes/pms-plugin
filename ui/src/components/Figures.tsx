@@ -7,21 +7,23 @@ const VALUE_TONES = {
   warning: 'text-xl font-semibold wrap-break-word text-warning-text tabular-nums',
 };
 
-/** One figure: its label, then the value, then a line of context. */
+/** One figure: its label, then the value, then a line of context. `wide` takes a whole row. */
 export const Figure = ({
   label,
   value,
   hint,
   tone = 'default',
+  wide = false,
   children,
 }: {
   label: string;
   value: ReactNode;
   hint?: ReactNode;
   tone?: keyof typeof VALUE_TONES;
+  wide?: boolean;
   children?: ReactNode;
 }) => (
-  <div className="flex min-w-0 flex-col gap-1">
+  <div className={cn('flex min-w-0 flex-col gap-1', wide && 'col-span-full')}>
     <span className="text-xs wrap-break-word text-muted-foreground">{label}</span>
     <span className={VALUE_TONES[tone]}>{value}</span>
     {hint && <span className="text-xs text-muted-foreground">{hint}</span>}

@@ -4,7 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useListFilterParams, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { column, CursorTable, moreColumn, NameCell, TextCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Guest } from '~/lib/api.ts';
@@ -38,26 +38,26 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
 
   return [
     moreColumn<Row>(onOpen),
-    column<Row>('name', t('Guest'), FIELD_ICONS.name, 220, (row) => (
+    column<Row>('name', t('Guest'), FIELD_ICONS.name, 200, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
     )),
-    column<Row>('email', t('Email'), FIELD_ICONS.email, 220, (row) => (
+    column<Row>('email', t('Email'), FIELD_ICONS.email, 200, (row) => (
       <TextCell>{row.email}</TextCell>
     )),
-    column<Row>('phone', t('Phone'), FIELD_ICONS.phone, 150, (row) => (
+    column<Row>('phone', t('Phone'), FIELD_ICONS.phone, 140, (row) => (
       <TextCell>{row.phone}</TextCell>
     )),
-    column<Row>('nationality', t('Nationality'), FIELD_ICONS.country, 140, (row) => (
+    column<Row>('nationality', t('Nationality'), FIELD_ICONS.country, 120, (row) => (
       <TextCell>{row.nationality}</TextCell>
     )),
     ...(can('pms.guest.personal')
       ? [
-          column<Row>('document', t('Document'), FIELD_ICONS.document, 180, (row) => (
+          column<Row>('document', t('Document'), FIELD_ICONS.document, 150, (row) => (
             <TextCell>{documentOf(row)}</TextCell>
           )),
         ]
       : []),
-    column<Row>('createdAt', t('Added'), FIELD_ICONS.date, 230, (row) => (
+    column<Row>('createdAt', t('Added'), FIELD_ICONS.date, 180, (row) => (
       <TextCell>
         <DateTimeText value={row.createdAt} />
       </TextCell>
@@ -92,8 +92,7 @@ export const GuestsPage = () => {
       recordType="pms:guest"
       id="pms-guests"
       fields={useFields()}
-      count={guests.data ? rows.length : undefined}
-      capped={guests.hasNextPage}
+      count={totalOf(guests.data)}
       action={
         can('pms.guest.manage') && (
           <AddButton recordType={CUSTOMER_TYPE}>{t('New guest')}</AddButton>
