@@ -20,7 +20,6 @@ const PricingPage = page(() => import('@/pricing/PricingPage.tsx'), 'PricingPage
 
 /** Settings pages that are lists of records set up once, each in core's record panel. */
 export const SETTINGS_PAGES: Record<string, ComponentType> = {
-  [PRICING_RULES.path]: PricingPage,
   'room-types': page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
   rooms: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
   services: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
