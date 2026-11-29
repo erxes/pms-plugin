@@ -272,6 +272,13 @@ const paymentsOf = (deal: Deal) =>
 const holdsRoom = (status: string, checkIn: string) =>
   status === 'pending' ? checkIn > today : status === 'confirmed' || status === 'checked_in';
 
+/** reservation.archive takes only an ended booking; an archived deal still in house stays listed. */
+const archivable = (status: string, checkOut: string) =>
+  status === 'checked_out' ||
+  status === 'cancelled' ||
+  status === 'no_show' ||
+  ((status === 'pending' || status === 'confirmed') && checkOut < today);
+
 type Payment = ReturnType<typeof paymentsOf>[number];
 
 /**
@@ -335,7 +342,8 @@ for (const deal of deals) {
     continue;
   }
 
-  const guest = guestOf(customerOfDeal(deal));
+  const customerId = customerOfDeal(deal) ?? null;
+  const guest = guestOf(customerId);
   const payments = paymentsOf(deal);
   const createdAt = iso(deal.createdAt);
 
@@ -409,7 +417,9 @@ for (const deal of deals) {
       ref: `deal:${deal.id}:${index}`,
       roomTypeRef: place?.roomTypeRef ?? LEGACY,
       roomRef: place?.roomRef ?? LEGACY,
-      archived: deal.status === 'archived',
+      archived: deal.status === 'archived' && archivable(status, checkOut),
+      // The loaded guest list's contact, so a guest with no email or phone is not made twice.
+      guestRef: guest ? customerId : null,
       input: {
         externalReference: `deal:${deal.id}:${index}`,
         checkIn,

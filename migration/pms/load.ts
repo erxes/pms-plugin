@@ -1,6 +1,6 @@
 /**
- * Sends out/<workspace>/pms-plan.json to the 4.0 PMS: the property, rooms, rates, reservations,
- * then the guest list and the restaurant menu; last it archives what 3.x had archived and removes
+ * Sends out/<workspace>/pms-plan.json to the 4.0 PMS: the property, rooms, rates, the guest list,
+ * reservations linked to those guests, then the restaurant menu; last it archives what 3.x had archived and removes
  * its deleted rooms. Without --apply it only prints what it would send. It keeps old → new ids in out/<workspace>/pms-state.json, so a run that stopped
  * picks up where it left off; reservations are idempotent by externalReference as well.
  *
@@ -129,32 +129,6 @@ for (const ref of Object.keys(state.failed)) {
   if (!planned.has(ref)) delete state.failed[ref];
 }
 
-let done = 0;
-
-for (const row of reservations) {
-  const key = `reservation:${row.ref}`;
-
-  if (state.ids[key]) continue;
-
-  try {
-    await once(key, 'reservation.import', {
-      ...row.input,
-      propertyId,
-      ratePlanId,
-      roomTypeId: idOf(`roomType:${row.roomTypeRef}`),
-      roomId: row.roomRef ? idOf(`room:${row.roomRef}`) : null,
-    });
-    delete state.failed[row.ref];
-    done++;
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    state.failed[row.ref] = message;
-    console.error(row.ref, message);
-  }
-
-  if (apply) save();
-}
-
 /** A step that may fail on its own row: the failure is kept to retry, the run goes on. */
 const attempt = async (key: string, step: () => Promise<unknown>) => {
   try {
@@ -172,7 +146,7 @@ const attempt = async (key: string, step: () => Promise<unknown>) => {
   }
 };
 
-// Guests: core matches a person it knows by email or phone, so a rerun adds nobody twice.
+// Guests first: core matches a person it knows by email or phone, so a rerun adds nobody twice.
 let guests = 0;
 
 for (const guest of plan.guests) {
@@ -192,6 +166,40 @@ for (const guest of plan.guests) {
   ) {
     guests++;
   }
+}
+
+// A booking links the contact its guest list made; a dry run or failed guest keeps the inline guest.
+const guestOf = (ref: string | null) => {
+  const customerId = ref ? state.ids[`guest:${ref}`] : undefined;
+
+  return customerId ? { guests: [{ customerId }] } : {};
+};
+
+let done = 0;
+
+for (const row of reservations) {
+  const key = `reservation:${row.ref}`;
+
+  if (state.ids[key]) continue;
+
+  try {
+    await once(key, 'reservation.import', {
+      ...row.input,
+      propertyId,
+      ratePlanId,
+      roomTypeId: idOf(`roomType:${row.roomTypeRef}`),
+      roomId: row.roomRef ? idOf(`room:${row.roomRef}`) : null,
+      ...guestOf(row.guestRef),
+    });
+    delete state.failed[row.ref];
+    done++;
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    state.failed[row.ref] = message;
+    console.error(row.ref, message);
+  }
+
+  if (apply) save();
 }
 
 // The menu: core holds its categories, the PMS outlet sells the dishes.
