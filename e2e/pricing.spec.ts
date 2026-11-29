@@ -50,7 +50,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
     .filter({ has: page.getByRole('button', { name: 'Ноорог хадгалах' }) });
 
   await draft.getByRole('textbox', { name: 'Нэр' }).fill(name);
-  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' }).fill('10');
+  await draft.getByRole('spinbutton', { name: 'Хувийн хөнгөлөлт' }).fill('10');
   await expectMongolian(draft);
   await draft.getByRole('button', { name: 'Ноорог хадгалах' }).click();
   const panel = page.getByRole('complementary').last();
@@ -73,7 +73,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
   await expect(panel.getByText('Идэвхтэй', { exact: true })).toBeVisible();
   await panel.getByRole('tab', { name: 'Дэлгэрэнгүй' }).click();
   await expect(panel.getByRole('textbox', { name: 'Нэр' })).toHaveValue(name);
-  await expect(panel.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' })).toHaveValue('10');
+  await expect(panel.getByRole('spinbutton', { name: 'Хувийн хөнгөлөлт' })).toHaveValue('10');
   expect((await pms.accommodation.quote(room)).price.roomTotal).toBe(13_500_000);
   expect((await pms.reservation.create(room)).totalAmount).toBe(13_500_000);
 });

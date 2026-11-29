@@ -50,7 +50,7 @@ test('a restaurant draft discounts three dishes only during its Saturday lunch w
   await draft.getByRole('textbox', { name: 'Нэр' }).fill(name);
   await draft.getByRole('combobox', { name: /^Үйлчлэх хүрээ/u }).click();
   await page.getByRole('option', { name: 'Ресторан', exact: true }).click();
-  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' }).fill('10');
+  await draft.getByRole('spinbutton', { name: 'Хувийн хөнгөлөлт' }).fill('10');
   await draft.getByRole('spinbutton', { name: 'Тоо хэмжээ' }).fill('2');
   await draft.getByRole('button', { name: 'Цагийн хуваарь нэмэх' }).click();
   await draft.getByRole('checkbox', { name: 'Бям', exact: true }).check();

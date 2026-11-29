@@ -121,6 +121,7 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
         <RowAmount
           currency={currency}
           label={t('Minimum order subtotal')}
+          hint={t('pricing-min-subtotal-hint', 'The order total before the discount')}
           name="minSubtotal"
           defaultValue={settings?.minSubtotal ? toAmountInput(settings.minSubtotal, currency) : ''}
         />
