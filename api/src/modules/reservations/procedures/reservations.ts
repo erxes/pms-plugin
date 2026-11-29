@@ -1,7 +1,13 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import {
+  archivedField,
+  type FilterFields,
+  Narrow,
+  narrowed,
+  unlessArchived,
+} from '#/modules/listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
@@ -77,12 +83,13 @@ const FILTER: FilterFields = {
   'subject.groupName': { expr: reservations.groupName, type: 'text' },
   'subject.externalReference': { expr: reservations.externalReference, type: 'text' },
   'subject.createdAt': { expr: reservations.createdAt, type: 'date' },
+  ...archivedField(reservations.archivedAt),
 };
 
 const list = reads(PERMISSIONS.reservationView)
   .route({
     summary:
-      'List reservations newest first, filtered by property, status, YYYY-MM-DD dates, guest or group; paginated',
+      'List reservations newest first, filtered by property, status, YYYY-MM-DD dates, guest or group; archived ones only by the archived filter; paginated',
   })
   .input(
     Page.extend(Narrow.shape).extend({
@@ -104,6 +111,7 @@ const list = reads(PERMISSIONS.reservationView)
         and(
           input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
           input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
+          unlessArchived(input, reservations.archivedAt),
           narrowed(input, {
             fields: FILTER,
             search: [

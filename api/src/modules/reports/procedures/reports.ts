@@ -88,7 +88,7 @@ const overview = reads(PERMISSIONS.view)
     const states = await tx
       .select({ state: stateOn(today) })
       .from(rooms)
-      .where(eq(rooms.propertyId, property.id));
+      .where(and(eq(rooms.propertyId, property.id), isNull(rooms.archivedAt)));
 
     const [day] = await dailyOf(tx, {
       propertyId: property.id,

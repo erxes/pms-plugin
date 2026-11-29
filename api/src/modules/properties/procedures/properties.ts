@@ -157,7 +157,7 @@ const list = reads(PERMISSIONS.view)
     const query = tx
       .select({
         ...columns,
-        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id")`,
+        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id" and r.archived_at is null)`,
         sellableRooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id" and r.sellable)`,
       })
       .from(properties)

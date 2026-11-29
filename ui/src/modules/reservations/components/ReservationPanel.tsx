@@ -1,4 +1,5 @@
 import {
+  IconArchive,
   IconArrowsExchange,
   IconBan,
   IconCalendarPlus,
@@ -7,6 +8,7 @@ import {
   IconDoorEnter,
   IconDoorExit,
   IconEdit,
+  IconRestore,
   IconUserOff,
   IconX,
 } from '@tabler/icons-react';
@@ -55,6 +57,8 @@ const HeaderMenu = ({ reservation }: { reservation: Reservation }) => {
   const after = useAfterChange();
   const confirmIt = useMutation(orpc.reservation.confirm.mutationOptions(after));
   const assign = useMutation(orpc.reservation.assignRoom.mutationOptions(after));
+  const archive = useMutation(orpc.reservation.archive.mutationOptions(after));
+  const restore = useMutation(orpc.reservation.restore.mutationOptions(after));
 
   const duplicate = useMutation(
     orpc.reservation.duplicate.mutationOptions({
@@ -96,6 +100,26 @@ const HeaderMenu = ({ reservation }: { reservation: Reservation }) => {
           icon: IconCopyPlus,
           hidden: !allowed.manage,
           onClick: () => duplicate.mutate({ id }),
+        },
+        {
+          label: t('Archive'),
+          icon: IconArchive,
+          hidden: !allowed.archive,
+          onClick: () =>
+            void confirm({
+              message: t(
+                'archive-reservation',
+                'Archive {{number}}? It leaves the lists, board and calendar; its folio and reports stay.',
+                { number: reservation.number },
+              ),
+              options: confirmLabels,
+            }).then(() => archive.mutate({ id })),
+        },
+        {
+          label: t('Restore'),
+          icon: IconRestore,
+          hidden: !allowed.restore,
+          onClick: () => restore.mutate({ id }),
         },
       ]}
     />

@@ -1,7 +1,7 @@
-import { IconBarrierBlock, IconCircleDot, IconPlayerPlay } from '@tabler/icons-react';
+import { IconBarrierBlock, IconCircleDot, IconPlayerPlay, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
-import { useConfirm } from 'erxes-ui';
+import { useConfirm, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, WithActions } from '~/components/Actions.tsx';
 import type { DetailAction } from '~/components/Actions.tsx';
@@ -39,9 +39,17 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
   const room = useOne(contentId);
   const blocks = useRoomBlocks(room.data, true);
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
-  const block = blocks.current;
+  const panel = useRecordPanel();
 
-  if (!room.data || !can('pms.room.status')) return null;
+  const remove = useMutation(
+    orpc.room.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
+  );
+
+  const block = blocks.current;
+  const statusable = can('pms.room.status');
+  const manages = can('pms.room.manage');
+
+  if (!room.data || (!statusable && !manages)) return null;
 
   const number = room.data.number;
 
@@ -52,7 +60,7 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
         {
           label: t('Put back in service'),
           icon: IconPlayerPlay,
-          hidden: !block || !isBlockState(room.data.state),
+          hidden: !statusable || !block || !isBlockState(room.data.state),
           onClick: () =>
             void confirm({
               message: t(
@@ -64,6 +72,21 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
               ),
               options: confirmLabels,
             }).then(() => block && release.mutate({ id: block.id })),
+        },
+        {
+          label: t('Delete'),
+          icon: IconTrash,
+          hidden: !manages || Boolean(room.data.archivedAt),
+          destructive: true,
+          onClick: () =>
+            void confirm({
+              message: t(
+                'delete-room',
+                'Delete room {{number}}? A room with bookings or stays is archived instead: it stops selling and its bookings are kept.',
+                { number },
+              ),
+              options: confirmLabels,
+            }).then(() => remove.mutate({ id: contentId })),
         },
       ]}
     />
@@ -98,7 +121,11 @@ const RoomDetailOf = ({ room }: { room: Room }) => {
 
   return (
     <WithActions actions={useDetailActions(room)}>
-      <RoomForm key={room.updatedAt.toString()} room={room} readOnly={!can('pms.room.manage')} />
+      <RoomForm
+        key={room.updatedAt.toString()}
+        room={room}
+        readOnly={!can('pms.room.manage') || Boolean(room.archivedAt)}
+      />
     </WithActions>
   );
 };

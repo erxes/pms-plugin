@@ -14,6 +14,8 @@ const Workspace = z.object({
   timezone: z.string(),
   propertyCode: z.string(),
   extraPipelineIds: z.array(z.string()).optional(),
+  /** The 3.x product category whose subcategories and products are the restaurant menu. */
+  menuCategoryId: z.string().optional(),
 });
 
 export const workspaceOf = (name: string | undefined) => {

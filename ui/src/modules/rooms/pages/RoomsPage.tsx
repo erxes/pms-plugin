@@ -53,6 +53,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
     { path: 'subject.building', label: t('Building'), type: 'text', icon: FIELD_ICONS.address },
     { path: 'subject.floor', label: t('Floor'), type: 'text', icon: FIELD_ICONS.floor },
     { path: 'subject.sellable', label: t('Sellable'), type: 'boolean', icon: FIELD_ICONS.status },
+    { path: 'subject.archived', label: t('Archived'), type: 'boolean', icon: FIELD_ICONS.status },
   ];
 };
 

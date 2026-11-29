@@ -70,13 +70,14 @@ const grid = reads(PERMISSIONS.reservationView)
       rooms: await tx
         .select({ ...roomColumns, state: stateOn(today) })
         .from(rooms)
-        .where(eq(rooms.propertyId, property.id))
+        .where(and(eq(rooms.propertyId, property.id), isNull(rooms.archivedAt)))
         .orderBy(asc(rooms.building), asc(rooms.floor), asc(rooms.number))
         .limit(2000),
       reservations: await selectListed(tx)
         .where(
           and(
             eq(reservations.propertyId, property.id),
+            isNull(reservations.archivedAt),
             lt(reservations.checkIn, input.to),
             gt(reservations.checkOut, input.from),
             inArray(reservations.status, ['pending', 'confirmed', 'checked_in', 'checked_out']),
@@ -98,6 +99,7 @@ const grid = reads(PERMISSIONS.reservationView)
         .where(
           and(
             eq(rooms.propertyId, property.id),
+            isNull(rooms.archivedAt),
             isNull(roomBlocks.releasedAt),
             lt(roomBlocks.fromDate, input.to),
             or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, input.from)),

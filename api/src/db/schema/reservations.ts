@@ -128,6 +128,7 @@ export const reservations = table(
     confirmedAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
     cancelReason: text(),
+    archivedAt: timestamp({ withTimezone: true }),
     createdBy: text().notNull(),
   },
   (t) => [
