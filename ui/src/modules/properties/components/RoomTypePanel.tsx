@@ -1,6 +1,7 @@
 import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { PanelSection, usePanelExpanded } from 'erxes-ui';
+import { IconTrash } from '@tabler/icons-react';
+import { PanelSection, useConfirm, usePanelExpanded, useRecordPanel } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import {
@@ -12,7 +13,9 @@ import {
   RowTextarea,
 } from '~/components/Panel.tsx';
 import { RowsNameCode } from '~/components/NameCode.tsx';
+import { ActionsMenu } from '~/components/Actions.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -186,6 +189,43 @@ export const RoomTypeTitle = ({ contentId }: TRecordSlotProps) => {
     >
       {roomType.data?.name}
     </PanelTitle>
+  );
+};
+
+/** Deletes a never-used room type, or makes one with bookings inactive. */
+export const RoomTypeActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation();
+  const { can } = useAccess();
+  const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
+  const panel = useRecordPanel();
+  const roomType = useOne(contentId);
+
+  const remove = useMutation(
+    orpc.roomType.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
+  );
+
+  return (
+    <ActionsMenu
+      label={t('Room type actions')}
+      actions={[
+        {
+          label: t('Delete'),
+          icon: IconTrash,
+          hidden: !can('pms.property.manage'),
+          destructive: true,
+          onClick: () =>
+            void confirm({
+              message: t(
+                'delete-room-type',
+                'Delete {{name}}? A room type with bookings is made inactive instead: it stops selling and its bookings stay.',
+                { name: roomType.data?.name ?? '' },
+              ),
+              options: confirmLabels,
+            }).then(() => remove.mutate({ id: contentId })),
+        },
+      ]}
+    />
   );
 };
 
