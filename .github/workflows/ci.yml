@@ -23,11 +23,15 @@ concurrency:
 env:
   # deploy/docker-compose.yml runs this tag; the images job builds it.
   PMS_IMAGE: pms-plugin:ci
+  # Off the usual ports, so the stack starts on a self-hosted runner that runs other stacks.
+  UI_PORT: 18080
+  PMS_PORT: 13399
+  APP_URL: http://localhost:18080
 
 jobs:
   static:
     name: Static checks and build
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -50,7 +54,7 @@ jobs:
 
   integration:
     name: Tests on Postgres
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -81,7 +85,7 @@ jobs:
 
   images:
     name: Image, scan and smoke test in core's stack
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -108,7 +112,7 @@ jobs:
           deploy/make-secrets.sh
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
       - name: Smoke test
-        run: deploy/smoke.sh http://localhost:8080 http://localhost:3399
+        run: deploy/smoke.sh "$APP_URL" "http://localhost:$PMS_PORT"
       - name: Core's tenancy guard passes the plugin's tables
         run: |
           problems="$(docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T postgres \
@@ -127,13 +131,16 @@ jobs:
       - name: Stack logs
         if: always()
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env down -v --remove-orphans || true
 
   e2e:
     # The daily flows (e2e/*.spec.ts) in Chromium with an axe check on every page they visit,
     # in core's web with the plugin installed, on the image the images job tested.
     name: Daily flows in Chromium, light and dark, with axe
     needs: images
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -152,14 +159,16 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Chromium (headless shell) and its system libraries
-        run: pnpm exec playwright install --with-deps --only-shell chromium
+        # A self-hosted runner has the libraries and no passwordless sudo for apt.
+        run: pnpm exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} --only-shell chromium
       - name: Wait for the stack
         run: |
-          timeout 180 sh -c 'until curl -fsS http://localhost:8080/core/v1/setup >/dev/null && curl -fsS http://localhost:3399/health >/dev/null; do sleep 2; done'
+          timeout 180 sh -c 'until curl -fsS $APP_URL/core/v1/setup >/dev/null && curl -fsS http://localhost:$PMS_PORT/health >/dev/null; do sleep 2; done'
       - name: Daily flows
         run: pnpm e2e
         env:
-          E2E_BASE_URL: http://localhost:8080
+          E2E_BASE_URL: ${{ env.APP_URL }}
+          E2E_PLUGIN_URL: http://localhost:${{ env.PMS_PORT }}
       - name: Traces and screenshots of failed specs
         if: failure()
         uses: actions/upload-artifact@v7
@@ -170,13 +179,16 @@ jobs:
       - name: Stack logs
         if: failure()
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env down -v --remove-orphans || true
 
   check:
     # The job to require. It fails when any job above failed, was cancelled or was skipped.
     name: Check
     needs: [static, integration, images, e2e]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Every job passed
         env:
@@ -190,7 +202,7 @@ jobs:
     name: Push the image to Docker Hub
     needs: check
     if: github.repository == 'erxes/pms-plugin' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
