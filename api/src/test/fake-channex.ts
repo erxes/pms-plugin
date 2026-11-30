@@ -32,7 +32,7 @@ const Property = z.looseObject({ title: z.string(), currency: z.string() });
 const RoomType = z.looseObject({
   property_id: z.string(),
   title: z.string(),
-  count_of_rooms: z.number(),
+  count_of_rooms: z.number().int().min(1),
 });
 
 const RatePlan = z.looseObject({

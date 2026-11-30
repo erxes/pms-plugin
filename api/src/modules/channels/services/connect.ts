@@ -92,7 +92,7 @@ const sellingOf = async (tx: Tx, propertyId: string) => {
       rooms: count(rooms.id),
     })
     .from(roomTypes)
-    .leftJoin(rooms, and(eq(rooms.roomTypeId, roomTypes.id), eq(rooms.sellable, true)))
+    .innerJoin(rooms, and(eq(rooms.roomTypeId, roomTypes.id), eq(rooms.sellable, true)))
     .where(and(eq(roomTypes.propertyId, propertyId), eq(roomTypes.status, 'active')))
     .groupBy(roomTypes.id)
     .orderBy(asc(roomTypes.name));

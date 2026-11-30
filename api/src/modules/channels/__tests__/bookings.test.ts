@@ -67,6 +67,39 @@ describe('a booking the OTA changes', () => {
     expect(channexOf(connected.key).acked).toEqual([first.id, changed.id]);
   });
 
+  it('keeps one reservation when the change renames the OTA room', async () => {
+    const { org, client, connected } = await setUp();
+    const first = revisionFor(connected, { rooms: [{ from: 10, to: 12 }] });
+
+    await deliverRevision(address(), org, connected, first);
+
+    const before = await bookingOf(client, first);
+    const roomId = randomUUID();
+
+    const change = (from: number, to: number, minutesLater: number) =>
+      revisionFor(connected, {
+        bookingId: first.booking_id,
+        status: 'modified',
+        rooms: [{ from, to, roomId }],
+        minutesLater,
+      });
+
+    await deliverRevision(address(), org, connected, change(10, 13, 1));
+    await deliverRevision(address(), org, connected, change(11, 13, 2));
+
+    const after = await bookingOf(client, first);
+
+    expect(after.reservations).toEqual([
+      expect.objectContaining({
+        id: before.reservations[0]?.id,
+        number: before.reservations[0]?.number,
+        status: 'confirmed',
+        checkIn: daysFromNow(11),
+        checkOut: daysFromNow(13),
+      }),
+    ]);
+  });
+
   it('applies a change that comes before its booking and ignores the booking after it', async () => {
     const { org, client, connected } = await setUp();
     const bookingId = randomUUID();
