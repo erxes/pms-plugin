@@ -19,6 +19,8 @@ describe('connecting a property', () => {
   it('makes the property, its room types and rate plans in Channex and maps them', async () => {
     const { org, client, key, place } = await withKey();
 
+    await client.roomType.create({ propertyId: place.property.id, code: 'EMP', name: 'Empty' });
+
     const connection = await client.channel.connect({
       propertyId: place.property.id,
       mode: 'create',

@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
@@ -25,6 +25,7 @@ const heldBy = (tx: Tx, bookingId: string): Promise<Held[]> =>
     .select({ ...reservationColumns, key: reservations.idempotencyKey })
     .from(reservations)
     .where(eq(reservations.channelBookingId, bookingId))
+    .orderBy(asc(reservations.number))
     .for('update');
 
 /** A booking of several rooms is a group, named by the OTA's reference. */
@@ -33,18 +34,49 @@ const groupOf = (row: StoredBooking, held: Held[]) =>
     ? { id: row.id, name: `${otaOf(row.booking)} ${row.booking.otaReference}`.trim() }
     : { id: null, name: '' };
 
-/** Applies one room of a live booking: books it, changes its reservation or cancels it. */
-const applyRoom = async (tx: Tx, sale: Sale, room: ChannelRoom, held: Held[]) => {
-  const reservation = held.find((one) => one.key === roomKey(sale.connectionId, room));
+/**
+ * Pairs each OTA room with the reservation it made. A room is found by its key first; a revision
+ * that renames its rooms (Channex does on every CRS edit) takes the live reservations left over,
+ * in order, so the guest keeps one reservation number, folio and room.
+ */
+const pairRooms = (connectionId: string, rooms: ChannelRoom[], held: Held[]) => {
+  const keyed = new Map(held.map((one) => [one.key, one]));
+  const byKey = rooms.map((room) => keyed.get(roomKey(connectionId, room)));
+  const taken = new Set(byKey.flatMap((one) => (one ? [one.id] : [])));
+  const spare = held.filter((one) => !taken.has(one.id) && one.status !== 'cancelled');
 
+  return rooms.map((room, index) => ({
+    room,
+    reservation: byKey[index] ?? (room.cancelled ? undefined : spare.shift()),
+  }));
+};
+
+type Pair = ReturnType<typeof pairRooms>[number];
+
+/** Applies one room of a live booking: books it, changes its reservation or cancels it. */
+const applyRoom = async (tx: Tx, sale: Sale, { room, reservation }: Pair) => {
   if (room.cancelled) {
     if (reservation) await cancelRoom(tx, sale, reservation, 0);
 
     return;
   }
 
-  if (reservation) await changeRoom(tx, sale, reservation, room);
-  else await bookRoom(tx, sale, room);
+  if (!reservation) {
+    await bookRoom(tx, sale, room);
+
+    return;
+  }
+
+  const key = roomKey(sale.connectionId, room);
+
+  if (reservation.key !== key) {
+    await tx
+      .update(reservations)
+      .set({ idempotencyKey: key })
+      .where(eq(reservations.id, reservation.id));
+  }
+
+  await changeRoom(tx, sale, { ...reservation, key }, room);
 };
 
 interface Applied {
@@ -93,10 +125,12 @@ export const applyBooking = async (tx: Tx, member: PluginMember, applied: Applie
     return;
   }
 
-  await inOrder(booking.rooms, (room) => applyRoom(tx, sale, room, held));
+  const pairs = pairRooms(row.connectionId, booking.rooms, held);
 
-  const listed = new Set(booking.rooms.map((room) => roomKey(row.connectionId, room)));
-  const dropped = booking.rooms.length ? held.filter((one) => !listed.has(one.key ?? '')) : [];
+  await inOrder(pairs, (pair) => applyRoom(tx, sale, pair));
+
+  const listed = new Set(pairs.flatMap((pair) => (pair.reservation ? [pair.reservation.id] : [])));
+  const dropped = booking.rooms.length ? held.filter((one) => !listed.has(one.id)) : [];
 
   await inOrder(dropped, (reservation) => cancelRoom(tx, sale, reservation, 0));
 
