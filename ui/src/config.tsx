@@ -248,6 +248,7 @@ export const CONFIG: IUIConfig = {
       icon: IconBedFlat,
       detailPath: RECORDS.roomType.path,
       Title: slot(roomType, (loaded) => loaded.RoomTypeTitle),
+      Actions: slot(roomType, (loaded) => loaded.RoomTypeActions),
       Detail: slot(roomType, (loaded) => loaded.RoomTypeDetail),
       New: slot(roomType, (loaded) => loaded.RoomTypeNew),
       tabs: [

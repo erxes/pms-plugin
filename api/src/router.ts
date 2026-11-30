@@ -46,6 +46,7 @@ import { kitchenProcedures } from '#/modules/restaurant/procedures/kitchen.ts';
 import { tableBookingProcedures } from '#/modules/restaurant/procedures/bookings.ts';
 import { outletProcedures } from '#/modules/restaurant/procedures/outlets.ts';
 import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
+import { remove as removeRoomType } from '#/modules/properties/procedures/removeRoomType.ts';
 import { remove as removeRoom } from '#/modules/rooms/procedures/remove.ts';
 import { roomProcedures } from '#/modules/rooms/procedures/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/procedures/settings.ts';
@@ -67,7 +68,7 @@ export const router = {
     remove: removeProperty,
     removeImported,
   },
-  roomType: roomTypeProcedures,
+  roomType: { ...roomTypeProcedures, remove: removeRoomType },
   room: { ...roomProcedures, ...blockProcedures, remove: removeRoom },
   ratePlan: ratePlanProcedures,
   rate: rateProcedures,
