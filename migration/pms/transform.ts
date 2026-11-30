@@ -139,16 +139,32 @@ const tagNames = (ids: readonly string[] | null | undefined) =>
     return name ? [name] : [];
   });
 
+const IMAGE_TYPES: Record<string, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  gif: 'image/gif',
+};
+
 const imageOf = (
   attachment: { url: string; name?: string | null; type?: string | null } | null | undefined,
-) =>
-  attachment?.url && attachment.type?.startsWith('image/')
+) => {
+  if (!attachment?.url) return null;
+
+  // Website posts often keep no type; the key's extension tells it.
+  const contentType = attachment.type?.startsWith('image/')
+    ? attachment.type
+    : IMAGE_TYPES[attachment.url.split('.').at(-1)?.toLowerCase() ?? ''];
+
+  return contentType
     ? {
         key: attachment.url,
         name: tidy(attachment.name) || attachment.url.split('/').at(-1) || 'image',
-        contentType: attachment.type,
+        contentType,
       }
     : null;
+};
 
 const conformities = source.conformities;
 const customers = new Map(source.customers.map((row) => [row.id, row]));
@@ -164,6 +180,39 @@ const productOf = new Map(products.map((row) => [row.id, row]));
 const codeSafe = (value: unknown): value is string =>
   typeof value === 'string' && /^[A-Za-z0-9][A-Za-z0-9_-]{0,29}$/.test(value.trim());
 
+// The website's photos of a room type come first (its posts' cover leads), then its rooms' own.
+const photosOf = (categoryId: string) => {
+  const own = products.filter(
+    (product) => product.categoryId === categoryId && product.status !== 'deleted',
+  );
+
+  const ids = new Set(own.map((product) => product.id));
+
+  const posts = source.roomPosts.filter((post) =>
+    post.customFieldsData?.some(({ value }) =>
+      [value].flat().some((id) => typeof id === 'string' && ids.has(id)),
+    ),
+  );
+
+  const uploads = [
+    ...posts.flatMap((post) => [post.thumbnail, ...(post.images ?? [])]),
+    ...own.flatMap((product) => [product.attachment, ...(product.attachmentMore ?? [])]),
+  ];
+
+  const seen = new Set<string>();
+
+  return uploads
+    .flatMap((upload) => {
+      const image = imageOf(upload);
+
+      if (!image || seen.has(image.key)) return [];
+      seen.add(image.key);
+
+      return [image];
+    })
+    .slice(0, 20);
+};
+
 // Room types are the branch's room categories; rooms are their products.
 const roomTypes = Array.from(roomCategoryIds)
   // The branch fixes the order for generated RT codes, even when Mongo returns rows by index.
@@ -178,6 +227,7 @@ const roomTypes = Array.from(roomCategoryIds)
       code: codeSafe(category.code) ? category.code.trim() : `RT${index + 1}`,
       name: category.name.trim(),
     },
+    images: photosOf(category.id),
   }));
 
 const usedNumbers = new Set<string>();
@@ -681,7 +731,13 @@ const plan = {
   roomTypes: [
     ...roomTypes,
     ...(legacyUsed
-      ? [{ ref: LEGACY, input: { code: 'LEGACY', name: 'Хуучин системийн устсан өрөө' } }]
+      ? [
+          {
+            ref: LEGACY,
+            input: { code: 'LEGACY', name: 'Хуучин системийн устсан өрөө' },
+            images: [],
+          },
+        ]
       : []),
   ],
   rooms: [
@@ -730,6 +786,7 @@ console.table({
   guests: guests.length,
   menuCategories: menu?.categories.length ?? 0,
   menuItems: menu?.items.length ?? 0,
+  roomTypeImages: roomTypes.reduce((sum, type) => sum + type.images.length, 0),
   menuImages: menu?.items.filter((item) => item.image).length ?? 0,
   coreTags: tags.length,
   roomsWithFloor: rooms.filter((room) => room.floor).length,

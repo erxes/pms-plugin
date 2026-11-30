@@ -7,6 +7,9 @@ const Item = Ref.extend({ input: Input });
 /** A 3.x upload to copy into core files. */
 export const Image = z.object({ key: z.string(), name: z.string(), contentType: z.string() });
 
+/** A room type and its photos, main image first, for its core product. */
+const RoomType = Item.extend({ images: z.array(Image).default([]) });
+
 const Reservation = Ref.extend({
   roomTypeRef: z.string(),
   roomRef: z.string().nullable(),
@@ -35,7 +38,7 @@ export type PlannedReservation = z.infer<typeof Reservation>;
 export const Plan = z.object({
   workspace: z.string(),
   property: Item,
-  roomTypes: z.array(Item),
+  roomTypes: z.array(RoomType),
   rooms: z.array(
     Item.extend({
       roomTypeRef: z.string(),
