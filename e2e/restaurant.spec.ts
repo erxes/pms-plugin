@@ -37,7 +37,7 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
   const { outlet } = await restaurant(pms, hotel);
   const reservation = await book(pms, hotel);
 
-  await pms.outlet.addTables({ outletId: outlet.id, names: ['4', '5'] });
+  await pms.outlet.addTables({ outletId: outlet.id, names: ['4', '5'], hallName: 'Үндсэн танхим' });
 
   await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
 
@@ -145,7 +145,11 @@ test('a member who only views checks cannot open one', async ({
 }) => {
   const { outlet } = await restaurant(pms, hotel);
 
-  const [table] = await pms.outlet.addTables({ outletId: outlet.id, names: ['7'] });
+  const [table] = await pms.outlet.addTables({
+    outletId: outlet.id,
+    names: ['7'],
+    hallName: 'Үндсэн танхим',
+  });
 
   await pms.check.open({ outletId: outlet.id, tableId: table?.id ?? null });
 
