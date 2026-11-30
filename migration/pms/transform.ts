@@ -27,7 +27,11 @@ const snapshot =
   arg('--snapshot') ??
   (() => {
     const base = join(ROOT, 'snapshot', workspace.name);
-    const latest = readdirSync(base).toSorted().at(-1);
+
+    const latest = readdirSync(base)
+      .filter((name) => /^\d/.test(name))
+      .toSorted()
+      .at(-1);
 
     if (!latest) throw new Error(`No snapshot in ${base}: run export.ts first`);
 
