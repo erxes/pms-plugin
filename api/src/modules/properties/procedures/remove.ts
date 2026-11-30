@@ -10,7 +10,12 @@ import { logger } from '#/runtime/logger.ts';
 import { leavePortal } from '#/modules/website/services/corePortal.ts';
 import { assertNoHistory } from '../rules/guards.ts';
 import { removeProperty } from '../rules/remove.ts';
-import { assertOnlyImported, productsOf, removeReservations } from '../rules/removeImported.ts';
+import {
+  assertOnlyImported,
+  countReservations,
+  productsOf,
+  removeReservations,
+} from '../rules/removeImported.ts';
 import { loadProperty } from './properties.ts';
 
 type Member = { orgId: string; userId: string };
@@ -83,16 +88,31 @@ export const remove = callsCore(PERMISSIONS.propertyManage)
  * Throws away a property brought in from an old system, so a wrong import can start over:
  * its imported reservations, stays and folios go with its setup. It refuses one the hotel
  * has used here (`PROPERTY_NOT_IMPORTED`). Core keeps its guests, products and timeline;
- * the answer names the products so the importer can archive them.
+ * the answer names the products so the importer can archive them. `preview` only checks and
+ * answers, deleting nothing.
  */
 export const removeImported = callsCore(PERMISSIONS.reservationImport)
   .route({
     summary:
       'Delete a property that holds only imported records, with its reservations, stays and folios; irreversible',
   })
-  .input(z.object({ id: Id }))
+  .input(z.object({ id: Id, preview: z.boolean().optional() }))
   .output(z.object({ id: z.string(), reservations: z.int(), productIds: z.array(z.string()) }))
   .handler(async ({ input, context: { member } }) => {
+    if (input.preview) {
+      return withOrg(member.orgId, async (tx) => {
+        const property = await loadProperty(tx, input.id);
+
+        await assertOnlyImported(tx, property);
+
+        return {
+          id: input.id,
+          reservations: await countReservations(tx, property.id),
+          productIds: await productsOf(tx, property.id),
+        };
+      });
+    }
+
     const removed = await deleteProperty(member, input.id, async (tx, property) => {
       await assertOnlyImported(tx, property);
 

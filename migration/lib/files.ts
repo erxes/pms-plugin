@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { z } from 'zod';
 
@@ -47,3 +47,25 @@ export const arg = (flag: string) => {
 };
 
 export const has = (flag: string) => process.argv.includes(flag);
+
+/**
+ * The state file of one destination organisation: its host plus ERXES_SUBDOMAIN when that picks
+ * an organisation on a shared host, so no organisation reuses another's ids. A state left by the
+ * older loader (`pms-state.json`) names no destination, so it is never guessed: the run stops
+ * and says which name to give it.
+ */
+export const stateFileOf = (folder: string) => {
+  const host = new URL(process.env.ERXES_URL ?? 'http://unset').host;
+  const subdomain = process.env.ERXES_SUBDOMAIN;
+  const name = subdomain ? `${host}.${subdomain}` : host;
+  const path = join(folder, `pms-state.${name}.json`);
+  const legacy = join(folder, 'pms-state.json');
+
+  if (!existsSync(path) && existsSync(legacy)) {
+    throw new Error(
+      `${legacy} is from the older loader. If it belongs to ${name}, rename it to ${path} and run again.`,
+    );
+  }
+
+  return { name, path };
+};

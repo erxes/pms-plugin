@@ -13,7 +13,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { Plan } from './plan.ts';
 import { pluginApi } from '../lib/api.ts';
-import { arg, has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
+import { arg, has, readJson, ROOT, stateFileOf, workspaceOf, writeJson } from '../lib/files.ts';
 
 const IdMap = z.record(z.string(), z.string());
 const State = z.object({ ids: IdMap, failed: IdMap, startedAt: z.string().optional() });
@@ -22,10 +22,10 @@ const workspace = workspaceOf(process.argv[2]);
 const apply = has('--apply');
 const folder = join(ROOT, 'out', workspace.name);
 const plan = readJson(join(folder, 'pms-plan.json'), Plan);
-const host = new URL(process.env.ERXES_URL ?? 'http://unset').host;
-const statePath = join(folder, `pms-state.${host}.json`);
+const { name: destination, path: statePath } = stateFileOf(folder);
 
-if (!existsSync(statePath)) throw new Error(`Nothing was loaded into ${host}: no ${statePath}`);
+if (!existsSync(statePath))
+  throw new Error(`Nothing was loaded into ${destination}: no ${statePath}`);
 
 const state = readJson(statePath, State);
 const since = arg('--since') ?? state.startedAt;
@@ -128,16 +128,32 @@ for (const row of plan.reservations.filter((reservation) => reservation.history.
 const propertyId = state.ids[`property:${plan.property.ref}`];
 let productIds: string[] = [];
 
-if (propertyId) {
-  await step(`undo:property:${plan.property.ref}`, `delete property ${propertyId}`, async () => {
-    const removed = z
-      .object({ reservations: z.int(), productIds: z.array(z.string()) })
-      .parse(await plugin('property.removeImported', { id: propertyId }));
+const Removed = z.object({ reservations: z.int(), productIds: z.array(z.string()) });
+const propertyKey = `undo:property:${plan.property.ref}`;
+
+if (propertyId && state.ids[propertyKey] !== 'undone' && !apply) {
+  // A preview asks PMS what it would delete, so it lists the products to archive too.
+  const removed = Removed.parse(
+    await plugin('property.removeImported', { id: propertyId, preview: true }),
+  );
+
+  console.log(`delete property ${propertyId} with ${removed.reservations} reservations`);
+  done.reservations = removed.reservations;
+  productIds = removed.productIds;
+} else if (propertyId) {
+  await step(propertyKey, `delete property ${propertyId}`, async () => {
+    const removed = Removed.parse(await plugin('property.removeImported', { id: propertyId }));
 
     done.reservations = removed.reservations;
     productIds = removed.productIds;
     state.ids['undo:products'] = JSON.stringify(productIds);
   });
+
+  // A property PMS refused (the hotel used it) keeps its guests, products and files in core.
+  if (state.failed[propertyKey]) {
+    console.error('The property stays, so nothing in core was touched.');
+    process.exit(1);
+  }
 
   productIds = z.array(z.string()).parse(JSON.parse(state.ids['undo:products'] ?? '[]'));
 }

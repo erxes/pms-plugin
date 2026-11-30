@@ -91,7 +91,16 @@ describe('undoing an import', () => {
       code: 'NOT_FOUND',
     });
 
+    const preview = await client.property.removeImported({ id, preview: true });
+
+    expect(preview).toMatchObject({ id, reservations: 1 });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      id: reservation.id,
+    });
+
     const removed = await client.property.removeImported({ id });
+
+    expect(removed.productIds).toEqual(preview.productIds);
 
     expect(removed).toMatchObject({ id, reservations: 1 });
     expect(removed.productIds).toContain(place.roomType.productId);
@@ -110,6 +119,9 @@ describe('undoing an import', () => {
     await client.reservation.import(pastStay(place));
     await client.reservation.create({ ...stayOf(place, 3, 5), confirm: true });
 
+    await expect(client.property.removeImported({ id, preview: true })).rejects.toMatchObject({
+      code: 'PROPERTY_NOT_IMPORTED',
+    });
     await expect(client.property.removeImported({ id })).rejects.toMatchObject({
       code: 'PROPERTY_NOT_IMPORTED',
       data: { reservations: 1, payments: 0, charges: 0, orders: 0 },

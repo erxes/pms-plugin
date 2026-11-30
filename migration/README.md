@@ -42,7 +42,7 @@ For cutover, pause legacy hotel writes, take the final export and check the rege
 pnpm run pms:load hotel --apply
 ```
 
-Each destination keeps its own `out/<workspace>/pms-state.<host>.json`. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
+Each destination keeps its own `out/<workspace>/pms-state.<host>.json` (`pms-state.<host>.<subdomain>.json` when `ERXES_SUBDOMAIN` picks an organisation on a shared host). A `pms-state.json` from the older loader stops the run until you rename it for its destination. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
 
 ### Undo a load
 
@@ -53,7 +53,7 @@ pnpm run pms:undo hotel           # prints what it would remove
 pnpm run pms:undo hotel --apply
 ```
 
-It removes the imported timeline lines, then the property with its rooms, reservations, stays and folios (`property.removeImported`, owner only). PMS refuses with `PROPERTY_NOT_IMPORTED` once the property has a reservation, payment, charge or order made in 4.0. Then it archives the products the load made (core only archives products), and deletes the dish and room photos, menu categories, tags and guests it made. A guest, tag or category that core already had before the load stays. A state written before this script has no start time, so pass `--since <ISO time of the first applied load>`. When nothing fails, the state file is renamed to `.undone-<time>.json` so the next load starts fresh.
+It removes the imported timeline lines, then the property with its rooms, reservations, stays and folios (`property.removeImported`, owner only). PMS refuses with `PROPERTY_NOT_IMPORTED` once the property has a reservation, payment, charge or order made in 4.0; undo then stops and leaves core untouched. Then it archives the products the load made (core only archives products), and deletes the dish and room photos, menu categories, tags and guests it made. A guest, tag or category that core already had before the load stays. Without `--apply` it asks PMS what the property removal would delete (`preview: true`), so the preview lists the products to archive. A state written before this script has no start time, so pass `--since <ISO time of the first applied load>`. When nothing fails, the state file is renamed to `.undone-<time>.json` so the next load starts fresh.
 
 ## What moves
 

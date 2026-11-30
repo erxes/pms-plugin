@@ -157,3 +157,9 @@ export const removeReservations = async (tx: Tx, propertyId: string) => {
 
   return removed.length;
 };
+
+/** How many reservations `removeReservations` would delete. */
+export const countReservations = (tx: Tx, propertyId: string) =>
+  total(
+    tx.select({ value: count() }).from(reservations).where(eq(reservations.propertyId, propertyId)),
+  );

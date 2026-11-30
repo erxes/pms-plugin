@@ -11,7 +11,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { type Image, Plan } from './plan.ts';
 import { pluginApi } from '../lib/api.ts';
-import { has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
+import { has, readJson, ROOT, stateFileOf, workspaceOf, writeJson } from '../lib/files.ts';
 
 const IdMap = z.record(z.string(), z.string());
 
@@ -27,9 +27,7 @@ if (plan.workspace !== workspace.name) {
   throw new Error(`This plan does not belong to the selected PMS workspace (${workspace.name}).`);
 }
 
-// One state per destination, so a second organisation never reuses another's ids.
-const host = new URL(process.env.ERXES_URL ?? 'http://unset').host;
-const statePath = join(folder, `pms-state.${host}.json`);
+const statePath = stateFileOf(folder).path;
 
 const state: z.infer<typeof State> = existsSync(statePath)
   ? readJson(statePath, State)
