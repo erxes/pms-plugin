@@ -36,12 +36,14 @@ const client = await MongoClient.connect(url, { readPreference: 'secondaryPrefer
 try {
   const db = client.db(database);
 
+  /** Writes a collection's matching rows to <name>.json; `collection` when the file is named apart. */
   const dump = async <T extends LegacyRow = LegacyRow>(
     name: string,
     filter: Filter<T>,
     projection: Record<string, 1>,
+    collection = name,
   ) => {
-    const rows = await db.collection<T>(name).find(filter, { projection }).toArray();
+    const rows = await db.collection<T>(collection).find(filter, { projection }).toArray();
     writeJson(join(folder, `${name}.json`), rows);
     counts[name] = rows.length;
 
@@ -87,6 +89,7 @@ try {
       createdAt: 1,
       stageChangedDate: 1,
       updatedAt: 1,
+      tagIds: 1,
     },
   );
 
@@ -107,6 +110,7 @@ try {
       categoryId: 1,
       status: 1,
       unitPrice: 1,
+      tagIds: 1,
     },
   );
 
@@ -167,13 +171,45 @@ try {
       .collection<LegacyRow>('products')
       .find(
         { categoryId: { $in: [...menu] }, status: { $ne: 'deleted' } },
-        { projection: { name: 1, shortName: 1, code: 1, categoryId: 1, unitPrice: 1 } },
+        {
+          projection: {
+            name: 1,
+            shortName: 1,
+            code: 1,
+            categoryId: 1,
+            unitPrice: 1,
+            attachment: 1,
+          },
+        },
       )
       .toArray();
 
     writeJson(join(folder, 'menu_products.json'), items);
     counts.menu_products = items.length;
   }
+
+  // Goods sold on their own (a cup, say) become core products, in their categories.
+  if (workspace.goodsCategoryIds?.length) {
+    await dump(
+      'goods_categories',
+      { _id: { $in: workspace.goodsCategoryIds } },
+      { name: 1 },
+      'product_categories',
+    );
+    await dump(
+      'goods',
+      { categoryId: { $in: workspace.goodsCategoryIds }, status: { $ne: 'deleted' } },
+      { name: 1, code: 1, categoryId: 1, unitPrice: 1, attachment: 1, tagIds: 1 },
+      'products',
+    );
+  }
+
+  // Tags: customer, company and product ones go to core; a booking's go into its notes.
+  await dump(
+    'tags',
+    { type: { $in: ['core:customer', 'core:company', 'core:product', 'sales:deal'] } },
+    { name: 1, type: 1, colorCode: 1, parentId: 1 },
+  );
 
   // Sales also bills other departments. Inspect references before reading any invoice details.
   const invoiceRefs = await db

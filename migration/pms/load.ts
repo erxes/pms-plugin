@@ -9,7 +9,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
-import { Plan } from './plan.ts';
+import { type Image, Plan } from './plan.ts';
 import { pluginApi } from '../lib/api.ts';
 import { has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
 
@@ -217,8 +217,109 @@ for (const row of reservations) {
   if (apply) save();
 }
 
+// Core tags of customers, companies and products: one of the same name and type is the same tag.
+const Tag = z.object({ id: z.string(), name: z.string() });
+const tagLists = new Map<string, z.infer<typeof Tag>[]>();
+
+const tagsOf = async (type: string) => {
+  const known = tagLists.get(type);
+
+  if (known) return known;
+
+  const list = apply
+    ? z.object({ data: z.array(Tag) }).parse(await api.core('GET', `/tags?type=${type}`)).data
+    : [];
+
+  tagLists.set(type, list);
+
+  return list;
+};
+
+let tags = 0;
+
+for (const tag of plan.tags) {
+  const key = `tag:${tag.ref}`;
+
+  if (state.ids[key]) continue;
+
+  if (
+    await attempt(key, async () => {
+      const found = (await tagsOf(tag.type)).find((row) => row.name === tag.name);
+
+      const id =
+        found?.id ??
+        Created.parse(
+          await api.core('POST', '/tags', {
+            type: tag.type,
+            name: tag.name,
+            ...(tag.colorCode ? { colorCode: tag.colorCode } : {}),
+          }),
+        ).id;
+
+      if (apply) state.ids[key] = id;
+    })
+  ) {
+    tags++;
+  }
+}
+
+const Upload = z.object({
+  file: Created,
+  upload: z.object({
+    method: z.string(),
+    url: z.string(),
+    headers: z.record(z.string(), z.string()),
+  }),
+});
+
+/** Copies a 3.x file into core files once and gives its core id. */
+const fileOf = async (image: z.infer<typeof Image> | null) => {
+  if (!image) return null;
+
+  const key = `file:${image.key}`;
+  const known = state.ids[key];
+
+  if (known) return known;
+
+  if (!apply) return `dry:${key}`;
+
+  if (!workspace.fileUrl) throw new Error(`Set fileUrl for ${workspace.name} to copy its images`);
+
+  const source = await fetch(`${workspace.fileUrl}${encodeURIComponent(image.key)}`);
+
+  if (!source.ok) throw new Error(`3.x file ${image.key}: ${source.status}`);
+
+  const bytes = new Uint8Array(await source.arrayBuffer());
+
+  const { file, upload } = Upload.parse(
+    await api.core('POST', '/files', {
+      name: image.name,
+      contentType: image.contentType,
+      size: bytes.byteLength,
+      public: true,
+    }),
+  );
+
+  const put = await fetch(upload.url, {
+    method: upload.method,
+    headers: upload.headers,
+    body: bytes,
+  });
+
+  if (!put.ok)
+    throw new Error(`upload ${image.key}: ${put.status} ${(await put.text()).slice(0, 200)}`);
+
+  await api.core('POST', `/files/${file.id}/complete`);
+
+  state.ids[key] = file.id;
+  save();
+
+  return file.id;
+};
+
 // The menu: core holds its categories, the PMS outlet sells the dishes.
 let dishes = 0;
+let dishImages = 0;
 
 if (plan.menu) {
   const { outlet, categories, items } = plan.menu;
@@ -276,6 +377,78 @@ if (plan.menu) {
       dishes++;
     }
   }
+
+  // Each dish keeps its 3.x picture.
+  for (const item of items.filter((row) => row.image)) {
+    const key = `dishImage:${item.ref}`;
+    const id = state.ids[`dish:${item.ref}`];
+
+    if (state.ids[key] || (apply && !id)) continue;
+
+    if (
+      await attempt(key, async () => {
+        const fileId = await fileOf(item.image);
+
+        await call('outlet.updateItem', { id: id ?? `dry:${item.ref}`, imageIds: [fileId] });
+
+        if (apply) state.ids[key] = 'done';
+      })
+    ) {
+      dishImages++;
+    }
+  }
+}
+
+// Goods sold on their own (cups, say): core products in core categories, with their tags.
+let goods = 0;
+
+if (plan.goods) {
+  const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
+
+  const existing = apply
+    ? z.object({ data: z.array(Category) }).parse(await api.core('GET', '/product-categories')).data
+    : [];
+
+  for (const category of plan.goods.categories) {
+    const key = `goodsCategory:${category.ref}`;
+
+    if (state.ids[key]) continue;
+
+    await attempt(key, async () => {
+      const found = existing.find((row) => row.name === category.name && row.parentId === null);
+
+      const id =
+        found?.id ??
+        Created.parse(await api.core('POST', '/product-categories', { name: category.name })).id;
+
+      if (apply) state.ids[key] = id;
+    });
+  }
+
+  for (const item of plan.goods.items) {
+    const key = `goods:${item.ref}`;
+
+    if (state.ids[key]) continue;
+
+    if (
+      await attempt(key, async () => {
+        const fileId = await fileOf(item.image);
+
+        const body = {
+          ...item.input,
+          categoryId: idOf(`goodsCategory:${item.categoryRef}`),
+          tagIds: item.tagRefs.map((ref) => state.ids[`tag:${ref}`]).filter(Boolean),
+          ...(fileId ? { imageIds: [fileId] } : {}),
+        };
+
+        const { id } = Created.parse(await api.core('POST', '/products', body));
+
+        if (apply) state.ids[key] = id;
+      })
+    ) {
+      goods++;
+    }
+  }
 }
 
 /** Runs a one-time step and marks it done, so a rerun skips it. */
@@ -313,6 +486,15 @@ for (const row of reservations.filter((reservation) => reservation.history.lengt
     historyLines += row.history.length;
 }
 
+// Where each room is: 3.x kept it as product tags.
+let floors = 0;
+
+for (const room of plan.rooms.filter((row) => row.floor)) {
+  const id = idOf(`room:${room.ref}`);
+
+  if (await mark(`floor:${room.ref}`, 'room.update', { id, floor: room.floor })) floors++;
+}
+
 let removed = 0;
 
 for (const room of plan.rooms.filter((row) => row.remove)) {
@@ -326,6 +508,10 @@ console.table({
   imported: done,
   guests,
   dishes,
+  dishImages,
+  tags,
+  goods,
+  roomFloors: floors,
   archived,
   historyLines,
   roomsRemoved: removed,

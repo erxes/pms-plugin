@@ -105,6 +105,9 @@ const STATUS: Record<Phase, string> = {
   cancelled: 'cancelled',
 };
 
+/** How a stay 3.x never closed ended, once its room is gone and its days passed. */
+const ENDED: Record<string, string> = { checked_in: 'checked_out', confirmed: 'no_show' };
+
 const { branches } = source;
 const [branch] = branches;
 
@@ -122,6 +125,31 @@ const stageOf = new Map(stages.map((row) => [row.id, row]));
 const deals = source.deals.filter((deal) => stageOf.has(deal.stageId));
 const categoryOf = new Map(source.categories.map((row) => [row.id, row]));
 const products = source.products;
+
+// 3.x names carry tabs and trailing spaces.
+const tidy = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
+
+const tagOf = new Map(source.tags.map((tag) => [tag.id, tag]));
+
+/** The names of the tags 3.x still has; a deleted tag left only its id. */
+const tagNames = (ids: readonly string[] | null | undefined) =>
+  (ids ?? []).flatMap((id) => {
+    const name = tidy(tagOf.get(id)?.name);
+
+    return name ? [name] : [];
+  });
+
+const imageOf = (
+  attachment: { url: string; name?: string | null; type?: string | null } | null | undefined,
+) =>
+  attachment?.url && attachment.type?.startsWith('image/')
+    ? {
+        key: attachment.url,
+        name: tidy(attachment.name) || attachment.url.split('/').at(-1) || 'image',
+        contentType: attachment.type,
+      }
+    : null;
+
 const conformities = source.conformities;
 const customers = new Map(source.customers.map((row) => [row.id, row]));
 
@@ -177,6 +205,8 @@ const rooms = products
     },
     // A deleted room keeps its history, then is removed: 4.0 archives a room that has any.
     remove: product.status === 'deleted',
+    // Rooms are not core products, so their tags ("Урд эгнээ") say where the room is.
+    floor: tagNames(product.tagIds).join(', ').slice(0, 200) || null,
   }));
 
 // One rate per room type: its cheapest room's price, from today on.
@@ -405,8 +435,11 @@ for (const deal of deals) {
     if (!checkIn) throw new Error(`Invalid check-in date for deal ${deal.id}`);
     const endDay = dayOf(line.endDate ?? deal.closeDate);
     const checkOut = endDay && endDay > checkIn ? endDay : addDays(checkIn, 1);
-    const status = STATUS[phase];
     const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
+
+    // A stay on a room 3.x deleted since is over once its check-out day passed: it ended there.
+    const over = !place?.sold && checkOut < today;
+    const status = over ? (ENDED[STATUS[phase]] ?? STATUS[phase]) : STATUS[phase];
 
     if (!place?.sold && holdsRoom(status, checkIn)) {
       skipped.push({
@@ -418,7 +451,9 @@ for (const deal of deals) {
       return [];
     }
 
-    return [{ line, index, place, checkIn, checkOut, status, amount }];
+    return [
+      { line, index, place, checkIn, checkOut, status, amount, ended: status !== STATUS[phase] },
+    ];
   });
 
   if (kept.length) paymentCount += payments.length;
@@ -428,7 +463,7 @@ for (const deal of deals) {
     kept.map((row) => row.amount),
   );
 
-  kept.forEach(({ line, index, place, checkIn, checkOut, status, amount }, position) => {
+  kept.forEach(({ line, index, place, checkIn, checkOut, status, amount, ended }, position) => {
     const first = position === 0;
     const stayed = status === 'checked_in' || status === 'checked_out';
     // In house too, the agreed amount covers every night up to check-out, as its price does.
@@ -468,7 +503,7 @@ for (const deal of deals) {
       ref: `deal:${deal.id}:${index}`,
       roomTypeRef: place?.roomTypeRef ?? LEGACY,
       roomRef: place?.roomRef ?? LEGACY,
-      archived: deal.status === 'archived' && archivable(status, checkOut),
+      archived: (deal.status === 'archived' || ended) && archivable(status, checkOut),
       // The loaded guest list's contact, so a guest with no email or phone is not made twice.
       guestRef: guest ? customerId : null,
       history: historyOf.get(deal.id) ?? [],
@@ -489,6 +524,10 @@ for (const deal of deals) {
           `Хуучин deal #${deal.number ?? deal.id}: ${deal.name ?? ''}`,
           `Үе шат: ${stage?.name}${deal.status === 'archived' ? ' (архивласан)' : ''}`,
           place ? '' : `Өрөө устсан: ${line.name ?? line.productId}`,
+          ended
+            ? `Хуучин системд «${stage?.name}» төлөвтэй үлдсэн; өрөө нь устсан тул дууссанаар оруулав`
+            : '',
+          tagNames(deal.tagIds).length ? `Таг: ${tagNames(deal.tagIds).join(', ')}` : '',
           (deal.description ?? '').replace(/<[^>]+>/g, ' ').trim(),
         ]
           .filter(Boolean)
@@ -522,9 +561,6 @@ const guests = source.customers.flatMap((customer) => {
     : [];
 });
 
-// 3.x names carry tabs and trailing spaces.
-const tidy = (text: string | null | undefined) => (text ?? '').replace(/\s+/g, ' ').trim();
-
 const menuRoot = source.menuCategories.find((row) => row.id === workspace.menuCategoryId);
 
 const menuItems = source.menuProducts
@@ -537,6 +573,7 @@ const menuItems = source.menuProducts
       code: tidy(product.code) || undefined,
       description: tidy(product.shortName).slice(0, 1000) || undefined,
     },
+    image: imageOf(product.attachment),
   }))
   .filter((item) => item.input.name && item.input.price > 0);
 
@@ -568,6 +605,57 @@ const menu = menuRoot
           name: tidy(row.name).slice(0, 100),
         })),
       items: menuItems,
+    }
+  : null;
+
+// Customer, company and product tags are core's; a 3.x type `core:<type>` names it.
+const TAG_TYPES = {
+  'core:customer': 'customer',
+  'core:company': 'company',
+  'core:product': 'product',
+} as const;
+
+const isTagType = (type: string): type is keyof typeof TAG_TYPES => Object.hasOwn(TAG_TYPES, type);
+
+const tags = source.tags.flatMap((tag) =>
+  isTagType(tag.type) && tidy(tag.name)
+    ? [
+        {
+          ref: tag.id,
+          type: TAG_TYPES[tag.type],
+          name: tidy(tag.name).slice(0, 100),
+          ...(/^#[0-9a-f]{6}$/i.test(tag.colorCode ?? '')
+            ? { colorCode: tag.colorCode ?? '' }
+            : {}),
+        },
+      ]
+    : [],
+);
+
+const coreTags = new Set(tags.map((tag) => tag.ref));
+
+const goodsItems = source.goods
+  .map((product) => ({
+    ref: product.id,
+    categoryRef: product.categoryId,
+    tagRefs: (product.tagIds ?? []).filter((id) => coreTags.has(id)),
+    image: imageOf(product.attachment),
+    input: {
+      kind: 'goods',
+      name: tidy(product.name).slice(0, 200),
+      code: tidy(product.code).slice(0, 100) || undefined,
+      price: money(product.unitPrice),
+      currency: workspace.currency,
+    },
+  }))
+  .filter((item) => item.input.name);
+
+const goods = goodsItems.length
+  ? {
+      categories: source.goodsCategories
+        .filter((row) => goodsItems.some((item) => item.categoryRef === row.id))
+        .map((row) => ({ ref: row.id, name: tidy(row.name).slice(0, 100) })),
+      items: goodsItems,
     }
   : null;
 
@@ -613,7 +701,9 @@ const plan = {
   rates,
   reservations,
   guests,
+  tags,
   menu,
+  goods,
   skipped,
   unmatchedPaidSalesInvoices,
 };
@@ -640,6 +730,10 @@ console.table({
   guests: guests.length,
   menuCategories: menu?.categories.length ?? 0,
   menuItems: menu?.items.length ?? 0,
+  menuImages: menu?.items.filter((item) => item.image).length ?? 0,
+  coreTags: tags.length,
+  roomsWithFloor: rooms.filter((room) => room.floor).length,
+  goods: goods?.items.length ?? 0,
   skipped: skipped.length,
   unmatchedPaidSalesInvoices,
 });

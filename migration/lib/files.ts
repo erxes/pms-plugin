@@ -16,6 +16,10 @@ const Workspace = z.object({
   extraPipelineIds: z.array(z.string()).optional(),
   /** The 3.x product category whose subcategories and products are the restaurant menu. */
   menuCategoryId: z.string().optional(),
+  /** 3.x product categories of goods sold on their own (not rooms, not the menu): core products. */
+  goodsCategoryIds: z.array(z.string()).optional(),
+  /** Where 3.x serves an uploaded file by its key, e.g. https://<org>.next.erxes.io/gateway/read-file?key= */
+  fileUrl: z.string().optional(),
 });
 
 export const workspaceOf = (name: string | undefined) => {
