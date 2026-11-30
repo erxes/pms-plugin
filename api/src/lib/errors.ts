@@ -102,6 +102,10 @@ export const ERRORS = {
   CURRENCY_IN_USE: { status: 409, data: z.object({ currency: z.string() }) },
   PROPERTY_IN_USE: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_HAS_HISTORY: { status: 409, data: z.object({ reservations: z.int() }) },
+  PROPERTY_NOT_IMPORTED: {
+    status: 409,
+    data: z.object({ reservations: z.int(), payments: z.int(), charges: z.int(), orders: z.int() }),
+  },
   PRODUCT_REQUIRED: { status: 400 },
   DESCRIPTION_REQUIRED: { status: 400 },
   PRICE_REQUIRED: { status: 400 },

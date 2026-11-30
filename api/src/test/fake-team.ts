@@ -108,6 +108,15 @@ export const teamFor = (orgId: string) => {
           created: !seen,
         };
       },
+      remove: async ({ id }: { id: string }) => {
+        const index = team.timeline.findIndex((entry) => `key:${entry.dedupeKey}` === id);
+
+        if (index < 0) throw new ORPCError('NOT_FOUND', { message: 'Entry not found' });
+
+        team.timeline.splice(index, 1);
+
+        return { ok: true as const };
+      },
     },
     customerNotifications: {
       create: async (input: CustomerNotificationInput) => {

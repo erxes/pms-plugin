@@ -1,3 +1,5 @@
+import { ORPCError } from '@orpc/server';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
@@ -55,4 +57,31 @@ const importHistory = callsCore(PERMISSIONS.reservationImport)
     return { added, skipped: input.entries.length - added };
   });
 
-export const historyProcedures = { importHistory };
+// Takes imported lines back off a timeline, by the keys they were imported with. The
+// reservation may be gone already; a line that is not there is skipped.
+const removeHistory = callsCore(PERMISSIONS.reservationImport)
+  .route({
+    summary: "Remove lines imported with reservation.importHistory from a reservation's timeline",
+  })
+  .input(z.object({ id: Id, keys: z.array(Id).max(200) }))
+  .output(z.object({ removed: z.number().int() }))
+  .handler(async ({ input, context: { member } }) => {
+    const client = core.forOrg(member.orgId);
+
+    const results = await Promise.all(
+      input.keys.map((key) =>
+        client.activities
+          .remove({ id: `key:history:${input.id}:${key}` })
+          .then(() => true)
+          .catch((error: unknown) => {
+            if (error instanceof ORPCError && error.code === 'NOT_FOUND') return false;
+
+            return passCoreError('activities')(error);
+          }),
+      ),
+    );
+
+    return { removed: results.filter(Boolean).length };
+  });
+
+export const historyProcedures = { importHistory, removeHistory };

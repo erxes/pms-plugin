@@ -6,7 +6,8 @@
   "scripts": {
     "export": "node export.ts",
     "pms:transform": "node pms/transform.ts",
-    "pms:load": "node pms/load.ts"
+    "pms:load": "node pms/load.ts",
+    "pms:undo": "node pms/undo.ts"
   },
   "dependencies": {
     "mongodb": "^6.22.0",

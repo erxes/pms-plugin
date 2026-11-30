@@ -22,7 +22,10 @@ import { propertyBankTransferProcedures } from '#/modules/properties/procedures/
 import { propertyPaymentProcedures } from '#/modules/properties/procedures/payments.ts';
 import { pricingProcedures } from '#/modules/pricing/pricing.ts';
 import { propertyProcedures } from '#/modules/properties/procedures/properties.ts';
-import { remove as removeProperty } from '#/modules/properties/procedures/remove.ts';
+import {
+  removeImported,
+  remove as removeProperty,
+} from '#/modules/properties/procedures/remove.ts';
 import { roomTypeProcedures } from '#/modules/properties/procedures/roomTypes.ts';
 import { ratePlanProcedures } from '#/modules/rates/procedures/plans.ts';
 import { restrictionProcedures } from '#/modules/rates/procedures/restrictions.ts';
@@ -62,6 +65,7 @@ export const router = {
     ...propertyPaymentProcedures,
     ...propertyBankTransferProcedures,
     remove: removeProperty,
+    removeImported,
   },
   roomType: roomTypeProcedures,
   room: { ...roomProcedures, ...blockProcedures, remove: removeRoom },

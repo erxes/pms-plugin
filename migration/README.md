@@ -44,6 +44,17 @@ pnpm run pms:load hotel --apply
 
 Each destination keeps its own `out/<workspace>/pms-state.<host>.json`. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
 
+### Undo a load
+
+If a load went wrong and the hotel has not started working in 4.0 yet, take it back out and load again:
+
+```sh
+pnpm run pms:undo hotel           # prints what it would remove
+pnpm run pms:undo hotel --apply
+```
+
+It removes the imported timeline lines, then the property with its rooms, reservations, stays and folios (`property.removeImported`, owner only). PMS refuses with `PROPERTY_NOT_IMPORTED` once the property has a reservation, payment, charge or order made in 4.0. Then it archives the products the load made (core only archives products), and deletes the dish and room photos, menu categories, tags and guests it made. A guest, tag or category that core already had before the load stays. A state written before this script has no start time, so pass `--since <ISO time of the first applied load>`. When nothing fails, the state file is renamed to `.undone-<time>.json` so the next load starts fresh.
+
 ## What moves
 
 - The hotel's branch becomes a property. Its room categories and room products become room types and rooms. The lowest positive room price in each type sets its base rate.

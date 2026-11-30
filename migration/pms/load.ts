@@ -14,7 +14,9 @@ import { pluginApi } from '../lib/api.ts';
 import { has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
 
 const IdMap = z.record(z.string(), z.string());
-const State = z.object({ ids: IdMap, failed: IdMap });
+
+// startedAt: when the first applied run began; `pms:undo` keeps core records older than that.
+const State = z.object({ ids: IdMap, failed: IdMap, startedAt: z.string().optional() });
 
 const workspace = workspaceOf(process.argv[2]);
 const apply = has('--apply');
@@ -34,6 +36,8 @@ const state: z.infer<typeof State> = existsSync(statePath)
   : { ids: {}, failed: {} };
 
 const save = () => writeJson(statePath, state);
+
+if (apply) state.startedAt ??= new Date().toISOString();
 
 const dryRun = async (what: string, input: unknown) => {
   console.log(what, JSON.stringify(input ?? null).slice(0, 160));
