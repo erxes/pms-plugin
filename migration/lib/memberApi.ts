@@ -177,7 +177,13 @@ export const memberApi = async (name: string) => {
     return JSON.parse(await response.text()) as unknown;
   };
 
-  return { core, plugin, exposes: (procedure: string) => routes.has(procedure) };
+  return {
+    core,
+    plugin,
+    exposes: (procedure: string) => routes.has(procedure),
+    /** Where the plugin documents its member API. */
+    specUrl: `${origin}/api/openapi/member.json`,
+  };
 };
 
 export type MemberApi = Awaited<ReturnType<typeof memberApi>>;

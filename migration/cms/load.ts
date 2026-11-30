@@ -52,11 +52,10 @@ const save = () => {
 
 if (apply) state.startedAt ??= new Date().toISOString();
 
-const specSource =
-  arg('--spec') ?? (coreUrl ? `${coreUrl}/plugins/content/api/openapi/member.json` : undefined);
-
+// With an address, sign in even for a dry run: core names where Content runs and its API reference.
+const api = coreUrl ? await memberApi('content') : null;
+const specSource = arg('--spec') ?? api?.specUrl;
 const spec = specSource ? await loadSpec(specSource) : null;
-const api = apply ? await memberApi('content') : null;
 
 if (api && !(api.exposes('posts.import') && api.exposes('pages.import'))) {
   throw new Error('This Content has no posts.import or pages.import yet: deploy it first');
@@ -74,7 +73,7 @@ const count = (kind: string, outcome: 'planned' | 'created' | 'known' | 'failed'
 };
 
 const call = async (procedure: string, input: Record<string, unknown>) => {
-  if (!api) throw new Error('Only an applied run calls the API');
+  if (!apply || !api) throw new Error('Only an applied run calls the API');
 
   return api.plugin(procedure, input);
 };
