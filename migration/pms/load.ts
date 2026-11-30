@@ -1,7 +1,7 @@
 /**
  * Sends out/<workspace>/pms-plan.json to the 4.0 PMS: the property, rooms, rates, the guest list,
  * reservations linked to those guests, then the restaurant menu; last it archives what 3.x had archived and removes
- * its deleted rooms. Without --apply it only prints what it would send. It keeps old → new ids in out/<workspace>/pms-state.json, so a run that stopped
+ * its deleted rooms. Without --apply it only prints what it would send. It keeps old → new ids in out/<workspace>/pms-state.<host>.json, so a run that stopped
  * picks up where it left off; reservations are idempotent by externalReference as well.
  *
  *   ERXES_URL=... ERXES_EMAIL=... ERXES_PASSWORD=... node pms/load.ts ekhterelj [--apply]
@@ -25,7 +25,9 @@ if (plan.workspace !== workspace.name) {
   throw new Error(`This plan does not belong to the selected PMS workspace (${workspace.name}).`);
 }
 
-const statePath = join(folder, 'pms-state.json');
+// One state per destination, so a second organisation never reuses another's ids.
+const host = new URL(process.env.ERXES_URL ?? 'http://unset').host;
+const statePath = join(folder, `pms-state.${host}.json`);
 
 const state: z.infer<typeof State> = existsSync(statePath)
   ? readJson(statePath, State)
@@ -317,6 +319,38 @@ const fileOf = async (image: z.infer<typeof Image> | null) => {
   return file.id;
 };
 
+// A room type's photos live on its core product, which the website shows.
+const RoomTypeProduct = z.object({ productId: z.string().nullable() });
+let roomTypeImages = 0;
+
+for (const type of plan.roomTypes) {
+  const key = `roomTypeImages:${type.ref}`;
+
+  if (!type.images.length || state.ids[key]) continue;
+
+  if (!apply) {
+    roomTypeImages += type.images.length;
+    continue;
+  }
+
+  if (
+    await attempt(key, async () => {
+      const imageIds = await Promise.all(type.images.map((image) => fileOf(image)));
+
+      const { productId } = RoomTypeProduct.parse(
+        await api.plugin('roomType.get', { id: idOf(`roomType:${type.ref}`) }),
+      );
+
+      if (!productId) throw new Error(`room type ${type.ref} has no core product`);
+
+      await api.core('PATCH', `/products/${productId}`, { imageIds });
+      state.ids[key] = productId;
+      save();
+    })
+  )
+    roomTypeImages += type.images.length;
+}
+
 // The menu: core holds its categories, the PMS outlet sells the dishes.
 let dishes = 0;
 let dishImages = 0;
@@ -508,6 +542,7 @@ console.table({
   imported: done,
   guests,
   dishes,
+  roomTypeImages,
   dishImages,
   tags,
   goods,

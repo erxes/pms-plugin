@@ -42,7 +42,7 @@ For cutover, pause legacy hotel writes, take the final export and check the rege
 pnpm run pms:load hotel --apply
 ```
 
-Keep `out/<workspace>/pms-state.json` with that destination. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
+Each destination keeps its own `out/<workspace>/pms-state.<host>.json`. A retry uses the recorded IDs for completed steps. Reservation imports also use a stable `externalReference`. Importing the same reference again returns the original reservation, including its original payments. Review any `failed` entries before reopening bookings.
 
 ## What moves
 
@@ -51,6 +51,7 @@ Keep `out/<workspace>/pms-state.json` with that destination. A retry uses the re
 - A deal's 3.x activity log (created, stage moves, archived) goes onto each of its reservations' timelines at the original time, with who did it in the line (`Web: Баталгаажаагүй → Цуцлагдсан`). Core writes these lines straight to the timeline, so no automation, webhook or notification fires, and a rerun adds none twice.
 - Every 3.x customer becomes a guest; core matches one it knows by email or phone. A booking's guest comes from the deal or its customer links and is linked to that same guest, so a customer with no email or phone is not created twice. Each guest keeps the day 3.x first added them; a guest loaded before is moved back to that day on a rerun. The export includes room products and products used on those deals.
 - With `menuCategoryId`, that category's subcategories become core product categories and its products become dishes on one outlet named after it, at their 3.x price, each with its 3.x picture copied into core files (needs `fileUrl`).
+- Each room type's photos go onto its core product, which the booking website shows (`roomTypes[].images` on the portal): first the pictures of the 3.x website posts that name its rooms (cover first), then its room products' own pictures, up to 20, copied into core files (needs `fileUrl`).
 - Customer, company and product tags become core tags of the same name and colour; a tag core has already is reused. A room's 3.x product tags become its floor (`Урд эгнээ`).
 - With `goodsCategoryIds`, those categories and their active products become core goods products, with their tags and image.
 - Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once. When the deal has several rooms, the payment is split across their reservations by each room's amount, so every folio settles. The import records historical payments without charging the guest again.
