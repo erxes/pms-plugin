@@ -44,6 +44,7 @@ const api = apply
   : {
       plugin: dryRun,
       core: (method: string, path: string, body?: unknown) => dryRun(`${method} ${path}`, body),
+      coreAddress: (path: string) => path,
     };
 
 const call = api.plugin;
@@ -256,6 +257,9 @@ for (const tag of plan.tags) {
           }),
         ).id;
 
+      // A second plan tag of the same name and type takes this one instead of a 409.
+      if (!found) (await tagsOf(tag.type)).push({ id, name: tag.name });
+
       if (apply) state.ids[key] = id;
     })
   ) {
@@ -300,7 +304,7 @@ const fileOf = async (image: z.infer<typeof Image> | null) => {
     }),
   );
 
-  const put = await fetch(upload.url, {
+  const put = await fetch(api.coreAddress(upload.url), {
     method: upload.method,
     headers: upload.headers,
     body: bytes,
@@ -427,8 +431,22 @@ if (plan.goods) {
 
   for (const item of plan.goods.items) {
     const key = `goods:${item.ref}`;
+    const untagged = `untagged:${item.ref}`;
+    const tagIds = item.tagRefs.flatMap((ref) => state.ids[`tag:${ref}`] ?? []);
+    const tagged = tagIds.length === item.tagRefs.length;
+    const known = state.ids[key];
 
-    if (state.ids[key]) continue;
+    // Imported while a tag failed: give it its tags once they exist.
+    if (known) {
+      if (tagged && state.ids[untagged]) {
+        await attempt(untagged, async () => {
+          await api.core('PATCH', `/products/${known}`, { tagIds });
+          delete state.ids[untagged];
+        });
+      }
+
+      continue;
+    }
 
     if (
       await attempt(key, async () => {
@@ -437,13 +455,17 @@ if (plan.goods) {
         const body = {
           ...item.input,
           categoryId: idOf(`goodsCategory:${item.categoryRef}`),
-          tagIds: item.tagRefs.map((ref) => state.ids[`tag:${ref}`]).filter(Boolean),
+          tagIds,
           ...(fileId ? { imageIds: [fileId] } : {}),
         };
 
         const { id } = Created.parse(await api.core('POST', '/products', body));
 
-        if (apply) state.ids[key] = id;
+        if (apply) {
+          state.ids[key] = id;
+
+          if (!tagged) state.ids[untagged] = 'pending';
+        }
       })
     ) {
       goods++;

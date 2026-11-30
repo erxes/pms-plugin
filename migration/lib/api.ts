@@ -172,5 +172,8 @@ export const pluginApi = async () => {
     return JSON.parse(text);
   };
 
-  return { plugin, core };
+  /** A path core answers with (a local signed upload, say) as a full address. */
+  const coreAddress = (path: string) => new URL(path, `${coreUrl}/`).href;
+
+  return { plugin, core, coreAddress };
 };
