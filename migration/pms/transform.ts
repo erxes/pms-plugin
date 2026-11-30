@@ -27,7 +27,11 @@ const snapshot =
   arg('--snapshot') ??
   (() => {
     const base = join(ROOT, 'snapshot', workspace.name);
-    const latest = readdirSync(base).toSorted().at(-1);
+
+    const latest = readdirSync(base)
+      .filter((name) => /^\d/.test(name))
+      .toSorted()
+      .at(-1);
 
     if (!latest) throw new Error(`No snapshot in ${base}: run export.ts first`);
 
@@ -413,6 +417,10 @@ const Moved = z.object({
 const stageName = (id: string | null | undefined) =>
   id ? stageOf.get(id)?.name?.trim() : undefined;
 
+/** What a move into a stage of this phase reads as on the timeline. */
+const stepOf = (phase: Phase | undefined) =>
+  phase === 'cancelled' || phase === 'confirmed' ? phase : ('updated' as const);
+
 // The deal's 3.x activity log, as lines on each of its reservations' timelines.
 const historyOf = new Map<string, PlannedReservation['history']>();
 
@@ -428,12 +436,7 @@ for (const log of source.activityLogs) {
       : log.action === 'archive'
         ? { type: 'updated' as const, summary: `${author}: архивласан` }
         : {
-            type:
-              phase === 'cancelled'
-                ? ('cancelled' as const)
-                : phase === 'confirmed'
-                  ? ('confirmed' as const)
-                  : ('updated' as const),
+            type: stepOf(phase),
             summary: `${author}: ${
               to
                 ? `${stageName(moved?.oldStageId) ?? '?'} → ${to}`
@@ -444,6 +447,34 @@ for (const log of source.activityLogs) {
   historyOf.set(log.contentId, [
     ...(historyOf.get(log.contentId) ?? []),
     { key: log.id, ...line, summary: line.summary.slice(0, 500), occurredAt: iso(log.createdAt) },
+  ]);
+}
+
+// The same history in 3.x's newer log format.
+for (const event of source.dealEvents) {
+  const author = authorOf.get(event.actor?.id ?? '') ?? 'Хуучин систем';
+  const to = stageName(event.changes?.current?.stageId) ?? event.metadata?.toStage?.trim();
+  const from = stageName(event.changes?.prev?.stageId) ?? event.metadata?.fromStage?.trim();
+  const phase = STAGES[(to ?? '').toLowerCase()];
+  const status = event.changes?.current?.status;
+
+  const line =
+    event.activityType === 'deal.stage_moved'
+      ? {
+          type: stepOf(phase),
+          summary: `${author}: ${from ?? '?'} → ${to ?? '?'}`,
+        }
+      : {
+          type: 'updated' as const,
+          summary:
+            status === 'archived'
+              ? `${author}: архивласан`
+              : `${author}: ${event.metadata?.fieldLabel ?? 'талбар'} өөрчилсөн`,
+        };
+
+  historyOf.set(event.targetId, [
+    ...(historyOf.get(event.targetId) ?? []),
+    { key: event.id, ...line, occurredAt: iso(event.createdAt) },
   ]);
 }
 

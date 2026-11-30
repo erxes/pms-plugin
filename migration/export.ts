@@ -18,6 +18,8 @@ type Branch = LegacyRow & { pipelineConfig?: { pipelineId?: string }; roomCatego
 
 type Log = LegacyRow & { createdBy?: string };
 
+type Event = LegacyRow & { actor?: Partial<LegacyRow> };
+
 type Deal = LegacyRow & { customerId?: string; productsData?: { productId?: string }[] };
 
 type Link = LegacyRow & {
@@ -277,7 +279,26 @@ try {
     { contentId: 1, action: 1, content: 1, createdBy: 1, createdAt: 1 },
   );
 
-  const authorIds = [...new Set(logs.flatMap(({ createdBy }) => (createdBy ? [createdBy] : [])))];
+  // 3.x's newer log format, written since mid 2026: stage moves and status changes.
+  const events = await dump<Event>(
+    'deal_events',
+    {
+      targetType: 'sales:sales.deals',
+      targetId: { $in: dealIds },
+      activityType: { $in: ['deal.stage_moved', 'deal.field_changed'] },
+    },
+    { targetId: 1, activityType: 1, changes: 1, metadata: 1, 'actor._id': 1, createdAt: 1 },
+    'activity_logs',
+  );
+
+  const authorIds = [
+    ...new Set([
+      ...logs.flatMap(({ createdBy }) => (createdBy ? [createdBy] : [])),
+      ...events
+        .map(({ actor }): Partial<LegacyRow> => actor ?? {})
+        .flatMap(({ _id: id }) => (id ? [id] : [])),
+    ]),
+  ];
 
   await dump(
     'users',

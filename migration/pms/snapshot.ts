@@ -123,6 +123,25 @@ export const readSnapshot = (folder: string) => {
         createdAt: z.string(),
       }),
     ),
+    dealEvents: optional(
+      'deal_events',
+      Row.extend({
+        targetId: z.string(),
+        activityType: z.enum(['deal.stage_moved', 'deal.field_changed']),
+        changes: z
+          .object({
+            prev: z.object({ stageId: text, status: text }).nullish(),
+            current: z.object({ stageId: text, status: text }).nullish(),
+          })
+          .nullish(),
+        metadata: z.object({ fromStage: text, toStage: text, fieldLabel: text }).nullish(),
+        actor: z
+          .object({ _id: text })
+          .transform(({ _id: id }) => ({ id }))
+          .nullish(),
+        createdAt: z.string(),
+      }),
+    ),
     users: optional(
       'users',
       Row.extend({

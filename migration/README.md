@@ -1,6 +1,6 @@
 # Legacy hotel migration
 
-Move hotel rooms, rates and reservation history from erxes 3.x MongoDB into erxes 4.0 PMS. Each workspace maps one legacy hotel's booking pipeline and rooms to a destination PMS property. A snapshot with multiple branches needs an explicit room mapping before import.
+Move a hotel from erxes 3.x MongoDB into erxes 4.0: rooms, rates and reservation history into PMS, the website into Content, and the inbox into Frontline (see [Website and inbox](#website-and-inbox)). Each workspace maps one legacy hotel's booking pipeline and rooms to a destination PMS property. A snapshot with multiple branches needs an explicit room mapping before import.
 
 ## Run
 
@@ -66,6 +66,21 @@ It removes the imported timeline lines, then the property with its rooms, reserv
 - Customer, company and product tags become core tags of the same name and colour; a tag core has already is reused. A room's 3.x product tags become its floor (`Урд эгнээ`).
 - With `goodsCategoryIds`, those categories and their active products become core goods products, with their tags and image.
 - Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once. When the deal has several rooms, the payment is split across their reservations by each room's amount, so every folio settles. The import records historical payments without charging the guest again.
+
+## Website and inbox
+
+Each part has its own export, transform and load, run from `migration/` with the same workspace key and the same `ERXES_*` sign-in as the PMS load. Each export reads Mongo only and writes `snapshot/<workspace>/<part>-<stamp>/`. Each load is a dry run until `--apply`. It keeps `out/<workspace>/<part>-state.<host>.json`, which maps every 3.x id to its 4.0 id, so a rerun creates nothing twice.
+
+```bash
+node cms/export.ts hotel && node cms/transform.ts hotel && node cms/load.ts hotel [--apply]
+node frontline/export.ts hotel && node frontline/transform.ts hotel && node frontline/load.ts hotel [--apply]
+node frontline-history/export.ts hotel && node frontline-history/transform.ts hotel && node frontline-history/load.ts hotel [--apply] [--channel <id>]
+```
+
+- **Content (`cms/`)**: each 3.x client portal that holds content becomes a website. Its post types, categories, tags, pages, posts, custom field groups and menus go with it, along with their translations. Files are copied into core files. Posts and pages go through Content's `posts.import` and `pages.import`, which keep the 3.x id, dates, slug and view count and send nothing. A post keeps its author's name, and its author when a 4.0 member has the same email; a page keeps its maker the same way. Recent daily view figures do not move. Link each website to its portal by hand.
+- **Inbox setup (`frontline/`)**: brings over channels and their members (matched by email), inbox tags, response templates, the knowledge base, lead forms with their fields, and ticket pipelines with their tickets. A brand that owns a knowledge base becomes a help center. Form submissions go through core's Import & export, so each keeps its original date. Tickets lose their number, creator and activity history.
+- **Inbox history (`frontline-history/`)**: needs Frontline's owner-only `conversations.import`. It loads each conversation with its messages and keeps the original times, sending nothing to the customer. A conversation whose account is not connected in 4.0 goes into the channel's "Imported history" integration. Customers are matched by email or phone and never created, so a Facebook or Instagram customer with neither is skipped and counted.
+- Connected accounts (Facebook, Instagram, messenger, email) need OAuth, so they can't be moved. The Frontline load lists them in `out/<workspace>/frontline-report.<host>.json` to reconnect by hand.
 
 ## Reconcile
 

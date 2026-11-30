@@ -1,13 +1,22 @@
 {
   "name": "@pms/legacy-migration",
   "private": true,
-  "description": "Migrates hotel rooms, rates and reservation history from erxes 3.x to erxes 4.0 PMS.",
+  "description": "Migrates hotels from erxes 3.x to erxes 4.0: PMS, website content (CMS) and the inbox (Frontline).",
   "type": "module",
   "scripts": {
     "export": "node export.ts",
     "pms:transform": "node pms/transform.ts",
     "pms:load": "node pms/load.ts",
-    "pms:undo": "node pms/undo.ts"
+    "pms:undo": "node pms/undo.ts",
+    "cms:export": "node cms/export.ts",
+    "cms:transform": "node cms/transform.ts",
+    "cms:load": "node cms/load.ts",
+    "frontline:export": "node frontline/export.ts",
+    "frontline:transform": "node frontline/transform.ts",
+    "frontline:load": "node frontline/load.ts",
+    "frontline-history:export": "node frontline-history/export.ts",
+    "frontline-history:transform": "node frontline-history/transform.ts",
+    "frontline-history:load": "node frontline-history/load.ts"
   },
   "dependencies": {
     "mongodb": "^6.22.0",
