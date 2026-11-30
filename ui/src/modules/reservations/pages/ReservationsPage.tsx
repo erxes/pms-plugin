@@ -90,7 +90,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
 
   return [
     moreColumn<ReservationListed>(onOpen),
-    col('name', t('Number'), FIELD_ICONS.number, 70, (row) => (
+    col('name', t('Number'), FIELD_ICONS.number, 58, (row) => (
       <TextCell>
         <RowButton onClick={() => onOpen(row.id)}>{row.number}</RowButton>
       </TextCell>
@@ -118,7 +118,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('status', t('Status'), FIELD_ICONS.status, 91, (row) => (
       <TextCell>{valueName(row.status)}</TextCell>
     )),
-    col('total', t('Total'), FIELD_ICONS.amount, 78, (row) => (
+    col('total', t('Total'), FIELD_ICONS.amount, 90, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
       </TextCell>

@@ -34,7 +34,7 @@ test('the settings sidebar switches properties without leaving the section', asy
 
   const sidebar = page.getByRole('complementary');
   const switcher = sidebar.getByRole('button', { name: /Буудал солих/u });
-  const hold = page.getByRole('spinbutton', { name: 'Хүлээгдэж буй захиалгыг барих' });
+  const hold = page.getByRole('spinbutton', { name: 'Түр барих хугацаа' });
 
   await expect(switcher).toContainText(hotel.property.name);
 
@@ -174,7 +174,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
   try {
     await page.goto('/pms/settings/arrivals');
 
-    const hold = page.getByRole('spinbutton', { name: 'Хүлээгдэж буй захиалгыг барих' });
+    const hold = page.getByRole('spinbutton', { name: 'Түр барих хугацаа' });
 
     await hold.fill(String(holdMinutes + 15));
     await expect(
