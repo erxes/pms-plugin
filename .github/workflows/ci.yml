@@ -121,10 +121,15 @@ jobs:
             echo "$problems"
             exit 1
           fi
-      # A self-hosted runner keeps the image in its own Docker for the jobs after this one.
-      - name: Keep the tested image for the push
-        if: runner.environment == 'github-hosted'
-        run: docker save "$PMS_IMAGE" | gzip > pms-plugin.tar.gz
+      # Self-hosted runners share it through their registry (CI_REGISTRY), GitHub-hosted ones through an artifact.
+      - name: Keep the tested image for the jobs after this one
+        run: |
+          if [ -n "${CI_REGISTRY:-}" ]; then
+            docker tag "$PMS_IMAGE" "$CI_REGISTRY/pms-plugin:$GITHUB_SHA"
+            docker push -q "$CI_REGISTRY/pms-plugin:$GITHUB_SHA"
+          else
+            docker save "$PMS_IMAGE" | gzip > pms-plugin.tar.gz
+          fi
       - if: runner.environment == 'github-hosted'
         uses: actions/upload-artifact@v7
         with:
@@ -153,7 +158,11 @@ jobs:
           name: pms-image
       - name: Start core's stack with the plugin
         run: |
-          [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
+          if [ -n "${CI_REGISTRY:-}" ]; then
+            docker pull -q "$CI_REGISTRY/pms-plugin:$GITHUB_SHA" && docker tag "$CI_REGISTRY/pms-plugin:$GITHUB_SHA" "$PMS_IMAGE"
+          else
+            gunzip -c pms-plugin.tar.gz | docker load
+          fi
           deploy/make-secrets.sh
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -163,8 +172,7 @@ jobs:
           cache: pnpm
       - run: pnpm install --frozen-lockfile
       - name: Chromium (headless shell) and its system libraries
-        # A self-hosted runner has the libraries and no passwordless sudo for apt.
-        run: pnpm exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} --only-shell chromium
+        run: pnpm exec playwright install --with-deps --only-shell chromium
       - name: Wait for the stack
         run: |
           timeout 180 sh -c 'until curl -fsS $APP_URL/core/v1/setup >/dev/null && curl -fsS http://localhost:$PMS_PORT/health >/dev/null; do sleep 2; done'
@@ -221,7 +229,11 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Tag and push sha-<12 chars> and main
         run: |
-          [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
+          if [ -n "${CI_REGISTRY:-}" ]; then
+            docker pull -q "$CI_REGISTRY/pms-plugin:$GITHUB_SHA" && docker tag "$CI_REGISTRY/pms-plugin:$GITHUB_SHA" "$PMS_IMAGE"
+          else
+            gunzip -c pms-plugin.tar.gz | docker load
+          fi
           image="docker.io/erxes/pms-plugin"
           for tag in "sha-${GITHUB_SHA::12}" main; do
             docker tag "$PMS_IMAGE" "$image:$tag"
