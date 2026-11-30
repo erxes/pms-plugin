@@ -35,7 +35,7 @@ jobs:
       vars.DEPLOY_ENABLED == 'true' &&
       (github.event_name == 'workflow_dispatch' ||
        (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'))
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     environment:
       name: production
@@ -57,18 +57,20 @@ jobs:
         run: |
           tag="${TAG::16}"
           [[ "$tag" =~ ^(main|sha-[0-9a-f]{12})$ ]] || { echo "::error::tag must be main or sha-<12 hex chars>"; exit 1; }
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$KEY" > ~/.ssh/deploy && chmod 600 ~/.ssh/deploy
-          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          # In the job's temp folder, so a self-hosted runner's own ~/.ssh stays untouched.
+          ssh_dir="$RUNNER_TEMP/ssh" && install -m 700 -d "$ssh_dir"
+          printf '%s\n' "$KEY" > "$ssh_dir/deploy" && chmod 600 "$ssh_dir/deploy"
+          printf '%s\n' "$KNOWN_HOSTS" > "$ssh_dir/known_hosts"
           echo "TAG=$tag" >> "$GITHUB_ENV"
+          echo "SSH_OPTS=-i $ssh_dir/deploy -o UserKnownHostsFile=$ssh_dir/known_hosts" >> "$GITHUB_ENV"
       - name: Copy deploy files
         run: |
-          ssh -i ~/.ssh/deploy "$DEPLOY_TARGET" "mkdir -p '$DEPLOY_PATH/deploy'"
-          scp -i ~/.ssh/deploy -r deploy/docker-compose.yml deploy/postgres-init deploy/make-secrets.sh deploy/plugin-password.sh deploy/smoke.sh \
+          ssh $SSH_OPTS "$DEPLOY_TARGET" "mkdir -p '$DEPLOY_PATH/deploy'"
+          scp $SSH_OPTS -r deploy/docker-compose.yml deploy/postgres-init deploy/make-secrets.sh deploy/plugin-password.sh deploy/smoke.sh \
             "$DEPLOY_TARGET:$DEPLOY_PATH/deploy/"
       - name: Pull and restart the plugin
         run: |
-          ssh -i ~/.ssh/deploy "$DEPLOY_TARGET" \
+          ssh $SSH_OPTS "$DEPLOY_TARGET" \
             "cd '$DEPLOY_PATH' && \
              export PMS_IMAGE=docker.io/erxes/pms-plugin:$TAG && \
              docker compose -f deploy/docker-compose.yml --env-file deploy/.env pull pms && \
