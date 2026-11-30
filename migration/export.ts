@@ -16,6 +16,8 @@ type LegacyRow = { _id: string };
 
 type Branch = LegacyRow & { pipelineConfig?: { pipelineId?: string }; roomCategories?: string[] };
 
+type Log = LegacyRow & { createdBy?: string };
+
 type Deal = LegacyRow & { customerId?: string; productsData?: { productId?: string }[] };
 
 type Link = LegacyRow & {
@@ -211,6 +213,25 @@ try {
       paymentKind: 1,
       createdAt: 1,
     },
+  );
+
+  // The deals' history for their reservations' timelines, with who did each step.
+  const logs = await dump<Log>(
+    'activity_logs',
+    {
+      contentType: 'sales:deal',
+      contentId: { $in: dealIds },
+      action: { $in: ['create', 'moved', 'archive'] },
+    },
+    { contentId: 1, action: 1, content: 1, createdBy: 1, createdAt: 1 },
+  );
+
+  const authorIds = [...new Set(logs.flatMap(({ createdBy }) => (createdBy ? [createdBy] : [])))];
+
+  await dump(
+    'users',
+    { _id: { $in: authorIds } },
+    { email: 1, username: 1, 'details.fullName': 1 },
   );
 
   writeJson(join(folder, '_manifest.json'), {

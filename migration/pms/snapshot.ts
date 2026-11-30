@@ -104,6 +104,24 @@ export const readSnapshot = (folder: string) => {
         relTypeId: z.string(),
       }),
     ),
+    activityLogs: optional(
+      'activity_logs',
+      Row.extend({
+        contentId: z.string(),
+        action: z.string(),
+        content: z.unknown(),
+        createdBy: text,
+        createdAt: z.string(),
+      }),
+    ),
+    users: optional(
+      'users',
+      Row.extend({
+        email: text,
+        username: text,
+        details: z.object({ fullName: text }).nullish(),
+      }),
+    ),
     customers: rows(
       'customers',
       Row.extend({
