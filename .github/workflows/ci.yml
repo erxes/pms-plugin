@@ -121,9 +121,12 @@ jobs:
             echo "$problems"
             exit 1
           fi
+      # A self-hosted runner keeps the image in its own Docker for the jobs after this one.
       - name: Keep the tested image for the push
+        if: runner.environment == 'github-hosted'
         run: docker save "$PMS_IMAGE" | gzip > pms-plugin.tar.gz
-      - uses: actions/upload-artifact@v7
+      - if: runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@v7
         with:
           name: pms-image
           path: pms-plugin.tar.gz
@@ -144,12 +147,13 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - if: runner.environment == 'github-hosted'
+        uses: actions/download-artifact@v8
         with:
           name: pms-image
       - name: Start core's stack with the plugin
         run: |
-          gunzip -c pms-plugin.tar.gz | docker load
+          [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
           deploy/make-secrets.sh
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -207,7 +211,8 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/download-artifact@v8
+      - if: runner.environment == 'github-hosted'
+        uses: actions/download-artifact@v8
         with:
           name: pms-image
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
@@ -216,7 +221,7 @@ jobs:
           password: ${{ secrets.DOCKERHUB_TOKEN }}
       - name: Tag and push sha-<12 chars> and main
         run: |
-          gunzip -c pms-plugin.tar.gz | docker load
+          [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
           image="docker.io/erxes/pms-plugin"
           for tag in "sha-${GITHUB_SHA::12}" main; do
             docker tag "$PMS_IMAGE" "$image:$tag"
