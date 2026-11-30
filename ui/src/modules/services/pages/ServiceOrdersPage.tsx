@@ -1,10 +1,10 @@
 import { IconChecklist } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { RecordTableInlineCell, useOpenRecord } from 'erxes-ui';
+import { DisplayMenu, RecordTableInlineCell, useListDisplay, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import {
   column,
@@ -16,14 +16,19 @@ import {
 } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useLabel, useOptions } from '~/lib/format.ts';
+import { useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { ServiceOrderBoard } from '@/services/components/orders/ServiceOrderBoard.tsx';
 import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
 import { ORDER_CHANNELS, SERVICE_ORDER_STATUSES } from '@/services/constants/orders.ts';
 import { orderName } from '@/services/utils/serviceOrder.ts';
 import type { ServiceOrderRecord } from '@/services/types/orders.ts';
+
+const LIST = 'pms-services';
+
+const DISPLAYS = ['table', 'board'] as const;
 
 const TYPE = RECORDS.serviceOrder.type;
 
@@ -58,56 +63,41 @@ type Row = ServiceOrderRecord;
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] => {
   const { t } = useTranslation('pms');
-  const valueName = useLabel();
   const duration = useDurationText();
 
   return [
     moreColumn<Row>(onOpen),
-    column<Row>('name', t('Service'), FIELD_ICONS.name, 200, (row) => (
+    column<Row>('name', t('Service'), FIELD_ICONS.name, 180, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{orderName(row)}</NameCell>
     )),
-    column<Row>('room', t('Room'), FIELD_ICONS.room, 90, (row) => (
+    column<Row>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
       <TextCell>{row.roomNumber}</TextCell>
     )),
-    column<Row>('guest', t('Guest'), FIELD_ICONS.customer, 170, (row) => (
+    column<Row>('guest', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
       <TextCell>
         <GuestName name={row.guestName} />
       </TextCell>
     )),
-    column<Row>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
+    column<Row>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 230, (row) => (
+    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 180, (row) => (
       <TextCell>
         <DateTimeText value={row.wantedAt} timezone={row.timezone} />
       </TextCell>
     )),
-    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 180, (row) => (
+    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 110, (row) => (
       <TextCell>{duration(row.durationMinutes) || '—'}</TextCell>
     )),
-    column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 130, (row) => (
+    column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 120, (row) => (
       <TextCell align="end">
         <Money amount={row.quantity * row.unitPrice} currency={row.currency} />
       </TextCell>
     )),
-    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
+    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 160, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
-    )),
-    column<Row>('channel', t('Ordered by'), FIELD_ICONS.type, 150, (row) => (
-      <TextCell>{valueName(row.channel)}</TextCell>
-    )),
-    column<Row>('reservation', t('Reservation'), FIELD_ICONS.reservation, 140, (row) => (
-      <TextCell>{row.reservationNumber}</TextCell>
-    )),
-    column<Row>('property', t('Property'), FIELD_ICONS.property, 180, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
-    column<Row>('createdAt', t('Ordered'), FIELD_ICONS.date, 230, (row) => (
-      <TextCell>
-        <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
-      </TextCell>
     )),
   ];
 };
@@ -117,6 +107,8 @@ export const ServiceOrdersPage = () => {
   const { open } = useOpenRecord();
   const { can } = useAccess();
   const { filters, ready, scopeError } = usePropertyListParams();
+  const [display] = useListDisplay(LIST, DISPLAYS);
+  const onOpen = (id: string) => open({ contentType: TYPE, contentId: id });
 
   const orders = useInfiniteQuery(
     orpc.serviceOrder.list.infiniteOptions({
@@ -128,6 +120,7 @@ export const ServiceOrdersPage = () => {
   );
 
   const rows = orders.data?.pages.flatMap((page) => page.items) ?? [];
+  const columns = useColumns(onOpen);
 
   return (
     <ListPage
@@ -135,31 +128,35 @@ export const ServiceOrdersPage = () => {
       title={t('Service orders')}
       allLabel={t('All service orders')}
       recordType={TYPE}
-      id="pms-services"
+      id={LIST}
       fields={useFields()}
-      count={orders.data ? rows.length : undefined}
-      capped={orders.hasNextPage}
+      count={totalOf(orders.data)}
+      display={<DisplayMenu list={LIST} displays={DISPLAYS} />}
       action={
         can('pms.service.work') && <AddButton recordType={TYPE}>{t('Order a service')}</AddButton>
       }
     >
-      <CursorTable
-        tableId="pms_services"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
-        rows={rows}
-        loading={orders.isPending}
-        error={scopeError ?? orders.error}
-        hasNextPage={orders.hasNextPage}
-        fetchNextPage={() => void orders.fetchNextPage()}
-        records={t('records-service-orders', 'service orders')}
-        empty={{
-          title: t('no-service-orders', 'No service orders yet'),
-          hint: t(
-            'no-service-orders-hint',
-            'Guests order from the hotel’s app while they stay; the desk orders for them from the reservation.',
-          ),
-        }}
-      />
+      {display === 'board' ? (
+        <ServiceOrderBoard filters={filters} enabled={ready} onOpen={onOpen} />
+      ) : (
+        <CursorTable
+          tableId="pms_services"
+          columns={columns}
+          rows={rows}
+          loading={orders.isPending}
+          error={scopeError ?? orders.error}
+          hasNextPage={orders.hasNextPage}
+          fetchNextPage={() => void orders.fetchNextPage()}
+          records={t('records-service-orders', 'service orders')}
+          empty={{
+            title: t('no-service-orders', 'No service orders yet'),
+            hint: t(
+              'no-service-orders-hint',
+              'Guests order from the hotel’s app while they stay; the desk orders for them from the reservation.',
+            ),
+          }}
+        />
+      )}
     </ListPage>
   );
 };

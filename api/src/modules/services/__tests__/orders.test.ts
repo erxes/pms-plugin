@@ -124,6 +124,7 @@ describe('service orders', () => {
         }),
       ],
       nextCursor: null,
+      totalCount: 1,
     });
     await expect(client.serviceOrder.get({ id: order.id })).resolves.toMatchObject({
       id: order.id,
@@ -144,10 +145,9 @@ describe('service orders', () => {
     await client.stay.checkOut({ id: stay.id, leaveBalance: true });
 
     await expect(order()).rejects.toMatchObject({ code: 'NOT_IN_HOUSE' });
-    await expect(client.serviceOrder.list({ reservationId: reservation.id })).resolves.toEqual({
-      items: [],
-      nextCursor: null,
-    });
+    const listed = client.serviceOrder.list({ reservationId: reservation.id });
+
+    await expect(listed).resolves.toEqual({ items: [], nextCursor: null, totalCount: 0 });
   });
 
   it('refuses a service off the menu or on another property’s menu', async () => {

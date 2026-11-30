@@ -40,7 +40,7 @@ test('a restaurant draft discounts three dishes only during its Saturday lunch w
   const propertyId = hotel.property.id;
   const name = 'Бямба гарагийн өдрийн хоол';
 
-  await page.goto(`/pms/pricing?property=${propertyId}`);
+  await page.goto(`/pms/settings/pricing?property=${propertyId}`);
   await page.getByRole('button', { name: 'Шинэ үнийн дүрэм' }).click();
 
   const draft = page
@@ -50,7 +50,7 @@ test('a restaurant draft discounts three dishes only during its Saturday lunch w
   await draft.getByRole('textbox', { name: 'Нэр' }).fill(name);
   await draft.getByRole('combobox', { name: /^Үйлчлэх хүрээ/u }).click();
   await page.getByRole('option', { name: 'Ресторан', exact: true }).click();
-  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' }).fill('10');
+  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлт', exact: true }).fill('10');
   await draft.getByRole('spinbutton', { name: 'Тоо хэмжээ' }).fill('2');
   await draft.getByRole('button', { name: 'Цагийн хуваарь нэмэх' }).click();
   await draft.getByRole('checkbox', { name: 'Бям', exact: true }).check();

@@ -25,7 +25,7 @@ import {
   Text,
 } from '#/lib/validation.ts';
 import { RoomTypeTranslations } from '#/lib/translations.ts';
-import { OptionalPage, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { productCopy } from '#/modules/sync/copies.ts';
 import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/core-products.ts';
@@ -94,9 +94,8 @@ const list = reads(PERMISSIONS.view)
   })
   .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
   .output(
-    z.object({
-      items: z.array(RoomType.extend({ rooms: z.int(), propertyName: z.string() })),
-      nextCursor: z.string().nullable().optional(),
+    pageOutput(RoomType.extend({ rooms: z.int(), propertyName: z.string() })).partial({
+      nextCursor: true,
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -122,18 +121,18 @@ const list = reads(PERMISSIONS.view)
             userId: member.userId,
           }),
         ),
-      )
-      .orderBy(
-        ...(paged
-          ? [desc(roomTypes.createdAt), desc(roomTypes.id)]
-          : [asc(properties.name), asc(roomTypes.name)]),
       );
 
-    if (!paged) return { items: await query };
+    if (!paged) return { items: await query.orderBy(asc(properties.name), asc(roomTypes.name)) };
 
     const limit = input.limit ?? 50;
+    const total = await firstPageTotal(tx, input.cursor, query);
 
-    return pageOf(await query.limit(limit + 1), limit);
+    const rows = await query
+      .orderBy(desc(roomTypes.createdAt), desc(roomTypes.id))
+      .limit(limit + 1);
+
+    return { ...pageOf(rows, limit), ...total };
   });
 
 const get = reads(PERMISSIONS.view)

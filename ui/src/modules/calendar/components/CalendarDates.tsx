@@ -20,7 +20,9 @@ export const CalendarDates = ({ range, onApply }: CalendarDatesProps) => {
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
-      <Popover.Trigger render={<Button variant="outline" size="sm" className="w-fit" />}>
+      <Popover.Trigger
+        render={<Button variant="outline" size="sm" className="w-fit shrink-0 whitespace-nowrap" />}
+      >
         <IconCalendar aria-hidden />
         <span className="sr-only">{t('Dates')} </span>
         {`${start} – ${end}`}

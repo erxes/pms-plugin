@@ -5,7 +5,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { BOOKING_STATES, channelBookings } from '#/db/schema/channelBookings.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id } from '#/lib/validation.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { loadConnection } from '../services/connections.ts';
@@ -42,9 +42,9 @@ const list = reads(PERMISSIONS.channelView)
     summary: 'The bookings OTAs sent, newest first, with what stopped any that need attention',
   })
   .input(Page.extend({ connectionId: Id.optional(), state: z.enum(BOOKING_STATES).optional() }))
-  .output(z.object({ items: z.array(OtaBooking), nextCursor: z.string().nullable() }))
+  .output(pageOutput(OtaBooking))
   .handler(async ({ input, context: { tx } }) => {
-    const rows = await tx
+    const query = tx
       .select(bookingColumns)
       .from(channelBookings)
       .where(
@@ -55,11 +55,15 @@ const list = reads(PERMISSIONS.channelView)
             ? sql`(${channelBookings.createdAt}, ${channelBookings.id}) < (select b.created_at, b.id from pms_channel_bookings b where b.id = ${input.cursor})`
             : undefined,
         ),
-      )
+      );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(channelBookings.createdAt), desc(channelBookings.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });
 
 const get = reads(PERMISSIONS.channelView)

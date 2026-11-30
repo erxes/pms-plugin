@@ -1,14 +1,16 @@
 import { IconSparkles } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
+  DisplayMenu,
   type RecordTableColumnDef,
   RecordTableInlineCell,
   type TListFilterField,
+  useListDisplay,
   useOpenRecord,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -26,8 +28,13 @@ import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
 import { PRIORITIES, TASK_STATUSES, TASK_TYPES } from '@/housekeeping/constants/tasks.ts';
+import { TaskBoard } from '@/housekeeping/components/TaskBoard.tsx';
 
 const TYPE = RECORDS.housekeepingTask.type;
+
+const LIST = 'pms-housekeeping';
+
+const DISPLAYS = ['table', 'board'] as const;
 
 const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
@@ -69,34 +76,31 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] 
 
   return [
     moreColumn<Task>(onOpen),
-    column<Task>('name', t('Room'), FIELD_ICONS.room, 140, (row) => (
+    column<Task>('name', t('Room'), FIELD_ICONS.room, 100, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>
         {t('Room {{number}}', { number: row.roomNumber })}
       </NameCell>
     )),
-    column<Task>('type', t('Type'), FIELD_ICONS.type, 130, (row) => (
+    column<Task>('type', t('Type'), FIELD_ICONS.type, 120, (row) => (
       <TextCell>{valueName(row.type)}</TextCell>
     )),
-    column<Task>('property', t('Property'), FIELD_ICONS.property, 180, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
-    column<Task>('priority', t('Priority'), FIELD_ICONS.priority, 110, (row) => (
+    column<Task>('priority', t('Priority'), FIELD_ICONS.priority, 100, (row) => (
       <StatusCell status={row.priority} />
     )),
-    column<Task>('status', t('Status'), FIELD_ICONS.status, 160, (row) => (
+    column<Task>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Task>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
+    column<Task>('assignee', t('Assignee'), FIELD_ICONS.member, 160, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Task>('due', t('Due'), FIELD_ICONS.date, 230, (row) => (
+    column<Task>('due', t('Due'), FIELD_ICONS.date, 180, (row) => (
       <TextCell>
         <DateTimeText propertyId={row.propertyId} value={row.dueAt} />
       </TextCell>
     )),
-    column<Task>('notes', t('Notes'), FIELD_ICONS.note, 220, (row) => (
+    column<Task>('notes', t('Notes'), FIELD_ICONS.note, 200, (row) => (
       <TextCell>{row.notes}</TextCell>
     )),
   ];
@@ -107,6 +111,8 @@ export const HousekeepingPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const { filters, ready, scopeError } = usePropertyListParams();
+  const [display] = useListDisplay(LIST, DISPLAYS);
+  const onOpen = (id: string) => open({ contentType: TYPE, contentId: id });
 
   const tasks = useInfiniteQuery(
     orpc.housekeeping.list.infiniteOptions({
@@ -118,6 +124,7 @@ export const HousekeepingPage = () => {
   );
 
   const rows = tasks.data?.pages.flatMap((page) => page.items) ?? [];
+  const columns = useColumns(onOpen);
 
   return (
     <ListPage
@@ -125,28 +132,32 @@ export const HousekeepingPage = () => {
       title={t('Housekeeping')}
       allLabel={t('All tasks')}
       recordType={TYPE}
-      id="pms-housekeeping"
+      id={LIST}
       fields={useFields()}
-      count={tasks.data ? rows.length : undefined}
-      capped={tasks.hasNextPage}
+      count={totalOf(tasks.data)}
+      display={<DisplayMenu list={LIST} displays={DISPLAYS} />}
       action={
         can('pms.housekeeping.manage') && <AddButton recordType={TYPE}>{t('New task')}</AddButton>
       }
     >
-      <CursorTable
-        tableId="pms_housekeeping"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
-        rows={rows}
-        loading={tasks.isPending}
-        error={scopeError ?? tasks.error}
-        hasNextPage={tasks.hasNextPage}
-        fetchNextPage={() => void tasks.fetchNextPage()}
-        records={t('records-housekeeping-tasks', 'housekeeping tasks')}
-        empty={{
-          title: t('no-housekeeping', 'No housekeeping tasks yet'),
-          hint: t('no-housekeeping-hint', 'Each check-out adds a cleaning task for its room.'),
-        }}
-      />
+      {display === 'board' ? (
+        <TaskBoard filters={filters} enabled={ready} onOpen={onOpen} />
+      ) : (
+        <CursorTable
+          tableId="pms_housekeeping"
+          columns={columns}
+          rows={rows}
+          loading={tasks.isPending}
+          error={scopeError ?? tasks.error}
+          hasNextPage={tasks.hasNextPage}
+          fetchNextPage={() => void tasks.fetchNextPage()}
+          records={t('records-housekeeping-tasks', 'housekeeping tasks')}
+          empty={{
+            title: t('no-housekeeping', 'No housekeeping tasks yet'),
+            hint: t('no-housekeeping-hint', 'Each check-out adds a cleaning task for its room.'),
+          }}
+        />
+      )}
     </ListPage>
   );
 };

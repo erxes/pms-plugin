@@ -87,14 +87,12 @@ export const DeskBoard = ({ board }: { board: Board }) => {
           >
             {queues.map(({ key, name, icon: QueueIcon, rows }) => (
               <Tabs.Trigger key={key} value={key} className="min-w-0">
-                <span className="flex min-h-16 w-full flex-col justify-center gap-1.5 text-start whitespace-normal">
-                  <span className="flex items-center gap-1.5">
-                    <QueueIcon className="size-4 shrink-0" aria-hidden />
-                    {t(name)}
-                  </span>
+                <span className="flex w-full items-center gap-1.5 py-1 text-start whitespace-normal">
+                  <QueueIcon className="size-4 shrink-0" aria-hidden />
+                  <span className="min-w-0 flex-1 leading-tight">{t(name)}</span>
                   <span
                     className={cn(
-                      'text-2xl leading-none font-semibold tabular-nums',
+                      'text-lg leading-none font-semibold tabular-nums',
                       key === 'overdue' && rows.length > 0
                         ? 'text-warning-text'
                         : 'text-foreground',

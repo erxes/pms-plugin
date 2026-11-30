@@ -17,7 +17,7 @@ import {
   TimeOfDay,
 } from '#/lib/validation.ts';
 import { DescribedTranslations } from '#/lib/translations.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   markUsed,
   productForMenu,
@@ -85,15 +85,17 @@ const page = reads(PERMISSIONS.serviceView)
       'List menu services a page at a time, newest first; filter by property, active or search',
   })
   .input(MenuFilter.extend(Page.shape))
-  .output(z.object({ items: z.array(Service), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx, member } }) =>
-    pageOf(
-      await menu(tx, input, member.userId, input.cursor)
-        .orderBy(desc(services.createdAt), desc(services.id))
-        .limit(input.limit + 1),
-      input.limit,
-    ),
-  );
+  .output(pageOutput(Service))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const query = menu(tx, input, member.userId, input.cursor);
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
+      .orderBy(desc(services.createdAt), desc(services.id))
+      .limit(input.limit + 1);
+
+    return { ...pageOf(rows, input.limit), ...total };
+  });
 
 const get = reads(PERMISSIONS.serviceView)
   .route({ summary: 'Get one menu service by id' })

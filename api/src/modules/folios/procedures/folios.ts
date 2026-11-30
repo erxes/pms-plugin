@@ -9,7 +9,7 @@ import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/f
 import { reservations } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { chargeProcedures } from './charges.ts';
 import {
   Folio,
@@ -69,9 +69,9 @@ const list = reads(PERMISSIONS.folioView)
       unsettled: z.boolean().optional(),
     }),
   )
-  .output(z.object({ items: z.array(Listed), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Listed))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await tx
+    const query = tx
       .select(listed)
       .from(folios)
       .leftJoin(reservations, eq(reservations.id, folios.reservationId))
@@ -90,7 +90,11 @@ const list = reads(PERMISSIONS.folioView)
             ? sql`(${folios.createdAt}, ${folios.id}) < (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
             : undefined,
         ),
-      )
+      );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(folios.createdAt), desc(folios.id))
       .limit(input.limit + 1);
 
@@ -107,6 +111,7 @@ const list = reads(PERMISSIONS.folioView)
         totals: totals.get(folio.id) ?? { charges: 0, paid: 0, refunded: 0, balance: 0 },
       })),
       nextCursor: page.nextCursor,
+      ...total,
     };
   });
 

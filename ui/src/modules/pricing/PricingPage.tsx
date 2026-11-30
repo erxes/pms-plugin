@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import { type TListFilterField, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -98,8 +98,7 @@ export const PricingPage = () => {
       icon={IconTags}
       recordType={type}
       fields={fields}
-      count={rules.data ? rows.length : undefined}
-      capped={rules.hasNextPage}
+      count={totalOf(rules.data)}
       action={
         propertyId && (
           <AddButton recordType={type} defaults={{ propertyId }}>

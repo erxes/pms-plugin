@@ -4,7 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -55,33 +55,33 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<CheckLis
 
   return [
     moreColumn<CheckListed>(onOpen),
-    column<CheckListed>('number', t('Check'), FIELD_ICONS.number, 140, (row) => (
+    column<CheckListed>('number', t('Check'), FIELD_ICONS.number, 110, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    column<CheckListed>('table', t('Table'), FIELD_ICONS.name, 100, (row) => (
+    column<CheckListed>('table', t('Table'), FIELD_ICONS.name, 90, (row) => (
       <TextCell>{row.tableName}</TextCell>
     )),
-    column<CheckListed>('outlet', t('Outlet'), FIELD_ICONS.property, 160, (row) => (
+    column<CheckListed>('outlet', t('Outlet'), FIELD_ICONS.property, 130, (row) => (
       <TextCell>{row.outletName}</TextCell>
     )),
     column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<CheckListed>('total', t('Last priced total'), FIELD_ICONS.amount, 140, (row) => (
+    column<CheckListed>('total', t('Last priced total'), FIELD_ICONS.amount, 130, (row) => (
       <TextCell align="end">
         <Money amount={row.total} currency={row.currency} />
       </TextCell>
     )),
-    column<CheckListed>('room', t('Room'), FIELD_ICONS.room, 90, (row) => (
+    column<CheckListed>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
       <TextCell>{row.roomNumber}</TextCell>
     )),
-    column<CheckListed>('guest', t('Guest'), FIELD_ICONS.customer, 170, (row) => (
+    column<CheckListed>('guest', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
       <TextCell>{row.reservationId && <GuestName name={row.guestName} />}</TextCell>
     )),
-    column<CheckListed>('folio', t('Folio'), FIELD_ICONS.folio, 140, (row) => (
+    column<CheckListed>('folio', t('Folio'), FIELD_ICONS.folio, 120, (row) => (
       <TextCell>{row.folioNumber}</TextCell>
     )),
-    column<CheckListed>('createdAt', t('Opened'), FIELD_ICONS.date, 220, (row) => (
+    column<CheckListed>('createdAt', t('Opened'), FIELD_ICONS.date, 180, (row) => (
       <TextCell>
         <DateTimeText value={row.createdAt} timezone={row.timezone} />
       </TextCell>
@@ -114,8 +114,7 @@ export const ChecksPage = () => {
       recordType={TYPE}
       id="pms-checks"
       fields={useFields()}
-      count={checks.data ? rows.length : undefined}
-      capped={checks.hasNextPage}
+      count={totalOf(checks.data)}
       action={can('pms.check.work') && <AddButton recordType={TYPE}>{t('Open a check')}</AddButton>}
     >
       <CursorTable

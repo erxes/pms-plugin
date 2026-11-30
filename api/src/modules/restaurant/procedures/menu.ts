@@ -16,7 +16,7 @@ import { outletItemCopy, refreshMenus } from '#/modules/sync/copies.ts';
 import { OfProduct, ProductDetails, productChanges } from '#/modules/sync/product-fields.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { inMajorUnits } from '#/lib/money.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { DescribedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
@@ -108,15 +108,17 @@ const menuOf = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, curso
 const menu = reads(PERMISSIONS.view)
   .route({ summary: 'List menu lines a page at a time, filtered by outlet, name or category' })
   .input(MenuFilter.extend(Page.shape))
-  .output(z.object({ items: z.array(OutletItem), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx, member } }) =>
-    pageOf(
-      await menuOf(tx, input, member.userId, input.cursor)
-        .orderBy(desc(outletItems.createdAt), desc(outletItems.id))
-        .limit(input.limit + 1),
-      input.limit,
-    ),
-  );
+  .output(pageOutput(OutletItem))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const query = menuOf(tx, input, member.userId, input.cursor);
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
+      .orderBy(desc(outletItems.createdAt), desc(outletItems.id))
+      .limit(input.limit + 1);
+
+    return { ...pageOf(rows, input.limit), ...total };
+  });
 
 const getItem = reads(PERMISSIONS.view)
   .route({ summary: 'Get one menu line by id' })

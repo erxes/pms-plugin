@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { channelMessages, MESSAGE_KINDS } from '#/db/schema/channels.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
@@ -79,13 +79,13 @@ const messages = reads(PERMISSIONS.channelView)
       to: Day.optional(),
     }),
   )
-  .output(z.object({ items: z.array(Message), nextCursor: z.string().nullable() }))
+  .output(pageOutput(Message))
   .handler(async ({ input, context: { tx } }) => {
     const connection = await loadConnection(tx, input.id);
     const { timezone } = await loadProperty(tx, connection.propertyId);
     const day = sql`(${channelMessages.createdAt} at time zone ${timezone})::date`;
 
-    const rows = await tx
+    const query = tx
       .select({
         id: channelMessages.id,
         direction: channelMessages.direction,
@@ -111,11 +111,15 @@ const messages = reads(PERMISSIONS.channelView)
             ? sql`(${channelMessages.createdAt}, ${channelMessages.id}) < (select m.created_at, m.id from pms_channel_messages m where m.id = ${input.cursor})`
             : undefined,
         ),
-      )
+      );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(channelMessages.createdAt), desc(channelMessages.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });
 
 export const connectionProcedures = { list, get, properties, connect, messages };

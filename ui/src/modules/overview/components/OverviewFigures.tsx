@@ -15,7 +15,7 @@ export const Headline = ({ overview }: { overview: Overview }) => {
   const { day, rates, currency } = overview;
 
   return (
-    <div className={cn('grid gap-4 @lg:grid-cols-2', rates && '@4xl:grid-cols-4')}>
+    <div className={cn('grid gap-4 @lg:grid-cols-2', rates && '@6xl:grid-cols-4')}>
       <Metric icon={IconChartBar}>
         <Figure label={t('Occupancy')} value={`${format.number(day.occupancy)}%`}>
           <Meter percent={day.occupancy} />

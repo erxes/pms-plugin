@@ -1,5 +1,6 @@
 import { IconChevronLeft } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
+import { NavLabel } from './NavLabel.tsx';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -45,6 +46,7 @@ export const SettingsLayout = ({ back, children }: { back: string; children: Rea
                       to={`${SETTINGS_HOME}/${section.id}`}
                       icon={section.icon}
                       name={t(section.name)}
+                      label={<NavLabel>{t(section.name)}</NavLabel>}
                     />
                   ))}
                 </Sidebar.Menu>

@@ -17,7 +17,7 @@ import {
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
-import { OptionalPage, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   changeRoomStatus,
   loadRoom,
@@ -95,13 +95,7 @@ const list = reads(PERMISSIONS.view)
       .extend(OptionalPage.shape)
       .default({}),
   )
-  .output(
-    z.object({
-      items: z.array(Listed),
-      capped: z.boolean(),
-      nextCursor: z.string().nullable().optional(),
-    }),
-  )
+  .output(pageOutput(Listed).partial({ nextCursor: true }).extend({ capped: z.boolean() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const paged = input.limit !== undefined || input.cursor !== undefined;
 
@@ -129,18 +123,24 @@ const list = reads(PERMISSIONS.view)
             userId: member.userId,
           }),
         ),
-      )
+      );
+
+    const total = paged ? await firstPageTotal(tx, input.cursor, query) : {};
+    const limit = paged ? (input.limit ?? 50) : MOST_ROOMS;
+
+    const rows = await query
       .orderBy(
         ...(paged
           ? [desc(rooms.createdAt), desc(rooms.id)]
           : [asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number)]),
-      );
+      )
+      .limit(limit + 1);
 
-    const limit = paged ? (input.limit ?? 50) : MOST_ROOMS;
-    const rows = await query.limit(limit + 1);
     const capped = rows.length > limit;
 
-    return paged ? { ...pageOf(rows, limit), capped } : { items: rows.slice(0, limit), capped };
+    return paged
+      ? { ...pageOf(rows, limit), ...total, capped }
+      : { items: rows.slice(0, limit), capped };
   });
 
 const get = reads(PERMISSIONS.view)

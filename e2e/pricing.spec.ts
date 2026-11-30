@@ -35,7 +35,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
 
   const name = 'Өрөөний арван хувийн хөнгөлөлт';
 
-  await page.goto(`/pms/rates?property=${propertyId}`);
+  await page.goto(`/pms/settings/rates?property=${propertyId}`);
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('button', { name: /Буудал солих/u })).toContainText(
     hotel.property.name,
@@ -50,7 +50,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
     .filter({ has: page.getByRole('button', { name: 'Ноорог хадгалах' }) });
 
   await draft.getByRole('textbox', { name: 'Нэр' }).fill(name);
-  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' }).fill('10');
+  await draft.getByRole('spinbutton', { name: 'Хөнгөлөлт', exact: true }).fill('10');
   await expectMongolian(draft);
   await draft.getByRole('button', { name: 'Ноорог хадгалах' }).click();
   const panel = page.getByRole('complementary').last();
@@ -73,7 +73,7 @@ test('a saved room pricing rule previews in draft and prices a booking after pub
   await expect(panel.getByText('Идэвхтэй', { exact: true })).toBeVisible();
   await panel.getByRole('tab', { name: 'Дэлгэрэнгүй' }).click();
   await expect(panel.getByRole('textbox', { name: 'Нэр' })).toHaveValue(name);
-  await expect(panel.getByRole('spinbutton', { name: 'Хөнгөлөлтийн хувь' })).toHaveValue('10');
+  await expect(panel.getByRole('spinbutton', { name: 'Хөнгөлөлт', exact: true })).toHaveValue('10');
   expect((await pms.accommodation.quote(room)).price.roomTotal).toBe(13_500_000);
   expect((await pms.reservation.create(room)).totalAmount).toBe(13_500_000);
 });
@@ -94,7 +94,7 @@ test('a rate editor can inspect a draft but cannot publish it', async ({
   });
 
   await asMember(api, hotel.property.code, ['pms.property.view', 'pms.rate.manage']);
-  await page.goto(`/pms/pricing?property=${hotel.property.id}`);
+  await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByRole('table').getByText(rule.name, { exact: true })).toBeVisible();
   const sidebar = page.getByRole('complementary');
   await expect(sidebar.getByRole('link', { name: 'Үнийн дүрмүүд', exact: true })).toHaveAttribute(
@@ -124,7 +124,7 @@ test('a property viewer cannot administer pricing rules', async ({
 }) => {
   await asMember(api, hotel.property.code, ['pms.property.view']);
 
-  await page.goto(`/pms/pricing?property=${hotel.property.id}`);
+  await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByText(/Та .* нээх эрхгүй/u)).toBeVisible();
   await expect(page.getByRole('link', { name: 'Үнийн дүрмүүд', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Шинэ үнийн дүрэм' })).toHaveCount(0);

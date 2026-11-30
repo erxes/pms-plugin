@@ -24,7 +24,6 @@ export const ListPage = <const T extends string>({
   id,
   fields,
   count,
-  capped,
   action,
   nav,
   display,
@@ -37,7 +36,6 @@ export const ListPage = <const T extends string>({
   id: string;
   fields: TListFilterField[];
   count?: number;
-  capped?: boolean;
   action?: ReactNode;
   /** Links to the page's other sections, after its breadcrumb. */
   nav?: ReactNode;
@@ -73,7 +71,6 @@ export const ListPage = <const T extends string>({
           fields={fields}
           members={memberQueries}
           totalCount={count}
-          totalCapped={capped}
         >
           {display}
         </ListFilter>
@@ -82,6 +79,10 @@ export const ListPage = <const T extends string>({
     </PageContainer>
   );
 };
+
+/** A paged list's total, which the API counts on its first page. */
+export const totalOf = (data: { pages: { totalCount?: number }[] } | undefined) =>
+  data?.pages[0]?.totalCount;
 
 export const AddButton = ({
   recordType,

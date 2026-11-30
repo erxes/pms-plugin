@@ -1,10 +1,10 @@
 import { IconTool } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { RecordTableInlineCell, useOpenRecord } from 'erxes-ui';
+import { DisplayMenu, RecordTableInlineCell, useListDisplay, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DayText, YesNo } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { DayText, YesNo, Stay } from '~/components/Cells.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -23,7 +23,12 @@ import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
+import { OrderBoard } from '@/maintenance/components/OrderBoard.tsx';
 import { ORDER_STATUSES } from '@/maintenance/constants/orderStates.ts';
+
+const LIST = 'pms-maintenance';
+
+const DISPLAYS = ['table', 'board'] as const;
 
 const TYPE = RECORDS.maintenanceOrder.type;
 
@@ -68,14 +73,16 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
-const Planned = ({ order }: { order: Order }) =>
-  order.plannedStart || order.plannedEnd ? (
-    <>
-      <DayText value={order.plannedStart} />
-      {' – '}
-      <DayText value={order.plannedEnd} />
-    </>
-  ) : null;
+const Planned = ({ order }: { order: Order }) => {
+  if (!order.plannedStart && !order.plannedEnd) return null;
+
+  // One day once: "Nov 27", not "Nov 27 – Nov 27"; a range as "Nov 27 – 29".
+  if (!order.plannedStart || !order.plannedEnd || order.plannedStart === order.plannedEnd) {
+    return <DayText value={order.plannedStart ?? order.plannedEnd} />;
+  }
+
+  return <Stay checkIn={order.plannedStart} checkOut={order.plannedEnd} />;
+};
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[] => {
   const { t } = useTranslation('pms');
@@ -83,38 +90,35 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
 
   return [
     moreColumn<Order>(onOpen),
-    column<Order>('name', t('Number'), FIELD_ICONS.number, 130, (row) => (
+    column<Order>('name', t('Number'), FIELD_ICONS.number, 110, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    column<Order>('description', t('Description'), FIELD_ICONS.description, 240, (row) => (
+    column<Order>('description', t('Description'), FIELD_ICONS.description, 180, (row) => (
       <TextCell>{row.description}</TextCell>
     )),
-    column<Order>('room', t('Room'), FIELD_ICONS.room, 100, (row) => (
+    column<Order>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
       <TextCell>{row.roomNumber}</TextCell>
     )),
-    column<Order>('property', t('Property'), FIELD_ICONS.property, 180, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
-    column<Order>('category', t('Category'), FIELD_ICONS.category, 130, (row) => (
+    column<Order>('category', t('Category'), FIELD_ICONS.category, 120, (row) => (
       <TextCell>{valueName(row.category)}</TextCell>
     )),
-    column<Order>('priority', t('Priority'), FIELD_ICONS.priority, 110, (row) => (
+    column<Order>('priority', t('Priority'), FIELD_ICONS.priority, 100, (row) => (
       <StatusCell status={row.priority} />
     )),
-    column<Order>('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
+    column<Order>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 200, (row) => (
+    column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 140, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Order>('planned', t('Planned'), FIELD_ICONS.date, 230, (row) => (
+    column<Order>('planned', t('Planned'), FIELD_ICONS.date, 160, (row) => (
       <TextCell>
         <Planned order={row} />
       </TextCell>
     )),
-    column<Order>('outOfOrder', t('Out of order'), FIELD_ICONS.status, 120, (row) => (
+    column<Order>('outOfOrder', t('Out of order'), FIELD_ICONS.status, 110, (row) => (
       <TextCell>
         <YesNo value={row.outOfOrder} />
       </TextCell>
@@ -127,6 +131,8 @@ export const MaintenancePage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const { filters, ready, scopeError } = usePropertyListParams();
+  const [display] = useListDisplay(LIST, DISPLAYS);
+  const onOpen = (id: string) => open({ contentType: TYPE, contentId: id });
 
   const orders = useInfiniteQuery(
     orpc.maintenance.list.infiniteOptions({
@@ -138,6 +144,7 @@ export const MaintenancePage = () => {
   );
 
   const rows = orders.data?.pages.flatMap((page) => page.items) ?? [];
+  const columns = useColumns(onOpen);
 
   return (
     <ListPage
@@ -145,28 +152,32 @@ export const MaintenancePage = () => {
       title={t('Maintenance')}
       allLabel={t('All orders')}
       recordType={TYPE}
-      id="pms-maintenance"
+      id={LIST}
       fields={useFields()}
-      count={orders.data ? rows.length : undefined}
-      capped={orders.hasNextPage}
+      count={totalOf(orders.data)}
+      display={<DisplayMenu list={LIST} displays={DISPLAYS} />}
       action={
         can('pms.maintenance.manage') && <AddButton recordType={TYPE}>{t('New order')}</AddButton>
       }
     >
-      <CursorTable
-        tableId="pms_maintenance"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
-        rows={rows}
-        loading={orders.isPending}
-        error={scopeError ?? orders.error}
-        hasNextPage={orders.hasNextPage}
-        fetchNextPage={() => void orders.fetchNextPage()}
-        records={t('records-maintenance-orders', 'maintenance orders')}
-        empty={{
-          title: t('no-maintenance', 'No maintenance orders yet'),
-          hint: t('no-maintenance-hint', 'Report a problem here or from a housekeeping task.'),
-        }}
-      />
+      {display === 'board' ? (
+        <OrderBoard filters={filters} enabled={ready} onOpen={onOpen} />
+      ) : (
+        <CursorTable
+          tableId="pms_maintenance"
+          columns={columns}
+          rows={rows}
+          loading={orders.isPending}
+          error={scopeError ?? orders.error}
+          hasNextPage={orders.hasNextPage}
+          fetchNextPage={() => void orders.fetchNextPage()}
+          records={t('records-maintenance-orders', 'maintenance orders')}
+          empty={{
+            title: t('no-maintenance', 'No maintenance orders yet'),
+            hint: t('no-maintenance-hint', 'Report a problem here or from a housekeeping task.'),
+          }}
+        />
+      )}
     </ListPage>
   );
 };

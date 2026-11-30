@@ -5,7 +5,7 @@ import { PRICING_KINDS, PRICING_STATUSES, pricingRules } from '#/db/schema/prici
 import { partsIn } from '#/lib/dates.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { priceWithRule } from './evaluate.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id, Money } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { reads } from '#/orpc.ts';
@@ -26,9 +26,9 @@ const list = reads(PERMISSIONS.rateManage)
       status: z.enum(PRICING_STATUSES).optional(),
     }),
   )
-  .output(z.object({ items: z.array(PricingRule), nextCursor: z.string().nullable() }))
+  .output(pageOutput(PricingRule))
   .handler(async ({ input, context: { tx, member } }) => {
-    const rows = await tx
+    const query = tx
       .select(ruleColumns)
       .from(pricingRules)
       .where(
@@ -41,11 +41,15 @@ const list = reads(PERMISSIONS.rateManage)
             ? sql`(${pricingRules.createdAt},${pricingRules.id}) < (select r.created_at,r.id from pms_pricing_rules r where r.id = ${input.cursor} and r.property_id = ${input.propertyId})`
             : undefined,
         ),
-      )
+      );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
       .orderBy(desc(pricingRules.createdAt), desc(pricingRules.id))
       .limit(input.limit + 1);
 
-    return pageOf(rows, input.limit);
+    return { ...pageOf(rows, input.limit), ...total };
   });
 
 const get = reads(PERMISSIONS.rateManage)

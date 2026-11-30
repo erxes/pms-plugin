@@ -11,6 +11,42 @@ const by = (field: string, op: string, value: unknown) => ({
 });
 
 describe('every list takes the filter bar', () => {
+  it('counts what the filter matches on the first page only', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+
+    for (const [from, to] of [
+      [1, 2],
+      [3, 4],
+      [5, 6],
+    ] as const) {
+      await client.reservation.create({ ...stayOf(place, from, to), guests: [guest] });
+    }
+
+    await client.reservation.create({
+      ...stayOf(place, 7, 8),
+      guests: [{ firstName: 'Saraa', lastName: 'Dorj' }],
+    });
+
+    const lists = [
+      { list: client.reservation.list, input: { search: 'bold' } },
+      { list: client.folio.list, input: by('customerName', 'contains', 'bold') },
+      { list: client.guest.list, input: { search: 'bold' } },
+    ];
+
+    for (const { list, input } of lists) {
+      const first = await list({ ...input, limit: 2 });
+
+      expect(first.items).toHaveLength(2);
+      expect(first.totalCount).toBe(3);
+
+      const rest = await list({ ...input, limit: 2, cursor: first.nextCursor ?? '' });
+
+      expect(rest.items).toHaveLength(1);
+      expect(rest).not.toHaveProperty('totalCount');
+    }
+  });
+
   it('narrows reservations, folios and guests', async () => {
     const org = newOrg();
     const client = clientAs(org);

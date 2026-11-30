@@ -4,7 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
-import { ListPage } from '~/components/ListPage.tsx';
+import { ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -86,10 +86,10 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
 
   return [
     moreColumn<FolioListed>(onOpen),
-    column<FolioListed>('name', t('Folio'), FIELD_ICONS.number, 150, (row) => (
+    column<FolioListed>('name', t('Folio'), FIELD_ICONS.number, 120, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 150, (row) => {
+    column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 120, (row) => {
       const { reservationId } = row;
 
       return reservationId === null ? (
@@ -102,22 +102,22 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
         </NameCell>
       );
     }),
-    column<FolioListed>('customer', t('Customer'), FIELD_ICONS.customer, 200, (row) => (
+    column<FolioListed>('customer', t('Customer'), FIELD_ICONS.customer, 160, (row) => (
       <CustomerCell row={row} />
     )),
-    column<FolioListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
+    column<FolioListed>('status', t('Status'), FIELD_ICONS.status, 100, (row) => (
       <StatusCell status={row.status} />
     )),
     column<FolioListed>('charges', t('Charges'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.charges, row),
     ),
-    column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 220, (row) =>
+    column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.paid - row.totals.refunded, row),
     ),
-    column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 130, (row) =>
+    column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 140, (row) =>
       money(row.totals.balance, row),
     ),
-    column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 230, (row) => (
+    column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 170, (row) => (
       <TextCell>
         <DateTimeText propertyId={row.propertyId} value={row.createdAt} />
       </TextCell>
@@ -149,8 +149,7 @@ export const FoliosPage = () => {
       recordType={TYPE}
       id="pms-folios"
       fields={useFields()}
-      count={folios.data ? rows.length : undefined}
-      capped={folios.hasNextPage}
+      count={totalOf(folios.data)}
     >
       <CursorTable
         tableId="pms_folios"

@@ -30,6 +30,7 @@ describe('service menu', () => {
     await expect(client.service.page({ propertyId, limit: 1 })).resolves.toEqual({
       items: [next],
       nextCursor: next.id,
+      totalCount: 2,
     });
     await expect(client.service.page({ propertyId, cursor: next.id, limit: 1 })).resolves.toEqual({
       items: [first],
@@ -39,6 +40,7 @@ describe('service menu', () => {
     await expect(clientAs(newOrg()).service.page({ propertyId })).resolves.toEqual({
       items: [],
       nextCursor: null,
+      totalCount: 0,
     });
   });
 
