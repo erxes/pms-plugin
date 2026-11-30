@@ -120,6 +120,8 @@ const Upload = z.object({
   }),
 });
 
+const PUBLIC_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
+
 const fileByKey = new Map(plan.files.map((file) => [file.key, file]));
 const coreFile = (id: string) => `/core/v1/files/${id}/download`;
 let copiedFiles = 0;
@@ -145,8 +147,19 @@ const copyFile = async (key: string) => {
 
     const bytes = new Uint8Array(await source.arrayBuffer());
 
-    const contentType =
-      file.contentType || source.headers.get('content-type') || 'application/octet-stream';
+    const contentType = (
+      file.contentType ||
+      source.headers.get('content-type') ||
+      'application/octet-stream'
+    )
+      .split(';')[0]
+      ?.trim()
+      .toLowerCase();
+
+    // Core keeps only these types public, and a website needs public files.
+    if (!contentType || !PUBLIC_TYPES.has(contentType)) {
+      throw new Error(`core keeps only PNG, JPEG, GIF or WebP public, not ${contentType}`);
+    }
 
     const { file: stored, upload } = Upload.parse(
       await api.core('POST', '/files', {
