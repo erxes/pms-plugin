@@ -169,7 +169,7 @@ export const pluginApi = async () => {
     if (!response.ok)
       throw new Error(`core ${method} ${path}: ${response.status} ${text.slice(0, 500)}`);
 
-    return JSON.parse(text);
+    return text ? JSON.parse(text) : null;
   };
 
   /** A path core answers with (a local signed upload, say) as a full address. */
