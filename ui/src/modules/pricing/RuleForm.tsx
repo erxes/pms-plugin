@@ -118,6 +118,24 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
           icon={FIELD_ICONS.number}
           defaultValue={settings?.quantity ?? 1}
         />
+        {kind === 'room' && (
+          <RowInput
+            label={t('Booked ahead')}
+            name="minDaysAhead"
+            type="number"
+            min={1}
+            max={730}
+            step={1}
+            unit={t('days')}
+            icon={FIELD_ICONS.date}
+            placeholder={t('Any time')}
+            hint={t(
+              'pricing-days-ahead-hint',
+              'Booked at least this many days before arrival. 60 is about 2 months',
+            )}
+            defaultValue={settings?.minDaysAhead ?? ''}
+          />
+        )}
         <RowAmount
           currency={currency}
           label={t('Min. subtotal')}

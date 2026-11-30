@@ -2,7 +2,7 @@ import { and, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { pricingRules } from '#/db/schema/pricing.ts';
 import { properties } from '#/db/schema/property.ts';
-import { partsIn } from '#/lib/dates.ts';
+import { daysBetween, partsIn } from '#/lib/dates.ts';
 import { found } from '#/lib/errors.ts';
 import { matchesSchedule } from './schedule.ts';
 import type { PricingSettings } from './settings.ts';
@@ -15,6 +15,8 @@ interface Line {
   subtotal: number;
   productId?: string | null;
   categoryId?: string | null;
+  /** The arrival day of a room stay; a book-ahead rule needs it. */
+  arrival?: string | null;
   createdAt: Date;
   checkoutAt: Date;
 }
@@ -85,13 +87,22 @@ const discountFor = (rule: PricingSettings, { unitPrice, quantity }: Line) => {
   return Number((BigInt(discount) * BigInt(covered)) / BigInt(quantity));
 };
 
+/** Days ahead count from the booking day in the property's timezone to the arrival day. */
+const bookedAhead = (
+  rule: PricingSettings,
+  line: Line,
+  clock: (at: Date) => ReturnType<typeof partsIn>,
+) =>
+  !rule.minDaysAhead ||
+  (!!line.arrival && daysBetween(clock(line.createdAt).day, line.arrival) >= rule.minDaysAhead);
+
 /** null means this rule does not apply; an eligible fixed price may equal the base price. */
 export const priceWithRule = (
   rule: PricingSettings,
   line: Line,
   clock: (at: Date) => ReturnType<typeof partsIn>,
 ) =>
-  matchesLine(rule, line) && matchesSchedule(rule, line, clock)
+  matchesLine(rule, line) && bookedAhead(rule, line, clock) && matchesSchedule(rule, line, clock)
     ? line.unitPrice - discountFor(rule, line)
     : null;
 

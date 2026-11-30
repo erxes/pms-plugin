@@ -1,6 +1,6 @@
 import { fromAmountInput } from 'erxes-ui';
 import type { Outputs } from '~/lib/api.ts';
-import { int, list, optional, pick, text } from '~/lib/form.ts';
+import { int, list, optional, optionalInt, pick, text } from '~/lib/form.ts';
 import { timeOf } from '~/components/DateRows.tsx';
 
 export type Rule = Outputs['pricingRule']['get'];
@@ -31,6 +31,7 @@ export const ruleFields = (form: FormData, currency: string) => {
     quantityMode: pick(QUANTITIES, text(form, 'quantityMode'), 'minimum'),
     quantity: int(form, 'quantity'),
     minSubtotal: fromAmountInput(text(form, 'minSubtotal') || '0', currency),
+    minDaysAhead: kind === 'room' ? optionalInt(form, 'minDaysAhead') : null,
     startDate: optional(form, 'startDate'),
     endDate: optional(form, 'endDate'),
     moment: pick(MOMENTS, text(form, 'moment'), 'checkout'),

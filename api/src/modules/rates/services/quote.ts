@@ -187,7 +187,14 @@ export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> =>
   const nights = base.map(({ date, rateId, basePrice, before }) => {
     if (before) return before;
 
-    const price = roomPriceFor(pricing, roomType.productId, basePrice, base.length, subtotal);
+    const price = roomPriceFor(
+      pricing,
+      roomType.productId,
+      basePrice,
+      base.length,
+      subtotal,
+      request.checkIn,
+    );
 
     return {
       date,

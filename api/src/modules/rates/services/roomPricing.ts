@@ -15,12 +15,14 @@ export const roomPriceFor = (
   unitPrice: number,
   quantity: number,
   subtotal: number,
+  arrival: string | null,
 ) =>
   unitPriceFor(context, {
     productId,
     unitPrice,
     quantity,
     subtotal,
+    arrival,
     createdAt: at,
     checkoutAt: at,
   });

@@ -87,7 +87,7 @@ export const fromPrices = async (tx: Tx, query: FromPriceQuery) => {
 
         if (rate) {
           const base = nightPrice(rate, type, ONE_ADULT, adjustPercent);
-          const price = roomPriceFor(pricing, type.productId, base, 1, base);
+          const price = roomPriceFor(pricing, type.productId, base, 1, base, night);
 
           prices.set(type.id, lowest === null ? price : Math.min(lowest, price));
         }
