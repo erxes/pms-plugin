@@ -29,7 +29,9 @@ export const ReportPeriod = ({
 
   return (
     <Popover open={open} onOpenChange={changeOpen}>
-      <Popover.Trigger render={<Button variant="outline" size="sm" />}>
+      <Popover.Trigger
+        render={<Button variant="outline" size="sm" className="shrink-0 whitespace-nowrap" />}
+      >
         <IconCalendar aria-hidden />
         <span className="sr-only">{label} </span>
         {`${start} – ${end}`}

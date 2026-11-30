@@ -25,7 +25,7 @@ import {
   TimeOfDay,
 } from '#/lib/validation.ts';
 import { PropertyTranslations } from '#/lib/translations.ts';
-import { OptionalPage, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   freePortal,
@@ -146,9 +146,8 @@ const list = reads(PERMISSIONS.view)
   })
   .input(Narrow.extend(OptionalPage.shape).default({}))
   .output(
-    z.object({
-      items: z.array(Property.extend({ rooms: z.int(), sellableRooms: z.int() })),
-      nextCursor: z.string().nullable().optional(),
+    pageOutput(Property.extend({ rooms: z.int(), sellableRooms: z.int() })).partial({
+      nextCursor: true,
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -172,18 +171,18 @@ const list = reads(PERMISSIONS.view)
             userId: member.userId,
           }),
         ),
-      )
-      .orderBy(
-        ...(paged
-          ? [desc(properties.createdAt), desc(properties.id)]
-          : [asc(properties.status), asc(properties.name)]),
       );
 
-    if (!paged) return { items: await query };
+    if (!paged) return { items: await query.orderBy(asc(properties.status), asc(properties.name)) };
 
     const limit = input.limit ?? 50;
+    const total = await firstPageTotal(tx, input.cursor, query);
 
-    return pageOf(await query.limit(limit + 1), limit);
+    const rows = await query
+      .orderBy(desc(properties.createdAt), desc(properties.id))
+      .limit(limit + 1);
+
+    return { ...pageOf(rows, limit), ...total };
   });
 
 const get = reads(PERMISSIONS.view)

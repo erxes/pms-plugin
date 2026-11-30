@@ -156,7 +156,7 @@ test('the arrival queue opens check-in directly and moves the guest in house', a
   await action(arrivals, 'Бүртгэх').click();
   const stay = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });
 
-  await stay.getByRole('switch', { name: 'Бичиг баримт шалгасан' }).click();
+  await stay.getByRole('switch', { name: 'Баримт шалгасан' }).click();
   await expectMongolian(stay);
   await action(stay, 'Бүртгэх').click();
   await expect(panel).toContainText('Бүртгэгдсэн');

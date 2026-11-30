@@ -34,7 +34,7 @@ const WindowFields = ({
         icon={FIELD_ICONS.date}
         hint={t('weekdays-hint', 'None: every day')}
       >
-        <div className="flex flex-wrap gap-2">
+        <div className="grid grid-cols-4 gap-x-3 gap-y-1.5 py-1">
           {WEEKDAYS.map((day) => (
             <label key={day} className="flex items-center gap-1">
               <Checkbox
@@ -49,20 +49,19 @@ const WindowFields = ({
       </PanelFormRow>
       <RowInput
         name={`months-${id}`}
-        label={t('Months of the year')}
+        label={t('Months')}
         icon={FIELD_ICONS.date}
-        hint={t(
-          'pricing-months-hint',
-          'Enter month numbers separated by commas, or leave empty for every month.',
-        )}
+        placeholder={t('Every month')}
+        hint={t('pricing-months-hint', 'Comma-separated: 6, 7, 8')}
         pattern="[ ]*(0?[1-9]|1[0-2])([ ]*,[ ]*(0?[1-9]|1[0-2]))*[ ]*"
         defaultValue={window.months?.join(', ') ?? ''}
       />
       <RowInput
         name={`monthDays-${id}`}
-        label={t('Days of the month')}
+        label={t('Days')}
         icon={FIELD_ICONS.date}
-        hint={t('pricing-month-days-hint', 'Enter days from 1 to 31, separated by commas.')}
+        placeholder={t('Every day')}
+        hint={t('pricing-month-days-hint', 'Comma-separated: 1, 15, 31')}
         pattern="[ ]*(0?[1-9]|[12][0-9]|3[01])([ ]*,[ ]*(0?[1-9]|[12][0-9]|3[01]))*[ ]*"
         defaultValue={window.monthDays?.join(', ') ?? ''}
       />
@@ -140,7 +139,7 @@ export const RuleSchedule = ({ settings }: { settings?: PricingSettings }) => {
         defaultValue={settings?.endDate ?? ''}
       />
       <RowSelect
-        label={t('Check the schedule at')}
+        label={t('Check at')}
         name="moment"
         icon={FIELD_ICONS.time}
         options={MOMENTS}

@@ -197,7 +197,7 @@ export const column = <T extends object>(
         title={label}
       >
         <Icon className="hidden size-4 shrink-0 @min-[5rem]:block" aria-hidden />
-        <span className="min-w-0 wrap-anywhere">{label}</span>
+        <span className="min-w-0 wrap-break-word">{label}</span>
       </span>
     );
   },

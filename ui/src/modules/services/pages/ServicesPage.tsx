@@ -4,7 +4,7 @@ import { editorText, useOpenRecord } from 'erxes-ui';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -56,9 +56,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<MenuLine
     column<MenuLine>('hours', t('Service hours'), FIELD_ICONS.time, 200, (row) => (
       <TextCell>{hoursText(row) || '—'}</TextCell>
     )),
-    column<MenuLine>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
     column<MenuLine>('description', t('Description'), FIELD_ICONS.description, 260, (row) => (
       <TextCell>{editorText(row.description)}</TextCell>
     )),
@@ -94,8 +91,7 @@ export const ServicesPage = () => {
       recordType={TYPE}
       id="pms-service-menu"
       fields={useFields()}
-      count={services.data ? rows.length : undefined}
-      capped={services.hasNextPage}
+      count={totalOf(services.data)}
       action={
         can('pms.service.manage') && <AddButton recordType={TYPE}>{t('Add service')}</AddButton>
       }

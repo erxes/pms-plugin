@@ -518,7 +518,7 @@ const guests = source.customers.flatMap((customer) => {
   const guest = guestOf(customer.id);
 
   return guest && (guest.firstName !== 'Зочин' || guest.email || guest.phone)
-    ? [{ ref: customer.id, input: guest }]
+    ? [{ ref: customer.id, input: { ...guest, createdAt: customer.createdAt ?? undefined } }]
     : [];
 });
 

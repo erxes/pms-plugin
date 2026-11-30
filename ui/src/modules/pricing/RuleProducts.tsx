@@ -92,14 +92,10 @@ export const RuleProducts = ({
           <input type="hidden" name="categoryId" value={category ?? ''} />
         </>
       )}
-      <Products
-        name="productIds"
-        label={t('Eligible products')}
-        initial={settings?.productIds ?? []}
-      />
+      <Products name="productIds" label={t('Include')} initial={settings?.productIds ?? []} />
       <Products
         name="excludedProductIds"
-        label={t('Excluded products')}
+        label={t('Exclude')}
         initial={settings?.excludedProductIds ?? []}
       />
       <p className="text-xs text-muted-foreground">

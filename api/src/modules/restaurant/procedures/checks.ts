@@ -14,7 +14,7 @@ import { inHouseFor } from '#/modules/services/queries/stays.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { Id } from '#/lib/validation.ts';
-import { Page, pageOf } from '#/lib/pagination.ts';
+import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   Check,
   CheckLine,
@@ -58,30 +58,32 @@ const list = reads(PERMISSIONS.checkView)
       statuses: z.array(z.enum(CHECK_STATUSES)).max(3).optional(),
     }),
   )
-  .output(z.object({ items: z.array(Check), nextCursor: z.string().nullable() }))
-  .handler(async ({ input, context: { tx, member } }) =>
-    pageOf(
-      await selectChecks(tx)
-        .where(
-          and(
-            input.propertyId ? eq(checks.propertyId, input.propertyId) : undefined,
-            input.outletId ? eq(checks.outletId, input.outletId) : undefined,
-            input.statuses?.length ? inArray(checks.status, input.statuses) : undefined,
-            narrowed(input, {
-              fields: FILTER,
-              search: [checks.number, checks.tableName, rooms.number, customers.name],
-              userId: member.userId,
-            }),
-            input.cursor
-              ? sql`(${checks.createdAt}, ${checks.id}) < (select c.created_at, c.id from pms_checks c where c.id = ${input.cursor})`
-              : undefined,
-          ),
-        )
-        .orderBy(desc(checks.createdAt), desc(checks.id))
-        .limit(input.limit + 1),
-      input.limit,
-    ),
-  );
+  .output(pageOutput(Check))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const query = selectChecks(tx).where(
+      and(
+        input.propertyId ? eq(checks.propertyId, input.propertyId) : undefined,
+        input.outletId ? eq(checks.outletId, input.outletId) : undefined,
+        input.statuses?.length ? inArray(checks.status, input.statuses) : undefined,
+        narrowed(input, {
+          fields: FILTER,
+          search: [checks.number, checks.tableName, rooms.number, customers.name],
+          userId: member.userId,
+        }),
+        input.cursor
+          ? sql`(${checks.createdAt}, ${checks.id}) < (select c.created_at, c.id from pms_checks c where c.id = ${input.cursor})`
+          : undefined,
+      ),
+    );
+
+    const total = await firstPageTotal(tx, input.cursor, query);
+
+    const rows = await query
+      .orderBy(desc(checks.createdAt), desc(checks.id))
+      .limit(input.limit + 1);
+
+    return { ...pageOf(rows, input.limit), ...total };
+  });
 
 /**
  * A check with its lines and what it is due with the property's tax. Billed on a walk-in folio of

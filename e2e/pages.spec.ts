@@ -47,8 +47,6 @@ const PAGES = [
   'table-bookings',
   'checks',
   'folios',
-  'rates',
-  'pricing',
   'channels',
   'reports',
   'settings',

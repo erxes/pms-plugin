@@ -147,23 +147,38 @@ const attempt = async (key: string, step: () => Promise<unknown>) => {
 };
 
 // Guests first: core matches a person it knows by email or phone, so a rerun adds nobody twice.
+// guest.import keeps the day 3.x first saw them; a guest loaded before that existed gets its day on a rerun.
 let guests = 0;
+
+const customerIdOf = (created: unknown) =>
+  z.object({ customerId: z.string() }).parse(created).customerId;
 
 for (const guest of plan.guests) {
   const key = `guest:${guest.ref}`;
+  const { createdAt } = z.object({ createdAt: z.string().optional() }).parse(guest.input);
+  const known = state.ids[key];
 
-  if (state.ids[key]) continue;
+  if (known) {
+    if (createdAt && !state.ids[`guestDate:${guest.ref}`]) {
+      await attempt(`guestDate:${guest.ref}`, () =>
+        once(
+          `guestDate:${guest.ref}`,
+          'guest.import',
+          { customerId: known, createdAt },
+          customerIdOf,
+        ),
+      );
+    }
+
+    continue;
+  }
 
   if (
     await attempt(key, () =>
-      once(
-        key,
-        'guest.create',
-        guest.input,
-        (created) => z.object({ customerId: z.string() }).parse(created).customerId,
-      ),
+      once(key, createdAt ? 'guest.import' : 'guest.create', guest.input, customerIdOf),
     )
   ) {
+    if (apply && createdAt) state.ids[`guestDate:${guest.ref}`] = state.ids[key] ?? '';
     guests++;
   }
 }

@@ -20,12 +20,14 @@ export const OutstandingStats = ({ outstanding, currency }: Props) => {
   return (
     <>
       <Figure
+        wide
         label={t('Outstanding balance')}
         value={<Money amount={Math.round(outstanding.balance)} currency={currency} />}
         hint={t('open-folios', { defaultValue: '{{count}} folios', count: outstanding.folios })}
       />
       {outstanding.creditFolios > 0 && (
         <Figure
+          wide
           label={t('Owed to guests')}
           value={<Money amount={Math.round(outstanding.credit)} currency={currency} />}
           hint={t('open-folios', {

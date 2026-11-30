@@ -145,6 +145,7 @@ export const readSnapshot = (folder: string) => {
             ]),
           )
           .nullish(),
+        createdAt: text,
       }),
     ),
     menuCategories: optional('menu_categories', Row.extend({ name: z.string(), parentId: text })),

@@ -14,6 +14,8 @@ import {
   IconLayoutBoard,
   IconReceiptTax,
   IconSparkles,
+  IconTag,
+  IconTags,
   IconUserCheck,
   IconWorld,
   type Icon,
@@ -23,6 +25,7 @@ import type { Need } from '~/lib/access.tsx';
 /** The sidebar's groups of settings pages, in order. The English name is the translation key. */
 const SETTINGS_GROUPS = [
   'Property',
+  'Prices',
   'Services and restaurant',
   'Bookings',
   'Money',
@@ -67,6 +70,22 @@ export const SETTINGS_SECTIONS = [
     icon: IconBed,
     saves: 'page',
     action: 'pms.room.manage',
+  },
+  {
+    id: 'rates',
+    group: 'Prices',
+    name: 'Rate plans',
+    icon: IconTag,
+    saves: 'page',
+    action: 'pms.rate.manage',
+  },
+  {
+    id: 'pricing',
+    group: 'Prices',
+    name: 'Pricing rules',
+    icon: IconTags,
+    saves: 'page',
+    action: ['pms.rate.manage', 'pms.property.view'],
   },
   {
     id: 'services',

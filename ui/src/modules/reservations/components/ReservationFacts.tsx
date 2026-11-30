@@ -151,7 +151,7 @@ const StayOverview = ({ reservation }: { reservation: ReservationDetail }) => {
         </DetailRow>
         <Balance folio={reservation.folio} />
         {specialRequests && (
-          <DetailRow label={t('Special requests')} icon={FIELD_ICONS.priority}>
+          <DetailRow label={t('Requests')} icon={FIELD_ICONS.priority}>
             <span className="rounded-xs border-s-2 border-warning bg-warning/10 px-2 py-1 whitespace-pre-wrap">
               {specialRequests}
             </span>

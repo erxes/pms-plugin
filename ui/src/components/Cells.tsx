@@ -21,13 +21,19 @@ export const GuestName = ({ name }: { name: string | null }) => {
   return name ?? t('No guest yet');
 };
 
-export const Money = ({ amount, currency }: { amount: number; currency: string }) =>
-  useMoney()(amount, currency);
+/** A value that must stay on one line: an amount or a date never breaks in the middle. */
+const OneLine = ({ children }: { children: string }) => (
+  <span className="whitespace-nowrap">{children}</span>
+);
+
+export const Money = ({ amount, currency }: { amount: number; currency: string }) => (
+  <OneLine>{useMoney()(amount, currency)}</OneLine>
+);
 
 export const DayText = ({ value }: { value: string | null }) => {
   const format = useFormat();
 
-  return value ? format.date(`${value}T00:00:00`) : '';
+  return value ? <OneLine>{format.date(`${value}T00:00:00`)}</OneLine> : '';
 };
 
 /** A time at the hotel: in `timezone`, or the time zone of the property `propertyId` names. */
@@ -45,11 +51,23 @@ export const DateTimeText = ({
 
   if (!value) return '';
 
-  return format.dateTime(timezone ? new TZDate(new Date(value).getTime(), timezone) : value);
+  return (
+    <OneLine>
+      {format.dateTime(timezone ? new TZDate(new Date(value).getTime(), timezone) : value)}
+    </OneLine>
+  );
 };
 
 export const Stay = ({ checkIn, checkOut }: { checkIn: string; checkOut: string }) => {
   const format = useFormat();
+  // "Nov 27 – 29": the month once when both days are in it.
+  const sameMonth = checkIn.slice(0, 7) === checkOut.slice(0, 7);
+  const from = format.date(`${checkIn}T00:00:00`, 'MMM d');
+  const to = format.date(`${checkOut}T00:00:00`, sameMonth ? 'd' : 'MMM d');
 
-  return `${format.date(`${checkIn}T00:00:00`, 'MMM d')} – ${format.date(`${checkOut}T00:00:00`, 'MMM d')}`;
+  return (
+    <span>
+      <OneLine>{from}</OneLine> – <OneLine>{to}</OneLine>
+    </span>
+  );
 };

@@ -4,7 +4,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { YesNo } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
   CursorTable,
@@ -68,9 +68,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
     column<Listed>('roomType', t('Room type'), FIELD_ICONS.roomType, 180, (row) => (
       <TextCell>{row.roomTypeName}</TextCell>
     )),
-    column<Listed>('property', t('Property'), FIELD_ICONS.property, 200, (row) => (
-      <TextCell>{row.propertyName}</TextCell>
-    )),
     column<Listed>('building', t('Building'), FIELD_ICONS.address, 130, (row) => (
       <TextCell>{row.building}</TextCell>
     )),
@@ -113,8 +110,7 @@ export const RoomsPage = () => {
       recordType={TYPE}
       id="pms-rooms"
       fields={useFields(filters.propertyId, ready)}
-      count={rooms.data ? rows.length : undefined}
-      capped={rooms.hasNextPage}
+      count={totalOf(rooms.data)}
 
       action={
         can('pms.room.manage') && (

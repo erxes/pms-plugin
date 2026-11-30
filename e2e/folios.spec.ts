@@ -1,5 +1,5 @@
 import type { Locator, Page } from '@playwright/test';
-import { book } from './desk.ts';
+import { book, moreAction } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
@@ -185,7 +185,7 @@ test('a property picks payment accounts in place and the desk asks for an online
 
   const detail = await openFolio(page, reservation.id);
 
-  await detail.getByRole('button', { name: 'Онлайн төлбөр хүсэх' }).click();
+  await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
   await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
   await expectMongolian(page);
   await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();

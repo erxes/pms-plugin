@@ -34,7 +34,7 @@ export const MemberField = ({
   );
 };
 
-const Person = ({ id }: { id: string }) => {
+const Person = ({ id, plain }: { id: string; plain: boolean }) => {
   const { t } = useTranslation('pms');
   const team = useQuery({ ...memberQueries.team, retry: false });
   const active = team.data?.data.find((member) => member.id === id);
@@ -52,8 +52,10 @@ const Person = ({ id }: { id: string }) => {
     return <span className="text-muted-foreground">{t('Member unavailable')}</span>;
   }
 
+  if (plain) return <span className="truncate">{member ? memberName(member) : ''}</span>;
+
   return (
-    <span className="min-w-0 [&_.truncate]:wrap-anywhere [&_.truncate]:whitespace-normal [&_button]:h-auto">
+    <span className="min-w-0">
       <RecordChip
         record={{ contentType: MEMBER_CONTENT_TYPE, contentId: id }}
         name={member ? memberName(member) : ''}
@@ -67,9 +69,10 @@ const Person = ({ id }: { id: string }) => {
 
 /**
  * Who did it, or who it is assigned to: a member as a chip that opens them in core's side
- * panel, the website or erxes itself by name when no member acted, "Nobody" with none.
+ * panel (or as plain text inside a button, `plain`), the website or erxes itself by name when
+ * no member acted, "Nobody" with none.
  */
-export const MemberName = ({ id }: { id: string | null }) => {
+export const MemberName = ({ id, plain = false }: { id: string | null; plain?: boolean }) => {
   const { t } = useTranslation('pms');
 
   if (!id) return <span className="text-muted-foreground">{t('Nobody')}</span>;
@@ -78,5 +81,5 @@ export const MemberName = ({ id }: { id: string | null }) => {
 
   if (id === CORE_ACTOR) return t('actor-core', 'erxes (system)');
 
-  return <Person id={id} />;
+  return <Person id={id} plain={plain} />;
 };

@@ -3,7 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { type RecordTableColumnDef, type TListFilterField, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName, Money, RowButton, Stay } from '~/components/Cells.tsx';
-import { AddButton, ListPage } from '~/components/ListPage.tsx';
+import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { column, CursorTable, moreColumn, TextCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
@@ -151,8 +151,7 @@ export const ReservationsPage = () => {
       recordType={TYPE}
       id="pms-reservations"
       fields={useFields(filters.propertyId, ready)}
-      count={reservations.data ? rows.length : undefined}
-      capped={reservations.hasNextPage}
+      count={totalOf(reservations.data)}
       action={
         can('pms.reservation.manage') && (
           <AddButton recordType={TYPE}>{t('New reservation')}</AddButton>
