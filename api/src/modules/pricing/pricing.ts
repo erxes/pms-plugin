@@ -22,6 +22,12 @@ const checkScope = ({ kind, settings }: Pick<z.infer<typeof Fields>, 'kind' | 's
       message: 'Menu categories apply only to restaurant pricing rules',
     });
   }
+
+  if (settings.minDaysAhead && kind !== 'room') {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Booking ahead applies only to room pricing rules',
+    });
+  }
 };
 
 const audit = (

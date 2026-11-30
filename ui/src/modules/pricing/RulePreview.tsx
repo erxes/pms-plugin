@@ -4,11 +4,11 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { Money } from '~/components/Cells.tsx';
-import { RowDateTime } from '~/components/DateRows.tsx';
+import { RowDate, RowDateTime } from '~/components/DateRows.tsx';
 import { DetailRow, Loaded, PanelForm, RowInput } from '~/components/Panel.tsx';
 import type { Inputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { int, text } from '~/lib/form.ts';
+import { int, optional, text } from '~/lib/form.ts';
 import { orpc } from '~/orpc.ts';
 import { ProductField } from '@/folios/ProductField.tsx';
 import type { ProductPick } from '@/folios/types/productPicker.ts';
@@ -55,6 +55,7 @@ const sampleInput = (form: FormData, rule: Rule, zone: string) => {
     unitPrice,
     quantity,
     subtotal: subtotal ? fromAmountInput(subtotal, rule.currency) : unitPrice * quantity,
+    arrival: optional(form, 'arrival'),
     createdAt: order.toISOString(),
     checkoutAt: checkout.toISOString(),
   };
@@ -121,6 +122,9 @@ const PreviewForm = ({ rule }: { rule: Rule }) => {
         />
       )}
       {rule.settings.categoryId && <CategoryRow value={category} onChange={setCategory} />}
+      {rule.settings.minDaysAhead && (
+        <RowDate name="arrival" label={t('Arrival')} icon={FIELD_ICONS.date} required />
+      )}
       <RowDateTime
         name="createdAt"
         label={t('Order creation')}

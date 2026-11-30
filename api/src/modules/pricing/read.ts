@@ -6,7 +6,7 @@ import { partsIn } from '#/lib/dates.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { priceWithRule } from './evaluate.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
-import { Id, Money } from '#/lib/validation.ts';
+import { Day, Id, Money } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { reads } from '#/orpc.ts';
 import { loadRule, PricingRule, ruleColumns } from './model.ts';
@@ -71,6 +71,7 @@ const preview = reads(PERMISSIONS.rateManage)
       subtotal: Money,
       productId: Id.nullish(),
       categoryId: Id.nullish(),
+      arrival: Day.nullish(),
       createdAt: z.iso.datetime({ offset: true }),
       checkoutAt: z.iso.datetime({ offset: true }),
     }),

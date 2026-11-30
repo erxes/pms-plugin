@@ -155,7 +155,8 @@ const pricedOf = (plan: RatePlanRow, type: RoomTypeRow, prices: Prices, markupPe
 
     const rate = onSale ? rateFor(rules, night) : undefined;
     const base = rate ? nightPrice(rate, type, party, adjustPercent) : 0;
-    const price = roomPriceFor(prices.pricing, type.productId, base, 1, base);
+    // OTAs keep a pushed price until the next push, so book-ahead rules never reach them.
+    const price = roomPriceFor(prices.pricing, type.productId, base, 1, base, null);
 
     return {
       rate: rate ? Math.round(price * (1 + markupPercent / 100)) : null,

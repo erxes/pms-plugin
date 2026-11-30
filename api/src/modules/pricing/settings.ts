@@ -25,6 +25,8 @@ export const PricingSettings = z
     quantityMode: z.enum(['minimum', 'exact', 'every']).default('minimum'),
     quantity: z.int().positive().default(1),
     minSubtotal: Money.default(0),
+    /** Rooms only: the booking is made at least this many days before arrival. */
+    minDaysAhead: z.int().min(1).max(730).nullable().default(null),
     startDate: Day.nullable().default(null),
     endDate: Day.nullable().default(null),
     moment: z.enum(['checkout', 'orderCreated', 'either']).default('checkout'),

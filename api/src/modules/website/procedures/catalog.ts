@@ -170,7 +170,10 @@ const Offer = z.object({
   mealPlan: z.string(),
   price: z
     .object({
-      nights: z.array(z.object({ date: z.string(), price: z.int() })),
+      /** basePrice is the night's price before an automatic discount, when one applies. */
+      nights: z.array(
+        z.object({ date: z.string(), price: z.int(), basePrice: z.int().optional() }),
+      ),
       roomTotal: z.int(),
       tax: z.int(),
       taxIncluded: z.boolean(),
