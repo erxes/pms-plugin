@@ -9,7 +9,9 @@ const texts = z.array(z.string()).nullish();
 const Row = z.object({ _id: z.string() });
 
 /** A 3.x upload: `url` is its storage key, read through the workspace's fileUrl. */
-const Attachment = z.object({ url: z.string(), name: text, type: text }).nullish();
+const Upload = z.object({ url: z.string(), name: text, type: text });
+const Attachment = Upload.nullish();
+const Attachments = z.array(Upload).nullish();
 
 const Product = Row.extend({
   name: z.string(),
@@ -18,6 +20,8 @@ const Product = Row.extend({
   unitPrice: number,
   status: text,
   tagIds: texts,
+  attachment: Attachment,
+  attachmentMore: Attachments,
 });
 
 const ProductLine = z.object({
@@ -151,6 +155,15 @@ export const readSnapshot = (folder: string) => {
           )
           .nullish(),
         createdAt: text,
+      }),
+    ),
+    roomPosts: optional(
+      'room_posts',
+      Row.extend({
+        title: text,
+        thumbnail: Attachment,
+        images: Attachments,
+        customFieldsData: z.array(z.object({ value: z.unknown() })).nullish(),
       }),
     ),
     menuCategories: optional('menu_categories', Row.extend({ name: z.string(), parentId: text })),

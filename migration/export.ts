@@ -101,7 +101,8 @@ try {
   );
 
   await dump('product_categories', { _id: { $in: categoryIds } }, { code: 1, name: 1 });
-  await dump(
+
+  const rooms = await dump(
     'products',
     { $or: [{ categoryId: { $in: categoryIds } }, { _id: { $in: productIds } }] },
     {
@@ -111,7 +112,20 @@ try {
       status: 1,
       unitPrice: 1,
       tagIds: 1,
+      attachment: 1,
+      attachmentMore: 1,
     },
+  );
+
+  // The website's room pages: published posts that name a room product in a custom field.
+  await dump(
+    'room_posts',
+    {
+      status: 'published',
+      'customFieldsData.value': { $in: rooms.map(({ _id: id }) => id) },
+    },
+    { title: 1, thumbnail: 1, images: 1, customFieldsData: 1 },
+    'cms_posts',
   );
 
   await dump<Link>(
