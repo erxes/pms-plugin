@@ -2,7 +2,7 @@ import { ORPCError } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addCustomer, coreCustomers, refuseNextInCore, setCoreDown } from '#/test/fake-core.ts';
-import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { ALL, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('guests', () => {
   it('links the erxes customer who has that phone instead of making a second person', async () => {
@@ -187,6 +187,58 @@ describe('guests', () => {
     ).resolves.toMatchObject({ notes: 'Late arrival', personalHidden: true });
     await expect(clientAs(org).guest.get({ customerId: saved.customerId })).resolves.toMatchObject({
       documentNumber: 'E1234567',
+    });
+  });
+});
+
+describe('guest.import', () => {
+  it('keeps the day the guest was first added in the old system', async () => {
+    const client = clientAs(newOrg());
+
+    const saved = await client.guest.import({
+      firstName: 'Saraa',
+      phone: '99001122',
+      createdAt: new Date('2025-07-01T04:00:00Z'),
+    });
+
+    expect(saved.createdAt).toEqual(new Date('2025-07-01T04:00:00Z'));
+    await expect(client.guest.list({})).resolves.toMatchObject({
+      items: [{ customerId: saved.customerId, createdAt: new Date('2025-07-01T04:00:00Z') }],
+    });
+  });
+
+  it('never moves a known guest to a later day, and adds nobody twice', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+
+    const first = await client.guest.import({
+      firstName: 'Bat',
+      createdAt: new Date('2025-03-01T00:00:00Z'),
+    });
+
+    const again = await client.guest.import({
+      customerId: first.customerId,
+      createdAt: new Date('2026-01-01T00:00:00Z'),
+    });
+
+    expect(again).toMatchObject({
+      customerId: first.customerId,
+      createdAt: new Date('2025-03-01T00:00:00Z'),
+    });
+    expect(coreCustomers(org)).toHaveLength(1);
+  });
+
+  it('needs the import permission', async () => {
+    const clerk = clientAs(
+      newOrg(),
+      ALL.filter((action) => action !== PERMISSIONS.reservationImport),
+    );
+
+    await expect(
+      clerk.guest.import({ firstName: 'Bat', createdAt: new Date('2025-03-01T00:00:00Z') }),
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: PERMISSIONS.reservationImport },
     });
   });
 });

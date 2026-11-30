@@ -130,6 +130,7 @@ try {
       emails: 1,
       primaryPhone: 1,
       phones: 1,
+      createdAt: 1,
     },
   );
 
