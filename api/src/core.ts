@@ -132,6 +132,8 @@ export const manifest = {
     'portals:write',
     // The channel manager's API key (`modules/channels/services/accounts.ts`).
     'secrets:write',
+    // Imported reservations keep their old history (`modules/reservations/procedures/history.ts`).
+    'activities:write',
   ],
   subscriptions: [
     'core.payment.*',

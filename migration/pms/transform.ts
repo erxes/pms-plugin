@@ -7,6 +7,7 @@
  */
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { z } from 'zod';
 import { arg, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
 import { toMinor } from '../lib/money.ts';
 import { salesInvoiceTypes, singleInvoiceDealId } from './invoices.ts';
@@ -316,6 +317,56 @@ const nightsBetween = (checkIn: string, checkOut: string) => {
   return days;
 };
 
+const authorOf = new Map(
+  source.users.map((user) => [
+    user.id,
+    user.details?.fullName?.trim() || user.email || user.username || 'Хэрэглэгч',
+  ]),
+);
+
+const Moved = z.object({
+  oldStageId: z.string().nullish(),
+  destinationStageId: z.string().nullish(),
+  text: z.string().nullish(),
+});
+
+const stageName = (id: string | null | undefined) =>
+  id ? stageOf.get(id)?.name?.trim() : undefined;
+
+// The deal's 3.x activity log, as lines on each of its reservations' timelines.
+const historyOf = new Map<string, PlannedReservation['history']>();
+
+for (const log of source.activityLogs) {
+  const author = authorOf.get(log.createdBy ?? '') ?? 'Хуучин систем';
+  const moved = Moved.safeParse(log.content).data;
+  const to = stageName(moved?.destinationStageId);
+  const phase = STAGES[(to ?? '').toLowerCase()];
+
+  const line =
+    log.action === 'create'
+      ? { type: 'created' as const, summary: `${author}: захиалга үүсгэсэн` }
+      : log.action === 'archive'
+        ? { type: 'updated' as const, summary: `${author}: архивласан` }
+        : {
+            type:
+              phase === 'cancelled'
+                ? ('cancelled' as const)
+                : phase === 'confirmed'
+                  ? ('confirmed' as const)
+                  : ('updated' as const),
+            summary: `${author}: ${
+              to
+                ? `${stageName(moved?.oldStageId) ?? '?'} → ${to}`
+                : (moved?.text ?? 'үе шат сольсон')
+            }`,
+          };
+
+  historyOf.set(log.contentId, [
+    ...(historyOf.get(log.contentId) ?? []),
+    { key: log.id, ...line, summary: line.summary.slice(0, 500), occurredAt: iso(log.createdAt) },
+  ]);
+}
+
 const reservations: PlannedReservation[] = [];
 const skipped: { deal: string; number?: string | null; why: string }[] = [];
 
@@ -420,6 +471,7 @@ for (const deal of deals) {
       archived: deal.status === 'archived' && archivable(status, checkOut),
       // The loaded guest list's contact, so a guest with no email or phone is not made twice.
       guestRef: guest ? customerId : null,
+      history: historyOf.get(deal.id) ?? [],
       input: {
         externalReference: `deal:${deal.id}:${index}`,
         checkIn,
@@ -583,6 +635,7 @@ console.table({
   payments: paymentCount,
   charges: reservations.reduce((sum, row) => sum + row.input.charges.length, 0),
   archived: reservations.filter((row) => row.archived).length,
+  historyLines: reservations.reduce((sum, row) => sum + row.history.length, 0),
   roomsRemoved: plan.rooms.filter((room) => room.remove).length,
   guests: guests.length,
   menuCategories: menu?.categories.length ?? 0,

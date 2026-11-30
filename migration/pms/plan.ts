@@ -9,6 +9,16 @@ const Reservation = Ref.extend({
   roomRef: z.string().nullable(),
   archived: z.boolean().default(false),
   guestRef: z.string().nullable().default(null),
+  history: z
+    .array(
+      z.object({
+        key: z.string(),
+        type: z.enum(['created', 'updated', 'confirmed', 'cancelled']),
+        summary: z.string(),
+        occurredAt: z.string(),
+      }),
+    )
+    .default([]),
   input: z.looseObject({
     createdAt: z.string(),
     status: z.string(),

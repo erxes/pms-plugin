@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addDays } from '#/lib/dates.ts';
 import { coreCustomers } from '#/test/fake-core.ts';
+import { timelineEntries } from '#/test/fake-team.ts';
 import { ALL, type Client, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 type Hotel = Awaited<ReturnType<typeof hotel>>;
@@ -227,5 +228,68 @@ describe('importing reservations', () => {
       code: 'NOT_ALLOWED',
       data: { permission: PERMISSIONS.reservationImport },
     });
+  });
+});
+
+describe("importing a reservation's history", () => {
+  const history = [
+    {
+      key: 'log-1',
+      type: 'created' as const,
+      summary: 'Web: захиалга үүсгэсэн',
+      occurredAt: `${addDays(today, -40)}T09:45:00Z`,
+    },
+    {
+      key: 'log-2',
+      type: 'cancelled' as const,
+      summary: 'Web: Баталгаажаагүй → Цуцлагдсан',
+      occurredAt: `${addDays(today, -40)}T09:46:00Z`,
+    },
+  ];
+
+  it('puts each line on the timeline at its old time, once', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const reservation = await client.reservation.import(pastStay(await hotel(client, 1)));
+
+    const first = await client.reservation.importHistory({ id: reservation.id, entries: history });
+    const again = await client.reservation.importHistory({ id: reservation.id, entries: history });
+
+    expect(first).toEqual({ added: 2, skipped: 0 });
+    expect(again).toEqual({ added: 0, skipped: 2 });
+    expect(timelineEntries(org)).toEqual([
+      expect.objectContaining({
+        targetType: 'pms.reservation',
+        targetId: reservation.id,
+        type: 'pms.reservation.created',
+        summary: 'Web: захиалга үүсгэсэн',
+        occurredAt: new Date(history[0]?.occurredAt ?? '').toISOString(),
+      }),
+      expect.objectContaining({ type: 'pms.reservation.cancelled' }),
+    ]);
+  });
+
+  it('refuses a reservation that is not there', async () => {
+    const client = clientAs(newOrg());
+
+    await expect(
+      client.reservation.importHistory({ id: crypto.randomUUID(), entries: history }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('needs the import permission', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const reservation = await client.reservation.import(pastStay(await hotel(client, 1)));
+
+    const clerk = clientAs(
+      org,
+      ALL.filter((action) => action !== PERMISSIONS.reservationImport),
+    );
+
+    await expect(
+      clerk.reservation.importHistory({ id: reservation.id, entries: history }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    expect(timelineEntries(org)).toEqual([]);
   });
 });

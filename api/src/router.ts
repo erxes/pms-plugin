@@ -32,6 +32,7 @@ import {
   createProcedures,
   holdConfirmProcedures,
 } from '#/modules/reservations/procedures/create.ts';
+import { historyProcedures } from '#/modules/reservations/procedures/history.ts';
 import { importProcedures } from '#/modules/reservations/procedures/import.ts';
 import { archiveProcedures } from '#/modules/reservations/procedures/archive.ts';
 import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
@@ -81,6 +82,7 @@ export const router = {
     ...archiveProcedures,
     ...modifyProcedures,
     ...importProcedures,
+    ...historyProcedures,
   },
   stay: { ...stayProcedures, checkIn, checkOut },
   housekeeping: housekeepingProcedures,

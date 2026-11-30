@@ -299,6 +299,20 @@ for (const row of reservations.filter((reservation) => reservation.archived)) {
   else if (!apply) await call('reservation.archive', { id: `dry:${row.ref}` });
 }
 
+// Each reservation's 3.x history, on its timeline at the old times. Core keeps a line once.
+let historyLines = 0;
+
+for (const row of reservations.filter((reservation) => reservation.history.length)) {
+  const id = state.ids[`reservation:${row.ref}`];
+
+  if (apply && !id) continue;
+
+  const input = { id: id ?? `dry:${row.ref}`, entries: row.history };
+
+  if (await mark(`history:${row.ref}`, 'reservation.importHistory', input))
+    historyLines += row.history.length;
+}
+
 let removed = 0;
 
 for (const room of plan.rooms.filter((row) => row.remove)) {
@@ -313,6 +327,7 @@ console.table({
   guests,
   dishes,
   archived,
+  historyLines,
   roomsRemoved: removed,
   failed: Object.keys(state.failed).length,
   dryRun: !apply,

@@ -1,4 +1,8 @@
-import type { CustomerNotificationInput, NotificationInput } from '@erxes/core-contract';
+import type {
+  ActivityInput,
+  CustomerNotificationInput,
+  NotificationInput,
+} from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
 interface Member {
@@ -11,6 +15,7 @@ interface Team {
   members: Member[];
   sent: NotificationInput[];
   guests: CustomerNotificationInput[];
+  timeline: ActivityInput[];
   seen: Set<string>;
   down: boolean;
 }
@@ -22,7 +27,14 @@ const teamOf = (orgId: string) => {
 
   if (known) return known;
 
-  const team: Team = { members: [], sent: [], guests: [], seen: new Set(), down: false };
+  const team: Team = {
+    members: [],
+    sent: [],
+    guests: [],
+    timeline: [],
+    seen: new Set(),
+    down: false,
+  };
 
   teams.set(orgId, team);
 
@@ -36,6 +48,9 @@ export const addMember = (orgId: string, id: string, role = 'member', isActive =
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
 
 export const sentToGuests = (orgId: string) => teamOf(orgId).guests;
+
+/** Entries the plugin added to timelines itself (`POST /activities`). */
+export const timelineEntries = (orgId: string) => teamOf(orgId).timeline;
 
 export const setNotificationsDown = (orgId: string, down: boolean) => {
   teamOf(orgId).down = down;
@@ -78,6 +93,20 @@ export const teamFor = (orgId: string) => {
         if (fresh.length) team.sent.push({ ...input, userIds: fresh });
 
         return { created: fresh.length, skipped: input.userIds.length - fresh.length };
+      },
+    },
+    activities: {
+      create: async (input: ActivityInput) => {
+        const seen = input.dedupeKey
+          ? team.timeline.find((entry) => entry.dedupeKey === input.dedupeKey)
+          : undefined;
+
+        if (!seen) team.timeline.push(input);
+
+        return {
+          activity: { id: input.dedupeKey ?? String(team.timeline.length) },
+          created: !seen,
+        };
       },
     },
     customerNotifications: {
