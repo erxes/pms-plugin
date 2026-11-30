@@ -92,6 +92,32 @@ export const refuseInvoices = (org: string, message: string) => {
   refusals.set(org, message);
 };
 
+const holds = new Map<string, { waiting: number; open: Promise<void>; release: () => void }>();
+
+/**
+ * Core answers none of the organisation's next `calls` invoice requests until all of them have
+ * come in, as when its gateway is slow, so they all race.
+ */
+export const holdInvoices = (org: string, calls: number) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+
+  holds.set(org, { waiting: calls, open: promise, release: resolve });
+};
+
+const awaitHold = async (org: string) => {
+  const hold = holds.get(org);
+
+  if (!hold) return;
+  hold.waiting -= 1;
+
+  if (hold.waiting <= 0) {
+    holds.delete(org);
+    hold.release();
+  }
+
+  await hold.open;
+};
+
 /** Core's gateways: two QPay accounts and Stripe on, StorePay off. */
 export const FAKE_GATEWAYS = [
   { id: 'qpay-1', key: 'qpay', name: 'Hotel LLC', integrationName: 'QPay', pays: 'bank-qr' },
@@ -135,6 +161,8 @@ export const fakePayments = (org: string) => {
       gatewayId?: string;
       ebarimtId?: string;
     }) => {
+      await awaitHold(org);
+
       const refusal = refusals.get(org);
 
       // Core's client marks a refusal its contract declares as defined.

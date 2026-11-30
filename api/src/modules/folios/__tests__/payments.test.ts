@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { payableInvoices, payInvoice } from '#/test/fake-payments.ts';
+import { holdInvoices, payableInvoices, payInvoice } from '#/test/fake-payments.ts';
 import {
   type Client,
   clientAs,
@@ -31,6 +31,8 @@ describe('payment requests', () => {
     const org = newOrg();
     const client = clientAs(org);
     const folioId = await stayingFolio(client);
+
+    holdInvoices(org, 2);
 
     const answers = await Promise.all(
       [1, 2].map(() => client.payment.request({ folioId, amount: NIGHT })),

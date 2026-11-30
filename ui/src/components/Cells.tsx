@@ -26,8 +26,9 @@ const OneLine = ({ children }: { children: string }) => (
   <span className="whitespace-nowrap">{children}</span>
 );
 
+/** An amount may put its currency on its own line in a narrow column, but the number never breaks. */
 export const Money = ({ amount, currency }: { amount: number; currency: string }) => (
-  <OneLine>{useMoney()(amount, currency)}</OneLine>
+  <span className="wrap-normal">{useMoney()(amount, currency).replaceAll('\u00a0', ' ')}</span>
 );
 
 export const DayText = ({ value }: { value: string | null }) => {
