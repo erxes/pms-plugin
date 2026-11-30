@@ -1,7 +1,9 @@
 /**
  * Exports one workspace's 3.x CMS (websites, posts, pages, categories, tags, post types, custom
  * fields, menus and their translations) to snapshot/<workspace>/cms-<stamp>/. Mongo is read-only.
- * Portal users are only counted; post views are left out.
+ * Portal users are only counted. Of team members, only the names and emails of those who wrote a
+ * post or made a page move. Post views are left out: a post's own `viewCount` is its total, while
+ * `cms_post_views` keeps only recent days.
  *
  *   node cms/export.ts ekhterelj
  */
@@ -17,6 +19,14 @@ if (!url) {
   process.exit(2);
 }
 
+/** The ids a field of the rows holds. */
+const idsIn = (rows: Record<string, unknown>[], field: string) =>
+  rows.flatMap((row) => {
+    const id = row[field];
+
+    return typeof id === 'string' ? [id] : [];
+  });
+
 const stamp = new Date().toISOString().replaceAll(':', '-').replace('.', '-');
 const folder = join(ROOT, 'snapshot', workspace.name, `cms-${stamp}`);
 const database = `erxes_${workspace.orgId}`;
@@ -27,14 +37,20 @@ try {
   const db = client.db(database);
 
   /** Writes a collection's rows to <name>.json; a projection keeps out what is not CMS content. */
-  const dump = async (name: string, projection?: Record<string, 1 | 0>) => {
+  const dump = async (
+    name: string,
+    projection?: Record<string, 1 | 0>,
+    filter: Record<string, unknown> = {},
+  ) => {
     const rows = await db
       .collection<{ _id: string }>(name)
-      .find({}, projection ? { projection } : {})
+      .find(filter, projection ? { projection } : {})
       .toArray();
 
     writeJson(join(folder, `${name}.json`), rows);
     counts[name] = rows.length;
+
+    return rows;
   };
 
   // A portal row also holds its tokens and sign-in secrets: only what names the website moves.
@@ -61,9 +77,19 @@ try {
     metaKeywords: 1,
   });
 
+  const posts = await dump('cms_posts');
+  const pages = await dump('cms_pages');
+
+  // Who wrote each post and made each page, by name; the email finds them among 4.0's members.
+  await dump(
+    'users',
+    { email: 1, username: 1, 'details.fullName': 1, 'details.firstName': 1, 'details.lastName': 1 },
+    {
+      _id: { $in: [...new Set([...idsIn(posts, 'authorId'), ...idsIn(pages, 'createdUserId')])] },
+    },
+  );
+
   for (const name of [
-    'cms_posts',
-    'cms_pages',
     'cms_categories',
     'cms_tags',
     'cms_custom_post_types',

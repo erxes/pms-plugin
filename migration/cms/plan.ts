@@ -1,7 +1,8 @@
 /**
- * The CMS plan transform.ts writes and load.ts sends: each row is a 4.0 Content create input plus
- * the 3.x ids it points at (`…Ref`), which load.ts swaps for the ids the API gave. A file the
- * 3.x site stored by key stands in the input as `cms-file:<encoded key>` until load.ts copies it.
+ * The CMS plan transform.ts writes and load.ts sends: each row is a 4.0 Content input (an import
+ * for posts and pages, which keep their 3.x id) plus the 3.x ids it points at (`…Ref`), which
+ * load.ts swaps for the ids the API gave. A file the 3.x site stored by key stands in the input as
+ * `cms-file:<encoded key>` until load.ts copies it.
  */
 import { z } from 'zod';
 
@@ -31,9 +32,11 @@ export const Plan = z.object({
   postTypes: z.array(Row),
   categories: z.array(Row.extend({ parentRef: z.string().nullable() })),
   tags: z.array(Row),
-  pages: z.array(Row),
+  /** `authorEmail` finds who made the page, or wrote the post, among 4.0's members. */
+  pages: z.array(Row.extend({ authorEmail: z.string().nullable() })),
   posts: z.array(
     Row.extend({
+      authorEmail: z.string().nullable(),
       typeRef: z.string().nullable(),
       categoryRefs: z.array(z.string()),
       tagRefs: z.array(z.string()),

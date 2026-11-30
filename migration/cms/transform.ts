@@ -5,7 +5,7 @@
  *
  *   node cms/transform.ts ekhterelj [--snapshot snapshot/ekhterelj/cms-<stamp>]
  */
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { arg, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
@@ -145,7 +145,12 @@ const posts = read(
       seoTitle: z.string().nullish(),
       seoDescription: z.string().nullish(),
       reactions: z.array(z.string()).nullish(),
-      createdAt: z.string().nullish(),
+      reactionCounts: z.record(z.string(), z.number()).nullish(),
+      viewCount: z.number().nullish(),
+      authorId: z.string().nullish(),
+      createdAt: z.string(),
+      updatedAt: z.string().nullish(),
+      publishedDate: z.string().nullish(),
     }),
   ),
 );
@@ -165,9 +170,48 @@ const pages = read(
       attachments: Uploads,
       videoUrl: z.string().nullish(),
       customFieldsData: FieldValues,
+      createdUserId: z.string().nullish(),
+      createdAt: z.string(),
+      updatedAt: z.string().nullish(),
     }),
   ),
 );
+
+/**
+ * The team members who wrote posts or made pages, by id: their name, and the email that finds
+ * them among 4.0's members. A snapshot taken before export.ts dumped them has none.
+ */
+const people = new Map(
+  (existsSync(join(snapshot, 'users.json'))
+    ? read(
+        'users',
+        z.array(
+          z.looseObject({
+            id: z.string(),
+            email: z.string().nullish(),
+            username: z.string().nullish(),
+            details: z
+              .looseObject({
+                fullName: z.string().nullish(),
+                firstName: z.string().nullish(),
+                lastName: z.string().nullish(),
+              })
+              .nullish(),
+          }),
+        ),
+      )
+    : []
+  ).map((user) => {
+    const parts = [user.details?.firstName, user.details?.lastName].filter(Boolean).join(' ');
+    const name = user.details?.fullName?.trim() || parts.trim() || user.username?.trim() || null;
+
+    return [user.id, { name: name?.slice(0, 200) ?? null, email: user.email?.trim() || null }];
+  }),
+);
+
+/** A 3.x member's name and email, or nulls when the snapshot does not have them. */
+const personOf = (id: string | null | undefined) =>
+  (id ? people.get(id) : undefined) ?? { name: null, email: null };
 
 const categories = read(
   'cms_categories',
@@ -371,14 +415,21 @@ const createSlug = (title: string) => {
   return (dash > 0 ? cut.slice(0, dash) : cut).replace(/-+$/u, '') || 'untitled';
 };
 
-/** The slug 4.0 will give: 3.x slugs with `_` or capitals change, a taken one gets `_2`. */
+/** A slug `posts.import` and `pages.import` keep as it is: one address segment. */
+const EXACT_SLUG = /^[^\s/?#]{1,200}$/u;
+
+/**
+ * The slug 4.0 will give: categories and tags get 4.0's form (3.x slugs with `_` or capitals
+ * change); posts and pages (`exact`) keep theirs unless it is not one address segment. A slug
+ * taken on the website gets `_2`.
+ */
 const slugger = () => {
   const taken = new Map<string, Set<string>>();
 
-  return (kind: string, websiteRef: string, slug: string, title: string) => {
+  return (kind: string, websiteRef: string, slug: string, title: string, exact = false) => {
     const scope = `${kind}:${websiteRef}`;
     const used = taken.get(scope) ?? new Set<string>();
-    const base = createSlug(slug || title);
+    const base = exact && EXACT_SLUG.test(slug.trim()) ? slug.trim() : createSlug(slug || title);
     let free = base;
 
     for (let n = 2; used.has(free); n++) free = `${base}_${n}`;
@@ -700,9 +751,12 @@ const planPages: Plan['pages'] = pages.flatMap((row) => {
     {
       ref: row.id,
       websiteRef,
+      authorEmail: personOf(row.createdUserId).email,
       input: {
+        createdAt: row.createdAt,
+        updatedAt: row.updatedAt ?? row.createdAt,
         name: (row.name.trim() || row.slug || 'Untitled').slice(0, 500),
-        slug: slugOf('page', websiteRef, row.slug, row.name),
+        slug: slugOf('page', websiteRef, row.slug, row.name, true),
         description: html(row.description).slice(0, 100_000),
         ...(row.content ? { content: html(row.content) } : {}),
         status: row.status === 'draft' || row.status === 'inactive' ? 'draft' : 'published',
@@ -733,7 +787,7 @@ const categoryWebsite = new Map(planCategories.map((row) => [row.ref, row.websit
 const tagWebsite = new Map(planTags.map((row) => [row.ref, row.websiteRef]));
 
 const planPosts: Plan['posts'] = posts
-  .toSorted((a, b) => (a.createdAt ?? '').localeCompare(b.createdAt ?? ''))
+  .toSorted((a, b) => a.createdAt.localeCompare(b.createdAt))
   .flatMap((row) => {
     const websiteRef = websiteOf(row.clientPortalId);
 
@@ -766,6 +820,14 @@ const planPosts: Plan['posts'] = posts
     const audio = attachment(row.audio);
     const reactions = (row.reactions ?? []).filter((r) => REACTIONS.has(r));
 
+    const reactionCounts = Object.fromEntries(
+      Object.entries(row.reactionCounts ?? {}).filter(
+        ([reaction, count]) => REACTIONS.has(reaction) && Number.isInteger(count) && count > 0,
+      ),
+    );
+
+    const author = personOf(row.authorId);
+
     return [
       {
         ref: row.id,
@@ -774,9 +836,16 @@ const planPosts: Plan['posts'] = posts
         categoryRefs,
         tagRefs,
         status,
+        authorEmail: author.email,
         input: {
+          createdAt: row.createdAt,
+          updatedAt: row.updatedAt ?? row.createdAt,
+          ...(row.publishedDate ? { publishedAt: row.publishedDate } : {}),
+          viewCount: Math.max(0, Math.trunc(row.viewCount ?? 0)),
+          reactionCounts,
+          authorName: author.name,
           title: (row.title.trim() || 'Untitled').slice(0, 1000),
-          slug: slugOf('post', websiteRef, row.slug, row.title),
+          slug: slugOf('post', websiteRef, row.slug, row.title, true),
           content: html(row.content),
           ...(row.excerpt ? { excerpt: row.excerpt.slice(0, 5000) } : {}),
           status,

@@ -3,6 +3,8 @@
  * It previews by default: each create input is checked against the plugin's OpenAPI document and
  * nothing is written. `--apply` creates the records. The state file maps each 3.x id to the id the
  * API gave, so a rerun creates nothing twice; a row that failed is tried again on the next run.
+ * Posts and pages go through `posts.import` and `pages.import`, which keep their 3.x id, dates,
+ * slug, views and author, return the first copy on a rerun and send nothing.
  *
  *   node cms/load.ts ekhterelj [--apply] [--spec <member.json file or address>]
  *     ERXES_URL=...  ERXES_EMAIL=...  ERXES_PASSWORD=...  [ERXES_SUBDOMAIN=<org>]
@@ -56,6 +58,10 @@ const specSource =
 const spec = specSource ? await loadSpec(specSource) : null;
 const api = apply ? await memberApi('content') : null;
 
+if (api && !(api.exposes('posts.import') && api.exposes('pages.import'))) {
+  throw new Error('This Content has no posts.import or pages.import yet: deploy it first');
+}
+
 /** Inputs the API would refuse, found before anything is sent. */
 const refused: Record<string, string[]> = {};
 
@@ -74,6 +80,35 @@ const call = async (procedure: string, input: Record<string, unknown>) => {
 };
 
 const Created = z.looseObject({ id: z.string() });
+
+/** The 4.0 member a 3.x author's email names, once per email; none when no one or several match. */
+const CoreUsers = z.object({
+  data: z.array(z.looseObject({ id: z.string(), email: z.string().nullish() })),
+});
+
+const members = new Map<string, Promise<string | null>>();
+
+const memberOf = (email: string | null) => {
+  if (!email || !api) return Promise.resolve(null);
+
+  const wanted = email.toLowerCase();
+  const cached = members.get(wanted);
+
+  if (cached) return cached;
+
+  const query = new URLSearchParams({ search: email, limit: '100' }).toString();
+
+  const found = (async () => {
+    const { data } = CoreUsers.parse(await api.core('GET', `/users?${query}`));
+    const matches = data.filter((user) => user.email?.toLowerCase() === wanted);
+
+    return matches.length === 1 ? (matches[0]?.id ?? null) : null;
+  })();
+
+  members.set(wanted, found);
+
+  return found;
+};
 
 // ---- Files: copied into core once, on first use; a dry run only names them.
 
@@ -388,66 +423,38 @@ for (const page of plan.pages) {
 
   if (!websiteId) continue;
 
-  const id = await once(
-    'pages',
-    `page:${page.ref}`,
-    'pages.create',
-    { ...page.input, websiteId },
-    () => findIn('pages.list', websiteId, { slug: page.input.slug }, 'pages'),
-  );
+  const id = await once('pages', `page:${page.ref}`, 'pages.import', {
+    ...page.input,
+    id: page.ref,
+    websiteId,
+    createdBy: await memberOf(page.authorEmail),
+  });
 
   if (id) pageIds.set(page.ref, id);
 }
 
-// ---- Posts, oldest first; a post the API made in another status is set to its 3.x one.
+// ---- Posts, oldest first, so their numbers follow 3.x order.
 
 const postIds = new Map<string, string>();
-const Made = z.looseObject({ post: z.looseObject({ status: z.string() }) });
-let statusFixed = 0;
 
 for (const post of plan.posts) {
   const websiteId = siteOf(post.websiteRef);
 
   if (!websiteId) continue;
 
-  const key = `post:${post.ref}`;
-  const fresh = !state.ids[key];
   const typeCode = post.typeRef ? typeCodes.get(post.typeRef) : undefined;
 
-  const id = await once(
-    'posts',
-    key,
-    'posts.create',
-    {
-      ...post.input,
-      websiteId,
-      ...(typeCode ? { type: typeCode } : {}),
-      categoryIds: post.categoryRefs.flatMap((ref) => categoryIds.get(ref) ?? []),
-      tagIds: post.tagRefs.flatMap((ref) => tagIds.get(ref) ?? []),
-    },
-    () => findIn('posts.list', websiteId, { slug: post.input.slug }, 'posts'),
-  );
+  const id = await once('posts', `post:${post.ref}`, 'posts.import', {
+    ...post.input,
+    id: post.ref,
+    websiteId,
+    authorId: await memberOf(post.authorEmail),
+    ...(typeCode ? { type: typeCode } : {}),
+    categoryIds: post.categoryRefs.flatMap((ref) => categoryIds.get(ref) ?? []),
+    tagIds: post.tagRefs.flatMap((ref) => tagIds.get(ref) ?? []),
+  });
 
-  if (!id) continue;
-
-  postIds.set(post.ref, id);
-
-  if (apply && fresh && !state.ids[`status:${post.ref}`]) {
-    try {
-      const made = Made.parse(await call('posts.get', { id })).post;
-
-      if (made.status !== post.status) {
-        await call('posts.setStatus', { ids: [id], status: post.status });
-        statusFixed += 1;
-      }
-
-      state.ids[`status:${post.ref}`] = post.status;
-    } catch (error) {
-      state.failed[`status:${post.ref}`] = error instanceof Error ? error.message : String(error);
-    }
-
-    save();
-  }
+  if (id) postIds.set(post.ref, id);
 }
 
 // ---- Custom field groups, pointing at the post types, pages, categories and posts made above.
@@ -514,7 +521,6 @@ console.table({
   filesCopiedNow: copiedFiles,
   filesKnown: Object.keys(state.ids).filter((key) => key.startsWith('file:')).length,
   portalLinks,
-  postStatusesSet: statusFixed,
   failed: Object.keys(state.failed).length,
   refusedByApiCheck: Object.keys(refused).length,
   specChecked: spec ? 1 : 0,
