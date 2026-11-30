@@ -8,12 +8,16 @@ const number = z.union([z.number(), z.string()]).nullish();
 const texts = z.array(z.string()).nullish();
 const Row = z.object({ _id: z.string() });
 
+/** A 3.x upload: `url` is its storage key, read through the workspace's fileUrl. */
+const Attachment = z.object({ url: z.string(), name: text, type: text }).nullish();
+
 const Product = Row.extend({
   name: z.string(),
   categoryId: z.string(),
   code: text,
   unitPrice: number,
   status: text,
+  tagIds: texts,
 });
 
 const ProductLine = z.object({
@@ -40,6 +44,7 @@ const Deal = Row.extend({
   stageChangedDate: text,
   updatedAt: text,
   description: text,
+  tagIds: texts,
   productsData: z.array(ProductLine).nullish(),
 });
 
@@ -157,7 +162,24 @@ export const readSnapshot = (folder: string) => {
         code: text,
         categoryId: z.string(),
         unitPrice: number,
+        attachment: Attachment,
       }),
+    ),
+    goodsCategories: optional('goods_categories', Row.extend({ name: z.string() })),
+    goods: optional(
+      'goods',
+      Row.extend({
+        name: z.string(),
+        code: text,
+        categoryId: z.string(),
+        unitPrice: number,
+        attachment: Attachment,
+        tagIds: texts,
+      }),
+    ),
+    tags: optional(
+      'tags',
+      Row.extend({ name: z.string(), type: z.string(), colorCode: text, parentId: text }),
     ),
     invoices: rows('payment_invoices', Invoice),
     transactions: rows(
