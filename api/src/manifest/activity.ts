@@ -90,6 +90,13 @@ const RESERVATION_FIELDS = [
   REFERENCE,
 ];
 
+// What a confirmation letter needs beyond the ids.
+const CONFIRMED_FIELDS = [
+  ...RESERVATION_FIELDS,
+  field('roomTypeName', 'Room type name'),
+  field('nights', 'Nights', 'number'),
+];
+
 const ENDED_FIELDS = [
   ...RESERVATION_FIELDS,
   REASON,
@@ -140,7 +147,7 @@ const EVENT_FIELDS = {
     field('change', 'What changed'),
     field('fee', 'Fee', 'number'),
   ],
-  'pms.reservation.confirmed': RESERVATION_FIELDS,
+  'pms.reservation.confirmed': CONFIRMED_FIELDS,
   'pms.reservation.cancelled': ENDED_FIELDS,
   'pms.reservation.no_show': ENDED_FIELDS,
   'pms.inventory_hold.created': HOLD_FIELDS,
