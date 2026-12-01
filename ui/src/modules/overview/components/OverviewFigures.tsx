@@ -1,7 +1,7 @@
 import { IconBed, IconChartBar, IconCoins, IconReceipt } from '@tabler/icons-react';
 import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
+import { Money, Percent } from '~/components/Cells.tsx';
 import { Figure, FigureGrid, Group, Meter, Metric } from '~/components/Figures.tsx';
 import { OutstandingStats } from '~/modules/overview/components/OutstandingStats.tsx';
 import type { Outputs } from '~/lib/api.ts';
@@ -17,14 +17,14 @@ export const Headline = ({ overview }: { overview: Overview }) => {
   return (
     <div className={cn('grid gap-4 @lg:grid-cols-2', rates && '@6xl:grid-cols-4')}>
       <Metric icon={IconChartBar}>
-        <Figure label={t('Occupancy')} value={`${format.number(day.occupancy)}%`}>
-          <Meter percent={day.occupancy} />
+        <Figure label={t('Occupancy')} value={<Percent value={day.occupancy} />}>
+          <Meter percent={day.occupancy ?? 0} />
         </Figure>
       </Metric>
       <Metric icon={IconBed}>
         <Figure
           label={t('Rooms sold')}
-          value={`${format.number(day.sold)} / ${format.number(day.rooms)}`}
+          value={`${format.number(day.sold)} / ${format.number(day.available)}`}
           hint={t('out-of-order-count', {
             defaultValue: '{{count}} out of order',
             count: day.outOfOrder,
@@ -36,14 +36,14 @@ export const Headline = ({ overview }: { overview: Overview }) => {
           <Metric icon={IconCoins}>
             <Figure
               label={t('ADR')}
-              value={<Money amount={Math.round(rates.adr)} currency={currency} />}
+              value={<Money amount={rates.adr} currency={currency} />}
               hint={t('Average rate of a room sold')}
             />
           </Metric>
           <Metric icon={IconReceipt}>
             <Figure
               label={t('RevPAR')}
-              value={<Money amount={Math.round(rates.revPar)} currency={currency} />}
+              value={<Money amount={rates.revPar} currency={currency} />}
               hint={t('Room revenue per room')}
             />
           </Metric>

@@ -15,7 +15,7 @@ export const ARRIVALS = {
   icon: IconArrowDownLeft,
 } as const;
 
-const OVERDUE = {
+export const OVERDUE = {
   key: 'overdue',
   name: 'Overdue arrivals',
   empty: 'No overdue arrivals',

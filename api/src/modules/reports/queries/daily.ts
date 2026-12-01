@@ -5,15 +5,21 @@ import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
 import { addDays, daysBetween } from '#/lib/dates.ts';
 import { fail } from '#/lib/errors.ts';
 
+/**
+ * Room nights over a day or a period. `available` is the occupancy base's denominator:
+ * `rooms` less `outOfOrder` when the base is sellable, else `rooms`. A ratio is null when
+ * its denominator is zero, so "nothing to sell" never reads as 0%.
+ */
 export const Day = z.object({
   day: z.string(),
   rooms: z.int(),
   outOfOrder: z.int(),
+  available: z.int(),
   sold: z.int(),
   roomRevenue: z.number(),
-  occupancy: z.number(),
-  adr: z.number(),
-  revPar: z.number(),
+  occupancy: z.number().nullable(),
+  adr: z.number().nullable(),
+  revPar: z.number().nullable(),
 });
 
 export type Day = z.infer<typeof Day>;
@@ -38,18 +44,23 @@ export const periodEnd = (from: string, to: string) => {
   return end;
 };
 
-const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : 0);
+const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null);
+
+const rounded = (value: number | null, places = 0) =>
+  value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
 
 export const figuresOf = (
   day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'roomRevenue'>,
   base: Period['base'],
 ) => {
-  const sellable = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
+  const available = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
+  const occupancy = ratio(day.sold, available);
 
   return {
-    occupancy: Math.round(ratio(day.sold, sellable) * 1000) / 10,
-    adr: Math.round(ratio(day.roomRevenue, day.sold)),
-    revPar: Math.round(ratio(day.roomRevenue, sellable)),
+    available,
+    occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
+    adr: rounded(ratio(day.roomRevenue, day.sold)),
+    revPar: rounded(ratio(day.roomRevenue, available)),
   };
 };
 
