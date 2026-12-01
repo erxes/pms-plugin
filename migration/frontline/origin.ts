@@ -2,8 +2,8 @@
  * Gives the inbox setup frontline/load.ts brought over its 3.x creator and creation time, and
  * puts its 3.x history on its timeline in place of the load's own lines. Reads the 3.x Mongo
  * (read-only) for the records in out/<workspace>/frontline-state.<destination>.json, matches 3.x
- * members to 4.0 ones by email (one not in 4.0 is left blank), and calls frontline's
- * imports.restamp. Prints what it would send; --apply sends it. A rerun changes nothing more.
+ * members to 4.0 ones by email (one not in 4.0 is left blank), finds the load's own lines on each
+ * timeline (core lets only members read timelines), and calls frontline's imports.restamp. Prints what it would send; --apply sends it. A rerun changes nothing more.
  *
  *   set -a; . ~/.secrets/legacy-migration.env; set +a
  *   ERXES_URL=… ERXES_EMAIL=… ERXES_PASSWORD=… node frontline/origin.ts tegrigobi [--apply]
@@ -27,6 +27,7 @@ type Origin = {
   id: string;
   createdAt: string;
   createdBy: string | null;
+  replaces?: string[];
   history: History[];
 };
 
@@ -235,6 +236,84 @@ const collect = async (db: Db) => {
   return { origins, missing };
 };
 
+const me = members.find(
+  (member) => member.email?.toLowerCase() === process.env.ERXES_EMAIL?.toLowerCase(),
+)?.id;
+
+const TIMELINES: Partial<Record<string, string>> = {
+  channel: 'frontline.channel',
+  form: 'frontline.form',
+  ticket: 'frontline.ticket',
+};
+
+const Lines = z.object({
+  data: z.array(
+    z.object({
+      id: z.string(),
+      actorId: z.string().nullish(),
+      occurredAt: z.string(),
+      entityType: z.string().nullish(),
+      entityId: z.string().nullish(),
+      data: z.record(z.string(), z.unknown()).nullish(),
+    }),
+  ),
+  pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullish() }),
+});
+
+type Line = z.infer<typeof Lines>['data'][number];
+
+const timelineOf = async (targetType: string, targetId: string, cursor?: string): Promise<Line[]> => {
+  const query = new URLSearchParams({ targetType, targetId, source: 'frontline', limit: '100' });
+
+  if (cursor) query.set('cursor', cursor);
+
+  const { data, pageInfo } = Lines.parse(await api.core('GET', `/activities?${query.toString()}`));
+
+  return pageInfo.hasNextPage && pageInfo.endCursor
+    ? [...data, ...(await timelineOf(targetType, targetId, pageInfo.endCursor))]
+    : data;
+};
+
+/** A minute covers one load's lines for a record; a later change by the same member is outside it. */
+const LOAD_WINDOW_MS = 60_000;
+
+/**
+ * The load's lines for a record, on its timeline and a ticket's customer's: written by the member
+ * this runs as, not an earlier restamp's, within a minute of the first of them.
+ */
+const loadLines = async (origin: Origin) => {
+  const targetType = TIMELINES[origin.kind];
+
+  if (!targetType || !me) return [];
+
+  const ticket =
+    origin.kind === 'ticket'
+      ? z
+          .object({ customerId: z.string().nullish() })
+          .parse(await api.plugin('tickets.get', { id: origin.id }))
+      : null;
+
+  const lines = [
+    ...(await timelineOf(targetType, origin.id)),
+    ...(ticket?.customerId ? await timelineOf('customer', ticket.customerId) : []),
+  ].filter(
+    (line) =>
+      line.actorId === me &&
+      line.entityType === targetType &&
+      line.entityId === origin.id &&
+      line.data?.imported !== true,
+  );
+
+  const first = Math.min(...lines.map((line) => Date.parse(line.occurredAt)));
+
+  return lines
+    .filter((line) => Date.parse(line.occurredAt) <= first + LOAD_WINDOW_MS)
+    .map((line) => line.id);
+};
+
+const withLoadLines = async (origins: Origin[]) =>
+  Promise.all(origins.map(async (origin) => ({ ...origin, replaces: await loadLines(origin) })));
+
 const send = async (origins: Origin[]) => {
   const Answer = z.object({ updated: z.number(), removed: z.number(), added: z.number() });
   const done = { updated: 0, removed: 0, added: 0 };
@@ -257,7 +336,9 @@ const send = async (origins: Origin[]) => {
 const client = await MongoClient.connect(url, { readPreference: 'secondaryPreferred' });
 
 try {
-  const { origins, missing } = await collect(client.db(`erxes_${workspace.orgId}`));
+  const collected = await collect(client.db(`erxes_${workspace.orgId}`));
+  const { missing } = collected;
+  const origins = await withLoadLines(collected.origins);
   const kinds = new Map<string, number>();
 
   for (const origin of origins) kinds.set(origin.kind, (kinds.get(origin.kind) ?? 0) + 1);
@@ -269,6 +350,7 @@ try {
         kinds: Object.fromEntries(kinds),
         withCreator: origins.filter((origin) => origin.createdBy).length,
         history: origins.reduce((sum, origin) => sum + origin.history.length, 0),
+        replaces: origins.reduce((sum, origin) => sum + (origin.replaces?.length ?? 0), 0),
         missing,
       },
       null,
@@ -284,6 +366,7 @@ try {
         origin.createdAt,
         origin.createdBy ?? '-',
         origin.history.length || '',
+        origin.replaces?.length || '',
       );
 
     console.log('Dry run. Add --apply to send it.');
