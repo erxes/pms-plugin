@@ -7,10 +7,12 @@
  * - With one, it matches as it would load: each 3.x channel to the 4.0 channel of the same name
  *   (or --channel <id> for all), each integration to the channel's connected one of its kind
  *   (else the channel's "Imported history"), members by email, and customers by email or phone
- *   through core's REST API. A customer 4.0 doesn't have is made once, with its 3.x name and
- *   state, and kept in the state file.
+ *   through core's REST API. A customer core does not know is made from their 3.x name, email and
+ *   phone (a Facebook or Instagram one often has only a name); one with none of these, or matching
+ *   two core customers, is skipped and counted.
  * - A rerun is safe: 4.0 returns a conversation it has already, and the state file
- *   (out/<workspace>/frontline-history-state.<host>.json) skips those without a call.
+ *   (out/<workspace>/frontline-history-state.<host>.json) keeps the customers made, so a
+ *   customer with only a name is not made twice.
  *
  *   ERXES_URL=https://<org>.os.erxes.io ERXES_EMAIL=... ERXES_PASSWORD=... \
  *     node frontline-history/load.ts tegrigobi [--channel <4.0 channel id>] [--apply]
@@ -20,7 +22,7 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { arg, has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
 import { destinationSet, memberApi } from '../lib/memberApi.ts';
-import { type Conversation, Plan } from './plan.ts';
+import { type Conversation, type Customer, identifiable, Plan } from './plan.ts';
 
 const workspace = workspaceOf(process.argv[2]);
 const apply = has('--apply');
@@ -46,14 +48,23 @@ if (!destinationSet()) {
     plan.customers.filter((row) => row.emails.length || row.phones.length).map((row) => row.ref),
   );
 
+  const nameOnly = new Set(
+    plan.customers
+      .filter((row) => identifiable(row) && !matchable.has(row.ref))
+      .map((row) => row.ref),
+  );
+
   console.log('Dry run, offline: set ERXES_URL to match channels, members and customers in 4.0');
   console.table({
     ...totals,
     'conversations whose customer has an email or phone': plan.conversations.filter((row) =>
       matchable.has(row.customerRef),
     ).length,
-    'conversations whose customer has neither (customer made)': plan.conversations.filter(
-      (row) => !matchable.has(row.customerRef),
+    'conversations whose customer has only a name (made in 4.0)': plan.conversations.filter((row) =>
+      nameOnly.has(row.customerRef),
+    ).length,
+    'conversations whose customer has no name, email or phone (skipped)': plan.conversations.filter(
+      (row) => !matchable.has(row.customerRef) && !nameOnly.has(row.customerRef),
     ).length,
   });
   console.table(plan.skipped);
@@ -66,6 +77,7 @@ const stateFile = join(folder, `frontline-history-state.${host}.json`);
 
 const State = z.object({
   conversations: z.record(z.string(), z.string()),
+  /** Core customers this script made, by 3.x customer id. */
   customers: z.record(z.string(), z.string()).default({}),
 });
 
@@ -167,7 +179,7 @@ const channels4 = z
 const channelByName = new Map(channels4.map((row) => [lower(row.name), row.id]));
 
 const channelOf = new Map(
-  plan.channels.map((row) => [row.ref, fallbackChannel ?? channelByName.get(lower(row.name))]),
+  plan.channels.map((row) => [row.ref, channelByName.get(lower(row.name))]),
 );
 
 const integrationsOf = new Map<string, z.infer<typeof Integration>[]>();
@@ -196,39 +208,65 @@ const users = new Map<string, string | undefined>();
 
 for (const row of plan.users) users.set(row.ref, await userOf(row.email));
 
-const customers = new Map<string, string | undefined>();
-let ambiguous = 0;
+const Made = z.object({ customer: z.looseObject({ id: z.string() }) });
 
-const Created = z.object({ id: z.string() });
+/** Makes a customer core does not know; a dry run only counts it. */
+const make = async (row: Customer) => {
+  if (!apply) return undefined;
 
-// A 3.x customer 4.0 doesn't have (a visitor who left no email or phone, often) is made, once.
-const made = async (row: Plan['customers'][number]) => {
-  if (!apply) return `dry:${row.ref}`;
+  const email = row.emails[0];
+  const phone = row.phones[0];
 
-  const created = Created.parse(
-    await api.core('POST', '/customers', {
-      ...(row.firstName ? { firstName: row.firstName } : {}),
-      ...(row.lastName ? { lastName: row.lastName } : {}),
-      ...(row.emails[0] ? { primaryEmail: row.emails[0] } : {}),
-      ...(row.phones[0] ? { primaryPhone: row.phones[0] } : {}),
-      state: row.state,
-    }),
-  );
+  try {
+    const { customer } = Made.parse(
+      await api.core('POST', '/customers/find-or-create', {
+        ...(row.firstName ? { firstName: row.firstName } : {}),
+        ...(row.lastName ? { lastName: row.lastName } : {}),
+        ...(email ? { primaryEmail: email } : {}),
+        ...(phone ? { primaryPhone: phone } : {}),
+        state: row.state,
+      }),
+    );
 
-  state.customers[row.ref] = created.id;
-  writeJson(stateFile, state);
+    state.customers[row.ref] = customer.id;
+    writeJson(stateFile, state);
 
-  return created.id;
+    return customer.id;
+  } catch (error) {
+    count('customers core refused');
+    console.error(
+      `Customer ${row.ref}: ${error instanceof Error ? error.message.slice(0, 300) : 'failed'}`,
+    );
+
+    return undefined;
+  }
 };
 
+const customers = new Map<string, string | undefined>();
+
+/** Customers a dry run would make. */
+const toMake = new Set<string>();
+let ambiguous = 0;
+let made = 0;
+let unnamed = 0;
+
 for (const row of plan.customers) {
-  const id = state.customers[row.ref] ?? (await customerOf(row));
+  const known = state.customers[row.ref];
+  const id = known ?? (await customerOf(row));
 
   if (id === 'ambiguous') ambiguous += 1;
 
-  if (id === undefined) count('customers made in 4.0');
+  if (id === undefined && !identifiable(row)) unnamed += 1;
 
-  customers.set(row.ref, id === 'ambiguous' ? undefined : (id ?? (await made(row))));
+  if (id === undefined && identifiable(row)) {
+    made += 1;
+
+    if (!apply) toMake.add(row.ref);
+    customers.set(row.ref, await make(row));
+    continue;
+  }
+
+  customers.set(row.ref, id === 'ambiguous' ? undefined : id);
 }
 
 const inputOf = async (row: Conversation, channelId: string, customerId: string) => ({
@@ -256,7 +294,7 @@ for (const row of plan.conversations) {
     continue;
   }
 
-  const channelId = row.channelRef ? channelOf.get(row.channelRef) : fallbackChannel;
+  const channelId = (row.channelRef ? channelOf.get(row.channelRef) : undefined) ?? fallbackChannel;
 
   if (!channelId) {
     count('skipped: no 4.0 channel (pass --channel)');
@@ -264,6 +302,12 @@ for (const row of plan.conversations) {
   }
 
   const customerId = customers.get(row.customerRef);
+
+  if (!customerId && toMake.has(row.customerRef)) {
+    count('with a customer to make');
+    count('messages', row.messages.length);
+    continue;
+  }
 
   if (!customerId) {
     count('skipped: customer not in 4.0');
@@ -308,7 +352,9 @@ console.table({
   'members matched': [...users.values()].filter(Boolean).length,
   'members not in 4.0': [...users.values()].filter((id) => !id).length,
   'customers matched': [...customers.values()].filter(Boolean).length,
-  'customers not in 4.0': [...customers.values()].filter((id) => !id).length,
+  [apply ? 'customers made in 4.0' : 'customers to make in 4.0']: made,
+  'customers made by this script (all runs)': Object.keys(state.customers).length,
+  'customers with no name, email or phone': unnamed,
   'customers matching more than one': ambiguous,
 });
 
