@@ -404,7 +404,10 @@ const nightsBetween = (checkIn: string, checkOut: string) => {
 const authorOf = new Map(
   source.users.map((user) => [
     user.id,
-    user.details?.fullName?.trim() || user.email || user.username || 'Хэрэглэгч',
+    {
+      email: user.email?.trim().toLowerCase() || null,
+      name: user.details?.fullName?.trim() || user.email || user.username || 'Хэрэглэгч',
+    },
   ]),
 );
 
@@ -425,34 +428,38 @@ const stepOf = (phase: Phase | undefined) =>
 const historyOf = new Map<string, PlannedReservation['history']>();
 
 for (const log of source.activityLogs) {
-  const author = authorOf.get(log.createdBy ?? '') ?? 'Хуучин систем';
+  const author = authorOf.get(log.createdBy ?? '') ?? null;
   const moved = Moved.safeParse(log.content).data;
   const to = stageName(moved?.destinationStageId);
   const phase = STAGES[(to ?? '').toLowerCase()];
 
   const line =
     log.action === 'create'
-      ? { type: 'created' as const, summary: `${author}: захиалга үүсгэсэн` }
+      ? { type: 'created' as const, summary: 'захиалга үүсгэсэн' }
       : log.action === 'archive'
-        ? { type: 'updated' as const, summary: `${author}: архивласан` }
+        ? { type: 'updated' as const, summary: 'архивласан' }
         : {
             type: stepOf(phase),
-            summary: `${author}: ${
-              to
-                ? `${stageName(moved?.oldStageId) ?? '?'} → ${to}`
-                : (moved?.text ?? 'үе шат сольсон')
-            }`,
+            summary: to
+              ? `${stageName(moved?.oldStageId) ?? '?'} → ${to}`
+              : (moved?.text ?? 'үе шат сольсон'),
           };
 
   historyOf.set(log.contentId, [
     ...(historyOf.get(log.contentId) ?? []),
-    { key: log.id, ...line, summary: line.summary.slice(0, 500), occurredAt: iso(log.createdAt) },
+    {
+      key: log.id,
+      ...line,
+      summary: line.summary.slice(0, 500),
+      occurredAt: iso(log.createdAt),
+      author,
+    },
   ]);
 }
 
 // The same history in 3.x's newer log format.
 for (const event of source.dealEvents) {
-  const author = authorOf.get(event.actor?.id ?? '') ?? 'Хуучин систем';
+  const author = authorOf.get(event.actor?.id ?? '') ?? null;
   const to = stageName(event.changes?.current?.stageId) ?? event.metadata?.toStage?.trim();
   const from = stageName(event.changes?.prev?.stageId) ?? event.metadata?.fromStage?.trim();
   const phase = STAGES[(to ?? '').toLowerCase()];
@@ -462,19 +469,19 @@ for (const event of source.dealEvents) {
     event.activityType === 'deal.stage_moved'
       ? {
           type: stepOf(phase),
-          summary: `${author}: ${from ?? '?'} → ${to ?? '?'}`,
+          summary: `${from ?? '?'} → ${to ?? '?'}`,
         }
       : {
           type: 'updated' as const,
           summary:
             status === 'archived'
-              ? `${author}: архивласан`
-              : `${author}: ${event.metadata?.fieldLabel ?? 'талбар'} өөрчилсөн`,
+              ? 'архивласан'
+              : `${event.metadata?.fieldLabel ?? 'талбар'} өөрчилсөн`,
         };
 
   historyOf.set(event.targetId, [
     ...(historyOf.get(event.targetId) ?? []),
-    { key: event.id, ...line, occurredAt: iso(event.createdAt) },
+    { key: event.id, ...line, occurredAt: iso(event.createdAt), author },
   ]);
 }
 

@@ -13,6 +13,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
+import { membersByEmail } from '../lib/api.ts';
 import { ROOT, has, readJson, workspaceOf, writeJson } from '../lib/files.ts';
 import { destinationSet, memberApi, type MemberApi } from '../lib/memberApi.ts';
 import { Plan } from './plan.ts';
@@ -128,25 +129,7 @@ const same = (a: unknown, b: string) =>
   typeof a === 'string' && a.trim().toLowerCase() === b.trim().toLowerCase();
 
 // 4.0 members by email.
-const members = new Map<string, string>();
-
-if (api) {
-  let cursor = '';
-
-  for (let page = 0; page < 100; page += 1) {
-    const body = z
-      .object({
-        data: z.array(z.looseObject({ id: z.string(), email: z.string().nullish() })),
-        pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
-      })
-      .parse(await api.core('GET', `/users?limit=100${cursor ? `&cursor=${cursor}` : ''}`));
-
-    for (const user of body.data) if (user.email) members.set(user.email.toLowerCase(), user.id);
-
-    if (!body.pageInfo.hasNextPage || !body.pageInfo.endCursor) break;
-    cursor = body.pageInfo.endCursor;
-  }
-}
+const members = api ? await membersByEmail(api.core) : new Map<string, string>();
 
 const memberOf = (userKey: string) => {
   const email = plan.users[userKey];

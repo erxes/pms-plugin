@@ -177,3 +177,27 @@ export const pluginApi = async () => {
 
   return { plugin, core, coreAddress };
 };
+
+const Members = z.object({
+  data: z.array(z.looseObject({ id: z.string(), email: z.string().nullish() })),
+  pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullable() }),
+});
+
+/** The destination organisation's members, by lower-case email. */
+export const membersByEmail = async (core: (method: string, path: string) => Promise<unknown>) => {
+  const members = new Map<string, string>();
+  let cursor = '';
+
+  for (let page = 0; page < 100; page += 1) {
+    const body = Members.parse(
+      await core('GET', `/users?limit=100${cursor ? `&cursor=${cursor}` : ''}`),
+    );
+
+    for (const user of body.data) if (user.email) members.set(user.email.toLowerCase(), user.id);
+
+    if (!body.pageInfo.hasNextPage || !body.pageInfo.endCursor) break;
+    cursor = body.pageInfo.endCursor;
+  }
+
+  return members;
+};

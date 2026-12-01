@@ -22,6 +22,11 @@ const Reservation = Ref.extend({
         type: z.enum(['created', 'updated', 'confirmed', 'cancelled']),
         summary: z.string(),
         occurredAt: z.string(),
+        /** Who did it in 3.x; the loader shows the matching member as the line's author. */
+        author: z
+          .object({ email: z.string().nullable(), name: z.string() })
+          .nullable()
+          .default(null),
       }),
     )
     .default([]),
