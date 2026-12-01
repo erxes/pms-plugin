@@ -25,6 +25,7 @@ export type Rules = Pick<
   | 'taxPercent'
   | 'taxIncluded'
   | 'requireInspection'
+  | 'policy'
 >;
 
 export type About = Pick<Property, 'amenities' | 'description' | 'policies'>;

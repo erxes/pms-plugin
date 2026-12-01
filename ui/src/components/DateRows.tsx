@@ -1,13 +1,13 @@
 import type { Icon } from '@tabler/icons-react';
 import { DatePicker, PanelFormRow, Select, toIsoDay } from 'erxes-ui';
-import { type ComponentProps, useState } from 'react';
+import { type ComponentProps, type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowSelect } from './Panel.tsx';
 
 interface Row {
   label: string;
   icon: Icon;
-  hint?: string;
+  hint?: ReactNode;
   required?: boolean;
 }
 
