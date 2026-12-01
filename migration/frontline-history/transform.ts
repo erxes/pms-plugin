@@ -199,6 +199,90 @@ const keptId = (id: string) =>
     ? id
     : `sha:${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
 
+/** BlockNote's inline content: text, a link holding text, or a mention of a member. */
+const Inline = z.looseObject({
+  text: z.string().optional(),
+  content: z.array(z.looseObject({ text: z.string().optional() })).optional(),
+  props: z.looseObject({ fullName: z.string().nullish() }).optional(),
+});
+
+const inlineText = (part: z.infer<typeof Inline>) =>
+  part.text ??
+  (part.props?.fullName ? `@${part.props.fullName}` : undefined) ??
+  (part.content ?? []).map((one) => one.text ?? '').join('');
+
+type Block = { content?: z.infer<typeof Inline>[] | string; children?: Block[] };
+
+const Block: z.ZodType<Block> = z.lazy(() =>
+  z.looseObject({
+    content: z.union([z.array(Inline), z.string()]).optional(),
+    children: z.array(Block).optional(),
+  }),
+);
+
+const Blocks = z.array(Block.and(z.looseObject({ id: z.string(), type: z.string() }))).min(1);
+
+const blockLines = (blocks: Block[]): string[] =>
+  blocks.flatMap(({ content, children }) => [
+    typeof content === 'string' ? content : (content ?? []).map(inlineText).join(''),
+    ...blockLines(children ?? []),
+  ]);
+
+/**
+ * 3.x kept some notes and bot messages as its editor's (BlockNote) JSON, not text: that becomes
+ * its lines of text. Any other text stays as it is.
+ */
+const plainOf = (text: string) => {
+  if (!/^\[\s*\{/.test(text)) return text;
+
+  try {
+    const blocks = Blocks.safeParse(JSON.parse(text));
+
+    return blocks.success ? blockLines(blocks.data).join('\n').trim() : text;
+  } catch {
+    return text;
+  }
+};
+
+/** A link to a file 3.x stores, as its bots sent pictures: https://<org>.next.erxes.io/api/read-file?key=… */
+const READ_FILE = /https?:\/\/[^\s<>"']+\/read-file\?key=[^\s<>"']+/g;
+
+const TYPES: Record<string, string> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  pdf: 'application/pdf',
+};
+
+/** A 3.x file link's name: its key after the folder and the 21-letter id 3.x put first. */
+const linkedFile = (url: string) => {
+  const key = decodeURIComponent(new URL(url).searchParams.get('key') ?? '');
+  const last = key.split('/').at(-1) ?? '';
+  const name = (last.length > 21 ? last.slice(21) : last) || 'file';
+  const type = TYPES[name.split('.').at(-1)?.toLowerCase() ?? ''];
+
+  return { url, name: name.slice(0, 500), ...(type ? { type } : {}) };
+};
+
+/**
+ * The 3.x file links in a message's text become its attachments, so 4.0 shows the picture, and
+ * the text keeps the rest; a paragraph left empty goes.
+ */
+const linksAsFiles = (text: string) => {
+  const files = [...text.matchAll(READ_FILE)].map(([url]) => linkedFile(url));
+
+  if (files.length === 0) return { text, files };
+
+  const rest = text
+    .replace(READ_FILE, '')
+    .replace(/<p>\s*<\/p>/g, '')
+    .trim();
+
+  return { text: rest, files };
+};
+
 const messageOf = (row: {
   id: string;
   content?: string | null;
@@ -209,11 +293,12 @@ const messageOf = (row: {
   formWidgetData?: z.infer<typeof FormAnswer>[] | null;
   createdAt: Date;
 }): Message | undefined => {
-  const attachments = filesOf(row.attachments);
-
-  const text = [row.content?.trim() ?? '', ...answersOf(row.formWidgetData)]
+  const written = [plainOf(row.content?.trim() ?? ''), ...answersOf(row.formWidgetData)]
     .filter(Boolean)
     .join('\n');
+
+  const { text, files } = linksAsFiles(written);
+  const attachments = [...filesOf(row.attachments), ...files];
 
   if (!text && attachments.length === 0) {
     skip('message with no text or file');

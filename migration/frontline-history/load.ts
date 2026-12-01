@@ -23,12 +23,16 @@ import { join } from 'node:path';
 import { z } from 'zod';
 import { arg, has, readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
 import { destinationSet, memberApi } from '../lib/memberApi.ts';
+import { fileCopier, toCopy } from './files.ts';
 import { type Conversation, type Customer, identifiable, Plan } from './plan.ts';
 
 const workspace = workspaceOf(process.argv[2]);
 const apply = has('--apply');
 const allInto = arg('--channel');
 const unmatchedInto = arg('--default-channel');
+
+// Conversations loaded before get their messages' text and files written again.
+const refresh = has('--refresh');
 const folder = join(ROOT, 'out', workspace.name);
 const plan = readJson(join(folder, 'frontline-history-plan.json'), Plan);
 
@@ -92,11 +96,13 @@ const State = z.object({
   conversations: z.record(z.string(), z.string()),
   /** Core customers this script made, by 3.x customer id. */
   customers: z.record(z.string(), z.string()).default({}),
+  /** Core files this script copied, by their old address. */
+  files: z.record(z.string(), z.string()).default({}),
 });
 
 const state = existsSync(stateFile)
   ? readJson(stateFile, State)
-  : { conversations: {}, customers: {} };
+  : { conversations: {}, customers: {}, files: {} };
 
 if (apply && !api.exposes('conversations.import')) {
   console.error('This Frontline has no conversations.import yet: deploy it first');
@@ -299,10 +305,22 @@ const inputOf = async (row: Conversation, channelId: string, customerId: string)
   })),
 });
 
-const Imported = z.looseObject({ id: z.string(), created: z.boolean() });
+const Imported = z.looseObject({
+  id: z.string(),
+  created: z.boolean(),
+  // A frontline from before refresh answers without it.
+  refreshed: z.number().default(0),
+});
+
+const copyFiles = fileCopier({
+  api,
+  coreUrl: (process.env.ERXES_URL ?? '').replace(/\/$/, ''),
+  copied: state.files,
+  count: (what) => count(what),
+});
 
 for (const row of plan.conversations) {
-  if (state.conversations[row.ref]) {
+  if (state.conversations[row.ref] && !refresh) {
     count('already loaded (state file)');
     continue;
   }
@@ -338,13 +356,31 @@ for (const row of plan.conversations) {
     row.messages.filter((one) => one.userRef && !users.get(one.userRef)).length,
   );
 
+  count(
+    'files to copy to core',
+    toCopy(
+      row.messages.flatMap((message) => message.attachments),
+      state.files,
+    ),
+  );
+
   if (!apply) continue;
 
   try {
-    const done = Imported.parse(await api.plugin('conversations.import', input));
+    const copied = await Promise.all(
+      input.messages.map(async (message) => ({
+        ...message,
+        attachments: await copyFiles(message.attachments),
+      })),
+    );
+
+    const done = Imported.parse(
+      await api.plugin('conversations.import', { ...input, messages: copied, refresh }),
+    );
 
     state.conversations[row.ref] = done.id;
     count(done.created ? 'imported' : 'already in 4.0');
+    count('messages written again (--refresh)', done.refreshed);
   } catch (error) {
     count('failed');
     console.error(
