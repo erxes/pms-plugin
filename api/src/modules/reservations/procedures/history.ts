@@ -16,6 +16,8 @@ const HistoryEntry = z.object({
   type: z.enum(['created', 'updated', 'confirmed', 'cancelled']),
   summary: z.string().trim().min(1).max(500),
   occurredAt: z.coerce.date(),
+  /** The member who did it, shown as the line's author. */
+  actorUserId: Id.optional(),
 });
 
 // Straight onto the reservation's timeline: core publishes no event, so no automation,
@@ -45,6 +47,7 @@ const importHistory = callsCore(PERMISSIONS.reservationImport)
           summary: entry.summary,
           data: { imported: true },
           occurredAt: entry.occurredAt.toISOString(),
+          actorUserId: entry.actorUserId,
           dedupeKey: `history:${id}:${entry.key}`,
           entityType: target,
           entityId: id,

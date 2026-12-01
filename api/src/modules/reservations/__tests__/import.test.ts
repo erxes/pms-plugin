@@ -236,8 +236,9 @@ describe("importing a reservation's history", () => {
     {
       key: 'log-1',
       type: 'created' as const,
-      summary: 'Web: захиалга үүсгэсэн',
+      summary: 'захиалга үүсгэсэн',
       occurredAt: `${addDays(today, -40)}T09:45:00Z`,
+      actorUserId: 'user-web',
     },
     {
       key: 'log-2',
@@ -262,10 +263,11 @@ describe("importing a reservation's history", () => {
         targetType: 'pms.reservation',
         targetId: reservation.id,
         type: 'pms.reservation.created',
-        summary: 'Web: захиалга үүсгэсэн',
+        summary: 'захиалга үүсгэсэн',
         occurredAt: new Date(history[0]?.occurredAt ?? '').toISOString(),
+        actorUserId: 'user-web',
       }),
-      expect.objectContaining({ type: 'pms.reservation.cancelled' }),
+      expect.objectContaining({ type: 'pms.reservation.cancelled', actorUserId: undefined }),
     ]);
   });
 

@@ -10,7 +10,7 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { type Image, Plan } from './plan.ts';
-import { pluginApi } from '../lib/api.ts';
+import { membersByEmail, pluginApi } from '../lib/api.ts';
 import { has, readJson, ROOT, stateFileOf, workspaceOf, writeJson } from '../lib/files.ts';
 
 const IdMap = z.record(z.string(), z.string());
@@ -530,15 +530,25 @@ for (const row of reservations.filter((reservation) => reservation.archived)) {
   else if (!apply) await call('reservation.archive', { id: `dry:${row.ref}` });
 }
 
-// Each reservation's 3.x history, on its timeline at the old times. Core keeps a line once.
+// Each reservation's 3.x history, on its timeline at the old times. Core keeps a line once. The
+// member with the 3.x author's email is its author; with none, the line starts with the name.
 let historyLines = 0;
+const members = apply ? await membersByEmail(api.core) : new Map<string, string>();
 
 for (const row of reservations.filter((reservation) => reservation.history.length)) {
   const id = state.ids[`reservation:${row.ref}`];
 
   if (apply && !id) continue;
 
-  const input = { id: id ?? `dry:${row.ref}`, entries: row.history };
+  const entries = row.history.map(({ author, ...line }) => {
+    const actorUserId = author?.email ? members.get(author.email) : undefined;
+
+    return actorUserId || !author
+      ? { ...line, actorUserId }
+      : { ...line, summary: `${author.name}: ${line.summary}`.slice(0, 500) };
+  });
+
+  const input = { id: id ?? `dry:${row.ref}`, entries };
 
   if (await mark(`history:${row.ref}`, 'reservation.importHistory', input))
     historyLines += row.history.length;
