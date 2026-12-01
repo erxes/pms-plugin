@@ -127,6 +127,9 @@ const customers = load(
   z
     .object({
       _id: Id,
+      firstName: z.string().nullish(),
+      lastName: z.string().nullish(),
+      state: z.string().nullish(),
       primaryEmail: z.string().nullish(),
       emails: listed('email'),
       primaryPhone: z.string().nullish(),
@@ -368,6 +371,9 @@ const plan = Plan.parse({
     .filter((row) => customerRefs.has(row.id))
     .map((row) => ({
       ref: row.id,
+      firstName: row.firstName ?? null,
+      lastName: row.lastName ?? null,
+      state: row.state === 'customer' ? ('customer' as const) : ('lead' as const),
       emails: unique([row.primaryEmail, ...row.emails, ...(answered.get(row.id)?.emails ?? [])]),
       phones: unique([row.primaryPhone, ...row.phones, ...(answered.get(row.id)?.phones ?? [])]),
     })),

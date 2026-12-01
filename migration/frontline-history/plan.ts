@@ -42,7 +42,14 @@ export const Plan = z.object({
   channels: z.array(z.object({ ref: z.string(), name: z.string() })),
   users: z.array(z.object({ ref: z.string(), email: z.string().nullable() })),
   customers: z.array(
-    z.object({ ref: z.string(), emails: z.array(z.string()), phones: z.array(z.string()) }),
+    z.object({
+      ref: z.string(),
+      firstName: z.string().nullable().default(null),
+      lastName: z.string().nullable().default(null),
+      state: z.enum(['lead', 'customer']).default('lead'),
+      emails: z.array(z.string()),
+      phones: z.array(z.string()),
+    }),
   ),
   conversations: z.array(Conversation),
   skipped: z.record(z.string(), z.number()),

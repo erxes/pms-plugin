@@ -7,8 +7,8 @@
  * - With one, it matches as it would load: each 3.x channel to the 4.0 channel of the same name
  *   (or --channel <id> for all), each integration to the channel's connected one of its kind
  *   (else the channel's "Imported history"), members by email, and customers by email or phone
- *   through core's REST API. It creates no customer: an unmatched one's conversations are skipped
- *   and counted.
+ *   through core's REST API. A customer 4.0 doesn't have is made once, with its 3.x name and
+ *   state, and kept in the state file.
  * - A rerun is safe: 4.0 returns a conversation it has already, and the state file
  *   (out/<workspace>/frontline-history-state.<host>.json) skips those without a call.
  *
@@ -52,7 +52,7 @@ if (!destinationSet()) {
     'conversations whose customer has an email or phone': plan.conversations.filter((row) =>
       matchable.has(row.customerRef),
     ).length,
-    'conversations whose customer has neither (skipped)': plan.conversations.filter(
+    'conversations whose customer has neither (customer made)': plan.conversations.filter(
       (row) => !matchable.has(row.customerRef),
     ).length,
   });
@@ -63,8 +63,15 @@ if (!destinationSet()) {
 const api = await memberApi('frontline');
 const host = new URL(process.env.ERXES_URL ?? '').host;
 const stateFile = join(folder, `frontline-history-state.${host}.json`);
-const State = z.object({ conversations: z.record(z.string(), z.string()) });
-const state = existsSync(stateFile) ? readJson(stateFile, State) : { conversations: {} };
+
+const State = z.object({
+  conversations: z.record(z.string(), z.string()),
+  customers: z.record(z.string(), z.string()).default({}),
+});
+
+const state = existsSync(stateFile)
+  ? readJson(stateFile, State)
+  : { conversations: {}, customers: {} };
 
 if (apply && !api.exposes('conversations.import')) {
   console.error('This Frontline has no conversations.import yet: deploy it first');
@@ -192,11 +199,36 @@ for (const row of plan.users) users.set(row.ref, await userOf(row.email));
 const customers = new Map<string, string | undefined>();
 let ambiguous = 0;
 
+const Created = z.object({ id: z.string() });
+
+// A 3.x customer 4.0 doesn't have (a visitor who left no email or phone, often) is made, once.
+const made = async (row: Plan['customers'][number]) => {
+  if (!apply) return `dry:${row.ref}`;
+
+  const created = Created.parse(
+    await api.core('POST', '/customers', {
+      ...(row.firstName ? { firstName: row.firstName } : {}),
+      ...(row.lastName ? { lastName: row.lastName } : {}),
+      ...(row.emails[0] ? { primaryEmail: row.emails[0] } : {}),
+      ...(row.phones[0] ? { primaryPhone: row.phones[0] } : {}),
+      state: row.state,
+    }),
+  );
+
+  state.customers[row.ref] = created.id;
+  writeJson(stateFile, state);
+
+  return created.id;
+};
+
 for (const row of plan.customers) {
-  const id = await customerOf(row);
+  const id = state.customers[row.ref] ?? (await customerOf(row));
 
   if (id === 'ambiguous') ambiguous += 1;
-  customers.set(row.ref, id === 'ambiguous' ? undefined : id);
+
+  if (id === undefined) count('customers made in 4.0');
+
+  customers.set(row.ref, id === 'ambiguous' ? undefined : (id ?? (await made(row))));
 }
 
 const inputOf = async (row: Conversation, channelId: string, customerId: string) => ({
