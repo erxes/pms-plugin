@@ -318,24 +318,27 @@ const loadLines = async (origin: Origin) => {
 const withLoadLines = async (origins: Origin[]) =>
   Promise.all(origins.map(async (origin) => ({ ...origin, replaces: await loadLines(origin) })));
 
-const send = async (origins: Origin[]) => {
-  const Answer = z.object({ updated: z.number(), removed: z.number(), added: z.number() });
-  const done = { updated: 0, removed: 0, added: 0 };
+const Answer = z.object({ updated: z.number(), removed: z.number(), added: z.number() });
 
-  for (let at = 0; at < origins.length; at += 20) {
-    // One batch at a time: each one's timeline writes go through core.
-    // oxlint-disable-next-line no-await-in-loop
-    const answer = Answer.parse(
-      await api.plugin('imports.restamp', { records: origins.slice(at, at + 20) }),
-    );
+type Answer = z.infer<typeof Answer>;
 
-    done.updated += answer.updated;
-    done.removed += answer.removed;
-    done.added += answer.added;
-  }
+// One batch at a time: each one's timeline writes go through core.
+const send = async (origins: Origin[]) =>
+  Array.from({ length: Math.ceil(origins.length / 20) }, (_, index) =>
+    origins.slice(index * 20, index * 20 + 20),
+  ).reduce<Promise<Answer>>(
+    async (previous, records) => {
+      const done = await previous;
+      const answer = Answer.parse(await api.plugin('imports.restamp', { records }));
 
-  return done;
-};
+      return {
+        updated: done.updated + answer.updated,
+        removed: done.removed + answer.removed,
+        added: done.added + answer.added,
+      };
+    },
+    Promise.resolve({ updated: 0, removed: 0, added: 0 }),
+  );
 
 const client = await MongoClient.connect(url, { readPreference: 'secondaryPreferred' });
 
