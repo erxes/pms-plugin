@@ -11,6 +11,7 @@ import {
 } from '#/modules/inventory/availability.ts';
 import { loadRoom, type RoomRow } from '#/modules/rooms/services/status.ts';
 import { assertBefore, reservationColumns, type ReservationRow } from '../models/model.ts';
+import { daysBetween } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 export interface Place {
@@ -114,7 +115,7 @@ export const confirmReservation = async (
 
   const confirmed = found(saved, 'reservation');
 
-  await announceConfirmed(tx, member, confirmed);
+  await announceConfirmed(tx, member, confirmed, place.booked);
 
   return confirmed;
 };
@@ -134,14 +135,24 @@ export const announceCreated = (tx: Tx, member: PluginMember, reservation: Reser
     actorUserId: member.userId,
   });
 
-export const announceConfirmed = (tx: Tx, member: PluginMember, confirmed: ReservationRow) =>
+// The room type's name and the nights go with it, so an automation can write the letter.
+export const announceConfirmed = (
+  tx: Tx,
+  member: PluginMember,
+  confirmed: ReservationRow,
+  roomType: RoomTypeRow,
+) =>
   publishEvent(tx, {
     orgId: member.orgId,
     type: 'pms.reservation.confirmed',
     entityType: 'reservation',
     entityId: confirmed.id,
     customerId: confirmed.customerId,
-    payload: payloadOf(confirmed),
+    payload: {
+      ...payloadOf(confirmed),
+      roomTypeName: roomType.name,
+      nightCount: daysBetween(confirmed.checkIn, confirmed.checkOut),
+    },
     summary: `Reservation ${confirmed.number} confirmed, ${confirmed.checkIn} to ${confirmed.checkOut}`,
     actorUserId: member.userId,
   });

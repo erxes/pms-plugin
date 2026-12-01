@@ -71,6 +71,14 @@ describe('events for automations', () => {
       ]),
     );
 
+    // A confirmation letter can name the room type and count the nights.
+    expect(sent.find((event) => event.type === 'pms.reservation.confirmed')?.payload).toMatchObject(
+      {
+        roomTypeName: place.roomType.name,
+        nightCount: 2,
+      },
+    );
+
     for (const event of sent) {
       expect([event.type, Object.keys(event.payload).toSorted()]).toEqual([
         event.type,

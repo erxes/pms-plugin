@@ -21,6 +21,7 @@ const mn = {
   'Rate plan': 'Үнийн төлөвлөгөө',
   Property: 'Буудал',
   'Room type': 'Өрөөний төрөл',
+  'Room type name': 'Өрөөний төрлийн нэр',
 
   // Activity and event labels.
   'Reservation created': 'Захиалга үүссэн',
