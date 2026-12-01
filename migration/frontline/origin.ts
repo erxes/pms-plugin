@@ -262,7 +262,11 @@ const Lines = z.object({
 
 type Line = z.infer<typeof Lines>['data'][number];
 
-const timelineOf = async (targetType: string, targetId: string, cursor?: string): Promise<Line[]> => {
+const timelineOf = async (
+  targetType: string,
+  targetId: string,
+  cursor?: string,
+): Promise<Line[]> => {
   const query = new URLSearchParams({ targetType, targetId, source: 'frontline', limit: '100' });
 
   if (cursor) query.set('cursor', cursor);
