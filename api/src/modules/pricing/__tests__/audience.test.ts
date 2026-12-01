@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
-import { addCustomer, addSegment, linkCompanies } from '#/test/fake-core.ts';
+import { addSegment, linkCompanies, tagCompany } from '#/test/fake-audience.ts';
+import { addCustomer } from '#/test/fake-core.ts';
 
 type Client = ReturnType<typeof clientAs>;
 
@@ -69,6 +70,63 @@ describe('room pricing for some guests', () => {
     expect(await roomTotal(employee.id)).toBe(0.8 * NIGHT);
     expect(await roomTotal(loyal.id)).toBe(0.8 * NIGHT);
     expect(await roomTotal(stranger.id)).toBe(NIGHT);
+  });
+
+  it("matches the company's tags and company segments", async () => {
+    const { org, client, place, roomTotal } = await setUp();
+    const atTagged = addCustomer(org, {});
+    const atListed = addCustomer(org, {});
+    const atOther = addCustomer(org, {});
+
+    linkCompanies(org, atTagged.id, ['acme']);
+    linkCompanies(org, atListed.id, ['globex']);
+    linkCompanies(org, atOther.id, ['initech']);
+    tagCompany(org, 'acme', ['partner']);
+
+    await rule(client, place.property.id, {
+      companyTagIds: ['partner'],
+      companySegmentIds: [addSegment(org, ['globex'])],
+    });
+
+    expect(await roomTotal(atTagged.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal(atListed.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal(atOther.id)).toBe(NIGHT);
+  });
+
+  it('leaves out guests with an excluded tag or at a company with one', async () => {
+    const { org, client, place, roomTotal } = await setUp();
+    const regular = addCustomer(org, { tagIds: ['vip'] });
+    const blocked = addCustomer(org, { tagIds: ['vip', 'blacklist'] });
+    const atBlocked = addCustomer(org, { tagIds: ['vip'] });
+    const plain = addCustomer(org, {});
+
+    linkCompanies(org, atBlocked.id, ['debtor']);
+    tagCompany(org, 'debtor', ['unpaid']);
+
+    await rule(client, place.property.id, {
+      excludedCustomerTagIds: ['blacklist'],
+      excludedCompanyTagIds: ['unpaid'],
+    });
+
+    expect(await roomTotal(regular.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal(plain.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal()).toBe(0.8 * NIGHT);
+    expect(await roomTotal(blocked.id)).toBe(NIGHT);
+    expect(await roomTotal(atBlocked.id)).toBe(NIGHT);
+  });
+
+  it('lets an excluded tag win over an included one', async () => {
+    const { org, client, place, roomTotal } = await setUp();
+    const vip = addCustomer(org, { tagIds: ['vip'] });
+    const blocked = addCustomer(org, { tagIds: ['vip', 'blacklist'] });
+
+    await rule(client, place.property.id, {
+      customerTagIds: ['vip'],
+      excludedCustomerTagIds: ['blacklist'],
+    });
+
+    expect(await roomTotal(vip.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal(blocked.id)).toBe(NIGHT);
   });
 
   it('previews a rule for a customer', async () => {

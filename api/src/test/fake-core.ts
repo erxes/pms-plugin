@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { fakeAudience } from './fake-audience.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
@@ -276,17 +277,7 @@ export const fakeCore = {
       customers: customers(data),
       products: products(data),
       files: files(data),
-      views: {
-        matches: async ({ viewId, recordIds }: { viewId: string; recordIds: string[] }) => {
-          assertUp(data);
-
-          const members = data.segments.get(viewId);
-
-          if (!members) throw missing();
-
-          return { recordIds: recordIds.filter((id) => members.includes(id)) };
-        },
-      },
+      ...fakeAudience(data),
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
@@ -314,20 +305,6 @@ export const addCustomer = (org: string, fields: Partial<Customer>) => {
   dataOf(org).customers.set(customer.id, customer);
 
   return customer;
-};
-
-/** The customer works at these companies in core. */
-export const linkCompanies = (org: string, customerId: string, companyIds: string[]) => {
-  dataOf(org).companies.set(customerId, companyIds);
-};
-
-/** A saved customer view (segment) in core and the customers it holds. */
-export const addSegment = (org: string, customerIds: string[]) => {
-  const id = randomUUID();
-
-  dataOf(org).segments.set(id, customerIds);
-
-  return id;
 };
 
 export const coreCustomer = (org: string, id: string) => dataOf(org).customers.get(id);

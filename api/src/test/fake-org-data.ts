@@ -12,7 +12,9 @@ export interface OrgData {
   files: Map<string, string>;
   /** Each customer's companies. */
   companies: Map<string, string[]>;
-  /** Each saved customer view's (segment's) customers. */
+  /** Each company's tags. */
+  companyTags: Map<string, string[]>;
+  /** Each saved customer or company view's (segment's) records. */
   segments: Map<string, string[]>;
 }
 
@@ -31,6 +33,7 @@ export const dataOf = (org: string) => {
     products: new Map(),
     files: new Map(),
     companies: new Map(),
+    companyTags: new Map(),
     segments: new Map(),
   };
 

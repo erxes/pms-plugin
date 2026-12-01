@@ -162,11 +162,7 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
       />
       <Adjustment rule={rule} currency={currency} />
       <Eligibility settings={settings} kind={kind} currency={currency} />
-      {kind === 'room' && (
-        <PanelSection nested title={t('Who gets it')}>
-          <RuleAudience settings={settings} />
-        </PanelSection>
-      )}
+      {kind === 'room' && <RuleAudience settings={settings} />}
       <PanelSection nested title={t('Schedule')}>
         <RuleSchedule settings={settings} />
       </PanelSection>

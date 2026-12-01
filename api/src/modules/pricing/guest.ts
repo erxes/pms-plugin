@@ -8,33 +8,59 @@ import type { PricingSettings } from './settings.ts';
 export interface Guest {
   customerId: string;
   tagIds: readonly string[];
-  companyIds: readonly string[];
   segmentIds: readonly string[];
+  /** The companies the guest works at now, with their tags and the company views they are in. */
+  companyIds: readonly string[];
+  companyTagIds: readonly string[];
+  companySegmentIds: readonly string[];
 }
 
-type Audience = Pick<
-  PricingSettings,
-  'customerIds' | 'customerTagIds' | 'companyIds' | 'segmentIds'
->;
+const INCLUDED = [
+  'customerIds',
+  'customerTagIds',
+  'segmentIds',
+  'companyIds',
+  'companyTagIds',
+  'companySegmentIds',
+] as const;
 
-/** A rule naming no customer, tag, company or segment is for every guest. */
-export const forSomeGuests = (rule: Audience) =>
-  rule.customerIds.length > 0 ||
-  rule.customerTagIds.length > 0 ||
-  rule.companyIds.length > 0 ||
-  rule.segmentIds.length > 0;
+const EXCLUDED = ['excludedCustomerTagIds', 'excludedCompanyTagIds'] as const;
+
+type Audience = Pick<PricingSettings, (typeof INCLUDED)[number] | (typeof EXCLUDED)[number]>;
+
+const names = (rule: Audience, keys: readonly (keyof Audience)[]) =>
+  keys.some((key) => rule[key].length > 0);
+
+/** A rule naming no guest, tag, company or segment, to include or exclude, is for every guest. */
+export const forSomeGuests = (rule: Audience) => names(rule, [...INCLUDED, ...EXCLUDED]);
 
 const shares = (wanted: readonly string[], held: readonly string[]) =>
   wanted.some((id) => held.includes(id));
 
-/** A rule for some guests applies when the guest is any one of them. */
-export const isFor = (rule: Audience, guest: Guest | null | undefined) =>
-  !forSomeGuests(rule) ||
-  (!!guest &&
+/**
+ * A guest with an excluded tag, or working at a company with one, never gets the price. Otherwise
+ * a rule naming guests applies when the guest is any one of them; one naming none, to everyone.
+ */
+export const isFor = (rule: Audience, guest: Guest | null | undefined) => {
+  if (
+    guest &&
+    (shares(rule.excludedCustomerTagIds, guest.tagIds) ||
+      shares(rule.excludedCompanyTagIds, guest.companyTagIds))
+  )
+    return false;
+
+  if (!names(rule, INCLUDED)) return true;
+
+  return (
+    !!guest &&
     (rule.customerIds.includes(guest.customerId) ||
       shares(rule.customerTagIds, guest.tagIds) ||
+      shares(rule.segmentIds, guest.segmentIds) ||
       shares(rule.companyIds, guest.companyIds) ||
-      shares(rule.segmentIds, guest.segmentIds)));
+      shares(rule.companyTagIds, guest.companyTagIds) ||
+      shares(rule.companySegmentIds, guest.companySegmentIds))
+  );
+};
 
 /** A customer or segment deleted in erxes matches nothing; core not answering fails the price. */
 const goneIsNone =
@@ -49,6 +75,24 @@ const goneIsNone =
     return passCoreError(what)(error);
   };
 
+/** The views among `viewIds` that match any of `recordIds`. */
+const matching = (
+  client: ReturnType<typeof core.forOrg>,
+  orgId: string,
+  viewIds: readonly string[],
+  recordIds: readonly string[],
+) =>
+  recordIds.length === 0
+    ? Promise.resolve([])
+    : Promise.all(
+        viewIds.map((viewId) =>
+          client.views
+            .matches({ viewId, recordIds: [...recordIds] })
+            .then((found) => (found.recordIds.length > 0 ? [viewId] : []))
+            .catch(goneIsNone<string[]>([], 'views', { orgId, viewId })),
+        ),
+      ).then((matched) => matched.flat());
+
 /** Asks core only what the rules for some guests need: tags, companies, segment membership. */
 export const loadGuest = async (
   orgId: string,
@@ -60,18 +104,24 @@ export const loadGuest = async (
   if (!customerId || !targeted.length) return null;
 
   const client = core.forOrg(orgId);
-  const asks = (key: keyof Audience) => targeted.some((rule) => rule[key].length > 0);
-  const segments = [...new Set(targeted.flatMap((rule) => rule.segmentIds))];
-  const now = new Date();
+  const asks = (...keys: (keyof Audience)[]) => targeted.some((rule) => names(rule, keys));
 
-  const [tagIds, companyIds, segmentIds] = await Promise.all([
-    asks('customerTagIds')
+  const all = (key: 'segmentIds' | 'companySegmentIds') => [
+    ...new Set(targeted.flatMap((rule) => rule[key])),
+  ];
+
+  const now = new Date();
+  const missing = goneIsNone<string[]>([], 'customers', { orgId, customerId });
+
+  const [tagIds, segmentIds, companyIds] = await Promise.all([
+    asks('customerTagIds', 'excludedCustomerTagIds')
       ? client.customers
           .get({ id: customerId })
           .then(({ tagIds: held }) => held)
-          .catch(goneIsNone<string[]>([], 'customers', { orgId, customerId }))
+          .catch(missing)
       : [],
-    asks('companyIds')
+    matching(client, orgId, all('segmentIds'), [customerId]),
+    asks('companyIds', 'companyTagIds', 'companySegmentIds', 'excludedCompanyTagIds')
       ? client.customers
           .companies({ id: customerId })
           .then(({ data }) =>
@@ -79,17 +129,20 @@ export const loadGuest = async (
               .filter(({ link }) => !link.endedAt || new Date(link.endedAt) > now)
               .map(({ id }) => id),
           )
-          .catch(goneIsNone<string[]>([], 'customers', { orgId, customerId }))
+          .catch(missing)
       : [],
-    Promise.all(
-      segments.map((viewId) =>
-        client.views
-          .matches({ viewId, recordIds: [customerId] })
-          .then(({ recordIds }) => (recordIds.includes(customerId) ? [viewId] : []))
-          .catch(goneIsNone<string[]>([], 'views', { orgId, viewId })),
-      ),
-    ).then((matched) => matched.flat()),
   ]);
 
-  return { customerId, tagIds, companyIds, segmentIds };
+  const [companyTagIds, companySegmentIds] = await Promise.all([
+    companyIds.length > 0 && asks('companyTagIds', 'excludedCompanyTagIds')
+      ? client.companies
+          // Core lists at most 100 a page; nobody works at more companies than that.
+          .list({ ids: companyIds.slice(0, 100).join(','), limit: 100 })
+          .then(({ data }) => [...new Set(data.flatMap((company) => company.tagIds))])
+          .catch(passCoreError('companies'))
+      : [],
+    matching(client, orgId, all('companySegmentIds'), companyIds),
+  ]);
+
+  return { customerId, tagIds, segmentIds, companyIds, companyTagIds, companySegmentIds };
 };

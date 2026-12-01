@@ -4,6 +4,7 @@ import {
   ContactRelationInput,
   LookupPicker,
   PanelFormRow,
+  PanelSection,
   type TContactKind,
   useTagOptions,
 } from 'erxes-ui';
@@ -46,8 +47,8 @@ const Contacts = ({
   );
 };
 
-const useSegmentOptions = () => {
-  const views = useQuery(core.views.list.queryOptions({ input: { recordType: 'customer' } }));
+const useSegmentOptions = (recordType: 'customer' | 'company') => {
+  const views = useQuery(core.views.list.queryOptions({ input: { recordType } }));
 
   return {
     options: (views.data?.data ?? []).map((view) => ({ value: view.id, label: view.name })),
@@ -87,50 +88,116 @@ const Lookup = ({
   );
 };
 
-/** Who a room rule is for: picked customers, their tags, companies or saved customer views. */
-export const RuleAudience = ({ settings }: { settings?: PricingSettings }) => {
+type TagLookup = ReturnType<typeof useTagOptions>;
+
+/** Whose tags keep them out of a room rule, even when they match who it is for. */
+const Exclusions = ({
+  settings,
+  customerTags,
+  companyTags,
+}: {
+  settings?: PricingSettings;
+  customerTags: TagLookup;
+  companyTags: TagLookup;
+}) => {
   const { t } = useTranslation('pms');
-  const tags = useTagOptions(core.tags.list.queryOptions({ input: { type: 'customer' } }));
-  const segments = useSegmentOptions();
 
   return (
-    <>
-      <Contacts
-        kind="customer"
-        name="customerIds"
-        label={t('Customers')}
-        icon={FIELD_ICONS.customer}
-        initial={settings?.customerIds ?? []}
-      />
+    <PanelSection nested title={t('Who does not get it')}>
       <Lookup
-        name="customerTagIds"
+        name="excludedCustomerTagIds"
         label={t('Customer tags')}
         icon={FIELD_ICONS.type}
         placeholder={t('Choose tags')}
-        initial={settings?.customerTagIds ?? []}
-        lookup={tags}
-      />
-      <Contacts
-        kind="company"
-        name="companyIds"
-        label={t('Companies')}
-        icon={FIELD_ICONS.company}
-        initial={settings?.companyIds ?? []}
+        initial={settings?.excludedCustomerTagIds ?? []}
+        lookup={customerTags}
       />
       <Lookup
-        name="segmentIds"
-        label={t('Segments')}
-        icon={FIELD_ICONS.segment}
-        placeholder={t('Choose segments')}
-        initial={settings?.segmentIds ?? []}
-        lookup={segments}
+        name="excludedCompanyTagIds"
+        label={t('Company tags')}
+        icon={FIELD_ICONS.type}
+        placeholder={t('Choose tags')}
+        initial={settings?.excludedCompanyTagIds ?? []}
+        lookup={companyTags}
       />
       <p className="text-xs text-muted-foreground">
         {t(
-          'pricing-audience-hint',
-          'Leave all empty to price for every guest. Otherwise the rule applies when the booking customer matches any of them. Segments are saved customer views.',
+          'pricing-exclusion-hint',
+          'A guest with one of these tags, or at a company with one, never gets the price, even when they match above.',
         )}
       </p>
+    </PanelSection>
+  );
+};
+
+/**
+ * Who a room rule is for: picked customers, companies, their tags or saved views (segments),
+ * and whose tags keep them out of it.
+ */
+export const RuleAudience = ({ settings }: { settings?: PricingSettings }) => {
+  const { t } = useTranslation('pms');
+  const customerTags = useTagOptions(core.tags.list.queryOptions({ input: { type: 'customer' } }));
+  const companyTags = useTagOptions(core.tags.list.queryOptions({ input: { type: 'company' } }));
+  const customerSegments = useSegmentOptions('customer');
+  const companySegments = useSegmentOptions('company');
+
+  return (
+    <>
+      <PanelSection nested title={t('Who gets it')}>
+        <Contacts
+          kind="customer"
+          name="customerIds"
+          label={t('Customers')}
+          icon={FIELD_ICONS.customer}
+          initial={settings?.customerIds ?? []}
+        />
+        <Lookup
+          name="customerTagIds"
+          label={t('Customer tags')}
+          icon={FIELD_ICONS.type}
+          placeholder={t('Choose tags')}
+          initial={settings?.customerTagIds ?? []}
+          lookup={customerTags}
+        />
+        <Lookup
+          name="segmentIds"
+          label={t('Customer segments')}
+          icon={FIELD_ICONS.segment}
+          placeholder={t('Choose segments')}
+          initial={settings?.segmentIds ?? []}
+          lookup={customerSegments}
+        />
+        <Contacts
+          kind="company"
+          name="companyIds"
+          label={t('Companies')}
+          icon={FIELD_ICONS.company}
+          initial={settings?.companyIds ?? []}
+        />
+        <Lookup
+          name="companyTagIds"
+          label={t('Company tags')}
+          icon={FIELD_ICONS.type}
+          placeholder={t('Choose tags')}
+          initial={settings?.companyTagIds ?? []}
+          lookup={companyTags}
+        />
+        <Lookup
+          name="companySegmentIds"
+          label={t('Company segments')}
+          icon={FIELD_ICONS.segment}
+          placeholder={t('Choose segments')}
+          initial={settings?.companySegmentIds ?? []}
+          lookup={companySegments}
+        />
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'pricing-audience-hint',
+            'Leave all empty to price for every guest. Otherwise the rule applies when the booking customer, or a company they work at, matches any of them. Segments are saved views in Contacts.',
+          )}
+        </p>
+      </PanelSection>
+      <Exclusions settings={settings} customerTags={customerTags} companyTags={companyTags} />
     </>
   );
 };
