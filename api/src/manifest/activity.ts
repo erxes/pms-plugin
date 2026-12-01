@@ -94,7 +94,7 @@ const RESERVATION_FIELDS = [
 const CONFIRMED_FIELDS = [
   ...RESERVATION_FIELDS,
   field('roomTypeName', 'Room type name'),
-  field('nights', 'Nights', 'number'),
+  field('nightCount', 'Nights', 'number'),
 ];
 
 const ENDED_FIELDS = [

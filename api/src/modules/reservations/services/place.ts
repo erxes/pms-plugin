@@ -151,7 +151,7 @@ export const announceConfirmed = (
     payload: {
       ...payloadOf(confirmed),
       roomTypeName: roomType.name,
-      nights: daysBetween(confirmed.checkIn, confirmed.checkOut),
+      nightCount: daysBetween(confirmed.checkIn, confirmed.checkOut),
     },
     summary: `Reservation ${confirmed.number} confirmed, ${confirmed.checkIn} to ${confirmed.checkOut}`,
     actorUserId: member.userId,

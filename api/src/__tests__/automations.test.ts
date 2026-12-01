@@ -75,7 +75,7 @@ describe('events for automations', () => {
     expect(sent.find((event) => event.type === 'pms.reservation.confirmed')?.payload).toMatchObject(
       {
         roomTypeName: place.roomType.name,
-        nights: 2,
+        nightCount: 2,
       },
     );
 
