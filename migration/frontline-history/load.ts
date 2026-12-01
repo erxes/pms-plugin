@@ -5,17 +5,18 @@
  *
  * - With no destination set it counts the plan offline.
  * - With one, it matches as it would load: each 3.x channel to the 4.0 channel of the same name
- *   (or --channel <id> for all), each integration to the channel's connected one of its kind
+ *   (--channel <id> puts all in one; --default-channel <id> takes those with no match), each
+ *   integration to the channel's connected one of its kind
  *   (else the channel's "Imported history"), members by email, and customers by email or phone
  *   through core's REST API. A customer core does not know is made from their 3.x name, email and
  *   phone (a Facebook or Instagram one often has only a name); one with none of these, or matching
  *   two core customers, is skipped and counted.
  * - A rerun is safe: 4.0 returns a conversation it has already, and the state file
- *   (out/<workspace>/frontline-history-state.<host>.json) keeps the customers made, so a
+ *   (out/<workspace>/frontline-history-state.<host>.<org>.json, one per organisation) keeps the customers made, so a
  *   customer with only a name is not made twice.
  *
  *   ERXES_URL=https://<org>.os.erxes.io ERXES_EMAIL=... ERXES_PASSWORD=... \
- *     node frontline-history/load.ts tegrigobi [--channel <4.0 channel id>] [--apply]
+ *     node frontline-history/load.ts tegrigobi [--channel <id> | --default-channel <id>] [--apply]
  */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
@@ -26,7 +27,8 @@ import { type Conversation, type Customer, identifiable, Plan } from './plan.ts'
 
 const workspace = workspaceOf(process.argv[2]);
 const apply = has('--apply');
-const fallbackChannel = arg('--channel');
+const allInto = arg('--channel');
+const unmatchedInto = arg('--default-channel');
 const folder = join(ROOT, 'out', workspace.name);
 const plan = readJson(join(folder, 'frontline-history-plan.json'), Plan);
 
@@ -73,7 +75,18 @@ if (!destinationSet()) {
 
 const api = await memberApi('frontline');
 const host = new URL(process.env.ERXES_URL ?? '').host;
-const stateFile = join(folder, `frontline-history-state.${host}.json`);
+const stateFile = join(folder, `frontline-history-state.${host}.${api.orgId}.json`);
+
+// A state file from before it was per organisation is this organisation's when it is the one
+// the host serves; another one's is left alone.
+const hostOnly = join(folder, `frontline-history-state.${host}.json`);
+
+if (!existsSync(stateFile) && existsSync(hostOnly) && !has('--fresh-state')) {
+  console.error(
+    `${hostOnly} has no organisation: rename it to ${stateFile} if it is this one's, or pass --fresh-state`,
+  );
+  process.exit(2);
+}
 
 const State = z.object({
   conversations: z.record(z.string(), z.string()),
@@ -294,10 +307,11 @@ for (const row of plan.conversations) {
     continue;
   }
 
-  const channelId = (row.channelRef ? channelOf.get(row.channelRef) : undefined) ?? fallbackChannel;
+  const channelId =
+    allInto ?? (row.channelRef ? channelOf.get(row.channelRef) : undefined) ?? unmatchedInto;
 
   if (!channelId) {
-    count('skipped: no 4.0 channel (pass --channel)');
+    count('skipped: no 4.0 channel (pass --default-channel)');
     continue;
   }
 

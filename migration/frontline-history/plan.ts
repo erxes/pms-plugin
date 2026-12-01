@@ -37,8 +37,9 @@ export type Conversation = z.infer<typeof Conversation>;
 
 export const Customer = z.object({
   ref: z.string(),
-  firstName: z.string().nullable(),
-  lastName: z.string().nullable(),
+  // A plan built before names were exported has none.
+  firstName: z.string().nullable().default(null),
+  lastName: z.string().nullable().default(null),
   state: z.enum(['lead', 'customer']).default('lead'),
   emails: z.array(z.string()),
   phones: z.array(z.string()),
