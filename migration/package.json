@@ -14,6 +14,7 @@
     "frontline:export": "node frontline/export.ts",
     "frontline:transform": "node frontline/transform.ts",
     "frontline:load": "node frontline/load.ts",
+    "frontline:origin": "node frontline/origin.ts",
     "frontline-history:export": "node frontline-history/export.ts",
     "frontline-history:transform": "node frontline-history/transform.ts",
     "frontline-history:load": "node frontline-history/load.ts"
