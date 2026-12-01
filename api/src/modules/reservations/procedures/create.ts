@@ -128,7 +128,13 @@ export const createReservation = async (
 
   if (keeps) await assertPlaceFree(tx, { ...input, exceptHoldId: hold?.id }, place);
 
-  const price = await quote(tx, { ...input, plan, roomType: place.booked, ...rules });
+  const price = await quote(tx, {
+    ...input,
+    plan,
+    roomType: place.booked,
+    ...rules,
+    booker: { orgId: member.orgId, customerId: party.booker?.customerId ?? null },
+  });
 
   if (party.booker) await saveLinks(tx, member.orgId, [party.booker]);
 

@@ -74,6 +74,21 @@ const phoneChanges = (current: Customer, input: Partial<Customer>) => {
 };
 
 const customers = (data: OrgData) => ({
+  companies: async ({ id }: { id: string }) => {
+    assertUp(data);
+
+    const linkedAt = new Date().toISOString();
+
+    return {
+      data: (data.companies.get(id) ?? []).map((companyId) => ({
+        id: companyId,
+        primaryName: companyId,
+        avatarUrl: null,
+        website: null,
+        link: { role: null, isPrimaryContact: false, endedAt: null, createdAt: linkedAt },
+      })),
+    };
+  },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
 
@@ -261,6 +276,17 @@ export const fakeCore = {
       customers: customers(data),
       products: products(data),
       files: files(data),
+      views: {
+        matches: async ({ viewId, recordIds }: { viewId: string; recordIds: string[] }) => {
+          assertUp(data);
+
+          const members = data.segments.get(viewId);
+
+          if (!members) throw missing();
+
+          return { recordIds: recordIds.filter((id) => members.includes(id)) };
+        },
+      },
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
@@ -288,6 +314,20 @@ export const addCustomer = (org: string, fields: Partial<Customer>) => {
   dataOf(org).customers.set(customer.id, customer);
 
   return customer;
+};
+
+/** The customer works at these companies in core. */
+export const linkCompanies = (org: string, customerId: string, companyIds: string[]) => {
+  dataOf(org).companies.set(customerId, companyIds);
+};
+
+/** A saved customer view (segment) in core and the customers it holds. */
+export const addSegment = (org: string, customerIds: string[]) => {
+  const id = randomUUID();
+
+  dataOf(org).segments.set(id, customerIds);
+
+  return id;
 };
 
 export const coreCustomer = (org: string, id: string) => dataOf(org).customers.get(id);

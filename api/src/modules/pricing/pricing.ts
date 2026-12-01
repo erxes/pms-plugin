@@ -10,6 +10,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { found } from '#/lib/errors.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { needs, writes } from '#/orpc.ts';
+import { forSomeGuests } from './guest.ts';
 import { loadRule, PricingRule, ruleColumns } from './model.ts';
 import { readPricing } from './read.ts';
 import { PricingSettings } from './settings.ts';
@@ -20,6 +21,12 @@ const checkScope = ({ kind, settings }: Pick<z.infer<typeof Fields>, 'kind' | 's
   if (settings.categoryId && kind !== 'restaurant') {
     throw new ORPCError('BAD_REQUEST', {
       message: 'Menu categories apply only to restaurant pricing rules',
+    });
+  }
+
+  if (forSomeGuests(settings) && kind !== 'room') {
+    throw new ORPCError('BAD_REQUEST', {
+      message: 'Customers, tags, companies and segments apply only to room pricing rules',
     });
   }
 

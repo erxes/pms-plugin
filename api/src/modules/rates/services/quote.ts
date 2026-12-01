@@ -7,7 +7,7 @@ import type { RoomTypeRow } from '#/modules/inventory/availability.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertOpen } from '#/modules/rates/services/restrictions.ts';
 import { taxOn, totalled } from '#/modules/rates/utils/pricing.ts';
-import { loadRoomPricing, roomPriceFor, type RoomPricing } from './roomPricing.ts';
+import { type Booker, loadRoomPricing, roomPriceFor, type RoomPricing } from './roomPricing.ts';
 
 const { orgId, ...planColumns } = getTableColumns(ratePlans);
 const { orgId: _rateOrg, ...rateColumns } = getTableColumns(rates);
@@ -106,6 +106,7 @@ export interface QuoteRequest extends Party {
   taxIncluded: boolean;
   keep?: Snapshot | null;
   pricing?: RoomPricing;
+  booker?: Booker;
 }
 
 const assertLength = (plan: RatePlanRow, nights: number) => {
@@ -181,7 +182,10 @@ export const baseNights = async (tx: Tx, request: QuoteRequest) => {
 export const quote = async (tx: Tx, request: QuoteRequest): Promise<Snapshot> => {
   const { plan, roomType, taxPercent, taxIncluded } = request;
   const base = await baseNights(tx, request);
-  const pricing = request.pricing ?? (await loadRoomPricing(tx, roomType.propertyId));
+
+  const pricing =
+    request.pricing ?? (await loadRoomPricing(tx, roomType.propertyId, request.booker));
+
   const subtotal = base.reduce((sum, night) => sum + night.basePrice, 0);
 
   const nights = base.map(({ date, rateId, basePrice, before }) => {

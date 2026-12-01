@@ -120,6 +120,8 @@ export const manifest = {
   scopes: [
     'customers:read',
     'customers:write',
+    // Pricing rules for a segment ask core whether the guest is in it (`modules/pricing/guest.ts`).
+    'views:read',
     'products:read',
     'products:write',
     // Room type photos on the hotel's website (`modules/website/http/images.ts`).

@@ -5,6 +5,7 @@ import { PRICING_KINDS, PRICING_STATUSES, pricingRules } from '#/db/schema/prici
 import { partsIn } from '#/lib/dates.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { priceWithRule } from './evaluate.ts';
+import { loadGuest } from './guest.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
@@ -72,18 +73,26 @@ const preview = reads(PERMISSIONS.rateManage)
       productId: Id.nullish(),
       categoryId: Id.nullish(),
       arrival: Day.nullish(),
+      /** Try it for this guest: their tags, companies and segments count. */
+      customerId: Id.nullish(),
       createdAt: z.iso.datetime({ offset: true }),
       checkoutAt: z.iso.datetime({ offset: true }),
     }),
   )
   .output(z.object({ unitPrice: Money, eligible: z.boolean() }))
-  .handler(async ({ input, context: { tx } }) => {
+  .handler(async ({ input, context: { tx, member } }) => {
     const rule = await loadRule(tx, input.id);
     const { timezone } = await loadProperty(tx, rule.propertyId);
+    const guest = await loadGuest(member.orgId, input.customerId, [rule.settings]);
 
     const price = priceWithRule(
       rule.settings,
-      { ...input, createdAt: new Date(input.createdAt), checkoutAt: new Date(input.checkoutAt) },
+      {
+        ...input,
+        guest,
+        createdAt: new Date(input.createdAt),
+        checkoutAt: new Date(input.checkoutAt),
+      },
       (at) => partsIn(timezone, at),
     );
 

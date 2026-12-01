@@ -119,6 +119,7 @@ const restay = async (
     taxPercent: samePricing ? before.price.taxPercent : rules.taxPercent,
     taxIncluded: samePricing ? before.price.taxIncluded : rules.taxIncluded,
     keep: samePricing ? before.price : null,
+    booker: { orgId: member.orgId, customerId: next.customerId },
   });
 
   const { discount: _discount, ...fields } = changes;

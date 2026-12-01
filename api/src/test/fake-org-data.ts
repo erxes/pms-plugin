@@ -10,6 +10,10 @@ export interface OrgData {
   products: Map<string, Product>;
   /** Core's files: each one's storage link. */
   files: Map<string, string>;
+  /** Each customer's companies. */
+  companies: Map<string, string[]>;
+  /** Each saved customer view's (segment's) customers. */
+  segments: Map<string, string[]>;
 }
 
 const orgs = new Map<string, OrgData>();
@@ -26,6 +30,8 @@ export const dataOf = (org: string) => {
     merged: new Map(),
     products: new Map(),
     files: new Map(),
+    companies: new Map(),
+    segments: new Map(),
   };
 
   orgs.set(org, data);

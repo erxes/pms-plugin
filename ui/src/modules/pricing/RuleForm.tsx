@@ -8,6 +8,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { pick } from '~/lib/form.ts';
 import { orpc } from '~/orpc.ts';
+import { RuleAudience } from './RuleAudience.tsx';
 import { RuleProducts } from './RuleProducts.tsx';
 import { RuleSchedule } from './RuleSchedule.tsx';
 import { KINDS, METHODS, QUANTITIES, ruleFields, type Rule } from './fields.ts';
@@ -70,6 +71,71 @@ const Adjustment = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
   );
 };
 
+const Eligibility = ({
+  settings,
+  kind,
+  currency,
+}: {
+  settings?: Rule['settings'];
+  kind: Rule['kind'];
+  currency: string;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <PanelSection nested title={t('Eligibility')}>
+      <RowSelect
+        label={t('Condition')}
+        name="quantityMode"
+        icon={FIELD_ICONS.number}
+        options={QUANTITIES}
+        names={{
+          minimum: t('At least'),
+          exact: t('Exactly'),
+          every: t('Each complete group of'),
+        }}
+        defaultValue={settings?.quantityMode ?? 'minimum'}
+      />
+      <RowInput
+        label={kind === 'room' ? t('Nights') : t('Quantity')}
+        name="quantity"
+        type="number"
+        min={1}
+        step={1}
+        required
+        icon={FIELD_ICONS.number}
+        defaultValue={settings?.quantity ?? 1}
+      />
+      {kind === 'room' && (
+        <RowInput
+          label={t('Booked ahead')}
+          name="minDaysAhead"
+          type="number"
+          min={1}
+          max={730}
+          step={1}
+          unit={t('days')}
+          icon={FIELD_ICONS.date}
+          placeholder={t('Any time')}
+          hint={t(
+            'pricing-days-ahead-hint',
+            'Booked at least this many days before arrival. 60 is about 2 months',
+          )}
+          defaultValue={settings?.minDaysAhead ?? ''}
+        />
+      )}
+      <RowAmount
+        currency={currency}
+        label={t('Min. subtotal')}
+        hint={t('pricing-min-subtotal-hint', 'The order total before the discount')}
+        name="minSubtotal"
+        defaultValue={settings?.minSubtotal ? toAmountInput(settings.minSubtotal, currency) : ''}
+      />
+      <RuleProducts settings={settings} restaurant={kind === 'restaurant'} />
+    </PanelSection>
+  );
+};
+
 const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
   const { t } = useTranslation('pms');
   const settings = rule?.settings;
@@ -95,56 +161,12 @@ const RuleRows = ({ rule, currency }: Pick<Props, 'rule' | 'currency'>) => {
         onChange={(value) => setKind(pick(KINDS, value, 'room'))}
       />
       <Adjustment rule={rule} currency={currency} />
-      <PanelSection nested title={t('Eligibility')}>
-        <RowSelect
-          label={t('Condition')}
-          name="quantityMode"
-          icon={FIELD_ICONS.number}
-          options={QUANTITIES}
-          names={{
-            minimum: t('At least'),
-            exact: t('Exactly'),
-            every: t('Each complete group of'),
-          }}
-          defaultValue={settings?.quantityMode ?? 'minimum'}
-        />
-        <RowInput
-          label={kind === 'room' ? t('Nights') : t('Quantity')}
-          name="quantity"
-          type="number"
-          min={1}
-          step={1}
-          required
-          icon={FIELD_ICONS.number}
-          defaultValue={settings?.quantity ?? 1}
-        />
-        {kind === 'room' && (
-          <RowInput
-            label={t('Booked ahead')}
-            name="minDaysAhead"
-            type="number"
-            min={1}
-            max={730}
-            step={1}
-            unit={t('days')}
-            icon={FIELD_ICONS.date}
-            placeholder={t('Any time')}
-            hint={t(
-              'pricing-days-ahead-hint',
-              'Booked at least this many days before arrival. 60 is about 2 months',
-            )}
-            defaultValue={settings?.minDaysAhead ?? ''}
-          />
-        )}
-        <RowAmount
-          currency={currency}
-          label={t('Min. subtotal')}
-          hint={t('pricing-min-subtotal-hint', 'The order total before the discount')}
-          name="minSubtotal"
-          defaultValue={settings?.minSubtotal ? toAmountInput(settings.minSubtotal, currency) : ''}
-        />
-        <RuleProducts settings={settings} restaurant={kind === 'restaurant'} />
-      </PanelSection>
+      <Eligibility settings={settings} kind={kind} currency={currency} />
+      {kind === 'room' && (
+        <PanelSection nested title={t('Who gets it')}>
+          <RuleAudience settings={settings} />
+        </PanelSection>
+      )}
       <PanelSection nested title={t('Schedule')}>
         <RuleSchedule settings={settings} />
       </PanelSection>

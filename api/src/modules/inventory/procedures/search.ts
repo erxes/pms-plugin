@@ -180,7 +180,15 @@ const quoteStay = reads(PERMISSIONS.view)
     summary:
       'Price a stay for one room type and rate plan over YYYY-MM-DD dates in minor units, with rooms free',
   })
-  .input(Stay.extend({ roomTypeId: Id, ratePlanId: Id, discount: Money.default(0) }))
+  .input(
+    Stay.extend({
+      roomTypeId: Id,
+      ratePlanId: Id,
+      discount: Money.default(0),
+      /** The guest's own price: rules for some guests count. */
+      customerId: Id.nullish(),
+    }),
+  )
   .output(z.object({ currency: z.string(), available: z.int(), price: PriceSnapshot }))
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
@@ -215,6 +223,7 @@ const quoteStay = reads(PERMISSIONS.view)
         ...rules,
         plan: found(plan, 'rate_plan'),
         roomType: type,
+        booker: { orgId: member.orgId, customerId: input.customerId ?? null },
       }),
     };
   });
