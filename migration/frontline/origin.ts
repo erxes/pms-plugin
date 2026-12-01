@@ -6,7 +6,8 @@
  * timeline (core lets only members read timelines), and calls frontline's imports.restamp. Prints what it would send; --apply sends it. A rerun changes nothing more.
  *
  *   set -a; . ~/.secrets/legacy-migration.env; set +a
- *   ERXES_URL=… ERXES_EMAIL=… ERXES_PASSWORD=… node frontline/origin.ts tegrigobi [--apply]
+ *   ERXES_URL=… [ERXES_SUBDOMAIN=…, as for the load] ERXES_EMAIL=… ERXES_PASSWORD=… \
+ *     node frontline/origin.ts tegrigobi [--apply]
  */
 import { join } from 'node:path';
 import { type Db, type Document, MongoClient } from 'mongodb';
@@ -49,15 +50,32 @@ if (apply && !api.exposes('imports.restamp')) {
   process.exit(2);
 }
 
-const destination = new URL(process.env.ERXES_URL ?? '').host;
+// Named as frontline/load.ts names it: the host, plus the organisation on a shared host.
+const host = new URL(process.env.ERXES_URL ?? '').host;
+const destination = process.env.ERXES_SUBDOMAIN ? `${host}.${process.env.ERXES_SUBDOMAIN}` : host;
 const statePath = join(ROOT, 'out', workspace.name, `frontline-state.${destination}.json`);
 const state = readJson(statePath, z.object({ ids: z.record(z.string(), z.string()) }));
 
 const Users = z.object({
   data: z.array(z.object({ id: z.string(), email: z.string().nullish() })),
+  pageInfo: z.object({ hasNextPage: z.boolean(), endCursor: z.string().nullish() }),
 });
 
-const members = Users.parse(await api.core('GET', '/users?limit=100')).data;
+type Member = z.infer<typeof Users>['data'][number];
+
+const membersFrom = async (cursor?: string): Promise<Member[]> => {
+  const query = new URLSearchParams({ limit: '100' });
+
+  if (cursor) query.set('cursor', cursor);
+
+  const { data, pageInfo } = Users.parse(await api.core('GET', `/users?${query.toString()}`));
+
+  return pageInfo.hasNextPage && pageInfo.endCursor
+    ? [...data, ...(await membersFrom(pageInfo.endCursor))]
+    : data;
+};
+
+const members = await membersFrom();
 
 const memberByEmail = new Map(
   members.flatMap((member) => (member.email ? [[member.email.toLowerCase(), member.id]] : [])),
