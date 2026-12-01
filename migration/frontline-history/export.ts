@@ -101,7 +101,7 @@ try {
   await dump(
     'customers',
     { _id: { $in: customerIds } },
-    { primaryEmail: 1, emails: 1, primaryPhone: 1, phones: 1 },
+    { firstName: 1, lastName: 1, state: 1, primaryEmail: 1, emails: 1, primaryPhone: 1, phones: 1 },
   );
   await dump('users', {}, { email: 1 });
 

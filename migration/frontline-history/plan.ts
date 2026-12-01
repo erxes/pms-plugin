@@ -35,22 +35,31 @@ export const Conversation = z.object({
 
 export type Conversation = z.infer<typeof Conversation>;
 
+export const Customer = z.object({
+  ref: z.string(),
+  // A plan built before names were exported has none.
+  firstName: z.string().nullable().default(null),
+  lastName: z.string().nullable().default(null),
+  state: z.enum(['lead', 'customer']).default('lead'),
+  emails: z.array(z.string()),
+  phones: z.array(z.string()),
+});
+
+export type Customer = z.infer<typeof Customer>;
+
+/** Core needs a name, email or phone to make a customer. */
+export const identifiable = (customer: Customer) =>
+  Boolean(
+    customer.firstName || customer.lastName || customer.emails.length || customer.phones.length,
+  );
+
 export const Plan = z.object({
   workspace: z.string(),
   source: z.string(),
   builtAt: z.string(),
   channels: z.array(z.object({ ref: z.string(), name: z.string() })),
   users: z.array(z.object({ ref: z.string(), email: z.string().nullable() })),
-  customers: z.array(
-    z.object({
-      ref: z.string(),
-      firstName: z.string().nullable().default(null),
-      lastName: z.string().nullable().default(null),
-      state: z.enum(['lead', 'customer']).default('lead'),
-      emails: z.array(z.string()),
-      phones: z.array(z.string()),
-    }),
-  ),
+  customers: z.array(Customer),
   conversations: z.array(Conversation),
   skipped: z.record(z.string(), z.number()),
 });

@@ -13,11 +13,12 @@
  *
  *   node frontline-history/transform.ts tegrigobi
  */
+import { createHash } from 'node:crypto';
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 import { readJson, ROOT, workspaceOf, writeJson } from '../lib/files.ts';
-import { type Conversation, type Message, Plan } from './plan.ts';
+import { type Conversation, identifiable, type Message, Plan } from './plan.ts';
 
 const workspace = workspaceOf(process.argv[2]);
 const base = join(ROOT, 'snapshot', workspace.name);
@@ -127,8 +128,8 @@ const customers = load(
   z
     .object({
       _id: Id,
-      firstName: z.string().nullish(),
-      lastName: z.string().nullish(),
+      firstName: Text,
+      lastName: Text,
       state: z.string().nullish(),
       primaryEmail: z.string().nullish(),
       emails: listed('email'),
@@ -189,6 +190,15 @@ const answersOf = (answers: z.infer<typeof FormAnswer>[] | null | undefined) =>
     return shown ? [`${text ?? ''}: ${shown}`] : [];
   });
 
+/**
+ * 4.0 keeps an id of 1 to 80 letters, digits or ._:-. Instagram ids in 3.x can be longer, so one
+ * that does not fit becomes `sha:` and its hash, the same on every run.
+ */
+const keptId = (id: string) =>
+  /^[\w.:-]{1,80}$/.test(id)
+    ? id
+    : `sha:${createHash('sha256').update(id).digest('hex').slice(0, 40)}`;
+
 const messageOf = (row: {
   id: string;
   content?: string | null;
@@ -214,7 +224,7 @@ const messageOf = (row: {
   const rich = /<[a-z][\s\S]*>/i.test(text);
 
   return {
-    id: row.id,
+    id: keptId(row.id),
     from: row.customerId ? 'customer' : 'team',
     userRef: row.customerId ? null : (row.userId ?? null),
     ...(rich ? { content: '', html: text } : { content: text }),
@@ -332,7 +342,7 @@ for (const row of conversations) {
   const status = statusOf(row.status);
 
   planned.push({
-    ref: row.id,
+    ref: keptId(row.id),
     kind: integration?.kind ?? null,
     integrationName: integration?.name ?? null,
     channelRef: integration ? channelOf(integration.id) : null,
@@ -371,8 +381,8 @@ const plan = Plan.parse({
     .filter((row) => customerRefs.has(row.id))
     .map((row) => ({
       ref: row.id,
-      firstName: row.firstName ?? null,
-      lastName: row.lastName ?? null,
+      firstName: row.firstName?.trim().slice(0, 100) || null,
+      lastName: row.lastName?.trim().slice(0, 100) || null,
       state: row.state === 'customer' ? ('customer' as const) : ('lead' as const),
       emails: unique([row.primaryEmail, ...row.emails, ...(answered.get(row.id)?.emails ?? [])]),
       phones: unique([row.primaryPhone, ...row.phones, ...(answered.get(row.id)?.phones ?? [])]),
@@ -393,8 +403,11 @@ console.table({
   'internal notes': messages.filter((message) => message.internal).length,
   attachments: messages.reduce((sum, message) => sum + message.attachments.length, 0),
   customers: plan.customers.length,
-  'customers with no email or phone': plan.customers.filter(
+  'customers with no email or phone (created by name)': plan.customers.filter(
     (row) => !row.emails.length && !row.phones.length,
+  ).length,
+  'customers with no name, email or phone (skipped)': plan.customers.filter(
+    (row) => !identifiable(row),
   ).length,
   members: plan.users.length,
 });

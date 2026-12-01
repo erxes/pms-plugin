@@ -18,6 +18,12 @@ const Session = z.object({
   apiUrl: z.string().nullish(),
 });
 
+const Claims = z.looseObject({ org: z.string() });
+
+/** The organisation a session token is for. */
+const orgOf = (token: string) =>
+  Claims.parse(JSON.parse(Buffer.from(token.split('.')[1] ?? '', 'base64url').toString())).org;
+
 const Operation = z.object({ operationId: z.string().optional() });
 const ApiDoc = z.object({ paths: z.record(z.string(), z.record(z.string(), Operation)) });
 
@@ -180,6 +186,8 @@ export const memberApi = async (name: string) => {
   return {
     core,
     plugin,
+    /** The destination organisation, from the plugin session's token. */
+    orgId: orgOf(token),
     exposes: (procedure: string) => routes.has(procedure),
     /** Where the plugin documents its member API. */
     specUrl: `${origin}/api/openapi/member.json`,
