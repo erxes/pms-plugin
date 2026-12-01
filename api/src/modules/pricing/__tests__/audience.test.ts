@@ -22,6 +22,7 @@ const setUp = async () => {
   const client = clientAs(org);
   const place = await hotel(client);
   const stay = stayOf(place, 3, 4);
+
   const roomTotal = async (customerId?: string) =>
     (await client.accommodation.quote({ ...stay, customerId })).price.roomTotal;
 
@@ -74,6 +75,7 @@ describe('room pricing for some guests', () => {
     const { org, client, place } = await setUp();
     const member = addCustomer(org, { tagIds: ['vip'] });
     const created = await rule(client, place.property.id, { customerTagIds: ['vip'] });
+
     const sample = {
       id: created.id,
       unitPrice: NIGHT,
@@ -83,9 +85,9 @@ describe('room pricing for some guests', () => {
       checkoutAt: '2027-01-02T12:00:00+08:00',
     };
 
-    await expect(
-      client.pricingRule.preview({ ...sample, customerId: member.id }),
-    ).resolves.toEqual({ eligible: true, unitPrice: 0.8 * NIGHT });
+    await expect(client.pricingRule.preview({ ...sample, customerId: member.id })).resolves.toEqual(
+      { eligible: true, unitPrice: 0.8 * NIGHT },
+    );
     await expect(client.pricingRule.preview(sample)).resolves.toEqual({
       eligible: false,
       unitPrice: NIGHT,
