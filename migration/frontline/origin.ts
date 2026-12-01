@@ -283,7 +283,8 @@ const LOAD_WINDOW_MS = 60_000;
 
 /**
  * The load's lines for a record, on its timeline and a ticket's customer's: written by the member
- * this runs as, not an earlier restamp's, within a minute of the first of them.
+ * this runs as within a minute of the first of them. A record that already has a restamp's lines
+ * was done before, so a rerun names nothing and a later edit stays.
  */
 const loadLines = async (origin: Origin) => {
   const targetType = TIMELINES[origin.kind];
@@ -300,17 +301,14 @@ const loadLines = async (origin: Origin) => {
   const lines = [
     ...(await timelineOf(targetType, origin.id)),
     ...(ticket?.customerId ? await timelineOf('customer', ticket.customerId) : []),
-  ].filter(
-    (line) =>
-      line.actorId === me &&
-      line.entityType === targetType &&
-      line.entityId === origin.id &&
-      line.data?.imported !== true,
-  );
+  ].filter((line) => line.entityType === targetType && line.entityId === origin.id);
 
-  const first = Math.min(...lines.map((line) => Date.parse(line.occurredAt)));
+  if (lines.some((line) => line.data?.imported === true)) return [];
 
-  return lines
+  const mine = lines.filter((line) => line.actorId === me);
+  const first = Math.min(...mine.map((line) => Date.parse(line.occurredAt)));
+
+  return mine
     .filter((line) => Date.parse(line.occurredAt) <= first + LOAD_WINDOW_MS)
     .map((line) => line.id);
 };
