@@ -9,6 +9,7 @@ import {
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
+import { NOT_AVAILABLE } from '~/components/Cells.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 
 const PERCENT_TICKS = [0, 50, 100];
@@ -96,7 +97,7 @@ export const DailyTrend = ({ days, currency }: Pick<Summary, 'days' | 'currency'
                 <ChartTooltipContent
                   labelFormatter={(day) => (typeof day === 'string' ? dateOf(day) : day)}
                   formatter={(value) =>
-                    typeof value === 'number' ? valueOf(value) : String(value)
+                    typeof value === 'number' ? valueOf(value) : NOT_AVAILABLE
                   }
                 />
               }

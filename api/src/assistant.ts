@@ -34,6 +34,7 @@ export const ASSISTANT_SKILLS = [
     instructions: `1. \`pms:property.list\` for the \`propertyId\`.
 2. Today at the hotel (arrivals and departures due, in-house, room states, open housekeeping and maintenance, balances owed): \`pms:report.overview\`.
 3. A period: \`pms:report.summary\` with \`from\` and \`to\` as \`YYYY-MM-DD\`, both days included, at most 366 days. It gives occupancy, room revenue, ADR and RevPAR per day and in total, bookings by channel and status, revenue by kind, and housekeeping and maintenance work.
-4. Money is in the currency's smallest unit: say it in the currency.`,
+4. Occupancy and RevPAR divide by \`available\` room nights (all rooms, or rooms less out of order, by the property's setting); give that, \`outOfOrder\` and \`sold\` with the percentage. A null figure had nothing to divide by: say it is not available, not 0.
+5. Money is in the currency's smallest unit: say it in the currency.`,
   },
 ] satisfies Skill[];

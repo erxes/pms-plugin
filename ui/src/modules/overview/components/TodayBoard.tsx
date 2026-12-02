@@ -4,7 +4,7 @@ import {
   BookingList,
   BookingListSkeleton,
 } from '~/modules/reservations/components/BookingList.tsx';
-import { ARRIVALS, DEPARTURES } from '@/frontdesk/constants/queues.ts';
+import { ARRIVALS, DEPARTURES, OVERDUE } from '@/frontdesk/constants/queues.ts';
 import type { QueueEmpty } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
@@ -33,7 +33,10 @@ const List = ({
     <BookingListSkeleton />
   );
 
-/** Who arrives and who leaves today, the overdue arrivals first. */
+/**
+ * Who arrives and who leaves today. Guests due on an earlier day who never came are their
+ * own group above, shown only when there are some, so Arrivals counts today alone.
+ */
 export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const board = useQuery(orpc.stay.board.queryOptions({ input: { propertyId } }));
@@ -44,14 +47,25 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
 
   return (
     <div className="grid gap-4 @3xl:grid-cols-2">
-      <Group title={t('Arrivals')} count={data && data.overdue.length + data.arrivals.length}>
+      {data && data.overdue.length > 0 && (
+        <div className="min-w-0 @3xl:col-span-2">
+          <Group title={t(OVERDUE.name)} count={data.overdue.length}>
+            <List
+              rows={data.overdue}
+              empty={{ icon: OVERDUE.icon, title: t(OVERDUE.empty), hint: t(OVERDUE.hint) }}
+              today={data.today}
+            />
+          </Group>
+        </div>
+      )}
+      <Group title={t(ARRIVALS.name)} count={data?.arrivals.length}>
         <List
-          rows={data && [...data.overdue, ...data.arrivals]}
+          rows={data?.arrivals}
           empty={{ icon: ARRIVALS.icon, title: t(ARRIVALS.empty), hint: t(ARRIVALS.hint) }}
           today={data?.today}
         />
       </Group>
-      <Group title={t('Departures')} count={data?.departures.length}>
+      <Group title={t(DEPARTURES.name)} count={data?.departures.length}>
         <List
           rows={data?.departures}
           empty={{ icon: DEPARTURES.icon, title: t(DEPARTURES.empty), hint: t(DEPARTURES.hint) }}

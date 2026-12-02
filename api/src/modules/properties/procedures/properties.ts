@@ -10,6 +10,7 @@ import { callsCore, reads, writes } from '#/orpc.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { Policy, policyOf, withPolicy } from '../policy.ts';
 import {
   changesSomething,
   Code,
@@ -40,11 +41,9 @@ const { orgId, ...columns } = getTableColumns(properties);
 
 export type PropertyRow = Omit<typeof properties.$inferSelect, 'orgId'>;
 
-export const Property = createSelectSchema(properties, { translations: PropertyTranslations }).omit(
-  {
-    orgId: true,
-  },
-);
+export const Property = createSelectSchema(properties, { translations: PropertyTranslations })
+  .omit({ orgId: true })
+  .extend({ policy: Policy });
 
 const Timezone = z
   .string()
@@ -106,16 +105,7 @@ export const openProperty = async (tx: Tx, id: string) => {
 export const rulesFor = async (tx: Tx, owner: { orgId: string }, property: PropertyRow) => {
   const defaults = await settingsOf(tx, owner.orgId);
 
-  return {
-    ...defaults,
-    holdMinutes: property.holdMinutes ?? defaults.holdMinutes,
-    checkInTime: property.checkInTime ?? defaults.checkInTime,
-    checkOutTime: property.checkOutTime ?? defaults.checkOutTime,
-    taxPercent: property.taxPercent ?? defaults.taxPercent,
-    taxIncluded: property.taxIncluded ?? defaults.taxIncluded,
-    requireInspection: property.requireInspection ?? defaults.requireInspection,
-    today: todayIn(property.timezone),
-  };
+  return { ...defaults, ...policyOf(defaults, property).values, today: todayIn(property.timezone) };
 };
 
 export type Rules = Awaited<ReturnType<typeof rulesFor>>;
@@ -173,7 +163,13 @@ const list = reads(PERMISSIONS.view)
         ),
       );
 
-    if (!paged) return { items: await query.orderBy(asc(properties.status), asc(properties.name)) };
+    const shown = await withPolicy(tx, member.orgId);
+
+    if (!paged) {
+      const items = await query.orderBy(asc(properties.status), asc(properties.name));
+
+      return { items: items.map(shown) };
+    }
 
     const limit = input.limit ?? 50;
     const total = await firstPageTotal(tx, input.cursor, query);
@@ -182,14 +178,18 @@ const list = reads(PERMISSIONS.view)
       .orderBy(desc(properties.createdAt), desc(properties.id))
       .limit(limit + 1);
 
-    return { ...pageOf(rows, limit), ...total };
+    const page = pageOf(rows, limit);
+
+    return { ...page, items: page.items.map(shown), ...total };
   });
 
 const get = reads(PERMISSIONS.view)
   .route({ summary: 'Get one property by id' })
   .input(z.object({ id: Id }))
   .output(Property)
-  .handler(async ({ input, context: { tx } }) => loadProperty(tx, input.id));
+  .handler(async ({ input, context: { tx, member } }) =>
+    (await withPolicy(tx, member.orgId))(await loadProperty(tx, input.id)),
+  );
 
 /**
  * A new property, and its website on the portal the member chose: a portal made in Settings ›
@@ -222,7 +222,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
       });
 
       return {
-        property: made,
+        property: (await withPolicy(tx, member.orgId))(made),
         website: portal ? await websiteRow(tx, member.orgId, made.id) : null,
       };
     });
@@ -270,7 +270,7 @@ const update = writes(PERMISSIONS.propertyManage)
       changes: fields,
     });
 
-    return property;
+    return (await withPolicy(tx, member.orgId))(property);
   });
 
 const setArchived = writes(PERMISSIONS.propertyManage)
@@ -310,7 +310,7 @@ const setArchived = writes(PERMISSIONS.propertyManage)
       changes: { status: property.status },
     });
 
-    return property;
+    return (await withPolicy(tx, member.orgId))(property);
   });
 
 export const propertyProcedures = { list, get, create, update, setArchived };

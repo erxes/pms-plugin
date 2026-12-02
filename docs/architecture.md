@@ -187,12 +187,14 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 - Room: stored status `vacant_clean`, `vacant_dirty`, `occupied`, `inspected`. The state a member
   sees adds `out_of_order` and `out_of_service` from the block that covers today. The hourly
   `remind` job announces a block on its first day and releases one whose dates ran out; a block
-  that had begun gives the room back dirty.
+  that had begun gives the room back dirty with a `deep_clean` task, unless the room has an open
+  or in-progress task already. An occupied room stays occupied and gets no task.
 - Housekeeping task: `open` → `in_progress` → (`awaiting_inspection`) → `done`, or `cancelled`.
   Whoever starts or completes a task becomes its assignee. Completing cleans a dirty room and
   leaves any other status alone.
 - Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
-  returns an out-of-order room, dirty, to be cleaned.
+  or cancelling it releases its block the same way: a dirty room and a cleaning task that
+  names the order.
 - Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
   order done without accepting it. A guest cancels only a requested order; staff cancel a
   requested or accepted one.

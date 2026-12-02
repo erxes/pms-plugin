@@ -26,10 +26,35 @@ const OneLine = ({ children }: { children: string }) => (
   <span className="whitespace-nowrap">{children}</span>
 );
 
-/** An amount may put its currency on its own line in a narrow column, but the number never breaks. */
-export const Money = ({ amount, currency }: { amount: number; currency: string }) => (
-  <span className="wrap-normal">{useMoney()(amount, currency).replaceAll('\u00a0', ' ')}</span>
-);
+/** A ratio with nothing to divide by, such as occupancy with no room to sell, never 0. */
+export const NOT_AVAILABLE = '—';
+
+const NotAvailable = () => {
+  const { t } = useTranslation('pms');
+
+  return <span title={t('Not available')}>{NOT_AVAILABLE}</span>;
+};
+
+/**
+ * An amount may put its currency on its own line in a narrow column, but the number never
+ * breaks. A null amount is a ratio with nothing to divide by.
+ */
+export const Money = ({ amount, currency }: { amount: number | null; currency: string }) => {
+  const money = useMoney();
+
+  return amount === null ? (
+    <NotAvailable />
+  ) : (
+    <span className="wrap-normal">{money(amount, currency).replaceAll('\u00a0', ' ')}</span>
+  );
+};
+
+/** A percentage such as occupancy; null when there was nothing to divide by. */
+export const Percent = ({ value }: { value: number | null }) => {
+  const format = useFormat();
+
+  return value === null ? <NotAvailable /> : `${format.number(value)}%`;
+};
 
 export const DayText = ({ value }: { value: string | null }) => {
   const format = useFormat();

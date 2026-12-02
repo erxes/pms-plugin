@@ -62,7 +62,11 @@ export interface TaskRequest {
   checklist?: ChecklistLine[];
 }
 
-export const createTask = async (tx: Tx, member: PluginMember, request: TaskRequest) => {
+export const createTask = async (
+  tx: Tx,
+  member: Pick<PluginMember, 'orgId' | 'userId'>,
+  request: TaskRequest,
+) => {
   const { roomNumber, ...fields } = request;
 
   const [saved] = await tx

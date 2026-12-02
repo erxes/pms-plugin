@@ -1,7 +1,7 @@
 import { cn, useFormat } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
+import { Money, Percent } from '~/components/Cells.tsx';
 import { Meter } from '~/components/Figures.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import type { Column } from '@/reports/types/table.ts';
@@ -37,7 +37,7 @@ const AvailableCell = ({ row }: { row: Row }) => {
 
   return (
     <>
-      <Count value={row.rooms - row.outOfOrder} />
+      <Count value={row.available} />
       {row.outOfOrder > 0 && (
         <span className="ml-1 text-xs font-normal text-muted-foreground">
           {`(${t('out-of-order-count', { defaultValue: '{{count}} out of order', count: row.outOfOrder })})`}
@@ -47,15 +47,17 @@ const AvailableCell = ({ row }: { row: Row }) => {
   );
 };
 
-const OccupancyCell = ({ value }: { value: number }) => (
+const OccupancyCell = ({ value }: { value: number | null }) => (
   <span className="flex items-center justify-end gap-2">
-    <Meter percent={value} className="mt-0 w-12" />
-    <span className="w-12 text-end">{`${useFormat().number(value)}%`}</span>
+    {value !== null && <Meter percent={value} className="mt-0 w-12" />}
+    <span className="w-12 text-end">
+      <Percent value={value} />
+    </span>
   </span>
 );
 
 const columnsOf = (currency: string): Column<Row>[] => {
-  const money = (pick: (row: Row) => number) => (row: Row) => (
+  const money = (pick: (row: Row) => number | null) => (row: Row) => (
     <Tone row={row}>
       <Money amount={pick(row)} currency={currency} />
     </Tone>
