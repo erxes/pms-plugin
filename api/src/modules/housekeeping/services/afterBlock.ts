@@ -8,18 +8,21 @@ type Room = Pick<typeof rooms.$inferSelect, 'id' | 'number' | 'propertyId'>;
 
 type Block = Pick<typeof roomBlocks.$inferSelect, 'reason' | 'createdBy' | 'maintenanceOrderId'>;
 
-/** What the cleaner reads: the repair or the reason that kept the room off sale. */
+/**
+ * What the cleaner reads: the repair or the reason that kept the room off sale, in the words
+ * members wrote them, so the note is in their language.
+ */
 const noteFor = async (tx: Tx, block: Block) => {
   if (block.maintenanceOrderId) {
     const [order] = await tx
-      .select({ number: maintenanceOrders.number })
+      .select({ number: maintenanceOrders.number, description: maintenanceOrders.description })
       .from(maintenanceOrders)
       .where(eq(maintenanceOrders.id, block.maintenanceOrderId));
 
-    if (order) return `Back in service after maintenance ${order.number}`;
+    if (order) return `${order.number}: ${order.description}`;
   }
 
-  return block.reason ? `Back in service after block: ${block.reason}` : 'Back in service';
+  return block.reason ?? '';
 };
 
 /**
