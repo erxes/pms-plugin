@@ -1,134 +1,25 @@
 import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { IconTrash } from '@tabler/icons-react';
-import { PanelSection, useConfirm, usePanelExpanded, useRecordPanel } from 'erxes-ui';
+import { useConfirm, usePanelExpanded, useRecordPanel } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import {
-  Loaded,
-  PanelForm,
-  PanelTitle,
-  RowInput,
-  RowSelect,
-  RowTextarea,
-} from '~/components/Panel.tsx';
-import { RowsNameCode } from '~/components/NameCode.tsx';
+import { Loaded, PanelForm, PanelTitle } from '~/components/Panel.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { stringOf, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import { PropertyInput } from '@/rooms/Pickers.tsx';
 import type { RoomType } from '@/properties/types/roomType.ts';
-import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
 import { RoomTypeBulkForm } from './RoomTypeBulkForm.tsx';
 import { RoomTypePhotos } from './RoomTypePhotos.tsx';
+import { RoomTypeStart, useRoomTypeStart } from './RoomTypeStart.tsx';
 import { Translations } from '~/components/Translations.tsx';
 import { RoomTypeTranslations } from '@pms/api/languages';
 
-const Occupancy = ({ roomType }: { roomType?: RoomType }) => {
-  const { t } = useTranslation('pms');
-  const people = { icon: FIELD_ICONS.occupancy, type: 'number', max: 50, required: true };
-
-  return (
-    <PanelSection title={t('Occupancy')} nested>
-      <RowInput
-        {...people}
-        label={t('Base guests')}
-        hint={t('base-guests-hint', 'Guests the room price covers')}
-        name="baseOccupancy"
-        min={1}
-        defaultValue={roomType?.baseOccupancy ?? 2}
-      />
-      <RowInput
-        {...people}
-        label={t('Max guests')}
-        name="maxOccupancy"
-        min={1}
-        defaultValue={roomType?.maxOccupancy ?? 2}
-      />
-      <RowInput
-        {...people}
-        label={t('Max adults')}
-        name="maxAdults"
-        min={1}
-        defaultValue={roomType?.maxAdults ?? 2}
-      />
-      <RowInput
-        {...people}
-        label={t('Max children')}
-        name="maxChildren"
-        min={0}
-        defaultValue={roomType?.maxChildren ?? 0}
-      />
-    </PanelSection>
-  );
-};
-
-const Details = ({
-  roomType,
-  propertyId,
-  hideDescription,
-}: {
-  roomType?: RoomType;
-  propertyId?: string;
-  hideDescription?: boolean;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <>
-      <RowsNameCode name={roomType?.name} code={roomType?.code} />
-      {!roomType && <PropertyInput value={propertyId} />}
-      <RowInput
-        label={t('Beds')}
-        icon={FIELD_ICONS.room}
-        name="bedConfiguration"
-        defaultValue={roomType?.bedConfiguration}
-      />
-      <RowInput
-        label={t('Size')}
-        icon={FIELD_ICONS.size}
-        hint={t('room-size-hint', 'Floor area, in whole square metres')}
-        name="sizeSqm"
-        type="number"
-        min={1}
-        max={10000}
-        step={1}
-        unit="m²"
-        defaultValue={roomType?.sizeSqm ?? undefined}
-      />
-      {roomType && (
-        <RowSelect
-          label={t('Status')}
-          icon={FIELD_ICONS.status}
-          name="status"
-          options={ROOM_TYPE_STATUSES}
-          defaultValue={roomType?.status ?? 'active'}
-        />
-      )}
-      <RowInput
-        label={t('Amenities')}
-        icon={FIELD_ICONS.amenities}
-        name="amenities"
-        hint={t('comma-separated', 'Separate with commas')}
-        defaultValue={roomType?.amenities.join(', ')}
-      />
-      {!hideDescription && (
-        <RowTextarea
-          label={t('Description')}
-          icon={FIELD_ICONS.description}
-          name="description"
-          rows={2}
-          defaultValue={roomType?.description}
-        />
-      )}
-    </>
-  );
-};
+import { Details, Occupancy } from './RoomTypeFields.tsx';
 
 const RoomTypeForm = ({
   roomType,
@@ -150,10 +41,19 @@ const RoomTypeForm = ({
   const create = useMutation(orpc.roomType.create.mutationOptions(after));
   const update = useMutation(orpc.roomType.update.mutationOptions(after));
   const { error, isPending } = roomType ? update : create;
+  const start = useRoomTypeStart(propertyId);
 
   const save = (form: FormData) => {
-    if (roomType) update.mutate({ id: roomType.id, ...fieldsOf(form) });
-    else create.mutate({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
+    if (roomType) {
+      update.mutate({ id: roomType.id, ...fieldsOf(form) });
+
+      return;
+    }
+
+    const opening = start.read(form);
+
+    if (opening)
+      create.mutate({ propertyId: text(form, 'propertyId'), ...fieldsOf(form), ...opening });
   };
 
   return (
@@ -167,10 +67,14 @@ const RoomTypeForm = ({
       next={
         roomType
           ? undefined
-          : t('room-type-next', 'Next: add its rooms and give it prices in a rate plan.')
+          : t(
+              'room-type-next',
+              'Add rooms and a price now or later. Seasonal prices go in a rate plan.',
+            )
       }
     >
       <Details roomType={roomType} propertyId={propertyId} hideDescription={hideDescription} />
+      {!roomType && <RoomTypeStart start={start} disabled={isPending} />}
       <Occupancy roomType={roomType} />
     </PanelForm>
   );
