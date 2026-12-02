@@ -88,8 +88,8 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />
               </div>
-              <TodayFigures overview={overview.data} />
-              <Operations overview={overview.data} />
+              <TodayFigures overview={overview.data} propertyId={property.id} />
+              <Operations overview={overview.data} propertyId={property.id} />
             </div>
             {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
           </>

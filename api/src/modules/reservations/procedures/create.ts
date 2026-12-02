@@ -42,6 +42,8 @@ export const Booking = z.object({
   discount: Money.default(0),
   groupId: Id.nullable().default(null),
   groupName: Short.default(''),
+  /** The core company the booking is for; null when an individual books. */
+  companyId: Id.nullable().default(null),
   specialRequests: Text.default(''),
   notes: Text.default(''),
   externalReference: Short.nullable().default(null),
@@ -226,6 +228,7 @@ const duplicate = writes(PERMISSIONS.reservationManage)
         children: original.children,
         groupId,
         groupName,
+        companyId: original.companyId,
       }),
       {
         booker: original.customerId

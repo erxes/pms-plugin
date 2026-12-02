@@ -43,6 +43,7 @@ const ModifyInput = z.object({
   discount: Money.optional(),
   channel: z.enum(CHANNELS).optional(),
   groupName: Short.optional(),
+  companyId: Id.nullable().optional(),
   specialRequests: Text.optional(),
   notes: Text.optional(),
   externalReference: Short.nullable().optional(),

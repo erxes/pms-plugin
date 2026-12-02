@@ -1,0 +1,107 @@
+import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Money } from '~/components/Cells.tsx';
+import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
+import { ErrorText } from '~/components/Page.tsx';
+import type { Outputs } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useLabel } from '~/lib/format.ts';
+import { orpc } from '~/orpc.ts';
+import type { Column } from '@/reports/types/table.ts';
+import { DataList } from './DataList.tsx';
+import { roomTypeColumnsOf } from './ForecastReport.tsx';
+import { Count } from './ReportTables.tsx';
+
+type Sales = Outputs['report']['sales'];
+
+type Input = { propertyId: string; from: string; to: string };
+
+const Stays = ({ stays }: { stays: Sales['stays'] }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Group title={t('Arrivals')}>
+      <FigureGrid className="grid-cols-2 @3xl:grid-cols-5">
+        <Figure label={t('Arrivals')} value={<Count value={stays.arrivals} />} />
+        <Figure
+          label={t('Average stay')}
+          value={
+            stays.averageNights === null
+              ? '—'
+              : t('nights-count', { defaultValue: '{{count}} nights', count: stays.averageNights })
+          }
+          hint={t('nights-booked', {
+            defaultValue: '{{count}} nights booked',
+            count: stays.nights,
+          })}
+        />
+        <Figure label={t('Returning guests')} value={<Count value={stays.returning} />} />
+        <Figure label={t('New guests')} value={<Count value={stays.new} />} />
+        <Figure label={t('Without a guest record')} value={<Count value={stays.walkIns} />} />
+      </FigureGrid>
+    </Group>
+  );
+};
+
+const LabelCell = ({ value }: { value: string }) => useLabel()(value);
+
+const paymentColumnsOf = (currency: string): Column<Sales['payments'][number]>[] => [
+  { header: 'Method', size: 200, cell: (row) => <LabelCell value={row.method} /> },
+  { header: 'Payments', align: 'end', cell: (row) => <Count value={row.payments} /> },
+  {
+    header: 'Amount',
+    align: 'end',
+    size: 160,
+    cell: (row) => <Money amount={row.amount} currency={currency} />,
+  },
+];
+
+/**
+ * What the period sold: its arrivals and their stays, each room type, and the money taken by
+ * method.
+ */
+export const SalesReport = ({ input }: { input: Input }) => {
+  const { t } = useTranslation('pms');
+  const report = useQuery(orpc.report.sales.queryOptions({ input }));
+
+  if (!report.data) {
+    return report.error ? (
+      <ErrorText error={report.error} />
+    ) : (
+      <Skeleton className="h-24 shrink-0" />
+    );
+  }
+
+  const { currency } = report.data;
+
+  return (
+    <div className="flex flex-col gap-4">
+      <Stays stays={report.data.stays} />
+      <Group title={t('By room type')}>
+        <DataList
+          rows={report.data.roomTypes}
+          columns={roomTypeColumnsOf(currency)}
+          empty={{
+            icon: FIELD_ICONS.room,
+            title: t('forecast-no-rooms', 'No sellable rooms yet'),
+            hint: t('forecast-no-rooms-hint', 'Add rooms to a room type to forecast them.'),
+          }}
+          rowKey={(row) => row.roomTypeId}
+        />
+      </Group>
+      <Group title={t('Money taken')}>
+        <DataList
+          rows={report.data.payments}
+          columns={paymentColumnsOf(currency)}
+          empty={{
+            icon: FIELD_ICONS.paymentMethod,
+            title: t('report-no-payments', 'No payments in this period'),
+            hint: t('report-no-payments-hint', 'Payments recorded on these dates show here.'),
+          }}
+          rowKey={(row) => row.method}
+        />
+      </Group>
+    </div>
+  );
+};

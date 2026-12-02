@@ -1,19 +1,24 @@
 import type { Icon } from '@tabler/icons-react';
 import { Card, cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 
 const VALUE_TONES = {
   default: 'text-xl font-semibold wrap-break-word tabular-nums',
   warning: 'text-xl font-semibold wrap-break-word text-warning-text tabular-nums',
 };
 
-/** One figure: its label, then the value, then a line of context. `wide` takes a whole row. */
+/**
+ * One figure: its label, then the value, then a line of context. `wide` takes a whole row.
+ * `to` makes the label a link to the page that lists what it counts.
+ */
 export const Figure = ({
   label,
   value,
   hint,
   tone = 'default',
   wide = false,
+  to,
   children,
 }: {
   label: string;
@@ -21,10 +26,20 @@ export const Figure = ({
   hint?: ReactNode;
   tone?: keyof typeof VALUE_TONES;
   wide?: boolean;
+  to?: string;
   children?: ReactNode;
 }) => (
   <div className={cn('flex min-w-0 flex-col gap-1', wide && 'col-span-full')}>
-    <span className="text-xs wrap-break-word text-muted-foreground">{label}</span>
+    {to ? (
+      <Link
+        to={to}
+        className="text-xs wrap-break-word text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+      >
+        {label}
+      </Link>
+    ) : (
+      <span className="text-xs wrap-break-word text-muted-foreground">{label}</span>
+    )}
     <span className={VALUE_TONES[tone]}>{value}</span>
     {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
     {children}

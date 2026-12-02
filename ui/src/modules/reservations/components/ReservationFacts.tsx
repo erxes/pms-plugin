@@ -13,6 +13,7 @@ import { useLabel } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
+import { CompanyFact } from './CompanyRow.tsx';
 import { OtaBookingRow } from '@/channels/components/OtaBookingRow.tsx';
 
 const usePropertyName = (id: string) => {
@@ -65,6 +66,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
           {reservation.groupName}
         </DetailRow>
       )}
+      <CompanyFact id={reservation.companyId} />
       {reservation.externalReference && (
         <DetailRow label={t('Reference')} icon={FIELD_ICONS.code}>
           {reservation.externalReference}

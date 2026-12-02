@@ -1,0 +1,100 @@
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vite-plus/test';
+import { manifest } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+
+const roleOf = (key: string) =>
+  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+
+describe('forecast', () => {
+  it('forecasts the nights from tomorrow with pickup and room types', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 4);
+
+    await client.reservation.create({ ...stayOf(place, 0, 3), confirm: true });
+    await client.reservation.create({ ...stayOf(place, 1, 2), confirm: true });
+
+    const cancelled = await client.reservation.create({ ...stayOf(place, 1, 2), confirm: true });
+
+    await client.reservation.cancel({ id: cancelled.id, reason: 'Plans changed' });
+    await client.room.block({
+      roomId: place.rooms[3]?.id ?? '',
+      fromDate: daysFromNow(2),
+      reason: 'Boiler',
+    });
+
+    const result = await client.report.forecast({ propertyId: place.property.id, days: 7 });
+
+    expect(result).toMatchObject({ from: daysFromNow(1), to: daysFromNow(7) });
+    expect(result.days.map((day) => day.day)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7].map((offset) => daysFromNow(offset)),
+    );
+    expect(result.days.slice(0, 3)).toMatchObject([
+      { sold: 2, available: 4, occupancy: 50, pickedUp: 2, cancelled: 1, lastYear: 0 },
+      { sold: 1, available: 3, roomRevenue: NIGHT, pickedUp: 1, cancelled: 0 },
+      { sold: 0, available: 3, occupancy: 0, adr: null },
+    ]);
+    expect(result.total).toMatchObject({
+      rooms: 28,
+      outOfOrder: 6,
+      available: 22,
+      sold: 3,
+      roomRevenue: 3 * NIGHT,
+      pickedUp: 3,
+      cancelled: 1,
+    });
+    expect(result.roomTypes).toMatchObject([
+      { roomTypeId: place.roomType.id, rooms: 28, sold: 3, roomRevenue: 3 * NIGHT, adr: NIGHT },
+    ]);
+  });
+
+  it('paces the books against the same nights as they stood a year ago', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+
+    const made = await Promise.all(
+      [0, 1, 2].map(() => client.reservation.create({ ...stayOf(place, 1, 2), confirm: true })),
+    );
+
+    const [early, late, dropped] = made.map((reservation) => reservation.id);
+
+    await withOrg(org, async (tx) => {
+      await tx.execute(sql`
+        update pms_reservations
+        set check_in = check_in - interval '1 year', check_out = check_out - interval '1 year',
+          status = 'checked_out'
+        where id in (${early}, ${late}, ${dropped})`);
+      await tx.execute(sql`
+        update pms_reservations set created_at = now() - interval '13 months' where id = ${early}`);
+      await tx.execute(sql`
+        update pms_reservations set created_at = now() - interval '11 months' where id = ${late}`);
+      await tx.execute(sql`
+        update pms_reservations
+        set created_at = now() - interval '14 months', cancelled_at = now() - interval '13 months',
+          status = 'cancelled'
+        where id = ${dropped}`);
+    });
+
+    const result = await client.report.forecast({ propertyId: place.property.id, days: 7 });
+
+    expect(result.days[0]).toMatchObject({ sold: 0, pickedUp: 0, lastYear: 1 });
+    expect(result.total.lastYear).toBe(1);
+  });
+
+  it('refuses a member without report access and another organisation', async () => {
+    const org = newOrg();
+    const place = await hotel(clientAs(org), 1);
+
+    await expect(
+      clientAs(org, roleOf('front_desk')).report.forecast({
+        propertyId: place.property.id,
+        days: 7,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      clientAs(newOrg()).report.forecast({ propertyId: place.property.id, days: 7 }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

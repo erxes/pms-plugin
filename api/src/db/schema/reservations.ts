@@ -108,6 +108,8 @@ export const reservations = table(
     groupName: text().notNull().default(''),
     channel: text({ enum: CHANNELS }).notNull().default('direct'),
     customerId: text(),
+    /** The core company the booking is for, when a company books or pays; null for an individual. */
+    companyId: text(),
     checkIn: date({ mode: 'string' }).notNull(),
     checkOut: date({ mode: 'string' }).notNull(),
     adults: integer().notNull().default(1),
@@ -146,6 +148,7 @@ export const reservations = table(
     index('pms_reservations_org_room_idx').on(t.orgId, t.roomId, t.checkIn),
     index('pms_reservations_org_customer_idx').on(t.orgId, t.customerId),
     index('pms_reservations_org_group_idx').on(t.orgId, t.groupId),
+    index('pms_reservations_org_company_idx').on(t.orgId, t.companyId),
     unique('pms_reservations_org_id_key').on(t.orgId, t.id),
     check('pms_reservations_dates_check', sql`${t.checkOut} > ${t.checkIn}`),
     foreignKey({

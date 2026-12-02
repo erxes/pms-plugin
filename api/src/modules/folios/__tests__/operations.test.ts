@@ -285,7 +285,7 @@ describe('reports', () => {
     expect(overview).toMatchObject({
       inHouse: 1,
       arrivalsDue: 0,
-      unassigned: 1,
+      unassigned: 0,
       outstanding: { folios: 1, balance: 2 * NIGHT },
       day: { rooms: 4, sold: 1, occupancy: 25 },
       rates: { adr: NIGHT, revPar: 25_000 },

@@ -5,12 +5,17 @@ import { ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { orpc } from '~/orpc.ts';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
+import { BookerFilter } from '@/reports/components/BookerFilter.tsx';
 import { ChannelReport } from '@/reports/components/ChannelReport.tsx';
 import { ClosedDays } from '@/reports/components/ClosedDays.tsx';
+import { ForecastDays, ForecastReport } from '@/reports/components/ForecastReport.tsx';
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
+import { SalesReport } from '@/reports/components/SalesReport.tsx';
+import { StaffReport } from '@/reports/components/StaffReport.tsx';
 import { useReportSummary } from '@/reports/hooks/useReportSummary.ts';
+import { filtersBooker, readsSummary } from '@/reports/states/reportParams.ts';
 
 export const ReportsPage = () => {
   const { t } = useTranslation('pms');
@@ -27,33 +32,59 @@ export const ReportsPage = () => {
       actions={
         <>
           <RefreshButton
-            queryKeys={[orpc.report.summary.key(), orpc.report.channels.key(), orpc.day.list.key()]}
+            queryKeys={[
+              orpc.report.summary.key(),
+              orpc.report.channels.key(),
+              orpc.report.forecast.key(),
+              orpc.report.sales.key(),
+              orpc.report.staff.key(),
+              orpc.day.list.key(),
+            ]}
           />
-          <ReportPeriod range={range} today={today} selection={selection} />
+          {filtersBooker(params.section) && (
+            <BookerFilter
+              booker={params.booker}
+              onBooker={(booker) => void setParams({ booker })}
+            />
+          )}
+          {params.section === 'forecast' ? (
+            <ForecastDays days={params.days} onDays={(days) => void setParams({ days })} />
+          ) : (
+            <ReportPeriod range={range} today={today} selection={selection} />
+          )}
         </>
       }
     >
-      {(property) => (
-        <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto p-3 sm:p-4">
-          {params.section === 'channels' ? (
-            <ChannelReport input={{ propertyId: property.id, from: range.from, to: range.to }} />
-          ) : params.section === 'closed' ? (
-            <ClosedDays input={{ propertyId: property.id, from: range.from, to: range.to }} />
-          ) : (
-            <>
-              <ErrorText error={summary.error} />
-              {summary.isLoading && <Skeleton className="h-24 shrink-0" />}
-              {summary.data && (
-                <ReportContent
-                  section={params.section}
-                  summary={summary.data}
-                  onChangePeriod={() => selection.changeOpen(true)}
-                />
-              )}
-            </>
-          )}
-        </div>
-      )}
+      {(property) => {
+        const input = { propertyId: property.id, from: range.from, to: range.to };
+
+        return (
+          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto p-3 sm:p-4">
+            {params.section === 'forecast' && (
+              <ForecastReport propertyId={property.id} days={params.days} />
+            )}
+            {params.section === 'sales' && <SalesReport input={input} />}
+            {params.section === 'channels' && (
+              <ChannelReport input={{ ...input, booker: params.booker }} />
+            )}
+            {params.section === 'staff' && <StaffReport input={input} />}
+            {params.section === 'closed' && <ClosedDays input={input} />}
+            {readsSummary(params.section) && (
+              <>
+                <ErrorText error={summary.error} />
+                {summary.isLoading && <Skeleton className="h-24 shrink-0" />}
+                {summary.data && (
+                  <ReportContent
+                    section={params.section}
+                    summary={summary.data}
+                    onChangePeriod={() => selection.changeOpen(true)}
+                  />
+                )}
+              </>
+            )}
+          </div>
+        );
+      }}
     </ScopedPage>
   );
 };

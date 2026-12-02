@@ -3,7 +3,7 @@ import { Skeleton, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import type { Outputs } from '~/lib/api.ts';
+import type { Inputs, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
@@ -43,11 +43,7 @@ const columnsOf = (currency: string): Column<Row>[] => {
 };
 
 /** Each sales channel and OTA over the period, by arrival, the best seller first. */
-export const ChannelReport = ({
-  input,
-}: {
-  input: { propertyId: string; from: string; to: string };
-}) => {
+export const ChannelReport = ({ input }: { input: Inputs['report']['channels'] }) => {
   const { t } = useTranslation('pms');
   const report = useQuery(orpc.report.channels.queryOptions({ input }));
 

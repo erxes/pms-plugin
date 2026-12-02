@@ -67,7 +67,7 @@ describe('report summary', () => {
     expect(summary.days.map((day) => day.day)).toEqual([daysFromNow(0), daysFromNow(1)]);
     expect(summary.total).toMatchObject({ rooms: 4, sold: 2, occupancy: 50 });
     expect(summary.channels).toMatchObject([{ reservations: 1, nights: 2 }]);
-    expect(summary.revenue).toEqual([{ kind: 'room', amount: 2 * NIGHT }]);
+    expect(summary.revenue).toEqual([{ source: 'rooms', amount: 2 * NIGHT }]);
   });
 
   it('reports a single day when "From" and "To" are the same day', async () => {
@@ -82,6 +82,62 @@ describe('report summary', () => {
 
     expect(summary.days.map((day) => day.day)).toEqual([daysFromNow(0)]);
     expect(summary.total).toMatchObject({ rooms: 2 });
+  });
+
+  it('splits a period into company and individual bookings that add up to all', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+
+    const book = (roomId: string | undefined, companyId: string | null) =>
+      client.reservation.create({
+        ...stayOf(place, 0, 2),
+        roomId,
+        companyId,
+        guests: [guest],
+        confirm: true,
+      });
+
+    const own = await book(place.rooms[0]?.id, null);
+    const company = await book(place.rooms[1]?.id, null);
+
+    await client.reservation.modify({ id: company.id, companyId: 'company-1' });
+
+    for (const reservation of [own, company]) {
+      await client.stay.checkIn({ reservationId: reservation.id });
+    }
+
+    const period = { propertyId: place.property.id, from: daysFromNow(0), to: daysFromNow(1) };
+
+    const reportFor = async (booker: 'all' | 'company' | 'individual') => {
+      const summary = await client.report.summary({ ...period, booker });
+      const { channels } = await client.report.channels({ ...period, booker });
+
+      return {
+        sold: summary.total.sold,
+        roomRevenue: summary.total.roomRevenue,
+        reservations: summary.channels.map((row) => row.reservations),
+        revenue: summary.revenue,
+        channels: channels.map((row) => row.reservations),
+      };
+    };
+
+    const one = {
+      sold: 2,
+      roomRevenue: 2 * NIGHT,
+      reservations: [1],
+      revenue: [{ source: 'rooms', amount: 2 * NIGHT }],
+      channels: [1],
+    };
+
+    expect(await reportFor('company')).toEqual(one);
+    expect(await reportFor('individual')).toEqual(one);
+    expect(await reportFor('all')).toEqual({
+      sold: 4,
+      roomRevenue: 4 * NIGHT,
+      reservations: [2],
+      revenue: [{ source: 'rooms', amount: 4 * NIGHT }],
+      channels: [2],
+    });
   });
 });
 
@@ -145,6 +201,24 @@ describe('overview', () => {
     expect(overview).toMatchObject({
       rates: { roomRevenue: NIGHT, adr: NIGHT, revPar: NIGHT / 2 },
       outstanding: { folios: 1, balance: 2 * NIGHT },
+    });
+  });
+
+  it('counts only arrivals due today that still need a room', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 3);
+
+    await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
+    await client.reservation.create({ ...stayOf(place, 1, 2), confirm: true });
+    await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      confirm: true,
+    });
+
+    await expect(client.report.overview({ propertyId: place.property.id })).resolves.toMatchObject({
+      arrivalsDue: 2,
+      unassigned: 1,
     });
   });
 
