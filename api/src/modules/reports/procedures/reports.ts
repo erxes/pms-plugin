@@ -101,11 +101,12 @@ const overview = reads(PERMISSIONS.view)
       day: today,
       rooms: 0,
       outOfOrder: 0,
+      available: 0,
       sold: 0,
       roomRevenue: 0,
-      occupancy: 0,
-      adr: 0,
-      revPar: 0,
+      occupancy: null,
+      adr: null,
+      revPar: null,
     };
 
     return {

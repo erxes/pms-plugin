@@ -13,7 +13,7 @@ import {
 import { useFormat } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
+import { Money, Percent } from '~/components/Cells.tsx';
 import { Figure, Meter, Metric } from '~/components/Figures.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 
@@ -30,14 +30,28 @@ export const RoomFigures = ({ summary }: { summary: Summary }) => {
       <Metric icon={IconChartBar}>
         <Figure
           label={t('Occupancy')}
-          value={`${format.number(total.occupancy)}%`}
+          value={<Percent value={total.occupancy} />}
           hint={t('report-nights-sold', {
-            defaultValue: '{{sold}} of {{rooms}} room nights sold',
+            defaultValue: '{{sold}} of {{available}} available room nights sold',
             sold: format.number(total.sold),
-            rooms: format.number(total.rooms),
+            available: format.number(total.available),
           })}
         >
-          <Meter percent={total.occupancy} />
+          {total.outOfOrder > 0 && (
+            <span className="text-xs text-muted-foreground">
+              {total.available < total.rooms
+                ? t('report-out-of-order-left-out', {
+                    defaultValue: '{{count}} out-of-order nights left out of {{rooms}}',
+                    count: total.outOfOrder,
+                    rooms: format.number(total.rooms),
+                  })
+                : t('report-out-of-order-counted', {
+                    defaultValue: '{{count}} out-of-order nights counted in',
+                    count: total.outOfOrder,
+                  })}
+            </span>
+          )}
+          <Meter percent={total.occupancy ?? 0} />
         </Figure>
       </Metric>
       <Metric icon={IconCash}>
@@ -50,14 +64,20 @@ export const RoomFigures = ({ summary }: { summary: Summary }) => {
         <Figure
           label={t('ADR')}
           value={<Money amount={total.adr} currency={currency} />}
-          hint={t('Average rate of a room sold')}
+          hint={t('report-adr-basis', {
+            defaultValue: 'Room revenue ÷ {{sold}} room nights sold',
+            sold: format.number(total.sold),
+          })}
         />
       </Metric>
       <Metric icon={IconReceipt}>
         <Figure
           label={t('RevPAR')}
           value={<Money amount={total.revPar} currency={currency} />}
-          hint={t('Room revenue per room')}
+          hint={t('report-revpar-basis', {
+            defaultValue: 'Room revenue ÷ {{available}} available room nights',
+            available: format.number(total.available),
+          })}
         />
       </Metric>
     </div>
