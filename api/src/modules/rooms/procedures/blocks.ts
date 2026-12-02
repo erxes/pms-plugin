@@ -10,6 +10,7 @@ import { BLOCK_KINDS, roomBlocks, rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reads, writes } from '#/orpc.ts';
+import { cleanAfterBlock } from '#/modules/housekeeping/services/afterBlock.ts';
 import { assertNotOversold, lockRoomType } from '#/modules/inventory/availability.ts';
 import { reservationsInRoom } from '#/modules/inventory/queries/availability.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
@@ -167,9 +168,9 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
 };
 
 /**
- * A block that has begun gives its room back dirty, to be cleaned before it sells: also one
- * whose dates ran out before anyone released it. While another block still holds the room it
- * stays as it is.
+ * A block that has begun gives its room back dirty, with a cleaning task, to be cleaned before
+ * it sells: also one whose dates ran out before anyone released it. While another block still
+ * holds the room it stays as it is.
  */
 export const releaseBlock = async (tx: Tx, member: Actor, block: BlockRow) => {
   if (block.releasedAt) return block;
@@ -199,6 +200,8 @@ export const releaseBlock = async (tx: Tx, member: Actor, block: BlockRow) => {
       to: status,
       reason: 'Back in service: clean before selling',
     });
+
+    if (status === 'vacant_dirty') await cleanAfterBlock(tx, member, { room, block });
   }
 
   return found(saved, 'block');
@@ -245,7 +248,7 @@ const block = writes(PERMISSIONS.roomStatus)
 const unblock = writes(PERMISSIONS.roomStatus)
   .route({
     summary:
-      'Release a room block; a started block returns the room dirty and clears its maintenance out-of-order flag',
+      'Release a room block; a started block returns the room dirty with a cleaning task and clears its maintenance out-of-order flag',
   })
   .input(z.object({ id: Id }))
   .output(Block)
