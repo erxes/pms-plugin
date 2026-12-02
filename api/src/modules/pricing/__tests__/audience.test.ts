@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { addSegment, linkCompanies, tagCompany } from '#/test/fake-audience.ts';
 import { addCustomer } from '#/test/fake-core.ts';
 
@@ -163,7 +163,61 @@ describe('room pricing for some guests', () => {
           name: 'Members',
           settings: { method: 'percent', value: 20, customerTagIds: ['vip'] },
         }),
-      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+      ).rejects.toMatchObject({
+        code: 'BAD_REQUEST',
+        message: 'Customers, tags, companies and segments apply only to room pricing rules',
+      });
     }
+  });
+
+  it('leaves out a company the guest has left', async () => {
+    const { org, client, place, roomTotal } = await setUp();
+    const current = addCustomer(org, {});
+    const former = addCustomer(org, {});
+
+    linkCompanies(org, current.id, ['acme']);
+    linkCompanies(org, former.id, ['acme'], new Date(Date.now() - 86_400_000).toISOString());
+
+    await rule(client, place.property.id, { companyIds: ['acme'] });
+
+    expect(await roomTotal(current.id)).toBe(0.8 * NIGHT);
+    expect(await roomTotal(former.id)).toBe(NIGHT);
+  });
+
+  it('reads what any active rule needs, not only the first', async () => {
+    const { org, client, place, roomTotal } = await setUp();
+    const tagged = addCustomer(org, { tagIds: ['vip'] });
+
+    await rule(client, place.property.id, { companyIds: ['acme'] });
+    await rule(client, place.property.id, { customerTagIds: ['vip'] });
+
+    expect(await roomTotal(tagged.id)).toBe(0.8 * NIGHT);
+  });
+
+  it('keeps the price when the booking changes and the stay runs longer', async () => {
+    const { org, client, place } = await setUp();
+    const member = addCustomer(org, {});
+
+    await rule(client, place.property.id, { customerIds: [member.id] });
+
+    const booked = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      customerId: member.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    const changed = await client.reservation.modify({ id: booked.id, checkOut: daysFromNow(2) });
+
+    expect(changed.totalAmount).toBeCloseTo(2 * 0.8 * NIGHT);
+
+    const stay = await client.stay.checkIn({ reservationId: booked.id });
+
+    await client.stay.extend({ id: stay.id, checkOut: daysFromNow(3) });
+
+    expect((await client.reservation.get({ id: booked.id })).totalAmount).toBeCloseTo(
+      3 * 0.8 * NIGHT,
+    );
   });
 });

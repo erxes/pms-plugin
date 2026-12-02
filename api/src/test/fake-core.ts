@@ -81,12 +81,17 @@ const customers = (data: OrgData) => ({
     const linkedAt = new Date().toISOString();
 
     return {
-      data: (data.companies.get(id) ?? []).map((companyId) => ({
-        id: companyId,
-        primaryName: companyId,
+      data: (data.companies.get(id) ?? []).map((company) => ({
+        id: company.id,
+        primaryName: company.id,
         avatarUrl: null,
         website: null,
-        link: { role: null, isPrimaryContact: false, endedAt: null, createdAt: linkedAt },
+        link: {
+          role: null,
+          isPrimaryContact: false,
+          endedAt: company.endedAt,
+          createdAt: linkedAt,
+        },
       })),
     };
   },

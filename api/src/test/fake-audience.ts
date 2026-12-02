@@ -27,9 +27,17 @@ export const fakeAudience = (data: OrgData) => ({
   },
 });
 
-/** The customer works at these companies in core. */
-export const linkCompanies = (org: string, customerId: string, companyIds: string[]) => {
-  dataOf(org).companies.set(customerId, companyIds);
+/** The customer works at these companies in core, or left them on `endedAt`. */
+export const linkCompanies = (
+  org: string,
+  customerId: string,
+  companyIds: string[],
+  endedAt: string | null = null,
+) => {
+  dataOf(org).companies.set(
+    customerId,
+    companyIds.map((id) => ({ id, endedAt })),
+  );
 };
 
 /** The company's tags in core. */

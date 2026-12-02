@@ -10,8 +10,8 @@ export interface OrgData {
   products: Map<string, Product>;
   /** Core's files: each one's storage link. */
   files: Map<string, string>;
-  /** Each customer's companies. */
-  companies: Map<string, string[]>;
+  /** Each customer's companies, with when they left one (null while they still work there). */
+  companies: Map<string, { id: string; endedAt: string | null }[]>;
   /** Each company's tags. */
   companyTags: Map<string, string[]>;
   /** Each saved customer or company view's (segment's) records. */
