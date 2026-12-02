@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Actor } from '#/lib/actors.ts';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { needs } from '#/orpc.ts';
@@ -19,7 +20,7 @@ export interface Fee {
 }
 
 /** One fee line on the folio; nothing when the fee is zero. */
-export const postFee = async (tx: Tx, member: PluginMember, folio: FolioRow, fee: Fee) => {
+export const postFee = async (tx: Tx, member: Actor, folio: FolioRow, fee: Fee) => {
   if (fee.amount <= 0) return;
 
   await postItems(tx, member, folio, [

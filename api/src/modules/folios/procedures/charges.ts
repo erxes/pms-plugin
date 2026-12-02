@@ -138,14 +138,12 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
 
   const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
 
-  if (charge.serviceDate) await assertDayOpen(tx, folio.propertyId, charge.serviceDate);
+  const serviceDate = charge.serviceDate ?? rules.today;
+
+  await assertDayOpen(tx, folio.propertyId, serviceDate);
 
   const [item] = await postItems(tx, member, folio, [
-    {
-      ...charge,
-      ...priced(rules, quantity, priceIn(folio)),
-      serviceDate: charge.serviceDate ?? rules.today,
-    },
+    { ...charge, ...priced(rules, quantity, priceIn(folio)), serviceDate },
   ]);
 
   await changed(tx, member, folio, `${charge.description} added`);

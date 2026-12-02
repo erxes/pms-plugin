@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Actor } from '#/lib/actors.ts';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -35,7 +36,7 @@ interface Ending {
   today: string;
 }
 
-const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
+const end = async (tx: Tx, member: Actor, ending: Ending) => {
   const { reservation, fee } = ending;
 
   const [saved] = await tx
@@ -135,7 +136,7 @@ export const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_n
 /** Ends a confirmed reservation whose guest never came, its fee charged on `today`. */
 export const markNoShow = (
   tx: Tx,
-  member: PluginMember,
+  member: Actor,
   reservation: ReservationRow,
   { fee, today }: { fee: number; today: string },
 ) =>

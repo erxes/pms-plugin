@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Actor } from '#/lib/actors.ts';
 import { and, eq, getTableColumns, inArray, isNull, like, or, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import type { Tx } from '#/db/client.ts';
@@ -95,12 +96,7 @@ export type Charge = Pick<
 > &
   Partial<Pick<ItemRow, 'quantity' | 'taxAmount' | 'productId' | 'sourceType' | 'sourceId'>>;
 
-export const postItems = async (
-  tx: Tx,
-  member: PluginMember,
-  folio: FolioRow,
-  charges: Charge[],
-) => {
+export const postItems = async (tx: Tx, member: Actor, folio: FolioRow, charges: Charge[]) => {
   if (!charges.length) return [];
 
   assertOpen(folio);

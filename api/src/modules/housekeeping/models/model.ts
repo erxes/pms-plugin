@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Actor } from '#/lib/actors.ts';
 import { eq, getTableColumns } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -62,11 +63,7 @@ export interface TaskRequest {
   checklist?: ChecklistLine[];
 }
 
-export const createTask = async (
-  tx: Tx,
-  member: Pick<PluginMember, 'orgId' | 'userId'>,
-  request: TaskRequest,
-) => {
+export const createTask = async (tx: Tx, member: Actor, request: TaskRequest) => {
   const { roomNumber, ...fields } = request;
 
   const [saved] = await tx

@@ -1,3 +1,8 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+
+/** Who a write is recorded as: a member, or one of the actors below acting in an organisation. */
+export type Actor = Pick<PluginMember, 'orgId' | 'userId'>;
+
 /**
  * The actors that are no team member. A record's "who did it" column holds a member's id or
  * one of these, so the UI names them instead of looking a member up.

@@ -1,4 +1,3 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, inArray, isNull, lte, max, sql } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { dayCloses } from '#/db/schema/dayCloses.ts';
@@ -23,20 +22,6 @@ const MOST_NO_SHOWS = 200;
 type Property = Pick<typeof properties.$inferSelect, 'id' | 'timezone'>;
 
 type Rules = Awaited<ReturnType<typeof settingsOf>>;
-
-/** What closing a day acts as: erxes itself, with no member behind it. */
-const closer = (orgId: string): PluginMember => ({
-  userId: CORE_ACTOR,
-  orgId,
-  role: 'member',
-  permissions: [],
-  can: () => false,
-  tier: 'pro',
-  access: 'full',
-  canChange: () => true,
-  saas: false,
-  bundles: [],
-});
 
 /** The last day whose closing hour has passed: yesterday after it, the day before until then. */
 export const lastClosable = (timezone: string, closesAt: string, now: Date) =>
@@ -80,7 +65,8 @@ const markNoShows = async (
 
     if (reservation.status !== 'confirmed') return;
 
-    await markNoShow(tx, closer(orgId), reservation, {
+    // Closing a day is erxes's own doing, with no member behind it.
+    await markNoShow(tx, { orgId, userId: CORE_ACTOR }, reservation, {
       fee: noShowFee(reservation, rules.noShowCharge),
       today: day,
     });
