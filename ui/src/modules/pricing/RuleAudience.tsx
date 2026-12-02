@@ -134,7 +134,7 @@ const Exclusions = ({
  * Who a room rule is for: picked customers, companies, their tags or saved views (segments),
  * and whose tags keep them out of it.
  */
-export const RuleAudience = ({ settings }: { settings?: PricingSettings }) => {
+const AudienceFields = ({ settings }: { settings?: PricingSettings }) => {
   const { t } = useTranslation('pms');
   const customerTags = useTagOptions(core.tags.list.queryOptions({ input: { type: 'customer' } }));
   const companyTags = useTagOptions(core.tags.list.queryOptions({ input: { type: 'company' } }));
@@ -199,5 +199,40 @@ export const RuleAudience = ({ settings }: { settings?: PricingSettings }) => {
       </PanelSection>
       <Exclusions settings={settings} customerTags={customerTags} companyTags={companyTags} />
     </>
+  );
+};
+
+const AUDIENCE = [
+  'customerIds',
+  'customerTagIds',
+  'segmentIds',
+  'companyIds',
+  'companyTagIds',
+  'companySegmentIds',
+  'excludedCustomerTagIds',
+  'excludedCompanyTagIds',
+] as const;
+
+/** Picking guests reads core's contacts; without that permission the rule keeps its audience. */
+export const RuleAudience = ({ settings }: { settings?: PricingSettings }) => {
+  const { t } = useTranslation('pms');
+  const me = useQuery(core.auth.me.queryOptions({ staleTime: 60_000, retry: false }));
+
+  if (me.data?.permissions.includes('contacts.view')) return <AudienceFields settings={settings} />;
+
+  return (
+    <PanelSection nested title={t('Who gets it')}>
+      {AUDIENCE.map((name) => (
+        <Hidden key={name} name={name} ids={settings?.[name] ?? []} />
+      ))}
+      {me.data && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'pricing-audience-locked',
+            'Choosing who gets the price needs permission to view contacts.',
+          )}
+        </p>
+      )}
+    </PanelSection>
   );
 };
