@@ -19,6 +19,8 @@ export const ruleFields = (form: FormData, currency: string) => {
   const kind = pick(KINDS, text(form, 'kind'), 'room');
   const method = pick(METHODS, text(form, 'method'), 'percent');
 
+  const forRooms = (name: string) => (kind === 'room' ? selected(form, name) : []);
+
   const settings: PricingSettings = {
     method,
     value:
@@ -27,6 +29,14 @@ export const ruleFields = (form: FormData, currency: string) => {
         : fromAmountInput(text(form, 'value'), currency),
     productIds: selected(form, 'productIds'),
     excludedProductIds: selected(form, 'excludedProductIds'),
+    customerIds: forRooms('customerIds'),
+    customerTagIds: forRooms('customerTagIds'),
+    companyIds: forRooms('companyIds'),
+    segmentIds: forRooms('segmentIds'),
+    companyTagIds: forRooms('companyTagIds'),
+    companySegmentIds: forRooms('companySegmentIds'),
+    excludedCustomerTagIds: forRooms('excludedCustomerTagIds'),
+    excludedCompanyTagIds: forRooms('excludedCompanyTagIds'),
     categoryId: kind === 'restaurant' ? optional(form, 'categoryId') : null,
     quantityMode: pick(QUANTITIES, text(form, 'quantityMode'), 'minimum'),
     quantity: int(form, 'quantity'),

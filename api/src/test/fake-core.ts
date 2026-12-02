@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { fakeAudience } from './fake-audience.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
@@ -74,6 +75,26 @@ const phoneChanges = (current: Customer, input: Partial<Customer>) => {
 };
 
 const customers = (data: OrgData) => ({
+  companies: async ({ id }: { id: string }) => {
+    assertUp(data);
+
+    const linkedAt = new Date().toISOString();
+
+    return {
+      data: (data.companies.get(id) ?? []).map((company) => ({
+        id: company.id,
+        primaryName: company.id,
+        avatarUrl: null,
+        website: null,
+        link: {
+          role: null,
+          isPrimaryContact: false,
+          endedAt: company.endedAt,
+          createdAt: linkedAt,
+        },
+      })),
+    };
+  },
   get: async ({ id }: { id: string }) => {
     assertUp(data);
 
@@ -261,6 +282,7 @@ export const fakeCore = {
       customers: customers(data),
       products: products(data),
       files: files(data),
+      ...fakeAudience(data),
       payments: fakePayments(org),
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),

@@ -4,6 +4,7 @@ import { pricingRules } from '#/db/schema/pricing.ts';
 import { properties } from '#/db/schema/property.ts';
 import { daysBetween, partsIn } from '#/lib/dates.ts';
 import { found } from '#/lib/errors.ts';
+import { type Guest, isFor } from './guest.ts';
 import { matchesSchedule } from './schedule.ts';
 import type { PricingSettings } from './settings.ts';
 
@@ -17,6 +18,8 @@ interface Line {
   categoryId?: string | null;
   /** The arrival day of a room stay; a book-ahead rule needs it. */
   arrival?: string | null;
+  /** Who the price is for; a rule for some guests needs it. */
+  guest?: Guest | null;
   createdAt: Date;
   checkoutAt: Date;
 }
@@ -62,7 +65,8 @@ const matchesLine = (rule: PricingSettings, line: Line) =>
     : line.quantity >= rule.quantity) &&
   (!rule.categoryId || line.categoryId === rule.categoryId) &&
   (!rule.productIds.length || (!!line.productId && rule.productIds.includes(line.productId))) &&
-  (!line.productId || !rule.excludedProductIds.includes(line.productId));
+  (!line.productId || !rule.excludedProductIds.includes(line.productId)) &&
+  isFor(rule, line.guest);
 
 const discountFor = (rule: PricingSettings, { unitPrice, quantity }: Line) => {
   let discount: number;

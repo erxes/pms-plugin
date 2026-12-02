@@ -27,6 +27,18 @@ export const PricingSettings = z
     minSubtotal: Money.default(0),
     /** Rooms only: the booking is made at least this many days before arrival. */
     minDaysAhead: z.int().min(1).max(730).nullable().default(null),
+    /** Rooms only: for these guests alone. A guest who is any one of them gets the price. */
+    customerIds: z.array(Id).max(500).default([]),
+    customerTagIds: z.array(Id).max(100).default([]),
+    /** Saved customer views in erxes (segments) the guest is in. */
+    segmentIds: z.array(Id).max(20).default([]),
+    /** Companies the guest works at, their tags, and saved company views they are in. */
+    companyIds: z.array(Id).max(500).default([]),
+    companyTagIds: z.array(Id).max(100).default([]),
+    companySegmentIds: z.array(Id).max(20).default([]),
+    /** Rooms only: a guest with one of these tags, or at a company with one, never gets it. */
+    excludedCustomerTagIds: z.array(Id).max(100).default([]),
+    excludedCompanyTagIds: z.array(Id).max(100).default([]),
     startDate: Day.nullable().default(null),
     endDate: Day.nullable().default(null),
     moment: z.enum(['checkout', 'orderCreated', 'either']).default('checkout'),

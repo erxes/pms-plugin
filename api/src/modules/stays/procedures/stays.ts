@@ -151,6 +151,7 @@ const extend = writes(PERMISSIONS.stayManage)
       taxPercent: reservation.price.taxPercent,
       taxIncluded: reservation.price.taxIncluded,
       keep: reservation.price,
+      booker: { orgId: member.orgId, customerId: reservation.customerId },
     });
 
     const [saved] = await tx
