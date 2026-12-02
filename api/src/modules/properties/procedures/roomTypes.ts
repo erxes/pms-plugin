@@ -11,14 +11,15 @@ import {
   ROOM_TYPE_STATUSES,
   roomTypes,
 } from '#/db/schema/property.ts';
-import { callsCore, reads } from '#/orpc.ts';
-import { roomTypeColumns } from '#/modules/inventory/availability.ts';
+import { callsCore, needs, reads } from '#/orpc.ts';
+import { roomTypeColumns, type RoomTypeRow } from '#/modules/inventory/availability.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import {
   changesSomething,
   Code,
   Id,
   Labels,
+  Money,
   Name,
   NOTHING_TO_CHANGE,
   Short,
@@ -31,6 +32,8 @@ import { productCopy } from '#/modules/sync/copies.ts';
 import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/core-products.ts';
 import { loadProperty } from './properties.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { addRooms, RoomNumbers } from '#/modules/rooms/services/addRooms.ts';
+import { addOpeningPrice } from '#/modules/rates/services/openingPrice.ts';
 
 export const RoomType = createSelectSchema(roomTypes, { translations: RoomTypeTranslations }).omit({
   orgId: true,
@@ -146,6 +149,7 @@ const saveRoomTypes = async (
   propertyId: string,
   drafts: z.output<typeof Fields>[],
   batch: boolean,
+  fill?: (tx: Tx, saved: RoomTypeRow[]) => Promise<void>,
 ) => {
   const taken = (code: string) =>
     batch
@@ -221,6 +225,8 @@ const saveRoomTypes = async (
         }),
       );
 
+      await fill?.(tx, saved);
+
       return saved;
     });
   } catch (error) {
@@ -232,11 +238,24 @@ const saveRoomTypes = async (
 };
 
 const create = callsCore(PERMISSIONS.propertyManage)
-  .route({ summary: 'Create a room type in a property and its per-night product in core' })
-  .input(Fields.extend({ propertyId: Id }))
+  .route({
+    summary:
+      'Create a room type and its per-night core product; optionally its rooms by number and a nightly price in minor units',
+  })
+  .input(Fields.extend({ propertyId: Id, rooms: RoomNumbers.optional(), price: Money.optional() }))
   .output(RoomType)
-  .handler(async ({ input: { propertyId, ...draft }, context: { member } }) => {
-    const [saved] = await saveRoomTypes(member, propertyId, [draft], false);
+  .handler(async ({ input: { propertyId, rooms, price, ...draft }, context: { member } }) => {
+    if (rooms) needs(member, PERMISSIONS.roomManage, 'add rooms');
+
+    if (price !== undefined) needs(member, PERMISSIONS.rateManage, 'set a price');
+
+    const [saved] = await saveRoomTypes(member, propertyId, [draft], false, async (tx, [type]) => {
+      const place = { propertyId, roomTypeId: found(type, 'room_type').id };
+
+      if (rooms) await addRooms(tx, member, place, rooms);
+
+      if (price !== undefined) await addOpeningPrice(tx, member, place, price);
+    });
 
     return found(saved, 'room_type');
   });

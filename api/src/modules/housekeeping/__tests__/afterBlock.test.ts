@@ -54,7 +54,7 @@ describe('cleaning after a block', () => {
     await client.room.unblock({ id: second.id });
 
     expect(await tasksOf(client, roomId)).toMatchObject([
-      { type: 'deep_clean', status: 'open', notes: 'Back in service after block: Paint' },
+      { type: 'deep_clean', status: 'open', notes: 'Paint' },
     ]);
     expect(
       (await eventsOf(org)).filter(({ type }) => type === 'pms.housekeeping.task_created'),
@@ -127,7 +127,7 @@ describe('cleaning after a block', () => {
     await client.maintenance.close({ id: order.id });
 
     expect(await tasksOf(client, repaired ?? '')).toMatchObject([
-      { status: 'open', notes: `Back in service after maintenance ${order.number}` },
+      { status: 'open', notes: `${order.number}: Replace the boiler` },
     ]);
 
     const block = await client.room.block({ roomId: dated ?? '', reason: 'Paint' });
