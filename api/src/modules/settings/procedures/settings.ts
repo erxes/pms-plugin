@@ -160,6 +160,11 @@ const update = writes(PERMISSIONS.settingsManage)
         settleAtCheckOut: z.boolean().optional(),
         noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
         occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
+        dayClosesAt: TimeOfDay.refine(
+          (time) => time <= '12:00',
+          'Close the day by noon',
+        ).optional(),
+        autoNoShow: z.boolean().optional(),
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')

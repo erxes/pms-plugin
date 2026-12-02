@@ -6,6 +6,7 @@ import { orpc } from '~/orpc.ts';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
 import { ChannelReport } from '@/reports/components/ChannelReport.tsx';
+import { ClosedDays } from '@/reports/components/ClosedDays.tsx';
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
@@ -25,7 +26,9 @@ export const ReportsPage = () => {
       fixed
       actions={
         <>
-          <RefreshButton queryKeys={[orpc.report.summary.key(), orpc.report.channels.key()]} />
+          <RefreshButton
+            queryKeys={[orpc.report.summary.key(), orpc.report.channels.key(), orpc.day.list.key()]}
+          />
           <ReportPeriod range={range} today={today} selection={selection} />
         </>
       }
@@ -34,6 +37,8 @@ export const ReportsPage = () => {
         <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto p-3 sm:p-4">
           {params.section === 'channels' ? (
             <ChannelReport input={{ propertyId: property.id, from: range.from, to: range.to }} />
+          ) : params.section === 'closed' ? (
+            <ClosedDays input={{ propertyId: property.id, from: range.from, to: range.to }} />
           ) : (
             <>
               <ErrorText error={summary.error} />

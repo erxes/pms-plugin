@@ -20,6 +20,9 @@ export const REMIND_JOB = 'remind';
 
 export const VOID_INVOICES_JOB = 'void_invoices';
 
+/** Closes each property's day once its closing hour has passed (`modules/days`). */
+export const DAY_CLOSE_JOB = 'day_close';
+
 /** Sends a connection's changed availability, prices and restrictions to its channel manager. */
 export const CHANNEL_PUSH_JOB = 'channel_push';
 
@@ -148,6 +151,7 @@ export const manifest = {
   jobs: [
     { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
+    { name: DAY_CLOSE_JOB, cron: '5 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: VOID_INVOICES_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: CHANNEL_PUSH_JOB, retry: { attempts: 10, delay: 30, maxDelay: 900 } },
     { name: CHANNEL_BOOKING_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },

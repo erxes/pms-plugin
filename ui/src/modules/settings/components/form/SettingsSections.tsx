@@ -171,6 +171,22 @@ export const Cancellations = ({ version }: { version: number }) => {
           },
         }}
       />
+      <TimeRow
+        name="dayClosesAt"
+        label={t('Day closes at')}
+        hint={t(
+          'day-closes-hint',
+          'At this hour each property closes the day before on its own: its figures are kept and its charges can no longer change.',
+        )}
+      />
+      <SwitchRow
+        name="autoNoShow"
+        label={t('Mark no-shows when the day closes')}
+        hint={t(
+          'auto-no-show-hint',
+          'A confirmed guest who has not checked in by then becomes a no-show and pays the fee above.',
+        )}
+      />
     </Section>
   );
 };

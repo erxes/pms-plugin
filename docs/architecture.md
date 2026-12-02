@@ -223,6 +223,18 @@ A room rule can name who gets it: customers, customer tags, customer segments (c
 
 A schedule can check order creation, checkout, or either instant. Window times use the hotel's zone. An overnight window belongs to the day it starts and excludes its end time. For rooms and services, the sale happens when the guest accepts the price. Unchanged reservation nights and placed service orders keep their agreed prices. A restaurant list shows last-saved ticket amounts; an open check is priced again for the bill. Settled checks and submitted QR orders keep the charge agreed for payment.
 
+### Closing the day
+
+There is no night audit to run by hand. Each property closes the day before on its own once
+the hour in Settings › `dayClosesAt` (default 04:00, by noon at the latest) has passed in its
+time zone; the hourly `day_close` job does it. A close keeps the day's figures in
+`pms_day_closes`: sellable rooms, rooms sold, room revenue, charges posted for that day, payments
+taken, arrivals, departures and no-shows. Reports › Day close lists them. When `autoNoShow` is on,
+it first marks each confirmed guest who has not checked in by then as a no-show and charges the
+no-show fee on that day. A closed day is locked: its charges cannot be voided and nothing new is
+posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
+missed closes catches up on its latest 7 days.
+
 ## Events
 
 All sixteen events of the standard are published through `core_publish_event` in the transaction
@@ -294,7 +306,7 @@ which uses the email or phone core has for them.
   checks and packs it (`channelListing`), and the hotel copies it to each OTA.
 - Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
   events.
-- Allotments; overbooking at the desk; packages; night audit.
+- Allotments; overbooking at the desk; packages.
   A guest still in house after their check-out day keeps the room off sale for that night, and
   the late check-out reminder names them, but the extra nights are charged only when the desk
   extends the stay.
