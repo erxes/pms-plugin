@@ -8,6 +8,7 @@ import {
   CHANNEL_BOOKING_JOB,
   CHANNEL_RECONCILE_JOB,
   CHANNEL_PUSH_JOB,
+  DAY_CLOSE_JOB,
   core,
   NOTIFY_JOB,
   REMIND_JOB,
@@ -20,6 +21,7 @@ import { services } from '#/db/schema/services.ts';
 import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/services/invoices.ts';
+import { closeDays } from '#/modules/days/services/close.ts';
 import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
 import { pushChannel } from '#/modules/channels/services/push.ts';
 import { reconcileChannels } from '#/modules/channels/services/reconcile.ts';
@@ -225,6 +227,7 @@ export const eventsRouter = (): Router => {
 const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
   [NOTIFY_JOB]: sendNotices,
   [REMIND_JOB]: async (orgId) => (await settleBlocks(orgId)) + (await sendReminders(orgId)),
+  [DAY_CLOSE_JOB]: (orgId) => closeDays(orgId),
   [VOID_INVOICES_JOB]: cancelPendingInvoices,
   [CHANNEL_PUSH_JOB]: pushChannel,
   [CHANNEL_BOOKING_JOB]: takeBooking,

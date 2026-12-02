@@ -16,6 +16,8 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   requireInspection: settings.requireInspection,
   settleAtCheckOut: settings.settleAtCheckOut,
   noShowCharge: settings.noShowCharge,
+  dayClosesAt: settings.dayClosesAt,
+  autoNoShow: settings.autoNoShow,
   occupancyBase: settings.occupancyBase,
   cancellationPolicy: settings.cancellationPolicy,
   paymentMethods: settings.paymentMethods,

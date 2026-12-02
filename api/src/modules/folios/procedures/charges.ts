@@ -24,6 +24,7 @@ import {
 import type { FolioRow } from '../models/model.ts';
 import { balanceChanged } from '../services/balances.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { assertDayOpen } from '#/modules/days/services/close.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -137,12 +138,12 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
 
   const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
 
+  const serviceDate = charge.serviceDate ?? rules.today;
+
+  await assertDayOpen(tx, folio.propertyId, serviceDate);
+
   const [item] = await postItems(tx, member, folio, [
-    {
-      ...charge,
-      ...priced(rules, quantity, priceIn(folio)),
-      serviceDate: charge.serviceDate ?? rules.today,
-    },
+    { ...charge, ...priced(rules, quantity, priceIn(folio)), serviceDate },
   ]);
 
   await changed(tx, member, folio, `${charge.description} added`);
@@ -240,6 +241,8 @@ const voidItem = writes(PERMISSIONS.folioAdjust)
     assertOpen(folio);
 
     if (item.voidedAt) return item;
+
+    await assertDayOpen(tx, folio.propertyId, item.serviceDate);
 
     const [voided] = await voidItems(tx, member, { itemIds: [item.id], reason: input.reason });
 

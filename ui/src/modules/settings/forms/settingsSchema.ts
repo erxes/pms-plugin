@@ -54,6 +54,11 @@ export const settingsSchema = (t: Translate) => {
     requireInspection: z.boolean(),
     settleAtCheckOut: z.boolean(),
     noShowCharge: z.enum(NO_SHOW),
+    dayClosesAt: time.refine(
+      (value) => value <= '12:00',
+      t('day-close-noon', 'Close the day by noon'),
+    ),
+    autoNoShow: z.boolean(),
     occupancyBase: z.enum(OCCUPANCY),
     cancellationPolicy: z
       .array(z.object({ withinDays: whole(0, 3650), penaltyPercent: whole(0, 100) }))

@@ -67,6 +67,10 @@ export const settings = table(
     settleAtCheckOut: boolean().notNull().default(true),
     noShowCharge: text({ enum: NO_SHOW_CHARGES }).notNull().default('first_night'),
     occupancyBase: text({ enum: OCCUPANCY_BASES }).notNull().default('sellable'),
+    /** The hour, in each property's time, at which the day before is closed and locked. */
+    dayClosesAt: text().notNull().default('04:00'),
+    /** Whether closing a day marks the confirmed guests who never came as no-shows. */
+    autoNoShow: boolean().notNull().default(false),
     cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
     paymentMethods: text({ enum: PAYMENT_METHODS })
       .array()

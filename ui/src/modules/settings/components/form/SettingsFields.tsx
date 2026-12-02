@@ -54,7 +54,7 @@ export const TimeRow = ({
   label,
   hint,
 }: {
-  name: 'checkInTime' | 'checkOutTime';
+  name: 'checkInTime' | 'checkOutTime' | 'dayClosesAt';
   label: string;
   hint: string;
 }) => {
@@ -127,7 +127,7 @@ export const SwitchRow = ({
   label,
   hint,
 }: {
-  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut';
+  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow';
   label: string;
   hint: ReactNode;
 }) => {

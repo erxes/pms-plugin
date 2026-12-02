@@ -17,6 +17,7 @@ export const ReportSections = ({ active }: { active: Section }) => {
     overview: t('Overview'),
     daily: t('By day'),
     channels: t('Channels'),
+    closed: t('Day close'),
   };
 
   return (

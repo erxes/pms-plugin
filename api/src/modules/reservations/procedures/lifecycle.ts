@@ -1,4 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
+import type { Actor } from '#/lib/actors.ts';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -35,7 +36,7 @@ interface Ending {
   today: string;
 }
 
-const end = async (tx: Tx, member: PluginMember, ending: Ending) => {
+const end = async (tx: Tx, member: Actor, ending: Ending) => {
   const { reservation, fee } = ending;
 
   const [saved] = await tx
@@ -120,7 +121,7 @@ const confirm = writes(PERMISSIONS.reservationConfirm)
   });
 
 /** What a guest who never came owes, by the property's rule. */
-const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' | 'full') => {
+export const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' | 'full') => {
   const first = reservation.price.nights[0];
 
   const firstNight = first
@@ -131,6 +132,24 @@ const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' |
 
   return { none: 0, first_night: firstNight, full: reservation.totalAmount }[charge];
 };
+
+/** Ends a confirmed reservation whose guest never came, its fee charged on `today`. */
+export const markNoShow = (
+  tx: Tx,
+  member: Actor,
+  reservation: ReservationRow,
+  { fee, today }: { fee: number; today: string },
+) =>
+  end(tx, member, {
+    reservation,
+    status: 'no_show',
+    type: 'pms.reservation.no_show',
+    reason: 'The guest did not arrive',
+    fee,
+    feeLabel: 'No-show fee',
+    feeSource: SYSTEM_SOURCES.noShowFee,
+    today,
+  });
 
 const cancelled = (
   tx: Tx,
@@ -245,14 +264,8 @@ const noShow = writes(PERMISSIONS.reservationCancel)
     if (input.waiveFee && due > 0)
       needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');
 
-    return end(tx, member, {
-      reservation,
-      status: 'no_show',
-      type: 'pms.reservation.no_show',
-      reason: 'The guest did not arrive',
+    return markNoShow(tx, member, reservation, {
       fee: input.waiveFee ? 0 : due,
-      feeLabel: 'No-show fee',
-      feeSource: SYSTEM_SOURCES.noShowFee,
       today: rules.today,
     });
   });
