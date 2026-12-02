@@ -147,7 +147,7 @@ interface Row {
   label: string;
   icon: Icon;
   name: string;
-  hint?: string;
+  hint?: ReactNode;
 }
 
 export const RowInput = ({

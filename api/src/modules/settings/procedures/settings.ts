@@ -39,7 +39,7 @@ const {
   ...columns
 } = getTableColumns(settings);
 
-const Settings = createSelectSchema(settings, {
+export const Settings = createSelectSchema(settings, {
   cancellationPolicy: CancellationPolicy,
   notifications: NoticeRules,
   guestMessages: GuestRules,
