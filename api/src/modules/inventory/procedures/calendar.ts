@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
@@ -7,10 +7,18 @@ import { daysBetween } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { RoomType } from '#/modules/properties/procedures/roomTypes.ts';
-import { ReservationListed, selectListed } from '#/modules/reservations/models/model.ts';
+import {
+  keepsItsRoom,
+  ReservationListed,
+  selectListed,
+} from '#/modules/reservations/models/model.ts';
 import { Room, roomColumns, stateOn } from '#/modules/rooms/services/status.ts';
 import { Day, Id } from '#/lib/validation.ts';
-import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import {
+  blocksInRoom,
+  nightsOfProperty,
+  reservationsInRoom,
+} from '#/modules/inventory/queries/availability.ts';
 import { Night } from '#/modules/inventory/types/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import { fail } from '#/lib/errors.ts';
@@ -135,4 +143,51 @@ const grid = reads(PERMISSIONS.reservationView)
     };
   });
 
-export const calendarProcedures = { grid };
+const assignableRooms = reads(PERMISSIONS.reservationManage)
+  .route({ summary: 'List rooms of the booked type free for the whole reservation' })
+  .input(z.object({ reservationId: Id }))
+  .output(z.array(z.object({ id: Id, number: z.string(), state: Room.shape.state })))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const [booking] = await tx
+      .select()
+      .from(reservations)
+      .where(and(eq(reservations.id, input.reservationId), isNull(reservations.archivedAt)));
+
+    if (!booking || booking.roomId || !['pending', 'confirmed'].includes(booking.status)) return [];
+
+    const { propertyId, roomTypeId, checkIn, checkOut } = booking;
+    const exceptReservationId = booking.id;
+
+    if (keepsItsRoom(booking)) {
+      const nights = await nightsOfProperty(tx, {
+        propertyId,
+        roomTypeIds: [roomTypeId],
+        from: checkIn,
+        to: checkOut,
+        exceptReservationId,
+      });
+
+      if (nights.some((night) => night.available < 1)) return [];
+    }
+
+    const property = await loadProperty(tx, propertyId);
+    const { today } = await rulesFor(tx, member, property);
+    const wanted = { room: { id: rooms.id }, checkIn, checkOut, exceptReservationId };
+
+    return tx
+      .select({ id: rooms.id, number: rooms.number, state: stateOn(today) })
+      .from(rooms)
+      .where(
+        and(
+          eq(rooms.propertyId, propertyId),
+          eq(rooms.roomTypeId, roomTypeId),
+          eq(rooms.sellable, true),
+          isNull(rooms.archivedAt),
+          notExists(reservationsInRoom(tx, wanted)),
+          notExists(blocksInRoom(tx, wanted)),
+        ),
+      )
+      .orderBy(asc(rooms.number), asc(rooms.id));
+  });
+
+export const calendarProcedures = { grid, assignableRooms };

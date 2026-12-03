@@ -2,6 +2,59 @@ import { book, daysFromNow, pickDays } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
+test('the closed-day report keeps translated headers inside their columns', async ({
+  page,
+  hotel,
+}) => {
+  const day = daysFromNow(-1);
+
+  await page.route('**/api/rpc/day/list', (route) =>
+    route.fulfill({
+      json: {
+        json: {
+          currency: hotel.property.currency,
+          days: [
+            {
+              day,
+              rooms: 3,
+              sold: 1,
+              roomRevenue: 0,
+              revenue: 0,
+              paid: 0,
+              arrivals: 1,
+              departures: 0,
+              noShows: 0,
+            },
+          ],
+        },
+      },
+    }),
+  );
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto('/pms/reports?section=closed');
+
+  const table = page.getByRole('table');
+  const rooms = table.getByRole('columnheader', { name: 'Зарах боломжтой өрөө' });
+
+  await expect(rooms).toBeVisible();
+  await expect(table.getByRole('columnheader', { name: 'Өрөөний орлого' })).toBeVisible();
+
+  const headersFit = await table.getByRole('columnheader').evaluateAll((cells) =>
+    cells.every((cell) => {
+      const cellRect = cell.getBoundingClientRect();
+      const range = document.createRange();
+
+      range.selectNodeContents(cell);
+
+      return [...range.getClientRects()].every(
+        (rect) => rect.left >= cellRect.left - 1 && rect.right <= cellRect.right + 1,
+      );
+    }),
+  );
+
+  expect(headersFit).toBe(true);
+});
+
 test('the report counts a night sold in its period and none outside it', async ({
   page,
   pms,

@@ -25,7 +25,7 @@ const columnsOf = (currency: string): Column<Row>[] => {
   return [
     { header: 'Day', size: 140, cell: (row) => <Day day={row.day} /> },
     { header: 'Sold', align: 'end', cell: count((row) => row.sold) },
-    { header: 'Sellable rooms', align: 'end', cell: count((row) => row.rooms) },
+    { header: 'Sellable rooms', align: 'end', size: 164, cell: count((row) => row.rooms) },
     { header: 'Room revenue', align: 'end', size: 140, cell: money((row) => row.roomRevenue) },
     { header: 'Charged', align: 'end', size: 140, cell: money((row) => row.revenue) },
     { header: 'Paid', align: 'end', size: 140, cell: money((row) => row.paid) },

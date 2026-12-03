@@ -11,6 +11,10 @@ export const CalendarRoomRow = ({ view, room, bars }: CalendarRoomRowProps) => {
   const format = useFormat();
   const { onNew, drag } = view;
   const landing = landingOf(drag?.dragging ?? null);
+  const range = { from: view.from, days: view.columns.length };
+  const assignment = view.assignment?.roomIds.has(room.id) ? view.assignment : undefined;
+  const dates = assignment?.reservation;
+  const span = dates && spanOf(range, dates.checkIn, dates.checkOut);
 
   return (
     <CalendarRow
@@ -19,14 +23,21 @@ export const CalendarRoomRow = ({ view, room, bars }: CalendarRoomRowProps) => {
       bars={bars}
       roomId={room.id}
       drag={drag}
+      assignment={
+        assignment && span
+          ? {
+              landing: span,
+              label: t('calendar-assign-to', {
+                defaultValue: 'Assign room {{room}}',
+                room: room.number,
+              }),
+              assign: () => assignment.assign(room.id),
+              pending: assignment.pending,
+            }
+          : undefined
+      }
       landing={
-        landing?.roomId === room.id
-          ? spanOf(
-              { from: view.from, days: view.columns.length },
-              landing.checkIn,
-              landing.checkOut,
-            )
-          : null
+        landing?.roomId === room.id ? spanOf(range, landing.checkIn, landing.checkOut) : null
       }
       pick={
         onNew && room.sellable

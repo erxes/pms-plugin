@@ -15,6 +15,7 @@ export const CalendarRow = ({
   roomId,
   drag,
   landing,
+  assignment,
 }: CalendarRowProps) => {
   const placed = placeAll(bars);
   const covered = coveredBy(bars);
@@ -46,7 +47,11 @@ export const CalendarRow = ({
       {placed.map((bar) => (
         <CalendarBar key={bar.id} bar={bar} drag={drag} />
       ))}
-      {landing && <CalendarLanding landing={landing} />}
+      {assignment ? (
+        <CalendarLanding {...assignment} />
+      ) : (
+        landing && <CalendarLanding landing={landing} />
+      )}
     </div>
   );
 };
