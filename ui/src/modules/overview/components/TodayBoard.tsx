@@ -1,44 +1,71 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
 import {
   BookingList,
   BookingListSkeleton,
 } from '~/modules/reservations/components/BookingList.tsx';
 import { ARRIVALS, DEPARTURES, OVERDUE } from '@/frontdesk/constants/queues.ts';
-import type { QueueEmpty } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { ReservationListed } from '~/lib/api.ts';
+import { propertySearch } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
-const List = ({
+const PREVIEW_ROWS = 3;
+
+const QueuePreview = ({
   rows,
-  empty,
+  queue,
+  propertyId,
   today,
 }: {
   rows: ReservationListed[] | undefined;
-  empty: QueueEmpty;
+  queue: typeof ARRIVALS | typeof DEPARTURES | typeof OVERDUE;
+  propertyId: string;
   today?: string;
-}) =>
-  rows ? (
-    <BookingList
-      rows={rows}
-      empty={empty}
-      day={today ? 'checkIn' : 'checkOut'}
-      renderGuest={(row) => <GuestName name={row.guestName} />}
-      late={today ? (row) => row.checkIn < today : undefined}
-    />
-  ) : (
-    <BookingListSkeleton />
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Group
+      title={t(queue.name)}
+      count={rows?.length}
+      actions={
+        rows && rows.length > PREVIEW_ROWS ? (
+          <Link
+            to={`/pms/front-desk${propertySearch(propertyId)}&queue=${queue.key}`}
+            aria-label={t('overview-view-queue', 'View queue: {{queue}}', { queue: t(queue.name) })}
+            className="shrink-0 text-xs font-medium text-primary-text underline-offset-2 hover:underline"
+          >
+            {t('overview-view-all', 'View all')}
+          </Link>
+        ) : null
+      }
+    >
+      {rows?.length ? (
+        <BookingList
+          rows={rows.slice(0, PREVIEW_ROWS)}
+          empty={{ icon: queue.icon, title: t(queue.empty), hint: t(queue.hint) }}
+          day={queue.key === 'departures' ? 'checkOut' : 'checkIn'}
+          renderGuest={(row) => <GuestName name={row.guestName} />}
+          late={today ? (row) => row.checkIn < today : undefined}
+        />
+      ) : rows ? (
+        <p className="px-4 py-3 text-sm text-muted-foreground">{t(queue.empty)}</p>
+      ) : (
+        <BookingListSkeleton />
+      )}
+    </Group>
   );
+};
 
 /**
  * Who arrives and who leaves today. Guests due on an earlier day who never came are their
  * own group above, shown only when there are some, so Arrivals counts today alone.
  */
 export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
-  const { t } = useTranslation('pms');
   const board = useQuery(orpc.stay.board.queryOptions({ input: { propertyId } }));
 
   if (board.error) return <ErrorText error={board.error} />;
@@ -46,31 +73,19 @@ export const TodayBoard = ({ propertyId }: { propertyId: string }) => {
   const { data } = board;
 
   return (
-    <div className="grid gap-4 @3xl:grid-cols-2">
+    <div className="grid items-start gap-4 @4xl:grid-cols-2">
       {data && data.overdue.length > 0 && (
-        <div className="min-w-0 @3xl:col-span-2">
-          <Group title={t(OVERDUE.name)} count={data.overdue.length}>
-            <List
-              rows={data.overdue}
-              empty={{ icon: OVERDUE.icon, title: t(OVERDUE.empty), hint: t(OVERDUE.hint) }}
-              today={data.today}
-            />
-          </Group>
+        <div className="min-w-0 @4xl:col-span-2">
+          <QueuePreview
+            queue={OVERDUE}
+            propertyId={propertyId}
+            rows={data.overdue}
+            today={data.today}
+          />
         </div>
       )}
-      <Group title={t(ARRIVALS.name)} count={data?.arrivals.length}>
-        <List
-          rows={data?.arrivals}
-          empty={{ icon: ARRIVALS.icon, title: t(ARRIVALS.empty), hint: t(ARRIVALS.hint) }}
-          today={data?.today}
-        />
-      </Group>
-      <Group title={t(DEPARTURES.name)} count={data?.departures.length}>
-        <List
-          rows={data?.departures}
-          empty={{ icon: DEPARTURES.icon, title: t(DEPARTURES.empty), hint: t(DEPARTURES.hint) }}
-        />
-      </Group>
+      <QueuePreview queue={ARRIVALS} propertyId={propertyId} rows={data?.arrivals} />
+      <QueuePreview queue={DEPARTURES} propertyId={propertyId} rows={data?.departures} />
     </div>
   );
 };

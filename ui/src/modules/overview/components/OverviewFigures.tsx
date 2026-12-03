@@ -25,57 +25,61 @@ export const Headline = ({
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { day, rates, currency, roomStates, today } = overview;
-  const occupied = roomStates.find(({ key }) => key === 'occupied')?.count ?? 0;
+  const { day, rates, currency, today } = overview;
 
   return (
-    <Card className="min-w-0 overflow-hidden">
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b bg-muted/40 px-5 py-4">
-        <h1 className="text-xl font-semibold wrap-anywhere">{propertyName}</h1>
+    <>
+      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h1 className="text-xl leading-tight font-semibold wrap-anywhere">{propertyName}</h1>
         <time dateTime={today} className="text-sm text-muted-foreground">
           {format.date(`${today}T00:00:00`)}
         </time>
       </header>
-      <FigureGrid className={cn('grid-cols-2 p-5', rates ? '@3xl:grid-cols-4' : '@xl:grid-cols-3')}>
-        <Figure label={t('Total rooms')} value={format.number(day.rooms)} />
-        <Figure
-          label={t('overview-occupied-rooms', 'Occupied rooms now')}
-          value={format.number(occupied)}
-        />
-        <Figure
-          label={t('Occupancy')}
-          value={<Percent value={day.occupancy} />}
-          hint={t('overview-sold-rooms', '{{sold}} sold / {{available}} available', {
-            sold: format.number(day.sold),
-            available: format.number(day.available),
-          })}
-        >
-          {day.occupancy !== null && <Meter percent={day.occupancy} />}
-        </Figure>
-        {rates && (
-          <Figure
-            label={t('Room revenue')}
-            value={<Money amount={rates.roomRevenue} currency={currency} />}
-          />
-        )}
-      </FigureGrid>
-      {rates && (
-        <dl className="flex flex-wrap gap-x-6 gap-y-2 border-t px-5 py-3 text-sm tabular-nums">
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="text-muted-foreground">{t('ADR')}</dt>
-            <dd className="font-medium">
-              <Money amount={rates.adr} currency={currency} />
-            </dd>
+      <Card className="min-w-0 overflow-hidden">
+        <div className={cn('grid grid-cols-2', rates && '@4xl:grid-cols-4')}>
+          <div className="border-e bg-primary/5 px-4 py-3">
+            <Figure label={t('Occupancy')} value={<Percent value={day.occupancy} />}>
+              {day.occupancy !== null && <Meter percent={day.occupancy} />}
+            </Figure>
           </div>
-          <div className="flex flex-wrap gap-x-2">
-            <dt className="text-muted-foreground">{t('RevPAR')}</dt>
-            <dd className="font-medium">
-              <Money amount={rates.revPar} currency={currency} />
-            </dd>
+          <div className="px-4 py-3">
+            <Figure
+              label={t('Rooms sold')}
+              value={`${format.number(day.sold)} / ${format.number(day.available)}`}
+              hint={t('rooms-of-total', {
+                defaultValue: '{{rooms}} rooms, {{count}} out of order',
+                rooms: format.number(day.rooms),
+                count: day.outOfOrder,
+              })}
+            />
           </div>
-        </dl>
-      )}
-    </Card>
+          {rates && (
+            <>
+              <div className="border-e border-t px-4 py-3 @4xl:border-s @4xl:border-t-0">
+                <Figure
+                  label={t('Room revenue')}
+                  value={<Money amount={rates.roomRevenue} currency={currency} />}
+                />
+              </div>
+              <dl className="flex min-w-0 flex-col justify-center gap-2 border-t px-4 py-3 text-xs tabular-nums @4xl:border-t-0">
+                <div className="@4xl:flex @4xl:flex-wrap @4xl:items-baseline @4xl:justify-between @4xl:gap-x-2">
+                  <dt className="text-muted-foreground">{t('ADR')}</dt>
+                  <dd className="font-semibold">
+                    <Money amount={rates.adr} currency={currency} />
+                  </dd>
+                </div>
+                <div className="@4xl:flex @4xl:flex-wrap @4xl:items-baseline @4xl:justify-between @4xl:gap-x-2">
+                  <dt className="text-muted-foreground">{t('RevPAR')}</dt>
+                  <dd className="font-semibold">
+                    <Money amount={rates.revPar} currency={currency} />
+                  </dd>
+                </div>
+              </dl>
+            </>
+          )}
+        </div>
+      </Card>
+    </>
   );
 };
 
@@ -96,18 +100,26 @@ export const TodayFigures = ({ overview, propertyId }: Props) => {
 
   return (
     <Group title={t('Today')}>
-      <FigureGrid className="grid-cols-2 @xl:grid-cols-3">
+      <FigureGrid className="grid-cols-2 gap-x-3 gap-y-3 @5xl:grid-cols-3">
         <Figure
           label={
             board.data
-              ? t('Arrivals')
+              ? t('Arrivals due')
               : t('overview-arrivals-due', 'Arrivals due, including overdue')
           }
           to={canSeeBookings ? `${desk}&queue=arrivals` : undefined}
           value={format.number(board.data?.arrivals.length ?? overview.arrivalsDue)}
         />
-        <Figure label={t('Departures due')} value={format.number(overview.departuresDue)} />
-        <Figure label={t('In house')} value={format.number(overview.inHouse)} />
+        <Figure
+          label={t('Departures due')}
+          to={canSeeBookings ? `${desk}&queue=departures` : undefined}
+          value={format.number(overview.departuresDue)}
+        />
+        <Figure
+          label={t('In house')}
+          to={canSeeBookings ? `${desk}&queue=inHouse` : undefined}
+          value={format.number(overview.inHouse)}
+        />
         {board.data && board.data.overdue.length > 0 && (
           <Figure
             label={t('Overdue arrivals')}
