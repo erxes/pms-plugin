@@ -1,4 +1,4 @@
-import { useOpenRecord } from 'erxes-ui';
+import { cn, useOpenRecord } from 'erxes-ui';
 import { Link } from 'react-router-dom';
 import { RECORDS } from '~/lib/records.ts';
 
@@ -11,11 +11,13 @@ export const CalendarBarLink = ({
   to,
   title,
   label,
+  wrap = false,
 }: {
   id: string;
   to: string;
   title: string;
   label: string;
+  wrap?: boolean;
 }) => {
   const { canOpen, open } = useOpenRecord();
 
@@ -39,7 +41,7 @@ export const CalendarBarLink = ({
         }
       }}
     >
-      <span className="truncate">{label}</span>
+      <span className={cn(wrap ? 'wrap-anywhere font-medium' : 'truncate')}>{label}</span>
     </Link>
   );
 };

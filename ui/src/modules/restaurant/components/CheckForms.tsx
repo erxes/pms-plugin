@@ -18,7 +18,15 @@ import type { CheckRecord } from '@/restaurant/types.ts';
 const NO_TABLE = 'none';
 
 /** The outlet's tables to seat a check at, and how many sit there. */
-const TableRows = ({ outletId, check }: { outletId: string; check?: CheckRecord }) => {
+const TableRows = ({
+  outletId,
+  check,
+  loadingOutlet = false,
+}: {
+  outletId: string;
+  check?: CheckRecord;
+  loadingOutlet?: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const tables = useTables(outletId);
   const choices = tables.data ?? [];
@@ -38,7 +46,7 @@ const TableRows = ({ outletId, check }: { outletId: string; check?: CheckRecord 
           ),
         }}
         defaultValue={check?.tableId ?? NO_TABLE}
-        loading={Boolean(outletId) && tables.isPending}
+        loading={loadingOutlet || (Boolean(outletId) && tables.isPending)}
       />
       <RowInput
         label={t('Covers')}
@@ -114,7 +122,7 @@ export const CheckNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
         required
         onChange={setOutletId}
       />
-      <TableRows outletId={picked} />
+      <TableRows outletId={picked} loadingOutlet={outlets.isPending} />
     </PanelForm>
   );
 };

@@ -2,6 +2,53 @@ import { action, book, daysFromNow, pickDays } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
+test('the mobile calendar shows names and only offers rooms free for the entire stay', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  await book(pms, hotel, { from: 1, room: 0 });
+  await pms.room.block({ roomId: hotel.rooms[2]?.id ?? '', kind: 'out_of_order' });
+
+  const waiting = await pms.reservation.create({
+    propertyId: hotel.property.id,
+    roomTypeId: hotel.roomType.id,
+    ratePlanId: hotel.plan.id,
+    checkIn: daysFromNow(0),
+    checkOut: daysFromNow(2),
+    guests: [{ firstName: 'Ариунзаяа', lastName: 'Батмөнх' }],
+    confirm: true,
+  });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/pms/calendar');
+
+  const calendar = page.getByRole('region', { name: 'Календарь', exact: true });
+  await expect(calendar.getByRole('link', { name: 'Ариунзаяа Батмөнх' })).toBeVisible();
+  await page.getByRole('button', { name: /^Өрөө оноогоогүй захиалга/ }).click();
+  const unassigned = page.getByRole('region', { name: 'Оноогоогүй', exact: true });
+
+  await unassigned.getByRole('button', { name: 'Өрөө оноох', exact: true }).click();
+  await expect(unassigned.getByRole('button', { name: /^202 ·/ })).toBeVisible();
+  await expect(unassigned.getByRole('button', { name: /^(201|203) ·/ })).toHaveCount(0);
+
+  await page.setViewportSize({ width: 1366, height: 840 });
+  await page.goto('/pms/calendar');
+  const toggle = page.getByRole('button', { name: /^Өрөө оноогоогүй захиалга/ });
+
+  await toggle.click();
+  await unassigned.getByRole('button', { name: 'Өрөө оноох', exact: true }).click();
+  const landing = page.getByRole('button', { name: '202 өрөөг оноох', exact: true });
+
+  await expect(landing).toBeVisible();
+  await expect(page.getByRole('button', { name: /^(201|203) өрөөг оноох/u })).toHaveCount(0);
+  await landing.click();
+
+  await expect
+    .poll(async () => (await pms.reservation.get({ id: waiting.id })).roomNumber)
+    .toBe('202');
+});
+
 test('the calendar assigns an unassigned reservation and keeps the selected dates and property', async ({
   page,
   pms,

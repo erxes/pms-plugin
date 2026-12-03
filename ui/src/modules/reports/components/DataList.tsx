@@ -10,7 +10,13 @@ const defOf = <T extends object>(column: Column<T>, label: string): RecordTableC
   id: column.header,
   size: column.size ?? 108,
   header: () => (
-    <div className={column.align === 'end' ? 'flex justify-end' : undefined}>
+    <div
+      className={
+        column.align === 'end'
+          ? 'flex min-w-0 justify-end whitespace-normal text-right'
+          : 'min-w-0 whitespace-normal'
+      }
+    >
       <RecordTable.InlineHead label={label} />
     </div>
   ),

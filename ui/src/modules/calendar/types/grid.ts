@@ -33,6 +33,8 @@ type GridRoomType = Grid['roomTypes'][number];
 
 export type GridRoom = Grid['rooms'][number];
 
+export type GridReservation = Grid['reservations'][number];
+
 /** What every row of the chart reads: the data, the nights shown and what a free night opens. */
 export interface CalendarView {
   grid: Grid;
@@ -43,6 +45,12 @@ export interface CalendarView {
   canMove: boolean;
   onNew?: (room: GridRoom, day: string) => void;
   drag?: CalendarDrag;
+  assignment?: {
+    reservation: GridReservation;
+    roomIds: ReadonlySet<string>;
+    assign: (roomId: string) => void;
+    pending: boolean;
+  };
 }
 
 export interface CalendarGridProps {
@@ -94,6 +102,7 @@ export interface CalendarRowProps {
   drag?: CalendarDrag;
   /** Where a dragged bar would land in this row. */
   landing?: Span | null;
+  assignment?: { landing: Span; label: string; assign: () => void; pending: boolean } | undefined;
 }
 
 export interface CalendarBarProps {
