@@ -7,6 +7,7 @@ import { mappingProcedures } from '#/modules/channels/procedures/mapping.ts';
 import { sellingProcedures } from '#/modules/channels/procedures/selling.ts';
 import { folioProcedures } from '#/modules/folios/procedures/folios.ts';
 import { paymentProcedures } from '#/modules/folios/procedures/payments.ts';
+import { reconcileBankTransfers } from '#/modules/folios/procedures/bankReconciliation.ts';
 import { receiptProcedures } from '#/modules/folios/procedures/receipts.ts';
 import { guestProcedures } from '#/modules/guests/procedures/guests.ts';
 import { housekeepingProcedures } from '#/modules/housekeeping/procedures/tasks.ts';
@@ -103,7 +104,7 @@ export const router = {
   kitchen: kitchenProcedures,
   tableBooking: tableBookingProcedures,
   folio: folioProcedures,
-  payment: paymentProcedures,
+  payment: { ...paymentProcedures, reconcileBankTransfers },
   receipt: receiptProcedures,
   report: reportProcedures,
   day: dayProcedures,

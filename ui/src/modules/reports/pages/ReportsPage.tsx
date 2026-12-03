@@ -8,6 +8,7 @@ import { orpc } from '~/orpc.ts';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
 import { BookerFilter } from '@/reports/components/BookerFilter.tsx';
+import { BankReport } from '@/reports/components/BankReconciliation.tsx';
 import { ChannelReport } from '@/reports/components/ChannelReport.tsx';
 import { ClosedDays } from '@/reports/components/ClosedDays.tsx';
 import { ForecastDays, ForecastReport } from '@/reports/components/ForecastReport.tsx';
@@ -75,6 +76,7 @@ export const ReportsPage = () => {
             )}
             {params.section === 'staff' && <StaffReport input={input} />}
             {params.section === 'closed' && <ClosedDays input={input} />}
+            {params.section === 'bank' && <BankReport property={property} range={range} />}
             {readsSummary(params.section) && (
               <>
                 <ErrorText error={summary.error} />

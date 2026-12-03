@@ -53,6 +53,7 @@ export const ERRORS = {
   // Who may call.
   NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }) },
   READ_ONLY: { status: 402 },
+  BANK_ACCOUNT_CHANGED: { status: 409 },
   API_OFF: { status: 403 },
   BOOKING_OFF: { status: 403 },
 

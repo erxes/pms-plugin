@@ -24,22 +24,29 @@ export const ReportSections = ({ active }: { active: Section }) => {
     staff: t('Staff'),
     outstanding: t('Outstanding balance'),
     closed: t('Day close'),
+    bank: t('Bank reconciliation'),
+  };
+
+  const allowed = (section: Section) => {
+    if (section === 'outstanding') return can('pms.folio.view');
+
+    if (section === 'bank') return can(['pms.folio.view', 'pms.payment.manage']);
+
+    return true;
   };
 
   return (
     <nav aria-label={t('Reports')} className="flex flex-wrap items-center gap-1">
-      {REPORT_SECTIONS.filter((section) => section !== 'outstanding' || can('pms.folio.view')).map(
-        (section) => (
-          <TabButton
-            key={section}
-            active={section === active}
-            aria-current={section === active ? 'page' : undefined}
-            render={<Link to={serialize(search, { section })} />}
-          >
-            {labels[section]}
-          </TabButton>
-        ),
-      )}
+      {REPORT_SECTIONS.filter(allowed).map((section) => (
+        <TabButton
+          key={section}
+          active={section === active}
+          aria-current={section === active ? 'page' : undefined}
+          render={<Link to={serialize(search, { section })} />}
+        >
+          {labels[section]}
+        </TabButton>
+      ))}
     </nav>
   );
 };
