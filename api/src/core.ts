@@ -20,6 +20,9 @@ export const REMIND_JOB = 'remind';
 
 export const VOID_INVOICES_JOB = 'void_invoices';
 
+export const ACCOUNTING_POST_JOB = 'accounting_post';
+export const ACCOUNTING_BACKFILL_JOB = 'accounting_backfill';
+
 /** Closes each property's day once its closing hour has passed (`modules/days`). */
 export const DAY_CLOSE_JOB = 'day_close';
 
@@ -148,7 +151,24 @@ export const manifest = {
     'core.product.updated',
     'core.product.archived',
   ],
+  pluginReads: [
+    {
+      plugin: 'accounting',
+      permissions: ['accounting.posting.send'],
+      reason: 'Post folio sales, payments and refunds to the ledger',
+    },
+  ],
   jobs: [
+    {
+      name: ACCOUNTING_POST_JOB,
+      cron: '* * * * *',
+      retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+    },
+    {
+      name: ACCOUNTING_BACKFILL_JOB,
+      onInstall: true,
+      retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+    },
     { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: DAY_CLOSE_JOB, cron: '5 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },

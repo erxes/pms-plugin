@@ -97,6 +97,21 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
   return ended;
 };
 
+export const confirmHeld = async (tx: Tx, member: PluginMember, reservation: ReservationRow) => {
+  const place = await placeOf(tx, reservation);
+
+  const property = await loadProperty(tx, reservation.propertyId);
+  const { today } = await rulesFor(tx, member, property);
+
+  if (reservation.checkOut <= today) {
+    throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
+      checkOut: reservation.checkOut,
+    });
+  }
+
+  return confirmReservation(tx, member, { reservation, place });
+};
+
 const confirm = writes(PERMISSIONS.reservationConfirm)
   .route({
     summary:
@@ -106,18 +121,8 @@ const confirm = writes(PERMISSIONS.reservationConfirm)
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const reservation = await lockReservation(tx, input.id);
-    const place = await placeOf(tx, reservation);
 
-    const property = await loadProperty(tx, reservation.propertyId);
-    const { today } = await rulesFor(tx, member, property);
-
-    if (reservation.checkOut <= today) {
-      throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
-        checkOut: reservation.checkOut,
-      });
-    }
-
-    return confirmReservation(tx, member, { reservation, place });
+    return confirmHeld(tx, member, reservation);
   });
 
 /** What a guest who never came owes, by the property's rule. */

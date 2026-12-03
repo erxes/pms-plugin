@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { IconChefHat } from '@tabler/icons-react';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
@@ -11,6 +12,11 @@ export const OrderProgress = ({ order }: OrderDetailsProps) => {
 
   return (
     <DetailSection title={t('Progress')}>
+      {order.kitchenOutletName && (
+        <DetailRow label={t('Kitchen')} icon={IconChefHat}>
+          {order.kitchenOutletName}
+        </DetailRow>
+      )}
       <DetailRow label={t('Ordered')} icon={time}>
         <DateTimeText propertyId={order.propertyId} value={order.createdAt} />
       </DetailRow>
@@ -22,6 +28,11 @@ export const OrderProgress = ({ order }: OrderDetailsProps) => {
           <DateTimeText propertyId={order.propertyId} value={order.acceptedAt} />
         )}
       </DetailRow>
+      {order.readyAt && (
+        <DetailRow label={t('Ready for delivery')} icon={time}>
+          <DateTimeText propertyId={order.propertyId} value={order.readyAt} />
+        </DetailRow>
+      )}
       <DetailRow label={t('Done')} icon={time}>
         {order.doneAt && <DateTimeText propertyId={order.propertyId} value={order.doneAt} />}
       </DetailRow>

@@ -92,6 +92,8 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 120, (row) => {
       const { reservationId } = row;
 
+      if (row.groupId) return <TextCell>{row.groupName || t('Master folio')}</TextCell>;
+
       return reservationId === null ? (
         <TextCell>{t('Walk-in')}</TextCell>
       ) : (

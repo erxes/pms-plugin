@@ -13,6 +13,7 @@ import { useLabel } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
+import { GroupPanel } from './groups/GroupPanel.tsx';
 import { CompanyFact } from './CompanyRow.tsx';
 import { OtaBookingRow } from '@/channels/components/OtaBookingRow.tsx';
 
@@ -263,6 +264,7 @@ const StaySummary = ({ stay }: { stay: NonNullable<ReservationDetail['stay']> })
 export const ReservationFacts = ({ reservation }: { reservation: ReservationDetail }) => (
   <>
     <StayOverview reservation={reservation} />
+    {reservation.groupId && <GroupPanel reservation={reservation} groupId={reservation.groupId} />}
     <Booking reservation={reservation} />
     {reservation.stay && <StaySummary stay={reservation.stay} />}
     <Price reservation={reservation} />

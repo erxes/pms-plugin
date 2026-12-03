@@ -10,6 +10,8 @@ const mn = {
   // The plugin and its record types.
   PMS: 'PMS',
   'Property management': 'Зочид буудлын удирдлага',
+  'Post folio sales, payments and refunds to the ledger':
+    'Фолионы борлуулалт, төлбөр, буцаалтыг нягтлан бодох бүртгэлд тусгах',
   'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios':
     'Буудал, өрөө, үнэ, захиалга, байрлалт, өрөө цэвэрлэгээ, засвар үйлчилгээ ба фолио',
   Reservation: 'Захиалга',

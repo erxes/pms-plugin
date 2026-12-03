@@ -1,10 +1,6 @@
-import type { Product } from '@erxes/core-contract';
 import { config } from '#/config.ts';
-import { core } from '#/core.ts';
+import { productsOf } from '#/modules/sync/core-products.ts';
 import { logger } from '#/runtime/logger.ts';
-
-/** Core's `products.lookup` takes at most this many ids. */
-const LOOKUP_MAX = 100;
 
 /**
  * A room type photo's address for a website's `<img src>`, with no key: `GET /public/images/…`
@@ -12,18 +8,6 @@ const LOOKUP_MAX = 100;
  */
 const imageUrl = (orgId: string, roomTypeId: string, fileId: string) =>
   `${config.publicUrl}/public/images/${[orgId, roomTypeId, fileId].map(encodeURIComponent).join('/')}`;
-
-const productsOf = async (orgId: string, ids: string[]): Promise<Product[]> => {
-  const batches = Array.from({ length: Math.ceil(ids.length / LOOKUP_MAX) }, (_, index) =>
-    ids.slice(index * LOOKUP_MAX, (index + 1) * LOOKUP_MAX),
-  );
-
-  const found = await Promise.all(
-    batches.map((batch) => core.forOrg(orgId).products.lookup({ ids: batch.join(',') })),
-  );
-
-  return found.flatMap((answer) => answer.data);
-};
 
 interface PhotographedType {
   id: string;

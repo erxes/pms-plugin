@@ -1,6 +1,8 @@
 import { IconChartBar } from '@tabler/icons-react';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { AccessGuard } from '~/lib/access.tsx';
+import { OutstandingReport } from '@/reports/components/OutstandingReport.tsx';
 import { ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { orpc } from '~/orpc.ts';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
@@ -32,14 +34,7 @@ export const ReportsPage = () => {
       actions={
         <>
           <RefreshButton
-            queryKeys={[
-              orpc.report.summary.key(),
-              orpc.report.channels.key(),
-              orpc.report.forecast.key(),
-              orpc.report.sales.key(),
-              orpc.report.staff.key(),
-              orpc.day.list.key(),
-            ]}
+            queryKeys={[orpc.report.key(), orpc.day.list.key(), orpc.folio.list.key()]}
           />
           {filtersBooker(params.section) && (
             <BookerFilter
@@ -50,7 +45,9 @@ export const ReportsPage = () => {
           {params.section === 'forecast' ? (
             <ForecastDays days={params.days} onDays={(days) => void setParams({ days })} />
           ) : (
-            <ReportPeriod range={range} today={today} selection={selection} />
+            params.section !== 'outstanding' && (
+              <ReportPeriod range={range} today={today} selection={selection} />
+            )
           )}
         </>
       }
@@ -66,6 +63,15 @@ export const ReportsPage = () => {
             {params.section === 'sales' && <SalesReport input={input} />}
             {params.section === 'channels' && (
               <ChannelReport input={{ ...input, booker: params.booker }} />
+            )}
+            {params.section === 'outstanding' && (
+              <AccessGuard
+                action="pms.folio.view"
+                page={t('Outstanding balance')}
+                wayOut={{ to: '/pms/reports', name: t('Reports') }}
+              >
+                <OutstandingReport propertyId={property.id} />
+              </AccessGuard>
             )}
             {params.section === 'staff' && <StaffReport input={input} />}
             {params.section === 'closed' && <ClosedDays input={input} />}

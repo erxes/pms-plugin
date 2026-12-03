@@ -12,8 +12,9 @@ import {
   type FolioRow,
   paymentColumns,
 } from '../models/model.ts';
+import { closeAfterPayment } from './groups.ts';
 import { announcePayment } from './announce.ts';
-import { balanceChanged, closeIfSettled } from './balances.ts';
+import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
@@ -106,7 +107,7 @@ export const savePayment = async (tx: Tx, member: PluginMember, folio: FolioRow,
   // A website booking's deposit sent by bank transfer, now recorded: it is booked, as when paid online.
   await confirmIfDepositPaid(tx, member.orgId, folio.id);
 
-  if (!folio.reservationId) await closeIfSettled(tx, folio, member.userId);
+  await closeAfterPayment(tx, folio, member.userId);
 
   await announcePayment(tx, folio, payment, {
     orgId: member.orgId,

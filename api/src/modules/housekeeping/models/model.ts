@@ -6,6 +6,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
+import { rooms, roomTypes } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 const { orgId, ...columns } = getTableColumns(housekeepingTasks);
@@ -63,12 +64,24 @@ export interface TaskRequest {
   checklist?: ChecklistLine[];
 }
 
+/** The cleaning checklist set on the room's type, each line still to do. */
+const checklistOfRoom = async (tx: Tx, roomId: string): Promise<ChecklistLine[]> => {
+  const [room] = await tx
+    .select({ lines: roomTypes.cleaningChecklist })
+    .from(rooms)
+    .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
+    .where(eq(rooms.id, roomId));
+
+  return (room?.lines ?? []).map((label) => ({ label, done: false }));
+};
+
 export const createTask = async (tx: Tx, member: Actor, request: TaskRequest) => {
   const { roomNumber, ...fields } = request;
+  const checklist = fields.checklist ?? (await checklistOfRoom(tx, fields.roomId));
 
   const [saved] = await tx
     .insert(housekeepingTasks)
-    .values({ ...fields, orgId: member.orgId, createdBy: member.userId })
+    .values({ ...fields, checklist, orgId: member.orgId, createdBy: member.userId })
     .returning(columns);
 
   const task = found(saved, 'task');

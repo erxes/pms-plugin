@@ -1,8 +1,9 @@
 import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { IconTrash } from '@tabler/icons-react';
-import { useConfirm, usePanelExpanded, useRecordPanel } from 'erxes-ui';
+import { StringArrayInput, useConfirm, usePanelExpanded, useRecordPanel } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded, PanelForm, PanelTitle } from '~/components/Panel.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
@@ -213,6 +214,53 @@ export const RoomTypeTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           }
           pending={update.isPending}
           error={update.error}
+        />
+      )}
+    </Loaded>
+  );
+};
+
+const ChecklistEditor = ({ id, lines }: { id: string; lines: string[] }) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const [value, setValue] = useState(lines);
+  const update = useMutation(orpc.roomType.update.mutationOptions(useAfterChange()));
+
+  return (
+    <PanelForm
+      save={() => update.mutate({ id, cleaningChecklist: value })}
+      onCancel={() => setValue(lines)}
+      pending={update.isPending}
+      error={update.error}
+      readOnly={!can('pms.property.manage')}
+    >
+      <p className="pb-2 text-sm text-muted-foreground">
+        {t(
+          'cleaning-checklist-hint',
+          'Each new cleaning task for a room of this type starts with these steps, which the housekeeper ticks off on My rooms.',
+        )}
+      </p>
+      <StringArrayInput
+        id={`pms-checklist-${id}`}
+        value={value}
+        onValueChange={setValue}
+        placeholder={t('Add a step and press Enter')}
+      />
+    </PanelForm>
+  );
+};
+
+/** The steps a housekeeper ticks off when cleaning a room of this type. */
+export const RoomTypeChecklistTab = ({ contentId }: TRecordSlotProps) => {
+  const query = useOne(contentId);
+
+  return (
+    <Loaded query={query}>
+      {(record) => (
+        <ChecklistEditor
+          key={record.updatedAt.toString()}
+          id={contentId}
+          lines={record.cleaningChecklist}
         />
       )}
     </Loaded>

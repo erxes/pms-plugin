@@ -45,7 +45,8 @@ test('the report counts a night sold in its period and none outside it', async (
 
   await expect(main).toContainText('1 захиалга · 1 шөнө');
   // What is owed today is on the overview, not in a report of a period.
-  await expect(main).not.toContainText('Төлөгдөөгүй үлдэгдэл');
+  await expect(section('Төлөгдөөгүй үлдэгдэл')).toBeVisible();
+  await expect(main.getByText('Төлөгдөөгүй үлдэгдэл', { exact: true })).toHaveCount(1);
   await expectMongolian(page);
   await expectAccessible(page);
 

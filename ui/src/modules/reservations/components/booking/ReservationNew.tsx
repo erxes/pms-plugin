@@ -1,4 +1,8 @@
 import { Spinner, type TRecordDraftProps } from 'erxes-ui';
+import { useState } from 'react';
+import { RowSwitch } from '~/components/Panel.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { GroupNew } from '@/reservations/components/groups/GroupNew.tsx';
 import { useTranslation } from 'react-i18next';
 import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -64,6 +68,8 @@ const ReservationWizard = ({
 };
 
 export const ReservationNew = (props: TRecordDraftProps) => {
+  const { t } = useTranslation('pms');
+  const [group, setGroup] = useState(false);
   const { property, loading, error } = useProperty();
   const propertyId = given(props.defaults.propertyId) ?? property?.id;
 
@@ -73,5 +79,22 @@ export const ReservationNew = (props: TRecordDraftProps) => {
     return error ? <ErrorText error={error} /> : <NoProperty />;
   }
 
-  return <ReservationWizard key={propertyId} {...props} propertyId={propertyId} />;
+  return (
+    <>
+      <div className="px-3 pt-2">
+        <RowSwitch
+          name="group"
+          label={t('Group reservation')}
+          icon={FIELD_ICONS.guests}
+          checked={group}
+          onCheckedChange={setGroup}
+        />
+      </div>
+      {group ? (
+        <GroupNew key={propertyId} {...props} propertyId={propertyId} />
+      ) : (
+        <ReservationWizard key={propertyId} {...props} propertyId={propertyId} />
+      )}
+    </>
+  );
 };

@@ -69,12 +69,13 @@ export const assertOpen = (folio: FolioRow) => {
   }
 };
 
-/** A reservation's folio, or a walk-in guest's bill when `reservationId` is null. */
+/** Opens a personal, group or walk-in folio. */
 export const openFolio = async (
   tx: Tx,
   member: PluginMember,
   owner: { propertyId: string; currency: string },
   reservationId: string | null,
+  groupId: string | null = null,
 ) => {
   const [saved] = await tx
     .insert(folios)
@@ -83,6 +84,7 @@ export const openFolio = async (
       number: await nextNumber(tx, member.orgId, 'folio'),
       propertyId: owner.propertyId,
       reservationId,
+      groupId,
       currency: owner.currency,
     })
     .returning(columns);
@@ -185,7 +187,7 @@ export const voidItems = async (
 /** A reservation's room-night lines from `from` on, on whichever folio they now sit. */
 export const roomNightsFrom = (tx: Tx, reservationId: string, from: string) =>
   tx
-    .select({ id: folioItems.id })
+    .select({ id: folioItems.id, folioId: folioItems.folioId })
     .from(folioItems)
     .where(
       and(
@@ -199,7 +201,7 @@ export const roomNightsFrom = (tx: Tx, reservationId: string, from: string) =>
 /** A reservation's live discount lines. One posted before lines named the reservation sits on its folio. */
 export const discountLines = (tx: Tx, reservationId: string, folioId: string) =>
   tx
-    .select({ id: folioItems.id })
+    .select({ id: folioItems.id, folioId: folioItems.folioId })
     .from(folioItems)
     .where(
       and(

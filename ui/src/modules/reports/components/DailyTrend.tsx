@@ -10,107 +10,167 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
 import { NOT_AVAILABLE } from '~/components/Cells.tsx';
+import type { Outputs } from '~/lib/api.ts';
 import type { Summary } from '@/reports/types/summary.ts';
 
 const PERCENT_TICKS = [0, 50, 100];
 const tickText = { fill: 'var(--muted-foreground)', fontSize: 11 };
 
-type TrendMetric = 'occupancy' | 'roomRevenue';
+const METRICS = [
+  { key: 'occupancy', label: 'Occupancy', title: 'Occupancy by day' },
+  { key: 'roomRevenue', label: 'Room revenue', title: 'report-revenue-by-day' },
+  { key: 'adr', label: 'ADR', title: 'ADR by day' },
+  { key: 'pickedUp', label: 'Booked this week', title: 'Booking pickup by stay date' },
+  { key: 'cancelled', label: 'Cancelled this week', title: 'Cancellations by stay date' },
+  { key: 'sold', label: 'Booking pace', title: 'Rooms booked now and a year earlier' },
+] as const;
+
+type Props =
+  | (Pick<Summary, 'days' | 'currency'> & { forecast?: false })
+  | (Pick<Outputs['report']['forecast'], 'days' | 'currency'> & { forecast: true });
+
+type Metric = (typeof METRICS)[number];
 
 const TrendControls = ({
-  metric,
-  onChange,
+  forecast,
+  selected,
+  onSelect,
 }: {
-  metric: TrendMetric;
-  onChange: (next: TrendMetric) => void;
+  forecast: boolean;
+  selected: Metric;
+  onSelect: (metric: Metric) => void;
 }) => {
   const { t } = useTranslation('pms');
+  const options = forecast ? METRICS : METRICS.slice(0, 3);
 
   return (
     <ToggleGroup
       aria-label={t('report-chart-metric', 'Chart metric')}
-      value={[metric]}
-      onValueChange={([next]) => {
-        if (next === 'occupancy' || next === 'roomRevenue') onChange(next);
-      }}
+      className="flex-wrap"
       size="sm"
       variant="outline"
+      value={[selected.key]}
+      onValueChange={([key]) => {
+        const next = options.find((option) => option.key === key);
+
+        if (next) onSelect(next);
+      }}
     >
-      <ToggleGroup.Item value="occupancy">{t('Occupancy')}</ToggleGroup.Item>
-      <ToggleGroup.Item value="roomRevenue">{t('Room revenue')}</ToggleGroup.Item>
+      {options.map((option) => (
+        <ToggleGroup.Item key={option.key} value={option.key}>
+          {t(option.label)}
+        </ToggleGroup.Item>
+      ))}
     </ToggleGroup>
   );
 };
 
-export const DailyTrend = ({ days, currency }: Pick<Summary, 'days' | 'currency'>) => {
+const Plot = ({
+  days,
+  currency,
+  metric,
+  title,
+  label,
+}: Pick<Props, 'days' | 'currency'> & { metric: Metric['key']; title: string; label: string }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
   const money = useMoney();
-  const [metric, setMetric] = useState<TrendMetric>('occupancy');
-  const isRevenue = metric === 'roomRevenue';
-  const label = isRevenue ? t('Room revenue') : t('Occupancy');
-
-  const title = isRevenue
-    ? t('report-revenue-by-day', 'Room revenue by day')
-    : t('Occupancy by day');
-
+  const percent = metric === 'occupancy';
   const dateOf = (day: string) => format.date(`${day}T00:00:00`, 'MMM d');
 
-  const valueOf = (value: number) =>
-    isRevenue ? money(value, currency) : `${format.number(value)}%`;
+  const valueOf = (value: number) => {
+    if (percent) return `${format.number(value)}%`;
+
+    if (metric === 'roomRevenue' || metric === 'adr') return money(value, currency);
+
+    return format.number(value);
+  };
+
+  return (
+    <ChartContainer
+      config={{
+        [metric]: { label, color: 'var(--primary)' },
+        lastYear: { label: t('Same night last year'), color: 'var(--chart-2)' },
+      }}
+      className="mt-3 aspect-auto h-56 min-w-0"
+    >
+      <BarChart title={title} responsive data={days}>
+        <CartesianGrid vertical={false} />
+        <XAxis
+          dataKey="day"
+          tick={tickText}
+          tickFormatter={dateOf}
+          tickLine={false}
+          axisLine={false}
+          interval="preserveStartEnd"
+          minTickGap={24}
+        />
+        <YAxis
+          domain={percent ? [0, 100] : [0, 'auto']}
+          ticks={percent ? PERCENT_TICKS : undefined}
+          tickCount={3}
+          tick={tickText}
+          tickFormatter={valueOf}
+          tickLine={false}
+          axisLine={false}
+          width="auto"
+        />
+        <Tooltip
+          content={
+            <ChartTooltipContent
+              labelFormatter={(day) => (typeof day === 'string' ? dateOf(day) : day)}
+              formatter={(value, key) =>
+                typeof value === 'number'
+                  ? metric === 'sold'
+                    ? `${key === 'lastYear' ? t('Same night last year') : t('Sold')}: ${valueOf(value)}`
+                    : valueOf(value)
+                  : NOT_AVAILABLE
+              }
+            />
+          }
+        />
+        <Bar
+          dataKey={metric}
+          fill={`var(--color-${metric})`}
+          maxBarSize={32}
+          radius={[3, 3, 0, 0]}
+          isAnimationActive={false}
+        />
+        {metric === 'sold' && (
+          <Bar
+            dataKey="lastYear"
+            fill="var(--color-lastYear)"
+            maxBarSize={32}
+            radius={[3, 3, 0, 0]}
+            isAnimationActive={false}
+          />
+        )}
+      </BarChart>
+    </ChartContainer>
+  );
+};
+
+export const DailyTrend = ({ days, currency, forecast }: Props) => {
+  const { t } = useTranslation('pms');
+  const [selected, setSelected] = useState<(typeof METRICS)[number]>(METRICS[0]);
+  const metric = selected.key;
+
+  const title = t(
+    selected.title,
+    selected.title === 'report-revenue-by-day' ? 'Room revenue by day' : selected.title,
+  );
+
+  const label = t(selected.label);
 
   return (
     <Card className="min-w-0">
       <section className="p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-sm font-semibold">{title}</h2>
-          <TrendControls metric={metric} onChange={setMetric} />
+          <TrendControls forecast={forecast ?? false} selected={selected} onSelect={setSelected} />
         </div>
 
-        <ChartContainer
-          config={{ [metric]: { label, color: 'var(--primary)' } }}
-          className="mt-3 aspect-auto h-56 min-w-0"
-        >
-          <BarChart title={title} responsive data={days}>
-            <CartesianGrid vertical={false} />
-            <XAxis
-              dataKey="day"
-              tick={tickText}
-              tickFormatter={dateOf}
-              tickLine={false}
-              axisLine={false}
-              interval="preserveStartEnd"
-              minTickGap={24}
-            />
-            <YAxis
-              domain={isRevenue ? [0, 'auto'] : [0, 100]}
-              ticks={isRevenue ? undefined : PERCENT_TICKS}
-              tickCount={3}
-              tick={tickText}
-              tickFormatter={valueOf}
-              tickLine={false}
-              axisLine={false}
-              width="auto"
-            />
-            <Tooltip
-              content={
-                <ChartTooltipContent
-                  labelFormatter={(day) => (typeof day === 'string' ? dateOf(day) : day)}
-                  formatter={(value) =>
-                    typeof value === 'number' ? valueOf(value) : NOT_AVAILABLE
-                  }
-                />
-              }
-            />
-            <Bar
-              dataKey={metric}
-              fill={`var(--color-${metric})`}
-              maxBarSize={32}
-              radius={[3, 3, 0, 0]}
-              isAnimationActive={false}
-            />
-          </BarChart>
-        </ChartContainer>
+        <Plot days={days} currency={currency} metric={metric} title={title} label={label} />
       </section>
     </Card>
   );

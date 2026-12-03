@@ -7,6 +7,7 @@ import { guestOrders } from '#/db/schema/guestOrders.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { roomOrderProcedures } from './roomOrders.ts';
 
 const CookLine = z.object({
   id: z.string(),
@@ -184,4 +185,4 @@ const mark = writes(PERMISSIONS.kitchenWork)
     return { ids: lines.map((line) => line.id) };
   });
 
-export const kitchenProcedures = { tickets, mark };
+export const kitchenProcedures = { tickets, mark, ...roomOrderProcedures };

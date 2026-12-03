@@ -11,6 +11,7 @@ import { ServiceImages } from './ServiceImageSection.tsx';
 import { useServiceProduct } from '@/services/hooks/menu/useServiceProduct.ts';
 import type { MenuLine } from '@/services/types/menu.ts';
 import { ServicePricing } from './ServicePricing.tsx';
+import { ServiceKitchen } from './ServiceKitchen.tsx';
 
 /** Each field is saved as it changes, as erxes products are edited. */
 export const ServiceDetails = ({ service }: { service: MenuLine }) => {
@@ -36,6 +37,12 @@ export const ServiceDetails = ({ service }: { service: MenuLine }) => {
         <DetailRow label={t('Property')} icon={FIELD_ICONS.property}>
           {service.propertyName}
         </DetailRow>
+        <ServiceKitchen
+          propertyId={service.propertyId}
+          outletId={service.kitchenOutletId}
+          outletName={service.kitchenOutletName}
+          onChange={save ? (kitchenOutletId) => save({ kitchenOutletId }) : undefined}
+        />
         <DetailRow label={t('Service hours')} icon={FIELD_ICONS.time}>
           {hoursText(service) || t('Not specified')}
         </DetailRow>

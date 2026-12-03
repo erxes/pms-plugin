@@ -94,7 +94,10 @@ export const assertDates = (stay: { checkIn: string; checkOut: string }, today: 
     throw fail('TOO_MANY_DAYS', `A stay is at most ${MAX_NIGHTS} nights`, { max: MAX_NIGHTS });
 };
 
-export const assertBefore = (reservation: ReservationRow, statuses: ReservationRow['status'][]) => {
+export const assertBefore = (
+  reservation: Pick<ReservationRow, 'number' | 'status'>,
+  statuses: ReservationRow['status'][],
+) => {
   if (!statuses.includes(reservation.status)) {
     throw fail(
       'WRONG_STATUS',

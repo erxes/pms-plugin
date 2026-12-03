@@ -1,0 +1,1 @@
+ALTER TABLE "pms_accounting_postings" ALTER COLUMN "folio_id" DROP NOT NULL;

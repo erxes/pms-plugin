@@ -19,7 +19,10 @@ export const requestedStart = (local: string, timezone: string) => {
 
 /** Staff still have work on it: it is neither done nor cancelled. */
 export const isOpen = (order: Pick<ServiceOrderRecord, 'status'>) =>
-  order.status === 'requested' || order.status === 'accepted';
+  order.status !== 'done' && order.status !== 'cancelled';
+
+export const canCompleteOrder = (order: Pick<ServiceOrderRecord, 'status' | 'kitchenOutletId'>) =>
+  order.kitchenOutletId ? order.status === 'ready' : isOpen(order);
 
 /** `Massage ×2`; one of a service is just its name. */
 export const orderName = (order: Pick<ServiceOrderRecord, 'name' | 'quantity'>) =>

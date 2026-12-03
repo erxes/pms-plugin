@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { RowDateTime } from '~/components/DateRows.tsx';
 import { PanelForm, RowSelect, RowSwitch, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useAccess } from '~/lib/access.tsx';
 import { pick, checked, optional, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
@@ -102,7 +103,11 @@ export const CompleteForm = ({ task, done }: FormProps) => {
   );
 };
 
-export const InspectForm = ({ task, done }: FormProps) => {
+export const InspectForm = ({
+  task,
+  done,
+  initialResult = 'pass',
+}: FormProps & { initialResult?: 'pass' | 'fail' }) => {
   const { t } = useTranslation('pms');
   const inspect = useMutation(orpc.housekeeping.inspect.mutationOptions(useAfterSave(done)));
 
@@ -127,7 +132,7 @@ export const InspectForm = ({ task, done }: FormProps) => {
         name="result"
         options={RESULTS}
         names={{ pass: t('Passed'), fail: t('Failed: clean again') }}
-        defaultValue="pass"
+        defaultValue={initialResult}
       />
       <RowTextarea
         label={t('Notes')}
@@ -159,6 +164,7 @@ export const ReopenForm = ({ task, done }: FormProps) => {
 
 export const IssueForm = ({ task, done }: FormProps) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const report = useMutation(orpc.housekeeping.reportIssue.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
@@ -199,12 +205,14 @@ export const IssueForm = ({ task, done }: FormProps) => {
         options={PRIORITIES}
         defaultValue="normal"
       />
-      <RowSwitch
-        label={t('Out of order')}
-        hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
-        icon={FIELD_ICONS.room}
-        name="outOfOrder"
-      />
+      {can('pms.maintenance.manage') && (
+        <RowSwitch
+          label={t('Out of order')}
+          hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
+          icon={FIELD_ICONS.room}
+          name="outOfOrder"
+        />
+      )}
     </PanelForm>
   );
 };

@@ -10,7 +10,8 @@ import { fail, found } from '#/lib/errors.ts';
 import { timeIn } from '#/lib/dates.ts';
 import { writes } from '#/orpc.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
-import { folioOfReservation, postItems, roomCharges } from '#/modules/folios/models/model.ts';
+import { postItems, roomCharges } from '#/modules/folios/models/model.ts';
+import { roomFolioOf } from '#/modules/folios/services/groups.ts';
 import { assertDetailsGiven } from '#/modules/guests/rules/required.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import {
@@ -49,74 +50,81 @@ const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
   return guest.customerId;
 };
 
+export const Arriving = z.object({
+  reservationId: Id,
+  roomId: Id.optional(),
+  idVerified: z.boolean().default(false),
+  notes: Text.default(''),
+});
+
+/** Check in one confirmed reservation; a group checks in its rooms one by one in one transaction. */
+export const checkInReservation = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof Arriving>,
+) => {
+  const reservation = await lockReservation(tx, input.reservationId);
+
+  assertBefore(reservation, ['confirmed']);
+
+  const property = await loadProperty(tx, reservation.propertyId);
+  const rules = await rulesFor(tx, member, property);
+
+  if (rules.today < reservation.checkIn) {
+    throw fail(
+      'TOO_EARLY',
+      `${reservation.number} arrives on ${reservation.checkIn}: change its dates`,
+      { checkIn: reservation.checkIn },
+    );
+  }
+
+  if (rules.today >= reservation.checkOut) {
+    throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
+      checkOut: reservation.checkOut,
+    });
+  }
+
+  const place = await placeOf(tx, { ...reservation, roomId: input.roomId ?? reservation.roomId });
+
+  if (!place.room) throw fail('ROOM_REQUIRED', 'Assign a room first');
+
+  // A late arrival takes the room from today: a block that ended before does not refuse it.
+  const late = rules.today > reservation.checkIn && rules.today < reservation.checkOut;
+
+  await assertPlaceFree(
+    tx,
+    {
+      ...reservation,
+      checkIn: late ? rules.today : reservation.checkIn,
+      originalCheckIn: late ? reservation.checkIn : undefined,
+    },
+    place,
+  );
+  await assertReady(tx, place.room, rules.today);
+
+  const guestId = await primaryGuestOf(tx, reservation);
+
+  await assertDetailsGiven(tx, guestId, rules.requiredGuestDetails);
+
+  return arrive(tx, member, {
+    reservation,
+    room: place.room,
+    productId: place.booked.productId,
+    guestId,
+    idVerified: input.idVerified,
+    notes: input.notes,
+    early: rules.today === reservation.checkIn && timeIn(property.timezone) < rules.checkInTime,
+  });
+};
+
 export const checkIn = writes(PERMISSIONS.stayManage)
   .route({
     summary:
       'Check in a confirmed reservation to a ready room, mark it occupied and post room charges to the folio',
   })
-  .input(
-    z.object({
-      reservationId: Id,
-      roomId: Id.optional(),
-      idVerified: z.boolean().default(false),
-      notes: Text.default(''),
-    }),
-  )
+  .input(Arriving)
   .output(Stay)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const reservation = await lockReservation(tx, input.reservationId);
-
-    assertBefore(reservation, ['confirmed']);
-
-    const property = await loadProperty(tx, reservation.propertyId);
-    const rules = await rulesFor(tx, member, property);
-
-    if (rules.today < reservation.checkIn) {
-      throw fail(
-        'TOO_EARLY',
-        `${reservation.number} arrives on ${reservation.checkIn}: change its dates`,
-        { checkIn: reservation.checkIn },
-      );
-    }
-
-    if (rules.today >= reservation.checkOut) {
-      throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
-        checkOut: reservation.checkOut,
-      });
-    }
-
-    const place = await placeOf(tx, { ...reservation, roomId: input.roomId ?? reservation.roomId });
-
-    if (!place.room) throw fail('ROOM_REQUIRED', 'Assign a room first');
-
-    // A late arrival takes the room from today: a block that ended before does not refuse it.
-    const late = rules.today > reservation.checkIn && rules.today < reservation.checkOut;
-
-    await assertPlaceFree(
-      tx,
-      {
-        ...reservation,
-        checkIn: late ? rules.today : reservation.checkIn,
-        originalCheckIn: late ? reservation.checkIn : undefined,
-      },
-      place,
-    );
-    await assertReady(tx, place.room, rules.today);
-
-    const guestId = await primaryGuestOf(tx, reservation);
-
-    await assertDetailsGiven(tx, guestId, rules.requiredGuestDetails);
-
-    return arrive(tx, member, {
-      reservation,
-      room: place.room,
-      productId: place.booked.productId,
-      guestId,
-      idVerified: input.idVerified,
-      notes: input.notes,
-      early: rules.today === reservation.checkIn && timeIn(property.timezone) < rules.checkInTime,
-    });
-  });
+  .handler(({ input, context: { tx, member } }) => checkInReservation(tx, member, input));
 
 interface Arrival {
   reservation: ReservationRow;
@@ -163,7 +171,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
     reason: `Check-in ${reservation.number}`,
   });
 
-  const folio = await folioOfReservation(tx, reservation.id);
+  const folio = await roomFolioOf(tx, reservation);
 
   await postItems(
     tx,

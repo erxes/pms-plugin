@@ -239,6 +239,20 @@
       "when": 1796225143948,
       "tag": "0033_reservation_company",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1796239529196,
+      "tag": "0034_hotel_operations",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1796242585927,
+      "tag": "0035_detach_cancelled_folios",
+      "breakpoints": true
     }
   ]
 }

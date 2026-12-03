@@ -1,5 +1,6 @@
-import { and, count, eq, inArray, isNull, notInArray, notLike, or } from 'drizzle-orm';
+import { and, count, eq, inArray, isNull, notInArray, notLike, or, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import { accountingPostings } from '#/db/schema/accounting.ts';
 import { checks } from '#/db/schema/checks.ts';
 import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { guestOrders } from '#/db/schema/guestOrders.ts';
@@ -142,6 +143,16 @@ export const removeReservations = async (tx: Tx, propertyId: string) => {
   const billed = tx.select({ id: folios.id }).from(folios).where(eq(folios.propertyId, propertyId));
   const stayed = tx.select({ id: stays.id }).from(stays).where(eq(stays.propertyId, propertyId));
 
+  // Backfill locks each folio before queuing it. Finish any such write before cancelling it.
+  await billed.orderBy(folios.id).for('update');
+  await tx
+    .update(accountingPostings)
+    .set({
+      folioId: null,
+      document: null,
+      version: sql`${accountingPostings.version} + (${accountingPostings.document} is not null)::int`,
+    })
+    .where(inArray(accountingPostings.folioId, billed));
   await tx.delete(folioItems).where(inArray(folioItems.folioId, billed));
   await tx.delete(folioPayments).where(inArray(folioPayments.folioId, billed));
   await tx.delete(folios).where(eq(folios.propertyId, propertyId));

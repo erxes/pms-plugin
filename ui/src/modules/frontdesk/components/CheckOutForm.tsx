@@ -3,7 +3,7 @@ import { todayIn } from '@pms/api/dates';
 import { earlyDepartureDay } from '@pms/api/stay-dates';
 import { IconCash, IconLink } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, useRecordPanel } from 'erxes-ui';
+import { Button, useOpenRecord, useRecordPanel } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailSection, PanelForm, RowSwitch } from '~/components/Panel.tsx';
@@ -11,6 +11,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods, useSettings } from '~/lib/settings.ts';
+import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from '@/folios/components/PaymentForms.tsx';
 import type { FormProps } from '@/frontdesk/types/stayForm.ts';
@@ -144,6 +145,25 @@ const CheckOutBalance = ({
   );
 };
 
+const MasterBill = ({ id }: { id: string }) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const { open } = useOpenRecord();
+
+  return (
+    can('pms.folio.view') && (
+      <Button
+        type="button"
+        variant="secondary"
+        size="sm"
+        onClick={() => open({ contentType: RECORDS.folio.type, contentId: id })}
+      >
+        {t('Master folio')}
+      </Button>
+    )
+  );
+};
+
 export const CheckOutForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
@@ -175,7 +195,8 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
         ? null
         : balance;
 
-  const leave = settle && (due ?? balance) > 0 && can('pms.folio.close');
+  const otherDue = quoted && quoted.folioId !== folio.id ? quoted : null;
+  const leave = settle && (otherDue?.balance ?? due ?? balance) > 0 && can('pms.folio.close');
   const busy = checkOut.isPending || current.isFetching;
   const refresh = () => void current.refetch({ cancelRefetch: false });
 
@@ -201,7 +222,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
       save={save}
       onCancel={done}
       pending={busy}
-      error={(quoted ? null : checkOut.error) ?? current.error}
+      error={(quoted && !otherDue ? null : checkOut.error) ?? current.error}
       submit={t('Check out')}
     >
       {early && (
@@ -215,6 +236,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
         />
       )}
       <CheckOutBalance folio={folio} due={due} busy={busy} pay={setPayment} refresh={refresh} />
+      {otherDue && <MasterBill id={otherDue.folioId} />}
       {leave && (
         <RowSwitch
           label={t('Leave balance')}

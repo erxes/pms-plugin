@@ -7,6 +7,7 @@ import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { callsCore } from '#/orpc.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
+import { queueFolio } from '#/modules/accounting/queue.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan } from '#/modules/rates/services/quote.ts';
@@ -125,6 +126,8 @@ const importFolio = async (
       })
       .where(eq(folios.id, folio.id));
   }
+
+  await queueFolio(tx, member.orgId, folio);
 };
 
 /**

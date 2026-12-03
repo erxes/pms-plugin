@@ -8,6 +8,7 @@ export const REPORT_SECTIONS = [
   'sales',
   'channels',
   'staff',
+  'outstanding',
   'closed',
 ] as const;
 

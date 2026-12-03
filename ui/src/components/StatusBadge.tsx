@@ -9,6 +9,7 @@ const VARIANTS: Record<string, Variant> = {
   overdue: 'warning',
   requested: 'warning',
   accepted: 'info',
+  ready: 'success',
   booked: 'info',
   seated: 'success',
   open: 'info',

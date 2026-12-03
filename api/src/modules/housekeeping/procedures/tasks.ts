@@ -4,6 +4,7 @@ import { publishEvent } from '#/db/outbox.ts';
 import { PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
 import { writes } from '#/orpc.ts';
 import { get, list } from '../queries/list.ts';
+import { mine } from '../queries/mine.ts';
 import { reportIssue } from '../services/issues.ts';
 import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { Id, Text } from '#/lib/validation.ts';
@@ -21,7 +22,7 @@ import { complete, inspect, reopen } from '../services/cleaning.ts';
 const create = writes(PERMISSIONS.housekeepingManage)
   .route({
     summary:
-      'Create a housekeeping task for a room, optionally assigned, with a due ISO date-time and checklist',
+      'Create a housekeeping task for a room, optionally assigned, with a due ISO date-time and checklist (left out, its room type’s)',
   })
   .input(
     z.object({
@@ -31,7 +32,7 @@ const create = writes(PERMISSIONS.housekeepingManage)
       assigneeId: Id.nullable().default(null),
       dueAt: z.coerce.date().nullable().default(null),
       notes: Text.default(''),
-      checklist: Checklist.default([]),
+      checklist: Checklist.optional(),
     }),
   )
   .output(Task)
@@ -126,6 +127,7 @@ const cancel = writes(PERMISSIONS.housekeepingManage)
 export const housekeepingProcedures = {
   get,
   list,
+  mine,
   create,
   assign,
   start,

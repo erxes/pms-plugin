@@ -30,6 +30,9 @@ test('the overview counts the hotel’s day and opens an arrival', async ({ page
   // Tonight two of the three rooms are taken.
   await expect(main).toContainText(/Зарсан өрөө\s*2 \/ 3/u);
   await expect(main).toContainText(/Дүүргэлт\s*66\.7%/u);
+  await expect(main.getByRole('heading', { name: 'Өнөөдрийн гүйцэтгэл' })).toBeVisible();
+  await expect(main).toContainText(/Хамгийн олон захиалсан өрөөний төрөл\s*Стандарт/u);
+  await expect(main.getByRole('heading', { name: 'Дараагийн 7 шөнө' })).toBeVisible();
   await expectMongolian(page);
   await expectAccessible(page);
 

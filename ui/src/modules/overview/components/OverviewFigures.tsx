@@ -1,3 +1,4 @@
+import { useAccess } from '~/lib/access.tsx';
 import { IconBed, IconCash, IconChartBar, IconCoins, IconReceipt } from '@tabler/icons-react';
 import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -98,6 +99,7 @@ export const TodayFigures = ({ overview, propertyId }: Props) => {
 export const Operations = ({ overview, propertyId }: Props) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
+  const { can } = useAccess();
 
   return (
     <Group title={t('Operations')}>
@@ -112,10 +114,22 @@ export const Operations = ({ overview, propertyId }: Props) => {
           to={linkOf('maintenance', propertyId)}
           value={format.number(overview.maintenanceOpen)}
         />
+        {overview.maintenanceOverdue > 0 && (
+          <Figure
+            label={t('Overdue maintenance')}
+            to={linkOf('maintenance', propertyId)}
+            value={format.number(overview.maintenanceOverdue)}
+            tone="warning"
+          />
+        )}
         <OutstandingStats
           outstanding={overview.outstanding}
           currency={overview.currency}
-          to={linkOf('folios', propertyId)}
+          to={
+            can('pms.report.view')
+              ? `/pms/reports${propertySearch(propertyId)}&section=outstanding`
+              : linkOf('folios', propertyId)
+          }
         />
       </FigureGrid>
     </Group>

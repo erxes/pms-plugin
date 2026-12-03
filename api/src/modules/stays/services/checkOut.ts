@@ -10,68 +10,133 @@ import { timeIn } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
 import { closeIfSettled, totalOf } from '#/modules/folios/services/balances.ts';
 import { voidPendingInvoices } from '#/modules/folios/services/invoices.ts';
-import { folioOfReservation } from '#/modules/folios/models/model.ts';
+import { folioOfReservation, type FolioRow, lockFolio } from '#/modules/folios/models/model.ts';
+import { groupStillStaying } from '#/modules/folios/services/groups.ts';
+import { placeOf } from '#/modules/reservations/services/place.ts';
 import { createTask } from '#/modules/housekeeping/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { lockReservation, type ReservationRow } from '#/modules/reservations/models/model.ts';
 import { changeRoomStatus, loadRoom } from '#/modules/rooms/services/status.ts';
 import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { Id } from '#/lib/validation.ts';
+import { lockDepartureFolios } from './departureFolios.ts';
 import { leaveEarly } from './leaveEarly.ts';
 import { lockStay, Stay, stayColumns } from '../models/model.ts';
 
+export const Departing = z.object({
+  leaveBalance: z.boolean().default(false),
+  waiveFee: z.boolean().default(false),
+});
+
+const CheckOut = Departing.extend({ id: Id });
+
+const departureBalance = async (
+  tx: Tx,
+  member: PluginMember,
+  folio: FolioRow,
+  settleAtCheckOut: boolean,
+  leaveBalance: boolean,
+) => {
+  const { balance } = await totalOf(tx, folio.id);
+
+  if (balance > 0 && settleAtCheckOut && !leaveBalance) {
+    throw fail('BALANCE_DUE', `Folio ${folio.number} is not paid in full`, {
+      balance,
+      folioId: folio.id,
+    });
+  }
+
+  if (balance > 0 && settleAtCheckOut) {
+    needs(member, PERMISSIONS.folioClose, 'check out with a balance');
+  }
+
+  return balance;
+};
+
+export const prepareDeparture = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof CheckOut>,
+  lockedFolios?: FolioRow[],
+) => {
+  const stay = await lockStay(tx, input.id);
+
+  if (stay.status !== 'in_house')
+    throw fail('WRONG_STATUS', 'This guest has already checked out', { status: stay.status });
+
+  const reservation = await lockReservation(tx, stay.reservationId);
+
+  await placeOf(tx, reservation);
+  await assertNoOpenOrders(tx, reservation);
+
+  const property = await loadProperty(tx, stay.propertyId);
+  const rules = await rulesFor(tx, member, property);
+  const bills = lockedFolios ?? (await lockDepartureFolios(tx, [reservation]));
+
+  const folio = found(
+    bills.find((bill) => bill.reservationId === reservation.id),
+    'folio',
+  );
+
+  const master = reservation.groupId
+    ? bills.find(
+        (bill) =>
+          bill.propertyId === reservation.propertyId && bill.groupId === reservation.groupId,
+      )
+    : undefined;
+
+  const early = await leaveEarly(tx, member, {
+    reservation,
+    folio: master ?? folio,
+    bills,
+    today: rules.today,
+    waiveFee: input.waiveFee,
+  });
+
+  const late =
+    rules.today > reservation.checkOut ||
+    (rules.today === reservation.checkOut && timeIn(property.timezone) > rules.checkOutTime);
+
+  return {
+    stayId: stay.id,
+    reservation,
+    early,
+    late,
+    folio,
+    master,
+    settle: rules.settleAtCheckOut,
+  };
+};
+
+export const finishDeparture = async (
+  tx: Tx,
+  member: PluginMember,
+  prepared: Awaited<ReturnType<typeof prepareDeparture>>,
+  leaveBalance: boolean,
+) => {
+  const { folio, master, settle, ...details } = prepared;
+  const checkBalance = (bill: FolioRow) => departureBalance(tx, member, bill, settle, leaveBalance);
+  const balance = await checkBalance(folio);
+  const departed = await depart(tx, member, { ...details, balance });
+
+  if (master && !(await groupStillStaying(tx, master))) {
+    const due = await checkBalance(master);
+    await closeIfSettled(tx, await lockFolio(tx, master.id), member.userId);
+
+    if (due <= 0) await voidPendingInvoices(tx, member.orgId, master.id);
+  }
+
+  return departed;
+};
+
 export const checkOut = writes(PERMISSIONS.stayManage)
-  .route({
-    summary:
-      'Check out an in-house stay; the room turns dirty, an early leave may charge a fee, an unpaid folio may refuse',
-  })
-  .input(
-    z.object({
-      id: Id,
-      leaveBalance: z.boolean().default(false),
-      waiveFee: z.boolean().default(false),
-    }),
-  )
+  .route({ summary: 'Check out an in-house stay, free the room and settle its folios' })
+  .input(CheckOut)
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
-    const stay = await lockStay(tx, input.id);
+    const departure = await prepareDeparture(tx, member, input);
 
-    if (stay.status !== 'in_house')
-      throw fail('WRONG_STATUS', 'This guest has already checked out', { status: stay.status });
-
-    const reservation = await lockReservation(tx, stay.reservationId);
-
-    await assertNoOpenOrders(tx, reservation);
-
-    const property = await loadProperty(tx, stay.propertyId);
-    const rules = await rulesFor(tx, member, property);
-    const folio = await folioOfReservation(tx, reservation.id);
-
-    const early = await leaveEarly(tx, member, {
-      reservation,
-      folio,
-      today: rules.today,
-      waiveFee: input.waiveFee,
-    });
-
-    const { balance } = await totalOf(tx, folio.id);
-
-    if (balance > 0 && rules.settleAtCheckOut && !input.leaveBalance) {
-      throw fail('BALANCE_DUE', `Folio ${folio.number} is not paid in full`, {
-        balance,
-        folioId: folio.id,
-      });
-    }
-
-    if (balance > 0 && rules.settleAtCheckOut) {
-      needs(member, PERMISSIONS.folioClose, 'check out with a balance');
-    }
-
-    const late =
-      rules.today > reservation.checkOut ||
-      (rules.today === reservation.checkOut && timeIn(property.timezone) > rules.checkOutTime);
-
-    return depart(tx, member, { stayId: stay.id, reservation, balance, late, early });
+    return finishDeparture(tx, member, departure, input.leaveBalance);
   });
 
 interface Departure {

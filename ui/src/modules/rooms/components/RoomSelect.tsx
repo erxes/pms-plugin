@@ -6,6 +6,7 @@ import { useRoomOptions } from '@/rooms/hooks/useRoomOptions.ts';
 import type { RoomSelectProps } from '@/rooms/types/pickers.ts';
 
 export const RoomSelect = ({
+  name = 'roomId',
   propertyId,
   roomTypeId,
   exclude,
@@ -30,7 +31,7 @@ export const RoomSelect = ({
       key={`${propertyId ?? ''}-${roomTypeId ?? ''}`}
       label={label ?? t('Room')}
       icon={FIELD_ICONS.room}
-      name="roomId"
+      name={name}
       required={!noneLabel}
       options={noneLabel ? [NO_ROOM, ...ids] : ids}
       names={noneLabel ? { ...names, [NO_ROOM]: noneLabel } : names}

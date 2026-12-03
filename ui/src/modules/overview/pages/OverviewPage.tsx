@@ -9,6 +9,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Headline, Operations, TodayFigures } from '@/overview/components/OverviewFigures.tsx';
+import { Performance } from '@/overview/components/Performance.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
 import { TodayBoard } from '@/overview/components/TodayBoard.tsx';
 
@@ -92,6 +93,9 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
               <Operations overview={overview.data} propertyId={property.id} />
             </div>
             {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
+            {can('pms.report.view') && (
+              <Performance propertyId={property.id} today={overview.data.today} />
+            )}
           </>
         ) : (
           <GettingStarted propertyId={property.id} />
@@ -121,7 +125,7 @@ export const OverviewPage = () => {
       crumbs={[{ label: t('Overview') }]}
       actions={
         <>
-          <RefreshButton queryKeys={[orpc.report.overview.key(), orpc.stay.board.key()]} />
+          <RefreshButton queryKeys={[orpc.report.key(), orpc.stay.board.key()]} />
           {frontDesk}
         </>
       }

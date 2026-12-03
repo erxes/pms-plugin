@@ -281,6 +281,9 @@ export const fakeCore = {
     return {
       customers: customers(data),
       products: products(data),
+      productCategories: {
+        list: async () => ({ data: [...data.categoryNames].map(([id, name]) => ({ id, name })) }),
+      },
       files: files(data),
       ...fakeAudience(data),
       payments: fakePayments(org),

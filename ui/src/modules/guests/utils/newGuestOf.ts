@@ -1,10 +1,10 @@
 import { text } from '~/lib/form.ts';
 
-export const newGuestOf = (form: FormData) => ({
-  firstName: text(form, 'firstName'),
-  lastName: text(form, 'lastName'),
-  phone: text(form, 'phone'),
-  email: text(form, 'email'),
+export const newGuestOf = (form: FormData, prefix = '') => ({
+  firstName: text(form, `${prefix}firstName`),
+  lastName: text(form, `${prefix}lastName`),
+  phone: text(form, `${prefix}phone`),
+  email: text(form, `${prefix}email`),
 });
 
 export const splitName = (name: string) => {

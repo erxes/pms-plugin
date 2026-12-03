@@ -9,6 +9,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import type { Column } from '@/reports/types/table.ts';
+import { CategorySales } from './CategorySales.tsx';
 import { DataList } from './DataList.tsx';
 import { roomTypeColumnsOf } from './ForecastReport.tsx';
 import { Count } from './ReportTables.tsx';
@@ -90,6 +91,7 @@ export const SalesReport = ({ input }: { input: Input }) => {
           rowKey={(row) => row.roomTypeId}
         />
       </Group>
+      <CategorySales input={input} />
       <Group title={t('Money taken')}>
         <DataList
           rows={report.data.payments}
