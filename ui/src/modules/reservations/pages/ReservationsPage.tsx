@@ -82,6 +82,25 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
   ];
 };
 
+const BookingGuest = ({ row }: { row: ReservationListed }) => {
+  const { t } = useTranslation('pms');
+
+  const kind = row.groupId
+    ? row.companyId
+      ? t('booking-company-group', 'Company group')
+      : t('Group')
+    : row.companyId
+      ? t('Company')
+      : t('booking-individual', 'Individual');
+
+  return (
+    <>
+      <GuestName name={row.guestName} />
+      <span className="block text-xs text-muted-foreground">{kind}</span>
+    </>
+  );
+};
+
 /** Sized to fit beside both sidebars on a 1280px screen; a wider one stretches them. */
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationListed>[] => {
   const { t } = useTranslation('pms');
@@ -95,15 +114,17 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
         <RowButton onClick={() => onOpen(row.id)}>{row.number}</RowButton>
       </TextCell>
     )),
-    col('guest', t('Guest'), FIELD_ICONS.guests, 60, (row) => (
+    col('guest', t('Guest'), FIELD_ICONS.guests, 76, (row) => (
       <TextCell>
-        <GuestName name={row.guestName} />
+        <BookingGuest row={row} />
       </TextCell>
     )),
-    col('roomType', t('Room type'), FIELD_ICONS.roomType, 62, (row) => (
-      <TextCell>{row.roomTypeName}</TextCell>
+    col('room', t('Room'), FIELD_ICONS.room, 84, (row) => (
+      <TextCell>
+        {row.roomNumber ?? t('Unassigned')}
+        <span className="block text-xs text-muted-foreground">{row.roomTypeName}</span>
+      </TextCell>
     )),
-    col('room', t('Room'), FIELD_ICONS.room, 38, (row) => <TextCell>{row.roomNumber}</TextCell>),
     col('stay', t('Stay'), FIELD_ICONS.date, 66, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />

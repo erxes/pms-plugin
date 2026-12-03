@@ -87,7 +87,11 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     )),
     column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 180, (row) => (
       <TextCell>
-        <DateTimeText value={row.wantedAt} timezone={row.timezone} />
+        {row.wantedAt ? (
+          <DateTimeText value={row.wantedAt} timezone={row.timezone} />
+        ) : (
+          t('service-unscheduled', 'Time not set')
+        )}
       </TextCell>
     )),
     column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 110, (row) => (
@@ -96,6 +100,15 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 120, (row) => (
       <TextCell align="end">
         <Money amount={row.quantity * row.unitPrice} currency={row.currency} />
+      </TextCell>
+    )),
+    column<Row>('chargedAmount', t('Charged'), FIELD_ICONS.folio, 130, (row) => (
+      <TextCell align="end">
+        {row.chargedAmount === null ? (
+          '—'
+        ) : (
+          <Money amount={row.chargedAmount} currency={row.currency} />
+        )}
       </TextCell>
     )),
     column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 160, (row) => (

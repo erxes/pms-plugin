@@ -136,8 +136,11 @@ const NewOrderForm = ({
       <Fields />
       {room && (
         <RowSwitch
-          label={t('Out of order')}
-          hint={t('out-of-order-hint', 'Nobody can book the room until the order is done')}
+          label={t('maintenance-block-bookings', 'Block room bookings')}
+          hint={t(
+            'maintenance-block-days',
+            'The room is blocked for the planned dates, including the last day. Without an end date the block stays until it is released.',
+          )}
           icon={FIELD_ICONS.room}
           name="outOfOrder"
         />

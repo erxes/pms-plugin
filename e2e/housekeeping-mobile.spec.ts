@@ -28,9 +28,8 @@ test('a cleaner completes a room checklist from a phone and cannot open reports'
 
   const row = page
     .getByRole('listitem')
-    .filter({ has: page.getByRole('button', { name: 'Эхлүүлэх' }) });
+    .filter({ has: page.getByRole('heading', { name: '201 өрөө', exact: true }) });
 
-  await expect(row).toContainText('201');
   await saves(page, 'housekeeping/start', row.getByRole('button', { name: 'Эхлүүлэх' }));
   await page.reload();
   await page.getByRole('button', { name: 'Асуудал мэдэгдэх' }).click();
@@ -39,7 +38,7 @@ test('a cleaner completes a room checklist from a phone and cannot open reports'
     .locator('form')
     .filter({ has: page.getByRole('textbox', { name: 'Юу болсон' }) });
 
-  await expect(issue.getByRole('switch', { name: 'Эвдрэлтэй' })).toHaveCount(0);
+  await expect(issue.getByRole('switch', { name: 'Өрөөг захиалгад хаах' })).toHaveCount(0);
   await issue.getByRole('textbox', { name: 'Юу болсон' }).fill('Угаалтуурын цорго дусалж байна.');
   await saves(
     page,

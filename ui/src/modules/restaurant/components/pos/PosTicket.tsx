@@ -1,9 +1,8 @@
-import { IconChefHat, IconDots, IconReceipt2, IconUsers } from '@tabler/icons-react';
-import { Button, Dialog, DropdownMenu, useOpenRecord } from 'erxes-ui';
-import { type ReactNode, useState } from 'react';
+import { IconChefHat, IconDots, IconUsers } from '@tabler/icons-react';
+import { Button, Dialog, DropdownMenu, Kbd, useOpenRecord, usePageHotkey } from 'erxes-ui';
+import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DetailAction } from '~/components/Actions.tsx';
-import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -11,86 +10,8 @@ import { RECORDS } from '~/lib/records.ts';
 import { useCheckActions, useSendToKitchen } from '@/restaurant/components/CheckPanel.tsx';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { LineDialog } from './LineDialog.tsx';
-import { PayDialog } from './PayDialog.tsx';
-
-const LINE_TONES: Record<CheckLine['status'], string> = {
-  new: 'bg-warning/15 text-warning-text',
-  sent: 'bg-muted text-muted-foreground',
-  ready: 'bg-success/15 text-success-text',
-  served: 'text-muted-foreground',
-};
-
-const LineState = ({ status }: { status: CheckLine['status'] }) => {
-  const { t } = useTranslation('pms');
-
-  const names = {
-    new: t('line-new', 'New'),
-    sent: t('line-sent', 'Cooking'),
-    ready: t('line-ready', 'Ready'),
-    served: t('line-served', 'Served'),
-  };
-
-  return (
-    <span className={`self-start rounded-sm px-1.5 text-xs font-medium ${LINE_TONES[status]}`}>
-      {names[status]}
-    </span>
-  );
-};
-
-const Lines = ({
-  check,
-  onPick,
-}: {
-  check: CheckRecord;
-  onPick: ((line: CheckLine) => void) | null;
-}) => {
-  const { t } = useTranslation('pms');
-
-  if (!check.lines.length) {
-    return (
-      <div className="flex flex-1 items-center justify-center p-4">
-        <Blank
-          icon={IconReceipt2}
-          title={t('check-empty', 'Nothing on the check yet')}
-          hint={
-            check.status === 'open'
-              ? onPick && t('pos-empty-check', 'Tap a dish or drink to add it.')
-              : t('pos-check-closed', 'This check is closed: nothing more goes on it.')
-          }
-        />
-      </div>
-    );
-  }
-
-  return (
-    <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
-      {check.lines.map((line) => (
-        <li key={line.id}>
-          <button
-            type="button"
-            className="flex w-full items-start gap-2.5 px-3 py-2 text-left text-sm hover:bg-accent disabled:hover:bg-transparent"
-            disabled={!onPick}
-            onClick={() => onPick?.(line)}
-          >
-            <span className="w-5 flex-none font-semibold tabular-nums">{line.quantity}</span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span className="font-medium wrap-anywhere">{line.name}</span>
-              {line.note && (
-                <span className="text-xs text-muted-foreground italic wrap-anywhere">
-                  {line.note}
-                </span>
-              )}
-              <LineState status={line.status} />
-            </span>
-            <span className="flex-none tabular-nums">
-              <Money amount={line.quantity * line.unitPrice} currency={check.currency} />
-            </span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-};
+import { PosPayment } from './PosPayment.tsx';
+import { PosCartLines } from './PosCartLines.tsx';
 
 const Row = ({
   label,
@@ -188,9 +109,11 @@ const Heading = ({ check }: { check: CheckRecord }) => {
 
   return (
     <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
-      <h2 className="text-base font-semibold">
-        {check.tableName ? t('Table {{table}}', { table: check.tableName }) : check.number}
-      </h2>
+      {check.tableName && (
+        <h2 className="text-base font-semibold">
+          {t('Table {{table}}', { table: check.tableName })}
+        </h2>
+      )}
       {check.covers && (
         <span className="flex items-center gap-1 text-sm text-muted-foreground">
           <IconUsers className="size-3.5" aria-hidden />
@@ -200,12 +123,68 @@ const Heading = ({ check }: { check: CheckRecord }) => {
       {check.status !== 'open' && <StatusBadge status={check.status} />}
       <button
         type="button"
-        className="ml-auto text-sm text-muted-foreground hover:underline"
+        className={
+          check.tableName
+            ? 'ms-auto text-sm text-muted-foreground hover:underline'
+            : 'text-base font-semibold hover:underline'
+        }
         onClick={() => open({ contentType: RECORDS.check.type, contentId: check.id })}
       >
         {check.number}
       </button>
     </header>
+  );
+};
+
+const CheckoutActions = ({
+  check,
+  busy,
+  canPay,
+  actions,
+  pay,
+  onSend,
+  onPay,
+}: {
+  check: CheckRecord;
+  busy: boolean;
+  canPay: boolean;
+  actions: DetailAction[];
+  pay: RefObject<HTMLButtonElement | null>;
+  onSend: () => void;
+  onPay: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <div className="flex flex-col gap-2 border-t p-3">
+      <div className="flex gap-2">
+        <Button
+          variant="secondary"
+          className="flex-1"
+          disabled={!check.unsent || busy}
+          onClick={onSend}
+        >
+          <IconChefHat />
+          {t('Send to kitchen')}
+          {check.unsent > 0 && ` (${check.unsent})`}
+        </Button>
+        <More actions={actions} />
+      </div>
+      <Button
+        ref={pay}
+        size="lg"
+        className="h-12 w-full justify-between"
+        disabled={busy || !check.lines.length || !canPay}
+        onClick={onPay}
+      >
+        <span>
+          {t('Pay')} <Money amount={check.due} currency={check.currency} />
+        </span>
+        <Kbd className="hidden lg:block" aria-hidden>
+          F9
+        </Kbd>
+      </Button>
+    </div>
   );
 };
 
@@ -217,55 +196,53 @@ export const PosTicket = ({
   check,
   quickNotes,
   onSplit,
+  busy,
+  paying,
+  onPaying,
   onDone,
 }: {
   check: CheckRecord;
   quickNotes: string[];
   onSplit: (checkId: string) => void;
+  busy: boolean;
+  paying: boolean;
+  onPaying: (paying: boolean) => void;
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, readOnly } = useAccess();
   const [line, setLine] = useState<CheckLine>();
-  const [paying, setPaying] = useState(false);
+  const pay = useRef<HTMLButtonElement>(null);
   const send = useSendToKitchen();
   const actions = useCheckActions(check, { bill: false, onSplit });
-  const work = check.status === 'open' && can('pms.check.work');
+  const work = check.status === 'open' && can('pms.check.work') && !readOnly;
+
+  usePageHotkey('f9', () => pay.current?.click(), {
+    when: () => Boolean(pay.current?.offsetParent && !pay.current.disabled),
+  });
+
+  if (paying) return <PosPayment check={check} onClose={() => onPaying(false)} onDone={onDone} />;
 
   return (
-    <section
-      aria-label={t('Check')}
-      className="flex min-h-80 flex-col overflow-hidden rounded-lg border bg-background lg:min-h-0 lg:w-80 lg:flex-none"
-    >
+    <section aria-label={t('Check')} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <Heading check={check} />
-      <Lines check={check} onPick={work ? setLine : null} />
+      <PosCartLines check={check} busy={busy} onPick={work ? setLine : null} />
       <Totals check={check} />
       {work && (
-        <div className="flex gap-2 border-t p-2.5">
-          <Button
-            variant="secondary"
-            className="flex-1"
-            disabled={!check.unsent || send.isPending}
-            onClick={() => send.mutate({ id: check.id })}
-          >
-            <IconChefHat />
-            {t('Send')}
-            {check.unsent > 0 && ` (${check.unsent})`}
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={!check.lines.length || !can('pms.payment.manage')}
-            onClick={() => setPaying(true)}
-          >
-            {t('Pay')}
-          </Button>
-          <More actions={actions} />
-        </div>
+        <CheckoutActions
+          check={check}
+          busy={busy || send.isPending}
+          canPay={can('pms.payment.manage')}
+          actions={actions}
+          pay={pay}
+          onSend={() => send.mutate({ id: check.id })}
+          onPay={() => onPaying(true)}
+        />
       )}
       {!work && (
         <div className="flex gap-2 border-t p-2.5">
           <Button className="flex-1" onClick={onDone}>
-            {t('Back to the tables')}
+            {t('pos-new-check', 'New check')}
           </Button>
           <More actions={actions} />
         </div>
@@ -275,15 +252,6 @@ export const PosTicket = ({
         currency={check.currency}
         quickNotes={quickNotes}
         onClose={() => setLine(undefined)}
-      />
-      <PayDialog
-        check={check}
-        open={paying}
-        onClose={() => setPaying(false)}
-        onDone={() => {
-          setPaying(false);
-          onDone();
-        }}
       />
     </section>
   );

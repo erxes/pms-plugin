@@ -1,3 +1,4 @@
+import { useNow } from '~/lib/useNow.ts';
 import { IconCashRegister, IconChefHat } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { buttonVariants, Card, Skeleton } from 'erxes-ui';
@@ -17,7 +18,6 @@ import {
   FullScreenToggle,
   minutesSince,
   OutletTabs,
-  useNow,
   useWaitText,
 } from '@/restaurant/components/screen/Screen.tsx';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';

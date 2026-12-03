@@ -10,6 +10,7 @@ import { Badge, Button, Card, Skeleton } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaEmpty } from '~/components/Blank.tsx';
+import { DateTimeText } from '~/components/Cells.tsx';
 import { Page, PageContent, ErrorText } from '~/components/Page.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -108,10 +109,13 @@ const Row = ({ task }: { task: Mine }) => {
     <div className="flex w-full min-w-0 flex-col gap-3 p-4">
       <div className="flex min-w-0 items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="text-xl tabular-nums">{task.roomNumber}</div>
-          <div className="text-sm text-muted-foreground wrap-anywhere">
-            {[task.roomTypeName, name(task.type), task.propertyName].join(' · ')}
-          </div>
+          <h3 className="text-sm font-semibold wrap-anywhere">{name(task.type)}</h3>
+          {task.dueAt && (
+            <p className="text-sm text-muted-foreground">
+              {t('cleaning-due-at', 'Due by')}{' '}
+              <DateTimeText propertyId={task.propertyId} value={task.dueAt} />
+            </p>
+          )}
         </div>
         <div className="flex flex-wrap justify-end gap-1">
           <StatusBadge status={task.roomState} />
@@ -155,6 +159,7 @@ export const MyRoomsPage = () => {
   );
 
   const items = mine.data?.pages.flatMap((page) => page.items) ?? [];
+  const rooms = Map.groupBy(items, (task) => task.roomId);
 
   return (
     <Page
@@ -174,13 +179,30 @@ export const MyRoomsPage = () => {
         )}
         {items.length > 0 && (
           <ul className="grid gap-3 md:grid-cols-2">
-            {items.map((task) => (
-              <li key={task.id}>
-                <Card>
-                  <Row task={task} />
-                </Card>
-              </li>
-            ))}
+            {[...rooms].map(
+              ([roomId, [first, ...rest]]) =>
+                first && (
+                  <li key={roomId}>
+                    <Card className="min-w-0">
+                      <header className="border-b bg-muted/40 px-4 py-3">
+                        <h2 className="text-lg font-semibold tabular-nums">
+                          {t('Room {{number}}', { number: first.roomNumber })}
+                        </h2>
+                        <p className="text-sm text-muted-foreground">
+                          {first.roomTypeName} · {first.propertyName}
+                        </p>
+                      </header>
+                      <ul className="divide-y">
+                        {[first, ...rest].map((task) => (
+                          <li key={task.id}>
+                            <Row task={task} />
+                          </li>
+                        ))}
+                      </ul>
+                    </Card>
+                  </li>
+                ),
+            )}
           </ul>
         )}
         {mine.hasNextPage && (

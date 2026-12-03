@@ -1,10 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { type BoardDrop, StatusBoard } from '~/components/StatusBoard.tsx';
 import type { Inputs, Task } from '~/lib/api.ts';
+import { TaskDeadline } from './TaskDeadline.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -57,7 +57,7 @@ const TaskCard = ({ row: task }: { row: Task }) => {
       </div>
       {task.dueAt && (
         <span className="text-xs text-muted-foreground">
-          <DateTimeText propertyId={task.propertyId} value={task.dueAt} />
+          <TaskDeadline task={task} />
         </span>
       )}
     </>

@@ -1,6 +1,36 @@
 import { saves } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
+import type { Locator, Page } from '@playwright/test';
+
+const openFloor = async (page: Page) => {
+  await page.getByRole('button', { name: 'Ширээ ба нээлттэй чек' }).click();
+  const plan = page.getByRole('button', { name: 'Танхимын зураг', exact: true });
+
+  if ((await plan.getAttribute('aria-pressed')) !== 'true') await plan.click();
+};
+
+const expectFullscreenKeepsTicket = async (page: Page, ticket: Locator) => {
+  await page.getByRole('button', { name: 'Бүтэн дэлгэц', exact: true }).click();
+  await expect(ticket).toContainText('MNT 21,000.00');
+  await page.getByRole('button', { name: 'Бүтэн дэлгэцээс гарах' }).click();
+  await expect(ticket).toContainText('MNT 21,000.00');
+};
+
+const payWithCash = async (page: Page) => {
+  const ticket = page.getByRole('region', { name: 'Чек' });
+  await ticket.getByRole('button', { name: /^Төлөх / }).click();
+
+  const pay = page.getByRole('complementary', { name: 'Чек', exact: true });
+
+  await expectMongolian(pay);
+  await pay.getByRole('button', { name: 'MNT 50,000.00' }).click();
+  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*MNT\s29,000\.00/);
+  await expectAccessible(page);
+  await saves(page, 'check/pay', pay.getByRole('button', { name: 'Төлбөр авах' }));
+  await expect(pay).toContainText('Төлсөн');
+  await pay.getByRole('button', { name: 'Дууссан' }).click();
+};
 
 test('a waiter seats a table, sends the order to the kitchen and takes cash with change', async ({
   api,
@@ -35,7 +65,11 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
 
   await page.goto(`/pms/pos?property=${hotel.property.id}`);
 
-  // The floor opens on the hall's plan, each table named by what sits there.
+  const menu = page.getByRole('region', { name: 'Цэс', exact: true });
+  await expect(menu.getByRole('button', { name: /Цуйван/ })).toBeVisible();
+  await openFloor(page);
+
+  // The floor's plan names each table by what sits there.
   const two = page.getByRole('button', { name: /^2: / });
 
   await expect(two).toHaveAccessibleName('2: сул, 4 суудал');
@@ -52,13 +86,14 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   const ticket = page.getByRole('region', { name: 'Чек' });
 
   await expect(ticket).toContainText('Ширээ 2');
-  await page.getByRole('button', { name: drinks.name }).click();
+  await menu.getByRole('button', { name: drinks.name }).click();
   await expect(page.getByRole('button', { name: /Цуйван/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Сүүтэй цай/ }).click();
   await page.getByRole('button', { name: drinks.name }).click();
   await page.getByRole('button', { name: 'Бүгд' }).click();
   await page.getByRole('button', { name: /Цуйван/ }).click();
   await expect(ticket).toContainText('MNT 21,000.00');
+  await expectFullscreenKeepsTicket(page, ticket);
 
   // A note for the kitchen, with a tap.
   await ticket.getByRole('button', { name: /Цуйван/ }).click();
@@ -71,7 +106,7 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await expect(ticket).toContainText('Сонгиногүй');
   await expectAccessible(page);
 
-  await saves(page, 'check/send', ticket.getByRole('button', { name: /Илгээх/ }));
+  await saves(page, 'check/send', ticket.getByRole('button', { name: /^Гал тогоо руу илгээх/ }));
   await expect(ticket.getByText('Хийгдэж байна')).toHaveCount(2);
 
   // The kitchen marks the ticket ready, and the floor shows it waiting at the pass.
@@ -86,21 +121,13 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await expect(cook.getByRole('button', { name: 'Хүлээлгэн өгсөн' })).toBeVisible();
 
   await page.goto(`/pms/pos?property=${hotel.property.id}`);
+  await openFloor(page);
   await expect(two).toHaveAccessibleName('2: 1 чек, MNT 21,000.00');
   await two.click();
 
   // 21 000 in cash from a 50 000 note: 29 000 back.
-  await ticket.getByRole('button', { name: 'Төлөх', exact: true }).click();
-
-  const pay = page.getByRole('dialog');
-
-  await expectMongolian(pay);
-  await pay.getByRole('button', { name: 'MNT 50,000.00' }).click();
-  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*MNT\s29,000\.00/);
-  await expectAccessible(page);
-  await saves(page, 'check/pay', pay.getByRole('button', { name: 'Төлбөр авах' }));
-  await expect(pay).toContainText('Төлсөн');
-  await pay.getByRole('button', { name: 'Дууссан' }).click();
+  await payWithCash(page);
+  await openFloor(page);
   await expect(two).toHaveAccessibleName('2: сул, 4 суудал');
 
   const [paid] = (await pms.check.list({ outletId: outlet.id })).items;

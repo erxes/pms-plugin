@@ -61,6 +61,7 @@ const ReservationWizard = ({
           onGuest={draft.setGuest}
           hidden={step === 'stay'}
           roomId={roomId}
+          companyId={given(defaults.companyId)}
         />
       )}
     </ReservationStepForm>

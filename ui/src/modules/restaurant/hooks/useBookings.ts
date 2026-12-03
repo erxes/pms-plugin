@@ -1,3 +1,4 @@
+import { useNow } from '~/lib/useNow.ts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useOpenRecord, toast } from 'erxes-ui';
 import { useAccess } from '~/lib/access.tsx';
@@ -5,7 +6,6 @@ import { useErrorText } from '~/lib/errors.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { useTranslation } from 'react-i18next';
-import { useNow } from '@/restaurant/components/screen/Screen.tsx';
 
 /** Other staff book and seat tables too, so the bookings are read again now and then. */
 const REFRESH_MS = 30_000;

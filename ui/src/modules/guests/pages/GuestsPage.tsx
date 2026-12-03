@@ -17,8 +17,9 @@ type Row = Guest & { id: string };
 
 const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
 
-  return [
+  const fields: TListFilterField[] = [
     { path: 'subject.name', label: t('Name'), type: 'text', icon: FIELD_ICONS.name },
     { path: 'subject.phone', label: t('Phone'), type: 'text', icon: FIELD_ICONS.phone },
     { path: 'subject.email', label: t('Email'), type: 'text', icon: FIELD_ICONS.email },
@@ -30,6 +31,21 @@ const useFields = (): TListFilterField[] => {
     },
     { path: 'subject.createdAt', label: t('Added'), type: 'date', icon: FIELD_ICONS.date },
   ];
+
+  if (can('pms.reservation.view')) {
+    fields.push({
+      path: 'subject.bookedBy',
+      label: t('Booked by'),
+      type: 'select',
+      icon: FIELD_ICONS.company,
+      options: [
+        { value: 'company', label: t('Company bookings') },
+        { value: 'individual', label: t('Individual bookings') },
+      ],
+    });
+  }
+
+  return fields;
 };
 
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] => {

@@ -84,7 +84,7 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
       {overview.data &&
         (hasRooms ? (
           <>
-            <Headline overview={overview.data} />
+            <Headline overview={overview.data} propertyName={property.name} />
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />

@@ -49,7 +49,7 @@ export const AssignForm = ({ task, done }: FormProps) => {
         defaultValue={task.priority}
       />
       <RowDateTime
-        label={t('Due')}
+        label={t('cleaning-deadline', 'Cleaning deadline')}
         icon={FIELD_ICONS.date}
         name="dueAt"
         key={timezone}

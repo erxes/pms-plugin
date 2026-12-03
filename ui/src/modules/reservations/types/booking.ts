@@ -50,6 +50,7 @@ export interface GuestStepProps extends GuestSelection {
   availability?: Availability;
   hidden: boolean;
   roomId?: string;
+  companyId?: string;
 }
 
 export interface OfferPriceProps {

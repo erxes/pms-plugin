@@ -5,9 +5,9 @@ import { stayName } from '@/services/utils/serviceOrder.ts';
 import type { StayListProps } from '@/services/types/orders.ts';
 
 /** Guests in the house, found by room, name or reservation number. */
-export const StayList = ({ checkAt, value, onPick }: StayListProps) => {
+export const StayList = ({ checkAt, propertyId, value, onPick }: StayListProps) => {
   const { t } = useTranslation('pms');
-  const { stays, setSearch, loading, error } = useInHouseStays(checkAt);
+  const { stays, setSearch, loading, error } = useInHouseStays(checkAt, propertyId);
 
   return (
     <EntityPicker

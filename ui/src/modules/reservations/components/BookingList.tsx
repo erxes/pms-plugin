@@ -1,11 +1,11 @@
-import { cn, RecordList, useOpenRecord } from 'erxes-ui';
+import { cn, RecordList, useFormat, useOpenRecord } from 'erxes-ui';
 import { type ReactNode, useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { QueueEmpty } from '@/frontdesk/types/board.ts';
 import type { ReservationListed } from '~/lib/api.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { Blank } from '~/components/Blank.tsx';
-import { DayText, RowButton } from '~/components/Cells.tsx';
+import { RowButton } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 
 interface Props<T extends ReservationListed> {
@@ -32,6 +32,7 @@ const Row = <T extends ReservationListed>({
   'renderGuest' | 'renderRoomState' | 'renderBalance' | 'late' | 'day'
 >) => {
   const { t } = useTranslation('pms');
+  const format = useFormat();
   const { open } = useOpenRecord();
   const overdue = late?.(row) ?? false;
   const roomState = renderRoomState?.(row);
@@ -62,14 +63,15 @@ const Row = <T extends ReservationListed>({
         <StatusBadge status={overdue ? 'overdue' : row.status} />
       </div>
       {renderBalance?.(row)}
-      <span
+      <time
+        dateTime={row[day]}
         className={cn(
-          'text-xs tabular-nums @lg:text-right',
+          'min-w-0 text-xs wrap-anywhere tabular-nums @lg:text-right',
           overdue ? 'text-warning-text' : 'text-muted-foreground',
         )}
       >
-        <DayText value={row[day]} />
-      </span>
+        {format.date(`${row[day]}T00:00:00`, 'MMM d')}
+      </time>
     </div>
   );
 };

@@ -1,6 +1,6 @@
-import { IconCircleCheck, IconPrinter, IconQrcodeOff } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, Dialog, Spinner, useMoney } from 'erxes-ui';
+import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
+import { Button, Spinner } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
@@ -9,27 +9,15 @@ import { useLabel } from '~/lib/format.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { useReceiptPrint } from '@/folios/components/FolioReceipts.tsx';
-import { inForce } from '@/folios/utils/receiptValues.ts';
 import { imageOf } from '@/folios/utils/paymentValues.ts';
 import { usePayCheck, type Requested } from '@/restaurant/hooks/usePayCheck.ts';
-import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
 import { isWaiting } from '@/restaurant/utils/pay.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
+import { DoneStage } from './PayDone.tsx';
+import { Due } from './PayDue.tsx';
 import { type Method, MethodPicker, type Tender, TenderEntry, TenderList } from './PayTender.tsx';
 
 const POLL_MS = 3000;
-
-const Due = ({ label, amount, currency }: { label: string; amount: number; currency: string }) => {
-  const money = useMoney();
-
-  return (
-    <div className="flex items-baseline justify-between gap-3">
-      <span className="text-sm text-muted-foreground">{label}</span>
-      <span className="text-lg font-semibold tabular-nums">{money(amount, currency)}</span>
-    </div>
-  );
-};
 
 /**
  * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
@@ -116,55 +104,6 @@ const QrStage = ({
   );
 };
 
-/** Paid: the change to hand back, and the receipt or the bill to print. */
-const DoneStage = ({
-  check,
-  change,
-  onDone,
-}: {
-  check: CheckRecord;
-  change: number;
-  onDone: () => void;
-}) => {
-  const { t } = useTranslation('pms');
-  const printCheck = usePrintCheck();
-  const printReceipt = useReceiptPrint();
-  const folioId = check.folioId ?? '';
-
-  const receipts = useQuery(
-    orpc.receipt.list.queryOptions({ input: { folioId }, enabled: Boolean(folioId) }),
-  );
-
-  const receipt = receipts.data?.find(inForce);
-
-  return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <IconCircleCheck className="size-10 text-success-text" aria-hidden />
-      <p className="font-semibold">{t('Paid')}</p>
-      {change > 0 && (
-        <Due label={t('Change to give back')} amount={change} currency={check.currency} />
-      )}
-      <div className="flex w-full flex-wrap justify-center gap-2">
-        {receipt && (
-          <Button
-            variant="outline"
-            disabled={printReceipt.isPending}
-            onClick={() => printReceipt.mutate({ id: receipt.id })}
-          >
-            <IconPrinter />
-            {t('Print the receipt')}
-          </Button>
-        )}
-        <Button variant="outline" onClick={() => printCheck.bill(check)}>
-          <IconPrinter />
-          {t('Print the bill')}
-        </Button>
-        <Button onClick={onDone}>{t('Done')}</Button>
-      </div>
-    </div>
-  );
-};
-
 /** The tenders so far and, while some is left, the way and the amount of the next one. */
 const Tenders = ({
   tendered,
@@ -223,10 +162,22 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
 
-  const { tendered, setTendered, owed, left, change, asked, paid, busy, error, ...act } =
-    usePayCheck(check);
+  const {
+    tendered,
+    setTendered,
+    owed,
+    left,
+    change,
+    asked,
+    paid,
+    busy,
+    error,
+    billedFolio,
+    ...act
+  } = usePayCheck(check);
 
-  if (paid) return <DoneStage check={check} change={change} onDone={onDone} />;
+  if (paid)
+    return <DoneStage check={check} change={change} billedFolio={billedFolio} onDone={onDone} />;
 
   if (asked) {
     return (
@@ -264,33 +215,34 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   );
 };
 
-export const PayDialog = ({
+export const PosPayment = ({
   check,
-  open,
   onClose,
   onDone,
 }: {
   check: CheckRecord;
-  open: boolean;
   onClose: () => void;
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Content className="max-h-dvh overflow-y-auto sm:max-w-md">
-        <Dialog.Header>
-          <Dialog.Title>
-            {t('Pay {{check}}', {
-              check: check.tableName
-                ? t('Table {{table}}', { table: check.tableName })
-                : check.number,
-            })}
-          </Dialog.Title>
-        </Dialog.Header>
-        {open && <Payer key={check.id} check={check} onDone={onDone} />}
-      </Dialog.Content>
-    </Dialog>
+    <>
+      <header className="flex items-center gap-2 border-b p-3">
+        <Button variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
+          <IconArrowLeft />
+        </Button>
+        <h2 className="text-base font-semibold">
+          {t('Pay {{check}}', {
+            check: check.tableName
+              ? t('Table {{table}}', { table: check.tableName })
+              : check.number,
+          })}
+        </h2>
+      </header>
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
+        <Payer key={check.id} check={check} onDone={onDone} />
+      </div>
+    </>
   );
 };

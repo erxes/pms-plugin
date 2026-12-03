@@ -1,4 +1,5 @@
 import { IconToolsKitchen2 } from '@tabler/icons-react';
+import { cn } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
@@ -45,39 +46,61 @@ export const MenuTile = ({
   item,
   disabled,
   onPick,
+  ordered = 0,
 }: {
   item: OutletItem;
   disabled: boolean;
   onPick: () => void;
-}) => (
-  <button
-    type="button"
-    className="flex flex-col overflow-hidden rounded-lg border bg-background text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50"
-    disabled={disabled}
-    onClick={onPick}
-  >
-    <span className="flex aspect-3/2 w-full items-center justify-center bg-muted">
-      {item.imageId ? (
-        <img src={imageUrl(item.imageId)} alt="" className="size-full object-cover" />
-      ) : (
-        <IconToolsKitchen2 className="size-6 text-muted-foreground" aria-hidden />
+  ordered?: number;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <button
+      type="button"
+      className={cn(
+        'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50',
+        ordered > 0 && 'border-primary',
       )}
-    </span>
-    <span className="flex flex-1 flex-col gap-0.5 p-2">
-      <span className="line-clamp-2 font-medium wrap-anywhere">{item.name}</span>
-      <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-        <span className="font-medium tabular-nums">
-          <Money amount={item.price} currency={item.currency} />
-        </span>
-        {item.prepMinutes ? (
-          <span className="whitespace-nowrap text-muted-foreground">
-            <Minutes count={item.prepMinutes} />
+      disabled={disabled}
+      onClick={onPick}
+    >
+      {ordered > 0 && (
+        <span className="absolute top-2 right-2 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground tabular-nums">
+          <span aria-hidden>{ordered}</span>
+          <span className="sr-only">
+            {t('pos-menu-ordered', '{{count}} on the check', { count: ordered })}
           </span>
-        ) : null}
+        </span>
+      )}
+      <span className="flex aspect-3/2 w-full items-center justify-center bg-muted">
+        {item.imageId ? (
+          <img
+            src={imageUrl(item.imageId)}
+            alt=""
+            loading="lazy"
+            className="size-full object-cover"
+          />
+        ) : (
+          <IconToolsKitchen2 className="size-6 text-muted-foreground" aria-hidden />
+        )}
       </span>
-    </span>
-  </button>
-);
+      <span className="flex flex-1 flex-col gap-0.5 p-2">
+        <span className="line-clamp-2 font-medium wrap-anywhere">{item.name}</span>
+        <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
+          <span className="font-medium tabular-nums">
+            <Money amount={item.price} currency={item.currency} />
+          </span>
+          {item.prepMinutes ? (
+            <span className="whitespace-nowrap text-muted-foreground">
+              <Minutes count={item.prepMinutes} />
+            </span>
+          ) : null}
+        </span>
+      </span>
+    </button>
+  );
+};
 
 /** The menu by category, a tile per dish or drink with its picture: a tap picks it. */
 export const MenuGrid = ({

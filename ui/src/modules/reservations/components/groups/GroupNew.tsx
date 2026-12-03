@@ -1,15 +1,18 @@
-import { addDays } from '@pms/api/dates';
+import { addDays, daysBetween } from '@pms/api/dates';
 import { useMutation } from '@tanstack/react-query';
-import { Button, PanelSection, type TRecordDraftProps } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, PanelSection, type TRecordDraftProps, useFormat } from 'erxes-ui';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RoomingGuest } from './RoomingGuest.tsx';
-import { GroupRate } from './GroupRate.tsx';
+import { type DraftRoom, GroupRoomDraft } from './GroupRoomDraft.tsx';
+import { GroupRoomSetup } from './GroupRoomSetup.tsx';
+import type { GroupQuote } from './GroupRate.tsx';
 import { CompanyRow } from '@/reservations/components/CompanyRow.tsx';
 import { roomingGuestOf } from '@/reservations/utils/roomingGuest.ts';
 import { roomOf } from '@/rooms/utils/roomOf.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
+import { type RoomPlan, MAX_GROUP_ROOMS } from '@/reservations/utils/groupRoomPlan.ts';
 import { type DayRange, RowRange } from '~/components/DateRows.tsx';
+import { Money } from '~/components/Cells.tsx';
 import { PanelForm, RowInput, RowSwitch } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -27,6 +30,12 @@ const allocationOf = (form: FormData, prefix: string) => ({
   children: int(form, `${prefix}children`),
 });
 
+const draftRoom = (plan: RoomPlan): DraftRoom => ({
+  ...plan,
+  id: crypto.randomUUID(),
+  children: 0,
+});
+
 const GroupBooker = ({
   companyId,
   today,
@@ -39,7 +48,6 @@ const GroupBooker = ({
   onDates: (next: DayRange) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
 
   return (
     <>
@@ -61,6 +69,16 @@ const GroupBooker = ({
         onChange={onDates}
       />
       <CompanyRow initial={companyId} />
+    </>
+  );
+};
+
+const Billing = () => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+
+  return (
+    <PanelSection nested title={t('group-booking-billing', 'Billing and confirmation')}>
       <RowSwitch
         label={t('Master folio')}
         hint={t(
@@ -77,6 +95,104 @@ const GroupBooker = ({
           icon={FIELD_ICONS.status}
           defaultChecked
         />
+      )}
+    </PanelSection>
+  );
+};
+
+const GroupTotal = ({
+  rooms,
+  dates,
+  quotes,
+}: {
+  rooms: DraftRoom[];
+  dates: DayRange;
+  quotes: Record<string, GroupQuote | undefined>;
+}) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const lines = rooms.map(({ id }) => quotes[id]);
+  const currency = lines[0]?.currency;
+  const guests = rooms.reduce((sum, room) => sum + room.adults + room.children, 0);
+
+  const total =
+    currency && lines.every((line) => line?.currency === currency)
+      ? lines.reduce((sum, line) => sum + (line?.amount ?? 0), 0)
+      : null;
+
+  return (
+    <div className="flex flex-wrap items-baseline justify-between gap-2 rounded-md bg-muted px-3 py-2 text-sm">
+      <span>
+        {t('group-booking-totals', '{{guests}} guests · {{rooms}} rooms · {{nights}} nights', {
+          guests: format.number(guests),
+          rooms: format.number(rooms.length),
+          nights: format.number(Math.max(0, daysBetween(dates.from, dates.to))),
+        })}
+      </span>
+      <span className="font-semibold">
+        {t('Total')}{' '}
+        {currency && total !== null ? <Money amount={total} currency={currency} /> : '—'}
+      </span>
+    </div>
+  );
+};
+
+const useGroupRooms = () => {
+  const [rooms, setRooms] = useState<DraftRoom[]>([]);
+  const [quotes, setQuotes] = useState<Record<string, GroupQuote | undefined>>({});
+
+  const quote = useCallback(
+    (id: string, next?: GroupQuote) => setQuotes((now) => ({ ...now, [id]: next })),
+    [],
+  );
+
+  return {
+    rooms,
+    quotes,
+    quote,
+    setPlan: (plan: RoomPlan[]) => setRooms(plan.map(draftRoom)),
+    add: () => setRooms((current) => [...current, draftRoom({ adults: 1 })]),
+    remove: (id: string) => setRooms((current) => current.filter((room) => room.id !== id)),
+    occupancy: (id: string, adults: number, children: number) =>
+      setRooms((current) =>
+        current.map((room) => (room.id === id ? { ...room, adults, children } : room)),
+      ),
+  };
+};
+
+const Rooms = ({
+  group,
+  propertyId,
+  dates,
+}: {
+  group: ReturnType<typeof useGroupRooms>;
+  propertyId: string;
+  dates: DayRange;
+}) => {
+  const { t } = useTranslation('pms');
+
+  if (!group.rooms.length)
+    return <GroupRoomSetup propertyId={propertyId} dates={dates} onPlan={group.setPlan} />;
+
+  return (
+    <>
+      {group.rooms.map((room, index) => (
+        <GroupRoomDraft
+          key={room.id}
+          room={room}
+          index={index}
+          propertyId={propertyId}
+          dates={dates}
+          quote={group.quotes[room.id]}
+          onQuote={group.quote}
+          onOccupancy={group.occupancy}
+          onRemove={group.rooms.length > 2 ? () => group.remove(room.id) : undefined}
+        />
+      ))}
+      {group.rooms.length < MAX_GROUP_ROOMS && (
+        <Button type="button" variant="secondary" size="sm" onClick={group.add}>
+          {t('Add another room')}
+        </Button>
       )}
     </>
   );
@@ -97,7 +213,8 @@ export const GroupNew = ({
     return { from, to: given(defaults.checkOut) ?? addDays(from, 1) };
   });
 
-  const [rows, setRows] = useState(() => [crypto.randomUUID(), crypto.randomUUID()]);
+  const group = useGroupRooms();
+  const [attempted, setAttempted] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
 
   const create = useMutation(
@@ -106,7 +223,13 @@ export const GroupNew = ({
     ),
   );
 
-  const save = (form: FormData) =>
+  const save = (form: FormData) => {
+    if (!group.rooms.length) {
+      setAttempted(true);
+
+      return;
+    }
+
     create.mutate({
       propertyId,
       customerId: given(defaults.customerId),
@@ -117,14 +240,20 @@ export const GroupNew = ({
       idempotencyKey: key,
       masterFolio: checked(form, 'masterFolio'),
       confirm: checked(form, 'confirm'),
-      rooms: rows.map((row) => allocationOf(form, row)),
+      rooms: group.rooms.map(({ id }) => allocationOf(form, id)),
     });
+  };
 
   return (
     <PanelForm
       save={save}
       pending={create.isPending}
-      error={create.error}
+      error={
+        create.error ??
+        (attempted && !group.rooms.length
+          ? { message: t('group-rooms-required', 'Add at least two rooms to book a group.') }
+          : null)
+      }
       onCancel={onCancel}
       submit={t('Book group')}
     >
@@ -134,35 +263,10 @@ export const GroupNew = ({
         dates={dates}
         onDates={setDates}
       />
-      {rows.map((id, index) => (
-        <PanelSection
-          key={id}
-          nested
-          title={t('group-room-number', 'Room {{number}}', { number: index + 1 })}
-        >
-          <GroupRate prefix={id} propertyId={propertyId} dates={dates} />
-          <RoomingGuest prefix={id} />
-          {rows.length > 2 && (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={() => setRows(rows.filter((row) => row !== id))}
-            >
-              {t('Remove room')}
-            </Button>
-          )}
-        </PanelSection>
-      ))}
-      {rows.length < 50 && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={() => setRows([...rows, crypto.randomUUID()])}
-        >
-          {t('Add another room')}
-        </Button>
+      <Rooms group={group} propertyId={propertyId} dates={dates} />
+      <Billing />
+      {group.rooms.length > 0 && (
+        <GroupTotal rooms={group.rooms} dates={dates} quotes={group.quotes} />
       )}
     </PanelForm>
   );

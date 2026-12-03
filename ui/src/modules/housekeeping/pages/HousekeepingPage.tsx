@@ -9,7 +9,6 @@ import {
   useOpenRecord,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
@@ -29,6 +28,7 @@ import { MemberName } from '~/components/MemberField.tsx';
 import { orpc } from '~/orpc.ts';
 import { PRIORITIES, TASK_STATUSES, TASK_TYPES } from '@/housekeeping/constants/tasks.ts';
 import { TaskBoard } from '@/housekeeping/components/TaskBoard.tsx';
+import { TaskDeadline } from '@/housekeeping/components/TaskDeadline.tsx';
 
 const TYPE = RECORDS.housekeepingTask.type;
 
@@ -65,7 +65,12 @@ const useFields = (): TListFilterField[] => {
       options: options(PRIORITIES),
     },
     { path: 'subject.assigneeId', label: t('Assignee'), type: 'member', icon: FIELD_ICONS.member },
-    { path: 'subject.dueAt', label: t('Due'), type: 'date', icon: FIELD_ICONS.date },
+    {
+      path: 'subject.dueAt',
+      label: t('cleaning-deadline', 'Cleaning deadline'),
+      type: 'date',
+      icon: FIELD_ICONS.date,
+    },
     { path: 'subject.createdAt', label: t('Created'), type: 'date', icon: FIELD_ICONS.date },
   ];
 };
@@ -95,11 +100,17 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] 
         <MemberName id={row.assigneeId} />
       </RecordTableInlineCell>
     )),
-    column<Task>('due', t('Due'), FIELD_ICONS.date, 180, (row) => (
-      <TextCell>
-        <DateTimeText propertyId={row.propertyId} value={row.dueAt} />
-      </TextCell>
-    )),
+    column<Task>(
+      'due',
+      t('cleaning-deadline', 'Cleaning deadline'),
+      FIELD_ICONS.date,
+      180,
+      (row) => (
+        <TextCell>
+          <TaskDeadline task={row} />
+        </TextCell>
+      ),
+    ),
     column<Task>('notes', t('Notes'), FIELD_ICONS.note, 200, (row) => (
       <TextCell>{row.notes}</TextCell>
     )),
