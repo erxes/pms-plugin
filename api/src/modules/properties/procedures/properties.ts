@@ -9,7 +9,12 @@ import { isTimezone, todayIn } from '#/lib/dates.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import {
+  DayCloseTime,
+  DocumentPrefix,
+  RequiredGuestDetails,
+  settingsOf,
+} from '#/modules/settings/procedures/settings.ts';
 import { Policy, policyOf, withPolicy } from '../policy.ts';
 import {
   changesSomething,
@@ -82,6 +87,13 @@ const Fields = z.object({
   taxPercent: Percent.nullable().optional(),
   taxIncluded: z.boolean().nullable().optional(),
   requireInspection: z.boolean().nullable().optional(),
+  dayClosesAt: DayCloseTime.nullable().optional(),
+  autoNoShow: z.boolean().nullable().optional(),
+  requiredGuestDetails: RequiredGuestDetails.nullable().optional(),
+  reservationPrefix: DocumentPrefix.nullable().optional(),
+  folioPrefix: DocumentPrefix.nullable().optional(),
+  maintenancePrefix: DocumentPrefix.nullable().optional(),
+  checkPrefix: DocumentPrefix.nullable().optional(),
 });
 
 export const loadProperty = async (tx: Tx, id: string, lock?: 'share' | 'update') => {

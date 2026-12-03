@@ -75,6 +75,7 @@ export const Guests = () => {
     <Section
       id="guests"
       title={t('Guests')}
+      propertyDefaults
       description={t(
         'guests-section-hint',
         'Turn on what the desk must collect. Check-in waits until each one is filled in.',

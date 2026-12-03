@@ -1,10 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { useSettings } from '~/lib/settings.ts';
+import { orpc } from '~/orpc.ts';
 import type { Guest } from '@/frontdesk/types/stayForm.ts';
 
-export const useMissingDetails = (guest: Guest | undefined) => {
+export const useMissingDetails = (propertyId: string, guest: Guest | undefined) => {
   const { t } = useTranslation('pms');
-  const required = useSettings().data?.requiredGuestDetails ?? [];
+  const property = useQuery(orpc.property.get.queryOptions({ input: { id: propertyId } }));
+  const required = property.data?.policy.values.requiredGuestDetails ?? [];
 
   if (!guest) return [];
 

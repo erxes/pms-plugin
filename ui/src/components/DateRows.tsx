@@ -225,9 +225,10 @@ export const RowTime = ({
   name,
   defaultValue = '',
   unsetLabel,
-}: Row & { name: string; defaultValue?: string; unsetLabel?: string }) => {
+  latest,
+}: Row & { name: string; defaultValue?: string; unsetLabel?: string; latest?: string }) => {
   const time = defaultValue.slice(0, 5);
-  const times = timesWith(time);
+  const times = timesWith(time).filter((slot) => latest === undefined || slot <= latest);
 
   return (
     <RowSelect

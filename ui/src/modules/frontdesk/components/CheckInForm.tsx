@@ -121,7 +121,7 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
   );
 
   const guest = reservation.guests.find((linked) => linked.isPrimary);
-  const missing = useMissingDetails(guest);
+  const missing = useMissingDetails(reservation.propertyId, guest);
   const candidates = rooms.isError ? [] : (rooms.data?.items ?? []);
   const error = missing.length && detailsMissing(checkIn.error) ? null : checkIn.error;
 

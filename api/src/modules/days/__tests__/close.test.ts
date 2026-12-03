@@ -66,6 +66,36 @@ const closedDays = (client: Client, propertyId: string) =>
   client.day.list({ propertyId, from: daysFromNow(-30), to: daysFromNow(0) });
 
 describe('closing the day', () => {
+  it('uses each property’s hour and auto no-show choice', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const first = await missedArrival(client, org, true);
+    const second = await missedArrival(client, org, true);
+    const today = daysFromNow(0);
+    const yesterday = daysFromNow(-1);
+
+    await client.property.update({
+      id: second.place.property.id,
+      dayClosesAt: '08:00',
+      autoNoShow: false,
+    });
+
+    at(today, '05:00');
+    await runJob(org, DAY_CLOSE_JOB);
+    expect((await closedDays(client, first.place.property.id)).days[0]?.day).toBe(yesterday);
+    expect((await closedDays(client, second.place.property.id)).days[0]?.day).not.toBe(yesterday);
+    await expect(client.reservation.get({ id: first.reservation.id })).resolves.toMatchObject({
+      status: 'no_show',
+    });
+
+    at(today, '09:00');
+    await runJob(org, DAY_CLOSE_JOB);
+    expect((await closedDays(client, second.place.property.id)).days[0]?.day).toBe(yesterday);
+    await expect(client.reservation.get({ id: second.reservation.id })).resolves.toMatchObject({
+      status: 'confirmed',
+    });
+  });
+
   it('closes yesterday on its own, marks the guest who never came and keeps the figures', async () => {
     const org = newOrg();
     const client = clientAs(org);

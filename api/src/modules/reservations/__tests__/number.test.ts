@@ -48,6 +48,53 @@ describe('reservation number format', () => {
 });
 
 describe('reservation numbers', () => {
+  it('continues one sequence when two properties use different prefixes', async () => {
+    const client = clientAs(newOrg());
+    const first = await hotel(client, 3);
+    const second = await hotel(client);
+    const today = compact(todayIn('UTC'));
+    const before = await book(client, first);
+
+    await client.property.update({
+      id: first.property.id,
+      reservationPrefix: 'NORTH',
+      folioPrefix: 'NF',
+    });
+    await client.property.update({
+      id: second.property.id,
+      reservationPrefix: 'SOUTH',
+      folioPrefix: 'SF',
+    });
+
+    const north = await book(client, first);
+    const south = await book(client, second);
+
+    expect(north.number).toBe(`NORTH-${today}-0002`);
+    expect(south.number).toBe(`SOUTH-${today}-0003`);
+    await expect(client.reservation.get({ id: before.id })).resolves.toMatchObject({
+      number: `RS-${today}-0001`,
+      folio: { number: 'FO-000001' },
+    });
+    await expect(client.reservation.get({ id: north.id })).resolves.toMatchObject({
+      folio: { number: 'NF-000002' },
+    });
+    await expect(client.reservation.get({ id: south.id })).resolves.toMatchObject({
+      folio: { number: 'SF-000003' },
+    });
+  });
+
+  it('shares the counter even when the format includes the property code', async () => {
+    const client = clientAs(newOrg());
+    const first = await hotel(client);
+    const second = await hotel(client);
+
+    await client.settings.update({ reservationNumberFormat: '{property}-{number}' });
+    await client.property.update({ id: second.property.id, reservationPrefix: 'SOUTH' });
+
+    expect((await book(client, first)).number).toBe(`${first.property.code}-0001`);
+    expect((await book(client, second)).number).toBe(`SOUTH-${second.property.code}-0002`);
+  });
+
   it('counts each booking day from 1, and an import goes on its own day', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 2);

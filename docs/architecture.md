@@ -249,9 +249,10 @@ A schedule can check order creation, checkout, or either instant. Window times u
 
 ### Closing the day
 
-There is no night audit to run by hand. Each property closes the day before on its own once
-the hour in Settings › `dayClosesAt` (default 04:00, by noon at the latest) has passed in its
-time zone; the hourly `day_close` job does it. A close keeps the day's figures in
+Each property closes the day before once its closing hour has passed in its own time zone.
+The hourly `day_close` job applies the property's closing hour and auto no-show rule, or their
+workspace defaults. The default closing hour is 04:00 and the latest allowed hour is 12:00.
+A close keeps the day's figures in
 `pms_day_closes`: sellable rooms, rooms sold, room revenue, charges posted for that day, payments
 taken, arrivals, departures and no-shows. Reports › Day close lists them. When `autoNoShow` is on,
 it first marks each confirmed guest who has not checked in by then as a no-show and charges the
@@ -322,10 +323,12 @@ which uses the email or phone core has for them.
   departure settles the master under the property's checkout policy.
 - `inventoryHold.confirm` makes a confirmed reservation from the hold; `reservation.create` with
   `holdId` does the same and can leave it pending.
-- Property rules (hold minutes, check-in and check-out time, tax, inspection) default to the
-  organisation's settings; a property overrides the ones it sets.
-- The organisation's settings choose the payment methods the desk takes (at least one) and the
-  guest details (phone, email, nationality, ID document) check-in needs. The API refuses the rest.
+- Property rules for holds, arrivals and departures, tax, inspections, day close and required
+  guest details follow the organisation's defaults until a property sets its own.
+- Properties can set prefixes for reservations, folios, maintenance orders and restaurant checks.
+  Each document kind shares its counter across the organisation. Reservation date tokens group
+  the sequence by period. Existing numbers stay as issued.
+- The organisation's settings choose the payment methods the desk takes (at least one).
 
 ## Not built yet
 

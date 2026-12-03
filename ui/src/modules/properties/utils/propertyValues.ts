@@ -1,6 +1,7 @@
 import { timeOf } from '~/components/DateRows.tsx';
 import type { Inputs } from '~/lib/api.ts';
-import { list, optionalInt, optionalNumber, text } from '~/lib/form.ts';
+import { list, optional, optionalInt, optionalNumber, text } from '~/lib/form.ts';
+import { GUEST_DETAILS } from '@/settings/constants/formOptions.ts';
 
 export const PROPERTY_TYPES = [
   'hotel',
@@ -57,4 +58,14 @@ export const rulesOf = (form: FormData) => ({
   taxPercent: optionalNumber(form, 'taxPercent'),
   taxIncluded: tri(form, 'taxIncluded'),
   requireInspection: tri(form, 'requireInspection'),
+  dayClosesAt: timeOf(form, 'dayClosesAt'),
+  autoNoShow: tri(form, 'autoNoShow'),
+  requiredGuestDetails:
+    text(form, 'guestDetailsMode') === 'own'
+      ? GUEST_DETAILS.filter((detail) => form.getAll('requiredGuestDetails').includes(detail))
+      : null,
+  reservationPrefix: optional(form, 'reservationPrefix')?.toUpperCase() ?? null,
+  folioPrefix: optional(form, 'folioPrefix')?.toUpperCase() ?? null,
+  maintenancePrefix: optional(form, 'maintenancePrefix')?.toUpperCase() ?? null,
+  checkPrefix: optional(form, 'checkPrefix')?.toUpperCase() ?? null,
 });
