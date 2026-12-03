@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { type Client, clientAs, type Hotel, hotel, newOrg, NIGHT } from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 import { Booked, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
+import { todayIn } from '#/lib/dates.ts';
 
 const address = servedApp();
 const call = websiteCaller(address);
@@ -114,6 +115,81 @@ describe('bank transfer on the website', () => {
       status: 'confirmed',
       paid: 0,
       bankTransfer: { amount: 2 * NIGHT, reference: Booked.parse(booked.body).number },
+    });
+  });
+
+  it('matches the exact deposit once and returns other credits for review', async () => {
+    const orgId = newOrg();
+    const client = clientAs(orgId);
+    const place = await hotel(client, 2);
+    const plan = await depositPlan(client, place, 30);
+    const key = await websiteKey(client, place.property.id);
+
+    await offerTransfer(client, place);
+
+    const { number } = Booked.parse((await bookByTransfer(key, place, plan.id, 'statement')).body);
+    const [reservation] = (await client.reservation.list({})).items;
+    const amount = Math.round(2 * NIGHT * 0.3);
+
+    const credit = {
+      id: 'bank-17',
+      amount,
+      date: todayIn('Asia/Ulaanbaatar'),
+      description: `Deposit ${number}`,
+    };
+
+    const input = {
+      propertyId: place.property.id,
+      bankCode: account.bankCode,
+      accountNumber: account.accountNumber,
+      currency: 'MNT',
+      lines: [credit],
+    };
+
+    const reconcile = client.payment.reconcileBankTransfers;
+
+    await expect(
+      reconcile({ ...input, lines: [{ ...credit, amount: amount - 1 }] }),
+    ).resolves.toMatchObject({
+      recorded: 0,
+      exceptions: [{ reason: 'amount_mismatch', expected: amount }],
+    });
+    await expect(
+      reconcile({ ...input, lines: [credit, { ...credit, id: 'bank-18' }] }),
+    ).resolves.toMatchObject({
+      recorded: 0,
+      exceptions: [{ reason: 'ambiguous_reference' }, { reason: 'ambiguous_reference' }],
+    });
+    await expect(
+      reconcile({ ...input, lines: [{ ...credit, date: '2024-01-01T00:00:00+08:00' }] }),
+    ).resolves.toMatchObject({ recorded: 0, exceptions: [{ reason: 'invalid_date' }] });
+    await expect(
+      reconcile({
+        ...input,
+        lines: [
+          credit,
+          { ...credit, id: 'other', description: `${number}9` },
+          { ...credit, id: 'sender', description: `Deposit ХААНААС: 320000 ${number}` },
+        ],
+      }),
+    ).resolves.toMatchObject({
+      recorded: 1,
+      known: 0,
+      exceptions: [
+        { id: 'other', reason: 'unknown_reference' },
+        { id: 'sender', reason: 'unknown_reference' },
+      ],
+    });
+    await expect(reconcile(input)).resolves.toEqual({ recorded: 0, known: 1, exceptions: [] });
+    await expect(client.reservation.get({ id: reservation?.id ?? '' })).resolves.toMatchObject({
+      status: 'confirmed',
+      folio: { totals: { paid: amount } },
+    });
+    await expect(
+      clientAs(orgId, ['pms.folio.view']).payment.reconcileBankTransfers(input),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(clientAs(newOrg()).payment.reconcileBankTransfers(input)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
     });
   });
 

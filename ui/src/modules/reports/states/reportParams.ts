@@ -10,6 +10,7 @@ export const REPORT_SECTIONS = [
   'staff',
   'outstanding',
   'closed',
+  'bank',
 ] as const;
 
 type Section = (typeof REPORT_SECTIONS)[number];

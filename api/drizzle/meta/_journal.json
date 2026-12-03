@@ -260,6 +260,13 @@
       "when": 1796280177434,
       "tag": "0036_property_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1796293568706,
+      "tag": "0037_bank_reconciliation",
+      "breakpoints": true
     }
   ]
 }
