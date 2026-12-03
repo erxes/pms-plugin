@@ -148,16 +148,27 @@ const closeDay = async (tx: Tx, orgId: string, property: Property, day: string, 
  */
 export const closeDays = (orgId: string, now = new Date()) =>
   withOrg(orgId, async (tx) => {
-    const rules = await settingsOf(tx, orgId);
+    const defaults = await settingsOf(tx, orgId);
 
     const open = await tx
-      .select({ id: properties.id, timezone: properties.timezone })
+      .select({
+        id: properties.id,
+        timezone: properties.timezone,
+        dayClosesAt: properties.dayClosesAt,
+        autoNoShow: properties.autoNoShow,
+      })
       .from(properties)
       .where(isNull(properties.archivedAt));
 
     let closed = 0;
 
     await inOrder(open, async (property) => {
+      const rules = {
+        ...defaults,
+        dayClosesAt: property.dayClosesAt ?? defaults.dayClosesAt,
+        autoNoShow: property.autoNoShow ?? defaults.autoNoShow,
+      };
+
       const days = await daysToClose(
         tx,
         property,

@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  bigint,
   boolean,
   check,
   date,
@@ -58,6 +59,16 @@ export const PriceSnapshot = z.object({
 });
 
 export type PriceSnapshot = z.infer<typeof PriceSnapshot>;
+
+export const reservationNumberSequences = table(
+  'reservation_number_sequences',
+  {
+    ...base(),
+    scope: text().notNull(),
+    counter: bigint({ mode: 'number' }).notNull(),
+  },
+  (t) => [uniqueIndex('pms_reservation_number_sequences_org_scope_key').on(t.orgId, t.scope)],
+);
 
 export const holds = table(
   'holds',

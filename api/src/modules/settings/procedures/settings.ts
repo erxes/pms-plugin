@@ -1,4 +1,4 @@
-import { getTableColumns, isNull, sql } from 'drizzle-orm';
+import { eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
@@ -71,25 +71,33 @@ export const settingsOf = async (tx: Tx, org: string) => {
 const COUNTERS = {
   folio: {
     prefix: settings.folioPrefix,
+    ownPrefix: properties.folioPrefix,
     counter: settings.nextFolioNumber,
     bump: { nextFolioNumber: sql`${settings.nextFolioNumber} + 1` },
   },
   maintenance: {
     prefix: settings.maintenancePrefix,
+    ownPrefix: properties.maintenancePrefix,
     counter: settings.nextMaintenanceNumber,
     bump: { nextMaintenanceNumber: sql`${settings.nextMaintenanceNumber} + 1` },
   },
   check: {
     prefix: settings.checkPrefix,
+    ownPrefix: properties.checkPrefix,
     counter: settings.nextCheckNumber,
     bump: { nextCheckNumber: sql`${settings.nextCheckNumber} + 1` },
   },
 };
 
-export const nextNumber = async (tx: Tx, org: string, kind: keyof typeof COUNTERS) => {
+export const nextNumber = async (
+  tx: Tx,
+  org: string,
+  kind: keyof typeof COUNTERS,
+  propertyId: string,
+) => {
   await settingsOf(tx, org);
 
-  const { prefix, counter, bump } = COUNTERS[kind];
+  const { prefix, ownPrefix, counter, bump } = COUNTERS[kind];
 
   const [row] = await tx
     .update(settings)
@@ -98,10 +106,15 @@ export const nextNumber = async (tx: Tx, org: string, kind: keyof typeof COUNTER
 
   const taken = found(row, 'settings');
 
-  return `${taken.prefix}-${String(taken.number).padStart(6, '0')}`;
+  const [property] = await tx
+    .select({ prefix: ownPrefix })
+    .from(properties)
+    .where(eq(properties.id, propertyId));
+
+  return `${property?.prefix ?? taken.prefix}-${String(taken.number).padStart(6, '0')}`;
 };
 
-const Prefix = z
+export const DocumentPrefix = z
   .string()
   .trim()
   .regex(/^[A-Z0-9]{1,10}$/, 'up to 10 capital letters or digits');
@@ -111,6 +124,9 @@ const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
     .array(z.enum(options))
     .max(options.length)
     .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
+
+export const DayCloseTime = TimeOfDay.refine((time) => time <= '12:00', 'Close the day by noon');
+export const RequiredGuestDetails = OneEach(GUEST_DETAILS);
 
 const shown = <T extends { notifications: unknown; guestMessages: unknown }>(row: T) => ({
   ...row,
@@ -134,7 +150,7 @@ const update = writes(PERMISSIONS.settingsManage)
   .input(
     z
       .object({
-        reservationPrefix: Prefix.optional(),
+        reservationPrefix: DocumentPrefix.optional(),
         reservationNumberFormat: z
           .string()
           .trim()
@@ -144,9 +160,9 @@ const update = writes(PERMISSIONS.settingsManage)
           )
           .optional(),
         reservationNumberDigits: z.int().min(1).max(8).optional(),
-        folioPrefix: Prefix.optional(),
-        maintenancePrefix: Prefix.optional(),
-        checkPrefix: Prefix.optional(),
+        folioPrefix: DocumentPrefix.optional(),
+        maintenancePrefix: DocumentPrefix.optional(),
+        checkPrefix: DocumentPrefix.optional(),
         holdMinutes: z
           .int()
           .min(1)
@@ -160,16 +176,13 @@ const update = writes(PERMISSIONS.settingsManage)
         settleAtCheckOut: z.boolean().optional(),
         noShowCharge: z.enum(NO_SHOW_CHARGES).optional(),
         occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
-        dayClosesAt: TimeOfDay.refine(
-          (time) => time <= '12:00',
-          'Close the day by noon',
-        ).optional(),
+        dayClosesAt: DayCloseTime.optional(),
         autoNoShow: z.boolean().optional(),
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')
           .optional(),
-        requiredGuestDetails: OneEach(GUEST_DETAILS).optional(),
+        requiredGuestDetails: RequiredGuestDetails.optional(),
         notifications: NoticeRules.optional(),
         guestMessages: GuestRules.optional(),
       })

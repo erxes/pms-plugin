@@ -10,6 +10,13 @@ const PolicyValues = Settings.pick({
   taxPercent: true,
   taxIncluded: true,
   requireInspection: true,
+  dayClosesAt: true,
+  autoNoShow: true,
+  requiredGuestDetails: true,
+  reservationPrefix: true,
+  folioPrefix: true,
+  maintenancePrefix: true,
+  checkPrefix: true,
 });
 
 const PolicyField = PolicyValues.keyof();

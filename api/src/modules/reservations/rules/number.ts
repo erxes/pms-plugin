@@ -2,8 +2,8 @@
  * How a reservation number is spelled. A format mixes plain characters with tokens:
  * {prefix} the organisation's reservation prefix, {property} the property code, {year} {yy}
  * {month} {day} the booking day in the property's timezone, and exactly one {number}, the
- * counter. The counter restarts wherever the rest of the number changes, so a format with the
- * day in it counts each day from 1, and one with {property} counts each property on its own.
+ * counter. Prefix and property tokens affect the displayed number. Date tokens set the
+ * counter's period, so a format with the full date counts each booking day from 1.
  */
 export const NUMBER_TOKENS = [
   'prefix',

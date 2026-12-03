@@ -42,7 +42,7 @@ export const ReservationNumberRows = () => {
             <Form.Description>
               {t(
                 'reservation-number-hint',
-                'Use {{tokens}}. The counter restarts whenever the rest of the number changes.',
+                'Use {{tokens}}. Prefix and property code share the same counter. Date tokens group the sequence by period.',
                 {
                   tokens: TOKENS,
                   interpolation: { escapeValue: false },

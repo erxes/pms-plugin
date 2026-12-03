@@ -121,6 +121,13 @@ export const properties = table(
     taxPercent: percent(),
     taxIncluded: boolean(),
     requireInspection: boolean(),
+    dayClosesAt: text(),
+    autoNoShow: boolean(),
+    requiredGuestDetails: text({ enum: GUEST_DETAILS }).array(),
+    reservationPrefix: text(),
+    folioPrefix: text(),
+    maintenancePrefix: text(),
+    checkPrefix: text(),
     /** Core's gateways the property's invoices go through, the first shown first; none: the default. */
     paymentGatewayIds: text().array().notNull().default([]),
     /** Core's eBarimt config that issues its receipts; null: the organisation's default. */

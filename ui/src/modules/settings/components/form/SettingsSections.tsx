@@ -14,6 +14,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
     <Section
       id="numbering"
       title={t('Numbering')}
+      propertyDefaults
       description={t(
         'numbering-hint',
         'The letters before each new number. Records you already have keep their number.',
@@ -132,6 +133,7 @@ export const Cancellations = ({ version }: { version: number }) => {
     <Section
       id="cancellations"
       title={t('Cancellations and no-shows')}
+      propertyDefaults
       description={t(
         'cancellations-hint',
         'What a guest pays when a confirmed booking is cancelled or never arrives. Each new booking keeps the tiers it was made with. A rate plan can set its own.',
@@ -176,7 +178,7 @@ export const Cancellations = ({ version }: { version: number }) => {
         label={t('Day closes at')}
         hint={t(
           'day-closes-hint',
-          'At this hour each property closes the day before on its own: its figures are kept and its charges can no longer change.',
+          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
         )}
       />
       <SwitchRow

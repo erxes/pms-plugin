@@ -33,7 +33,7 @@ describe("a property's policy", () => {
     const property = await client.property.get({ id });
 
     expect(property.holdMinutes).toBeNull();
-    expect(property.policy.values).toEqual({
+    expect(property.policy.values).toMatchObject({
       holdMinutes: 45,
       checkInTime: '15:00',
       checkOutTime: '12:00',
@@ -41,7 +41,7 @@ describe("a property's policy", () => {
       taxIncluded: true,
       requireInspection: false,
     });
-    expect(Object.values(property.policy.sources)).toEqual(Array(6).fill('workspace'));
+    expect(new Set(Object.values(property.policy.sources))).toEqual(new Set(['workspace']));
 
     await client.property.update({ id, holdMinutes: 10 });
     const cleared = await client.property.update({ id, holdMinutes: null });
@@ -63,6 +63,65 @@ describe("a property's policy", () => {
     expect(items[0]?.policy.sources).toMatchObject({
       taxPercent: 'property',
       taxIncluded: 'workspace',
+    });
+  });
+
+  it('keeps explicit empty guest details and disabled auto no-show for one property', async () => {
+    const client = clientAs(newOrg());
+    await client.settings.update({
+      dayClosesAt: '04:00',
+      autoNoShow: true,
+      requiredGuestDetails: ['phone'],
+    });
+    const own = await newProperty(client, 'OWN');
+    const inherited = await newProperty(client, 'OTHER');
+
+    await client.property.update({
+      id: own.id,
+      dayClosesAt: '06:00',
+      autoNoShow: false,
+      requiredGuestDetails: [],
+    });
+
+    await expect(client.property.get({ id: own.id })).resolves.toMatchObject({
+      policy: {
+        values: { dayClosesAt: '06:00', autoNoShow: false, requiredGuestDetails: [] },
+        sources: {
+          dayClosesAt: 'property',
+          autoNoShow: 'property',
+          requiredGuestDetails: 'property',
+        },
+      },
+    });
+    await expect(client.property.get({ id: inherited.id })).resolves.toMatchObject({
+      policy: {
+        values: { dayClosesAt: '04:00', autoNoShow: true, requiredGuestDetails: ['phone'] },
+      },
+    });
+  });
+
+  it('applies property prefixes to repairs and restaurant checks using the shared counters', async () => {
+    const client = clientAs(newOrg());
+    const first = await newProperty(client, 'NORTH');
+    const second = await newProperty(client, 'SOUTH');
+
+    await client.property.update({ id: first.id, maintenancePrefix: 'NM', checkPrefix: 'NC' });
+    await client.property.update({ id: second.id, maintenancePrefix: 'SM', checkPrefix: 'SC' });
+
+    const north = await client.outlet.create({ propertyId: first.id, name: 'North' });
+    const south = await client.outlet.create({ propertyId: second.id, name: 'South' });
+
+    await expect(
+      client.maintenance.create({ propertyId: first.id, description: 'Repair' }),
+    ).resolves.toMatchObject({ number: 'NM-000001' });
+    await expect(
+      client.maintenance.create({ propertyId: second.id, description: 'Repair' }),
+    ).resolves.toMatchObject({ number: 'SM-000002' });
+    await expect(client.check.open({ outletId: north.id })).resolves.toMatchObject({
+      number: 'NC-000001',
+    });
+    await expect(client.check.open({ outletId: south.id })).resolves.toMatchObject({
+      number: 'SC-000002',
     });
   });
 });
