@@ -137,11 +137,12 @@ const DeskSearch = ({
 export const DeskBoard = ({ board }: { board: Board }) => {
   const { can, readOnly } = useAccess();
   const [search, setSearch] = useState('');
+  const [initialQueue] = useState(() => (board.overdue.length ? 'overdue' : 'arrivals'));
   const [params, setParams] = useSearchParams();
   const term = search.trim().toLowerCase();
   const selected = QUEUES.find(({ key }) => key === params.get('queue'))?.key;
   const unassigned = params.get('rooms') === 'unassigned';
-  const current = selected ?? (board.overdue.length ? 'overdue' : 'arrivals');
+  const current = selected ?? initialQueue;
 
   const access = {
     stay: !readOnly && can('pms.stay.manage'),

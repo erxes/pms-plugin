@@ -72,7 +72,7 @@ test('maintenance takes a room out of order for a repair and closes it', async (
   await page.getByRole('option', { name: 'Агааржуулалт, халаалт' }).click();
   await form.getByRole('combobox', { name: /^Зэрэглэл/ }).click();
   await page.getByRole('option', { name: 'Өндөр' }).click();
-  await form.getByRole('switch', { name: 'Эвдрэлтэй' }).click();
+  await form.getByRole('switch', { name: 'Өрөөг захиалгад хаах' }).click();
   await expectMongolian(page);
   await expectAccessible(page);
   await saves(page, 'maintenance/create', form.getByRole('button', { name: 'Засвар үүсгэх' }));

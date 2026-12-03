@@ -106,7 +106,7 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await expect(ticket).toContainText('Сонгиногүй');
   await expectAccessible(page);
 
-  await saves(page, 'check/send', ticket.getByRole('button', { name: /Илгээх/ }));
+  await saves(page, 'check/send', ticket.getByRole('button', { name: /^Гал тогоо руу илгээх/ }));
   await expect(ticket.getByText('Хийгдэж байна')).toHaveCount(2);
 
   // The kitchen marks the ticket ready, and the floor shows it waiting at the pass.
