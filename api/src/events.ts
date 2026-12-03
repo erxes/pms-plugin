@@ -5,6 +5,8 @@ import express, { type Router } from 'express';
 import { z } from 'zod';
 import { config, PLUGIN } from '#/config.ts';
 import {
+  ACCOUNTING_BACKFILL_JOB,
+  ACCOUNTING_POST_JOB,
   CHANNEL_BOOKING_JOB,
   CHANNEL_RECONCILE_JOB,
   CHANNEL_PUSH_JOB,
@@ -22,6 +24,7 @@ import { notVerified } from '#/lib/failures.ts';
 import { logger } from '#/runtime/logger.ts';
 import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/services/invoices.ts';
 import { closeDays } from '#/modules/days/services/close.ts';
+import { backfillPostings, postToAccounting } from '#/modules/accounting/jobs.ts';
 import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
 import { pushChannel } from '#/modules/channels/services/push.ts';
 import { reconcileChannels } from '#/modules/channels/services/reconcile.ts';
@@ -225,6 +228,8 @@ export const eventsRouter = (): Router => {
 };
 
 const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
+  [ACCOUNTING_BACKFILL_JOB]: backfillPostings,
+  [ACCOUNTING_POST_JOB]: postToAccounting,
   [NOTIFY_JOB]: sendNotices,
   [REMIND_JOB]: async (orgId) => (await settleBlocks(orgId)) + (await sendReminders(orgId)),
   [DAY_CLOSE_JOB]: (orgId) => closeDays(orgId),

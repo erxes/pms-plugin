@@ -1,0 +1,57 @@
+import { useQuery } from '@tanstack/react-query';
+import { Skeleton } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Money } from '~/components/Cells.tsx';
+import { Group } from '~/components/Figures.tsx';
+import { ErrorText } from '~/components/Page.tsx';
+import type { Inputs, Outputs } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { orpc } from '~/orpc.ts';
+import type { Column } from '@/reports/types/table.ts';
+import { DataList } from './DataList.tsx';
+
+type Row = Outputs['report']['categorySales']['categories'][number];
+
+const columnsOf = (currency: string, uncategorised: string): Column<Row>[] => [
+  { header: 'Category', size: 200, cell: (row) => row.name ?? uncategorised },
+  {
+    header: 'Before tax',
+    align: 'end',
+    cell: (row) => <Money amount={row.amount - row.tax} currency={currency} />,
+  },
+  {
+    header: 'Tax',
+    align: 'end',
+    cell: (row) => <Money amount={row.tax} currency={currency} />,
+  },
+  {
+    header: 'Total',
+    align: 'end',
+    cell: (row) => <Money amount={row.amount} currency={currency} />,
+  },
+];
+
+export const CategorySales = ({ input }: { input: Inputs['report']['categorySales'] }) => {
+  const { t } = useTranslation('pms');
+  const report = useQuery(orpc.report.categorySales.queryOptions({ input }));
+  const { data } = report;
+
+  return (
+    <Group title={t('Sales by product category')}>
+      <ErrorText error={report.error} />
+      {report.isPending && <Skeleton className="h-24" />}
+      {data && (
+        <DataList
+          rows={data.categories}
+          columns={columnsOf(data.currency, t('No category'))}
+          empty={{
+            icon: FIELD_ICONS.category,
+            title: t('No sales in this period'),
+            hint: t('Posted charges appear on their service date.'),
+          }}
+          rowKey={(row) => row.categoryId ?? 'none'}
+        />
+      )}
+    </Group>
+  );
+};

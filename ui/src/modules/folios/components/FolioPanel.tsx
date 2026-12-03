@@ -84,7 +84,11 @@ const Facts = ({ folio }: { folio: Folio }) => {
     <DetailSection title={t('Folio')}>
       <DetailRow label={t('Reservation')} icon={FIELD_ICONS.reservation}>
         {reservationId === null ? (
-          t('walk-in-folio', 'None: a walk-in guest’s bill')
+          folio.groupId ? (
+            t('Master folio')
+          ) : (
+            t('walk-in-folio', 'None: a walk-in guest’s bill')
+          )
         ) : (
           <RowButton
             onClick={() =>
@@ -95,6 +99,11 @@ const Facts = ({ folio }: { folio: Folio }) => {
           </RowButton>
         )}
       </DetailRow>
+      {folio.groupName && (
+        <DetailRow label={t('Group')} icon={FIELD_ICONS.guests}>
+          {folio.groupName}
+        </DetailRow>
+      )}
       <DetailRow label={t('Customer')} icon={FIELD_ICONS.customer}>
         <CustomerName id={folio.customerId} name={folio.customerName} />
       </DetailRow>

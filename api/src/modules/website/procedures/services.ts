@@ -190,7 +190,7 @@ const cancelOne = guest(undefined, true)
   .handler(async ({ input, context: { tx, customer, member, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number);
 
-    const mine = await lockOrder(tx, input.id, reservation.id);
+    const mine = await lockOrder(tx, input.id, eq(serviceOrders.reservationId, reservation.id));
 
     assertIn(mine, ['requested']);
 

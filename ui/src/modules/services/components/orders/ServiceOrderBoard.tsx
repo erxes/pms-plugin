@@ -3,27 +3,31 @@ import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
 import { type BoardDrop, StatusBoard } from '~/components/StatusBoard.tsx';
 import type { Inputs } from '~/lib/api.ts';
+import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
+import { ORDER_REFRESH_MS } from '@/services/constants/orders.ts';
 import type { ServiceOrderRecord } from '@/services/types/orders.ts';
-import { orderName } from '@/services/utils/serviceOrder.ts';
+import { canCompleteOrder, orderName } from '@/services/utils/serviceOrder.ts';
 
 /** The board's columns: an order's way from asked to delivered. Cancelled orders stay in the table. */
-const COLUMNS = ['requested', 'accepted', 'done'] as const;
+const COLUMNS = ['requested', 'accepted', 'ready', 'done'] as const;
 
 type Column = (typeof COLUMNS)[number];
 
 type Filters = Omit<Inputs['serviceOrder']['list'], 'statuses' | 'cursor'>;
 
 const useDrop = () => {
+  const { can } = useAccess();
   const accept = useMutation(orpc.serviceOrder.accept.mutationOptions());
 
   return (order: ServiceOrderRecord, to: Column): BoardDrop => {
+    if (!can('pms.service.work')) return null;
+
     if (order.status === 'requested' && to === 'accepted')
       return accept.mutateAsync({ id: order.id });
 
     // Done charges the guest's folio, which the panel asks to confirm.
-    if ((order.status === 'requested' || order.status === 'accepted') && to === 'done')
-      return 'open';
+    if (canCompleteOrder(order) && to === 'done') return 'open';
 
     return null;
   };
@@ -66,6 +70,7 @@ export const ServiceOrderBoard = ({
       orpc.serviceOrder.list.infiniteOptions({
         input: (cursor: string | undefined) => ({ ...filters, statuses: [status], cursor }),
         enabled,
+        refetchInterval: ORDER_REFRESH_MS,
         initialPageParam: undefined,
         getNextPageParam: (page) => page.nextCursor ?? undefined,
       })

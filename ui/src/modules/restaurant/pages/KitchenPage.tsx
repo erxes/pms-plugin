@@ -11,15 +11,18 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
+import { RoomOrderCard } from '@/restaurant/components/kitchen/RoomOrderCard.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import {
   FullScreenToggle,
+  minutesSince,
   OutletTabs,
   useNow,
   useWaitText,
 } from '@/restaurant/components/screen/Screen.tsx';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
-import type { KitchenTicket, Outlet } from '@/restaurant/types.ts';
+import type { KitchenRoomOrder, KitchenTicket, Outlet } from '@/restaurant/types.ts';
+import { DEFAULT_PREP_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const KITCHEN_REFRESH_MS = 8000;
 const CLOCK_MS = 15_000;
@@ -35,10 +38,41 @@ const count = (tickets: KitchenTicket[], status: 'sent' | 'ready') =>
   );
 
 /** The pass in four numbers: tickets up, dishes cooking and ready, and the longest wait. */
-const PassFigures = ({ tickets, now }: { tickets: KitchenTicket[]; now: Date }) => {
+const PassFigures = ({
+  tickets,
+  roomOrders,
+  now,
+}: {
+  tickets: KitchenTicket[];
+  roomOrders: KitchenRoomOrder[];
+  now: Date;
+}) => {
   const { t } = useTranslation('pms');
-  const late = tickets.filter((ticket) => toneOf(ticket, now) === 'late').length;
-  const longest = Math.max(0, ...tickets.map((ticket) => waitedOf(ticket, now)));
+
+  const late =
+    tickets.filter((ticket) => toneOf(ticket, now) === 'late').length +
+    roomOrders.filter((order) =>
+      order.wantedAt
+        ? now > order.wantedAt
+        : minutesSince(order.createdAt, now) >= DEFAULT_PREP_MINUTES,
+    ).length;
+
+  const longest = Math.max(
+    0,
+    ...tickets.map((ticket) => waitedOf(ticket, now)),
+    ...roomOrders.map((order) => minutesSince(order.wantedAt ?? order.createdAt, now)),
+  );
+
+  const roomsReady = roomOrders.reduce(
+    (total, order) => total + (order.status === 'ready' ? order.quantity : 0),
+    0,
+  );
+
+  const roomsCooking = roomOrders.reduce(
+    (total, order) => total + (order.status === 'accepted' ? order.quantity : 0),
+    0,
+  );
+
   const wait = useWaitText();
 
   return (
@@ -46,12 +80,12 @@ const PassFigures = ({ tickets, now }: { tickets: KitchenTicket[]; now: Date }) 
       <FigureGrid className="grid-cols-2 sm:grid-cols-4">
         <Figure
           label={t('Tickets')}
-          value={tickets.length}
+          value={tickets.length + roomOrders.length}
           hint={late > 0 ? t('{{count}} late', { count: late }) : undefined}
           tone={late > 0 ? 'warning' : 'default'}
         />
-        <Figure label={t('Cooking')} value={count(tickets, 'sent')} />
-        <Figure label={t('Ready to hand over')} value={count(tickets, 'ready')} />
+        <Figure label={t('Cooking')} value={count(tickets, 'sent') + roomsCooking} />
+        <Figure label={t('Ready to hand over')} value={count(tickets, 'ready') + roomsReady} />
         <Figure label={t('Longest wait')} value={wait(longest)} />
       </FigureGrid>
     </Card>
@@ -65,7 +99,10 @@ const NothingToCook = ({ outlet }: { outlet: Outlet }) => {
     <AreaEmpty
       icon={IconChefHat}
       title={t('kitchen-empty-at', 'Nothing to cook at {{outlet}}', { outlet: outlet.name })}
-      hint={t('kitchen-empty-hint', 'What waiters send from the point of sale shows here.')}
+      hint={t(
+        'kitchen-empty-hint',
+        'Table orders and room service sent to this kitchen appear here.',
+      )}
     />
   );
 };
@@ -79,32 +116,49 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
     refetchInterval: KITCHEN_REFRESH_MS,
   });
 
+  const rooms = useQuery({
+    ...orpc.kitchen.roomOrders.queryOptions({ input: { outletId: outlet.id } }),
+    refetchInterval: KITCHEN_REFRESH_MS,
+  });
+
   const mark = useMutation(orpc.kitchen.mark.mutationOptions(useAfterChange()));
 
-  if (tickets.isPending) return <Skeleton className="m-4 h-64" />;
+  if (tickets.isPending || rooms.isPending) return <Skeleton className="m-4 h-64" />;
 
   const all = tickets.data ?? [];
+  const orders = rooms.data ?? [];
+
+  const queue = [
+    ...all.map((ticket) => ({
+      at: ticket.sentAt,
+      card: (
+        <TicketCard
+          key={`${ticket.checkId}-${ticket.sentAt.toISOString()}`}
+          ticket={ticket}
+          now={now}
+          timezone={timezone}
+          canWork={can('pms.kitchen.work')}
+          busy={mark.isPending}
+          onMark={(lineIds, status) => mark.mutate({ outletId: outlet.id, lineIds, status })}
+        />
+      ),
+    })),
+    ...orders.map((order) => ({
+      at: order.createdAt,
+      card: <RoomOrderCard key={order.id} order={order} outletId={outlet.id} timezone={timezone} />,
+    })),
+  ].toSorted((left, right) => left.at.getTime() - right.at.getTime());
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-      <ErrorText error={tickets.error} />
-      <PassFigures tickets={all} now={now} />
-      {all.length ? (
+      <ErrorText error={tickets.error ?? rooms.error} />
+      <PassFigures tickets={all} roomOrders={orders} now={now} />
+      {queue.length ? (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
-          {all.map((ticket) => (
-            <TicketCard
-              key={`${ticket.checkId}-${new Date(ticket.sentAt).toISOString()}`}
-              ticket={ticket}
-              now={now}
-              timezone={timezone}
-              canWork={can('pms.kitchen.work')}
-              busy={mark.isPending}
-              onMark={(lineIds, status) => mark.mutate({ outletId: outlet.id, lineIds, status })}
-            />
-          ))}
+          {queue.map((entry) => entry.card)}
         </div>
       ) : (
-        !tickets.error && <NothingToCook outlet={outlet} />
+        !tickets.error && !rooms.error && <NothingToCook outlet={outlet} />
       )}
     </div>
   );

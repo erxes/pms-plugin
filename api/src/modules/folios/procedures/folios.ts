@@ -27,6 +27,7 @@ import { fail, found } from '#/lib/errors.ts';
 
 const Listed = Folio.extend({
   reservationNumber: z.string().nullable(),
+  groupName: z.string().nullable(),
   customerId: z.string().nullable(),
   customerName: z.string().nullable(),
   totals: Totals,
@@ -41,6 +42,9 @@ const BALANCE = sql`(
 const listed = {
   ...folioColumns,
   reservationNumber: reservations.number,
+  groupName: sql<string | null>`(select g.group_name from pms_reservations g
+    where g.property_id = ${folios.propertyId} and g.group_id = ${folios.groupId}
+    order by g.number, g.id limit 1)`,
   customerId: reservations.customerId,
   customerName: customers.name,
 };
@@ -60,17 +64,21 @@ const FILTER: FilterFields = {
 const list = reads(PERMISSIONS.folioView)
   .route({
     summary:
-      'List folios, newest first, with totals in minor units; filter by property, status or unsettled',
+      'List folios with totals in minor units, newest first unless oldestFirst is set. Filter by property, status or unsettled.',
   })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id.optional(),
       status: z.enum(FOLIO_STATUSES).optional(),
       unsettled: z.boolean().optional(),
+      oldestFirst: z.boolean().optional(),
     }),
   )
   .output(pageOutput(Listed))
   .handler(async ({ input, context: { tx, member } }) => {
+    const sort = input.oldestFirst ? asc : desc;
+    const afterCursor = input.oldestFirst ? sql`>` : sql`<`;
+
     const query = tx
       .select(listed)
       .from(folios)
@@ -87,7 +95,7 @@ const list = reads(PERMISSIONS.folioView)
             userId: member.userId,
           }),
           input.cursor
-            ? sql`(${folios.createdAt}, ${folios.id}) < (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
+            ? sql`(${folios.createdAt}, ${folios.id}) ${afterCursor} (select f.created_at, f.id from pms_folios f where f.id = ${input.cursor})`
             : undefined,
         ),
       );
@@ -95,7 +103,7 @@ const list = reads(PERMISSIONS.folioView)
     const total = await firstPageTotal(tx, input.cursor, query);
 
     const rows = await query
-      .orderBy(desc(folios.createdAt), desc(folios.id))
+      .orderBy(sort(folios.createdAt), sort(folios.id))
       .limit(input.limit + 1);
 
     const page = pageOf(rows, input.limit);

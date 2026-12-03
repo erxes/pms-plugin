@@ -8,6 +8,7 @@ export interface OrgData {
   customers: Map<string, Customer>;
   merged: Map<string, string>;
   products: Map<string, Product>;
+  categoryNames: Map<string, string>;
   /** Core's files: each one's storage link. */
   files: Map<string, string>;
   /** Each customer's companies, with when they left one (null while they still work there). */
@@ -31,6 +32,7 @@ export const dataOf = (org: string) => {
     customers: new Map(),
     merged: new Map(),
     products: new Map(),
+    categoryNames: new Map(),
     files: new Map(),
     companies: new Map(),
     companyTags: new Map(),

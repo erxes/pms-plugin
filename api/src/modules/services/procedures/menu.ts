@@ -37,6 +37,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { servicePrices } from '../services/price.ts';
 import { OrderFields } from '../services/place.ts';
+import { checkKitchenOutlet } from '../services/kitchenOutlet.ts';
 
 const onMenuAlready = (error: unknown): never => {
   if (uniqueViolation(error) === 'pms_services_org_property_product_key') {
@@ -114,6 +115,7 @@ const serviceHours = {
 const Added = OfProduct.extend({
   ...serviceHours,
   propertyId: Id,
+  kitchenOutletId: Id.nullable().optional(),
   productId: Id.optional(),
   price: Money.optional(),
   description: Text.default(''),
@@ -133,7 +135,11 @@ const Added = OfProduct.extend({
   });
 
 const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
-  const { currency } = await withOrg(orgId, (tx) => loadProperty(tx, input.propertyId));
+  const { currency } = await withOrg(orgId, async (tx) => {
+    await checkKitchenOutlet(tx, input.propertyId, input.kitchenOutletId);
+
+    return loadProperty(tx, input.propertyId);
+  });
 
   return productForMenu(
     orgId,
@@ -159,12 +165,14 @@ const create = callsCore(PERMISSIONS.serviceManage)
 
     const line = await withOrg(member.orgId, async (tx) => {
       const property = await loadProperty(tx, input.propertyId);
+      await checkKitchenOutlet(tx, property.id, input.kitchenOutletId);
 
       const [saved] = await tx
         .insert(services)
         .values({
           orgId: member.orgId,
           propertyId: property.id,
+          kitchenOutletId: input.kitchenOutletId,
           productId: product.id,
           name: product.name,
           description: input.description,
@@ -201,6 +209,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
     OfProduct.extend({
       ...serviceHours,
       id: Id,
+      kitchenOutletId: Id.nullable().optional(),
       price: Money.optional(),
       description: Text.optional(),
       translations: DescribedTranslations.optional(),
@@ -216,6 +225,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
         closesAt,
         weeklyHours,
         durationMinutes,
+        kitchenOutletId,
         price,
         description,
         translations,
@@ -225,7 +235,14 @@ const update = callsCore(PERMISSIONS.serviceManage)
       context,
     }) => {
       const { orgId } = context.member;
-      const before = await withOrg(orgId, (tx) => loadService(tx, id));
+
+      const before = await withOrg(orgId, async (tx) => {
+        const service = await loadService(tx, id);
+        await checkKitchenOutlet(tx, service.propertyId, kitchenOutletId);
+
+        return service;
+      });
+
       const changes = productChanges(before, ofProduct);
       const product = changes ? await updateProduct(orgId, before.productId, changes) : null;
 
@@ -238,9 +255,12 @@ const update = callsCore(PERMISSIONS.serviceManage)
         closesAt,
         weeklyHours,
         durationMinutes,
+        kitchenOutletId,
       };
 
       return withOrg(orgId, async (tx) => {
+        await checkKitchenOutlet(tx, before.propertyId, kitchenOutletId);
+
         if (product) await refreshMenus(tx, product);
 
         if (Object.values(fields).some((value) => value !== undefined)) {

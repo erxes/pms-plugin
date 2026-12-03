@@ -22,7 +22,11 @@ import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ServiceOrderBoard } from '@/services/components/orders/ServiceOrderBoard.tsx';
 import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
-import { ORDER_CHANNELS, SERVICE_ORDER_STATUSES } from '@/services/constants/orders.ts';
+import {
+  ORDER_CHANNELS,
+  ORDER_REFRESH_MS,
+  SERVICE_ORDER_STATUSES,
+} from '@/services/constants/orders.ts';
 import { orderName } from '@/services/utils/serviceOrder.ts';
 import type { ServiceOrderRecord } from '@/services/types/orders.ts';
 
@@ -114,6 +118,7 @@ export const ServiceOrdersPage = () => {
     orpc.serviceOrder.list.infiniteOptions({
       input: (cursor: string | undefined) => ({ ...filters, cursor }),
       enabled: ready,
+      refetchInterval: display === 'table' ? ORDER_REFRESH_MS : false,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),

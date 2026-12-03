@@ -192,13 +192,15 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
     );
   }
 
-  const [line] = await selectServices(tx).where(
-    and(
-      eq(services.id, request.serviceId),
-      eq(services.propertyId, reservation.propertyId),
-      eq(services.active, true),
-    ),
-  );
+  const [line] = await selectServices(tx)
+    .where(
+      and(
+        eq(services.id, request.serviceId),
+        eq(services.propertyId, reservation.propertyId),
+        eq(services.active, true),
+      ),
+    )
+    .for('share', { of: services });
 
   const service = found(line, 'service');
 
@@ -228,6 +230,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       propertyId: reservation.propertyId,
       reservationId: reservation.id,
       serviceId: service.id,
+      kitchenOutletId: service.kitchenOutletId,
       name: service.name,
       quantity: request.quantity,
       unitPrice,

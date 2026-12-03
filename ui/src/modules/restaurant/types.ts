@@ -33,6 +33,8 @@ export type OutletItem = Outputs['outlet']['items'][number];
 
 export type KitchenTicket = Outputs['kitchen']['tickets'][number];
 
+export type KitchenRoomOrder = Outputs['kitchen']['roomOrders'][number];
+
 export type DaySummary = Outputs['check']['summary'];
 
 export type DietaryTag = NonNullable<Inputs['outlet']['updateItem']['dietary']>[number];

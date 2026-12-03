@@ -175,7 +175,7 @@ export const ForecastReport = ({ propertyId, days }: { propertyId: string; days:
     <div className="flex flex-col gap-4">
       <RoomFigures summary={forecast.data} />
       <Suspense fallback={<Skeleton className="h-72" />}>
-        <Trend days={forecast.data.days} currency={forecast.data.currency} />
+        <Trend forecast days={forecast.data.days} currency={forecast.data.currency} />
       </Suspense>
       <ForecastTables forecast={forecast.data} />
     </div>

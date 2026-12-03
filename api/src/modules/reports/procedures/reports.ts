@@ -25,6 +25,7 @@ import { forecast } from './forecast.ts';
 import { sales, staff } from './sales.ts';
 import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
+import { categorySales } from './categorySales.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -38,7 +39,7 @@ const reservationsWhere = (tx: Tx, propertyId: string, where: ReturnType<typeof 
     .where(and(eq(reservations.propertyId, propertyId), where))
     .then((rows) => rows[0]?.count ?? 0);
 
-const openWork = async (tx: Tx, propertyId: string) => {
+const openWork = async (tx: Tx, propertyId: string, today: string) => {
   const [tasks] = await tx
     .select({ count: count() })
     .from(housekeepingTasks)
@@ -50,7 +51,13 @@ const openWork = async (tx: Tx, propertyId: string) => {
     );
 
   const [orders] = await tx
-    .select({ count: count() })
+    .select({
+      count: count(),
+      overdue:
+        sql<number>`count(*) filter (where ${maintenanceOrders.plannedEnd} < ${today}::date)`.mapWith(
+          Number,
+        ),
+    })
     .from(maintenanceOrders)
     .where(
       and(
@@ -59,7 +66,11 @@ const openWork = async (tx: Tx, propertyId: string) => {
       ),
     );
 
-  return { housekeepingOpen: tasks?.count ?? 0, maintenanceOpen: orders?.count ?? 0 };
+  return {
+    housekeepingOpen: tasks?.count ?? 0,
+    maintenanceOpen: orders?.count ?? 0,
+    maintenanceOverdue: orders?.overdue ?? 0,
+  };
 };
 
 const overview = reads(PERMISSIONS.view)
@@ -82,6 +93,7 @@ const overview = reads(PERMISSIONS.view)
       roomStates: z.array(Counted),
       housekeepingOpen: z.int(),
       maintenanceOpen: z.int(),
+      maintenanceOverdue: z.int(),
       outstanding: Outstanding.nullable(),
     }),
   )
@@ -141,14 +153,14 @@ const overview = reads(PERMISSIONS.view)
         and(
           eq(reservations.status, 'confirmed'),
           isNull(reservations.roomId),
-          lte(reservations.checkIn, today),
+          eq(reservations.checkIn, today),
         ),
       ),
       roomStates: ROOM_STATES.map((key) => ({
         key,
         count: states.filter((room) => room.state === key).length,
       })),
-      ...(await openWork(tx, property.id)),
+      ...(await openWork(tx, property.id, today)),
     };
   });
 
@@ -283,4 +295,12 @@ const summary = reads(PERMISSIONS.reportView)
     };
   });
 
-export const reportProcedures = { overview, summary, channels, forecast, sales, staff };
+export const reportProcedures = {
+  overview,
+  summary,
+  channels,
+  forecast,
+  sales,
+  categorySales,
+  staff,
+};

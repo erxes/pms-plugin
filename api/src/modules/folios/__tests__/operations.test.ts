@@ -28,6 +28,39 @@ const inHouse = async (client: Client, place: Hotel, nights = 1) => {
 };
 
 describe('folios', () => {
+  it('pages outstanding folios oldest first and keeps the default list newest first', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 3);
+    const ids: string[] = [];
+
+    for (const room of place.rooms) {
+      const booking = await client.reservation.create({
+        ...stayOf(place, 0, 1),
+        roomId: room.id,
+        guests: [guest],
+        confirm: true,
+      });
+
+      await client.stay.checkIn({ reservationId: booking.id });
+      ids.push((await client.reservation.get({ id: booking.id })).folio.id);
+    }
+
+    const input = { propertyId: place.property.id, unsettled: true };
+    const first = await client.folio.list({ ...input, oldestFirst: true, limit: 1 });
+
+    const next = await client.folio.list({
+      ...input,
+      oldestFirst: true,
+      cursor: first.nextCursor ?? '',
+      limit: 2,
+    });
+
+    expect([...first.items, ...next.items].map((folio) => folio.id)).toEqual(ids);
+    expect(next.nextCursor).toBeNull();
+    const normal = await client.folio.list(input);
+    expect(normal.items.map((folio) => folio.id)).toEqual(ids.toReversed());
+  });
+
   it('adds charges and payments up to a balance, and keeps the payment reference', async () => {
     const org = newOrg();
     const client = clientAs(org);

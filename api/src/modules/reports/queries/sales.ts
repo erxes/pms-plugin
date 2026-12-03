@@ -55,10 +55,6 @@ const SOURCES = ['rooms', 'restaurant', 'services', 'fees', 'discounts', 'other'
 export const Source = z.object({ source: z.enum(SOURCES), amount: z.number() });
 
 /**
- * Charges posted for the period's service dates, by where they came from. The item's source
- * tells restaurant checks and service orders apart; both have the kind `service`.
- */
-/**
  * Charges over the period by where they came from. With a booker, only the folios of that
  * booker's reservations; a folio with no reservation counts as an individual's.
  */
@@ -77,7 +73,10 @@ export const sourcesOf = async (tx: Tx, window: Window & Pick<Period, 'booker'>)
       coalesce(sum(i.amount), 0)::float8 as amount
     from pms_folio_items i
     join pms_folios f on f.id = i.folio_id
-    left join pms_reservations r on r.id = f.reservation_id
+    left join pms_reservations r on r.id = case
+      when f.group_id is not null and i.source_type in (${SYSTEM_SOURCES.roomNight}, ${SYSTEM_SOURCES.discount})
+        then split_part(i.source_id, ':', 1)
+      else f.reservation_id end
     where f.property_id = ${window.propertyId} and i.voided_at is null
       and ${booker ?? sql`true`}
       and i.service_date >= ${window.from}::date and i.service_date < ${window.to}::date

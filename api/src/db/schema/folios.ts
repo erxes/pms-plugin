@@ -25,8 +25,9 @@ export const folios = table(
     ...base(),
     number: text().notNull(),
     propertyId: text().notNull(),
-    // None for a walk-in guest's bill, such as a restaurant check paid at the table.
+    // A room's personal folio has a reservation. A group's master folio has the group instead.
     reservationId: text(),
+    groupId: text(),
     currency: text().notNull(),
     status: text({ enum: FOLIO_STATUSES }).notNull().default('open'),
     closedAt: timestamp({ withTimezone: true }),
@@ -35,6 +36,7 @@ export const folios = table(
   (t) => [
     uniqueIndex('pms_folios_org_number_key').on(t.orgId, t.number),
     uniqueIndex('pms_folios_org_reservation_key').on(t.orgId, t.reservationId),
+    uniqueIndex('pms_folios_org_group_key').on(t.orgId, t.propertyId, t.groupId),
     index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
     unique('pms_folios_org_id_key').on(t.orgId, t.id),
     foreignKey({

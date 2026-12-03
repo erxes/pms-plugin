@@ -1,4 +1,5 @@
 export interface RoomSelectProps {
+  name?: string;
   onChange?: (roomId: string | null) => void;
   propertyId?: string;
   roomTypeId?: string;

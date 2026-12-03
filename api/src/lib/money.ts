@@ -4,6 +4,8 @@ const digitsOf = (currency: string) =>
   new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions()
     .maximumFractionDigits ?? 2;
 
+export const majorAmount = (minor: number, currency: string) => minor / 10 ** digitsOf(currency);
+
 /** Currencies whose smallest unit is not a hundredth, by their number of decimals. */
 const UNUSUAL = Map.groupBy(
   Intl.supportedValuesOf('currency').filter((currency) => digitsOf(currency) !== 2),

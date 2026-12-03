@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
+import { queueFolio } from '#/modules/accounting/queue.ts';
 import type { FolioRow } from '../models/model.ts';
 
 export const Totals = z.object({
@@ -58,6 +59,8 @@ export const balanceChanged = async (
   change: { orgId: string; reason: string; actorUserId: string | null; dedupeKey?: string },
 ) => {
   const totals = await totalOf(tx, folio.id);
+
+  await queueFolio(tx, change.orgId, folio);
 
   await publishEvent(tx, {
     orgId: change.orgId,

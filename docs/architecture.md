@@ -77,6 +77,11 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   balance shows as overpaid. Money handed back at the desk is recorded on its payment
   (`payment.refundRecorded`, up to what it holds, with a reason). A payment with a refund is kept;
   one entered by mistake, with none, is removed.
+- **Accounting posts the folio.** An owner approves `accounting.posting.send` for PMS. In Accounting › Settings › Postings, set PMS's Sales, Advance received and Advance paid rules. Use the same guest ledger account for unpaid sales and both advances. Sales credit the revenue account for `room`, `restaurant`, `service`, `fee`, `adjustment` or `discount`. VAT and city tax rows split tax-inclusive amounts on taxed lines. Advances map `cash`, `card`, `bank_transfer`, `invoice`, `ota` and `other` to the cash, bank or settlement account.
+  A folio day posts on the service date. Each payment and each refund gets its own voucher. Moving or voiding lines or removing a payment updates or cancels its voucher. PMS keeps the new version with the change and sends pending versions every minute. Installation or approval backfills earlier folios. If their earlier separate refund dates are unavailable, the accumulated refund uses the payment's last change. Accounting keeps documents awaiting a rule in Received documents for retry.
+  Undoing an import sends a cancellation for each of its vouchers. A foreign-currency voucher
+  uses the rate for the document date. When that rate is missing, enter it in core and retry the
+  document in Accounting.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
@@ -107,6 +112,10 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   sent twice is one order. A guest may take back an order staff have not accepted; managers are
   told, since staff may have served it without accepting. Service staff find the guest with
   `serviceOrder.inHouse`, their only view of reservations.
+- **Room service goes to the chosen kitchen.** The service menu can send orders to one
+  outlet of the same property. The order keeps that outlet when the menu changes. A cook
+  accepts it and marks it `ready` for delivery. The desk confirms delivery to post the
+  service charge. A kitchen stays active while services route there or orders await delivery.
 - **A check is a table's bill at an outlet.** A property's restaurants and bars (`pms_outlets`)
   each have a menu that sells core products at the outlet's price, as the service menu does. A
   check keeps each line at the menu's price when it was added; the same dish again, not sent yet,
@@ -191,13 +200,17 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   or in-progress task already. An occupied room stays occupied and gets no task.
 - Housekeeping task: `open` → `in_progress` → (`awaiting_inspection`) → `done`, or `cancelled`.
   Whoever starts or completes a task becomes its assignee. Completing cleans a dirty room and
-  leaves any other status alone.
+  leaves any other status alone. A new task without its own checklist copies its room type's
+  cleaning checklist; the housekeeper ticks it off on completing. `housekeeping.mine` serves
+  My rooms (`/pms/my-rooms`), the phone view: the member's open and in-progress tasks due by
+  today, with unassigned ones for members who may clean and ones awaiting inspection for those
+  who may inspect, ordered by priority, then a guest arriving today, then check-out cleans.
 - Maintenance order: `open` → `in_progress` → `completed` → `closed`, or `cancelled`. Closing
   or cancelling it releases its block the same way: a dirty room and a cleaning task that
   names the order.
-- Service order: `requested` → `accepted` → `done`, or `cancelled`. Staff may mark a requested
-  order done without accepting it. A guest cancels only a requested order; staff cancel a
-  requested or accepted one.
+- A service order moves from `requested` to `accepted` to `done`. A desk service can go
+  straight to `done`. A kitchen service must be `ready` before delivery. Guests can cancel a
+  requested order. Staff can cancel any open order, including one ready for delivery.
 - Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance; a walk-in
   folio, once it is paid.
 - Check: `open` → `closed` (on a folio) or `voided`.
@@ -212,6 +225,17 @@ Amounts are integers in the currency's smallest unit. The price of a reservation
 (`price`, one line per night) taken from the rate plan when it is made; a change of dates keeps the
 nights already quoted. Room nights are posted to the folio at check-in, once each. A charge sent by
 another system with `sourceType` and `sourceId` is posted once however often it is sent.
+
+### Reports
+
+Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pickup and cancellations show
+changes in the past seven days. Booking pace compares the bookings held now with those held
+at the same point a year earlier.
+
+Sales groups posted charges by service date and the product's current core category. Room
+charges, delivered services and billed restaurant items each count once. Rows without a
+product category appear under No category. Outstanding balance lists open folios with a debit
+or credit balance, oldest first, and requires permission to view folios.
 
 ### Automatic pricing
 
@@ -291,8 +315,11 @@ which uses the email or phone core has for them.
 
 ## Where it differs from the standard
 
-- One reservation is one room. A group booking is several reservations with one `groupId`
-  (`reservation.duplicate` adds a room).
+- A group booking reserves several rooms and room types in one transaction. Each room has a
+  reservation with the same `groupId`, its own primary guest, stay and personal folio. The desk
+  can confirm, assign guests and rooms, or check the group in or out together. A group may bill
+  its room nights and discounts to one master folio. Extras stay on each guest's bill. The last
+  departure settles the master under the property's checkout policy.
 - `inventoryHold.confirm` makes a confirmed reservation from the hold; `reservation.create` with
   `holdId` does the same and can leave it pending.
 - Property rules (hold minutes, check-in and check-out time, tax, inspection) default to the
@@ -304,8 +331,6 @@ which uses the email or phone core has for them.
 
 - Channel managers other than Channex, and direct OTA connections. Sending the listing: PMS
   checks and packs it (`channelListing`), and the hotel copies it to each OTA.
-- Calls from another plugin. Until core offers plugin-to-plugin calls, other plugins use the
-  events.
 - Allotments; overbooking at the desk; packages.
   A guest still in house after their check-out day keeps the room off sale for that night, and
   the late check-out reminder names them, but the extra nights are charged only when the desk
@@ -315,5 +340,4 @@ which uses the email or phone core has for them.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
 - Tips on a check.
-- A checklist editor for housekeeping.
 - Deleting a room type or a rate plan (they are made inactive).

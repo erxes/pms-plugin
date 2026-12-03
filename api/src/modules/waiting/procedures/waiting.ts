@@ -9,6 +9,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders } from '#/db/schema/services.ts';
 import { Id } from '#/lib/validation.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { openOrderStatus } from '#/modules/services/models/model.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
 
@@ -94,13 +95,7 @@ const counts = reads(PERMISSIONS.view)
         ),
       ),
       serviceOrders: await ifAllowed(PERMISSIONS.serviceView, () =>
-        tx.$count(
-          serviceOrders,
-          and(
-            eq(serviceOrders.propertyId, property.id),
-            inArray(serviceOrders.status, ['requested', 'accepted']),
-          ),
-        ),
+        tx.$count(serviceOrders, and(eq(serviceOrders.propertyId, property.id), openOrderStatus())),
       ),
       channels: await ifAllowed(PERMISSIONS.channelView, () => channelsWaiting(tx, property.id)),
     };

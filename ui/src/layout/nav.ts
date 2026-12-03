@@ -5,6 +5,7 @@ import {
   IconChartPie,
   IconFlame,
   IconCalendarEvent,
+  IconChecklist,
   IconCalendarTime,
   IconChartBar,
   IconDoor,
@@ -18,7 +19,7 @@ import {
   IconUsers,
   type Icon,
 } from '@tabler/icons-react';
-import type { Need } from '~/lib/access.tsx';
+import { MY_ROOMS_ACCESS, type Need } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Count = keyof Outputs['waiting']['counts'];
@@ -61,6 +62,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     action: 'pms.housekeeping.view',
     count: 'housekeeping',
   },
+  { name: 'My rooms', path: 'my-rooms', icon: IconChecklist, action: MY_ROOMS_ACCESS },
   {
     name: 'Maintenance',
     path: 'maintenance',

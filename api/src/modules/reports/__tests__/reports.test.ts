@@ -205,7 +205,8 @@ describe('overview', () => {
   });
 
   it('counts only arrivals due today that still need a room', async () => {
-    const client = clientAs(newOrg());
+    const org = newOrg();
+    const client = clientAs(org);
     const place = await hotel(client, 3);
 
     await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
@@ -215,9 +216,15 @@ describe('overview', () => {
       roomId: place.rooms[0]?.id,
       confirm: true,
     });
+    const late = await client.reservation.create({ ...stayOf(place, 2, 3), confirm: true });
+    await withOrg(org, (tx) =>
+      tx.execute(
+        sql`update pms_reservations set check_in = ${daysFromNow(-1)} where id = ${late.id}`,
+      ),
+    );
 
     await expect(client.report.overview({ propertyId: place.property.id })).resolves.toMatchObject({
-      arrivalsDue: 2,
+      arrivalsDue: 3,
       unassigned: 1,
     });
   });

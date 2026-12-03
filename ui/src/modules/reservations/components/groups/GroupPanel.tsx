@@ -1,0 +1,136 @@
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Button } from 'erxes-ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { DetailSection, Loaded } from '~/components/Panel.tsx';
+import { Money } from '~/components/Cells.tsx';
+import { RecordRow } from '~/components/RecordRows.tsx';
+import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import type { Inputs, Outputs, ReservationDetail } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { useHotelToday } from '~/lib/property.tsx';
+import { RECORDS } from '~/lib/records.ts';
+import { orpc } from '~/orpc.ts';
+import { GroupRoomingList } from './GroupRoomingList.tsx';
+import { GroupStayForm } from './GroupStayForm.tsx';
+
+const GroupMembers = ({ data }: { data: Outputs['reservation']['getGroup'] }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <ul className="divide-y">
+      {data.rooms.map((room) => (
+        <RecordRow
+          key={room.id}
+          contentType={RECORDS.reservation.type}
+          contentId={room.id}
+          name={`${room.roomNumber ?? t('Not assigned')} · ${room.roomTypeName} · ${room.guestName ?? t('No guest yet')}`}
+          status={<StatusBadge status={room.status} />}
+          date={room.number}
+        />
+      ))}
+      {data.masterFolio && (
+        <RecordRow
+          contentType={RECORDS.folio.type}
+          contentId={data.masterFolio.id}
+          name={`${t('Master folio')} · ${data.masterFolio.number}`}
+          amount={
+            <Money amount={data.masterFolio.totals.balance} currency={data.masterFolio.currency} />
+          }
+          status={<StatusBadge status={data.masterFolio.status} />}
+        />
+      )}
+    </ul>
+  );
+};
+
+const GroupBody = ({
+  group,
+  data,
+  currency,
+}: {
+  group: Inputs['reservation']['getGroup'];
+  data: Outputs['reservation']['getGroup'];
+  currency: string;
+}) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const today = useHotelToday(group.propertyId);
+  const [action, setAction] = useState<'rooming' | 'in' | 'out' | null>(null);
+  const confirm = useMutation(orpc.reservation.confirmGroup.mutationOptions(useAfterChange()));
+
+  const arriving = data.rooms.filter(
+    (room) => room.status === 'pending' || room.status === 'confirmed',
+  );
+
+  const pending = arriving.some((room) => room.status === 'pending');
+
+  const canArrive =
+    arriving.length > 0 &&
+    !pending &&
+    arriving.every((room) => room.checkIn <= today && today < room.checkOut);
+
+  const done = () => setAction(null);
+
+  if (action === 'rooming') return <GroupRoomingList group={group} rooms={arriving} done={done} />;
+
+  if (action)
+    return (
+      <GroupStayForm group={group} currency={currency} arriving={action === 'in'} done={done} />
+    );
+
+  return (
+    <>
+      <GroupMembers data={data} />
+      <div className="flex flex-wrap gap-2 py-2">
+        {arriving.length > 0 && can('pms.reservation.manage') && (
+          <Button size="sm" variant="secondary" onClick={() => setAction('rooming')}>
+            {t('Edit rooming list')}
+          </Button>
+        )}
+        {pending && can('pms.reservation.confirm') && (
+          <Button
+            size="sm"
+            variant="secondary"
+            disabled={confirm.isPending}
+            onClick={() => confirm.mutate(group)}
+          >
+            {t('Confirm group')}
+          </Button>
+        )}
+        {canArrive && can('pms.stay.manage') && (
+          <Button size="sm" variant="secondary" onClick={() => setAction('in')}>
+            {t('Check in group')}
+          </Button>
+        )}
+        {data.rooms.some((room) => room.status === 'checked_in') && can('pms.stay.manage') && (
+          <Button size="sm" variant="secondary" onClick={() => setAction('out')}>
+            {t('Check out group')}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+};
+
+export const GroupPanel = ({
+  reservation,
+  groupId,
+}: {
+  reservation: ReservationDetail;
+  groupId: string;
+}) => {
+  const { t } = useTranslation('pms');
+  const group = { propertyId: reservation.propertyId, groupId };
+  const query = useQuery(orpc.reservation.getGroup.queryOptions({ input: group }));
+
+  return (
+    <DetailSection title={t('Rooming list')} icon={FIELD_ICONS.guests}>
+      <Loaded query={query}>
+        {(data) => <GroupBody data={data} group={group} currency={reservation.currency} />}
+      </Loaded>
+    </DetailSection>
+  );
+};

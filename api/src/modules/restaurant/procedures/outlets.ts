@@ -10,6 +10,7 @@ import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.
 import { found } from '#/lib/errors.ts';
 import { loadOutlet, Outlet, selectOutlets } from '../models/model.ts';
 import { refuseOutletBusy } from '../services/hallTables.ts';
+import { refuseKitchenInUse } from '#/modules/services/services/kitchenOutlet.ts';
 import { hallProcedures } from './halls.ts';
 import { menuProcedures } from './menu.ts';
 import { tableProcedures } from './tables.ts';
@@ -108,7 +109,10 @@ const update = writes(PERMISSIONS.outletManage)
   .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
     await loadOutlet(tx, id);
 
-    if (fields.active === false) await refuseOutletBusy(tx, id);
+    if (fields.active === false) {
+      await refuseKitchenInUse(tx, id);
+      await refuseOutletBusy(tx, id);
+    }
 
     await tx.update(outlets).set(fields).where(eq(outlets.id, id));
 

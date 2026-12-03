@@ -8,11 +8,11 @@ import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { CancelOrderForm } from '@/services/components/orders/CancelOrderForm.tsx';
-import { isOpen } from '@/services/utils/serviceOrder.ts';
+import { canCompleteOrder, isOpen } from '@/services/utils/serviceOrder.ts';
 import type { ServiceOrderRecord } from '@/services/types/orders.ts';
 
 export const useOrderActions = (
-  order: Pick<ServiceOrderRecord, 'id' | 'status'>,
+  order: Pick<ServiceOrderRecord, 'id' | 'status' | 'kitchenOutletId'>,
 ): DetailAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
@@ -33,12 +33,14 @@ export const useOrderActions = (
     },
     {
       key: 'complete',
-      label: t('Mark done'),
+      label: order.kitchenOutletId ? t('Mark delivered') : t('Mark done'),
       icon: IconCheck,
-      hidden: !work,
+      hidden: !work || !canCompleteOrder(order),
       run: () =>
         void confirm({
-          message: t('Mark this done and charge it to the guest’s folio?'),
+          message: order.kitchenOutletId
+            ? t('Confirm delivery and charge the guest’s folio?')
+            : t('Mark this done and charge it to the guest’s folio?'),
           options: confirmLabels,
         }).then(() => complete.mutate({ id: order.id })),
     },

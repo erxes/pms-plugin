@@ -51,6 +51,7 @@ const Fields = z.object({
   bedConfiguration: Short.optional(),
   sizeSqm: z.int().min(1).max(10_000).nullable().optional(),
   amenities: Labels.optional(),
+  cleaningChecklist: Labels.optional(),
   translations: RoomTypeTranslations.optional(),
   status: z.enum(ROOM_TYPE_STATUSES).optional(),
 });

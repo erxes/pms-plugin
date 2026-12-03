@@ -13,6 +13,7 @@ import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { CategoryRow } from './CategoryRow.tsx';
 import { ImagesField } from './ServiceImages.tsx';
+import { ServiceKitchen } from './ServiceKitchen.tsx';
 import { hoursFrom } from '@/services/utils/serviceHours.ts';
 import { ServiceHoursFields } from '@/services/components/ServiceHours.tsx';
 
@@ -22,6 +23,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
   const { property, properties } = useProperty();
   const propertyId = stringOf(defaults.propertyId) ?? property?.id;
   const [categoryId, setCategoryId] = useState<string | null>(null);
+  const [kitchenOutletId, setKitchenOutletId] = useState<string | null>(null);
   const [imageIds, setImageIds] = useState<string[]>([]);
   const uploader = useUpload();
   const [only] = properties.length === 1 ? properties : [];
@@ -42,6 +44,7 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       description: editorContent(form, 'description'),
       code: optional(form, 'code'),
       categoryId,
+      kitchenOutletId,
       imageIds,
       ...hoursFrom(form),
     });
@@ -67,6 +70,13 @@ export const ServiceNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps)
       <RowInput label={t('Code')} icon={FIELD_ICONS.code} name="code" maxLength={100} />
       <CategoryRow value={categoryId} onChange={setCategoryId} />
       <RowAmount label={t('Price')} currency={currency} name="price" required />
+      {chosen && (
+        <ServiceKitchen
+          propertyId={chosen.id}
+          outletId={kitchenOutletId}
+          onChange={setKitchenOutletId}
+        />
+      )}
       <RowTextarea
         label={t('Description')}
         icon={FIELD_ICONS.description}

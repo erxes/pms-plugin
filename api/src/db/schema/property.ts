@@ -160,6 +160,8 @@ export const roomTypes = table(
     /** Floor area in square metres. */
     sizeSqm: integer(),
     amenities: text().array().notNull().default([]),
+    /** What a housekeeper checks off when cleaning a room of this type, copied onto each task. */
+    cleaningChecklist: text().array().notNull().default([]),
     translations: translations<RoomTypeTexts>(),
     status: text({ enum: ROOM_TYPE_STATUSES }).notNull().default('active'),
     productId: text(),

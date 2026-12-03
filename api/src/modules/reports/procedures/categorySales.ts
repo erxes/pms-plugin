@@ -1,0 +1,99 @@
+import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { core, PERMISSIONS } from '#/core.ts';
+import { withOrg } from '#/db/client.ts';
+import { folioItems, folios } from '#/db/schema/folios.ts';
+import { passCoreError } from '@erxes/plugin-sdk';
+import { Day, Id } from '#/lib/validation.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { productsOf } from '#/modules/sync/core-products.ts';
+import { readsCore } from '#/orpc.ts';
+import { periodEnd } from '../queries/daily.ts';
+
+const Category = z.object({
+  categoryId: Id.nullable(),
+  name: z.string().nullable(),
+  amount: z.int(),
+  tax: z.int(),
+});
+
+export const categorySales = readsCore(PERMISSIONS.reportView)
+  .route({
+    summary:
+      'Posted folio sales by current product category and service date, including restaurant and service orders. Uncategorised charges and discounts are kept in the total.',
+  })
+  .input(z.object({ propertyId: Id, from: Day, to: Day }))
+  .output(z.object({ currency: z.string(), categories: z.array(Category) }))
+  .handler(async ({ input, context: { member } }) => {
+    const end = periodEnd(input.from, input.to);
+
+    const { currency, rows } = await withOrg(member.orgId, async (tx) => {
+      const property = await loadProperty(tx, input.propertyId);
+
+      const byProduct = await tx
+        .select({
+          productId: folioItems.productId,
+          amount: sql<number>`sum(${folioItems.amount})`.mapWith(Number),
+          tax: sql<number>`sum(${folioItems.taxAmount})`.mapWith(Number),
+        })
+        .from(folioItems)
+        .innerJoin(folios, eq(folios.id, folioItems.folioId))
+        .where(
+          and(
+            eq(folios.propertyId, property.id),
+            isNull(folioItems.voidedAt),
+            gte(folioItems.serviceDate, input.from),
+            lt(folioItems.serviceDate, end),
+          ),
+        )
+        .groupBy(folioItems.productId);
+
+      return { currency: property.currency, rows: byProduct };
+    });
+
+    const ids = rows.flatMap(({ productId }) => (productId ? [productId] : []));
+    const products = await productsOf(member.orgId, ids).catch(passCoreError('products'));
+
+    const names = products.some((product) => product.categoryId !== null)
+      ? (
+          await core
+            .forOrg(member.orgId)
+            .productCategories.list()
+            .catch(passCoreError('product categories'))
+        ).data
+      : [];
+
+    const categoriesById = new Map(names.map((category) => [category.id, category]));
+
+    const categoryOf = new Map(
+      products.map(({ id, categoryId }) => [
+        id,
+        categoryId ? categoriesById.get(categoryId) : null,
+      ]),
+    );
+
+    const totals = new Map<string | null, z.infer<typeof Category>>();
+
+    for (const row of rows) {
+      const current = row.productId ? categoryOf.get(row.productId) : null;
+      const categoryId = current?.id ?? null;
+
+      const category = totals.get(categoryId) ?? {
+        categoryId,
+        name: current?.name ?? null,
+        amount: 0,
+        tax: 0,
+      };
+
+      category.amount += row.amount;
+      category.tax += row.tax;
+      totals.set(categoryId, category);
+    }
+
+    return {
+      currency,
+      categories: Array.from(totals.values()).toSorted(
+        (a, b) => b.amount - a.amount || (a.categoryId ?? '').localeCompare(b.categoryId ?? ''),
+      ),
+    };
+  });

@@ -2,9 +2,29 @@ import type { Product } from '@erxes/core-contract';
 import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
 import { fail, fromCore } from '#/lib/errors.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { logger } from '#/runtime/logger.ts';
 
 const productsFailed = fromCore('products', 'product');
+
+/** Core's `products.lookup` takes at most this many ids. */
+const LOOKUP_MAX = 100;
+
+/** The products with these ids that erxes has, archived ones too; a deleted one is left out. */
+export const productsOf = async (orgId: string, ids: string[]): Promise<Product[]> => {
+  const products: Product[] = [];
+
+  const batches = Array.from({ length: Math.ceil(ids.length / LOOKUP_MAX) }, (_, index) =>
+    ids.slice(index * LOOKUP_MAX, (index + 1) * LOOKUP_MAX),
+  );
+
+  await inOrder(batches, async (batch) => {
+    const found = await core.forOrg(orgId).products.lookup({ ids: batch.join(',') });
+    products.push(...found.data);
+  });
+
+  return products;
+};
 
 export const getProduct = async (org: string, id: string) => {
   const product = await core.forOrg(org).products.get({ id }).catch(productsFailed);

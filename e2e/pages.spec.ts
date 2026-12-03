@@ -39,6 +39,7 @@ const PAGES = [
   'front-desk',
   'guests',
   'housekeeping',
+  'my-rooms',
   'maintenance',
   'service-orders',
   'restaurant',

@@ -7,6 +7,7 @@ import {
   IconBuildingSkyscraper,
   IconCalendarEvent,
   IconCash,
+  IconChecklist,
   IconReceipt,
   IconSettings,
   IconSparkles,
@@ -254,6 +255,12 @@ export const CONFIG: IUIConfig = {
       tabs: [
         descriptionTab(roomType, (loaded) => loaded.RoomTypeDescription),
         translationsTab(roomType, (loaded) => loaded.RoomTypeTranslationsTab),
+        {
+          value: 'checklist',
+          label: 'Cleaning checklist',
+          icon: IconChecklist,
+          component: slot(roomType, (loaded) => loaded.RoomTypeChecklistTab),
+        },
       ],
       activity: RECORDS.roomType.timeline,
     },

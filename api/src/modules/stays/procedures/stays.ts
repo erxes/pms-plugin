@@ -5,7 +5,8 @@ import { publishEvent } from '#/db/outbox.ts';
 import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
-import { folioOfReservation, postItems, roomCharges } from '#/modules/folios/models/model.ts';
+import { postItems, roomCharges } from '#/modules/folios/models/model.ts';
+import { roomFolioOf } from '#/modules/folios/services/groups.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { createTask } from '#/modules/housekeeping/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
@@ -161,7 +162,7 @@ const extend = writes(PERMISSIONS.stayManage)
       .returning(reservationColumns);
 
     const extended = found(saved, 'reservation');
-    const folio = await folioOfReservation(tx, extended.id);
+    const folio = await roomFolioOf(tx, extended);
 
     await postItems(
       tx,

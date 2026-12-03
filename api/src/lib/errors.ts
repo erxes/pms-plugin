@@ -148,6 +148,7 @@ export const ERRORS = {
     data: z.object({ opensAt: z.string().nullable(), closesAt: z.string().nullable() }),
   },
   ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
+  KITCHEN_IN_USE: { status: 409, data: z.object({ services: z.int(), orders: z.int() }) },
   EMPTY_CHECK: { status: 409 },
   NOTHING_TO_SEND: { status: 409 },
   REASON_REQUIRED: { status: 400 },

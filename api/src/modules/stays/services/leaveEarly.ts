@@ -1,6 +1,8 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
+import { fail, found } from '#/lib/errors.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { reopened } from '#/modules/folios/services/invoices.ts';
@@ -22,6 +24,7 @@ import { earlyDepartureDay } from '../rules/departure.ts';
 interface Leaving {
   reservation: ReservationRow;
   folio: FolioRow;
+  bills: FolioRow[];
   today: string;
   waiveFee: boolean;
 }
@@ -53,20 +56,31 @@ export const leaveEarly = async (tx: Tx, member: PluginMember, leaving: Leaving)
   const discounts = await discountLines(tx, reservation.id, leaving.folio.id);
   const reason = `Left on ${today}, before ${reservation.checkOut}`;
 
-  // Nights come off a folio closed during the stay too: it opens again, so the refund is seen.
-  const folio =
-    unused.length || discounts.length || fee > 0
-      ? await reopened(tx, leaving.folio)
-      : leaving.folio;
+  const lines = [...unused, ...discounts];
+  const changed = new Set(lines.map((line) => line.folioId));
 
-  await voidItems(tx, member, {
-    itemIds: [...unused, ...discounts].map((item) => item.id),
-    reason,
+  if (fee > 0) changed.add(leaving.folio.id);
+  const bills = new Map<string, FolioRow>();
+  await inOrder(changed, async (id) => {
+    const bill = leaving.bills.find((locked) => locked.id === id);
+
+    if (!bill) throw fail('NOT_MOVABLE', 'A charge moved during check-out. Retry the departure.');
+    bills.set(id, await reopened(tx, bill));
   });
 
-  if (discounts.length) await postItems(tx, member, folio, discountCharge(reservation.id, price));
+  await voidItems(tx, member, { itemIds: lines.map((item) => item.id), reason });
+  const [discount] = discounts;
 
-  await postFee(tx, member, folio, {
+  if (discount) {
+    await postItems(
+      tx,
+      member,
+      found(bills.get(discount.folioId), 'folio'),
+      discountCharge(reservation.id, price),
+    );
+  }
+
+  await postFee(tx, member, bills.get(leaving.folio.id) ?? leaving.folio, {
     amount: fee,
     label: 'Early departure fee',
     source: SYSTEM_SOURCES.earlyDepartureFee,
@@ -76,7 +90,9 @@ export const leaveEarly = async (tx: Tx, member: PluginMember, leaving: Leaving)
     .update(reservations)
     .set({ checkOut: departure, price, totalAmount: price.total })
     .where(eq(reservations.id, reservation.id));
-  await balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
+  await inOrder(bills.values(), (bill) =>
+    balanceChanged(tx, bill, { orgId: member.orgId, reason, actorUserId: member.userId }),
+  );
   await recordAudit(tx, {
     orgId: member.orgId,
     userId: member.userId,

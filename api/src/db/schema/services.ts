@@ -1,3 +1,4 @@
+import { sql } from 'drizzle-orm';
 import {
   boolean,
   foreignKey,
@@ -13,8 +14,10 @@ import type { DescribedTexts } from '#/lib/translations.ts';
 import { base, money, table, translations } from '../table.ts';
 import { properties } from './property.ts';
 import { reservations } from './reservations.ts';
+import { outlets } from './restaurant.ts';
 
-export const SERVICE_ORDER_STATUSES = ['requested', 'accepted', 'done', 'cancelled'] as const;
+export const OPEN_ORDER_STATUSES = ['requested', 'accepted', 'ready'] as const;
+export const SERVICE_ORDER_STATUSES = [...OPEN_ORDER_STATUSES, 'done', 'cancelled'] as const;
 
 /** Who placed an order: the guest from the hotel's app, or the desk for them. */
 export const ORDER_CHANNELS = ['guest', 'desk'] as const;
@@ -33,6 +36,8 @@ export const services = table(
   {
     ...base(),
     propertyId: text().notNull(),
+    /** New orders go to this outlet's kitchen when set. */
+    kitchenOutletId: text(),
     productId: text().notNull(),
     name: text().notNull(),
     description: text().notNull().default(''),
@@ -54,6 +59,11 @@ export const services = table(
       columns: [t.orgId, t.propertyId],
       foreignColumns: [properties.orgId, properties.id],
     }),
+    foreignKey({
+      name: 'pms_services_kitchen_outlet_fk',
+      columns: [t.orgId, t.kitchenOutletId],
+      foreignColumns: [outlets.orgId, outlets.id],
+    }),
   ],
 );
 
@@ -68,6 +78,8 @@ export const serviceOrders = table(
     propertyId: text().notNull(),
     reservationId: text().notNull(),
     serviceId: text().notNull(),
+    /** Where the order was sent, even if staff change the menu later. */
+    kitchenOutletId: text(),
     name: text().notNull(),
     quantity: integer().notNull().default(1),
     unitPrice: money().notNull(),
@@ -78,6 +90,7 @@ export const serviceOrders = table(
     channel: text({ enum: ORDER_CHANNELS }).notNull().default('guest'),
     assigneeId: text(),
     acceptedAt: timestamp({ withTimezone: true }),
+    readyAt: timestamp({ withTimezone: true }),
     doneAt: timestamp({ withTimezone: true }),
     cancelledAt: timestamp({ withTimezone: true }),
     cancelReason: text().notNull().default(''),
@@ -98,6 +111,9 @@ export const serviceOrders = table(
       t.createdAt.desc(),
     ),
     unique('pms_service_orders_org_id_key').on(t.orgId, t.id),
+    index('pms_service_orders_org_kitchen_idx')
+      .on(t.orgId, t.kitchenOutletId, t.status, t.createdAt)
+      .where(sql`${t.kitchenOutletId} is not null`),
     uniqueIndex('pms_service_orders_org_reservation_idempotency_key').on(
       t.orgId,
       t.reservationId,
@@ -117,6 +133,11 @@ export const serviceOrders = table(
       name: 'pms_service_orders_service_fk',
       columns: [t.orgId, t.serviceId],
       foreignColumns: [services.orgId, services.id],
+    }),
+    foreignKey({
+      name: 'pms_service_orders_kitchen_outlet_fk',
+      columns: [t.orgId, t.kitchenOutletId],
+      foreignColumns: [outlets.orgId, outlets.id],
     }),
   ],
 );

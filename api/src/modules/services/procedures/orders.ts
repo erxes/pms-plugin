@@ -6,8 +6,13 @@ import { publishEvent } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { folioItems } from '#/db/schema/folios.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
+import { outlets } from '#/db/schema/restaurant.ts';
 import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
-import { SERVICE_ORDER_STATUSES, serviceOrders } from '#/db/schema/services.ts';
+import {
+  OPEN_ORDER_STATUSES,
+  SERVICE_ORDER_STATUSES,
+  serviceOrders,
+} from '#/db/schema/services.ts';
 import { reads, writes } from '#/orpc.ts';
 import { postCharge } from '#/modules/folios/procedures/charges.ts';
 import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
@@ -15,6 +20,7 @@ import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id, Short } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
+  acceptOrder,
   assertIn,
   labelOf,
   loadService,
@@ -36,6 +42,7 @@ const Listed = ServiceOrder.extend({
   timezone: z.string(),
   reservationNumber: z.string(),
   roomNumber: z.string().nullable(),
+  kitchenOutletName: z.string().nullable(),
   guestName: z.string().nullable(),
   currency: z.string(),
   chargedAmount: z.int().nullable(),
@@ -49,6 +56,7 @@ const selectListed = (tx: Tx) =>
       timezone: properties.timezone,
       reservationNumber: reservations.number,
       roomNumber: rooms.number,
+      kitchenOutletName: outlets.name,
       guestName: customers.name,
       currency: reservations.currency,
       chargedAmount: folioItems.amount,
@@ -57,6 +65,7 @@ const selectListed = (tx: Tx) =>
     .innerJoin(properties, eq(properties.id, serviceOrders.propertyId))
     .innerJoin(reservations, eq(reservations.id, serviceOrders.reservationId))
     .leftJoin(rooms, eq(rooms.id, reservations.roomId))
+    .leftJoin(outlets, eq(outlets.id, serviceOrders.kitchenOutletId))
     // A charge voided on the folio is no longer what the order charged.
     .leftJoin(
       folioItems,
@@ -103,7 +112,10 @@ const list = reads(PERMISSIONS.serviceView)
       propertyId: Id.optional(),
       reservationId: Id.optional(),
       serviceId: Id.optional(),
-      statuses: z.array(z.enum(SERVICE_ORDER_STATUSES)).max(4).optional(),
+      statuses: z
+        .array(z.enum(SERVICE_ORDER_STATUSES))
+        .max(SERVICE_ORDER_STATUSES.length)
+        .optional(),
     }),
   )
   .output(pageOutput(Listed))
@@ -149,17 +161,9 @@ const accept = writes(PERMISSIONS.serviceWork)
   .route({ summary: 'Accept a requested service order and assign it to the signed-in member' })
   .input(z.object({ id: Id }))
   .output(ServiceOrder)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const order = await lockOrder(tx, input.id);
-
-    assertIn(order, ['requested']);
-
-    return saveOrder(tx, order.id, {
-      status: 'accepted',
-      acceptedAt: new Date(),
-      assigneeId: member.userId,
-    });
-  });
+  .handler(async ({ input, context: { tx, member } }) =>
+    acceptOrder(tx, await lockOrder(tx, input.id), member.userId),
+  );
 
 /** Marks an order done and charges its folio, once: the charge's source is the order. */
 const complete = writes(PERMISSIONS.serviceWork)
@@ -169,7 +173,7 @@ const complete = writes(PERMISSIONS.serviceWork)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
 
-    assertIn(order, ['requested', 'accepted']);
+    assertIn(order, order.kitchenOutletId ? ['ready'] : ['requested', 'accepted']);
 
     const folio = await folioOfReservation(tx, order.reservationId);
     const { productId } = await loadService(tx, order.serviceId);
@@ -205,14 +209,14 @@ const complete = writes(PERMISSIONS.serviceWork)
 
 const cancel = writes(PERMISSIONS.serviceWork)
   .route({
-    summary: 'Cancel a requested or accepted service order with a reason; nothing is charged',
+    summary: 'Cancel an open service order with a reason; nothing is charged',
   })
   .input(z.object({ id: Id, reason: Short.default('') }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
 
-    assertIn(order, ['requested', 'accepted']);
+    assertIn(order, OPEN_ORDER_STATUSES);
 
     return cancelOrder(tx, member, order, input.reason, 'desk');
   });
