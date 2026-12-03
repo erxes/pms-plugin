@@ -30,3 +30,4 @@ export const RECORDS = {
 };
 
 export const CUSTOMER_TYPE = 'core:customer';
+export const COMPANY_TYPE = 'core:company';

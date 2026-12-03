@@ -1,0 +1,183 @@
+import { useQuery } from '@tanstack/react-query';
+import { Badge, Select, Skeleton } from 'erxes-ui';
+import { lazy, Suspense } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Money, Percent } from '~/components/Cells.tsx';
+import { Group } from '~/components/Figures.tsx';
+import { ErrorText } from '~/components/Page.tsx';
+import type { Outputs } from '~/lib/api.ts';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { orpc } from '~/orpc.ts';
+import { FORECAST_DAYS } from '@/reports/states/reportParams.ts';
+import type { Column } from '@/reports/types/table.ts';
+import { DataList } from './DataList.tsx';
+import { RoomFigures } from './ReportFigures.tsx';
+import { columnsOf, Count, type Row, Tone } from './ReportTables.tsx';
+
+const Trend = lazy(() =>
+  import('./DailyTrend.tsx').then(({ DailyTrend }) => ({ default: DailyTrend })),
+);
+
+type Forecast = Outputs['report']['forecast'];
+
+type Days = (typeof FORECAST_DAYS)[number];
+
+type ForecastRow = Row & Forecast['total'];
+
+type RoomTypeRow = Forecast['roomTypes'][number];
+
+/** Below this occupancy a night needs selling; at or above the other it is nearly full. */
+const LOW = 50;
+const NEAR_FULL = 90;
+
+/** How many nights ahead the forecast looks. */
+export const ForecastDays = ({ days, onDays }: { days: Days; onDays: (days: Days) => void }) => {
+  const { t } = useTranslation('pms');
+
+  const label = (count: number) =>
+    t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count });
+
+  return (
+    <Select
+      value={String(days)}
+      onValueChange={(value) => {
+        const next = FORECAST_DAYS.find((option) => String(option) === value);
+
+        if (next) {
+          onDays(next);
+        }
+      }}
+    >
+      <Select.Trigger aria-label={t('Forecast period')} className="w-fit">
+        <Select.Value>{label(days)}</Select.Value>
+      </Select.Trigger>
+      <Select.Content>
+        {FORECAST_DAYS.map((option) => (
+          <Select.Item key={option} value={String(option)}>
+            {label(option)}
+          </Select.Item>
+        ))}
+      </Select.Content>
+    </Select>
+  );
+};
+
+const Demand = ({ row }: { row: ForecastRow }) => {
+  const { t } = useTranslation('pms');
+
+  if (row.isTotal || row.occupancy === null) {
+    return null;
+  }
+
+  if (row.occupancy >= NEAR_FULL) {
+    return <Badge variant="success">{t('Nearly full')}</Badge>;
+  }
+
+  return row.occupancy < LOW ? <Badge variant="warning">{t('Low')}</Badge> : null;
+};
+
+const dayColumnsOf = (currency: string): Column<ForecastRow>[] => {
+  const count = (pick: (row: ForecastRow) => number) => (row: ForecastRow) => (
+    <Tone row={row}>
+      <Count value={pick(row)} />
+    </Tone>
+  );
+
+  return [
+    ...columnsOf<ForecastRow>(currency),
+    { header: 'Demand', size: 120, cell: (row) => <Demand row={row} /> },
+    { header: 'Booked this week', align: 'end', size: 150, cell: count((row) => row.pickedUp) },
+    { header: 'Cancelled this week', align: 'end', size: 160, cell: count((row) => row.cancelled) },
+    { header: 'Same night last year', align: 'end', size: 170, cell: count((row) => row.lastYear) },
+  ];
+};
+
+export const roomTypeColumnsOf = (currency: string): Column<RoomTypeRow>[] => [
+  { header: 'Room type', cell: (row) => row.name },
+  {
+    header: 'Rooms available',
+    align: 'end',
+    size: 160,
+    cell: (row) => <Count value={row.available} />,
+  },
+  { header: 'Sold', align: 'end', cell: (row) => <Count value={row.sold} /> },
+  {
+    header: 'Occupancy',
+    align: 'end',
+    size: 120,
+    cell: (row) => <Percent value={row.occupancy} />,
+  },
+  {
+    header: 'ADR',
+    align: 'end',
+    size: 124,
+    cell: (row) => <Money amount={row.adr} currency={currency} />,
+  },
+  {
+    header: 'Room revenue',
+    align: 'end',
+    size: 140,
+    cell: (row) => <Money amount={row.roomRevenue} currency={currency} />,
+  },
+];
+
+const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
+  const { t } = useTranslation('pms');
+  const days = forecast.days.map((day) => ({ ...day, isTotal: false }));
+
+  return (
+    <>
+      <Group title={t('Each night')}>
+        <DataList
+          rows={[{ ...forecast.total, day: 'total', isTotal: true }, ...days]}
+          columns={dayColumnsOf(forecast.currency)}
+          empty={{
+            icon: FIELD_ICONS.date,
+            title: t('report-no-days', 'No days in this period'),
+            hint: t('forecast-no-days-hint', 'Pick how many nights ahead to look.'),
+          }}
+          rowKey={(row) => row.day}
+        />
+      </Group>
+      <Group title={t('By room type')}>
+        <DataList
+          rows={forecast.roomTypes}
+          columns={roomTypeColumnsOf(forecast.currency)}
+          empty={{
+            icon: FIELD_ICONS.room,
+            title: t('forecast-no-rooms', 'No sellable rooms yet'),
+            hint: t('forecast-no-rooms-hint', 'Add rooms to a room type to forecast them.'),
+          }}
+          rowKey={(row) => row.roomTypeId}
+        />
+      </Group>
+    </>
+  );
+};
+
+/**
+ * The nights ahead from tomorrow as the books stand: the headline figures, each night with
+ * what was booked and cancelled this week and the same night a year ago, and each room type.
+ */
+export const ForecastReport = ({ propertyId, days }: { propertyId: string; days: Days }) => {
+  const forecast = useQuery(orpc.report.forecast.queryOptions({ input: { propertyId, days } }));
+
+  if (!forecast.data) {
+    return (
+      <>
+        <ErrorText error={forecast.error} />
+        {forecast.isLoading && <Skeleton className="h-24 shrink-0" />}
+      </>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      <RoomFigures summary={forecast.data} />
+      <Suspense fallback={<Skeleton className="h-72" />}>
+        <Trend days={forecast.data.days} currency={forecast.data.currency} />
+      </Suspense>
+      <ForecastTables forecast={forecast.data} />
+    </div>
+  );
+};

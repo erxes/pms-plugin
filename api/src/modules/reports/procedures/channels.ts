@@ -6,7 +6,7 @@ import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
-import { periodEnd } from '../queries/daily.ts';
+import { BOOKERS, bookedBy, periodEnd } from '../queries/daily.ts';
 
 /** A reservation the guest holds, is staying on or has finished: what a channel produced. */
 const sold = inArray(reservations.status, ['confirmed', 'checked_in', 'checked_out']);
@@ -39,7 +39,7 @@ export const channels = reads(PERMISSIONS.reportView)
     summary:
       'Report each sales channel and OTA over YYYY-MM-DD from..to (inclusive, max 366 days) by arrival: reservations, nights, revenue, commission and ADR in minor units, cancellations',
   })
-  .input(z.object({ propertyId: Id, from: Day, to: Day }))
+  .input(z.object({ propertyId: Id, from: Day, to: Day, booker: z.enum(BOOKERS).default('all') }))
   .output(z.object({ currency: z.string(), channels: z.array(ChannelFigures) }))
   .handler(async ({ input, context: { tx } }) => {
     const end = periodEnd(input.from, input.to);
@@ -64,6 +64,7 @@ export const channels = reads(PERMISSIONS.reportView)
           eq(reservations.propertyId, property.id),
           gte(reservations.checkIn, input.from),
           lt(reservations.checkIn, end),
+          bookedBy(input.booker, reservations.companyId),
         ),
       )
       .groupBy(reservations.channel, channelBookings.ota);

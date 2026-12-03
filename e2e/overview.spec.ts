@@ -3,10 +3,9 @@ import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the overview counts the hotel’s day and opens an arrival', async ({ page, pms, hotel }) => {
-  // Three rooms: one guest in house, one arriving, and two bookings for tomorrow, one not
-  // confirmed and one without a room.
+  // One guest is staying; today's arrival and tomorrow's confirmed arrival both need a room.
   const staying = await book(pms, hotel, { room: 1 });
-  const arriving = await book(pms, hotel, { room: 0 });
+  const arriving = await book(pms, hotel, { room: null });
 
   await pms.stay.checkIn({ reservationId: staying.id, idVerified: true });
   await pms.reservation.create({

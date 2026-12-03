@@ -3,7 +3,7 @@ import { useQueryStates } from 'nuqs';
 import { hotelDay } from '~/lib/format.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { reportParams } from '@/reports/states/reportParams.ts';
+import { readsSummary, reportParams } from '@/reports/states/reportParams.ts';
 import { reportRange } from '@/reports/utils/reportRange.ts';
 
 export const useReportSummary = () => {
@@ -16,9 +16,9 @@ export const useReportSummary = () => {
 
   const summary = useQuery(
     orpc.report.summary.queryOptions({
-      input: { propertyId: property?.id ?? '', from, to },
-      // The channels section asks for its own report.
-      enabled: Boolean(property) && params.section !== 'channels',
+      input: { propertyId: property?.id ?? '', from, to, booker: params.booker },
+      // The forecast and channels sections ask for their own reports.
+      enabled: Boolean(property) && readsSummary(params.section),
     }),
   );
 

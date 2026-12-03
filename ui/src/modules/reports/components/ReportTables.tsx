@@ -9,10 +9,10 @@ import { DataList } from '~/modules/reports/components/DataList.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 
 /** A day of the period, or the period's total, which leads the table. */
-type Row = Summary['total'] & { day: string; isTotal: boolean };
+export type Row = Summary['total'] & { day: string; isTotal: boolean };
 
 /** The total stands out; a day that sold nothing steps back. */
-const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
+export const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
   <span
     className={cn(
       row.isTotal && 'font-semibold',
@@ -23,7 +23,7 @@ const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
   </span>
 );
 
-const Count = ({ value }: { value: number }) => useFormat().number(value);
+export const Count = ({ value }: { value: number }) => useFormat().number(value);
 
 const DayCell = ({ row }: { row: Row }) => {
   const { t } = useTranslation('pms');
@@ -56,8 +56,9 @@ const OccupancyCell = ({ value }: { value: number | null }) => (
   </span>
 );
 
-const columnsOf = (currency: string): Column<Row>[] => {
-  const money = (pick: (row: Row) => number | null) => (row: Row) => (
+/** The day table's columns, for the summary's days or the forecast's, which add their own. */
+export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
+  const money = (pick: (row: T) => number | null) => (row: T) => (
     <Tone row={row}>
       <Money amount={pick(row)} currency={currency} />
     </Tone>

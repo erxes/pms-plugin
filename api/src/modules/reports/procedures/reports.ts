@@ -2,7 +2,6 @@ import { and, count, eq, gt, gte, inArray, isNull, lt, lte, or, sql } from 'driz
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { folioItems, folios } from '#/db/schema/folios.ts';
 import { housekeepingTasks, maintenanceOrders } from '#/db/schema/operations.ts';
 import { ROOM_STATES, rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
@@ -12,14 +11,19 @@ import { loadProperty, rulesFor } from '#/modules/properties/procedures/properti
 import { stateOn } from '#/modules/rooms/services/status.ts';
 import { Day as DayInput, Id } from '#/lib/validation.ts';
 import {
+  BOOKERS,
+  bookedBy,
   dailyOf,
   Day,
-  figuresOf,
   Outstanding,
   outstandingOf,
   type Period,
   periodEnd,
+  totalOf,
 } from '../queries/daily.ts';
+import { forecast } from './forecast.ts';
+import { sales, staff } from './sales.ts';
+import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
@@ -137,7 +141,7 @@ const overview = reads(PERMISSIONS.view)
         and(
           eq(reservations.status, 'confirmed'),
           isNull(reservations.roomId),
-          gt(reservations.checkOut, today),
+          lte(reservations.checkIn, today),
         ),
       ),
       roomStates: ROOM_STATES.map((key) => ({
@@ -155,13 +159,12 @@ const Channel = z.object({
   amount: z.number(),
 });
 
-const Revenue = z.object({ kind: z.string(), amount: z.number() });
-
-const bookingsOf = async (tx: Tx, propertyId: string, from: string, to: string) => {
+const bookingsOf = async (tx: Tx, period: Required<Omit<Period, 'base'>>) => {
   const arriving = and(
-    eq(reservations.propertyId, propertyId),
-    gte(reservations.checkIn, from),
-    lt(reservations.checkIn, to),
+    eq(reservations.propertyId, period.propertyId),
+    gte(reservations.checkIn, period.from),
+    lt(reservations.checkIn, period.to),
+    bookedBy(period.booker, reservations.companyId),
   );
 
   return {
@@ -242,7 +245,15 @@ const summary = reads(PERMISSIONS.reportView)
     summary:
       'Report a property over YYYY-MM-DD from..to (inclusive, max 366 days): occupancy, revenue in minor units, work',
   })
-  .input(z.object({ propertyId: Id, from: DayInput, to: DayInput }))
+  .input(
+    z.object({
+      propertyId: Id,
+      from: DayInput,
+      to: DayInput,
+      /** Company bookings only, individual ones only, or both. */
+      booker: z.enum(BOOKERS).default('all'),
+    }),
+  )
   .output(
     z.object({
       currency: z.string(),
@@ -250,7 +261,7 @@ const summary = reads(PERMISSIONS.reportView)
       total: Day.omit({ day: true }),
       channels: z.array(Channel),
       statuses: z.array(Counted),
-      revenue: z.array(Revenue),
+      revenue: z.array(Source),
       housekeeping: z.object({ done: z.int(), averageMinutes: z.int(), reopened: z.int() }),
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
     }),
@@ -259,39 +270,17 @@ const summary = reads(PERMISSIONS.reportView)
     const end = periodEnd(input.from, input.to);
     const property = await loadProperty(tx, input.propertyId);
     const { occupancyBase } = await rulesFor(tx, member, property);
-    const period = { propertyId: property.id, from: input.from, to: end };
+    const period = { propertyId: property.id, from: input.from, to: end, booker: input.booker };
     const days = await dailyOf(tx, { ...period, base: occupancyBase });
-
-    const sums = days.reduce(
-      (sum, day) => ({
-        rooms: sum.rooms + day.rooms,
-        outOfOrder: sum.outOfOrder + day.outOfOrder,
-        sold: sum.sold + day.sold,
-        roomRevenue: sum.roomRevenue + day.roomRevenue,
-      }),
-      { rooms: 0, outOfOrder: 0, sold: 0, roomRevenue: 0 },
-    );
 
     return {
       currency: property.currency,
       days,
-      total: { ...sums, ...figuresOf(sums, occupancyBase) },
-      ...(await bookingsOf(tx, property.id, input.from, end)),
-      revenue: await tx
-        .select({ kind: folioItems.kind, amount: amount(folioItems.amount) })
-        .from(folioItems)
-        .innerJoin(folios, eq(folios.id, folioItems.folioId))
-        .where(
-          and(
-            eq(folios.propertyId, property.id),
-            isNull(folioItems.voidedAt),
-            gte(folioItems.serviceDate, input.from),
-            lt(folioItems.serviceDate, end),
-          ),
-        )
-        .groupBy(folioItems.kind),
+      total: totalOf(days, occupancyBase),
+      ...(await bookingsOf(tx, period)),
+      revenue: await sourcesOf(tx, period),
       ...(await workOf(tx, period, property.timezone)),
     };
   });
 
-export const reportProcedures = { overview, summary, channels };
+export const reportProcedures = { overview, summary, channels, forecast, sales, staff };

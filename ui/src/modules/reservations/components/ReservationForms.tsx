@@ -12,6 +12,7 @@ import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { CHANNELS } from '@/reservations/constants/options.ts';
 import { channelOf, namesOf } from '@/reservations/utils/options.ts';
+import { CompanyRow } from './CompanyRow.tsx';
 import { Hint, WaiveFee } from './Terms.tsx';
 import type { FormProps } from '@/reservations/types/changes.ts';
 import { usePlans } from '@/reservations/hooks/useReservationPlans.ts';
@@ -138,6 +139,7 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
       id: reservation.id,
       channel: channelOf(form),
       groupName: text(form, 'groupName'),
+      companyId: text(form, 'companyId') || null,
       externalReference: text(form, 'externalReference') || null,
       specialRequests: text(form, 'specialRequests'),
       notes: text(form, 'notes'),
@@ -158,6 +160,7 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
         name="groupName"
         defaultValue={reservation.groupName}
       />
+      <CompanyRow initial={reservation.companyId} />
       <RowInput
         label={t('Reference')}
         icon={FIELD_ICONS.code}

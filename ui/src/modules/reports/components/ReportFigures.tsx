@@ -20,7 +20,7 @@ import type { Summary } from '@/reports/types/summary.ts';
 const ROW = 'grid gap-3 @lg:grid-cols-2 @4xl:grid-cols-4';
 
 /** How the rooms sold over the period, one card per headline figure. */
-export const RoomFigures = ({ summary }: { summary: Summary }) => {
+export const RoomFigures = ({ summary }: { summary: Pick<Summary, 'total' | 'currency'> }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
   const { total, currency } = summary;

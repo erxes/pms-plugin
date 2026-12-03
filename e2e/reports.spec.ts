@@ -36,7 +36,7 @@ test('the report counts a night sold in its period and none outside it', async (
   for (const name of [
     'Сувгаар',
     'Захиалга төлөвөөр',
-    'Фолиогийн орлого төрлөөр',
+    'Орлого эх үүсвэрээр',
     'Өрөө цэвэрлэгээ',
     'Засвар үйлчилгээ',
   ]) {

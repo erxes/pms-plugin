@@ -22,6 +22,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   roomId: null,
   roomNumber: null,
   customerId: null,
+  companyId: null,
   customerName: null,
   guestId: null,
   guestName: null,

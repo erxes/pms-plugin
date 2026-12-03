@@ -60,21 +60,21 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
         }))}
       />
       <Donut
-        title={t('Folio revenue by kind')}
+        title={t('Revenue by source')}
         empty={{
           icon: FIELD_ICONS.folio,
           title: t('report-no-charges', 'No charges in this period'),
           hint: t(
             'report-no-charges-hint',
-            'Folio charges dated in this period show here by kind.',
+            'Folio charges dated in this period show here by source: rooms, restaurant, services.',
           ),
         }}
         formatValue={amount}
-        total={sum(revenue.map((kind) => kind.amount))}
-        slices={revenue.map((kind) => ({
-          key: kind.kind,
-          label: name(kind.kind),
-          value: kind.amount,
+        total={sum(revenue.map((row) => row.amount))}
+        slices={revenue.map((row) => ({
+          key: row.source,
+          label: name(row.source),
+          value: row.amount,
         }))}
       />
     </div>

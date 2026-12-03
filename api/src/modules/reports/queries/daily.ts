@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { type SQLWrapper, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
@@ -24,11 +24,23 @@ export const Day = z.object({
 
 export type Day = z.infer<typeof Day>;
 
+/** Who booked: a company (the reservation names one), an individual (it names none), or both. */
+export const BOOKERS = ['all', 'company', 'individual'] as const;
+
+type Booker = (typeof BOOKERS)[number];
+
+/** The condition on a reservation's company column that keeps `booker`'s reservations. */
+export const bookedBy = (booker: Booker, companyId: SQLWrapper) =>
+  booker === 'all'
+    ? undefined
+    : sql`${companyId} is ${booker === 'company' ? sql`not null` : sql`null`}`;
+
 export interface Period {
   propertyId: string;
   from: string;
   to: string;
   base: (typeof OCCUPANCY_BASES)[number];
+  booker?: Booker;
 }
 
 const MAX_DAYS = 366;
@@ -64,6 +76,46 @@ export const figuresOf = (
   };
 };
 
+/** One row per night of `period`: from..to with `to` excluded. */
+export const nightsOf = (period: Pick<Period, 'from' | 'to'>) => sql`
+  select d::date as night
+  from generate_series(${period.from}::date, ${period.to}::date - 1, interval '1 day') d
+`;
+
+/**
+ * One row per sellable room and night (the `nights` CTE), marking the nights it is out of
+ * order. Callers group it by night or by room type.
+ */
+export const roomNightsOf = (propertyId: string) => sql`
+  select n.night, r.room_type_id, exists (
+    select 1 from pms_room_blocks b
+    where b.room_id = r.id and b.kind = 'out_of_order' and b.from_date <= n.night
+      and (b.to_date is null or n.night < b.to_date)
+  ) as out_of_order
+  from pms_rooms r cross join nights n
+  where r.property_id = ${propertyId} and r.sellable
+`;
+
+/**
+ * One row per sold reservation and night (the `nights` CTE): the night's stored price less
+ * its share of the reservation's discount.
+ */
+export const soldNightsOf = (propertyId: string, booker: Booker = 'all') => sql`
+  select n.night, s.room_type_id,
+    p.price * (1 - coalesce(
+      (s.price->>'discount')::numeric / nullif((s.price->>'roomTotal')::numeric, 0), 0)) as revenue
+  from pms_reservations s
+  join nights n on s.check_in <= n.night and n.night < s.check_out
+  left join lateral (
+    select (e->>'price')::bigint as price
+    from jsonb_array_elements(s.price->'nights') e
+    where e->>'date' = to_char(n.night, 'YYYY-MM-DD')
+  ) p on true
+  where s.property_id = ${propertyId}
+    and s.status in ('confirmed', 'checked_in', 'checked_out')
+    and ${bookedBy(booker, sql`s.company_id`) ?? sql`true`}
+`;
+
 export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
   const { rows } = await tx.execute<{
     day: string;
@@ -72,36 +124,16 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
     sold: number;
     room_revenue: number;
   }>(sql`
-    with nights as (
-      select d::date as night
-      from generate_series(${period.from}::date, ${period.to}::date - 1, interval '1 day') d
-    ),
+    with nights as (${nightsOf(period)}),
     stock as (
-      select n.night, count(*)::int as rooms,
-        (count(*) filter (where exists (
-          select 1 from pms_room_blocks b
-          where b.room_id = r.id and b.kind = 'out_of_order' and b.from_date <= n.night
-            and (b.to_date is null or n.night < b.to_date)
-        )))::int as out_of_order
-      from pms_rooms r cross join nights n
-      where r.property_id = ${period.propertyId} and r.sellable
-      group by n.night
+      select night, count(*)::int as rooms, (count(*) filter (where out_of_order))::int as out_of_order
+      from (${roomNightsOf(period.propertyId)}) r
+      group by night
     ),
     sold as (
-      select n.night, count(*)::int as sold,
-        coalesce(round(sum(p.price * (1 - coalesce(
-          (s.price->>'discount')::numeric / nullif((s.price->>'roomTotal')::numeric, 0), 0)))), 0)::float8
-          as room_revenue
-      from pms_reservations s
-      join nights n on s.check_in <= n.night and n.night < s.check_out
-      left join lateral (
-        select (e->>'price')::bigint as price
-        from jsonb_array_elements(s.price->'nights') e
-        where e->>'date' = to_char(n.night, 'YYYY-MM-DD')
-      ) p on true
-      where s.property_id = ${period.propertyId}
-        and s.status in ('confirmed', 'checked_in', 'checked_out')
-      group by n.night
+      select night, count(*)::int as sold, coalesce(round(sum(revenue)), 0)::float8 as room_revenue
+      from (${soldNightsOf(period.propertyId, period.booker)}) s
+      group by night
     )
     select to_char(n.night, 'YYYY-MM-DD') as day, coalesce(k.rooms, 0) as rooms,
       coalesce(k.out_of_order, 0) as out_of_order, coalesce(s.sold, 0) as sold,
@@ -123,6 +155,21 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
 
     return { ...day, ...figuresOf(day, period.base) };
   });
+};
+
+/** A period's figures: its nights' room nights and revenue added up, then the ratios. */
+export const totalOf = (days: Day[], base: Period['base']) => {
+  const sums = days.reduce(
+    (sum, day) => ({
+      rooms: sum.rooms + day.rooms,
+      outOfOrder: sum.outOfOrder + day.outOfOrder,
+      sold: sum.sold + day.sold,
+      roomRevenue: sum.roomRevenue + day.roomRevenue,
+    }),
+    { rooms: 0, outOfOrder: 0, sold: 0, roomRevenue: 0 },
+  );
+
+  return { ...sums, ...figuresOf(sums, base) };
 };
 
 export const Outstanding = z.object({

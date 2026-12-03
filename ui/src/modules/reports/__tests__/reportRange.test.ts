@@ -10,6 +10,12 @@ describe('report dates', () => {
     expect(reportRange(oneDay, '2026-11-22')).toEqual(oneDay);
   });
 
+  it('reads a range that runs past today, for the nights already booked', () => {
+    const ahead = { from: '2026-11-20', to: '2027-01-10' };
+
+    expect(reportRange(ahead, '2026-11-22')).toEqual(ahead);
+  });
+
   it.each([
     { from: null, to: null },
     { from: '2026-10-03', to: '' },
