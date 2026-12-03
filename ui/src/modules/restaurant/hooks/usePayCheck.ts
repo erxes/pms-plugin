@@ -20,7 +20,7 @@ export const usePayCheck = (check: CheckRecord) => {
   // The change of tenders already on the folio, still to hand back.
   const [handedBack, setHandedBack] = useState(0);
   const [asked, setAsked] = useState<Requested>();
-  const [paid, setPaid] = useState(false);
+  const [paidFolio, finish] = useState<string | null>();
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
   const after = { ...useAfterSave(), ...useRefreshChangedPrice() };
   const pay = useMutation(orpc.check.pay.mutationOptions(after));
@@ -49,14 +49,19 @@ export const usePayCheck = (check: CheckRecord) => {
     left,
     change,
     asked,
-    paid,
+    paid: paidFolio !== undefined,
+    billedFolio: paidFolio ?? check.folioId,
     busy: pay.isPending || bill.isPending || request.isPending,
     error: pay.error ?? bill.error ?? request.error,
     /** Takes the tenders, which cover what is left, and closes the check. */
     settle: () => {
       if (owed === 0 && !payments.length) {
-        if (check.folioId) setPaid(true);
-        else bill.mutate({ id: check.id, expectedDue: 0 }, { onSuccess: () => setPaid(true) });
+        if (check.folioId) finish(check.folioId);
+        else
+          bill.mutate(
+            { id: check.id, expectedDue: 0 },
+            { onSuccess: (closed) => finish(closed.folioId) },
+          );
 
         return;
       }
@@ -64,9 +69,9 @@ export const usePayCheck = (check: CheckRecord) => {
       pay.mutate(
         { id: check.id, payments, idempotencyKey, expectedDue: owed },
         {
-          onSuccess: () => {
+          onSuccess: (closed) => {
             taken();
-            setPaid(true);
+            finish(closed.folioId);
           },
         },
       );
@@ -94,7 +99,7 @@ export const usePayCheck = (check: CheckRecord) => {
           { onSuccess: (closed) => ask(closed.folioId, rest) },
         );
     },
-    qrPaid: () => setPaid(true),
+    qrPaid: () => finish(asked?.folioId ?? null),
     qrBack: () => setAsked(undefined),
   };
 };

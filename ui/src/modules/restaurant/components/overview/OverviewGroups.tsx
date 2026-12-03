@@ -1,3 +1,4 @@
+import { useNow } from '~/lib/useNow.ts';
 import { IconCreditCard, IconReceipt2, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
 import { cn, Empty, useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -8,7 +9,7 @@ import { Group, Meter } from '~/components/Figures.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
 import { Donut } from '@/reports/components/Donut.tsx';
-import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
+import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
 
 const OPEN_SHOWN = 8;

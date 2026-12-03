@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { DayText } from '~/components/Cells.tsx';
+import { DayText, Stay } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { type BoardDrop, StatusBoard } from '~/components/StatusBoard.tsx';
@@ -44,9 +44,13 @@ const OrderCard = ({ row: order }: { row: Order }) => {
       <div className="flex min-w-0 text-xs text-muted-foreground">
         <MemberName id={order.assigneeId} plain />
       </div>
-      {order.plannedStart && (
+      {(order.plannedStart || order.plannedEnd) && (
         <span className="text-xs text-muted-foreground">
-          <DayText value={order.plannedStart} />
+          {order.plannedStart && order.plannedEnd && order.plannedStart !== order.plannedEnd ? (
+            <Stay checkIn={order.plannedStart} checkOut={order.plannedEnd} />
+          ) : (
+            <DayText value={order.plannedStart ?? order.plannedEnd} />
+          )}
         </span>
       )}
     </>

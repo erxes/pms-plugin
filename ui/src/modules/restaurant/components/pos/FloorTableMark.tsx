@@ -1,3 +1,4 @@
+import { useNow } from '~/lib/useNow.ts';
 import { timeIn } from '@pms/api/dates';
 import { cn, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,7 @@ import {
   TableNote,
   TableOutline,
 } from '@/restaurant/components/floor/TableShapes.tsx';
-import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
+import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, FloorTable, TableBooking } from '@/restaurant/types.ts';
 import { TONES, toneOf } from './floorTones.tsx';
 

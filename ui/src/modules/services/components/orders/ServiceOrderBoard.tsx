@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
+import { MemberName } from '~/components/MemberField.tsx';
 import { type BoardDrop, StatusBoard } from '~/components/StatusBoard.tsx';
 import type { Inputs } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
@@ -50,6 +51,7 @@ const ServiceOrderCard = ({ row: order }: { row: ServiceOrderRecord }) => {
           <Money amount={order.quantity * order.unitPrice} currency={order.currency} />
         </span>
       </div>
+      {order.assigneeId && <MemberName id={order.assigneeId} plain />}
     </>
   );
 };

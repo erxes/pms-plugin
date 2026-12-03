@@ -4,21 +4,6 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
 
-const MINUTE_MS = 60_000;
-
-/** The time now, a minute at a time, for a screen that counts how long tables wait. */
-export const useNow = (every = MINUTE_MS) => {
-  const [now, setNow] = useState(() => new Date());
-
-  useEffect(() => {
-    const timer = setInterval(() => setNow(new Date()), every);
-
-    return () => clearInterval(timer);
-  }, [every]);
-
-  return now;
-};
-
 /** Minutes as a wait reads: "45 min", "2 h 4 min". */
 export const useWaitText = () => {
   const { t } = useTranslation('pms');

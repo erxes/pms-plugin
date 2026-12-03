@@ -2,7 +2,7 @@ import { roomOf } from '@/rooms/utils/roomOf.ts';
 import { type GuestPick } from '@/guests/types/picker.ts';
 import { newGuestOf } from '@/guests/utils/newGuestOf.ts';
 import { useAccess } from '~/lib/access.tsx';
-import { text } from '~/lib/form.ts';
+import { optional, text } from '~/lib/form.ts';
 import { channelOf } from '@/reservations/utils/options.ts';
 
 const guestsOf = (form: FormData, pick: GuestPick) => {
@@ -20,6 +20,7 @@ export const useBookingOf = () => {
   return (form: FormData, guest: GuestPick) => ({
     roomId: roomOf(form),
     channel: channelOf(form),
+    companyId: optional(form, 'companyId') ?? null,
     guests: guestsOf(form, guest),
     specialRequests: text(form, 'specialRequests'),
     notes: text(form, 'notes'),

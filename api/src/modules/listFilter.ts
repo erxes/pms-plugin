@@ -29,8 +29,10 @@ export const narrowed = (
 
 const ARCHIVED = 'subject.archived';
 
-const names = (group: Narrow['filter'], path: string): boolean =>
-  group?.rules.some((rule) => ('path' in rule ? rule.path === path : names(rule, path))) ?? false;
+export const usesFilterField = (group: Narrow['filter'], path: string): boolean =>
+  group?.rules.some((rule) =>
+    'path' in rule ? rule.path === path : usesFilterField(rule, path),
+  ) ?? false;
 
 /** The filter field that shows a list's archived rows, which it hides by default. */
 export const archivedField = (archivedAt: Column): FilterFields => ({
@@ -39,4 +41,4 @@ export const archivedField = (archivedAt: Column): FilterFields => ({
 
 /** Hides archived rows unless the filter asks about them. */
 export const unlessArchived = (input: Narrow, archivedAt: Column) =>
-  names(input.filter, ARCHIVED) ? undefined : isNull(archivedAt);
+  usesFilterField(input.filter, ARCHIVED) ? undefined : isNull(archivedAt);

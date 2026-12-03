@@ -73,7 +73,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
   await expect(overview).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Өнөөдрийн өрөө', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: second.name })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
 
   // Rooms are set up in Settings, whose sidebar keeps the same property.
   await page.goto(`/pms/settings/rooms?property=${second.id}`);

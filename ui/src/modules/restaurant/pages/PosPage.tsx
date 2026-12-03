@@ -1,6 +1,8 @@
 import {
   IconArrowLeft,
   IconCashRegister,
+  IconMaximize,
+  IconMinimize,
   IconPencil,
   IconToolsKitchen2,
 } from '@tabler/icons-react';
@@ -17,12 +19,10 @@ import { orpc } from '~/orpc.ts';
 import { hallPath } from '@/restaurant/components/OutletHalls.tsx';
 import { CoversDialog } from '@/restaurant/components/pos/CoversDialog.tsx';
 import { PosFloor } from '@/restaurant/components/pos/PosFloor.tsx';
-import { PosMenu } from '@/restaurant/components/pos/PosMenu.tsx';
-import { PosTicket } from '@/restaurant/components/pos/PosTicket.tsx';
-import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
+import { PosRegister } from '@/restaurant/components/pos/PosRegister.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
-import { FullScreenToggle, OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
-import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
+import { OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
+import { useRegisterFullscreen } from '@/restaurant/hooks/useRegisterFullscreen.ts';
 import { CHECK_QUERY, useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
 import type { FloorTable, Outlet } from '@/restaurant/types.ts';
 
@@ -35,63 +35,35 @@ const usePicked = () => {
       if (id) now.set(CHECK_QUERY, id);
       else now.delete(CHECK_QUERY);
 
+      now.delete('posView');
+
       return now;
     });
 
-  return { picked: params.get(CHECK_QUERY) ?? '', pick };
+  const tables = params.get('posView') === 'tables';
+
+  const showTables = (show: boolean) =>
+    setParams((now) => {
+      if (show) now.set('posView', 'tables');
+      else now.delete('posView');
+
+      return now;
+    });
+
+  return { picked: params.get(CHECK_QUERY) ?? '', tables, pick, showTables };
 };
 
-/** One check: the menu to order from beside its ticket. */
-const Order = ({
+const Floor = ({
   outlet,
-  checkId,
-  onBack,
   onPick,
+  onBack,
 }: {
   outlet: Outlet;
-  checkId: string;
-  onBack: () => void;
   onPick: (id: string) => void;
+  onBack: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const check = useCheck(checkId);
-  const add = useMutation(orpc.check.addLine.mutationOptions(useAfterChange()));
-  const takes = check.data?.status === 'open' && can('pms.check.work');
-
-  return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4 lg:flex-row lg:overflow-hidden">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <Button variant="outline" className="self-start" onClick={onBack}>
-          <IconArrowLeft />
-          {t('Tables')}
-        </Button>
-        {takes ? (
-          <PosMenu
-            outletId={outlet.id}
-            disabled={add.isPending}
-            onPick={(item) => add.mutate({ checkId, itemId: item.id })}
-          />
-        ) : (
-          check.data && <NoOrdering open={check.data.status === 'open'} />
-        )}
-      </div>
-      <ErrorText error={check.error} />
-      {check.isPending && <Skeleton className="h-96 lg:w-80" />}
-      {check.data && (
-        <PosTicket
-          check={check.data}
-          quickNotes={outlet.quickNotes}
-          onSplit={onPick}
-          onDone={onBack}
-        />
-      )}
-    </div>
-  );
-};
-
-const Floor = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => void }) => {
-  const { can } = useAccess();
+  const { can, readOnly } = useAccess();
   const [seating, setSeating] = useState<{ table: FloorTable | null }>();
 
   const start = useMutation(
@@ -105,9 +77,13 @@ const Floor = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => voi
 
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <Button variant="outline" className="self-start" onClick={onBack}>
+        <IconArrowLeft />
+        {t('pos-back-to-register', 'Back to the register')}
+      </Button>
       <PosFloor
         outlet={outlet}
-        canOpen={can('pms.check.work') && outlet.active}
+        canOpen={!readOnly && can('pms.check.work') && outlet.active}
         opening={start.isPending}
         onPick={onPick}
         onOpen={(table) => setSeating({ table })}
@@ -127,7 +103,7 @@ const Floor = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => voi
 
 const Pos = ({ property }: { property: ActiveProperty }) => {
   const { outlet, query } = useOutletChoice(property.id);
-  const { picked, pick } = usePicked();
+  const { picked, pick, tables, showTables } = usePicked();
 
   if (query.error) return <ErrorText error={query.error} />;
 
@@ -135,10 +111,17 @@ const Pos = ({ property }: { property: ActiveProperty }) => {
 
   if (!outlet) return <NoOutlets />;
 
-  return picked ? (
-    <Order key={picked} outlet={outlet} checkId={picked} onBack={() => pick(null)} onPick={pick} />
+  return tables ? (
+    <Floor key={outlet.id} outlet={outlet} onPick={pick} onBack={() => showTables(false)} />
   ) : (
-    <Floor key={outlet.id} outlet={outlet} onPick={pick} />
+    <PosRegister
+      key={outlet.id}
+      outlet={outlet}
+      checkId={picked}
+      onPick={pick}
+      onNew={() => pick(null)}
+      onTables={() => showTables(true)}
+    />
   );
 };
 
@@ -170,7 +153,7 @@ const FloorPlanLink = () => {
   const hall = params.get('hall');
   const outlet = params.get('outlet');
 
-  if (!useAccess().can('pms.hall.manage') || params.get(CHECK_QUERY)) return null;
+  if (!useAccess().can('pms.hall.manage') || params.get('posView') !== 'tables') return null;
 
   const to = hall
     ? hallPath(hall)
@@ -184,10 +167,38 @@ const FloorPlanLink = () => {
   );
 };
 
+const FullRegisterHeader = ({
+  property,
+  onExit,
+}: {
+  property: ActiveProperty;
+  onExit: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const { outlet } = useOutletChoice(property.id);
+
+  return (
+    <header className="flex shrink-0 flex-wrap items-center gap-3 border-b px-4 py-2">
+      <h1 className="flex min-w-0 flex-1 items-center gap-2 text-sm font-semibold">
+        <IconCashRegister className="size-4 shrink-0" aria-hidden />
+        <span className="truncate">{outlet?.name ?? property.name}</span>
+      </h1>
+      <OutletTabs propertyId={property.id} />
+      <FloorPlanLink />
+      <KitchenLink />
+      <Button variant="ghost" size="sm" onClick={onExit}>
+        <IconMinimize />
+        {t('Exit full screen')}
+      </Button>
+    </header>
+  );
+};
+
 /** The waiters' page: the outlet's floor, then a table's order and payment. */
 export const PosPage = () => {
   const { t } = useTranslation('pms');
   const scope = useProperty();
+  const { full, enter, leave, resume } = useRegisterFullscreen();
 
   return (
     <ScopedPage
@@ -200,11 +211,27 @@ export const PosPage = () => {
         <>
           <FloorPlanLink />
           <KitchenLink />
-          <FullScreenToggle />
+          <Button type="button" variant="outline" onClick={enter}>
+            <IconMaximize />
+            {t('Full screen')}
+          </Button>
         </>
       }
     >
-      {(property) => <Pos key={property.id} property={property} />}
+      {(property) => (
+        <section
+          aria-label={t('Point of sale')}
+          className={
+            full
+              ? 'fixed inset-0 z-40 flex min-h-0 flex-col bg-background'
+              : 'flex min-h-0 flex-1 flex-col'
+          }
+          onPointerDownCapture={resume}
+        >
+          {full && <FullRegisterHeader property={property} onExit={leave} />}
+          <Pos key={property.id} property={property} />
+        </section>
+      )}
     </ScopedPage>
   );
 };

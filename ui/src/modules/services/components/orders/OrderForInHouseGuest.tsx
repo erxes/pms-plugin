@@ -8,7 +8,10 @@ import { OrderForm } from './OrderForm.tsx';
 import { StayList } from './StayList.tsx';
 
 /** From the Service orders page nobody is chosen yet, so the form starts with who is in the house. */
-export const OrderForInHouseGuest = (draft: OrderDraft) => {
+export const OrderForInHouseGuest = ({
+  propertyId,
+  ...draft
+}: OrderDraft & { propertyId?: string }) => {
   const { t } = useTranslation('pms');
   const [stay, setStay] = useState<InHouse>();
 
@@ -24,6 +27,7 @@ export const OrderForInHouseGuest = (draft: OrderDraft) => {
         >
           {(close) => (
             <StayList
+              propertyId={propertyId}
               value={stay}
               onPick={(picked) => {
                 setStay(picked);

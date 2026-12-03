@@ -1,7 +1,8 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Card, cn, Input, RecordList, Tabs, useFormat } from 'erxes-ui';
+import { Button, Card, cn, Input, RecordList, Tabs, useFormat } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
 import type { Board } from '@/frontdesk/types/board.ts';
 import { type Queue, QUEUES } from '@/frontdesk/constants/queues.ts';
 import { Blank } from '~/components/Blank.tsx';
@@ -56,13 +57,91 @@ const QueueRows = ({
   );
 };
 
-export const DeskBoard = ({ board }: { board: Board }) => {
+const QueueTabs = ({ queues }: { queues: (Queue & { rows: DeskBooking[] })[] }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
+
+  return (
+    <div className="px-3 pt-3 sm:px-4">
+      <Tabs.List
+        variant="segment"
+        aria-label={t('Front desk')}
+        className="grid w-full grid-cols-2 @xl:grid-cols-4"
+      >
+        {queues.map(({ key, name, icon: QueueIcon, rows }) => (
+          <Tabs.Trigger key={key} value={key} className="min-w-0">
+            <span className="flex w-full items-center gap-1.5 py-1 text-start whitespace-normal">
+              <QueueIcon className="size-4 shrink-0" aria-hidden />
+              <span className="min-w-0 flex-1 leading-tight">{t(name)}</span>
+              <span
+                className={cn(
+                  'text-lg leading-none font-semibold tabular-nums',
+                  key === 'overdue' && rows.length > 0 ? 'text-warning-text' : 'text-foreground',
+                )}
+              >
+                {format.number(rows.length)}
+              </span>
+            </span>
+          </Tabs.Trigger>
+        ))}
+      </Tabs.List>
+    </div>
+  );
+};
+
+const DeskSearch = ({
+  search,
+  onSearch,
+  filtered,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  filtered: boolean;
+}) => {
+  const { t } = useTranslation('pms');
+  const [, setParams] = useSearchParams();
+  const searchLabel = t('Search by guest, room or booking number');
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b px-3 py-3 sm:px-4">
+      <Input
+        type="search"
+        aria-label={searchLabel}
+        placeholder={searchLabel}
+        className="max-w-sm"
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+      />
+      {filtered && (
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() =>
+            setParams(
+              (next) => {
+                next.delete('rooms');
+
+                return next;
+              },
+              { replace: true },
+            )
+          }
+        >
+          {t('desk-clear-unassigned', 'Without a room · Clear')}
+        </Button>
+      )}
+    </div>
+  );
+};
+
+export const DeskBoard = ({ board }: { board: Board }) => {
   const { can, readOnly } = useAccess();
   const [search, setSearch] = useState('');
+  const [params, setParams] = useSearchParams();
   const term = search.trim().toLowerCase();
-  const searchLabel = t('Search by guest, room or booking number');
+  const selected = QUEUES.find(({ key }) => key === params.get('queue'))?.key;
+  const unassigned = params.get('rooms') === 'unassigned';
+  const current = selected ?? (board.overdue.length ? 'overdue' : 'arrivals');
 
   const access = {
     stay: !readOnly && can('pms.stay.manage'),
@@ -73,48 +152,35 @@ export const DeskBoard = ({ board }: { board: Board }) => {
 
   const queues = QUEUES.map((queue) => ({
     ...queue,
-    rows: term ? board[queue.key].filter((row) => matches(row, term)) : board[queue.key],
+    rows: board[queue.key].filter(
+      (row) =>
+        (!term || matches(row, term)) && (queue.key !== 'arrivals' || !unassigned || !row.roomId),
+    ),
   }));
 
   return (
     <Card className="@container min-w-0">
-      <Tabs defaultValue={board.overdue.length ? 'overdue' : 'arrivals'}>
-        <div className="px-3 pt-3 sm:px-4">
-          <Tabs.List
-            variant="segment"
-            aria-label={t('Front desk')}
-            className="grid w-full grid-cols-2 @xl:grid-cols-4"
-          >
-            {queues.map(({ key, name, icon: QueueIcon, rows }) => (
-              <Tabs.Trigger key={key} value={key} className="min-w-0">
-                <span className="flex w-full items-center gap-1.5 py-1 text-start whitespace-normal">
-                  <QueueIcon className="size-4 shrink-0" aria-hidden />
-                  <span className="min-w-0 flex-1 leading-tight">{t(name)}</span>
-                  <span
-                    className={cn(
-                      'text-lg leading-none font-semibold tabular-nums',
-                      key === 'overdue' && rows.length > 0
-                        ? 'text-warning-text'
-                        : 'text-foreground',
-                    )}
-                  >
-                    {format.number(rows.length)}
-                  </span>
-                </span>
-              </Tabs.Trigger>
-            ))}
-          </Tabs.List>
-        </div>
-        <div className="border-b px-3 py-3 sm:px-4">
-          <Input
-            type="search"
-            aria-label={searchLabel}
-            placeholder={searchLabel}
-            className="max-w-sm"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </div>
+      <Tabs
+        value={current}
+        onValueChange={(value) => {
+          if (typeof value !== 'string') return;
+
+          setParams(
+            (next) => {
+              next.set('queue', value);
+
+              return next;
+            },
+            { replace: true },
+          );
+        }}
+      >
+        <QueueTabs queues={queues} />
+        <DeskSearch
+          search={search}
+          onSearch={setSearch}
+          filtered={unassigned && current === 'arrivals'}
+        />
         {queues.map((queue) => (
           <Tabs.Content key={queue.key} value={queue.key}>
             <QueueRows

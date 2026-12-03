@@ -1,6 +1,7 @@
 import type { GuestStepProps } from '@/reservations/types/booking.ts';
 import { BookingRows } from './BookingRows.tsx';
 import { SelectedOffer } from './SelectedOffer.tsx';
+import { CompanyRow } from '@/reservations/components/CompanyRow.tsx';
 
 export const GuestStep = ({
   stay,
@@ -10,6 +11,7 @@ export const GuestStep = ({
   onGuest,
   hidden,
   roomId,
+  companyId,
 }: GuestStepProps) => {
   return (
     <fieldset className="min-w-0 space-y-4" hidden={hidden} disabled={hidden}>
@@ -24,6 +26,7 @@ export const GuestStep = ({
         guest={guest}
         onGuest={onGuest}
       />
+      <CompanyRow initial={companyId ?? null} />
     </fieldset>
   );
 };

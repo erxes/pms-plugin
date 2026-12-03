@@ -1,6 +1,7 @@
+import { printPage } from '~/lib/printPage.ts';
 import { IconMail, IconPrinter, IconReceipt, IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { printHtml, toast } from 'erxes-ui';
+import { toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
@@ -95,7 +96,7 @@ export const useReceiptPrint = () => {
   return useMutation(
     orpc.receipt.print.mutationOptions({
       onSuccess: ({ html }) =>
-        printHtml(html).catch(() => {
+        printPage(html).catch(() => {
           toast({ variant: 'destructive', title: t('The receipt didn’t print. Try again.') });
         }),
       onError: (error) => {
@@ -215,7 +216,7 @@ export const FolioReceipts = ({
   // A refusal is said: receipts come through core, which a read-only plan does not allow.
   if (receipts.error) return <ErrorText error={receipts.error} />;
 
-  if (!receipts.data?.length) return null;
+  if (!receipts.data?.length && !folio.payments.length) return null;
 
   return (
     <section aria-label={t('eBarimt receipts')} className="flex flex-col gap-1">
@@ -223,8 +224,13 @@ export const FolioReceipts = ({
         <IconReceipt className="size-3.5" />
         {t('eBarimt receipts')}
       </h3>
+      {receipts.isSuccess && !receipts.data.length && (
+        <p className="px-2 pb-2 text-sm text-muted-foreground">
+          {t('folio-no-receipts', 'No eBarimt has been issued for this folio.')}
+        </p>
+      )}
       <ul className="flex flex-col">
-        {receipts.data.map((receipt) => (
+        {receipts.data?.map((receipt) => (
           <LineRow
             key={receipt.id}
             muted={Boolean(receipt.inactiveAt)}

@@ -1,5 +1,6 @@
-import { IconLayoutBoard, IconLayoutGrid, IconPaperBag } from '@tabler/icons-react';
+import { IconLayoutBoard, IconLayoutGrid } from '@tabler/icons-react';
 import { Card, Skeleton, TabButton, ToggleGroup } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { Money } from '~/components/Cells.tsx';
@@ -8,9 +9,10 @@ import { ErrorText } from '~/components/Page.tsx';
 import { NoHalls, NoTables } from '@/restaurant/components/SetUp.tsx';
 import { useHalls, useOpenChecks, useTables } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckListed, FloorTable, Hall, Outlet, OutletTable } from '@/restaurant/types.ts';
-import { Area, BusyTile, FreeTile, TILE } from './FloorTiles.tsx';
+import { Area, BusyTile, FreeTile, WithoutATable } from './FloorTiles.tsx';
 import { FloorPlan } from './FloorPlan.tsx';
 import type { FloorActions } from './FloorTableMark.tsx';
+import { QuickOrders } from './QuickOrders.tsx';
 import { Legend } from './floorTones.tsx';
 
 /** The floor in four numbers: tables taken and free, what is open and what waits at the pass. */
@@ -117,25 +119,28 @@ const FloorBar = ({
 
 /** A hall's tables as tiles: a free one opens a check, a taken one shows each of its checks. */
 const HallTiles = ({
-  hall,
+  title,
   tables,
   checks,
   actions,
+  showHall = false,
 }: {
-  hall: Hall;
+  title: string;
   tables: OutletTable[];
   checks: CheckListed[];
   actions: FloorActions;
+  showHall?: boolean;
 }) => (
-  <Area name={hall.name} count={tables.length}>
+  <Area name={title} count={tables.length}>
     {tables.flatMap((table) => {
       const busy = checks.filter((check) => check.tableId === table.id);
+      const label = showHall ? `${table.name} · ${table.hallName}` : table.name;
 
       if (!busy.length) {
         return [
           <FreeTile
             key={table.id}
-            table={table}
+            table={showHall ? { ...table, name: label } : table}
             disabled={!actions.canOpen || actions.opening}
             onOpen={() => actions.onOpen(table)}
           />,
@@ -145,7 +150,7 @@ const HallTiles = ({
       return busy.map((check, index) => (
         <BusyTile
           key={check.id}
-          label={index ? `${table.name} · ${check.number}` : table.name}
+          label={index ? `${label} · ${check.number}` : label}
           check={check}
           onPick={() => actions.onPick(check.id)}
         />
@@ -189,14 +194,53 @@ const HallArea = ({
 
   if (!tables.length) return <NoTables hall={hall} />;
 
-  return <HallTiles hall={hall} tables={tables} checks={checks} actions={actions} />;
+  return <HallTiles title={hall.name} tables={tables} checks={checks} actions={actions} />;
 };
 
-/**
- * The outlet's floor, hall by hall: its plan, or its tables as tiles. A free table opens a check
- * at a tap, a taken one shows its check: what it is at, how long it has sat, and what waits at
- * the pass or still has to go to the kitchen. Checks without a table sit below.
- */
+const TableResults = ({
+  tables,
+  checks,
+  actions,
+}: {
+  tables: OutletTable[];
+  checks: CheckListed[];
+  actions: FloorActions;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return tables.length ? (
+    <HallTiles
+      title={t('pos-matching-tables', 'Matching tables')}
+      tables={tables}
+      checks={checks}
+      actions={actions}
+      showHall
+    />
+  ) : (
+    <output className="text-sm text-muted-foreground">
+      {t('pos-no-matching-tables', 'No table matches that number or name.')}
+    </output>
+  );
+};
+
+const openNumber = (
+  found: OutletTable[],
+  term: string,
+  checks: CheckListed[],
+  actions: FloorActions,
+) => {
+  const exact = found.filter((table) => table.name.toLowerCase() === term);
+  const [table, another] = exact.length ? exact : found;
+
+  if (!table || another) return;
+
+  const [busy, second] = checks.filter((check) => check.tableId === table.id);
+
+  if (busy && !second) actions.onPick(busy.id);
+
+  if (!busy && actions.canOpen && !actions.opening) actions.onOpen(table);
+};
+
 export const PosFloor = ({
   outlet,
   canOpen,
@@ -210,16 +254,16 @@ export const PosFloor = ({
   onPick: (checkId: string) => void;
   onOpen: (table: FloorTable | null) => void;
 }) => {
-  const { t } = useTranslation('pms');
   const tables = useTables(outlet.id);
   const halls = useHalls(outlet.id);
   const open = useOpenChecks(outlet.id);
   const [params, setParams] = useSearchParams();
+  const [search, setSearch] = useState('');
   const checks = open.data?.items ?? [];
   const laid = tables.data ?? [];
   const all = halls.data ?? [];
   const hall = all.find((one) => one.id === params.get(HALL_QUERY)) ?? all[0];
-  const view = params.get(VIEW_QUERY) === 'list' ? 'list' : 'plan';
+  const view = params.get(VIEW_QUERY) === 'plan' ? 'plan' : 'list';
 
   if (tables.isPending || open.isPending || halls.isPending) return <Skeleton className="h-64" />;
 
@@ -234,47 +278,44 @@ export const PosFloor = ({
   const elsewhere = checks.filter((check) => !check.tableId || !laidOut.has(check.tableId));
   const inHall = laid.filter((table) => table.hallId === hall?.id);
   const actions = { canOpen, opening, onPick, onOpen };
+  const term = search.trim().toLowerCase();
+  const found = term ? laid.filter((table) => table.name.toLowerCase().includes(term)) : [];
 
   return (
     <>
       <ErrorText error={tables.error ?? open.error ?? halls.error} />
-      <FloorFigures outlet={outlet} tables={laid} checks={checks} />
-      <FloorBar
-        halls={all}
-        hall={hall}
-        view={view}
-        onHall={(id) => set(HALL_QUERY, id)}
-        onView={(next) => set(VIEW_QUERY, next)}
-      />
-      <HallArea
+      <QuickOrders
         outlet={outlet}
-        hall={hall}
-        view={view}
-        tables={inHall}
-        checks={checks}
-        actions={actions}
+        hasTables={laid.length > 0}
+        term={search}
+        onSearch={setSearch}
+        onSubmit={() => openNumber(found, term, checks, actions)}
       />
-      <Area name={t('Without a table')} count={elsewhere.length}>
-        {elsewhere.map((check) => (
-          <BusyTile
-            key={check.id}
-            label={check.tableName || check.number}
-            check={check}
-            onPick={() => onPick(check.id)}
+      <FloorFigures outlet={outlet} tables={laid} checks={checks} />
+      {term ? (
+        <TableResults tables={found} checks={checks} actions={actions} />
+      ) : (
+        <>
+          {all.length > 0 && (
+            <FloorBar
+              halls={all}
+              hall={hall}
+              view={view}
+              onHall={(id) => set(HALL_QUERY, id)}
+              onView={(next) => set(VIEW_QUERY, next)}
+            />
+          )}
+          <HallArea
+            outlet={outlet}
+            hall={hall}
+            view={view}
+            tables={inHall}
+            checks={checks}
+            actions={actions}
           />
-        ))}
-        {canOpen && (
-          <button
-            type="button"
-            className={`${TILE} items-center justify-center border-dashed bg-background text-muted-foreground hover:bg-accent`}
-            disabled={opening}
-            onClick={() => onOpen(null)}
-          >
-            <IconPaperBag className="size-5" aria-hidden />
-            {t('Takeaway or counter')}
-          </button>
-        )}
-      </Area>
+        </>
+      )}
+      <WithoutATable checks={elsewhere} actions={actions} />
     </>
   );
 };

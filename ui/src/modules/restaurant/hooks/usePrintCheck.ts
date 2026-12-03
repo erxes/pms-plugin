@@ -1,5 +1,6 @@
+import { printPage } from '~/lib/printPage.ts';
 import { TZDate } from '@date-fns/tz';
-import { printHtml, toast, useFormat, useMoney } from 'erxes-ui';
+import { toast, useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { escapeHtml, rowsHtml, slipHtml } from '@/restaurant/utils/print.ts';
@@ -14,7 +15,7 @@ export const usePrintCheck = () => {
     format.dateTime(new TZDate(at.getTime(), timezone));
 
   const print = (html: string) =>
-    void printHtml(html).catch(() => {
+    void printPage(html).catch(() => {
       toast({ variant: 'destructive', title: t('It didn’t print. Try again.') });
     });
 

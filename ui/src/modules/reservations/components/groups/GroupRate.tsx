@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMoney } from 'erxes-ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { RowInput, RowSelect } from '~/components/Panel.tsx';
@@ -11,16 +11,19 @@ import type { DayRange } from '~/components/DateRows.tsx';
 import { count } from '@/reservations/utils/bookingValues.ts';
 import { bookable, firstOffer } from '@/reservations/utils/offerSelection.ts';
 import { namesOf } from '@/reservations/utils/options.ts';
+import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
+
+export interface GroupQuote {
+  roomType: string;
+  amount: number;
+  currency: string;
+}
 
 const Occupancy = ({
   prefix,
-  onAdults,
-  onChildren,
-}: {
-  prefix: string;
-  onAdults: (n: number) => void;
-  onChildren: (n: number) => void;
-}) => {
+  room,
+  onOccupancy,
+}: Pick<GroupRateProps, 'prefix' | 'room' | 'onOccupancy'>) => {
   const { t } = useTranslation('pms');
   const number = { icon: FIELD_ICONS.occupancy, type: 'number', max: 50 };
 
@@ -32,42 +35,68 @@ const Occupancy = ({
         name={`${prefix}adults`}
         min={1}
         required
-        defaultValue={1}
-        onChange={(e) => onAdults(count(e.target.value, 1))}
+        defaultValue={room.adults}
+        onChange={(e) => onOccupancy(count(e.target.value, 1), room.children)}
       />
       <RowInput
         {...number}
         label={t('Children')}
         name={`${prefix}children`}
         min={0}
-        defaultValue={0}
-        onChange={(e) => onChildren(count(e.target.value, 0))}
+        defaultValue={room.children}
+        onChange={(e) => onOccupancy(room.adults, count(e.target.value, 0))}
       />
     </>
   );
 };
 
-export const GroupRate = ({
-  prefix,
-  propertyId,
-  dates,
-}: {
+interface GroupRateProps {
   prefix: string;
   propertyId: string;
   dates: DayRange;
-}) => {
-  const { t } = useTranslation('pms');
-  const money = useMoney();
-  const [adults, setAdults] = useState(1);
-  const [children, setChildren] = useState(0);
-  const [selected, setSelected] = useState('');
+  room: RoomPlan & { children: number };
+  onOccupancy: (adults: number, children: number) => void;
+  onQuote: (id: string, quote?: GroupQuote) => void;
+}
 
-  const availability = useQuery({
+const useReportedQuote = (
+  prefix: string,
+  onQuote: GroupRateProps['onQuote'],
+  roomType?: string,
+  amount?: number,
+  currency?: string,
+) => {
+  useEffect(() => {
+    onQuote(
+      prefix,
+      roomType && amount !== undefined && currency ? { roomType, amount, currency } : undefined,
+    );
+  }, [prefix, onQuote, roomType, amount, currency]);
+};
+
+const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, children: number) =>
+  useQuery({
     ...orpc.availability.search.queryOptions({
       input: { propertyId, checkIn: dates.from, checkOut: dates.to, adults, children },
     }),
     enabled: dates.to > dates.from,
   });
+
+export const GroupRate = ({
+  prefix,
+  propertyId,
+  dates,
+  room,
+  onOccupancy,
+  onQuote,
+}: GroupRateProps) => {
+  const { t } = useTranslation('pms');
+  const money = useMoney();
+  const { adults, children } = room;
+  const [selected, setSelected] = useState(room.roomTypeId ?? '');
+  const [rate, setRate] = useState(room.ratePlanId ?? '');
+
+  const availability = useAvailableRoom(propertyId, dates, adults, children);
 
   const items = (availability.data?.items ?? []).filter((item) =>
     item.offers.some((offer) => bookable(item, offer)),
@@ -82,6 +111,10 @@ export const GroupRate = ({
 
   const roomTypeId = item?.roomType.id;
   const offers = item?.offers.filter((offer) => bookable(item, offer)) ?? [];
+  const chosenRate = offers.find(({ ratePlanId }) => ratePlanId === rate) ?? offers[0];
+  const currency = availability.data?.currency;
+
+  useReportedQuote(prefix, onQuote, item?.roomType.name, chosenRate?.price?.total, currency);
 
   const rateNames = Object.fromEntries(
     offers.map((offer) => [
@@ -92,7 +125,7 @@ export const GroupRate = ({
 
   return (
     <>
-      <Occupancy prefix={prefix} onAdults={setAdults} onChildren={setChildren} />
+      <Occupancy prefix={prefix} room={room} onOccupancy={onOccupancy} />
       <RowSelect
         key={`${first?.roomTypeId ?? ''}:${roomTypeIds.join(',')}`}
         label={t('Room type')}
@@ -118,7 +151,8 @@ export const GroupRate = ({
         options={offers.map((offer) => offer.ratePlanId)}
         names={rateNames}
         required
-        defaultValue={firstOffer(availability.data, roomTypeId)?.ratePlanId}
+        defaultValue={chosenRate?.ratePlanId}
+        onChange={setRate}
       />
       {roomTypeId && (
         <RoomSelect

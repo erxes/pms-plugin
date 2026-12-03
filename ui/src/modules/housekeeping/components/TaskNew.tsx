@@ -59,7 +59,11 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         defaultValue="normal"
       />
       <MemberField label={t('Assignee')} name="assigneeId" />
-      <RowDateTime label={t('Due')} icon={FIELD_ICONS.date} name="dueAt" />
+      <RowDateTime
+        label={t('cleaning-deadline', 'Cleaning deadline')}
+        icon={FIELD_ICONS.date}
+        name="dueAt"
+      />
       <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={3} />
     </PanelForm>
   );

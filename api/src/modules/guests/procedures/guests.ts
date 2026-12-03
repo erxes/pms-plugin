@@ -2,11 +2,11 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { type FilterFields, Narrow, narrowed, usesFilterField } from '#/modules/listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
-import { callsCore, reads, writes } from '#/orpc.ts';
+import { callsCore, needs, reads, writes } from '#/orpc.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageBy, pageOutput } from '#/lib/pagination.ts';
 import {
@@ -29,22 +29,41 @@ export const loadGuest = async (tx: Tx, customerId: string) =>
     'guest',
   );
 
+const BOOKED_BY = 'subject.bookedBy';
+
 const FILTER: FilterFields = {
   'subject.name': { expr: customers.name, type: 'text' },
   'subject.phone': { expr: customers.phone, type: 'text' },
   'subject.email': { expr: customers.email, type: 'text' },
   'subject.nationality': { expr: customers.nationality, type: 'text' },
   'subject.createdAt': { expr: customers.createdAt, type: 'date' },
+  [BOOKED_BY]: {
+    type: 'select',
+    array: true,
+    expr: sql`array(
+      select distinct case when bookings.company_id is null then 'individual' else 'company' end
+      from (
+        select company_id from pms_reservations where customer_id = ${customers.customerId}
+        union all
+        select r.company_id from pms_reservation_guests g
+        join pms_reservations r on r.id = g.reservation_id
+        where g.customer_id = ${customers.customerId}
+      ) bookings
+    )`,
+  },
 };
 
 const list = reads(PERMISSIONS.guestView)
   .route({
     summary:
-      'List guests newest first; search name, email or phone; ID documents hidden without permission',
+      'List guests newest first; search name, email or phone, or filter by company or individual bookings with reservation access; ID documents hidden without permission',
   })
   .input(Page.extend(Narrow.shape))
   .output(pageOutput(Guest))
   .handler(async ({ input, context: { tx, member } }) => {
+    if (usesFilterField(input.filter, BOOKED_BY))
+      needs(member, PERMISSIONS.reservationView, 'filter guests by their reservations');
+
     const query = tx
       .select(guestColumns)
       .from(customers)

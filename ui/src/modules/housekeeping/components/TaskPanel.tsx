@@ -150,7 +150,7 @@ const Times = ({ task }: { task: TaskRecord }) => {
 
   return (
     <DetailSection title={t('Progress')}>
-      <DetailRow label={t('Due')} icon={FIELD_ICONS.date}>
+      <DetailRow label={t('cleaning-deadline', 'Cleaning deadline')} icon={FIELD_ICONS.date}>
         {task.dueAt && <DateTimeText propertyId={task.propertyId} value={task.dueAt} />}
       </DetailRow>
       <DetailRow label={t('Started')} icon={time}>

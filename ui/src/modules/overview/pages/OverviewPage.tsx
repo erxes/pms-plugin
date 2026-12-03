@@ -84,15 +84,13 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
       {overview.data &&
         (hasRooms ? (
           <>
-            <Headline overview={overview.data} />
-            <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
-              <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
-                <RoomStates states={overview.data.roomStates} />
-              </div>
+            <Headline overview={overview.data} propertyName={property.name} />
+            <div className="grid items-start gap-4 @3xl:grid-cols-2">
               <TodayFigures overview={overview.data} propertyId={property.id} />
               <Operations overview={overview.data} propertyId={property.id} />
             </div>
             {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
+            <RoomStates states={overview.data.roomStates} />
             {can('pms.report.view') && (
               <Performance propertyId={property.id} today={overview.data.today} />
             )}

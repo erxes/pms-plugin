@@ -1,12 +1,14 @@
-import { IconBellRinging, IconUsers } from '@tabler/icons-react';
+import { useNow } from '~/lib/useNow.ts';
+import type { FloorActions } from './FloorTableMark.tsx';
+import { IconBellRinging, IconPaperBag, IconUsers } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
-import { minutesSince, useNow, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
+import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, OutletTable } from '@/restaurant/types.ts';
 
-export const TILE =
+const TILE =
   'flex min-h-20 flex-col justify-between gap-1.5 rounded-lg border p-2.5 text-left text-sm transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50';
 
 /** How long a table has sat: "45 min", "2 h 4 min". */
@@ -112,3 +114,37 @@ export const Area = ({
     </Group>
   </section>
 );
+
+export const WithoutATable = ({
+  checks,
+  actions,
+}: {
+  checks: CheckListed[];
+  actions: FloorActions;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Area name={t('Without a table')} count={checks.length}>
+      {checks.map((check) => (
+        <BusyTile
+          key={check.id}
+          label={check.tableName || check.number}
+          check={check}
+          onPick={() => actions.onPick(check.id)}
+        />
+      ))}
+      {actions.canOpen && (
+        <button
+          type="button"
+          className={`${TILE} items-center justify-center border-dashed bg-background text-muted-foreground hover:bg-accent`}
+          disabled={actions.opening}
+          onClick={() => actions.onOpen(null)}
+        >
+          <IconPaperBag className="size-5" aria-hidden />
+          {t('Takeaway or counter')}
+        </button>
+      )}
+    </Area>
+  );
+};

@@ -15,7 +15,7 @@ export const useServiceOrder = (id: string) =>
  * Guests in the house, for a service order; with `checkAt`, those at that property, for a
  * restaurant check, which restaurant staff may look up.
  */
-export const useInHouseStays = (checkAt?: string) => {
+export const useInHouseStays = (checkAt?: string, propertyId?: string) => {
   const [search, setSearch] = useState('');
   const term = useDeferredValue(search.trim());
   const input = { search: term || undefined };
@@ -23,7 +23,7 @@ export const useInHouseStays = (checkAt?: string) => {
   const inHouse = useQuery(
     checkAt
       ? orpc.check.inHouse.queryOptions({ input: { ...input, propertyId: checkAt } })
-      : orpc.serviceOrder.inHouse.queryOptions({ input }),
+      : orpc.serviceOrder.inHouse.queryOptions({ input: { ...input, propertyId } }),
   );
 
   const stays = inHouse.data ?? [];

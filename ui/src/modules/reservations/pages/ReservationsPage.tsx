@@ -100,10 +100,29 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
         <GuestName name={row.guestName} />
       </TextCell>
     )),
+    col(
+      'reservationKind',
+      t('booking-party-type', 'Booking type'),
+      FIELD_ICONS.company,
+      110,
+      (row) => (
+        <TextCell>
+          {row.groupId
+            ? row.companyId
+              ? t('booking-company-group', 'Company group')
+              : t('Group')
+            : row.companyId
+              ? t('Company')
+              : t('booking-individual', 'Individual')}
+        </TextCell>
+      ),
+    ),
     col('roomType', t('Room type'), FIELD_ICONS.roomType, 62, (row) => (
       <TextCell>{row.roomTypeName}</TextCell>
     )),
-    col('room', t('Room'), FIELD_ICONS.room, 38, (row) => <TextCell>{row.roomNumber}</TextCell>),
+    col('room', t('Room'), FIELD_ICONS.room, 76, (row) => (
+      <TextCell>{row.roomNumber ?? t('Unassigned')}</TextCell>
+    )),
     col('stay', t('Stay'), FIELD_ICONS.date, 66, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />

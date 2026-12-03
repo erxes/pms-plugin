@@ -33,7 +33,16 @@ const bookChoir = async (page: Page) => {
     .filter({ has: page.getByRole('button', { name: 'Бүлгийн захиалга үүсгэх' }) });
 
   await form.getByRole('textbox', { name: /^Бүлгийн нэр/u }).fill('Найрал дууны баг');
+  await form.getByRole('spinbutton', { name: 'Нийт насанд хүрэгч' }).fill('2');
+  const perRoom = form.getByRole('spinbutton', { name: 'Нэг өрөөнд' });
+
+  await perRoom.fill('');
+  await expect(perRoom).toHaveValue('');
+  await perRoom.fill('1');
+  await form.getByRole('button', { name: '2 өрөө үүсгэх' }).click();
+  await expect(form).toContainText('2 зочин · 2 өрөө · 1 шөнө');
   await form.getByRole('switch', { name: /^Бүлгийн нэгдсэн данс/u }).click();
+  await form.getByText('Өрөө 2', { exact: true }).click();
   const types = form.getByRole('combobox', { name: /^Өрөөний төрөл/u });
   await expect(types.first()).toHaveText('Стандарт');
   await types.nth(1).click();

@@ -1,17 +1,63 @@
 import { IconSearch } from '@tabler/icons-react';
-import { Button, Input, Skeleton } from 'erxes-ui';
-import { useState } from 'react';
+import { Button, Input, Kbd, Skeleton, usePageHotkey } from 'erxes-ui';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { Blank } from '~/components/Blank.tsx';
 import { MenuTile, useSections } from '@/restaurant/components/MenuGrid.tsx';
 import { NoMenu } from '@/restaurant/components/SetUp.tsx';
 import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
-import type { OutletItem } from '@/restaurant/types.ts';
+import type { CheckLine, OutletItem } from '@/restaurant/types.ts';
 
 const ALL = 'all';
 
-const CategoryList = ({
+const MenuSearch = ({
+  search,
+  onSearch,
+  onEnter,
+}: {
+  search: string;
+  onSearch: (value: string) => void;
+  onEnter: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const field = useRef<HTMLInputElement>(null);
+
+  usePageHotkey(
+    'f2',
+    () => {
+      field.current?.focus();
+      field.current?.select();
+    },
+    { when: () => Boolean(field.current?.offsetParent) },
+  );
+
+  return (
+    <div className="flex h-11 shrink-0 items-center gap-2 rounded-md border bg-background px-3">
+      <IconSearch className="size-5 shrink-0 text-muted-foreground" aria-hidden />
+      <Input
+        ref={field}
+        type="search"
+        aria-label={t('Search the menu')}
+        variant="flush"
+        placeholder={t('Search the menu')}
+        value={search}
+        onChange={(event) => onSearch(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return;
+
+          event.preventDefault();
+          onEnter();
+        }}
+      />
+      <Kbd className="hidden lg:block" aria-hidden>
+        F2
+      </Kbd>
+    </div>
+  );
+};
+
+const Categories = ({
   sections,
   counts,
   chosen,
@@ -26,18 +72,18 @@ const CategoryList = ({
   const total = [...counts.values()].reduce((sum, count) => sum + count, 0);
 
   return (
-    <fieldset className="flex gap-1 overflow-x-auto lg:w-44 lg:flex-none lg:flex-col lg:overflow-y-auto">
+    <fieldset className="flex shrink-0 gap-2 overflow-x-auto pb-1">
       <legend className="sr-only">{t('Category')}</legend>
       {[{ id: ALL, name: t('All') }, ...sections].map((one) => (
         <button
           key={one.id}
           type="button"
           aria-pressed={one.id === chosen}
-          className="flex flex-none items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-left text-sm hover:bg-accent aria-pressed:bg-primary/10 aria-pressed:font-medium aria-pressed:text-primary-text"
+          className="inline-flex h-9 shrink-0 items-center gap-2 rounded-full border bg-background px-4 text-sm hover:bg-accent aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-primary-foreground"
           onClick={() => onChoose(one.id)}
         >
-          <span className="wrap-anywhere">{one.name}</span>
-          <span className="text-xs text-muted-foreground tabular-nums">
+          {one.name}
+          <span className="opacity-80 tabular-nums">
             {one.id === ALL ? total : (counts.get(one.id) ?? 0)}
           </span>
         </button>
@@ -46,14 +92,37 @@ const CategoryList = ({
   );
 };
 
-/** The outlet's menu to order from: categories down the side, a search, a tile a dish. */
+const visibleItems = (
+  items: OutletItem[],
+  words: string,
+  section: string,
+  sectionOf: (item: OutletItem) => string,
+) =>
+  items.filter((item) =>
+    words
+      ? item.name.toLocaleLowerCase().includes(words)
+      : section === ALL || sectionOf(item) === section,
+  );
+
+const orderCounts = (lines: CheckLine[]) => {
+  const counts = new Map<string, number>();
+
+  for (const line of lines) {
+    counts.set(line.itemId, (counts.get(line.itemId) ?? 0) + line.quantity);
+  }
+
+  return counts;
+};
+
 export const PosMenu = ({
   outletId,
   disabled,
+  lines,
   onPick,
 }: {
   outletId: string;
   disabled: boolean;
+  lines: CheckLine[];
   onPick: (item: OutletItem) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -64,57 +133,72 @@ export const PosMenu = ({
   const [search, setSearch] = useState('');
   const section = sections.some((one) => one.id === chosen) ? chosen : ALL;
   const words = search.trim().toLocaleLowerCase();
+  const shown = visibleItems(items, words, section, sectionOf);
+  const ordered = orderCounts(lines);
 
-  const shown = items.filter(
-    (item) =>
-      (words ? item.name.toLocaleLowerCase().includes(words) : true) &&
-      (words || section === ALL || sectionOf(item) === section),
-  );
+  if (menu.isPending) return <Skeleton className="m-4 h-64 flex-1" />;
 
-  if (menu.isPending) return <Skeleton className="h-64 flex-1" />;
+  if (menu.error) return <ErrorText error={menu.error} />;
 
-  if (menu.data && !items.length) return <NoMenu />;
+  if (!items.length) return <NoMenu />;
 
   const counts = new Map<string, number>();
 
   for (const item of items) counts.set(sectionOf(item), (counts.get(sectionOf(item)) ?? 0) + 1);
 
+  const enter = () => {
+    if (disabled || !words) return;
+
+    const exact = shown.filter((item) => item.name.toLocaleLowerCase() === words);
+    const [only, other] = exact.length ? exact : shown;
+
+    if (!only || other) return;
+
+    onPick(only);
+    setSearch('');
+  };
+
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 lg:flex-row">
-      <ErrorText error={menu.error} />
+    <section
+      aria-label={t('Menu')}
+      className="flex min-h-0 min-w-0 flex-1 flex-col gap-3 bg-muted/30 p-3 sm:p-4"
+    >
+      <MenuSearch search={search} onSearch={setSearch} onEnter={enter} />
       {sections.length > 0 && (
-        <CategoryList sections={sections} counts={counts} chosen={section} onChoose={setChosen} />
+        <Categories
+          sections={sections}
+          counts={counts}
+          chosen={words ? ALL : section}
+          onChoose={(next) => {
+            setChosen(next);
+            setSearch('');
+          }}
+        />
       )}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-        <label className="flex items-center gap-2 rounded-md border bg-background px-2.5 shadow-xs">
-          <IconSearch className="size-4 flex-none text-muted-foreground" aria-hidden />
-          <span className="sr-only">{t('Search the menu')}</span>
-          <Input
-            type="search"
-            variant="flush"
-            value={search}
-            placeholder={t('Search the menu')}
-            onChange={(event) => setSearch(event.target.value)}
-          />
-        </label>
-        {items.length > 0 && !shown.length && (
-          <Blank
-            icon={IconSearch}
-            title={t('pos-no-match', 'No dish or drink matches “{{search}}”', { search })}
-            hint={t('pos-no-match-hint', 'Check the spelling, or look through a category.')}
-            action={
-              <Button variant="secondary" onClick={() => setSearch('')}>
-                {t('Clear search')}
-              </Button>
-            }
-          />
-        )}
-        <div className="grid min-h-0 grid-cols-2 content-start gap-2 overflow-y-auto md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+      {shown.length ? (
+        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
           {shown.map((item) => (
-            <MenuTile key={item.id} item={item} disabled={disabled} onPick={() => onPick(item)} />
+            <MenuTile
+              key={item.id}
+              item={item}
+              ordered={ordered.get(item.id)}
+              disabled={disabled}
+              onPick={() => onPick(item)}
+            />
           ))}
         </div>
-      </div>
-    </div>
+      ) : (
+        <Blank
+          icon={IconSearch}
+          title={t('pos-no-match', 'No dish or drink matches “{{search}}”', { search })}
+          hint={t('pos-no-match-hint', 'Check the spelling, or look through a category.')}
+          action={
+            <Button variant="secondary" onClick={() => setSearch('')}>
+              {t('Clear search')}
+            </Button>
+          }
+        />
+      )}
+    </section>
   );
 };

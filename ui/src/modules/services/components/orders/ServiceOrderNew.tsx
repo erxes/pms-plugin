@@ -10,6 +10,10 @@ export const ServiceOrderNew = ({ defaults, onCreated, onCancel }: TRecordDraftP
   return reservationId ? (
     <OrderForReservation reservationId={reservationId} onCreated={onCreated} onCancel={onCancel} />
   ) : (
-    <OrderForInHouseGuest onCreated={onCreated} onCancel={onCancel} />
+    <OrderForInHouseGuest
+      propertyId={stringOf(defaults.propertyId)}
+      onCreated={onCreated}
+      onCancel={onCancel}
+    />
   );
 };

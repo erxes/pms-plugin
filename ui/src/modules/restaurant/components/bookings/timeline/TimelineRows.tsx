@@ -1,3 +1,4 @@
+import { useNow } from '~/lib/useNow.ts';
 import { cn, useFormat } from 'erxes-ui';
 import type { MouseEvent, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,7 +10,6 @@ import {
   shareOf,
   snap,
 } from '@/restaurant/components/bookings/bookingTime.ts';
-import { useNow } from '@/restaurant/components/screen/Screen.tsx';
 import type { TableBooking } from '@/restaurant/types.ts';
 import type { BlockDrag } from './useBlockDrag.ts';
 
