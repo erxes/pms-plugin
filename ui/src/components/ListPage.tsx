@@ -23,6 +23,7 @@ export const ListPage = <const T extends string>({
   recordType,
   id,
   fields,
+  tags,
   count,
   action,
   nav,
@@ -35,6 +36,7 @@ export const ListPage = <const T extends string>({
   recordType: TCheckedListType<T>;
   id: string;
   fields: TListFilterField[];
+  tags?: ComponentProps<typeof ListFilter>['tags'];
   count?: number;
   action?: ReactNode;
   /** Links to the page's other sections, after its breadcrumb. */
@@ -70,6 +72,7 @@ export const ListPage = <const T extends string>({
           recordType={recordType}
           fields={fields}
           members={memberQueries}
+          tags={tags}
           totalCount={count}
         >
           {display}

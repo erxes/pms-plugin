@@ -1,0 +1,30 @@
+import { useFormat } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Group } from '~/components/Figures.tsx';
+import type { Outputs } from '~/lib/api.ts';
+
+export const RoomTypeSales = ({
+  roomTypes,
+}: {
+  roomTypes: Outputs['report']['overview']['roomTypes'];
+}) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  if (!roomTypes.length) return null;
+
+  return (
+    <Group title={t('Rooms sold by room type')}>
+      <ul className="grid gap-3 px-4 py-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+        {roomTypes.map((type) => (
+          <li key={type.roomTypeId} className="flex items-baseline justify-between gap-2 text-sm">
+            <span className="min-w-0 wrap-anywhere">{type.name}</span>
+            <span className="shrink-0 font-semibold tabular-nums">
+              {format.number(type.sold)} / {format.number(type.available)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Group>
+  );
+};

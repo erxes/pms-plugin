@@ -15,7 +15,9 @@ export type RatePlan = Outputs['ratePlan']['list']['items'][number];
 
 export type Rate = Outputs['rate']['list']['items'][number];
 
-export type ReservationListed = Outputs['reservation']['list']['items'][number];
+export type ReservationTagged = Outputs['reservation']['list']['items'][number];
+
+export type ReservationListed = Omit<ReservationTagged, 'tags'>;
 
 export type ReservationDetail = Outputs['reservation']['get'];
 

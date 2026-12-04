@@ -11,6 +11,7 @@ export interface ProductListProps {
   value: ProductPick | null;
   hidden: string[];
   onPick: (pick: ProductPick | null) => void;
+  noneLabel?: string;
 }
 
 export interface ProductFieldProps {
@@ -19,4 +20,5 @@ export interface ProductFieldProps {
   value: ProductPick | null;
   hidden: string[];
   onChange: (pick: ProductPick | null) => void;
+  noneLabel?: string;
 }

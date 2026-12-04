@@ -9,6 +9,7 @@ import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
 import { DataList } from '@/reports/components/DataList.tsx';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 
 type Row = Outputs['report']['channels']['channels'][number];
@@ -22,7 +23,7 @@ const ChannelName = ({ row }: { row: Row }) => {
   return row.ota ? otaName(row.ota, row.otaName ?? '') : valueName(row.channel);
 };
 
-const columnsOf = (currency: string): Column<Row>[] => {
+const columnsOf = (currency: string, label: (value: string) => string): Column<Row>[] => {
   const money = (pick: (row: Row) => number) => (row: Row) => (
     <Money amount={pick(row)} currency={currency} />
   );
@@ -30,21 +31,66 @@ const columnsOf = (currency: string): Column<Row>[] => {
   const count = (pick: (row: Row) => number) => (row: Row) => <Count value={pick(row)} />;
 
   return [
-    { header: 'Channel', size: 160, cell: (row) => <ChannelName row={row} /> },
-    { header: 'Reservations', align: 'end', cell: count((row) => row.reservations) },
-    { header: 'Nights', align: 'end', cell: count((row) => row.nights) },
-    { header: 'Room revenue', align: 'end', size: 140, cell: money((row) => row.revenue) },
-    { header: 'ADR', align: 'end', size: 124, cell: money((row) => row.adr) },
-    { header: 'Commission', align: 'end', size: 124, cell: money((row) => row.commission) },
-    { header: 'Net ADR', align: 'end', size: 124, cell: money((row) => row.netAdr) },
-    { header: 'Cancelled', align: 'end', cell: count((row) => row.cancelled) },
-    { header: 'No-show', align: 'end', cell: count((row) => row.noShows) },
+    {
+      header: 'Channel',
+      csv: (row) => (row.ota ? otaName(row.ota, row.otaName ?? '') : label(row.channel)),
+      size: 160,
+      cell: (row) => <ChannelName row={row} />,
+    },
+    {
+      header: 'Reservations',
+      align: 'end',
+      csv: (row) => row.reservations,
+      cell: count((row) => row.reservations),
+    },
+    { header: 'Nights', align: 'end', csv: (row) => row.nights, cell: count((row) => row.nights) },
+    {
+      header: 'Room revenue',
+      align: 'end',
+      size: 140,
+      csv: (row) => reportAmount(row.revenue, currency),
+      cell: money((row) => row.revenue),
+    },
+    {
+      header: 'ADR',
+      align: 'end',
+      size: 124,
+      csv: (row) => reportAmount(row.adr, currency),
+      cell: money((row) => row.adr),
+    },
+    {
+      header: 'Commission',
+      align: 'end',
+      size: 124,
+      csv: (row) => reportAmount(row.commission, currency),
+      cell: money((row) => row.commission),
+    },
+    {
+      header: 'Net ADR',
+      align: 'end',
+      size: 124,
+      csv: (row) => reportAmount(row.netAdr, currency),
+      cell: money((row) => row.netAdr),
+    },
+    {
+      header: 'Cancelled',
+      align: 'end',
+      csv: (row) => row.cancelled,
+      cell: count((row) => row.cancelled),
+    },
+    {
+      header: 'No-show',
+      align: 'end',
+      csv: (row) => row.noShows,
+      cell: count((row) => row.noShows),
+    },
   ];
 };
 
 /** Each sales channel and OTA over the period, by arrival, the best seller first. */
 export const ChannelReport = ({ input }: { input: Inputs['report']['channels'] }) => {
   const { t } = useTranslation('pms');
+  const label = useLabel();
   const report = useQuery(orpc.report.channels.queryOptions({ input }));
 
   if (!report.data) {
@@ -58,7 +104,9 @@ export const ChannelReport = ({ input }: { input: Inputs['report']['channels'] }
   return (
     <DataList
       rows={report.data.channels}
-      columns={columnsOf(report.data.currency)}
+      columns={columnsOf(report.data.currency, label)}
+      exportName={`channels-${input.from}-${input.to}-${input.booker ?? 'all'}`}
+      currency={report.data.currency}
       empty={{
         icon: FIELD_ICONS.reservation,
         title: t('report-no-arrivals', 'No arrivals in this period'),

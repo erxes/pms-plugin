@@ -1,11 +1,12 @@
 import { useTranslation } from 'react-i18next';
-import { DetailRow, PanelForm, RowSelect } from '~/components/Panel.tsx';
+import { DetailRow, PanelForm } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useServiceHoursText } from '@/services/hooks/menu/useServiceHoursText.ts';
 import { useOrderForm } from '@/services/hooks/orders/useOrderForm.ts';
 import type { OrderFormProps } from '@/services/types/orders.ts';
 import { Money } from '~/components/Cells.tsx';
 import { OrderFields } from './OrderFields.tsx';
+import { ServiceMenuPicker } from './ServiceMenuPicker.tsx';
 
 export const OrderForm = ({ stay, picker, onCreated, onCancel }: OrderFormProps) => {
   const { t } = useTranslation('pms');
@@ -14,7 +15,6 @@ export const OrderForm = ({ stay, picker, onCreated, onCancel }: OrderFormProps)
     menu,
     lines,
     names,
-    serviceId,
     setServiceId,
     service,
     create,
@@ -27,7 +27,13 @@ export const OrderForm = ({ stay, picker, onCreated, onCancel }: OrderFormProps)
   } = useOrderForm(stay, onCreated);
 
   const hoursText = useServiceHoursText();
-  const missing = asked && !stay ? { message: t('Pick a guest in the house') } : null;
+
+  const missing =
+    asked && !stay
+      ? { message: t('Pick a guest in the house') }
+      : asked && !service
+        ? { message: t('Choose a service from the menu') }
+        : null;
 
   return (
     <PanelForm
@@ -48,22 +54,18 @@ export const OrderForm = ({ stay, picker, onCreated, onCancel }: OrderFormProps)
       )}
     >
       {picker}
-      <RowSelect
+      <ServiceMenuPicker
         key={stay?.id}
-        label={t('Service')}
         hint={
           menu.data && !lines.length
             ? t('menu-empty-hint', 'The menu is empty: add services on the property first')
             : service && hoursText(service)
         }
-        icon={FIELD_ICONS.name}
-        name="serviceId"
-        options={lines.map((line) => line.id)}
+        lines={lines}
         names={names}
-        defaultValue={lines.some((line) => line.id === serviceId) ? serviceId : undefined}
-        onChange={setServiceId}
+        selected={service}
+        onPick={setServiceId}
         loading={menu.isLoading}
-        required
       />
       <OrderFields service={service} setQuantity={setQuantity} />
       {service && quote.data && (

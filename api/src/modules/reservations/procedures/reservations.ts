@@ -1,18 +1,11 @@
 import { and, asc, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import {
-  archivedField,
-  type FilterFields,
-  Narrow,
-  narrowed,
-  unlessArchived,
-} from '#/modules/listFilter.ts';
+import { Narrow, narrowed, unlessArchived } from '#/modules/listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { folios } from '#/db/schema/folios.ts';
-import { rooms } from '#/db/schema/property.ts';
 import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
@@ -42,6 +35,9 @@ import {
 } from '../models/model.ts';
 import { payloadOf } from '../services/place.ts';
 import { found } from '#/lib/errors.ts';
+import { Tag, tagsByReservation } from '../models/tags.ts';
+import { reservationTagProcedures } from './tags.ts';
+import { RESERVATION_FILTER } from '../queries/filter.ts';
 
 const guestsOf = (tx: Tx, reservationId: string) =>
   tx
@@ -51,7 +47,9 @@ const guestsOf = (tx: Tx, reservationId: string) =>
     .where(eq(reservationGuests.reservationId, reservationId))
     .orderBy(desc(reservationGuests.isPrimary), asc(reservationGuests.createdAt));
 
-const Detail = ReservationListed.extend({
+const ReservationTagged = ReservationListed.extend({ tags: z.array(Tag) });
+
+const Detail = ReservationTagged.extend({
   propertyTimezone: z.string(),
   guests: z.array(Guest.extend({ isPrimary: z.boolean() })),
   folio: Folio.extend({ totals: Totals }),
@@ -67,23 +65,6 @@ const paysByTransfer = async (tx: Tx, reservationId: string) => {
     .where(eq(websiteBookings.reservationId, reservationId));
 
   return booking?.payBy === 'bank_transfer';
-};
-
-const FILTER: FilterFields = {
-  'subject.number': { expr: reservations.number, type: 'text' },
-  'subject.guestName': { expr: customers.name, type: 'text' },
-  'subject.customerName': { expr: booker.name, type: 'text' },
-  'subject.propertyId': { expr: reservations.propertyId, type: 'select' },
-  'subject.roomTypeId': { expr: reservations.roomTypeId, type: 'select' },
-  'subject.status': { expr: reservations.status, type: 'select' },
-  'subject.channel': { expr: reservations.channel, type: 'select' },
-  'subject.checkIn': { expr: reservations.checkIn, type: 'date' },
-  'subject.checkOut': { expr: reservations.checkOut, type: 'date' },
-  'subject.roomNumber': { expr: rooms.number, type: 'text' },
-  'subject.groupName': { expr: reservations.groupName, type: 'text' },
-  'subject.externalReference': { expr: reservations.externalReference, type: 'text' },
-  'subject.createdAt': { expr: reservations.createdAt, type: 'date' },
-  ...archivedField(reservations.archivedAt),
 };
 
 const list = reads(PERMISSIONS.reservationView)
@@ -104,7 +85,7 @@ const list = reads(PERMISSIONS.reservationView)
       unassigned: z.boolean().optional(),
     }),
   )
-  .output(pageOutput(ReservationListed))
+  .output(pageOutput(ReservationTagged))
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectListed(tx).where(
       and(
@@ -112,7 +93,7 @@ const list = reads(PERMISSIONS.reservationView)
         input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
         unlessArchived(input, reservations.archivedAt),
         narrowed(input, {
-          fields: FILTER,
+          fields: RESERVATION_FILTER,
           search: [
             reservations.number,
             reservations.externalReference,
@@ -149,7 +130,21 @@ const list = reads(PERMISSIONS.reservationView)
       .orderBy(desc(reservations.createdAt), desc(reservations.id))
       .limit(input.limit + 1);
 
-    return { ...pageOf(rows, input.limit), ...total };
+    const page = pageOf(rows, input.limit);
+
+    const tags = await tagsByReservation(
+      tx,
+      page.items.map((item) => item.id),
+    );
+
+    return {
+      ...page,
+      ...total,
+      items: page.items.map((item) => ({
+        ...item,
+        tags: tags.get(item.id)?.map((row) => row.tag) ?? [],
+      })),
+    };
   });
 
 const detailOf = async (tx: Tx, id: string) => {
@@ -182,6 +177,7 @@ const get = reads(PERMISSIONS.reservationView)
 
     return {
       ...reservation,
+      tags: (await tagsByReservation(tx, [input.id])).get(input.id)?.map((row) => row.tag) ?? [],
       propertyTimezone: timezone,
       guests: people.map(({ isPrimary, ...guest }) => ({ ...shown(guest), isPrimary })),
       folio,
@@ -313,6 +309,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
   });
 
 export const reservationProcedures = {
+  ...reservationTagProcedures,
   list,
   get,
   addGuest,

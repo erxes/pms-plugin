@@ -85,7 +85,7 @@ const StatusBadge = ({ link }: { link: MtoLink }) => {
     return <Badge variant="success">{t('mto-status-connected', 'Connected')}</Badge>;
   }
 
-  return <Badge variant="secondary">{t('mto-status-disconnected', 'Not connected')}</Badge>;
+  return <Badge variant="warning">{t('mto-status-disconnected', 'Not connected')}</Badge>;
 };
 
 const Actions = () => {

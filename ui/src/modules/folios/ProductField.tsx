@@ -3,7 +3,14 @@ import { PickerField } from '~/components/PickerField.tsx';
 import { ProductList } from './components/ProductList.tsx';
 import type { ProductFieldProps } from './types/productPicker.ts';
 
-export const ProductField = ({ label, icon, value, hidden, onChange }: ProductFieldProps) => {
+export const ProductField = ({
+  label,
+  icon,
+  value,
+  hidden,
+  onChange,
+  noneLabel,
+}: ProductFieldProps) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -17,6 +24,7 @@ export const ProductField = ({ label, icon, value, hidden, onChange }: ProductFi
         <ProductList
           value={value}
           hidden={hidden}
+          noneLabel={noneLabel}
           onPick={(pick) => {
             onChange(pick);
             close();

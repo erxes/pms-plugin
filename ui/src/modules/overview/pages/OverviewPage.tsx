@@ -11,6 +11,7 @@ import { orpc } from '~/orpc.ts';
 import { Headline, Operations, TodayFigures } from '@/overview/components/OverviewFigures.tsx';
 import { Performance } from '@/overview/components/Performance.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
+import { RoomTypeSales } from '@/overview/components/RoomTypeSales.tsx';
 import { TodayBoard } from '@/overview/components/TodayBoard.tsx';
 
 const Loading = () => (
@@ -85,6 +86,7 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
         (hasRooms ? (
           <>
             <Headline overview={overview.data} propertyName={property.name} />
+            <RoomTypeSales roomTypes={overview.data.roomTypes} />
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />

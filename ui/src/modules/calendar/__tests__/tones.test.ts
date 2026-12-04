@@ -8,7 +8,7 @@ it.each([
   ['vacant_dirty', 'bg-warning'],
   ['occupied', 'bg-info'],
   ['out_of_order', 'bg-destructive'],
-  ['out_of_service', 'bg-muted-foreground/50'],
+  ['out_of_service', 'bg-warning/55'],
   ['new_state', 'bg-muted-foreground/50'],
 ])('gives %s a recognizable fill in the room summary', (state, fill) => {
   expect(roomStateFill(state)).toBe(fill);
@@ -24,9 +24,9 @@ it('uses the same category fills for the calendar legend and its bookings', () =
     { tone: 'pending', fill: 'bg-warning/20' },
     { tone: 'confirmed', fill: 'bg-success/20' },
     { tone: 'checked_in', fill: 'bg-info/20' },
-    { tone: 'checked_out', fill: 'bg-muted' },
+    { tone: 'checked_out', fill: 'bg-primary/10' },
     { tone: 'out_of_order', fill: 'bg-destructive/20' },
-    { tone: 'out_of_service', fill: 'bg-muted' },
+    { tone: 'out_of_service', fill: 'bg-warning/10' },
     { tone: 'temporary_hold', fill: 'bg-primary/10' },
   ]);
 

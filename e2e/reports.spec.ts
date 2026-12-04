@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { book, daysFromNow, pickDays } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
@@ -159,4 +160,28 @@ test('the report counts a night sold in its period and none outside it', async (
   await expect(section('Өдрөөр')).toHaveAttribute('aria-current', 'page');
   await expect(main.getByRole('table').getByRole('row')).toHaveCount(5);
   await expectMongolian(page);
+});
+
+test('the daily report downloads the selected period as a CSV with monetary values', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  await book(pms, hotel);
+  const firstDay = daysFromNow(-1);
+  const lastDay = daysFromNow(0);
+
+  await page.goto(
+    `/pms/reports?property=${hotel.property.id}&section=daily&from=${firstDay}&to=${lastDay}`,
+  );
+
+  const [download] = await Promise.all([
+    page.waitForEvent('download'),
+    page.getByRole('button', { name: 'CSV татах' }).click(),
+  ]);
+
+  expect(download.suggestedFilename()).toBe(`pms-daily-${firstDay}-${lastDay}.csv`);
+  const csv = await readFile(await download.path(), 'utf8');
+  expect(csv).toContain('"Нийт"');
+  expect(csv).toContain('150000,"MNT"');
 });

@@ -172,10 +172,12 @@ describe('overview', () => {
     expect(overview).toMatchObject({
       inHouse: 1,
       day: { rooms: 2, sold: 1, occupancy: 50 },
+      roomTypes: [{ name: 'Standard', rooms: 2, sold: 1, available: 2 }],
       rates: null,
       outstanding: null,
     });
     expect(overview.day).not.toHaveProperty('adr');
+    expect(overview.roomTypes[0]).not.toHaveProperty('roomRevenue');
     expect(overview).not.toHaveProperty('outstandingBalance');
   });
 

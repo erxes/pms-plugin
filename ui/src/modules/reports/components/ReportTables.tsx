@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Money, Percent } from '~/components/Cells.tsx';
 import { Meter } from '~/components/Figures.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { DataList } from '~/modules/reports/components/DataList.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
@@ -57,7 +58,7 @@ const OccupancyCell = ({ value }: { value: number | null }) => (
 );
 
 /** The day table's columns, for the summary's days or the forecast's, which add their own. */
-export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
+export const columnsOf = <T extends Row>(currency: string, totalLabel: string): Column<T>[] => {
   const money = (pick: (row: T) => number | null) => (row: T) => (
     <Tone row={row}>
       <Money amount={pick(row)} currency={currency} />
@@ -67,6 +68,7 @@ export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
   return [
     {
       header: 'Day',
+      csv: (row) => (row.isTotal ? totalLabel : row.day),
       size: 140,
       cell: (row) => (
         <Tone row={row}>
@@ -76,6 +78,7 @@ export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
     },
     {
       header: 'Rooms available',
+      csv: (row) => row.available,
       align: 'end',
       size: 160,
       cell: (row) => (
@@ -86,6 +89,7 @@ export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
     },
     {
       header: 'Sold',
+      csv: (row) => row.sold,
       align: 'end',
       cell: (row) => (
         <Tone row={row}>
@@ -95,6 +99,7 @@ export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
     },
     {
       header: 'Occupancy',
+      csv: (row) => row.occupancy,
       align: 'end',
       size: 140,
       cell: (row) => (
@@ -103,9 +108,27 @@ export const columnsOf = <T extends Row>(currency: string): Column<T>[] => {
         </Tone>
       ),
     },
-    { header: 'ADR', align: 'end', size: 124, cell: money((row) => row.adr) },
-    { header: 'RevPAR', align: 'end', size: 124, cell: money((row) => row.revPar) },
-    { header: 'Room revenue', align: 'end', size: 140, cell: money((row) => row.roomRevenue) },
+    {
+      header: 'ADR',
+      align: 'end',
+      size: 124,
+      csv: (row) => reportAmount(row.adr, currency),
+      cell: money((row) => row.adr),
+    },
+    {
+      header: 'RevPAR',
+      align: 'end',
+      size: 124,
+      csv: (row) => reportAmount(row.revPar, currency),
+      cell: money((row) => row.revPar),
+    },
+    {
+      header: 'Room revenue',
+      align: 'end',
+      size: 140,
+      csv: (row) => reportAmount(row.roomRevenue, currency),
+      cell: money((row) => row.roomRevenue),
+    },
   ];
 };
 
@@ -121,7 +144,9 @@ export const DayTable = ({ summary }: { summary: Summary }) => {
   return (
     <DataList
       rows={rows}
-      columns={columnsOf(summary.currency)}
+      columns={columnsOf(summary.currency, t('Total'))}
+      exportName={`daily-${summary.days[0]?.day ?? ''}-${summary.days.at(-1)?.day ?? ''}`}
+      currency={summary.currency}
       empty={{
         icon: FIELD_ICONS.date,
         title: t('report-no-days', 'No days in this period'),

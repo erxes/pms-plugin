@@ -7,25 +7,34 @@ import { ErrorText } from '~/components/Page.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { DataList } from './DataList.tsx';
 
 type Row = Outputs['report']['categorySales']['categories'][number];
 
 const columnsOf = (currency: string, uncategorised: string): Column<Row>[] => [
-  { header: 'Category', size: 200, cell: (row) => row.name ?? uncategorised },
+  {
+    header: 'Category',
+    csv: (row) => row.name ?? uncategorised,
+    size: 200,
+    cell: (row) => row.name ?? uncategorised,
+  },
   {
     header: 'Before tax',
+    csv: (row) => reportAmount(row.amount - row.tax, currency),
     align: 'end',
     cell: (row) => <Money amount={row.amount - row.tax} currency={currency} />,
   },
   {
     header: 'Tax',
+    csv: (row) => reportAmount(row.tax, currency),
     align: 'end',
     cell: (row) => <Money amount={row.tax} currency={currency} />,
   },
   {
     header: 'Total',
+    csv: (row) => reportAmount(row.amount, currency),
     align: 'end',
     cell: (row) => <Money amount={row.amount} currency={currency} />,
   },
@@ -44,6 +53,9 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
         <DataList
           rows={data.categories}
           columns={columnsOf(data.currency, t('No category'))}
+          exportName={`category-sales-${input.from}-${input.to}`}
+          currency={data.currency}
+          exportLabel={t('Sales by product category')}
           empty={{
             icon: FIELD_ICONS.category,
             title: t('No sales in this period'),

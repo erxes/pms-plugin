@@ -22,6 +22,7 @@ import {
   totalOf,
 } from '../queries/daily.ts';
 import { forecast } from './forecast.ts';
+import { RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
 import { sales, staff } from './sales.ts';
 import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
@@ -84,6 +85,7 @@ const overview = reads(PERMISSIONS.view)
       today: z.string(),
       currency: z.string(),
       day: Day.omit({ roomRevenue: true, adr: true, revPar: true }),
+      roomTypes: z.array(RoomTypeFigures.omit({ roomRevenue: true, adr: true })),
       rates: Day.pick({ roomRevenue: true, adr: true, revPar: true }).nullable(),
       arrivalsDue: z.int(),
       departuresDue: z.int(),
@@ -106,12 +108,14 @@ const overview = reads(PERMISSIONS.view)
       .from(rooms)
       .where(and(eq(rooms.propertyId, property.id), isNull(rooms.archivedAt)));
 
-    const [day] = await dailyOf(tx, {
+    const period = {
       propertyId: property.id,
       from: today,
       to: addDays(today, 1),
       base: occupancyBase,
-    });
+    };
+
+    const [day] = await dailyOf(tx, period);
 
     const { roomRevenue, adr, revPar, ...counts } = day ?? {
       day: today,
@@ -129,6 +133,9 @@ const overview = reads(PERMISSIONS.view)
       today,
       currency: property.currency,
       day: counts,
+      roomTypes: (await roomTypesOf(tx, period)).map(
+        ({ roomRevenue: _revenue, adr: _adr, ...type }) => type,
+      ),
       rates: member.can(PERMISSIONS.reportView) ? { roomRevenue, adr, revPar } : null,
       outstanding: member.can(PERMISSIONS.folioView) ? await outstandingOf(tx, property.id) : null,
       arrivalsDue: await reservationsWhere(

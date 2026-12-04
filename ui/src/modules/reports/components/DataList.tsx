@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { TextCell } from '~/components/RecordList.tsx';
 import type { Column } from '@/reports/types/table.ts';
+import { ReportDownload } from './ReportDownload.tsx';
 
 const defOf = <T extends object>(column: Column<T>, label: string): RecordTableColumnDef<T> => ({
   id: column.header,
@@ -29,6 +30,10 @@ export const DataList = <T extends object>({
   empty,
   rowKey,
   fitHeight,
+  exportName,
+  exportLabel,
+  currency,
+  loadRows,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -36,6 +41,10 @@ export const DataList = <T extends object>({
   empty: { icon: Icon; title: string; hint: string };
   rowKey: (row: T) => string;
   fitHeight?: boolean;
+  exportName: string;
+  exportLabel?: string;
+  currency?: string;
+  loadRows?: () => Promise<T[]>;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -44,20 +53,42 @@ export const DataList = <T extends object>({
   }
 
   return (
-    <RecordTable.Provider
-      columns={columns.map((column) => defOf(column, t(column.header)))}
-      data={rows.map((row) => ({ ...row, id: rowKey(row) }))}
-      variant="inset"
-      className={fitHeight ? 'min-h-0 flex-initial' : undefined}
-    >
-      <RecordTable.Scroll className={fitHeight ? undefined : 'h-auto'}>
-        <RecordTable>
-          <RecordTable.Header />
-          <RecordTable.Body>
-            <RecordTable.RowList />
-          </RecordTable.Body>
-        </RecordTable>
-      </RecordTable.Scroll>
-    </RecordTable.Provider>
+    <>
+      <div className="flex shrink-0 justify-end px-3 py-2">
+        <ReportDownload
+          name={exportName}
+          label={exportLabel}
+          rows={async () => {
+            const source = loadRows ? await loadRows() : rows;
+            const header = columns.map((column) => t(column.header));
+
+            if (currency) header.push(t('Currency'));
+
+            return [
+              header,
+              ...source.map((row) => [
+                ...columns.map((column) => column.csv(row)),
+                ...(currency ? [currency] : []),
+              ]),
+            ];
+          }}
+        />
+      </div>
+      <RecordTable.Provider
+        columns={columns.map((column) => defOf(column, t(column.header)))}
+        data={rows.map((row) => ({ ...row, id: rowKey(row) }))}
+        variant="inset"
+        className={fitHeight ? 'min-h-0 flex-initial' : undefined}
+      >
+        <RecordTable.Scroll className={fitHeight ? undefined : 'h-auto'}>
+          <RecordTable>
+            <RecordTable.Header />
+            <RecordTable.Body>
+              <RecordTable.RowList />
+            </RecordTable.Body>
+          </RecordTable>
+        </RecordTable.Scroll>
+      </RecordTable.Provider>
+    </>
   );
 };

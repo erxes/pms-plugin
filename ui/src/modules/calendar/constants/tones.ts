@@ -7,11 +7,11 @@ export const BAR_TONES: Record<string, string> = {
   checked_in:
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-info bg-info/20 px-2 py-1 text-xs font-medium text-info-text',
   checked_out:
-    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-primary/50 bg-primary/10 px-2 py-1 text-xs font-medium text-primary-text',
   out_of_order:
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-destructive bg-destructive/20 px-2 py-1 text-xs font-medium text-destructive-text',
   out_of_service:
-    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-dashed border-muted-foreground/50 bg-muted px-2 py-1 text-xs font-medium text-muted-foreground',
+    'pms-bar z-10 mx-0.5 my-1 block truncate rounded border-l-2 border-dashed border-warning bg-warning/10 px-2 py-1 text-xs font-medium text-warning-text',
   temporary_hold:
     'pms-bar z-10 mx-0.5 my-1 block truncate rounded border border-dashed border-primary/50 bg-primary/10 px-2 py-1 text-xs font-medium text-primary-text',
 };
@@ -24,11 +24,11 @@ export const SWATCHES: [tone: string, className: string][] = [
   ['pending', 'size-2.5 shrink-0 rounded-sm border-l-2 border-warning bg-warning/20'],
   ['confirmed', 'size-2.5 shrink-0 rounded-sm border-l-2 border-success bg-success/20'],
   ['checked_in', 'size-2.5 shrink-0 rounded-sm border-l-2 border-info bg-info/20'],
-  ['checked_out', 'size-2.5 shrink-0 rounded-sm border-l-2 border-muted-foreground/50 bg-muted'],
+  ['checked_out', 'size-2.5 shrink-0 rounded-sm border-l-2 border-primary/50 bg-primary/10'],
   ['out_of_order', 'size-2.5 shrink-0 rounded-sm border-l-2 border-destructive bg-destructive/20'],
   [
     'out_of_service',
-    'size-2.5 shrink-0 rounded-sm border-l-2 border-dashed border-muted-foreground/50 bg-muted',
+    'size-2.5 shrink-0 rounded-sm border-l-2 border-dashed border-warning bg-warning/10',
   ],
   [
     'temporary_hold',

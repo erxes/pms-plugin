@@ -1,0 +1,18 @@
+import { expect, it } from 'vite-plus/test';
+import { reportCsv } from '@/reports/utils/csv.ts';
+
+it('exports spreadsheet-safe UTF-8 CSV with quoted labels and numeric values', () => {
+  expect(
+    reportCsv([
+      ['Нэр', 'Amount', 'Notes'],
+      ['Өглөөний цай, "A"', -120.5, 'line 1\nline 2'],
+      [' =1+1', 0, null],
+      ['\t@SUM(A1)', null, ''],
+    ]),
+  ).toBe(
+    '\uFEFF"Нэр","Amount","Notes"\r\n' +
+      '"Өглөөний цай, ""A""",-120.5,"line 1\nline 2"\r\n' +
+      '"\' =1+1",0,\r\n' +
+      '"\'\t@SUM(A1)",,""\r\n',
+  );
+});

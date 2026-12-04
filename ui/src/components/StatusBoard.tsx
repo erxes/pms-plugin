@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useErrorText } from '~/lib/errors.ts';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
+import { statusColor } from './StatusBadge.tsx';
 
 type Row = { id: string; status: string };
 
@@ -80,6 +81,7 @@ const Column = <R extends Row>({
     <Board.Column
       id={status}
       title={label(status)}
+      color={statusColor(status)}
       count={total === undefined ? '·' : fmt.count(total)}
       loading={rows.isPending}
       error={rows.error?.message}

@@ -1,12 +1,17 @@
-import { IconCalendarEvent } from '@tabler/icons-react';
+import { IconCalendarEvent, IconTags } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { type RecordTableColumnDef, type TListFilterField, useOpenRecord } from 'erxes-ui';
+import {
+  badgeVariants,
+  type RecordTableColumnDef,
+  type TListFilterField,
+  useOpenRecord,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName, Money, RowButton, Stay } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
-import { column, CursorTable, moreColumn, TextCell } from '~/components/RecordList.tsx';
+import { column, CursorTable, moreColumn, StatusCell, TextCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
-import type { ReservationListed } from '~/lib/api.ts';
+import type { ReservationTagged } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { daysBetween } from '@pms/api/dates';
 import { useLabel, useOptions } from '~/lib/format.ts';
@@ -58,6 +63,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
     text('guestName', t('Guest'), FIELD_ICONS.guests),
     text('customerName', t('Booked by'), FIELD_ICONS.customer),
     useRoomTypeField(propertyId, enabled),
+    { path: 'subject.tagIds', label: t('Tags'), type: 'tags', icon: IconTags },
     {
       path: 'subject.status',
       label: t('Status'),
@@ -82,7 +88,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
   ];
 };
 
-const BookingGuest = ({ row }: { row: ReservationListed }) => {
+const BookingGuest = ({ row }: { row: ReservationTagged }) => {
   const { t } = useTranslation('pms');
 
   const kind = row.groupId
@@ -97,18 +103,31 @@ const BookingGuest = ({ row }: { row: ReservationListed }) => {
     <>
       <GuestName name={row.guestName} />
       <span className="block text-xs text-muted-foreground">{kind}</span>
+      {row.tags.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-0.5">
+          {row.tags.map((tag) => (
+            <span
+              key={tag.id}
+              className={badgeVariants({ size: 'sm', className: 'max-w-full' })}
+              title={tag.name}
+            >
+              <span className="truncate">{tag.name}</span>
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
 };
 
 /** Sized to fit beside both sidebars on a 1280px screen; a wider one stretches them. */
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationListed>[] => {
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationTagged>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
-  const col = column<ReservationListed>;
+  const col = column<ReservationTagged>;
 
   return [
-    moreColumn<ReservationListed>(onOpen),
+    moreColumn<ReservationTagged>(onOpen),
     col('name', t('Number'), FIELD_ICONS.number, 58, (row) => (
       <TextCell>
         <RowButton onClick={() => onOpen(row.id)}>{row.number}</RowButton>
@@ -136,9 +155,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('channel', t('Channel'), FIELD_ICONS.type, 58, (row) => (
       <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
-    col('status', t('Status'), FIELD_ICONS.status, 91, (row) => (
-      <TextCell>{valueName(row.status)}</TextCell>
-    )),
+    col('status', t('Status'), FIELD_ICONS.status, 91, (row) => <StatusCell status={row.status} />),
     col('total', t('Total'), FIELD_ICONS.amount, 90, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
@@ -172,6 +189,7 @@ export const ReservationsPage = () => {
       recordType={TYPE}
       id="pms-reservations"
       fields={useFields(filters.propertyId, ready)}
+      tags={orpc.reservation.listTags.queryOptions({ input: {} })}
       count={totalOf(reservations.data)}
       action={
         can('pms.reservation.manage') && (
