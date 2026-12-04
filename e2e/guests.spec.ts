@@ -132,3 +132,82 @@ test('a filter that matches no guest says so and clears', async ({ page }) => {
   await expect(main.getByRole('table').getByRole('row').nth(1)).toBeVisible();
   await expect(page).not.toHaveURL(/advanced=/u);
 });
+
+test('a saved guest view finds bookers by reservation count and status', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const tag = String(randomInt(100_000, 1_000_000));
+  const booker = await pms.guest.create({ firstName: `Ану ${tag}` });
+  const guest = await pms.guest.create({ firstName: `Бат ${tag}` });
+  const viewName = `Давтан захиалсан ${tag}`;
+
+  for (let day = 1; day <= 5; day += 1) {
+    const reservation = await pms.reservation.create({
+      propertyId: hotel.property.id,
+      roomTypeId: hotel.roomType.id,
+      ratePlanId: hotel.plan.id,
+      checkIn: daysFromNow(day),
+      checkOut: daysFromNow(day + 1),
+      customerId: booker.customerId,
+      guests: [{ customerId: guest.customerId }],
+      confirm: true,
+    });
+
+    if (day === 5)
+      await pms.reservation.cancel({ id: reservation.id, reason: 'Төлөвлөгөө өөрчлөгдсөн' });
+  }
+
+  await page.goto('/pms/guests');
+  await filterByName(page, tag);
+
+  const main = page.getByRole('main');
+  const rows = main.getByRole('table').getByRole('row');
+  await expect(rows.getByText(guest.name)).toBeVisible();
+
+  const addFilter = main
+    .getByRole('toolbar', { name: 'Шүүлтүүрүүд' })
+    .getByRole('button', { name: 'Шүүлтүүр', exact: true });
+
+  await addFilter.click();
+  await page.getByRole('option', { name: 'Хийсэн захиалгын тоо' }).click();
+  await page.getByRole('combobox', { name: 'Харьцуулалт' }).click();
+  await page.getByRole('option', { name: '-аас багагүй' }).click();
+  await page.getByRole('spinbutton', { name: 'Утга' }).fill('5');
+  await page.keyboard.press('Enter');
+
+  await expect(rows.getByText(guest.name)).toHaveCount(0);
+  await expect(rows.getByText(booker.name)).toBeVisible();
+
+  await addFilter.click();
+  await page.getByRole('option', { name: 'Нарийвчилсан шүүлтүүр' }).click();
+  const advanced = page.getByRole('dialog', { name: 'Нарийвчилсан шүүлтүүр' });
+  await advanced.getByRole('button', { name: 'Зөвхөн тохирох захиалга…' }).click();
+  await advanced.getByRole('button', { name: 'Нөхцөл нэмэх', exact: true }).first().click();
+  await page.getByRole('option', { name: 'Төлөв', exact: true }).click();
+  await page.getByRole('option', { name: 'Баталгаажсан', exact: true }).click();
+  await page.keyboard.press('Escape');
+  await expect(main).toContainText('0 бүртгэл');
+
+  await advanced.getByRole('spinbutton', { name: 'Утга' }).fill('4');
+  await advanced.getByRole('spinbutton', { name: 'Утга' }).press('Enter');
+  await advanced.getByRole('button', { name: 'Болсон', exact: true }).click();
+  await expect(rows.getByText(booker.name)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Шинэ харагдац', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Шинэ харагдац' });
+  await dialog.getByRole('textbox', { name: 'Нэр' }).fill(viewName);
+  await dialog.getByRole('button', { name: 'Харагдац хадгалах' }).click();
+  const view = main.getByRole('button', { name: viewName, exact: true });
+  await expect(view).toHaveAttribute('aria-current', 'page');
+
+  await page.goto('/pms/guests');
+  await view.click();
+  await expect(main).toContainText('1 бүртгэл');
+  await expect(main.getByRole('button', { name: '1 нөхцөлтэй' })).toBeVisible();
+  await expect(rows.getByText(booker.name)).toBeVisible();
+  await expect(rows.getByText(guest.name)).toHaveCount(0);
+  await expectMongolian(page);
+  await expectAccessible(page);
+});

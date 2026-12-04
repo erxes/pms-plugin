@@ -2,11 +2,11 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type FilterFields, Narrow, narrowed, usesFilterField } from '#/modules/listFilter.ts';
+import { Narrow, searchList } from '#/modules/listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
-import { callsCore, needs, reads, writes } from '#/orpc.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageBy, pageOutput } from '#/lib/pagination.ts';
 import {
@@ -22,6 +22,7 @@ import {
   shownTo,
 } from '../link.ts';
 import { found } from '#/lib/errors.ts';
+import { filterGuests } from '../filters.ts';
 
 export const loadGuest = async (tx: Tx, customerId: string) =>
   found(
@@ -29,51 +30,21 @@ export const loadGuest = async (tx: Tx, customerId: string) =>
     'guest',
   );
 
-const BOOKED_BY = 'subject.bookedBy';
-
-const FILTER: FilterFields = {
-  'subject.name': { expr: customers.name, type: 'text' },
-  'subject.phone': { expr: customers.phone, type: 'text' },
-  'subject.email': { expr: customers.email, type: 'text' },
-  'subject.nationality': { expr: customers.nationality, type: 'text' },
-  'subject.createdAt': { expr: customers.createdAt, type: 'date' },
-  [BOOKED_BY]: {
-    type: 'select',
-    array: true,
-    expr: sql`array(
-      select distinct case when bookings.company_id is null then 'individual' else 'company' end
-      from (
-        select company_id from pms_reservations where customer_id = ${customers.customerId}
-        union all
-        select r.company_id from pms_reservation_guests g
-        join pms_reservations r on r.id = g.reservation_id
-        where g.customer_id = ${customers.customerId}
-      ) bookings
-    )`,
-  },
-};
-
 const list = reads(PERMISSIONS.guestView)
   .route({
     summary:
-      'List guests newest first; search name, email or phone, or filter by company or individual bookings with reservation access; ID documents hidden without permission',
+      'List guests newest first; search name, email or phone, and filter by guest fields, reservations and stays with the relevant permissions',
   })
   .input(Page.extend(Narrow.shape))
   .output(pageOutput(Guest))
   .handler(async ({ input, context: { tx, member } }) => {
-    if (usesFilterField(input.filter, BOOKED_BY))
-      needs(member, PERMISSIONS.reservationView, 'filter guests by their reservations');
-
     const query = tx
       .select(guestColumns)
       .from(customers)
       .where(
         and(
-          narrowed(input, {
-            fields: FILTER,
-            search: [customers.name, customers.email, customers.phone],
-            userId: member.userId,
-          }),
+          searchList(input.search, [customers.name, customers.email, customers.phone]),
+          filterGuests(input.filter, member),
           input.cursor
             ? sql`(${customers.createdAt}, ${customers.customerId}) < (select c.created_at, c.customer_id from pms_customers c where c.customer_id = ${input.cursor})`
             : undefined,
