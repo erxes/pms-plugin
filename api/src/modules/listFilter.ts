@@ -16,14 +16,20 @@ export const Narrow = z.object({
 
 export type Narrow = z.infer<typeof Narrow>;
 
+export const searchList = (search: string | undefined, columns: (Column | SQL)[]) => {
+  if (!search) return undefined;
+
+  const pattern = `%${escapeLike(search)}%`;
+
+  return or(...columns.map((column) => ilike(column, pattern)));
+};
+
 export const narrowed = (
   input: Narrow,
   by: { fields: FilterFields; search: (Column | SQL)[]; userId: string },
 ) =>
   and(
-    input.search
-      ? or(...by.search.map((column) => ilike(column, `%${escapeLike(input.search ?? '')}%`)))
-      : undefined,
+    searchList(input.search, by.search),
     compileFilter(by.fields, input.filter, { me: by.userId }),
   );
 
