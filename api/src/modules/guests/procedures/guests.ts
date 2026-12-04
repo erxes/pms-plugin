@@ -6,6 +6,7 @@ import { type FilterFields, Narrow, narrowed, usesFilterField } from '#/modules/
 import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
+import { reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, reads, writes } from '#/orpc.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageBy, pageOutput } from '#/lib/pagination.ts';
@@ -30,6 +31,7 @@ export const loadGuest = async (tx: Tx, customerId: string) =>
   );
 
 const BOOKED_BY = 'subject.bookedBy';
+const RESERVATION_COUNT = 'subject.reservationCount';
 
 const FILTER: FilterFields = {
   'subject.name': { expr: customers.name, type: 'text' },
@@ -37,6 +39,13 @@ const FILTER: FilterFields = {
   'subject.email': { expr: customers.email, type: 'text' },
   'subject.nationality': { expr: customers.nationality, type: 'text' },
   'subject.createdAt': { expr: customers.createdAt, type: 'date' },
+  [RESERVATION_COUNT]: {
+    type: 'number',
+    expr: sql`(
+      select count(*) from ${reservations}
+      where ${reservations.customerId} = ${customers.customerId}
+    )`,
+  },
   [BOOKED_BY]: {
     type: 'select',
     array: true,
@@ -56,12 +65,15 @@ const FILTER: FilterFields = {
 const list = reads(PERMISSIONS.guestView)
   .route({
     summary:
-      'List guests newest first; search name, email or phone, or filter by company or individual bookings with reservation access; ID documents hidden without permission',
+      'List guests newest first; search name, email or phone, or filter by booking type or reservations made with reservation access; ID documents hidden without permission',
   })
   .input(Page.extend(Narrow.shape))
   .output(pageOutput(Guest))
   .handler(async ({ input, context: { tx, member } }) => {
-    if (usesFilterField(input.filter, BOOKED_BY))
+    if (
+      usesFilterField(input.filter, BOOKED_BY) ||
+      usesFilterField(input.filter, RESERVATION_COUNT)
+    )
       needs(member, PERMISSIONS.reservationView, 'filter guests by their reservations');
 
     const query = tx

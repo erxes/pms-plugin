@@ -33,16 +33,24 @@ const useFields = (): TListFilterField[] => {
   ];
 
   if (can('pms.reservation.view')) {
-    fields.push({
-      path: 'subject.bookedBy',
-      label: t('Booked by'),
-      type: 'select',
-      icon: FIELD_ICONS.company,
-      options: [
-        { value: 'company', label: t('Company bookings') },
-        { value: 'individual', label: t('Individual bookings') },
-      ],
-    });
+    fields.push(
+      {
+        path: 'subject.bookedBy',
+        label: t('Booked by'),
+        type: 'select',
+        icon: FIELD_ICONS.company,
+        options: [
+          { value: 'company', label: t('Company bookings') },
+          { value: 'individual', label: t('Individual bookings') },
+        ],
+      },
+      {
+        path: 'subject.reservationCount',
+        label: t('Reservations made'),
+        type: 'number',
+        icon: FIELD_ICONS.number,
+      },
+    );
   }
 
   return fields;
