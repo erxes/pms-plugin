@@ -16,6 +16,7 @@ import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { GroupPanel } from './groups/GroupPanel.tsx';
 import { CompanyFact } from './CompanyRow.tsx';
 import { OtaBookingRow } from '@/channels/components/OtaBookingRow.tsx';
+import { ReservationTags } from './ReservationTags.tsx';
 
 const usePropertyName = (id: string) => {
   const { data } = useQuery(orpc.property.list.queryOptions());
@@ -34,6 +35,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
         <StatusBadge status={reservation.status} />
       </DetailRow>
+      <ReservationTags reservation={reservation} />
       {reservation.awaitingTransfer && (
         <DetailRow label={t('Payment')} icon={FIELD_ICONS.paymentMethod}>
           {t('awaiting-transfer', 'Awaiting bank transfer: reference {{number}}', {

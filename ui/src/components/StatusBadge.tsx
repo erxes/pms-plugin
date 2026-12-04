@@ -4,7 +4,7 @@ import { useLabel } from '~/lib/format.ts';
 type Variant = NonNullable<BadgeProps['variant']>;
 
 const VARIANTS: Record<string, Variant> = {
-  draft: 'muted',
+  draft: 'default',
   pending: 'warning',
   overdue: 'warning',
   requested: 'warning',
@@ -19,33 +19,35 @@ const VARIANTS: Record<string, Variant> = {
   active: 'success',
   confirmed: 'success',
   checked_in: 'info',
-  checked_out: 'secondary',
+  checked_out: 'default',
   completed: 'success',
   done: 'success',
   paid: 'success',
-  closed: 'secondary',
+  closed: 'default',
   cancelled: 'destructive',
   voided: 'destructive',
   no_show: 'destructive',
   failed: 'destructive',
   expired: 'destructive',
-  released: 'muted',
-  archived: 'muted',
-  inactive: 'muted',
-  refunded: 'secondary',
+  released: 'default',
+  archived: 'default',
+  inactive: 'warning',
+  refunded: 'default',
   vacant_clean: 'success',
   inspected: 'success',
   vacant_dirty: 'warning',
   occupied: 'info',
   out_of_order: 'destructive',
-  out_of_service: 'muted',
+  out_of_service: 'warning',
+  sent: 'info',
+  served: 'success',
   low: 'muted',
   normal: 'secondary',
   high: 'warning',
   urgent: 'destructive',
   // Channel connections, the bookings OTAs send and the messages to Channex.
-  mapping: 'muted',
-  paused: 'muted',
+  mapping: 'info',
+  paused: 'warning',
   failing: 'destructive',
   received: 'info',
   applied: 'success',
@@ -60,8 +62,25 @@ const VARIANTS: Record<string, Variant> = {
   unauthorized: 'destructive',
 };
 
+const variantOf = (status: string) => VARIANTS[status] ?? 'secondary';
+
+const COLORS: Partial<Record<Variant, string>> = {
+  default: 'var(--primary)',
+  success: 'var(--success)',
+  warning: 'var(--warning)',
+  destructive: 'var(--destructive)',
+  info: 'var(--info)',
+};
+
+export const statusColor = (status: string) => COLORS[variantOf(status)] ?? 'var(--border)';
+
 export const StatusBadge = ({ status }: { status: string }) => {
   const valueName = useLabel();
+  const label = valueName(status);
 
-  return <Badge variant={VARIANTS[status] ?? 'secondary'}>{valueName(status)}</Badge>;
+  return (
+    <Badge variant={variantOf(status)} title={label} className="max-w-full">
+      <span className="truncate">{label}</span>
+    </Badge>
+  );
 };

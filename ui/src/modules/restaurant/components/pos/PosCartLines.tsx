@@ -10,9 +10,9 @@ import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 
 const LINE_TONES: Record<CheckLine['status'], string> = {
   new: 'bg-warning/15 text-warning-text',
-  sent: 'bg-muted text-muted-foreground',
+  sent: 'bg-info/15 text-info-text',
   ready: 'bg-success/15 text-success-text',
-  served: 'text-muted-foreground',
+  served: 'bg-primary/10 text-primary-text',
 };
 
 const LineState = ({ status }: { status: CheckLine['status'] }) => {

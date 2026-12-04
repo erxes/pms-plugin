@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { action, book, daysFromNow, detailOf, saves, statusIs } from './desk.ts';
-import { expect, test } from './fixtures.ts';
+import { type coreClient, expect, type Hotel, test } from './fixtures.ts';
+import type { Client } from '@pms/api';
 import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
 /** ₮80,000 in the currency's smallest unit. */
@@ -67,19 +68,59 @@ test('the desk sets weekly service hours after reopening the service', async ({
   expect((await pms.service.get({ id: service?.id ?? '' })).weeklyHours?.[1]).toBeNull();
 });
 
-test('the desk orders a service for a guest in the house, staff deliver it and the folio is charged', async ({
-  page,
-  pms,
-  hotel,
-}) => {
+const addMassage = async (pms: Client, api: ReturnType<typeof coreClient>, hotel: Hotel) => {
+  const category = await api.productCategories.create({
+    name: `Амралт ${hotel.property.code.slice(1)}`,
+  });
+
   await pms.service.create({
     propertyId: hotel.property.id,
     name: 'Массаж',
+    categoryId: category.id,
     price: MASSAGE,
     opensAt: '09:00',
     closesAt: '18:00',
     durationMinutes: 90,
   });
+
+  return category;
+};
+
+test('an existing breakfast product can be added to the hotel service menu', async ({
+  api,
+  page,
+  pms,
+  hotel,
+}) => {
+  const name = `Өглөөний цай ${hotel.property.code.slice(1)}`;
+
+  const product = await api.products.create({
+    name,
+    kind: 'service',
+    currency: 'MNT',
+    price: 25000_00,
+  });
+
+  await page.goto('/pms/settings/services');
+  await page.getByRole('button', { name: 'Үйлчилгээ нэмэх' }).click();
+  const form = page.locator('form').filter({ hasText: 'Үйлчилгээ нэмэх' });
+  await form.getByRole('button').filter({ hasText: 'Бүтээгдэхүүн сонгох' }).click();
+  await page.getByPlaceholder('Бүтээгдэхүүн хайх').fill(name);
+  await page.getByRole('option', { name: new RegExp(name, 'u') }).click();
+  await expect(form.getByRole('spinbutton', { name: 'Үнэ' })).toHaveValue(/25000(?:\.00)?/u);
+  await saves(page, 'service/create', form.getByRole('button', { name: 'Үйлчилгээ нэмэх' }));
+
+  const menu = await pms.service.list({ propertyId: hotel.property.id });
+  expect(menu).toMatchObject([{ name, productId: product.id, price: 25000_00 }]);
+});
+
+test('the desk orders a service for a guest in the house, staff deliver it and the folio is charged', async ({
+  api,
+  page,
+  pms,
+  hotel,
+}) => {
+  const category = await addMassage(pms, api, hotel);
 
   const reservation = await book(pms, hotel);
 
@@ -103,8 +144,9 @@ test('the desk orders a service for a guest in the house, staff deliver it and t
 
   const form = page.locator('form').filter({ hasText: 'Үйлчилгээ захиалах' });
 
-  await form.getByRole('combobox', { name: /^Үйлчилгээ/ }).click();
-  await page.getByRole('option', { name: 'Массаж' }).click();
+  await form.getByRole('button').filter({ hasText: 'Цэсээс сонгох' }).click();
+  await page.getByRole('combobox', { name: 'Үйлчилгээ хайх' }).fill(category.name);
+  await page.getByRole('option', { name: /^Массаж/u }).click();
   const duration = form.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' });
   await expect(duration).toHaveValue('90');
   await duration.fill('75');

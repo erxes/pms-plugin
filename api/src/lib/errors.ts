@@ -10,6 +10,7 @@ export const RECORDS = [
   'rate_plan',
   'price',
   'reservation',
+  'tag',
   'booking',
   'stay',
   'folio',

@@ -9,6 +9,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 import { FORECAST_DAYS } from '@/reports/states/reportParams.ts';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { DataList } from './DataList.tsx';
 import { RoomFigures } from './ReportFigures.tsx';
@@ -62,21 +63,23 @@ export const ForecastDays = ({ days, onDays }: { days: Days; onDays: (days: Days
   );
 };
 
+const demandOf = (row: ForecastRow) => {
+  if (row.isTotal || row.occupancy === null) return null;
+
+  if (row.occupancy < LOW) return 'Low';
+
+  return row.occupancy >= NEAR_FULL ? 'Nearly full' : null;
+};
+
 const Demand = ({ row }: { row: ForecastRow }) => {
   const { t } = useTranslation('pms');
 
-  if (row.isTotal || row.occupancy === null) {
-    return null;
-  }
+  const text = demandOf(row);
 
-  if (row.occupancy >= NEAR_FULL) {
-    return <Badge variant="success">{t('Nearly full')}</Badge>;
-  }
-
-  return row.occupancy < LOW ? <Badge variant="warning">{t('Low')}</Badge> : null;
+  return text && <Badge variant={text === 'Nearly full' ? 'success' : 'warning'}>{t(text)}</Badge>;
 };
 
-const dayColumnsOf = (currency: string): Column<ForecastRow>[] => {
+const dayColumnsOf = (currency: string, t: (key: string) => string): Column<ForecastRow>[] => {
   const count = (pick: (row: ForecastRow) => number) => (row: ForecastRow) => (
     <Tone row={row}>
       <Count value={pick(row)} />
@@ -84,37 +87,73 @@ const dayColumnsOf = (currency: string): Column<ForecastRow>[] => {
   );
 
   return [
-    ...columnsOf<ForecastRow>(currency),
-    { header: 'Demand', size: 120, cell: (row) => <Demand row={row} /> },
-    { header: 'Booked this week', align: 'end', size: 150, cell: count((row) => row.pickedUp) },
-    { header: 'Cancelled this week', align: 'end', size: 160, cell: count((row) => row.cancelled) },
-    { header: 'Same night last year', align: 'end', size: 170, cell: count((row) => row.lastYear) },
+    ...columnsOf<ForecastRow>(currency, t('Total')),
+    {
+      header: 'Demand',
+      csv: (row) => {
+        const text = demandOf(row);
+
+        return text ? t(text) : null;
+      },
+      size: 120,
+      cell: (row) => <Demand row={row} />,
+    },
+    {
+      header: 'Booked this week',
+      align: 'end',
+      size: 150,
+      csv: (row) => row.pickedUp,
+      cell: count((row) => row.pickedUp),
+    },
+    {
+      header: 'Cancelled this week',
+      align: 'end',
+      size: 160,
+      csv: (row) => row.cancelled,
+      cell: count((row) => row.cancelled),
+    },
+    {
+      header: 'Same night last year',
+      align: 'end',
+      size: 170,
+      csv: (row) => row.lastYear,
+      cell: count((row) => row.lastYear),
+    },
   ];
 };
 
 export const roomTypeColumnsOf = (currency: string): Column<RoomTypeRow>[] => [
-  { header: 'Room type', cell: (row) => row.name },
+  { header: 'Room type', csv: (row) => row.name, cell: (row) => row.name },
   {
     header: 'Rooms available',
+    csv: (row) => row.available,
     align: 'end',
     size: 160,
     cell: (row) => <Count value={row.available} />,
   },
-  { header: 'Sold', align: 'end', cell: (row) => <Count value={row.sold} /> },
+  {
+    header: 'Sold',
+    csv: (row) => row.sold,
+    align: 'end',
+    cell: (row) => <Count value={row.sold} />,
+  },
   {
     header: 'Occupancy',
+    csv: (row) => row.occupancy,
     align: 'end',
     size: 120,
     cell: (row) => <Percent value={row.occupancy} />,
   },
   {
     header: 'ADR',
+    csv: (row) => reportAmount(row.adr, currency),
     align: 'end',
     size: 124,
     cell: (row) => <Money amount={row.adr} currency={currency} />,
   },
   {
     header: 'Room revenue',
+    csv: (row) => reportAmount(row.roomRevenue, currency),
     align: 'end',
     size: 140,
     cell: (row) => <Money amount={row.roomRevenue} currency={currency} />,
@@ -130,7 +169,10 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
       <Group title={t('Each night')}>
         <DataList
           rows={[{ ...forecast.total, day: 'total', isTotal: true }, ...days]}
-          columns={dayColumnsOf(forecast.currency)}
+          columns={dayColumnsOf(forecast.currency, t)}
+          exportName={`forecast-nights-${forecast.from}-${forecast.to}`}
+          currency={forecast.currency}
+          exportLabel={t('Each night')}
           empty={{
             icon: FIELD_ICONS.date,
             title: t('report-no-days', 'No days in this period'),
@@ -143,6 +185,9 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
         <DataList
           rows={forecast.roomTypes}
           columns={roomTypeColumnsOf(forecast.currency)}
+          exportName={`forecast-room-types-${forecast.from}-${forecast.to}`}
+          currency={forecast.currency}
+          exportLabel={t('By room type')}
           empty={{
             icon: FIELD_ICONS.room,
             title: t('forecast-no-rooms', 'No sellable rooms yet'),

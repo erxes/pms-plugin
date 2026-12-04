@@ -71,7 +71,7 @@ export const useOrderForm = (stay: OrderStay | undefined, onCreated: OrderDraft[
 
     create.mutate({
       reservationId: stay.id,
-      serviceId: text(form, 'serviceId'),
+      serviceId: service.id,
       quantity,
       expectedUnitPrice: quote.data.unitPrice,
       wantedAt,
@@ -84,7 +84,6 @@ export const useOrderForm = (stay: OrderStay | undefined, onCreated: OrderDraft[
     menu,
     lines,
     names,
-    serviceId,
     setServiceId,
     service,
     create,

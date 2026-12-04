@@ -7,6 +7,8 @@ import { type ActiveProperty, ErrorText } from '~/components/Page.tsx';
 import { AccessGuard, useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { useBankReconciliation } from '@/reports/hooks/useBankReconciliation.ts';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
+import { ReportDownload } from './ReportDownload.tsx';
 
 type Result = Outputs['payment']['reconcileBankTransfers'];
 
@@ -34,31 +36,58 @@ const Exceptions = ({ result, currency }: { result: Result; currency: string }) 
         })}
       </output>
       {result.exceptions.length > 0 && (
-        <ul className="divide-y rounded-lg border">
-          {result.exceptions.map((line) => (
-            <li
-              key={line.id}
-              className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm"
-            >
-              <div className="min-w-0 flex-1 basis-48 space-y-1">
-                <p className="font-medium">{labels[line.reason]}</p>
-                <p className="wrap-anywhere text-muted-foreground">
-                  {[line.reservationNumber, line.date, line.description || line.id]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </p>
-              </div>
-              <div className="text-right">
-                <Money amount={line.amount} currency={currency} />
-                {line.expected !== null && (
-                  <p className="text-xs text-muted-foreground">
-                    {t('Expected amount')} <Money amount={line.expected} currency={currency} />
+        <>
+          <div className="flex justify-end">
+            <ReportDownload
+              name="bank-reconciliation-exceptions"
+              rows={() => [
+                [
+                  t('Reference'),
+                  t('Date'),
+                  t('Description'),
+                  t('Reason'),
+                  t('Amount'),
+                  t('Expected amount'),
+                  t('Currency'),
+                ],
+                ...result.exceptions.map((line) => [
+                  line.reservationNumber ?? line.id,
+                  line.date,
+                  line.description,
+                  labels[line.reason],
+                  reportAmount(line.amount, currency),
+                  reportAmount(line.expected, currency),
+                  currency,
+                ]),
+              ]}
+            />
+          </div>
+          <ul className="divide-y rounded-lg border">
+            {result.exceptions.map((line) => (
+              <li
+                key={line.id}
+                className="flex flex-wrap items-start justify-between gap-2 p-3 text-sm"
+              >
+                <div className="min-w-0 flex-1 basis-48 space-y-1">
+                  <p className="font-medium">{labels[line.reason]}</p>
+                  <p className="wrap-anywhere text-muted-foreground">
+                    {[line.reservationNumber, line.date, line.description || line.id]
+                      .filter(Boolean)
+                      .join(' · ')}
                   </p>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
+                </div>
+                <div className="text-right">
+                  <Money amount={line.amount} currency={currency} />
+                  {line.expected !== null && (
+                    <p className="text-xs text-muted-foreground">
+                      {t('Expected amount')} <Money amount={line.expected} currency={currency} />
+                    </p>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </>
   );

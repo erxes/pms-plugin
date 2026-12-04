@@ -6,6 +6,7 @@ import { Blank } from '~/components/Blank.tsx';
 import { Group } from '~/components/Figures.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
+import { OverviewDownload } from './OverviewDownload.tsx';
 
 const Trend = lazy(() =>
   import('./DailyTrend.tsx').then(({ DailyTrend }) => ({ default: DailyTrend })),
@@ -50,6 +51,9 @@ export const ReportOverview = ({
   onChangePeriod: () => void;
 }) => (
   <div className="flex flex-col gap-4">
+    <div className="flex justify-end">
+      <OverviewDownload summary={summary} />
+    </div>
     <RoomFigures summary={summary} />
     {summary.total.sold > 0 ? (
       <Suspense fallback={<Skeleton className="h-72" />}>

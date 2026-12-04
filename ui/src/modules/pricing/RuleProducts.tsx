@@ -1,29 +1,12 @@
-import { orpc as core } from '@erxes/core-contract/client';
-import { useQueries } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { IconX } from '@tabler/icons-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { ProductField } from '@/folios/ProductField.tsx';
+import { useProductsByIds } from '@/folios/hooks/useProductsByIds.ts';
 import { CategoryRow } from '@/services/components/menu/CategoryRow.tsx';
 import type { PricingSettings } from './fields.ts';
-
-const useProductNames = (ids: string[]) => {
-  const size = 50;
-
-  const queries = useQueries({
-    queries: Array.from({ length: Math.ceil(ids.length / size) }, (_, page) =>
-      core.products.lookup.queryOptions({
-        input: { ids: ids.slice(page * size, (page + 1) * size).join(',') },
-      }),
-    ),
-  });
-
-  return new Map(
-    queries.flatMap(({ data }) => (data?.data ?? []).map((p) => [p.id, p.name] as const)),
-  );
-};
 
 const SelectedProduct = ({ name, remove }: { name: string; remove: () => void }) => {
   const { t } = useTranslation('pms');
@@ -44,7 +27,7 @@ const SelectedProduct = ({ name, remove }: { name: string; remove: () => void })
 
 const Products = ({ label, name, initial }: { label: string; name: string; initial: string[] }) => {
   const [ids, setIds] = useState(initial);
-  const names = useProductNames(ids);
+  const products = useProductsByIds(ids);
 
   return (
     <>
@@ -63,7 +46,7 @@ const Products = ({ label, name, initial }: { label: string; name: string; initi
             <span key={id}>
               <input type="hidden" name={name} value={id} />
               <SelectedProduct
-                name={names.get(id) ?? id}
+                name={products.get(id)?.name ?? id}
                 remove={() => setIds(ids.filter((other) => other !== id))}
               />
             </span>

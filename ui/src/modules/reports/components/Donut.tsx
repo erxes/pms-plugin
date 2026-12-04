@@ -9,6 +9,7 @@ export interface Slice {
   key: string;
   label: string;
   value: number;
+  color?: string;
   /** A second line under the label, such as the reservations and nights of a channel. */
   detail?: string;
 }
@@ -134,7 +135,7 @@ export const Donut = ({
 
   const colored = slices
     .toSorted((a, b) => b.value - a.value)
-    .map((slice, index) => ({ ...slice, color: colorAt(index) }));
+    .map((slice, index) => ({ ...slice, color: slice.color ?? colorAt(index) }));
 
   return (
     <Group

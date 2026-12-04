@@ -2,6 +2,7 @@ import { useFormat, useMoney } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
+import { statusColor } from '~/components/StatusBadge.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 import { Donut } from './Donut.tsx';
 
@@ -57,6 +58,7 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
           key: status.key,
           label: name(status.key),
           value: status.count,
+          color: statusColor(status.key),
         }))}
       />
       <Donut

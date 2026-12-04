@@ -8,21 +8,49 @@ import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
+import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { CategorySales } from './CategorySales.tsx';
 import { DataList } from './DataList.tsx';
 import { roomTypeColumnsOf } from './ForecastReport.tsx';
+import { ReportDownload } from './ReportDownload.tsx';
 import { Count } from './ReportTables.tsx';
 
 type Sales = Outputs['report']['sales'];
 
 type Input = { propertyId: string; from: string; to: string };
 
-const Stays = ({ stays }: { stays: Sales['stays'] }) => {
+const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group title={t('Arrivals')}>
+    <Group
+      title={t('Arrivals')}
+      actions={
+        <ReportDownload
+          name={`arrivals-${input.from}-${input.to}`}
+          label={t('Arrivals')}
+          rows={() => [
+            [
+              t('Arrivals'),
+              t('Average stay'),
+              t('Nights'),
+              t('Returning guests'),
+              t('New guests'),
+              t('Without a guest record'),
+            ],
+            [
+              stays.arrivals,
+              stays.averageNights,
+              stays.nights,
+              stays.returning,
+              stays.new,
+              stays.walkIns,
+            ],
+          ]}
+        />
+      }
+    >
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-5">
         <Figure label={t('Arrivals')} value={<Count value={stays.arrivals} />} />
         <Figure
@@ -47,11 +75,25 @@ const Stays = ({ stays }: { stays: Sales['stays'] }) => {
 
 const LabelCell = ({ value }: { value: string }) => useLabel()(value);
 
-const paymentColumnsOf = (currency: string): Column<Sales['payments'][number]>[] => [
-  { header: 'Method', size: 200, cell: (row) => <LabelCell value={row.method} /> },
-  { header: 'Payments', align: 'end', cell: (row) => <Count value={row.payments} /> },
+const paymentColumnsOf = (
+  currency: string,
+  label: (value: string) => string,
+): Column<Sales['payments'][number]>[] => [
+  {
+    header: 'Method',
+    csv: (row) => label(row.method),
+    size: 200,
+    cell: (row) => <LabelCell value={row.method} />,
+  },
+  {
+    header: 'Payments',
+    csv: (row) => row.payments,
+    align: 'end',
+    cell: (row) => <Count value={row.payments} />,
+  },
   {
     header: 'Amount',
+    csv: (row) => reportAmount(row.amount, currency),
     align: 'end',
     size: 160,
     cell: (row) => <Money amount={row.amount} currency={currency} />,
@@ -64,6 +106,7 @@ const paymentColumnsOf = (currency: string): Column<Sales['payments'][number]>[]
  */
 export const SalesReport = ({ input }: { input: Input }) => {
   const { t } = useTranslation('pms');
+  const label = useLabel();
   const report = useQuery(orpc.report.sales.queryOptions({ input }));
 
   if (!report.data) {
@@ -78,11 +121,14 @@ export const SalesReport = ({ input }: { input: Input }) => {
 
   return (
     <div className="flex flex-col gap-4">
-      <Stays stays={report.data.stays} />
+      <Stays stays={report.data.stays} input={input} />
       <Group title={t('By room type')}>
         <DataList
           rows={report.data.roomTypes}
           columns={roomTypeColumnsOf(currency)}
+          exportName={`sales-room-types-${input.from}-${input.to}`}
+          currency={currency}
+          exportLabel={t('By room type')}
           empty={{
             icon: FIELD_ICONS.room,
             title: t('forecast-no-rooms', 'No sellable rooms yet'),
@@ -95,7 +141,10 @@ export const SalesReport = ({ input }: { input: Input }) => {
       <Group title={t('Money taken')}>
         <DataList
           rows={report.data.payments}
-          columns={paymentColumnsOf(currency)}
+          columns={paymentColumnsOf(currency, label)}
+          exportName={`sales-payments-${input.from}-${input.to}`}
+          currency={currency}
+          exportLabel={t('Money taken')}
           empty={{
             icon: FIELD_ICONS.paymentMethod,
             title: t('report-no-payments', 'No payments in this period'),
