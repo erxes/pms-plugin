@@ -1,6 +1,11 @@
 import { IconCalendarEvent, IconTags } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import { Badge, type RecordTableColumnDef, type TListFilterField, useOpenRecord } from 'erxes-ui';
+import {
+  badgeVariants,
+  type RecordTableColumnDef,
+  type TListFilterField,
+  useOpenRecord,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName, Money, RowButton, Stay } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
@@ -98,6 +103,19 @@ const BookingGuest = ({ row }: { row: ReservationTagged }) => {
     <>
       <GuestName name={row.guestName} />
       <span className="block text-xs text-muted-foreground">{kind}</span>
+      {row.tags.length > 0 && (
+        <span className="mt-1 flex flex-wrap gap-0.5">
+          {row.tags.map((tag) => (
+            <span
+              key={tag.id}
+              className={badgeVariants({ size: 'sm', className: 'max-w-full' })}
+              title={tag.name}
+            >
+              <span className="truncate">{tag.name}</span>
+            </span>
+          ))}
+        </span>
+      )}
     </>
   );
 };
@@ -138,17 +156,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
       <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
     col('status', t('Status'), FIELD_ICONS.status, 91, (row) => <StatusCell status={row.status} />),
-    col('tags', t('Tags'), IconTags, 112, (row) => (
-      <TextCell>
-        <span className="flex flex-wrap gap-0.5">
-          {row.tags.map((tag) => (
-            <Badge key={tag.id} size="sm" className="max-w-full" title={tag.name}>
-              <span className="truncate">{tag.name}</span>
-            </Badge>
-          ))}
-        </span>
-      </TextCell>
-    )),
     col('total', t('Total'), FIELD_ICONS.amount, 90, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
