@@ -1,0 +1,60 @@
+import { z } from 'zod';
+import { MTO_STATUSES } from '#/db/schema/mto.ts';
+
+/**
+ * MTO's network protocol, v1 (`docs/network.md` in the MTO plugin, its
+ * `api/src/modules/ingest/protocol.ts`). A copy: MTO, PMS and TMS change it together.
+ */
+const Member = z.object({
+  source: z.enum(['pms', 'tms']),
+  sourceOrgId: z.string().trim().min(1).max(100),
+  name: z.string().trim().max(200).default(''),
+});
+
+export const ConnectBody = z.object({ member: Member });
+
+const MONTH = /^\d{4}-(0[1-9]|1[0-2])$/;
+
+const Country = z.object({
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^([A-Z]{2})?$/)
+    .default(''),
+  name: z.string().trim().min(1).max(100),
+  count: z.number().int().min(0).max(10_000_000),
+});
+
+const MonthCounts = z.object({
+  month: z.string().regex(MONTH),
+  countries: z.array(Country).max(300),
+});
+
+export type MonthCounts = z.infer<typeof MonthCounts>;
+
+export const Stats = z
+  .object({
+    sentAt: z.iso.datetime({ offset: true }),
+    months: z.array(MonthCounts).max(60),
+  })
+  .refine(({ months }) => new Set(months.map(({ month }) => month)).size === months.length, {
+    message: 'Each month appears once',
+    path: ['months'],
+  });
+
+export type Stats = z.infer<typeof Stats>;
+
+const NetworkInfo = z.object({ name: z.string(), memberName: z.string() });
+
+const Status = z.enum(MTO_STATUSES);
+
+export const ConnectAnswer = z.object({ network: NetworkInfo, status: Status });
+
+export const StatsAnswer = z.object({ status: Status, rows: z.number() });
+
+export const StatusAnswer = z.object({
+  network: NetworkInfo,
+  status: Status,
+  lastSentAt: z.string().nullable(),
+});

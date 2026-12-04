@@ -23,6 +23,7 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                                        |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests            |
 | Channels     | `pms_channel_*`                                                    | `channel`, `channelBooking`, `channelListing`, `/channels/v1` for Channex |
+| MTO          | `pms_mto_links`                                                    | `mto`                                                                     |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                                      |
 
 ## API module layout
@@ -181,6 +182,18 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   them with the OTA's fee. A booking PMS can't apply (an unmapped room, a missing price) waits as
   `needs_attention` until a member fixes it and retries. PMS acknowledges a revision after its
   transaction commits, and a revision sent twice books once.
+- **MTO gets the tourist counts.** A hotel that is a member of MTO, the tourism association,
+  pastes the connection code MTO's staff made (`mto1_…`) into Settings › Integrations › MTO
+  (`mto.connect`, `pms.settings.manage`). Core's vault keeps the code; `pms_mto_links` keeps its
+  id, one link per organisation. PMS speaks MTO's network protocol v1 (the MTO plugin's
+  `docs/network.md`; the schemas are copied in `modules/mto/models/protocol.ts`), only the
+  push half: `connect`, then `PUT /stats` at once and from the hourly `mto_push` job when the
+  counts' hash changed (otherwise `GET /status`), `disconnect` on `mto.remove`. It sends the
+  last 13 months each time, an empty month too: each reservation checked in or out counts its
+  adults and children in its check-in month, under the primary guest's nationality, else the
+  booker's, else `Unknown`. Two letters are sent as an ISO code, other text as a name. A
+  refused or failed push is kept as `lastError` and puts the tile in attention. `MTO_URLS` lists
+  the MTO addresses PMS calls; unset, any outside production and none in production.
 
 ## Lifecycles
 

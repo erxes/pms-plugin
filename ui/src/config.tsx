@@ -22,6 +22,7 @@ import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { registerConfigWords } from './configWords.ts';
 import { descriptionTab, slot, translationsTab } from '~/lib/slot.ts';
 import { CHANNEL_INTEGRATIONS, CHANNEL_RECORDS } from '@/channels/records/channelRecords.ts';
+import { MTO_INTEGRATIONS } from '@/mto/records/mtoRecords.ts';
 import { RESTRICTION_RECORDS } from '@/rates/records/restrictionRecords.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
@@ -266,7 +267,7 @@ export const CONFIG: IUIConfig = {
     },
   ],
   settings: [{ path: '/pms/settings', label: 'Property management', icon: IconSettings }],
-  integrations: CHANNEL_INTEGRATIONS,
+  integrations: [...CHANNEL_INTEGRATIONS, ...MTO_INTEGRATIONS],
   recordSections: [
     {
       contentType: CUSTOMER_TYPE,

@@ -82,7 +82,7 @@ describe('the assistant calls the member routes', () => {
     expect(create?.[PERMISSIONS_EXTENSION]).toEqual([PERMISSIONS.reservationManage]);
   });
 
-  it('reads the channel manager with its permissions and leaves its key and go-live to people', async () => {
+  it('reads the channel manager with its permissions and leaves keys, MTO’s code and go-live to people', async () => {
     expect(await operation('report.channels')).toMatchObject({
       [READS_EXTENSION]: true,
       [PERMISSIONS_EXTENSION]: [PERMISSIONS.reportView],
@@ -106,7 +106,13 @@ describe('the assistant calls the member routes', () => {
       .map((op) => op.operationId)
       .toSorted();
 
-    expect(forPeople).toEqual(['channel.activate', 'channel.saveKey', 'channel.screen']);
+    expect(forPeople).toEqual([
+      'channel.activate',
+      'channel.saveKey',
+      'channel.screen',
+      'mto.connect',
+      'mto.remove',
+    ]);
   });
 
   it('says what every route does', async () => {

@@ -35,6 +35,12 @@ export const CHANNEL_BOOKING_JOB = 'channel_booking';
 /** Every 10 minutes: pushes what a push missed, pulls missed bookings, flags a failing connection. */
 export const CHANNEL_RECONCILE_JOB = 'channel_reconcile';
 
+/** Hourly: sends MTO the tourists of the last 13 months when they changed (`modules/mto`). */
+export const MTO_PUSH_JOB = 'mto_push';
+
+/** The integration tile in core's Settings › Integrations that sends MTO the tourist counts. */
+export const MTO_INTEGRATION = 'mto';
+
 export const PERMISSIONS = {
   view: 'pms.property.view',
   propertyManage: 'pms.property.manage',
@@ -138,7 +144,8 @@ export const manifest = {
     'users:read',
     // The hotel's website, where guests sign in (`modules/website/services/corePortal.ts`).
     'portals:write',
-    // The channel manager's API key (`modules/channels/services/accounts.ts`).
+    // The channel manager's API key (`modules/channels/services/accounts.ts`) and MTO's
+    // connection code (`modules/mto/services/connect.ts`).
     'secrets:write',
     // Imported reservations keep their old history (`modules/reservations/procedures/history.ts`).
     'activities:write',
@@ -180,8 +187,9 @@ export const manifest = {
       cron: '*/10 * * * *',
       retry: { attempts: 3, delay: 60, maxDelay: 300 },
     },
+    { name: MTO_PUSH_JOB, cron: '23 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
   ],
-  // One per channel manager adapter, keyed by it (`pms_channel_accounts.adapter`).
+  // One per channel manager adapter, keyed by it (`pms_channel_accounts.adapter`), and MTO.
   integrations: [
     {
       key: 'channex',
@@ -189,6 +197,14 @@ export const manifest = {
       summary: 'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex',
       category: 'productivity',
       permission: P.channelManage,
+    },
+    {
+      key: MTO_INTEGRATION,
+      name: 'mto.pms',
+      summary: 'Send MTO how many tourists you served each month, by country',
+      category: 'productivity',
+      countries: ['MN'],
+      permission: P.settingsManage,
     },
   ],
   ...EVENT_MANIFEST,

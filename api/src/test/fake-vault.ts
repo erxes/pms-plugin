@@ -73,3 +73,6 @@ export const reportIntegration = async (
 export const vaultValue = (org: string, id: string) => vaultOf(org).get(id);
 
 export const integrationOf = (org: string, key: string) => tiles.get(`${org}:${key}`);
+
+/** Every value the organisation's vault holds. */
+export const vaultValues = (org: string) => [...vaultOf(org).values()];

@@ -228,6 +228,9 @@ const mn = {
   Channex: 'Channex',
   'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex':
     'Booking.com, Expedia, Trip.com, Airbnb дээр Channex-ээр дамжуулан өрөө зарах',
+  'mto.pms': 'mto.pms',
+  'Send MTO how many tourists you served each month, by country':
+    'Сар бүр хэдэн жуулчинд үйлчилснээ улсаар нь MTO-д илгээх',
 
   // The customer filter's relations.
   'Hotel reservations': 'Зочид буудлын захиалга',

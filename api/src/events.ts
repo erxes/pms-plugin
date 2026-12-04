@@ -12,6 +12,7 @@ import {
   CHANNEL_PUSH_JOB,
   DAY_CLOSE_JOB,
   core,
+  MTO_PUSH_JOB,
   NOTIFY_JOB,
   REMIND_JOB,
   VOID_INVOICES_JOB,
@@ -29,6 +30,7 @@ import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
 import { pushChannel } from '#/modules/channels/services/push.ts';
 import { reconcileChannels } from '#/modules/channels/services/reconcile.ts';
 import { takeBooking } from '#/modules/channels/services/take.ts';
+import { syncMto } from '#/modules/mto/services/sync.ts';
 import { sendReminders } from '#/modules/notifications/services/reminders/run.ts';
 import { settleBlocks } from '#/modules/rooms/services/blockClock.ts';
 import { sendNotices } from '#/modules/notifications/services/send.ts';
@@ -237,4 +239,5 @@ const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => 
   [CHANNEL_PUSH_JOB]: pushChannel,
   [CHANNEL_BOOKING_JOB]: takeBooking,
   [CHANNEL_RECONCILE_JOB]: reconcileChannels,
+  [MTO_PUSH_JOB]: (orgId) => syncMto(orgId),
 };

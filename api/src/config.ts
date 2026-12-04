@@ -3,6 +3,17 @@ import { z } from 'zod';
 /** The plugin's name in core: tables, permissions, events and the UI remote all start with it. */
 export const PLUGIN = 'pms';
 
+/** A comma-separated list of `https://` addresses, without trailing slashes. */
+const HttpsList = z
+  .string()
+  .transform((list) =>
+    list
+      .split(',')
+      .map((item) => item.trim().replace(/\/+$/, ''))
+      .filter(Boolean),
+  )
+  .pipe(z.array(z.url({ protocol: /^https$/ })));
+
 /** Every setting the API reads. Nothing else touches `process.env`. */
 const Env = z.object({
   PORT: z.coerce.number().int().positive().default(3399),
@@ -33,6 +44,12 @@ const Env = z.object({
   VERSION: z.string().default('0.1.0'),
   /** Traces go to this OTLP collector; the SDK reads the other OTEL_* variables itself. */
   OTEL_EXPORTER_OTLP_ENDPOINT: z.url().optional(),
+  NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
+  /**
+   * The MTO addresses (a connection code's `u`) the plugin sends tourist counts to. Unset: any
+   * outside production, none in production.
+   */
+  MTO_URLS: HttpsList.optional(),
 });
 
 const env = Env.parse(process.env);
@@ -49,4 +66,6 @@ export const config = {
   logLevel: env.LOG_LEVEL,
   version: env.VERSION,
   tracing: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
+  /** Null: any MTO (development only). */
+  mtoUrls: env.MTO_URLS ?? (env.NODE_ENV === 'production' ? [] : null),
 };

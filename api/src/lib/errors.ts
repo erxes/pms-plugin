@@ -196,6 +196,14 @@ export const ERRORS = {
   CHANNEL_REFUSED: { status: 409, data: z.object({ reason: z.string() }) },
   CHANNEL_DOWN: { status: 502 },
   NOT_MAPPED: { status: 409 },
+
+  // MTO, the tourism association a hotel sends its tourist counts to.
+  UNTRUSTED_NETWORK: { status: 403 },
+  MTO_CODE_REFUSED: { status: 409 },
+  MTO_WRONG_ORGANIZATION: { status: 409 },
+  MTO_REFUSED: { status: 409, data: z.object({ code: z.string(), reason: z.string() }) },
+  MTO_DOWN: { status: 502 },
+  MTO_NOT_CONNECTED: { status: 409 },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

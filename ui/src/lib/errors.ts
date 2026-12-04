@@ -29,6 +29,7 @@ const Facts = z
     opensAt: z.string().nullable(),
     closesAt: z.string().nullable(),
     value: z.string(),
+    reason: z.string(),
     currency: z.string(),
     date: z.string(),
     today: z.string(),

@@ -18,6 +18,7 @@ import {
   accommodationProcedures,
   availabilityProcedures,
 } from '#/modules/inventory/procedures/search.ts';
+import { mtoProcedures } from '#/modules/mto/procedures/mto.ts';
 import { maintenanceProcedures } from '#/modules/maintenance/procedures/orders.ts';
 import { propertyBankTransferProcedures } from '#/modules/properties/procedures/bankTransfer.ts';
 import { propertyPaymentProcedures } from '#/modules/properties/procedures/payments.ts';
@@ -117,6 +118,7 @@ export const router = {
   },
   channelBooking: bookingProcedures,
   channelListing: listingProcedures,
+  mto: mtoProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

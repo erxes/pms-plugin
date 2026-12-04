@@ -38,12 +38,16 @@ export const channelMember = async (orgId: string): Promise<PluginMember> => {
 
 /**
  * erxes support signs in as an owner for a few hours, so it may not leave behind what outlasts
- * the visit: a channel manager's key, or the webhook a connection registers.
+ * the visit: a channel manager's key, the webhook a connection registers, or MTO's code.
  */
-export const refuseSupport = (member: PluginMember, what: string) => {
+export const refuseSupport = (
+  member: PluginMember,
+  what: string,
+  permission: Permission = PERMISSIONS.channelManage,
+) => {
   if (member.support) {
     throw fail('NOT_ALLOWED', `erxes support can't ${what}: ask the hotel's owner`, {
-      permission: PERMISSIONS.channelManage,
+      permission,
     });
   }
 };
