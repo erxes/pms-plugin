@@ -43,18 +43,31 @@ export const useEbarimt = async (
     districtCode: '3401',
   });
 
-  const name = `PMS ${hotel.property.code} QR`;
-
-  if (gateway) await api.integrations.connect({ key: 'test', name, keys: {} });
-
-  const { gateways } = await pms.property.payments({ propertyId: hotel.property.id });
-  const test = gateways.find((one) => one.name === name);
+  // Core's gateways are its connections: the test one is picked by the id connecting gave.
+  const test = gateway
+    ? await api.integrations.connect({
+        key: 'test',
+        name: `PMS ${hotel.property.code} QR`,
+        keys: {},
+      })
+    : null;
 
   await pms.property.setPayments({
     propertyId: hotel.property.id,
     gatewayIds: test ? [test.id] : [],
     ebarimtId: config.id,
   });
+};
+
+/** A walk-in's open check for one ₮20,000 dish. */
+export const openCheck = async (pms: Client, hotel: Hotel) => {
+  const outlet = await pms.outlet.create({ propertyId: hotel.property.id, name: 'Ресторан' });
+  const dish = await pms.outlet.addItem({ outletId: outlet.id, name: 'Хуушуур', price: 20_000_00 });
+  const check = await pms.check.open({ outletId: outlet.id });
+
+  await pms.check.addLine({ checkId: check.id, itemId: dish.id });
+
+  return { outlet, check };
 };
 
 /** The guest's bank pays the folio's QR payment, through core's test gateway. */
@@ -93,9 +106,13 @@ export const printsInOneClick = async (
   receipts = 1,
 ) => {
   const print = confirmation.getByRole('button', { name: PRINT });
+  const issuing = confirmation.getByText(ISSUING);
 
+  // Issuing… first, unless the stand-in PosAPI answered before it could be seen: then the
+  // receipt is already issued when Print shows.
+  await expect(issuing.or(print)).toBeVisible(JOB);
   await expect(print).toBeVisible(JOB);
-  await expect(confirmation.getByText(ISSUING)).toHaveCount(0);
+  await expect(issuing).toHaveCount(0);
   await expect(print).toHaveCount(1);
   expect(issued).toHaveLength(receipts);
 

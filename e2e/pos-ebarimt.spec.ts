@@ -1,20 +1,9 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Client } from '@pms/api';
-import { PRINT, payByQr, printsInOneClick, useEbarimt } from './ebarimt.ts';
+import { openCheck, PRINT, payByQr, printsInOneClick, useEbarimt } from './ebarimt.ts';
 import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
-
-/** A walk-in's open check for one ₮20,000 dish. */
-const openCheck = async (pms: Client, hotel: Hotel) => {
-  const outlet = await pms.outlet.create({ propertyId: hotel.property.id, name: 'Ресторан' });
-  const dish = await pms.outlet.addItem({ outletId: outlet.id, name: 'Хуушуур', price: 20_000_00 });
-  const check = await pms.check.open({ outletId: outlet.id });
-
-  await pms.check.addLine({ checkId: check.id, itemId: dish.id });
-
-  return { outlet, check };
-};
 
 /** The POS pay dialog of the check, opened from its ticket. */
 const openPay = async (

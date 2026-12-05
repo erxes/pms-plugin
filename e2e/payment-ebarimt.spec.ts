@@ -5,6 +5,7 @@ import {
   type CoreClient,
   ISSUING,
   JOB,
+  openCheck,
   openFolio,
   openPayments,
   payByQr,
@@ -236,6 +237,39 @@ for (const method of ['Бэлэн мөнгө', 'Карт', 'Банкны шил�
     }
   });
 }
+
+test('a walk-in folio closed by its payment keeps the confirmation and its Print', async ({
+  page,
+  pms,
+  api,
+  hotel,
+}) => {
+  const posApi = await startPosApi();
+
+  try {
+    await useEbarimt(api, pms, hotel, posApi.url);
+
+    const billed = await pms.check.bill({ id: (await openCheck(pms, hotel)).check.id });
+    const folioId = billed.folioId ?? '';
+    const prints = await catchPrints(page);
+
+    await page.goto(`/pms/folios/${folioId}`);
+
+    const detail = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
+
+    await recordInForm(page, detail, 'Бэлэн мөнгө');
+    // Paid in full, the folio closes: the confirmation stays until Done.
+    await expect.poll(async () => (await pms.folio.get({ id: folioId })).status).toBe('closed');
+    await printsInOneClick(detail, prints, posApi.issued);
+    await detail.getByRole('button', { name: 'Дууссан' }).click();
+    await expect(detail).not.toContainText('Төлбөр бүртгэгдлээ');
+    // Closed, the folio offers no other payment.
+    await expect(detail.getByRole('button', { name: 'Төлбөр бүртгэх' })).toHaveCount(0);
+    expect((await pms.folio.get({ id: folioId })).payments).toHaveLength(1);
+  } finally {
+    await posApi.close();
+  }
+});
 
 test('a QR payment asked for on the folio shows the eBarimt core issues once it is paid', async ({
   page,

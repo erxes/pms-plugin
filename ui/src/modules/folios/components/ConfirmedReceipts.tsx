@@ -19,8 +19,11 @@ const Receipts = ({ folio, paymentIds }: { folio: FolioDetail; paymentIds: strin
   if (!leads.length) return null;
 
   return (
-    <div className="w-full space-y-2 rounded-md border p-3 text-start text-sm">
-      <h3 className="font-semibold">{t('eBarimt receipts')}</h3>
+    <section
+      aria-label={t('eBarimt receipts')}
+      className="w-full space-y-2 rounded-md border p-3 text-start text-sm"
+    >
+      <p className="font-semibold">{t('eBarimt receipts')}</p>
       {leads.map((lead) => (
         <div key={lead.id} className="flex flex-wrap items-center gap-x-2 gap-y-1">
           <PaymentReceiptAction
@@ -32,7 +35,7 @@ const Receipts = ({ folio, paymentIds }: { folio: FolioDetail; paymentIds: strin
           />
         </div>
       ))}
-    </div>
+    </section>
   );
 };
 
@@ -50,7 +53,11 @@ export const ConfirmedReceipts = ({
   const { t } = useTranslation('pms');
   const folio = useFolio(folioId);
   const listed = folio.data?.payments ?? [];
-  const known = paymentIds.every((id) => listed.some((payment) => payment.id === id));
+
+  // Listed as taken: a gateway payment the folio still lists as pending is read again first.
+  const known = paymentIds.every((id) =>
+    listed.some((payment) => payment.id === id && payment.status !== 'pending'),
+  );
 
   if (folio.data && known) return <Receipts folio={folio.data} paymentIds={paymentIds} />;
 

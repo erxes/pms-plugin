@@ -141,3 +141,43 @@ describe('asking for a payment receipt again', () => {
     });
   });
 });
+
+describe('whether core issues the receipts of a folio’s gateway payments', () => {
+  it('says so while the property’s config, else the default, is on, and not once none is', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folio = await stayingFolio(client);
+
+    await expect(client.receipt.issuer({ folioId: folio.id })).resolves.toEqual({ issues: true });
+
+    // The property's config turned off: core takes the money with no receipt.
+    const { propertyId: property } = await client.folio.get({ id: folio.id });
+
+    await client.property.setPayments({
+      propertyId: property,
+      gatewayIds: [],
+      ebarimtId: 'ebarimt-2',
+    });
+    await expect(client.receipt.issuer({ folioId: folio.id })).resolves.toEqual({ issues: false });
+
+    // No config of its own: the organisation's default issues, until there is none.
+    await client.property.setPayments({ propertyId: property, gatewayIds: [], ebarimtId: null });
+    await expect(client.receipt.issuer({ folioId: folio.id })).resolves.toEqual({ issues: true });
+
+    setEbarimtConfigs(org, []);
+    await expect(client.receipt.issuer({ folioId: folio.id })).resolves.toEqual({ issues: false });
+  });
+
+  it('is not read in another organisation or without the folio permission', async () => {
+    const org = newOrg();
+    const folio = await stayingFolio(clientAs(org));
+
+    await expect(clientAs(newOrg()).receipt.issuer({ folioId: folio.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(clientAs(org, []).receipt.issuer({ folioId: folio.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: 'pms.folio.view' },
+    });
+  });
+});

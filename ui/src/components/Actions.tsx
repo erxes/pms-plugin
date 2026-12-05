@@ -2,6 +2,7 @@ import { type Icon, IconDots } from '@tabler/icons-react';
 import { Button, DropdownMenu } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { openFormOf } from '~/lib/actions.ts';
 import { DetailSection } from './Panel.tsx';
 
 export interface PanelAction {
@@ -68,17 +69,26 @@ export const WithActions = ({
 }) => {
   const { t } = useTranslation('pms');
   const [active, setActive] = useState<string | null>(null);
+  // The form open now, kept while the member still sees it.
+  const [held, setHeld] = useState<string | null>(null);
   const shown = actions.filter((action) => !action.hidden);
-  const current = shown.find((action) => action.key === (openAction ?? active));
+  const current = openFormOf(actions, openAction ?? active, held);
+
+  // No form open (closed some other way): nothing is held, so a hidden one cannot come back.
+  if (!(current && 'form' in current) && held !== null) setHeld(null);
   const buttons = shown.filter((action) => !action.destructive).slice(0, BUTTONS);
   const rest = shown.filter((action) => !buttons.includes(action));
   const start = (action: DetailAction) => ('run' in action ? action.run() : setActive(action.key));
 
   if (current && 'form' in current) {
+    // Set while rendering: React renders again before painting.
+    if (held !== current.key) setHeld(current.key);
+
     return (
       <DetailSection title={current.label} icon={current.icon}>
         {current.form(() => {
           setActive(null);
+          setHeld(null);
           onActionClosed?.();
         })}
       </DetailSection>

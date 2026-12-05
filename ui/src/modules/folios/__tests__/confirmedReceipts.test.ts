@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  answeredSince,
   RECEIPT_WAIT_MS,
   receiptLeadsOf,
   receiptStateOf,
@@ -8,7 +9,11 @@ import {
 import { cash, facts, receipt, retry, SOON } from './receiptFixtures.ts';
 
 /** The confirmation just took `pay-1`, the server having first answered at `since`. */
-const awaited = (since: number | null) => ({ paymentIds: new Set(['pay-1']), since });
+const awaited = (since: number | null, issues?: boolean) => ({
+  paymentIds: new Set(['pay-1']),
+  since,
+  issues,
+});
 
 describe('the receipts a payment confirmation shows', () => {
   it('shows one receipt for a split taken at once, on its largest payment', () => {
@@ -77,5 +82,38 @@ describe('a QR payment confirmed as paid', () => {
     expect(
       receiptStateOf(qr, facts([], { awaited: { paymentIds: new Set(['pay-2']), since: SOON } })),
     ).toEqual({ kind: 'none' });
+  });
+
+  it('is not offered again at once from a states read cached before the screen opened', () => {
+    const openedAt = 1_000_000;
+    const read = { now: new Date(SOON - 10 * RECEIPT_WAIT_MS) };
+
+    // Minutes old: says nothing of when this wait began, so the wait has not started.
+    const since = answeredSince({ data: read, dataUpdatedAt: openedAt - 1 }, openedAt)?.now;
+
+    expect(since).toBeUndefined();
+    expect(receiptStateOf(qr, facts([], { awaited: awaited(null), now: SOON }))).toEqual({
+      kind: 'issuing',
+    });
+    // Read again once the screen opened: that answer starts the wait.
+    expect(answeredSince({ data: read, dataUpdatedAt: openedAt }, openedAt)).toBe(read);
+  });
+
+  it('awaits nothing when core issues no receipt for the folio, as its row shows', () => {
+    const late = SOON + RECEIPT_WAIT_MS + 1;
+
+    expect(receiptStateOf(qr, facts([], { awaited: awaited(SOON, false) }))).toEqual({
+      kind: 'none',
+    });
+    expect(receiptStateOf(qr, facts([], { awaited: awaited(SOON, false), now: late }))).toEqual(
+      receiptStateOf(qr, facts([], { now: late })),
+    );
+
+    // Issued by core, or not known yet, it is awaited as one on its way.
+    for (const issues of [true, undefined]) {
+      expect(receiptStateOf(qr, facts([], { awaited: awaited(SOON, issues) }))).toEqual({
+        kind: 'issuing',
+      });
+    }
   });
 });

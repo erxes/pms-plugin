@@ -11,6 +11,7 @@ import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { logger } from '#/runtime/logger.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
+import { issuingConfigOf, paymentChoiceOf } from '../services/gateways.ts';
 import { askAgain, queuePaymentReceipt, syncPaymentReceipt } from '../services/paymentReceipts.ts';
 import { receiptable } from '../services/receiptGroups.ts';
 import { invoiceOf } from './invoicePayments.ts';
@@ -164,6 +165,34 @@ const states = reads(PERMISSIONS.folioView)
     return { now: new Date(), payments };
   });
 
+/**
+ * Whether core issues the eBarimt of the folio's gateway payments once paid: a tögrög folio
+ * whose property's config, else the organisation's default, is on. Otherwise none comes.
+ */
+const issuer = readsCore(PERMISSIONS.folioView)
+  .route({
+    summary:
+      "Get whether core issues eBarimt receipts for a folio's payments: an active eBarimt config and tögrög",
+  })
+  .input(z.object({ folioId: Id }))
+  .output(z.object({ issues: z.boolean() }))
+  .handler(async ({ input, context: { member } }) => {
+    const { folio, ebarimtId } = await withOrg(member.orgId, async (tx) => {
+      const [row] = await tx
+        .select({ propertyId: folios.propertyId, currency: folios.currency })
+        .from(folios)
+        .where(eq(folios.id, input.folioId));
+
+      const read = found(row, 'folio');
+
+      return { folio: read, ...(await paymentChoiceOf(tx, read.propertyId)) };
+    });
+
+    return {
+      issues: folio.currency === 'MNT' && (await issuingConfigOf(member.orgId, ebarimtId)) !== null,
+    };
+  });
+
 /** Core's refusal of a printed or emailed receipt, as the member can act on it. */
 const receiptFailed = (error: unknown): never => {
   if (error instanceof ORPCError) {
@@ -268,4 +297,4 @@ const issue = callsCore(PERMISSIONS.paymentManage)
     return withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
   });
 
-export const receiptProcedures = { list, states, setBuyer, resend, print, email, issue };
+export const receiptProcedures = { list, states, issuer, setBuyer, resend, print, email, issue };

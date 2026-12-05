@@ -48,9 +48,11 @@ export interface ReceiptFacts {
   resent?: ReadonlyMap<string, Resent>;
   /**
    * Gateway payments just paid on a confirmation screen, whose receipt core issues on its own:
-   * awaited from `since`, server time (null until the server answered).
+   * awaited from `since`, server time (null until the server answered after the screen opened).
+   * `issues` false: core issues none for the folio (no config on, or not tögrög), so none is
+   * awaited; undefined: not known yet.
    */
-  awaited?: { paymentIds: ReadonlySet<string>; since: number | null };
+  awaited?: { paymentIds: ReadonlySet<string>; since: number | null; issues?: boolean };
 }
 
 /** How long a receipt may be on its way, by the server's clock, before the row offers a retry. */
@@ -112,7 +114,8 @@ const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState 
 
     const { awaited } = facts;
 
-    return awaited?.paymentIds.has(payment.id)
+    // As on the payment's row, a receipt core will not issue is none: nothing to wait for.
+    return awaited?.paymentIds.has(payment.id) && awaited.issues !== false
       ? waitingSince(awaited.since ?? Number.POSITIVE_INFINITY, facts.now)
       : { kind: 'none' };
   }
@@ -238,3 +241,12 @@ export const receiptLeadsOf = (
 
   return [...new Set(leads)];
 };
+
+/**
+ * A query's answer only when it came at or after `openedAt` (client time): a cached one from
+ * before a screen opened says nothing of when that screen's wait began.
+ */
+export const answeredSince = <T>(
+  query: { data?: T; dataUpdatedAt: number } | undefined,
+  openedAt: number,
+): T | undefined => (query && query.dataUpdatedAt >= openedAt ? query.data : undefined);

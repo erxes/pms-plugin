@@ -1,5 +1,6 @@
 import { IconCircleCheck } from '@tabler/icons-react';
 import { Button, Spinner } from 'erxes-ui';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -24,13 +25,21 @@ export const PaymentRecorded = ({
 }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
+  const title = useRef<HTMLOutputElement>(null);
+
+  // The form's button is gone: focus moves to what took its place, which is also announced.
+  useEffect(() => title.current?.focus(), []);
 
   return (
     <div className="flex flex-col items-start gap-3 p-3 text-sm">
-      <p className="flex items-center gap-2 font-semibold">
+      <output
+        ref={title}
+        tabIndex={-1}
+        className="flex items-center gap-2 font-semibold outline-none"
+      >
         <IconCircleCheck className="size-5 text-success-text" aria-hidden />
         {t('Payment recorded')}
-      </p>
+      </output>
       <p>
         <Money amount={payment.amount} currency={currency} />
         {` · ${label(payment.method)}`}
@@ -54,10 +63,10 @@ export const RequestedReceipt = ({ requested }: { requested: Requested }) => {
   if (status === 'paid') {
     return (
       <>
-        <p className="flex items-center gap-2 font-semibold">
+        <output className="flex items-center gap-2 font-semibold">
           <IconCircleCheck className="size-5 text-success-text" aria-hidden />
           {t('Paid')}
-        </p>
+        </output>
         <ConfirmedReceipts folioId={requested.folioId} paymentIds={[requested.id]} />
       </>
     );

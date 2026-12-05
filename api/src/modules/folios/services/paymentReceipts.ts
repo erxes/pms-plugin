@@ -8,7 +8,7 @@ import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { NO_EBARIMT_CONFIG } from '../rules/receiptErrors.ts';
-import { ebarimtConfigs, paymentChoiceOf } from './gateways.ts';
+import { issuingConfigOf, paymentChoiceOf } from './gateways.ts';
 import { followRefunds, lostRecord } from './receiptRefunds.ts';
 import {
   type CoreMethod,
@@ -108,19 +108,6 @@ const sharesOf = ({ payments }: Group) => {
     .toSorted((a, b) => b.amount - a.amount);
 };
 
-/**
- * The config core issues the group's receipt on: the property's, else the organisation's default.
- * None, or one that is off, and core would record the money with no receipt and no word of why.
- */
-const configOf = async (orgId: string, group: Group) => {
-  const configs = await ebarimtConfigs(orgId);
-
-  const config =
-    configs.find((each) => each.id === group.ebarimtId) ?? configs.find((each) => each.isDefault);
-
-  return config?.status === 'active' ? config.id : null;
-};
-
 /** Keeps why the group got no receipt on its payments still without one, for the desk to see. */
 const keepError = (orgId: string, group: Group, receiptError: string) =>
   withOrg(orgId, (tx) =>
@@ -145,7 +132,8 @@ const issue = async (orgId: string, receiptGroupId: string, group: Group) => {
 
   if (!largest) return null;
 
-  const ebarimtId = await configOf(orgId, group);
+  // Without one, core would record the money with no receipt and no word of why.
+  const ebarimtId = await issuingConfigOf(orgId, group.ebarimtId);
 
   if (!ebarimtId) {
     logger.warn({ orgId, receiptGroupId }, 'no eBarimt config to issue a payment receipt on');

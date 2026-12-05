@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -7,6 +7,7 @@ import { useReceiptPrint } from '@/folios/components/FolioReceipts.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import {
+  answeredSince,
   anyIssuing,
   invoicesOnRows,
   type ReceiptState,
@@ -59,20 +60,32 @@ const statesFrom = (
 
 /**
  * The gateway payments a confirmation screen just took, awaited from the server's time at its
- * first answer after the screen opened.
+ * first answer after the screen opened (a cached one may be minutes old), unless core issues
+ * no receipt for the folio.
  */
-const useAwaited = (paymentIds: readonly string[], live: Live | undefined) => {
+const useAwaited = (folioId: string, paymentIds: readonly string[], liveKey: QueryKey) => {
+  const queryClient = useQueryClient();
+  const [openedAt] = useState(() => Date.now());
   const [since, setSince] = useState<number | null>(null);
-  const now = live?.now.getTime() ?? null;
+  const fresh = answeredSince(queryClient.getQueryState<Live>(liveKey), openedAt);
+  const now = fresh?.now.getTime() ?? null;
 
-  // Kept from the first answer: set while rendering, React renders again before painting.
+  // Kept from the first fresh answer: set while rendering, React renders again before painting.
   if (since === null && now !== null) setSince(now);
 
   const key = paymentIds.join(',');
 
+  const issuer = useQuery({
+    ...orpc.receipt.issuer.queryOptions({ input: { folioId } }),
+    enabled: key !== '',
+  });
+
+  // Not read: awaited as before, so a receipt that does come is not missed.
+  const issues = issuer.data?.issues ?? (issuer.isError ? true : undefined);
+
   return useMemo(
-    () => (key ? { paymentIds: new Set(key.split(',')), since } : undefined),
-    [key, since],
+    () => (key ? { paymentIds: new Set(key.split(',')), since, issues } : undefined),
+    [key, since, issues],
   );
 };
 
@@ -92,8 +105,7 @@ export const usePaymentReceipts = (
   const listOptions = orpc.receipt.list.queryOptions({ input: { folioId: folio.id } });
   const liveOptions = orpc.receipt.states.queryOptions({ input: { folioId: folio.id } });
 
-  const cached = queryClient.getQueryData(liveOptions.queryKey);
-  const awaited = useAwaited(confirmed, cached);
+  const awaited = useAwaited(folio.id, confirmed, liveOptions.queryKey);
 
   // Asked after each read, from both reads as cached, so polling stops once nothing is on its way.
   const refetchInterval = () => {
