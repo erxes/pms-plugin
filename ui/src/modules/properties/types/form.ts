@@ -1,7 +1,10 @@
 import type { Property } from '~/lib/api.ts';
 
+export type PropertyDraft = Pick<Property, 'name' | 'type'>;
+
 export interface PropertyFormProps {
   property?: Property;
+  initial?: Partial<PropertyDraft>;
   readOnly?: boolean;
   onSaved?: (property: Property) => void;
   onCancel?: () => void;

@@ -1,6 +1,9 @@
+import { PmsSidebar } from '~/layout/PmsSidebar.tsx';
 import { IconBuilding } from '@tabler/icons-react';
 import { AppLayout, NavigationMenuLinkItem, Sidebar } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { PropertyDraft } from '@/properties/types/form.ts';
 import { PropertyList } from '@/properties/components/PropertyList.tsx';
 import { AddButton } from '~/components/ListPage.tsx';
 import { Page } from '~/components/Page.tsx';
@@ -11,6 +14,7 @@ import { RECORDS } from '~/lib/records.ts';
 export const PropertiesPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
+  const [draft, setDraft] = useState<PropertyDraft>({ name: '', type: 'hotel' });
   const { properties } = useProperty();
 
   return (
@@ -18,21 +22,25 @@ export const PropertiesPage = () => {
       id="pms:properties"
       title={t('Property management')}
       sidebar={
-        <Sidebar.Group>
-          <Sidebar.GroupLabel>{t('Properties')}</Sidebar.GroupLabel>
-          <Sidebar.GroupContent>
-            <Sidebar.Menu>
-              {properties.map(({ id, name }) => (
-                <NavigationMenuLinkItem
-                  key={id}
-                  to={propertyOverviewPath(id)}
-                  name={name}
-                  icon={IconBuilding}
-                />
-              ))}
-            </Sidebar.Menu>
-          </Sidebar.GroupContent>
-        </Sidebar.Group>
+        properties.length === 0 ? (
+          <PmsSidebar />
+        ) : (
+          <Sidebar.Group>
+            <Sidebar.GroupLabel>{t('Properties')}</Sidebar.GroupLabel>
+            <Sidebar.GroupContent>
+              <Sidebar.Menu>
+                {properties.map(({ id, name }) => (
+                  <NavigationMenuLinkItem
+                    key={id}
+                    to={propertyOverviewPath(id)}
+                    name={name}
+                    icon={IconBuilding}
+                  />
+                ))}
+              </Sidebar.Menu>
+            </Sidebar.GroupContent>
+          </Sidebar.Group>
+        )
       }
     >
       <Page
@@ -45,7 +53,7 @@ export const PropertiesPage = () => {
           )
         }
       >
-        <PropertyList />
+        <PropertyList draft={draft} onChange={setDraft} />
       </Page>
     </AppLayout>
   );

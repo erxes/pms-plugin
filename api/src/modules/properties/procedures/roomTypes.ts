@@ -12,7 +12,7 @@ import {
   roomTypes,
 } from '#/db/schema/property.ts';
 import { callsCore, needs, reads } from '#/orpc.ts';
-import { roomTypeColumns, type RoomTypeRow } from '#/modules/inventory/availability.ts';
+import { roomTypeColumns } from '#/modules/inventory/availability.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import {
   changesSomething,
@@ -145,17 +145,25 @@ const get = reads(PERMISSIONS.view)
   .output(RoomType)
   .handler(async ({ input, context: { tx } }) => loadRoomType(tx, input.id));
 
+const OpeningType = Fields.extend({ rooms: RoomNumbers.optional(), price: Money.optional() });
+
 const saveRoomTypes = async (
   member: PluginMember,
   propertyId: string,
-  drafts: z.output<typeof Fields>[],
+  drafts: z.output<typeof OpeningType>[],
   batch: boolean,
-  fill?: (tx: Tx, saved: RoomTypeRow[]) => Promise<void>,
 ) => {
   const taken = (code: string) =>
     batch
       ? fail('BATCH_TAKEN', 'Room type code is already in use', { value: code })
       : fail('TAKEN', `Another room type has the code ${code}`, { field: 'code' });
+
+  const openings = new Map(drafts.map((draft) => [draft.code, draft]));
+
+  if (drafts.some((type) => type.rooms)) needs(member, PERMISSIONS.roomManage, 'add rooms');
+
+  if (drafts.some((type) => type.price !== undefined))
+    needs(member, PERMISSIONS.rateManage, 'set a price');
 
   const codes = new Set<string>();
 
@@ -198,7 +206,7 @@ const saveRoomTypes = async (
       });
 
       rows.push({
-        ...draft,
+        ...Fields.parse(draft),
         ...productCopy(product),
         productId: product.id,
         propertyId,
@@ -218,15 +226,20 @@ const saveRoomTypes = async (
 
       if (conflict) throw taken(conflict.code);
 
-      await inOrder(saved, (type) =>
-        publishChange(tx, member, {
+      await inOrder(saved, async (type) => {
+        const opening = openings.get(type.code);
+        const place = { propertyId, roomTypeId: type.id };
+
+        await publishChange(tx, member, {
           entityType: 'room_type',
           entityId: type.id,
           summary: `${type.name} was added`,
-        }),
-      );
+        });
 
-      await fill?.(tx, saved);
+        if (opening?.rooms) await addRooms(tx, member, place, opening.rooms);
+
+        if (opening?.price !== undefined) await addOpeningPrice(tx, member, place, opening.price);
+      });
 
       return saved;
     });
@@ -243,20 +256,10 @@ const create = callsCore(PERMISSIONS.propertyManage)
     summary:
       'Create a room type and its per-night core product; optionally its rooms by number and a nightly price in minor units',
   })
-  .input(Fields.extend({ propertyId: Id, rooms: RoomNumbers.optional(), price: Money.optional() }))
+  .input(OpeningType.extend({ propertyId: Id }))
   .output(RoomType)
-  .handler(async ({ input: { propertyId, rooms, price, ...draft }, context: { member } }) => {
-    if (rooms) needs(member, PERMISSIONS.roomManage, 'add rooms');
-
-    if (price !== undefined) needs(member, PERMISSIONS.rateManage, 'set a price');
-
-    const [saved] = await saveRoomTypes(member, propertyId, [draft], false, async (tx, [type]) => {
-      const place = { propertyId, roomTypeId: found(type, 'room_type').id };
-
-      if (rooms) await addRooms(tx, member, place, rooms);
-
-      if (price !== undefined) await addOpeningPrice(tx, member, place, price);
-    });
+  .handler(async ({ input: { propertyId, ...draft }, context: { member } }) => {
+    const [saved] = await saveRoomTypes(member, propertyId, [draft], false);
 
     return found(saved, 'room_type');
   });
@@ -264,9 +267,9 @@ const create = callsCore(PERMISSIONS.propertyManage)
 const createMany = callsCore(PERMISSIONS.propertyManage)
   .route({
     summary:
-      'Create up to 50 room types in a property at once, each with a per-night core product; all or none',
+      'Create up to 50 room types in a property at once, with optional rooms and nightly prices for each type; all or none',
   })
-  .input(z.object({ propertyId: Id, roomTypes: z.array(Fields).min(1).max(50) }))
+  .input(z.object({ propertyId: Id, roomTypes: z.array(OpeningType).min(1).max(50) }))
   .output(z.object({ count: z.int() }))
   .handler(async ({ input, context: { member } }) => {
     const saved = await saveRoomTypes(member, input.propertyId, input.roomTypes, true);

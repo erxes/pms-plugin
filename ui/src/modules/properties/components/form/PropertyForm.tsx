@@ -17,6 +17,7 @@ import { usePropertyForm } from '@/properties/hooks/form/usePropertyForm.ts';
 
 export const PropertyForm = ({
   property,
+  initial,
   readOnly,
   onSaved,
   onCancel,
@@ -24,7 +25,7 @@ export const PropertyForm = ({
 }: PropertyFormProps) => {
   const { t } = useTranslation('pms');
   const { save, error, isPending } = usePropertyForm(property?.id, onSaved);
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initial?.name ?? '');
   const [portal, setPortal] = useState(newPortalDraft);
 
   return (
@@ -44,7 +45,7 @@ export const PropertyForm = ({
             )
       }
     >
-      <PropertyIdentity property={property} onNameChange={setName} />
+      <PropertyIdentity property={property} initial={initial} onNameChange={setName} />
       {!property && (
         <PanelSection title={t('Guest sign-in portal')} nested>
           <PortalChoiceField value={portal} onChange={setPortal} propertyName={name} allowNone />

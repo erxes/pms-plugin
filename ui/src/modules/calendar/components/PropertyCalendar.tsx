@@ -50,7 +50,12 @@ export const PropertyCalendar = ({ property }: { property: ActiveProperty }) => 
               <CalendarLegend />
             </>
           ) : (
-            <NoInventory propertyId={property.id} hasTypes={Boolean(grid.data.roomTypes.length)} />
+            <NoInventory
+              property={property}
+              days={nights}
+              today={today}
+              hasTypes={Boolean(grid.data.roomTypes.length)}
+            />
           ))}
       </div>
     </>

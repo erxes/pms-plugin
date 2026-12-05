@@ -2,6 +2,17 @@ import { codeOf } from '~/lib/nameCode.ts';
 
 export const MAX_BATCH_ROOM_TYPES = 50;
 
+export const nextRoomTypeCode = (name: string, codes: Set<string>) => {
+  const prefix = codeOf(name) || 'RT';
+  let code = prefix;
+
+  for (let suffix = 2; codes.has(code); suffix += 1) code = `${prefix}-${suffix}`;
+
+  codes.add(code);
+
+  return code;
+};
+
 export const roomTypeBatch = (value: string, existing: { code: string; name: string }[]) => {
   const codes = new Set(existing.map(({ code }) => code.toUpperCase()));
   const names = new Set(existing.map(({ name }) => name.toLowerCase()));
@@ -36,12 +47,7 @@ export const roomTypeBatch = (value: string, existing: { code: string; name: str
 
     if (names.has(key)) return { issue: 'duplicate', line, name } as const;
 
-    const prefix = codeOf(name) || 'RT';
-    let code = prefix;
-
-    for (let suffix = 2; codes.has(code); suffix += 1) code = `${prefix}-${suffix}`;
-
-    codes.add(code);
+    const code = nextRoomTypeCode(name, codes);
     names.add(key);
     drafts.push({
       name,
