@@ -61,7 +61,17 @@ export const ConfirmedReceipts = ({
 
   if (folio.data && known) return <Receipts folio={folio.data} paymentIds={paymentIds} />;
 
-  if (folio.error) return <ErrorText error={folio.error} />;
+  // The payment above stays as taken: only its receipt could not be shown.
+  if (folio.error) {
+    return (
+      <ErrorText
+        error={folio.error}
+        lead={t('ebarimt-receipts-failed', 'The eBarimt receipts could not be read.')}
+        onRetry={() => void folio.refetch()}
+        retrying={folio.isFetching}
+      />
+    );
+  }
 
   // The folio is read again after the payment: wait for it to list the payment.
   return folio.isFetching || folio.isPending ? (

@@ -40,7 +40,10 @@ export interface Resent {
 export interface ReceiptFacts {
   /** Core's receipts for the folio; undefined until read. */
   receipts: Receipt[] | undefined;
-  /** Core's receipts could not be read. */
+  /**
+   * Core's receipts, or the payments' receipt fields, could not be read at the last try: a
+   * receipt on its way can't be followed, so the row says so instead of waiting on.
+   */
   failed?: boolean;
   /** The server's time at its last answer; null until it answered. */
   now: number | null;
@@ -60,11 +63,14 @@ export const RECEIPT_WAIT_MS = 60_000;
 
 const NONE = new Map<string, Resent>();
 
-/** Waiting since `askedAt`: on its way, or not answered in time. */
-const waitingSince = (askedAt: number, now: number | null): ReceiptState =>
-  now !== null && now - askedAt > RECEIPT_WAIT_MS
-    ? { kind: 'retry', error: null, failedReceiptId: null }
-    : { kind: 'issuing' };
+/** Waiting since `askedAt`: on its way, not answered in time, or not readable. */
+const waitingSince = (askedAt: number, { now, failed }: ReceiptFacts): ReceiptState => {
+  if (now !== null && now - askedAt > RECEIPT_WAIT_MS) {
+    return { kind: 'retry', error: null, failedReceiptId: null };
+  }
+
+  return failed ? { kind: 'unavailable' } : { kind: 'issuing' };
+};
 
 /** What core's receipts say of the invoice's receipt; null when they say nothing yet. */
 const coreStateOf = (
@@ -110,13 +116,13 @@ const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState 
     // Core issues a gateway invoice's receipt itself, or none when it was turned off.
     const resent = invoiceId === null ? undefined : facts.resent?.get(invoiceId);
 
-    if (resent) return waitingSince(resent.at, facts.now);
+    if (resent) return waitingSince(resent.at, facts);
 
     const { awaited } = facts;
 
     // As on the payment's row, a receipt core will not issue is none: nothing to wait for.
     return awaited?.paymentIds.has(payment.id) && awaited.issues !== false
-      ? waitingSince(awaited.since ?? Number.POSITIVE_INFINITY, facts.now)
+      ? waitingSince(awaited.since ?? Number.POSITIVE_INFINITY, facts)
       : { kind: 'none' };
   }
 
@@ -127,7 +133,7 @@ const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState 
       : { kind: 'issue' };
   }
 
-  return waitingSince(payment.receiptRequestedAt.getTime(), facts.now);
+  return waitingSince(payment.receiptRequestedAt.getTime(), facts);
 };
 
 /**

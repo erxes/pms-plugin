@@ -1,4 +1,3 @@
-import { NOT_GIVEN_BACK, NO_EBARIMT_CONFIG } from '@pms/api/receipt-errors';
 import { IconPrinter, IconReceipt, IconRefresh } from '@tabler/icons-react';
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -6,48 +5,43 @@ import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { usePaymentReceipt } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Payment } from '@/folios/types/folio.ts';
+import { receiptErrorOf } from '@/folios/utils/receiptErrors.ts';
 import type { ReceiptState, Resent } from '@/folios/utils/receiptStates.ts';
 
 /**
  * Why a receipt needs another try, in the member's language, with what to do. Core's own words,
- * often English, go in `reason`, shown on hover.
+ * often English, go in `reason`, shown after it.
  */
 const useReceiptErrorText = () => {
   const { t } = useTranslation('pms');
 
   return (error: string | null): { text: string; reason?: string } => {
-    if (error === null) {
-      return {
-        text: t('ebarimt-not-answered', 'The tax service has not answered yet. Retry eBarimt.'),
-      };
+    const said = receiptErrorOf(error);
+
+    switch (said.kind) {
+      case 'not-answered':
+        return {
+          text: t('ebarimt-not-answered', 'The tax service has not answered yet. Retry eBarimt.'),
+        };
+      case 'no-config':
+        return { text: t('Set up an eBarimt config for this property') };
+      case 'not-given-back':
+        return {
+          text: t(
+            'ebarimt-not-given-back',
+            'The eBarimt was not changed after the refund. Retry eBarimt.',
+          ),
+          reason: said.reason,
+        };
+      case 'refused':
+        return {
+          text: t(
+            'ebarimt-refused',
+            'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
+          ),
+          reason: said.reason,
+        };
     }
-
-    if (error === NO_EBARIMT_CONFIG)
-      return { text: t('Set up an eBarimt config for this property') };
-
-    if (error.startsWith(NOT_GIVEN_BACK)) {
-      // A refusal appends core's own text in brackets.
-      const reason = error
-        .slice(NOT_GIVEN_BACK.length)
-        .trim()
-        .replace(/^\((.*)\)$/su, '$1');
-
-      return {
-        text: t(
-          'ebarimt-not-given-back',
-          'The eBarimt was not changed after the refund. Retry eBarimt.',
-        ),
-        reason: reason || undefined,
-      };
-    }
-
-    return {
-      text: t(
-        'ebarimt-refused',
-        'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
-      ),
-      reason: error,
-    };
   };
 };
 
@@ -95,19 +89,27 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
   return (
     <output
       aria-live="polite"
-      title={error?.reason}
       className={cn(
-        'flex min-w-0 items-center gap-1.5 wrap-break-word',
-        error ? 'text-destructive-text' : 'text-muted-foreground',
+        'flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word',
+        error || state.kind === 'unavailable' ? 'text-destructive-text' : 'text-muted-foreground',
       )}
     >
       {(state.kind === 'issuing' || state.kind === 'loading') && <Spinner size="sm" />}
       {state.kind === 'issuing' && t('Issuing…')}
       {state.kind === 'loading' && <span className="sr-only">{t('Loading…')}</span>}
       {state.kind === 'unavailable' &&
-        t('ebarimt-unavailable', 'The eBarimt status could not be read.')}
+        t(
+          'ebarimt-unavailable',
+          'The eBarimt status could not be read. The payment is recorded: read it again.',
+        )}
       {state.kind === 'print' && <span className="sr-only">{t('eBarimt issued')}</span>}
       {error?.text}
+      {/* Core's own words, as the tax service gave them, after the member's own sentence. */}
+      {error?.reason && (
+        <span className="text-muted-foreground">
+          {t('ebarimt-reason', 'The tax service said:')} <q>{error.reason}</q>
+        </span>
+      )}
     </output>
   );
 };
@@ -133,6 +135,18 @@ const ReceiptAction = ({
         label={t('pos-print-ebarimt', 'Print eBarimt')}
         pending={action.pending}
         onClick={action.print}
+      />
+    );
+  }
+
+  // Reading again needs only the folio, as reading did; nothing is issued.
+  if (state.kind === 'unavailable') {
+    return (
+      <ReceiptButton
+        icon={IconRefresh}
+        label={t('Retry')}
+        pending={action.reading}
+        onClick={action.reload}
       />
     );
   }

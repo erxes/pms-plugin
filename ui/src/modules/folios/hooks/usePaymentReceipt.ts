@@ -1,4 +1,10 @@
-import { type QueryKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryKey,
+  useIsFetching,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -110,11 +116,12 @@ export const usePaymentReceipts = (
   // Asked after each read, from both reads as cached, so polling stops once nothing is on its way.
   const refetchInterval = () => {
     const list = queryClient.getQueryState(listOptions.queryKey);
+    const read = queryClient.getQueryState(liveOptions.queryKey);
 
     const states = statesFrom(
       folio.payments,
-      { data: list?.data, failed: list?.status === 'error' },
-      queryClient.getQueryData(liveOptions.queryKey),
+      { data: list?.data, failed: list?.status === 'error' || read?.status === 'error' },
+      read?.data,
       { resent, awaited },
     );
 
@@ -124,13 +131,14 @@ export const usePaymentReceipts = (
   const receipts = useQuery({ ...listOptions, refetchInterval });
   const live = useQuery({ ...liveOptions, refetchInterval });
 
+  // Either read failing leaves a receipt on its way unknown: the row says so, with a way to read
+  // again, rather than waiting on.
+  const failed = receipts.isError || live.isError;
+
   const states = useMemo(
     () =>
-      statesFrom(folio.payments, { data: receipts.data, failed: receipts.isError }, live.data, {
-        resent,
-        awaited,
-      }),
-    [folio.payments, receipts.data, receipts.isError, live.data, resent, awaited],
+      statesFrom(folio.payments, { data: receipts.data, failed }, live.data, { resent, awaited }),
+    [folio.payments, receipts.data, failed, live.data, resent, awaited],
   );
 
   useFolioOnChange(
@@ -172,8 +180,13 @@ export const usePaymentReceipt = (
 
   const print = useReceiptPrint();
   const paymentId = payment.id;
+  const queryClient = useQueryClient();
+  const reading = useIsFetching({ queryKey: orpc.receipt.key() }) > 0;
 
   return {
+    /** Reads the receipts again after a failed read; nothing is issued. */
+    reload: () => void queryClient.invalidateQueries({ queryKey: orpc.receipt.key() }),
+    reading,
     issue: () => issue.mutate({ paymentId }),
     // Core holds the receipt, or the invoice is core's own: core sends it again. Otherwise PMS
     // issues it.

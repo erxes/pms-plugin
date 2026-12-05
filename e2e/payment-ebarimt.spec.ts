@@ -1,16 +1,18 @@
-import type { Locator, Page } from '@playwright/test';
 import type { Client } from '@pms/api';
 import { daysFromNow } from './desk.ts';
 import {
   type CoreClient,
-  ISSUING,
   JOB,
   openCheck,
   openFolio,
   openPayments,
+  paymentRow,
   payByQr,
   PRINT,
   printsInOneClick,
+  recordInForm,
+  RETRY,
+  settled,
   stayingFolio,
   useEbarimt,
 } from './ebarimt.ts';
@@ -19,15 +21,6 @@ import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 const NO_CONFIG = 'Энэ буудлын баримт гаргахын тулд eBarimt тохиргоо нэмнэ үү.';
-
-/** The payments' own rows: the folio's receipts are listed after them, in a section of their own. */
-const paymentRow = (payments: Locator, method: string) =>
-  payments.getByRole('list').first().getByRole('listitem').filter({ hasText: method });
-
-/** Waits for the row's receipt to stop being on its way. */
-const settled = async (row: Locator) => {
-  await expect(row.getByText(ISSUING)).toBeHidden(JOB);
-};
 
 test('folio payment row shows Print eBarimt after a cash payment', async ({
   page,
@@ -80,7 +73,7 @@ test('a cash payment with no eBarimt config says what to set up, and Retry issue
 
     const payments = await openPayments(page, reservation.id);
     const row = paymentRow(payments, 'Бэлэн мөнгө');
-    const retry = row.getByRole('button', { name: 'eBarimt дахин гаргах' });
+    const retry = row.getByRole('button', { name: RETRY });
 
     // The property has no eBarimt config: the row says so, in Mongolian, with how to go on.
     await settled(row);
@@ -160,7 +153,7 @@ test('a closed folio still issues the eBarimt of its cash row', async ({
     await expect(row).toContainText(NO_CONFIG);
 
     await useEbarimt(api, pms, hotel, posApi.url);
-    await row.getByRole('button', { name: 'eBarimt дахин гаргах' }).click();
+    await row.getByRole('button', { name: RETRY }).click();
 
     await expect(row.getByRole('button', { name: PRINT })).toBeVisible(JOB);
     expect(posApi.issued).toHaveLength(1);
@@ -191,16 +184,6 @@ const folioFacts = async (pms: Client, folioId: string) => {
   const { payments, totals, status } = await pms.folio.get({ id: folioId });
 
   return { payments: payments.map(({ id, status: paid }) => ({ id, paid })), totals, status };
-};
-
-/** Records ₮20,000 with `method` through the folio's Record payment form. */
-const recordInForm = async (page: Page, detail: Locator, method: string) => {
-  await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
-  await detail.getByRole('combobox', { name: /^Арга/ }).click();
-  await page.getByRole('option', { name: method, exact: true }).click();
-  await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('20000');
-  await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
-  await expect(detail).toContainText('Төлбөр бүртгэгдлээ');
 };
 
 for (const method of ['Бэлэн мөнгө', 'Карт', 'Банкны шилжүүлэг']) {

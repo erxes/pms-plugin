@@ -96,15 +96,22 @@ describe('an eBarimt receipt for a recorded payment, when things go wrong', () =
       amount: AMOUNT,
     });
 
+    const taken = await client.folio.get({ id: folio.id });
+    const money = (read: typeof taken) => ({ status: read.status, totals: read.totals });
+
     await expect(runQueuedJobs(org)).resolves.toContainEqual({
       name: 'payment_receipt',
       status: 204,
     });
     await expect(paymentOf(client, folio.id, payment.id)).resolves.toMatchObject({
       status: 'paid',
+      amount: AMOUNT,
+      paidAmount: AMOUNT,
       receiptInvoiceId: null,
       receiptError: 'eBarimt is off',
     });
+    // The refusal is the receipt's alone: the payment, the balance and the folio stay as taken.
+    expect(money(await client.folio.get({ id: folio.id }))).toEqual(money(taken));
 
     refuseInvoices(org, null);
 
@@ -115,6 +122,7 @@ describe('an eBarimt receipt for a recorded payment, when things go wrong', () =
 
     expect(invoicesOf(org, RECEIPTS)).toMatchObject([{ id: issued.receiptInvoiceId }]);
     expect(issued.receiptError).toBeNull();
+    expect(money(await client.folio.get({ id: folio.id }))).toEqual(money(taken));
   });
 
   // FO-000072: a walk-in bill closed by cash after its QR invoice expired got no receipt.

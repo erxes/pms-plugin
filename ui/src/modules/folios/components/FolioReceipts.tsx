@@ -226,7 +226,16 @@ export const FolioReceipts = ({
   const listed = receipts.data?.filter((receipt) => !onRow(receipt));
 
   // A refusal is said: receipts come through core, which a read-only plan does not allow.
-  if (receipts.error) return <ErrorText error={receipts.error} />;
+  if (receipts.error) {
+    return (
+      <ErrorText
+        error={receipts.error}
+        lead={t('ebarimt-receipts-failed', 'The eBarimt receipts could not be read.')}
+        onRetry={() => void receipts.refetch()}
+        retrying={receipts.isFetching}
+      />
+    );
+  }
 
   // Every receipt is on its payment's row, or there is nothing to list.
   if (!listed?.length && (onRows.size || !folio.payments.length)) return null;

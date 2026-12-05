@@ -10,6 +10,16 @@ export const JOB = { timeout: 60_000 };
 
 export const ISSUING = 'Баримт гаргаж байна…';
 export const PRINT = 'eBarimt хэвлэх';
+export const RETRY = 'eBarimt дахин гаргах';
+
+/** The payments' own rows: the folio's receipts are listed after them, in a section of their own. */
+export const paymentRow = (payments: Locator, method: string) =>
+  payments.getByRole('list').first().getByRole('listitem').filter({ hasText: method });
+
+/** Waits for the row's receipt to stop being on its way. */
+export const settled = async (row: Locator) => {
+  await expect(row.getByText(ISSUING)).toBeHidden(JOB);
+};
 
 /** A checked-in stay's folio. */
 export const stayingFolio = async (pms: Client, hotel: Hotel) => {
@@ -93,6 +103,16 @@ export const openPayments = async (page: Page, reservationId: string) => {
   await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();
 
   return page.getByRole('tabpanel', { name: 'Төлбөр', exact: true });
+};
+
+/** Records ₮20,000 with `method` through the folio's Record payment form. */
+export const recordInForm = async (page: Page, detail: Locator, method: string) => {
+  await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
+  await detail.getByRole('combobox', { name: /^Арга/ }).click();
+  await page.getByRole('option', { name: method, exact: true }).click();
+  await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('20000');
+  await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  await expect(detail).toContainText('Төлбөр бүртгэгдлээ');
 };
 
 /**
