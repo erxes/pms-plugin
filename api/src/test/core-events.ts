@@ -35,6 +35,7 @@ export const coreEvent = (org: string, type: string, about: About) => {
       entityId: about.entityId ?? null,
       actorType: 'user',
       actorId: 'someone',
+      agentKeyId: null,
       occurredAt: at,
       createdAt: at,
     },
