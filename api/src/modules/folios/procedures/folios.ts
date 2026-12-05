@@ -23,7 +23,7 @@ import {
 import { Totals, totalOf, totalsOf } from '../services/balances.ts';
 import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { voidPendingInvoices } from '../services/invoices.ts';
-import { receiptable } from '../services/paymentReceipts.ts';
+import { receiptable } from '../services/receiptGroups.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 const Listed = Folio.extend({

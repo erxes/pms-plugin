@@ -191,6 +191,11 @@ export const refundPayment = async (
 
   const refunded = found(saved, 'payment');
 
+  // Its receipt, if it was asked for, follows: core gives back the same and replaces or returns it.
+  if (payment.receiptRequestedAt) {
+    await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+  }
+
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
     reason: `Payment refunded: ${input.reason}`,

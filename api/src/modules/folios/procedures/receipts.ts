@@ -11,11 +11,8 @@ import { callsCore, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { logger } from '#/runtime/logger.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
-import {
-  queuePaymentReceipt,
-  receiptable,
-  syncPaymentReceipt,
-} from '../services/paymentReceipts.ts';
+import { queuePaymentReceipt, syncPaymentReceipt } from '../services/paymentReceipts.ts';
+import { receiptable } from '../services/receiptGroups.ts';
 import { invoiceOf } from './invoicePayments.ts';
 
 /** A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. */

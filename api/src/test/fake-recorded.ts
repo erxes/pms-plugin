@@ -21,7 +21,7 @@ export const loseAnswers = (org: string, calls: number) => {
   lost.set(org, calls);
 };
 
-const loseAnswer = (org: string) => {
+export const loseAnswer = (org: string) => {
   const left = lost.get(org) ?? 0;
 
   if (left < 1) return;
@@ -54,6 +54,7 @@ export const fakeRecordPayment =
     referenceType: string;
     referenceId: string;
     dedupeKey?: string;
+    metadata?: Record<string, unknown>;
     ebarimtId?: string;
   }) => {
     const data = dataOf(org);
@@ -83,6 +84,7 @@ export const fakeRecordPayment =
       ebarimtId: input.ebarimtId ?? null,
       method: input.method,
       methodSplit: input.split ?? null,
+      metadata: input.metadata ?? {},
     };
 
     data.invoices.set(invoice.id, invoice);

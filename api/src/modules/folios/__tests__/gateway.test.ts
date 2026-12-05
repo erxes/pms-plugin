@@ -163,7 +163,7 @@ describe('gateway invoices', () => {
     await core.asked;
 
     // Meanwhile core refunds it in full and says so; this one is applied at once.
-    await fakeCore.forOrg(org).payments.refund({ id: invoiceId });
+    await fakeCore.forOrg(org).payments.refund({ id: invoiceId, reason: 'Disputed' });
     await expect(deliver(org, 'core.payment.refunded', about(invoiceId))).resolves.toBe(204);
 
     const refunded = { status: 'refunded', paidAmount: NIGHT, refundedAmount: NIGHT };

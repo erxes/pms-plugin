@@ -6,80 +6,41 @@ import { core, PAYMENT_RECEIPT_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { refusedByCore } from '#/lib/errors.ts';
-import { IMPORTED_KEY } from '#/modules/reservations/services/imported.ts';
 import { logger } from '#/runtime/logger.ts';
-import type { FolioPaymentRow, FolioRow } from '../models/model.ts';
 import { ebarimtConfigs, paymentChoiceOf } from './gateways.ts';
-
-/** Core's recorded invoices for receipts; not `pms_folio`, so the invoice events pass them by. */
-export const RECEIPT_REFERENCE = 'pms_folio_payment';
-
-/** The desk's methods that get a receipt, by the method core records them under. */
-const CORE_METHODS = { cash: 'cash', card: 'card', bank_transfer: 'transfer' } as const;
-
-type CoreMethod = (typeof CORE_METHODS)[keyof typeof CORE_METHODS];
-
-const coreMethodOf = (method: string): CoreMethod | null =>
-  Object.entries(CORE_METHODS).find(([name]) => name === method)?.[1] ?? null;
+import { giveBack, lostRecord } from './receiptRefunds.ts';
+import {
+  type CoreMethod,
+  coreMethodOf,
+  type GroupRow,
+  RECEIPT_REFERENCE,
+  receiptable,
+  rowsOf,
+} from './receiptGroups.ts';
 
 const Payload = z.object({ receiptGroupId: z.string() });
 
 /**
- * Money the hotel took itself, in tögrög, that it still holds, gets an eBarimt receipt. Payments
- * brought from an old system do not: it may have issued theirs, and a second tax receipt is worse
- * than none.
- */
-export const receiptable = (
-  payment: Pick<
-    FolioPaymentRow,
-    'method' | 'status' | 'paidAmount' | 'refundedAmount' | 'idempotencyKey'
-  >,
-  folio: Pick<FolioRow, 'currency'>,
-) =>
-  coreMethodOf(payment.method) !== null &&
-  payment.status === 'paid' &&
-  payment.paidAmount - payment.refundedAmount > 0 &&
-  folio.currency === 'MNT' &&
-  !payment.idempotencyKey?.startsWith(IMPORTED_KEY);
-
-/** The group's payments that get a receipt, oldest first. */
-const receiptableOf = async (tx: Tx, receiptGroupId: string) => {
-  const rows = await tx
-    .select({
-      id: folioPayments.id,
-      folioId: folioPayments.folioId,
-      method: folioPayments.method,
-      status: folioPayments.status,
-      paidAmount: folioPayments.paidAmount,
-      refundedAmount: folioPayments.refundedAmount,
-      idempotencyKey: folioPayments.idempotencyKey,
-      receiptInvoiceId: folioPayments.receiptInvoiceId,
-      currency: folios.currency,
-    })
-    .from(folioPayments)
-    .innerJoin(folios, eq(folios.id, folioPayments.folioId))
-    .where(eq(folioPayments.receiptGroupId, receiptGroupId))
-    .orderBy(folioPayments.createdAt, folioPayments.id);
-
-  return rows.filter((payment) => receiptable(payment, payment));
-};
-
-/**
- * Asks for the receipt of payments taken together, once the transaction that took them commits.
- * A group with nothing receiptable asks for nothing.
+ * Asks for the receipt of payments taken together, once the transaction that took them commits,
+ * and again when one of them is refunded or removed, so core's receipt follows. A group with
+ * nothing receiptable that was never asked for asks for nothing.
  */
 export const queuePaymentReceipt = async (tx: Tx, orgId: string, receiptGroupId: string) => {
-  const ids = (await receiptableOf(tx, receiptGroupId)).map(({ id }) => id);
+  const rows = await rowsOf(tx, receiptGroupId);
+  const ids = rows.filter((row) => receiptable(row, row)).map(({ id }) => id);
 
-  if (!ids.length) return;
+  if (ids.length) {
+    const group = inArray(folioPayments.id, ids);
 
-  const group = inArray(folioPayments.id, ids);
+    await tx
+      .update(folioPayments)
+      .set({ receiptRequestedAt: new Date() })
+      .where(and(group, isNull(folioPayments.receiptRequestedAt)));
+    await tx.update(folioPayments).set({ receiptError: null }).where(group);
+  } else if (!rows.some(({ receiptRequestedAt }) => receiptRequestedAt)) {
+    return;
+  }
 
-  await tx
-    .update(folioPayments)
-    .set({ receiptRequestedAt: new Date() })
-    .where(and(group, isNull(folioPayments.receiptRequestedAt)));
-  await tx.update(folioPayments).set({ receiptError: null }).where(group);
   await enqueueJob(tx, {
     orgId,
     name: PAYMENT_RECEIPT_JOB,
@@ -88,8 +49,8 @@ export const queuePaymentReceipt = async (tx: Tx, orgId: string, receiptGroupId:
   });
 };
 
-const groupOf = async (tx: Tx, receiptGroupId: string) => {
-  const payments = await receiptableOf(tx, receiptGroupId);
+const groupOf = async (tx: Tx, rows: GroupRow[]) => {
+  const payments = rows.filter((row) => receiptable(row, row));
   const [first] = payments;
 
   if (!first) return null;
@@ -168,7 +129,7 @@ const issue = async (orgId: string, receiptGroupId: string, group: Group) => {
   const shares = sharesOf(group);
   const [largest] = shares;
 
-  if (!largest) return 0;
+  if (!largest) return null;
 
   const ebarimtId = await configOf(orgId, group);
 
@@ -176,7 +137,7 @@ const issue = async (orgId: string, receiptGroupId: string, group: Group) => {
     logger.warn({ orgId, receiptGroupId }, 'no eBarimt config to issue a payment receipt on');
     await keepError(orgId, group, NO_EBARIMT_CONFIG);
 
-    return 0;
+    return null;
   }
 
   const amount = shares.reduce((sum, share) => sum + share.amount, 0);
@@ -202,19 +163,15 @@ const issue = async (orgId: string, receiptGroupId: string, group: Group) => {
       .where(and(inArray(folioPayments.id, ids), isNull(folioPayments.receiptInvoiceId))),
   );
 
-  return 1;
+  return invoice;
 };
 
-/**
- * The job: issues the receipt of a group of payments once. Core records each group under one
- * dedupe key, so a repeated delivery, or an answer lost on the way back, makes no second receipt.
- * A refusal (eBarimt off, a bad config) is kept on the payments to show; anything else retries.
- */
-export const syncPaymentReceipt = async (orgId: string, payload: Record<string, unknown>) => {
-  const { receiptGroupId } = Payload.parse(payload);
-  const group = await withOrg(orgId, (tx) => groupOf(tx, receiptGroupId));
+/** The group's core invoice, recorded now when it has none yet; a refusal is kept to show. */
+const invoiceFor = async (orgId: string, receiptGroupId: string, rows: GroupRow[]) => {
+  const group = await withOrg(orgId, (tx) => groupOf(tx, rows));
 
-  if (!group || group.payments.some((payment) => payment.receiptInvoiceId)) return 0;
+  // Nothing left to issue for: core may still hold one whose answer was lost before the refund.
+  if (!group) return lostRecord(orgId, rows);
 
   return issue(orgId, receiptGroupId, group).catch(async (error: unknown) => {
     if (!refusedByCore(error)) throw error;
@@ -222,6 +179,26 @@ export const syncPaymentReceipt = async (orgId: string, payload: Record<string, 
     logger.warn({ err: error, orgId, receiptGroupId }, 'core refused a payment receipt');
     await keepError(orgId, group, error.message);
 
-    return 0;
+    return null;
   });
+};
+
+/**
+ * The job: keeps a group's one receipt in step with what its payments hold. The first run records
+ * the group in core as one paid invoice, under one dedupe key, so a repeated delivery, or an answer
+ * lost on the way back, makes no second receipt; a refund or a removal then gives the difference
+ * back in core, which replaces or returns the receipt. It never changes the payments' money.
+ */
+export const syncPaymentReceipt = async (orgId: string, payload: Record<string, unknown>) => {
+  const { receiptGroupId } = Payload.parse(payload);
+  const rows = await withOrg(orgId, (tx) => rowsOf(tx, receiptGroupId));
+  const issued = rows.find(({ receiptInvoiceId }) => receiptInvoiceId)?.receiptInvoiceId;
+
+  const invoice = issued
+    ? await core.forOrg(orgId).payments.getInvoice({ id: issued })
+    : await invoiceFor(orgId, receiptGroupId, rows);
+
+  if (!invoice) return 0;
+
+  return (issued ? 0 : 1) + (await giveBack(orgId, receiptGroupId, invoice));
 };

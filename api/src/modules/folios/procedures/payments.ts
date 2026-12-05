@@ -20,6 +20,7 @@ import { assertMethodOn, recordPayment, refundPayment } from '../services/record
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
+import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
 
@@ -139,6 +140,11 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       .set({ status: 'cancelled', paidAmount: 0 })
       .where(eq(folioPayments.id, payment.id))
       .returning(paymentColumns);
+
+    // Its receipt, if it was asked for, is returned in core.
+    if (payment.receiptRequestedAt) {
+      await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+    }
 
     await balanceChanged(tx, folio, {
       orgId: member.orgId,

@@ -20,6 +20,7 @@ export interface FakeInvoice {
   // Set on a payment recorded as taken: how it was taken, and each method's share of a split.
   method?: string;
   methodSplit?: { method: string; amount: number }[] | null;
+  metadata?: Record<string, unknown>;
 }
 
 type FakeReceipt = Pick<
@@ -44,7 +45,7 @@ type FakeReceipt = Pick<
   | 'createdAt'
 > & { referenceId: string };
 
-interface PaymentData {
+export interface PaymentData {
   invoices: Map<string, FakeInvoice>;
   keyed: Map<string, FakeInvoice>;
   receipts: FakeReceipt[];
@@ -67,7 +68,7 @@ export const dataOf = (org: string) => {
 
 const missing = () => new ORPCError('NOT_FOUND', { status: 404 });
 
-const invoiceOf = (data: PaymentData, id: string) => {
+export const invoiceOf = (data: PaymentData, id: string) => {
   const invoice = data.invoices.get(id);
 
   if (!invoice) throw missing();
@@ -213,20 +214,14 @@ export const fakePayments = (org: string) => {
 
       return shown(invoice);
     },
-    // Core gives back what is left of a paid invoice, or `amount` of it.
-    refund: async ({ id, amount }: { id: string; amount?: number }) => {
-      const invoice = invoiceOf(data, id);
-      const before = invoice.refunded ?? 0;
-      const back = amount ?? invoice.amount - before;
-
-      if (!invoice.paid || back < 1 || before + back > invoice.amount) {
-        throw new ORPCError('NOT_REFUNDABLE', { status: 409 });
-      }
-
-      invoice.refunded = before + back;
-
-      return { invoice: shown(invoice) };
-    },
+    // Core's invoices of one record, newest first, on one page.
+    invoices: async ({ referenceId }: { referenceId?: string }) => ({
+      data: [...data.invoices.values()]
+        .filter((invoice) => invoice.referenceId === referenceId)
+        .toReversed()
+        .map(shown),
+      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+    }),
   };
 };
 
@@ -238,6 +233,7 @@ const statusOf = (invoice: FakeInvoice) => {
 
 export const shown = (invoice: FakeInvoice) => ({
   ...invoice,
+  metadata: invoice.metadata ?? {},
   status: statusOf(invoice),
   paidAmount: invoice.paid ? invoice.amount : null,
   refundedAmount: invoice.refunded ?? 0,

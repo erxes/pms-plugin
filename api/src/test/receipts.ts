@@ -53,3 +53,9 @@ export const paymentOf = async (client: Client, folioId: string, paymentId: stri
 
   return payments.find((payment) => payment.id === paymentId);
 };
+
+/** The folio's receipts still in force: issued and neither returned nor replaced. */
+export const activeReceipts = async (client: Client, folioId: string) =>
+  (await client.receipt.list({ folioId })).filter(
+    ({ kind, status, inactiveAt }) => kind === 'put' && status === 'success' && !inactiveAt,
+  );

@@ -4,6 +4,7 @@ import { ORPCError } from '@orpc/server';
 import { fakeAudience } from './fake-audience.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { fakeRecordPayment } from './fake-recorded.ts';
+import { fakeRefund } from './fake-refunds.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
 import { fakeVault, reportIntegration } from './fake-vault.ts';
@@ -290,7 +291,11 @@ export const fakeCore = {
       },
       files: files(data),
       ...fakeAudience(data),
-      payments: { ...fakePayments(org), recordPayment: fakeRecordPayment(org) },
+      payments: {
+        ...fakePayments(org),
+        recordPayment: fakeRecordPayment(org),
+        refund: fakeRefund(org),
+      },
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
       secrets: fakeVault(org),
