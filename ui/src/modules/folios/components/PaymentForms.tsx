@@ -15,6 +15,7 @@ import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
 import { ReceiptRows } from './FolioReceipts.tsx';
+import { PaymentRecorded, RequestedReceipt } from './PaymentDone.tsx';
 import { receiptOf } from '@/folios/utils/receiptValues.ts';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
@@ -22,7 +23,8 @@ import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
 
 export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave(done)));
+  // Saved, the form gives way to the payment and its eBarimt; Done closes it.
+  const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave()));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
   const money = useMoney();
@@ -51,6 +53,10 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
       idempotencyKey,
     });
   };
+
+  if (record.data) {
+    return <PaymentRecorded payment={record.data} currency={folio.currency} done={done} />;
+  }
 
   return (
     <PanelForm
@@ -120,6 +126,7 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
           {link.name}
         </a>
       ))}
+      <RequestedReceipt requested={requested} />
       <Button variant="outline" size="sm" onClick={done}>
         {t('Done')}
       </Button>

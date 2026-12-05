@@ -126,6 +126,38 @@ describe('billing a check', () => {
   });
 });
 
+describe('paying a check', () => {
+  it('pay returns the ids it recorded', async () => {
+    const { client, soup, withLines } = await restaurant();
+    const check = await withLines([soup.id]);
+
+    const pay = {
+      id: check.id,
+      payments: [
+        { method: 'cash' as const, amount: 6_000_00 },
+        { method: 'card' as const, amount: 4_000_00 },
+      ],
+      idempotencyKey: 'split-key',
+    };
+
+    const paid = await client.check.pay(pay);
+    const { payments } = await client.folio.get({ id: paid.folioId ?? '' });
+
+    expect(paid.paymentIds).toHaveLength(2);
+    expect(paid.paymentIds).toEqual(
+      ['cash', 'card'].map((method) => payments.find((each) => each.method === method)?.id),
+    );
+    // One confirmation, one receipt for both.
+    expect(new Set(payments.map(({ receiptGroupId }) => receiptGroupId)).size).toBe(1);
+
+    // The same press again records nothing and names the same payments.
+    const again = await client.check.pay(pay);
+
+    expect(again.paymentIds).toEqual(paid.paymentIds);
+    expect((await client.folio.get({ id: paid.folioId ?? '' })).payments).toHaveLength(2);
+  });
+});
+
 describe('charging a check to a room', () => {
   it('leaves what it was paid to the stay, and takes no payment of its own', async () => {
     const { client, soup, reservation, withLines } = await restaurant();

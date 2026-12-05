@@ -126,6 +126,8 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
   await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('6000.00');
   await expectMongolian(page);
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  await expect(folio).toContainText('Төлбөр бүртгэгдлээ');
+  await folio.getByRole('button', { name: 'Дууссан', exact: true }).click();
 
   const billed = await pms.check.get({ id: check.id });
 

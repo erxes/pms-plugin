@@ -209,11 +209,14 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
   await action(stay, 'Төлбөр бүртгэх').click();
   await stay.getByRole('spinbutton', { name: 'Дүн' }).fill('50000');
   await action(stay, 'Төлбөр бүртгэх').click();
+  // The payment's confirmation, with its eBarimt: Done goes back to the check-out.
+  await action(stay, 'Дууссан').click();
   await expect(stay).toContainText('MNT 100,000.00');
 
   await action(stay, 'Төлбөр бүртгэх').click();
   await expect(stay.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000.00');
   await action(stay, 'Төлбөр бүртгэх').click();
+  await action(stay, 'Дууссан').click();
   await expect(action(stay, 'Төлбөр бүртгэх')).toBeHidden();
   await expectAccessible(page);
   await expectMongolian(stay);

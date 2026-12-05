@@ -1,59 +1,23 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Client } from '@pms/api';
-import { book, daysFromNow } from './desk.ts';
-import { type coreClient, expect, test, type Hotel } from './fixtures.ts';
+import { daysFromNow } from './desk.ts';
+import {
+  type CoreClient,
+  ISSUING,
+  JOB,
+  openFolio,
+  openPayments,
+  payByQr,
+  PRINT,
+  printsInOneClick,
+  stayingFolio,
+  useEbarimt,
+} from './ebarimt.ts';
+import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
-
-type CoreClient = ReturnType<typeof coreClient>;
-
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-// Core's receipt jobs run in the background: allow them time to answer.
-const JOB = { timeout: 60_000 };
 const NO_CONFIG = 'Энэ буудлын баримт гаргахын тулд eBarimt тохиргоо нэмнэ үү.';
-
-/** A checked-in stay's folio. */
-const stayingFolio = async (pms: Client, hotel: Hotel) => {
-  const reservation = await book(pms, hotel);
-
-  await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
-
-  const { folio } = await pms.reservation.get({ id: reservation.id });
-
-  return { reservation, folio };
-};
-
-/**
- * An eBarimt config for this property only, so no other spec's payments get receipts, sending to
- * `posApiUrl`.
- */
-const useEbarimt = async (api: CoreClient, pms: Client, hotel: Hotel, posApiUrl: string) => {
-  const config = await api.ebarimt.createConfig({
-    name: `PMS ${hotel.property.code}`,
-    isDefault: false,
-    status: 'active',
-    posApiUrl,
-    companyName: 'Туршилтын ХХК',
-    merchantTin: '5317878',
-    districtCode: '3401',
-  });
-
-  await pms.property.setPayments({
-    propertyId: hotel.property.id,
-    gatewayIds: [],
-    ebarimtId: config.id,
-  });
-};
-
-/** The folio's Payments tab, opened from the reservation's Folio tab. */
-const openPayments = async (page: Page, reservationId: string) => {
-  await page.goto(`/pms/reservations/${reservationId}`);
-  await page.getByRole('tab', { name: 'Фолио' }).click();
-  await page.getByRole('button', { name: /FO-\d+/ }).click();
-  await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();
-
-  return page.getByRole('tabpanel', { name: 'Төлбөр', exact: true });
-};
 
 /** The payments' own rows: the folio's receipts are listed after them, in a section of their own. */
 const paymentRow = (payments: Locator, method: string) =>
@@ -61,7 +25,7 @@ const paymentRow = (payments: Locator, method: string) =>
 
 /** Waits for the row's receipt to stop being on its way. */
 const settled = async (row: Locator) => {
-  await expect(row.getByText('Баримт гаргаж байна…')).toBeHidden(JOB);
+  await expect(row.getByText(ISSUING)).toBeHidden(JOB);
 };
 
 test('folio payment row shows Print eBarimt after a cash payment', async ({
@@ -82,7 +46,7 @@ test('folio payment row shows Print eBarimt after a cash payment', async ({
     const prints = await catchPrints(page);
     const payments = await openPayments(page, reservation.id);
     const row = paymentRow(payments, 'Бэлэн мөнгө');
-    const print = row.getByRole('button', { name: 'eBarimt хэвлэх' });
+    const print = row.getByRole('button', { name: PRINT });
 
     // On the row itself, one press away: no menu to open first.
     await expect(print).toBeVisible(JOB);
@@ -134,7 +98,7 @@ test('a cash payment with no eBarimt config says what to set up, and Retry issue
     await retry.click();
 
     // The row waits for the receipt, then prints it.
-    await expect(row.getByRole('button', { name: 'eBarimt хэвлэх' })).toBeVisible(JOB);
+    await expect(row.getByRole('button', { name: PRINT })).toBeVisible(JOB);
     await expect(row).not.toContainText(NO_CONFIG);
     expect(posApi.issued).toHaveLength(1);
     await expectMongolian(payments);
@@ -197,7 +161,7 @@ test('a closed folio still issues the eBarimt of its cash row', async ({
     await useEbarimt(api, pms, hotel, posApi.url);
     await row.getByRole('button', { name: 'eBarimt дахин гаргах' }).click();
 
-    await expect(row.getByRole('button', { name: 'eBarimt хэвлэх' })).toBeVisible(JOB);
+    await expect(row.getByRole('button', { name: PRINT })).toBeVisible(JOB);
     expect(posApi.issued).toHaveLength(1);
     await expectMongolian(payments);
     await expectAccessible(page);
@@ -219,4 +183,89 @@ test('money taken another way gets no eBarimt action on its row', async ({ page,
   await expect(row.getByRole('button', { name: /eBarimt/u })).toHaveCount(0);
   await expectMongolian(payments);
   await expectAccessible(page);
+});
+
+/** What the folio holds: a confirmation's buttons must change none of it. */
+const folioFacts = async (pms: Client, folioId: string) => {
+  const { payments, totals, status } = await pms.folio.get({ id: folioId });
+
+  return { payments: payments.map(({ id, status: paid }) => ({ id, paid })), totals, status };
+};
+
+/** Records ₮20,000 with `method` through the folio's Record payment form. */
+const recordInForm = async (page: Page, detail: Locator, method: string) => {
+  await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
+  await detail.getByRole('combobox', { name: /^Арга/ }).click();
+  await page.getByRole('option', { name: method, exact: true }).click();
+  await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('20000');
+  await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  await expect(detail).toContainText('Төлбөр бүртгэгдлээ');
+};
+
+for (const method of ['Бэлэн мөнгө', 'Карт', 'Банкны шилжүүлэг']) {
+  test(`a ${method} payment recorded on the folio prints its eBarimt from the confirmation in one click`, async ({
+    page,
+    pms,
+    api,
+    hotel,
+  }) => {
+    const posApi = await startPosApi();
+
+    try {
+      await useEbarimt(api, pms, hotel, posApi.url);
+
+      const { reservation, folio } = await stayingFolio(pms, hotel);
+      const prints = await catchPrints(page);
+      const detail = await openFolio(page, reservation.id);
+
+      await recordInForm(page, detail, method);
+      await printsInOneClick(detail, prints, posApi.issued);
+      await expectMongolian(detail);
+      await expectAccessible(page);
+
+      // Done only closes the confirmation: the payment stays as it was, taken once.
+      const before = await folioFacts(pms, folio.id);
+
+      await detail.getByRole('button', { name: 'Дууссан' }).click();
+      await expect(detail).not.toContainText('Төлбөр бүртгэгдлээ');
+      expect(await folioFacts(pms, folio.id)).toEqual(before);
+      expect(before.payments).toHaveLength(1);
+      expect(posApi.issued).toHaveLength(1);
+    } finally {
+      await posApi.close();
+    }
+  });
+}
+
+test('a QR payment asked for on the folio shows the eBarimt core issues once it is paid', async ({
+  page,
+  pms,
+  api,
+  hotel,
+}) => {
+  const posApi = await startPosApi();
+
+  try {
+    await useEbarimt(api, pms, hotel, posApi.url, { gateway: true });
+
+    const { reservation, folio } = await stayingFolio(pms, hotel);
+    const prints = await catchPrints(page);
+    const detail = await openFolio(page, reservation.id);
+
+    await detail.getByRole('button', { name: 'Бусад үйлдэл', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Онлайн төлбөр хүсэх', exact: true }).click();
+    await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('20000');
+    await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
+    await expect(detail).toContainText('Төлбөрийг хүлээж байна…');
+    // Nothing to print before the guest's bank pays.
+    await expect(detail.getByRole('button', { name: PRINT })).toHaveCount(0);
+
+    await payByQr(api, pms, folio.id);
+    await expect(detail).toContainText('Төлсөн', JOB);
+    await printsInOneClick(detail, prints, posApi.issued);
+    await expectMongolian(detail);
+    await expectAccessible(page);
+  } finally {
+    await posApi.close();
+  }
 });

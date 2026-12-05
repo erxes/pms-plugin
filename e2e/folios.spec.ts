@@ -88,6 +88,8 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await expect(overpaid).toBeVisible();
   await expectMongolian(page);
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  // The payment's confirmation, with its eBarimt: Done closes it.
+  await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();
   await expect(detail).toContainText(/Илүү төлсөн\s*MNT\s10,000\.00/);
 
   // The desk hands the change back in cash and records it on the payment: the folio is settled.

@@ -22,6 +22,8 @@ export const usePayCheck = (check: CheckRecord) => {
   const [asked, setAsked] = useState<Requested>();
   const [paidFolio, finish] = useState<string | null>();
   const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  // The payments taken here: the confirmation shows their eBarimt receipts.
+  const [paymentIds, setPaymentIds] = useState<string[]>([]);
   const after = { ...useAfterSave(), ...useRefreshChangedPrice() };
   const pay = useMutation(orpc.check.pay.mutationOptions(after));
   const bill = useMutation(orpc.check.bill.mutationOptions(after));
@@ -32,7 +34,8 @@ export const usePayCheck = (check: CheckRecord) => {
   const payments = tendered.map(({ method, amount }) => ({ method, amount }));
 
   /** The tenders are on the folio now: its balance counts them, the list no longer does. */
-  const taken = () => {
+  const taken = (ids: string[]) => {
+    setPaymentIds((before) => [...before, ...ids]);
     setHandedBack(change);
     setTendered([]);
     setIdempotencyKey(crypto.randomUUID());
@@ -51,6 +54,8 @@ export const usePayCheck = (check: CheckRecord) => {
     asked,
     paid: paidFolio !== undefined,
     billedFolio: paidFolio ?? check.folioId,
+    // A QR payment paid is the last one taken.
+    paymentIds: asked ? [...paymentIds, asked.id] : paymentIds,
     busy: pay.isPending || bill.isPending || request.isPending,
     error: pay.error ?? bill.error ?? request.error,
     /** Takes the tenders, which cover what is left, and closes the check. */
@@ -70,7 +75,7 @@ export const usePayCheck = (check: CheckRecord) => {
         { id: check.id, payments, idempotencyKey, expectedDue: owed },
         {
           onSuccess: (closed) => {
-            taken();
+            taken(closed.paymentIds);
             finish(closed.folioId);
           },
         },
@@ -85,7 +90,7 @@ export const usePayCheck = (check: CheckRecord) => {
           { id: check.id, payments, idempotencyKey, expectedDue: owed },
           {
             onSuccess: (closed) => {
-              taken();
+              taken(closed.paymentIds);
               ask(closed.folioId, rest);
             },
           },

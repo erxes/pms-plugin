@@ -46,6 +46,11 @@ export interface ReceiptFacts {
   now: number | null;
   /** By invoice id. */
   resent?: ReadonlyMap<string, Resent>;
+  /**
+   * Gateway payments just paid on a confirmation screen, whose receipt core issues on its own:
+   * awaited from `since`, server time (null until the server answered).
+   */
+  awaited?: { paymentIds: ReadonlySet<string>; since: number | null };
 }
 
 /** How long a receipt may be on its way, by the server's clock, before the row offers a retry. */
@@ -103,7 +108,13 @@ const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState 
     // Core issues a gateway invoice's receipt itself, or none when it was turned off.
     const resent = invoiceId === null ? undefined : facts.resent?.get(invoiceId);
 
-    return resent ? waitingSince(resent.at, facts.now) : { kind: 'none' };
+    if (resent) return waitingSince(resent.at, facts.now);
+
+    const { awaited } = facts;
+
+    return awaited?.paymentIds.has(payment.id)
+      ? waitingSince(awaited.since ?? Number.POSITIVE_INFINITY, facts.now)
+      : { kind: 'none' };
   }
 
   // Recorded before receipts came from payments.
@@ -208,3 +219,22 @@ export const invoicesOnRows = (
       return invoiceId !== null && kind !== 'none' ? [invoiceId] : [];
     }),
   );
+
+/**
+ * The payments carrying the receipt actions of those a confirmation took: one per receipt, so
+ * payments taken together (a split) show one. Payments with no receipt are left out.
+ */
+export const receiptLeadsOf = (
+  paymentIds: readonly string[],
+  states: ReadonlyMap<string, ReceiptState>,
+) => {
+  const leads = paymentIds.flatMap((id) => {
+    const state = states.get(id) ?? { kind: 'none' };
+
+    if (state.kind === 'none') return [];
+
+    return [state.kind === 'grouped' ? state.leadId : id];
+  });
+
+  return [...new Set(leads)];
+};

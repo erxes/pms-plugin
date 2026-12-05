@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { changeOf, isWaiting, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
+import { isWaiting } from '@/folios/utils/paymentValues.ts';
+import { changeOf, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
 
 const open = { folioId: null, reservationId: null, due: 50_000, balance: null };
 

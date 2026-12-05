@@ -10,6 +10,7 @@ import {
   anyIssuing,
   invoicesOnRows,
   type ReceiptState,
+  type ReceiptFacts,
   receiptChangeKey,
   receiptStatesOf,
   type Resent,
@@ -46,14 +47,34 @@ const statesFrom = (
   payments: Payment[],
   list: { data?: Receipt[]; failed: boolean },
   live: Live | undefined,
-  resent: ReadonlyMap<string, Resent>,
+  { resent, awaited }: Pick<ReceiptFacts, 'resent' | 'awaited'>,
 ) =>
   receiptStatesOf(withLive(payments, live?.payments), {
     receipts: list.data,
     failed: list.failed,
     now: live?.now.getTime() ?? null,
     resent,
+    awaited,
   });
+
+/**
+ * The gateway payments a confirmation screen just took, awaited from the server's time at its
+ * first answer after the screen opened.
+ */
+const useAwaited = (paymentIds: readonly string[], live: Live | undefined) => {
+  const [since, setSince] = useState<number | null>(null);
+  const now = live?.now.getTime() ?? null;
+
+  // Kept from the first answer: set while rendering, React renders again before painting.
+  if (since === null && now !== null) setSince(now);
+
+  const key = paymentIds.join(',');
+
+  return useMemo(
+    () => (key ? { paymentIds: new Set(key.split(',')), since } : undefined),
+    [key, since],
+  );
+};
 
 /**
  * Each payment's receipt state, read once for all the folio's rows. While a receipt is on its way
@@ -61,11 +82,18 @@ const statesFrom = (
  * receipts are read every 2 seconds, and no longer once none is. The folio itself is read again
  * only when either changed.
  */
-export const usePaymentReceipts = (folio: FolioDetail) => {
+export const usePaymentReceipts = (
+  folio: FolioDetail,
+  /** Payments a confirmation screen just took: their gateway receipts are on their way. */
+  confirmed: readonly string[] = [],
+) => {
   const queryClient = useQueryClient();
   const [resent, setResent] = useState<ReadonlyMap<string, Resent>>(new Map());
   const listOptions = orpc.receipt.list.queryOptions({ input: { folioId: folio.id } });
   const liveOptions = orpc.receipt.states.queryOptions({ input: { folioId: folio.id } });
+
+  const cached = queryClient.getQueryData(liveOptions.queryKey);
+  const awaited = useAwaited(confirmed, cached);
 
   // Asked after each read, from both reads as cached, so polling stops once nothing is on its way.
   const refetchInterval = () => {
@@ -75,7 +103,7 @@ export const usePaymentReceipts = (folio: FolioDetail) => {
       folio.payments,
       { data: list?.data, failed: list?.status === 'error' },
       queryClient.getQueryData(liveOptions.queryKey),
-      resent,
+      { resent, awaited },
     );
 
     return anyIssuing(states) ? POLL_MS : false;
@@ -86,13 +114,11 @@ export const usePaymentReceipts = (folio: FolioDetail) => {
 
   const states = useMemo(
     () =>
-      statesFrom(
-        folio.payments,
-        { data: receipts.data, failed: receipts.isError },
-        live.data,
+      statesFrom(folio.payments, { data: receipts.data, failed: receipts.isError }, live.data, {
         resent,
-      ),
-    [folio.payments, receipts.data, receipts.isError, live.data, resent],
+        awaited,
+      }),
+    [folio.payments, receipts.data, receipts.isError, live.data, resent, awaited],
   );
 
   useFolioOnChange(
@@ -103,6 +129,7 @@ export const usePaymentReceipts = (folio: FolioDetail) => {
 
   return {
     receipts,
+    states,
     stateOf: (paymentId: string) => states.get(paymentId) ?? ({ kind: 'none' } as const),
     /** The invoices whose receipts the rows stand for. */
     onRows: invoicesOnRows(withLive(folio.payments, live.data?.payments), states),
