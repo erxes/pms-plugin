@@ -53,10 +53,13 @@ const PAGES = [
   'settings',
 ].map((path) => `/pms/${path}`);
 
+/** Sidebar pages the loop below doesn't open: MTO's page is MTO's own form in a frame. */
+const OTHER_PAGES = ['/pms/mto'];
+
 test('the sidebar lists every page the specs open', async ({ page }) => {
   await page.goto('/pms/overview');
 
-  expect(sorted(await sidebarLinks(page))).toEqual(sorted(PAGES));
+  expect(sorted(await sidebarLinks(page))).toEqual(sorted([...PAGES, ...OTHER_PAGES]));
 });
 
 for (const href of PAGES) {
