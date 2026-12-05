@@ -4,9 +4,15 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { codeOf } from '~/lib/nameCode.ts';
 import { RowInput } from './Panel.tsx';
 
-const NewNameCode = ({ onNameChange }: { onNameChange?: (name: string) => void }) => {
+const NewNameCode = ({
+  initialName,
+  onNameChange,
+}: {
+  initialName?: string;
+  onNameChange?: (name: string) => void;
+}) => {
   const { t } = useTranslation('pms');
-  const [name, setName] = useState('');
+  const [name, setName] = useState(initialName ?? '');
   const [code, setCode] = useState<string | null>(null);
   const shown = code ?? codeOf(name);
 
@@ -53,7 +59,7 @@ export const RowsNameCode = ({
 }) => {
   const { t } = useTranslation('pms');
 
-  if (code === undefined) return <NewNameCode onNameChange={onNameChange} />;
+  if (code === undefined) return <NewNameCode initialName={name} onNameChange={onNameChange} />;
 
   return (
     <>

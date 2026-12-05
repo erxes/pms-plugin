@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom';
+import { propertySearch } from '~/lib/property.tsx';
 import { RecordDescription } from '~/components/RecordDescription.tsx';
 import { IconArchive, IconRestore, IconTrash } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -19,6 +21,8 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { PropertyForm } from './form/PropertyForm.tsx';
+import { PROPERTY_TYPES } from '@/properties/utils/propertyValues.ts';
+import { stringOf } from '~/lib/form.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { TabBody } from '~/components/TabBody.tsx';
 import { Translations } from '~/components/Translations.tsx';
@@ -118,9 +122,27 @@ export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-export const PropertyNew = ({ onCreated, onCancel }: TRecordDraftProps) => (
-  <PropertyForm onSaved={(property) => onCreated(property.id)} onCancel={onCancel} />
-);
+export const PropertyNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const navigate = useNavigate();
+  const { can } = useAccess();
+
+  return (
+    <PropertyForm
+      initial={{
+        name: stringOf(defaults.name),
+        type: PROPERTY_TYPES.find((type) => type === defaults.type),
+      }}
+      onSaved={(property) => {
+        if (defaults.firstProperty === true && can(['pms.property.view', 'pms.reservation.view'])) {
+          void navigate('/pms/calendar' + propertySearch(property.id));
+        } else {
+          onCreated(property.id);
+        }
+      }}
+      onCancel={onCancel}
+    />
+  );
+};
 
 export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');

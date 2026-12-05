@@ -1,6 +1,11 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { type RecordTableColumnDef, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import {
+  PropertyOnboarding,
+  type PropertySetupProps,
+} from '@/properties/components/PropertyOnboarding.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
 import {
   column,
@@ -45,8 +50,9 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Property
 };
 
 /** The organisation's properties. A row opens the property in the side panel. */
-export const PropertyList = () => {
+export const PropertyList = (draft: PropertySetupProps) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const { open } = useOpenRecord();
 
   const properties = useInfiniteQuery(
@@ -59,9 +65,15 @@ export const PropertyList = () => {
 
   const rows = properties.data?.pages.flatMap((page) => page.items) ?? [];
 
+  const columns = useColumns((id) => open({ contentType: RECORDS.property.type, contentId: id }));
+
+  if (properties.isSuccess && rows.length === 0 && can('pms.property.manage')) {
+    return <PropertyOnboarding {...draft} />;
+  }
+
   return (
     <CursorTable
-      columns={useColumns((id) => open({ contentType: RECORDS.property.type, contentId: id }))}
+      columns={columns}
       rows={rows}
       loading={properties.isPending}
       error={properties.error}
@@ -69,8 +81,8 @@ export const PropertyList = () => {
       fetchNextPage={() => void properties.fetchNextPage()}
       tableId="pms_properties"
       empty={{
-        title: t('first-property', 'Add your property first'),
-        hint: t('no-property-hint', 'Rooms, prices and reservations belong to a property.'),
+        title: t('no-properties-yet', 'No properties yet'),
+        hint: t('property-admin-hint', 'Ask a property manager to add the first property.'),
       }}
     />
   );

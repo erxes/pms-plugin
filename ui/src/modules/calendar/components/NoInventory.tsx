@@ -1,3 +1,5 @@
+import type { ActiveProperty } from '~/components/Page.tsx';
+import { OpeningRooms } from './OpeningRooms.tsx';
 import { IconPlus } from '@tabler/icons-react';
 import { Button, Empty, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -7,17 +9,32 @@ import { RECORDS } from '~/lib/records.ts';
 
 /** A property with nothing to chart: its first room type, then its first room. */
 export const NoInventory = ({
-  propertyId,
+  property,
+  days,
+  today,
   hasTypes,
 }: {
-  propertyId: string;
+  property: ActiveProperty;
+  days: string[];
+  today: string;
   hasTypes: boolean;
 }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, readOnly } = useAccess();
   const { openNew } = useOpenRecord();
   const Icon = hasTypes ? FIELD_ICONS.room : FIELD_ICONS.roomType;
   const allowed = can(hasTypes ? 'pms.room.manage' : 'pms.property.manage');
+
+  if (!hasTypes && !readOnly && can(['pms.property.manage', 'pms.room.manage'])) {
+    return (
+      <OpeningRooms
+        property={property}
+        days={days}
+        today={today}
+        canPrice={can('pms.rate.manage')}
+      />
+    );
+  }
 
   return (
     <Empty className="min-h-64 flex-1">
@@ -44,7 +61,9 @@ export const NoInventory = ({
         <Empty.Content>
           <Button
             onClick={() =>
-              openNew(hasTypes ? RECORDS.room.type : RECORDS.roomType.type, { propertyId })
+              openNew(hasTypes ? RECORDS.room.type : RECORDS.roomType.type, {
+                propertyId: property.id,
+              })
             }
           >
             <IconPlus />

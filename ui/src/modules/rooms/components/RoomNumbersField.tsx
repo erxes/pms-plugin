@@ -4,7 +4,7 @@ import { RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { MAX_BATCH_ROOMS, roomNumbers } from '@/rooms/utils/roomNumbers.ts';
 
-const useInputIssue = (parsed: ReturnType<typeof roomNumbers>) => {
+export const useRoomNumberIssue = (parsed: ReturnType<typeof roomNumbers>) => {
   const { t } = useTranslation('pms');
 
   const errors = {
@@ -36,7 +36,7 @@ export const RoomNumbersField = ({
   const { t } = useTranslation('pms');
   const [entry, setEntry] = useState('');
   const parsed = roomNumbers(entry);
-  const issue = useInputIssue(parsed);
+  const issue = useRoomNumberIssue(parsed);
 
   return (
     <>

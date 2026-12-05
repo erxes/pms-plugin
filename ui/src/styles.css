@@ -55,3 +55,7 @@
 @utility pms-share {
   flex: var(--share) 1 0%;
 }
+
+@utility pms-welcome-title {
+  font-size: clamp(2rem, 4cqi, 3.25rem);
+}
