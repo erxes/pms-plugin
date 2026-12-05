@@ -21,7 +21,9 @@ const CORE_SAYS = 'Merchant TIN 5317878 is not registered';
 const REFUSED = 'Татварын систем баримтыг хүлээж авсангүй.';
 const UNREAD = 'eBarimt-ийн төлөвийг уншиж чадсангүй.';
 const LIST_UNREAD = 'eBarimt баримтуудыг уншиж чадсангүй.';
-const READ_AGAIN = 'Дахин оролдох';
+
+/** The row's own button; the list's alert has a Retry of its own. */
+const READ_AGAIN = 'eBarimt-ийг дахин унших';
 const RECEIPT_LIST = /\/rpc\/receipt\/list/;
 
 /** What the folio holds in money: an eBarimt, issued or refused, changes none of it. */
@@ -147,6 +149,8 @@ test('the Payments tab whose eBarimt receipts could not be read keeps its rows a
     await expect(row).toContainText(UNREAD);
     await expect(row).toContainText('20,000');
     await expect(row.getByText(ISSUING)).toHaveCount(0);
+    // One button per thing to read again, each named for it.
+    await expect(payments.getByRole('button', { name: 'Дахин оролдох' })).toHaveCount(1);
     await expectMongolian(payments);
     await expectAccessible(page);
 
@@ -199,6 +203,9 @@ test('a member who may not take payments prints an issued eBarimt and gets no Is
 
     // The refusal is said, but only a member who takes payments may issue it again.
     await expect(card).toContainText(REFUSED, JOB);
+    // Told whom to ask, not to press a button they do not have.
+    await expect(card).toContainText('эрхтэй ажилтнаар');
+    await expect(card).not.toContainText('дахин гаргана уу');
     await expect(print).toBeVisible(JOB);
     await expect(payments.getByRole('button', { name: /^eBarimt (дахин )?гаргах$/ })).toHaveCount(
       0,

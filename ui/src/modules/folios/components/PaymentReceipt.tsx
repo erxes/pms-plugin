@@ -3,47 +3,10 @@ import { Button, cn, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
+import { ReceiptErrorText } from '@/folios/components/ReceiptError.tsx';
 import { usePaymentReceipt } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Payment } from '@/folios/types/folio.ts';
-import { receiptErrorOf } from '@/folios/utils/receiptErrors.ts';
 import type { ReceiptState, Resent } from '@/folios/utils/receiptStates.ts';
-
-/**
- * Why a receipt needs another try, in the member's language, with what to do. Core's own words,
- * often English, go in `reason`, shown after it.
- */
-const useReceiptErrorText = () => {
-  const { t } = useTranslation('pms');
-
-  return (error: string | null): { text: string; reason?: string } => {
-    const said = receiptErrorOf(error);
-
-    switch (said.kind) {
-      case 'not-answered':
-        return {
-          text: t('ebarimt-not-answered', 'The tax service has not answered yet. Retry eBarimt.'),
-        };
-      case 'no-config':
-        return { text: t('Set up an eBarimt config for this property') };
-      case 'not-given-back':
-        return {
-          text: t(
-            'ebarimt-not-given-back',
-            'The eBarimt was not changed after the refund. Retry eBarimt.',
-          ),
-          reason: said.reason,
-        };
-      case 'refused':
-        return {
-          text: t(
-            'ebarimt-refused',
-            'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
-          ),
-          reason: said.reason,
-        };
-    }
-  };
-};
 
 /** One of the row's receipt buttons, held while its request is on its way. */
 const ReceiptButton = ({
@@ -83,15 +46,15 @@ const SharedReceipt = ({ lead }: { lead: Payment | undefined }) => {
 /** What the row says of its receipt, in a region that stays mounted so a change is announced. */
 const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
   const { t } = useTranslation('pms');
-  const errorText = useReceiptErrorText();
-  const error = state.kind === 'retry' ? errorText(state.error) : null;
 
   return (
     <output
       aria-live="polite"
       className={cn(
         'flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word',
-        error || state.kind === 'unavailable' ? 'text-destructive-text' : 'text-muted-foreground',
+        state.kind === 'retry' || state.kind === 'unavailable'
+          ? 'text-destructive-text'
+          : 'text-muted-foreground',
       )}
     >
       {(state.kind === 'issuing' || state.kind === 'loading') && <Spinner size="sm" />}
@@ -103,13 +66,7 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
           'The eBarimt status could not be read. The payment is recorded: read it again.',
         )}
       {state.kind === 'print' && <span className="sr-only">{t('eBarimt issued')}</span>}
-      {error?.text}
-      {/* Core's own words, as the tax service gave them, after the member's own sentence. */}
-      {error?.reason && (
-        <span className="text-muted-foreground">
-          {t('ebarimt-reason', 'The tax service said:')} <q>{error.reason}</q>
-        </span>
-      )}
+      {state.kind === 'retry' && <ReceiptErrorText error={state.error} />}
     </output>
   );
 };
@@ -144,7 +101,7 @@ const ReceiptAction = ({
     return (
       <ReceiptButton
         icon={IconRefresh}
-        label={t('Retry')}
+        label={t('Read eBarimt again')}
         pending={action.reading}
         onClick={action.reload}
       />

@@ -14,8 +14,8 @@ import type { Payment } from '@/folios/types/folio.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import {
   answeredSince,
-  anyIssuing,
   invoicesOnRows,
+  nextReadIn,
   type ReceiptState,
   type ReceiptFacts,
   receiptChangeKey,
@@ -23,9 +23,6 @@ import {
   type Resent,
   withLive,
 } from '@/folios/utils/receiptStates.ts';
-
-/** How often a receipt on its way is read again. */
-const POLL_MS = 2000;
 
 /** Reads the folio again when its receipts moved on since the last look. */
 const useFolioOnChange = (folioId: string, key: string, read: boolean) => {
@@ -98,8 +95,8 @@ const useAwaited = (folioId: string, paymentIds: readonly string[], liveKey: Que
 /**
  * Each payment's receipt state, read once for all the folio's rows. While a receipt is on its way
  * the payments' receipt fields (`receipt.states`, which also gives the server's time) and core's
- * receipts are read every 2 seconds, and no longer once none is. The folio itself is read again
- * only when either changed.
+ * receipts are read every 2 seconds, and no longer once none is (`nextReadIn`; a failed read is
+ * tried again slower, for a while). The folio itself is read again only when either changed.
  */
 export const usePaymentReceipts = (
   folio: FolioDetail,
@@ -113,19 +110,28 @@ export const usePaymentReceipts = (
 
   const awaited = useAwaited(folio.id, confirmed, liveOptions.queryKey);
 
-  // Asked after each read, from both reads as cached, so polling stops once nothing is on its way.
+  const [openedAt] = useState(() => Date.now());
+
+  // Asked after each read, from both reads as cached: polling stops once nothing is on its way,
+  // and after a failed read goes on slower for a while, from the last good read of the failing one.
   const refetchInterval = () => {
     const list = queryClient.getQueryState(listOptions.queryKey);
     const read = queryClient.getQueryState(liveOptions.queryKey);
+    const failing = [list, read].filter((query) => query?.status === 'error');
 
     const states = statesFrom(
       folio.payments,
-      { data: list?.data, failed: list?.status === 'error' || read?.status === 'error' },
+      { data: list?.data, failed: failing.length > 0 },
       read?.data,
       { resent, awaited },
     );
 
-    return anyIssuing(states) ? POLL_MS : false;
+    const lastGood = Math.min(...failing.map((query) => query?.dataUpdatedAt ?? 0));
+
+    return nextReadIn(states, {
+      unreadSince: failing.length > 0 ? Math.max(lastGood, openedAt) : null,
+      now: Date.now(),
+    });
   };
 
   const receipts = useQuery({ ...listOptions, refetchInterval });
@@ -181,11 +187,22 @@ export const usePaymentReceipt = (
   const print = useReceiptPrint();
   const paymentId = payment.id;
   const queryClient = useQueryClient();
-  const reading = useIsFetching({ queryKey: orpc.receipt.key() }) > 0;
+  // This folio's two reads alone: another folio's polling neither holds the button nor is redone.
+  const input = { input: { folioId: payment.folioId } };
+  const list = orpc.receipt.list.queryKey(input);
+  const states = orpc.receipt.states.queryKey(input);
+
+  const reading =
+    useIsFetching({ queryKey: list, exact: true }) +
+      useIsFetching({ queryKey: states, exact: true }) >
+    0;
 
   return {
-    /** Reads the receipts again after a failed read; nothing is issued. */
-    reload: () => void queryClient.invalidateQueries({ queryKey: orpc.receipt.key() }),
+    /** Reads this folio's receipts again after a failed read; nothing is issued. */
+    reload: () =>
+      void Promise.all(
+        [list, states].map((queryKey) => queryClient.invalidateQueries({ queryKey, exact: true })),
+      ),
     reading,
     issue: () => issue.mutate({ paymentId }),
     // Core holds the receipt, or the invoice is core's own: core sends it again. Otherwise PMS

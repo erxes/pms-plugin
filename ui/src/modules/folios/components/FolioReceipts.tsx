@@ -16,6 +16,7 @@ import { useErrorText } from '~/lib/errors.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { ReceiptErrorText } from '@/folios/components/ReceiptError.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import { receiptOf, buyerOf, inForce } from '@/folios/utils/receiptValues.ts';
@@ -83,7 +84,12 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
       <StatusBadge status={receipt.inactiveAt ? 'cancelled' : receipt.status} />
       {buyerOf(receipt) && <span className="truncate">{buyerOf(receipt)}</span>}
       {receipt.lottery && <span>{`${t('Lottery')} ${receipt.lottery}`}</span>}
-      {receipt.error && <span className="truncate text-destructive-text">{receipt.error}</span>}
+      {/* Core's words, often English, after the member's own sentence, as on the payment's row. */}
+      {receipt.error && (
+        <span className="flex min-w-0 flex-wrap gap-x-1.5 text-destructive-text">
+          <ReceiptErrorText error={receipt.error} />
+        </span>
+      )}
     </span>
   );
 };

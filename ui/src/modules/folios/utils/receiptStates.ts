@@ -177,6 +177,31 @@ export const receiptStateOf = (
 export const anyIssuing = (states: ReadonlyMap<string, ReceiptState>) =>
   [...states.values()].some(({ kind }) => kind === 'issuing');
 
+/** How often a receipt on its way is read again. */
+export const POLL_MS = 2000;
+
+/** After a failed read, how often a receipt that could not be read is read again… */
+export const REREAD_MS = 10_000;
+
+/** …and for how long since the last good read, after which only the row's button reads again. */
+export const REREAD_FOR_MS = 120_000;
+
+/**
+ * When to read the receipts again: soon while one is on its way; slower, for a while, while one
+ * could not be read, so a blip heals by itself; never once each is known. `unreadSince` is the
+ * last good read (or the screen's opening), null while no read is failing.
+ */
+export const nextReadIn = (
+  states: ReadonlyMap<string, ReceiptState>,
+  { unreadSince, now }: { unreadSince: number | null; now: number },
+): number | false => {
+  if (anyIssuing(states)) return POLL_MS;
+
+  const unread = [...states.values()].some(({ kind }) => kind === 'unavailable');
+
+  return unread && unreadSince !== null && now - unreadSince < REREAD_FOR_MS ? REREAD_MS : false;
+};
+
 type LivePayment = Pick<
   ReceiptPayment,
   'id' | 'receiptGroupId' | 'receiptRequestedAt' | 'receiptInvoiceId' | 'receiptError'

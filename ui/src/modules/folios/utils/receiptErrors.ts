@@ -10,6 +10,57 @@ export type ReceiptError =
   | { kind: 'not-given-back'; reason?: string }
   | { kind: 'refused'; reason?: string };
 
+/** A sentence of the `pms` namespace: its key and its English. */
+interface Copy {
+  key: string;
+  defaultValue: string;
+}
+
+/** What each error says to a member who may issue the receipt again. */
+const TO_RETRY: Record<ReceiptError['kind'], Copy> = {
+  'not-answered': {
+    key: 'ebarimt-not-answered',
+    defaultValue: 'The tax service has not answered yet. Retry eBarimt.',
+  },
+  'no-config': {
+    key: 'Set up an eBarimt config for this property',
+    defaultValue: 'Set up an eBarimt config for this property',
+  },
+  'not-given-back': {
+    key: 'ebarimt-not-given-back',
+    defaultValue: 'The eBarimt was not changed after the refund. Retry eBarimt.',
+  },
+  refused: {
+    key: 'ebarimt-refused',
+    defaultValue:
+      'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
+  },
+};
+
+/** The same, to a member who may not: whom to ask, as they get no button to press. */
+const TO_ASK: Record<ReceiptError['kind'], Copy> = {
+  'not-answered': {
+    key: 'ebarimt-not-answered-ask',
+    defaultValue:
+      'The tax service has not answered yet. Ask a member who takes payments to retry eBarimt.',
+  },
+  'no-config': TO_RETRY['no-config'],
+  'not-given-back': {
+    key: 'ebarimt-not-given-back-ask',
+    defaultValue:
+      'The eBarimt was not changed after the refund. Ask a member who takes payments to retry eBarimt.',
+  },
+  refused: {
+    key: 'ebarimt-refused-ask',
+    defaultValue:
+      'The tax service refused the receipt. Ask a member who takes payments to check the eBarimt config and retry eBarimt.',
+  },
+};
+
+/** The sentence said before core's own words: what to do, or whom to ask when `canRetry` is not. */
+export const receiptErrorCopy = (said: ReceiptError, canRetry: boolean): Copy =>
+  (canRetry ? TO_RETRY : TO_ASK)[said.kind];
+
 /** `error` null: the tax service has not answered in time. */
 export const receiptErrorOf = (error: string | null): ReceiptError => {
   if (error === null) return { kind: 'not-answered' };

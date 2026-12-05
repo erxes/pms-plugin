@@ -41,7 +41,7 @@ describe('a payment row whose receipt could not be read', () => {
     const states = receiptStatesOf([recorded], facts([], { now: null, failed: true }));
 
     expect(states.get('pay-1')).toEqual({ kind: 'unavailable' });
-    // Nothing is on its way any more: the reads stop until the member reads again.
+    // Nothing is on its way any more: no 2-second polling, only slower re-reads (`nextReadIn`).
     expect(anyIssuing(states)).toBe(false);
   });
 
