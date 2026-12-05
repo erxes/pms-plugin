@@ -17,7 +17,7 @@ import { closeAfterPayment } from './groups.ts';
 import { announcePayment } from './announce.ts';
 import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
-import { queuePaymentReceipt, receiptable } from './paymentReceipts.ts';
+import { queuePaymentReceipt } from './paymentReceipts.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
@@ -118,7 +118,7 @@ export const savePayment = async (
 
   const payment = found(saved, 'payment');
 
-  if (queueReceipt && receiptable(payment, folio)) {
+  if (queueReceipt) {
     await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
   }
 

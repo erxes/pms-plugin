@@ -115,7 +115,7 @@ const importFolio = async (
           folioId: folio.id,
           paidAmount: payment.amount,
           refundedAmount: payment.status === 'refunded' ? payment.amount : 0,
-          idempotencyKey: `import:${externalId}`,
+          idempotencyKey: keyOf(externalId),
           createdAt: paidAt,
           createdBy: member.userId,
         };

@@ -270,11 +270,25 @@ const FAKE_EBARIMT_CONFIGS = [
   updatedAt: '2026-01-01',
 }));
 
+const configs = new Map<string, typeof FAKE_EBARIMT_CONFIGS>();
+
+/** Replaces the organisation's eBarimt configs in core; none given puts the usual ones back. */
+export const setEbarimtConfigs = (org: string, ids?: string[]) => {
+  if (ids)
+    configs.set(
+      org,
+      FAKE_EBARIMT_CONFIGS.filter((config) => ids.includes(config.id)),
+    );
+  else configs.delete(org);
+};
+
+export const ebarimtConfigsOf = (org: string) => configs.get(org) ?? FAKE_EBARIMT_CONFIGS;
+
 export const fakeEbarimt = (org: string) => {
   const data = dataOf(org);
 
   return {
-    configs: async () => ({ data: FAKE_EBARIMT_CONFIGS }),
+    configs: async () => ({ data: ebarimtConfigsOf(org) }),
     receipts: async ({ referenceId }: { referenceId?: string }) => ({
       data: data.receipts.filter((receipt) => receipt.referenceId === referenceId).toReversed(),
     }),

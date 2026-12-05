@@ -1,14 +1,11 @@
-import { ORPCError } from '@orpc/server';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { refusedByCore } from '#/lib/errors.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { pendingOf, syncInvoice } from './invoices.ts';
 
 const Payload = z.object({ folioId: z.string() });
-
-const refused = (error: unknown) =>
-  error instanceof ORPCError && error.status >= 400 && error.status < 500;
 
 /**
  * The job: cancels each pending invoice in core and keeps core's answer. One core will not
@@ -23,7 +20,7 @@ export const cancelPendingInvoices = async (orgId: string, payload: Record<strin
     if (!invoiceId) return;
 
     const invoice = await payments.cancelInvoice({ id: invoiceId }).catch((error: unknown) => {
-      if (!refused(error)) throw error;
+      if (!refusedByCore(error)) throw error;
 
       return payments.getInvoice({ id: invoiceId });
     });

@@ -5,8 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { reservationColumns } from '#/modules/reservations/models/model.ts';
-import { ORPCError } from '@orpc/server';
-import { fail } from '#/lib/errors.ts';
+import { fail, refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 
 /**
@@ -15,9 +14,7 @@ import { logger } from '#/runtime/logger.ts';
  * the caller hears to ask the hotel. A core that is down goes on as it is.
  */
 export const hideCoreRefusal = (error: unknown): never => {
-  const refused = error instanceof ORPCError && error.status >= 400 && error.status < 500;
-
-  if (!refused) throw error;
+  if (!refusedByCore(error)) throw error;
 
   logger.warn({ err: error }, 'core refused a website call');
 

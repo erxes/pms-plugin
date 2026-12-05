@@ -1,6 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import { dataOf, type FakeInvoice, issueReceipt, refusalOf, shown } from './fake-payments.ts';
+import {
+  dataOf,
+  ebarimtConfigsOf,
+  type FakeInvoice,
+  issueReceipt,
+  refusalOf,
+  shown,
+} from './fake-payments.ts';
 
 // Core's payments recorded as taken outside a gateway, in memory for fake-core.ts.
 
@@ -24,7 +31,20 @@ const loseAnswer = (org: string) => {
   throw new Error('timeout');
 };
 
-/** Core records money taken as a paid invoice and issues its eBarimt receipt. */
+/** The config core issues on, the one named or else the default, if it is on. */
+const issuingConfig = (org: string, ebarimtId: string | undefined) => {
+  const configs = ebarimtConfigsOf(org);
+
+  const config =
+    configs.find((each) => each.id === ebarimtId) ?? configs.find((each) => each.isDefault);
+
+  return config?.status === 'active' ? config : null;
+};
+
+/**
+ * Core records money taken as a paid invoice and issues its eBarimt receipt. With no config on,
+ * it records the money and issues nothing, without a word.
+ */
 export const fakeRecordPayment =
   (org: string) =>
   async (input: {
@@ -69,7 +89,7 @@ export const fakeRecordPayment =
 
     if (input.dedupeKey) data.keyed.set(input.dedupeKey, invoice);
 
-    issueReceipt(org, invoice.id);
+    if (issuingConfig(org, input.ebarimtId)) issueReceipt(org, invoice.id);
     loseAnswer(org);
 
     return shown(invoice);

@@ -8,7 +8,7 @@ import { checks, DISCOUNT_KINDS } from '#/db/schema/checks.ts';
 import { writes } from '#/orpc.ts';
 import { type FolioPaymentRow, lockFolio } from '#/modules/folios/models/model.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
-import { queuePaymentReceipt, receiptable } from '#/modules/folios/services/paymentReceipts.ts';
+import { queuePaymentReceipt } from '#/modules/folios/services/paymentReceipts.ts';
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
@@ -137,7 +137,7 @@ const pay = writes(PERMISSIONS.paymentManage)
 
     const [first] = recorded;
 
-    if (first && recorded.some((payment) => receiptable(payment, folio))) {
+    if (first) {
       await queuePaymentReceipt(tx, member.orgId, first.id);
     }
 

@@ -9,6 +9,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { fail, found, fromCore } from '#/lib/errors.ts';
 import { callsCore, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
+import { logger } from '#/runtime/logger.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
 import {
   queuePaymentReceipt,
@@ -190,7 +191,15 @@ const issue = callsCore(PERMISSIONS.paymentManage)
       return payment;
     });
 
-    await syncPaymentReceipt(member.orgId, { receiptGroupId });
+    // Core not answering leaves the payment being issued: the queued job tries again.
+    await syncPaymentReceipt(member.orgId, { receiptGroupId }).catch((error: unknown) => {
+      logger.warn(
+        { err: error, orgId: member.orgId, receiptGroupId },
+        'a payment receipt waits for its job to retry',
+      );
+
+      return 0;
+    });
 
     return withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
   });
