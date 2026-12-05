@@ -1,9 +1,10 @@
 import type { Invoice } from '@erxes/core-contract';
-import { and, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
+import { refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type GroupRow, RECEIPT_REFERENCE, receiptable, rowsOf } from './receiptGroups.ts';
 
@@ -28,11 +29,7 @@ const keptOf = (rows: GroupRow[], invoiceId: string) =>
  * start from the same point, a repeated delivery or a retry after a lost answer, give back once;
  * a run that finds core moved on goes again from there. Returns how many refunds it made.
  */
-export const giveBack = async (
-  orgId: string,
-  receiptGroupId: string,
-  invoice: Held,
-): Promise<number> => {
+const giveBack = async (orgId: string, receiptGroupId: string, invoice: Held): Promise<number> => {
   const rows = await withOrg(orgId, (tx) => rowsOf(tx, receiptGroupId));
   const kept = keptOf(rows, invoice.id);
   const due = heldBy(invoice) - kept;
@@ -58,6 +55,57 @@ export const giveBack = async (
   if (after.refundedAmount <= invoice.refundedAmount) return 0;
 
   return 1 + (await giveBack(orgId, receiptGroupId, after));
+};
+
+/** Shown on the payments whose receipt core did not replace or return, with how to fix it. */
+export const NOT_GIVEN_BACK = 'eBarimt receipt not updated after refund: retry';
+
+/** Keeps `receiptError` on the group's issued payments: what went wrong, or null once in step. */
+const keepGiveBackError = (orgId: string, receiptGroupId: string, receiptError: string | null) =>
+  withOrg(orgId, (tx) =>
+    tx
+      .update(folioPayments)
+      .set({ receiptError })
+      .where(
+        and(
+          eq(folioPayments.receiptGroupId, receiptGroupId),
+          isNotNull(folioPayments.receiptInvoiceId),
+          // Clearing touches only the payments that show an error.
+          receiptError === null ? isNotNull(folioPayments.receiptError) : undefined,
+        ),
+      ),
+  );
+
+/**
+ * Brings the group's issued receipt in step with its payments. A failure, core refusing or not
+ * answering, is kept on the payments so the desk sees it and can retry with `receipt.issue` once
+ * the job's own retries are spent; an error core did not refuse is rethrown, so the job retries.
+ */
+export const followRefunds = async (
+  orgId: string,
+  receiptGroupId: string,
+  invoiceOf: () => Promise<Held>,
+) => {
+  try {
+    const made = await giveBack(orgId, receiptGroupId, await invoiceOf());
+
+    await keepGiveBackError(orgId, receiptGroupId, null);
+
+    return made;
+  } catch (error) {
+    const refused = refusedByCore(error);
+
+    logger.warn({ err: error, orgId, receiptGroupId }, 'a payment receipt was not given back');
+    await keepGiveBackError(
+      orgId,
+      receiptGroupId,
+      refused ? `${NOT_GIVEN_BACK} (${error.message})` : NOT_GIVEN_BACK,
+    );
+
+    if (refused) return 0;
+
+    throw error;
+  }
 };
 
 const Recorded = z.object({ paymentIds: z.array(z.string()) });

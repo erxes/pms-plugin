@@ -159,6 +159,19 @@ describe('the eBarimt receipt of a refunded payment', () => {
     await expect(activeReceipts(client, folio.id)).resolves.toMatchObject([
       { totalAmount: 15_000_00 },
     ]);
+
+    // A later refund gives back only itself: the first was never in core's invoice.
+    await client.payment.refundRecorded({
+      paymentId: payment.id,
+      amount: 5_000_00,
+      reason: 'Overpaid again',
+    });
+    await runQueuedJobs(org);
+
+    expect(refundsOf(org)).toMatchObject([{ amount: 5_000_00, method: 'manual' }]);
+    await expect(activeReceipts(client, folio.id)).resolves.toMatchObject([
+      { totalAmount: 10_000_00 },
+    ]);
   });
 
   it('removing a payment before its receipt is issued issues nothing', async () => {
@@ -177,6 +190,14 @@ describe('the eBarimt receipt of a refunded payment', () => {
 
     expect(invoicesOf(org, RECEIPTS)).toEqual([]);
     await expect(client.receipt.list({ folioId: folio.id })).resolves.toEqual([]);
+    await expect(paymentOf(client, folio.id, payment.id)).resolves.toMatchObject({
+      receiptInvoiceId: null,
+      receiptError: null,
+    });
+    // With no receipt to fix, the desk cannot ask for one either.
+    await expect(client.receipt.issue({ paymentId: payment.id })).rejects.toMatchObject({
+      code: 'NOT_RECEIPTABLE',
+    });
   });
 
   it('a payment from before receipts were automatic, refunded in part, asks for none', async () => {

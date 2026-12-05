@@ -160,8 +160,9 @@ const email = callsCore(PERMISSIONS.paymentManage)
 
 /**
  * Issues the eBarimt receipt of a payment taken at the desk, with the others taken with it, now:
- * one recorded before receipts came from payments, or one core refused. A receipt already issued
- * is kept, so asking twice is safe.
+ * one recorded before receipts came from payments, or one core refused. An issued receipt is
+ * brought in step with what its payments still hold, as after a refund core missed, even when the
+ * payment itself was refunded or removed. A receipt in step is kept, so asking twice is safe.
  */
 const issue = callsCore(PERMISSIONS.paymentManage)
   .route({
@@ -179,7 +180,8 @@ const issue = callsCore(PERMISSIONS.paymentManage)
         .from(folios)
         .where(eq(folios.id, payment.folioId));
 
-      if (!receiptable(payment, found(folio, 'folio'))) {
+      // An issued receipt can always be brought in step again, as after a refund core missed.
+      if (!payment.receiptInvoiceId && !receiptable(payment, found(folio, 'folio'))) {
         throw fail('NOT_RECEIPTABLE', 'This payment does not get an eBarimt receipt');
       }
 

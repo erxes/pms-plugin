@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { enqueueJob } from '@erxes/plugin-sdk';
-import { and, eq, inArray, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PAYMENT_RECEIPT_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -8,7 +8,7 @@ import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { ebarimtConfigs, paymentChoiceOf } from './gateways.ts';
-import { giveBack, lostRecord } from './receiptRefunds.ts';
+import { followRefunds, lostRecord } from './receiptRefunds.ts';
 import {
   type CoreMethod,
   coreMethodOf,
@@ -170,8 +170,30 @@ const issue = async (orgId: string, receiptGroupId: string, group: Group) => {
 const invoiceFor = async (orgId: string, receiptGroupId: string, rows: GroupRow[]) => {
   const group = await withOrg(orgId, (tx) => groupOf(tx, rows));
 
-  // Nothing left to issue for: core may still hold one whose answer was lost before the refund.
-  if (!group) return lostRecord(orgId, rows);
+  if (!group) {
+    // Nothing left to issue for: core may still hold one whose answer was lost before the refund.
+    const lost = await lostRecord(orgId, rows);
+
+    // Otherwise there is no receipt to fix, so an old refusal has nothing left to retry.
+    if (!lost) {
+      await withOrg(orgId, (tx) =>
+        tx
+          .update(folioPayments)
+          .set({ receiptError: null })
+          .where(
+            and(
+              inArray(
+                folioPayments.id,
+                rows.map(({ id }) => id),
+              ),
+              isNotNull(folioPayments.receiptError),
+            ),
+          ),
+      );
+    }
+
+    return lost;
+  }
 
   return issue(orgId, receiptGroupId, group).catch(async (error: unknown) => {
     if (!refusedByCore(error)) throw error;
@@ -194,11 +216,13 @@ export const syncPaymentReceipt = async (orgId: string, payload: Record<string, 
   const rows = await withOrg(orgId, (tx) => rowsOf(tx, receiptGroupId));
   const issued = rows.find(({ receiptInvoiceId }) => receiptInvoiceId)?.receiptInvoiceId;
 
-  const invoice = issued
-    ? await core.forOrg(orgId).payments.getInvoice({ id: issued })
-    : await invoiceFor(orgId, receiptGroupId, rows);
+  if (issued) {
+    return followRefunds(orgId, receiptGroupId, () =>
+      core.forOrg(orgId).payments.getInvoice({ id: issued }),
+    );
+  }
 
-  if (!invoice) return 0;
+  const invoice = await invoiceFor(orgId, receiptGroupId, rows);
 
-  return (issued ? 0 : 1) + (await giveBack(orgId, receiptGroupId, invoice));
+  return invoice ? 1 + (await followRefunds(orgId, receiptGroupId, async () => invoice)) : 0;
 };

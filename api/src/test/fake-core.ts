@@ -8,7 +8,7 @@ import { fakeRefund } from './fake-refunds.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
 import { fakeVault, reportIntegration } from './fake-vault.ts';
-import { assertUp, changed, dataOf, missing, now, type OrgData } from './fake-org-data.ts';
+import { assertUp, changed, dataOf, missing, now, type OrgData, whileUp } from './fake-org-data.ts';
 
 const blankCustomer = (fields: Partial<Customer>): Customer => ({
   id: randomUUID(),
@@ -282,6 +282,7 @@ export const setPlanAccess = (org: string, access: 'full' | 'warning' | 'read_on
 export const fakeCore = {
   forOrg: (org: string) => {
     const data = dataOf(org);
+    const payments = fakePayments(org);
 
     return {
       customers: customers(data),
@@ -292,9 +293,12 @@ export const fakeCore = {
       files: files(data),
       ...fakeAudience(data),
       payments: {
-        ...fakePayments(org),
+        ...payments,
         recordPayment: fakeRecordPayment(org),
-        refund: fakeRefund(org),
+        // What a receipt's refund reads and does fails while core is down.
+        getInvoice: whileUp(data, payments.getInvoice),
+        invoices: whileUp(data, payments.invoices),
+        refund: whileUp(data, fakeRefund(org)),
       },
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
