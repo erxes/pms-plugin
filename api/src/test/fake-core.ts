@@ -3,6 +3,7 @@ import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { fakeAudience } from './fake-audience.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
+import { fakeRecordPayment } from './fake-recorded.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
 import { fakeVault, reportIntegration } from './fake-vault.ts';
@@ -289,7 +290,7 @@ export const fakeCore = {
       },
       files: files(data),
       ...fakeAudience(data),
-      payments: fakePayments(org),
+      payments: { ...fakePayments(org), recordPayment: fakeRecordPayment(org) },
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
       secrets: fakeVault(org),

@@ -6,8 +6,9 @@ import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { checks, DISCOUNT_KINDS } from '#/db/schema/checks.ts';
 import { writes } from '#/orpc.ts';
-import { lockFolio } from '#/modules/folios/models/model.ts';
+import { type FolioPaymentRow, lockFolio } from '#/modules/folios/models/model.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
+import { queuePaymentReceipt, receiptable } from '#/modules/folios/services/paymentReceipts.ts';
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
@@ -37,18 +38,20 @@ const bill = writes(PERMISSIONS.checkWork)
     return loadCheck(tx, input.id);
   });
 
-/** Runs `step` on each value, one after the other: each payment reads the balance the last left. */
-const inTurn = async <T>(
+/**
+ * Runs `step` on each value, one after the other, with what the earlier steps returned: each
+ * payment reads the balance the last left.
+ */
+const inTurn = async <T, R>(
   values: T[],
-  step: (value: T, index: number) => Promise<unknown>,
-  index = 0,
-): Promise<void> => {
-  const value = values[index];
+  step: (value: T, earlier: R[]) => Promise<R>,
+  earlier: R[] = [],
+): Promise<R[]> => {
+  const value = values[earlier.length];
 
-  if (value === undefined) return;
+  if (value === undefined) return earlier;
 
-  await step(value, index);
-  await inTurn(values, step, index + 1);
+  return inTurn(values, step, [...earlier, await step(value, earlier)]);
 };
 
 /**
@@ -121,12 +124,22 @@ const pay = writes(PERMISSIONS.paymentManage)
       });
     }
 
-    await inTurn(input.payments, (payment, index) =>
-      recordPayment(tx, member, folio, {
-        ...payment,
-        idempotencyKey: `${input.idempotencyKey}:${index}`,
-      }),
+    // The payments handed over together get one eBarimt receipt, asked for once they are all in.
+    const recorded = await inTurn(input.payments, (payment, earlier: FolioPaymentRow[]) =>
+      recordPayment(
+        tx,
+        member,
+        folio,
+        { ...payment, idempotencyKey: `${input.idempotencyKey}:${earlier.length}` },
+        { receiptGroupId: earlier[0]?.id, queueReceipt: false },
+      ),
     );
+
+    const [first] = recorded;
+
+    if (first && recorded.some((payment) => receiptable(payment, folio))) {
+      await queuePaymentReceipt(tx, member.orgId, first.id);
+    }
 
     return loadCheck(tx, input.id);
   });

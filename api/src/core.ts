@@ -20,6 +20,9 @@ export const REMIND_JOB = 'remind';
 
 export const VOID_INVOICES_JOB = 'void_invoices';
 
+/** Issues the eBarimt receipt of payments recorded together (`modules/folios/services/paymentReceipts.ts`). */
+export const PAYMENT_RECEIPT_JOB = 'payment_receipt';
+
 export const ACCOUNTING_POST_JOB = 'accounting_post';
 export const ACCOUNTING_BACKFILL_JOB = 'accounting_backfill';
 
@@ -181,6 +184,7 @@ export const manifest = {
     { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: DAY_CLOSE_JOB, cron: '5 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: VOID_INVOICES_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
+    { name: PAYMENT_RECEIPT_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: CHANNEL_PUSH_JOB, retry: { attempts: 10, delay: 30, maxDelay: 900 } },
     { name: CHANNEL_BOOKING_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     {

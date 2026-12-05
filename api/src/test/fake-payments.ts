@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 
 // Core's payment invoices and eBarimt receipts, in memory for fake-core.ts.
 
-interface FakeInvoice {
+export interface FakeInvoice {
   id: string;
   amount: number;
   referenceType: string | null;
@@ -17,6 +17,9 @@ interface FakeInvoice {
   expiresInMinutes: number | null;
   gatewayId: string | null;
   ebarimtId: string | null;
+  // Set on a payment recorded as taken: how it was taken, and each method's share of a split.
+  method?: string;
+  methodSplit?: { method: string; amount: number }[] | null;
 }
 
 type FakeReceipt = Pick<
@@ -50,7 +53,7 @@ interface PaymentData {
 
 const orgs = new Map<string, PaymentData>();
 
-const dataOf = (org: string) => {
+export const dataOf = (org: string) => {
   const known = orgs.get(org);
 
   if (known) return known;
@@ -87,10 +90,16 @@ const printable = (data: PaymentData, id: string) => {
 
 const refusals = new Map<string, string>();
 
-/** Core refuses the organisation's next invoices with `message`, as when its gateway does. */
-export const refuseInvoices = (org: string, message: string) => {
-  refusals.set(org, message);
+/**
+ * Core refuses the organisation's next invoices and recorded payments with `message`, as when its
+ * gateway or eBarimt does; null takes the refusal back.
+ */
+export const refuseInvoices = (org: string, message: string | null) => {
+  if (message === null) refusals.delete(org);
+  else refusals.set(org, message);
 };
+
+export const refusalOf = (org: string) => refusals.get(org);
 
 const holds = new Map<string, { waiting: number; open: Promise<void>; release: () => void }>();
 
@@ -227,7 +236,7 @@ const statusOf = (invoice: FakeInvoice) => {
   return invoice.cancelled ? 'cancelled' : 'pending';
 };
 
-const shown = (invoice: FakeInvoice) => ({
+export const shown = (invoice: FakeInvoice) => ({
   ...invoice,
   status: statusOf(invoice),
   paidAmount: invoice.paid ? invoice.amount : null,
@@ -310,6 +319,10 @@ export const fakeEbarimt = (org: string) => {
 export const emailedReceipts = (org: string) => dataOf(org).emailed;
 
 export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get(id);
+
+/** The organisation's invoices in core recorded under `referenceType`. */
+export const invoicesOf = (org: string, referenceType: string) =>
+  [...dataOf(org).invoices.values()].filter((invoice) => invoice.referenceType === referenceType);
 
 /** The organisation's invoices a payer could still pay in core. */
 export const payableInvoices = (org: string) =>

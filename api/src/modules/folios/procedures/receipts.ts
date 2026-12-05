@@ -1,12 +1,20 @@
 import { EbarimtReceiptStatus, PrintedReceipt, TaxBuyer } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { folios } from '#/db/schema/folios.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { fail, fromCore } from '#/lib/errors.ts';
+import { fail, found, fromCore } from '#/lib/errors.ts';
 import { callsCore, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
+import { FolioPayment, loadPayment } from '../models/model.ts';
+import {
+  queuePaymentReceipt,
+  receiptable,
+  syncPaymentReceipt,
+} from '../services/paymentReceipts.ts';
 import { invoiceOf } from './invoicePayments.ts';
 
 /** A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. */
@@ -152,4 +160,39 @@ const email = callsCore(PERMISSIONS.paymentManage)
     return { ok: true as const };
   });
 
-export const receiptProcedures = { list, setBuyer, resend, print, email };
+/**
+ * Issues the eBarimt receipt of a payment taken at the desk, with the others taken with it, now:
+ * one recorded before receipts came from payments, or one core refused. A receipt already issued
+ * is kept, so asking twice is safe.
+ */
+const issue = callsCore(PERMISSIONS.paymentManage)
+  .route({
+    summary:
+      'Issue the eBarimt receipt of a cash, card or bank transfer payment through core, once',
+  })
+  .input(z.object({ paymentId: Id }))
+  .output(FolioPayment)
+  .handler(async ({ input, context: { member } }) => {
+    const { receiptGroupId } = await withOrg(member.orgId, async (tx) => {
+      const payment = await loadPayment(tx, input.paymentId);
+
+      const [folio] = await tx
+        .select({ currency: folios.currency })
+        .from(folios)
+        .where(eq(folios.id, payment.folioId));
+
+      if (!receiptable(payment, found(folio, 'folio'))) {
+        throw fail('NOT_RECEIPTABLE', 'This payment does not get an eBarimt receipt');
+      }
+
+      await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+
+      return payment;
+    });
+
+    await syncPaymentReceipt(member.orgId, { receiptGroupId });
+
+    return withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
+  });
+
+export const receiptProcedures = { list, setBuyer, resend, print, email, issue };

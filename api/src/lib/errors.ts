@@ -197,6 +197,7 @@ export const ERRORS = {
   REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int() }) },
   HAS_REFUNDS: { status: 409 },
   NOT_AN_INVOICE: { status: 409 },
+  NOT_RECEIPTABLE: { status: 400 },
   NOT_MOVABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },

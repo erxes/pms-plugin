@@ -101,6 +101,14 @@ export const folioPayments = table(
     status: text({ enum: PAYMENT_STATUSES }).notNull().default('pending'),
     idempotencyKey: text(),
     createdBy: text().notNull(),
+    // Payments taken in one confirmation share one eBarimt receipt: the first payment's id.
+    receiptGroupId: text().notNull(),
+    // Null: recorded before receipts were issued from payments, or never eligible for one.
+    receiptRequestedAt: timestamp({ withTimezone: true }),
+    // Core's recorded invoice its receipt was issued from, shared by the group.
+    receiptInvoiceId: text(),
+    // Why core refused to issue it, until it is issued.
+    receiptError: text(),
   },
   (t) => [
     uniqueIndex('pms_folio_payments_org_folio_idempotency_key').on(
@@ -112,6 +120,7 @@ export const folioPayments = table(
       .on(t.orgId, t.invoiceId)
       .where(sql`${t.invoiceId} is not null`),
     index('pms_folio_payments_org_folio_idx').on(t.orgId, t.folioId),
+    index('pms_folio_payments_receipt_group_idx').on(t.orgId, t.receiptGroupId),
     foreignKey({
       name: 'pms_folio_payments_folio_fk',
       columns: [t.orgId, t.folioId],

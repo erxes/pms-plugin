@@ -216,9 +216,13 @@ export const saveInvoice = async (
   folioId: string,
   invoice: Pick<Invoice, 'id' | 'amount'>,
 ) => {
+  const id = randomUUID();
+
   await tx
     .insert(folioPayments)
     .values({
+      id,
+      receiptGroupId: id,
       orgId: member.orgId,
       folioId,
       method: 'invoice',

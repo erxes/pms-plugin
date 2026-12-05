@@ -14,6 +14,7 @@ import {
   core,
   MTO_PUSH_JOB,
   NOTIFY_JOB,
+  PAYMENT_RECEIPT_JOB,
   REMIND_JOB,
   VOID_INVOICES_JOB,
 } from '#/core.ts';
@@ -27,6 +28,7 @@ import { INVOICE_REFERENCE, syncInvoice } from '#/modules/folios/services/invoic
 import { closeDays } from '#/modules/days/services/close.ts';
 import { backfillPostings, postToAccounting } from '#/modules/accounting/jobs.ts';
 import { cancelPendingInvoices } from '#/modules/folios/services/pending.ts';
+import { syncPaymentReceipt } from '#/modules/folios/services/paymentReceipts.ts';
 import { pushChannel } from '#/modules/channels/services/push.ts';
 import { reconcileChannels } from '#/modules/channels/services/reconcile.ts';
 import { takeBooking } from '#/modules/channels/services/take.ts';
@@ -236,6 +238,7 @@ const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => 
   [REMIND_JOB]: async (orgId) => (await settleBlocks(orgId)) + (await sendReminders(orgId)),
   [DAY_CLOSE_JOB]: (orgId) => closeDays(orgId),
   [VOID_INVOICES_JOB]: cancelPendingInvoices,
+  [PAYMENT_RECEIPT_JOB]: syncPaymentReceipt,
   [CHANNEL_PUSH_JOB]: pushChannel,
   [CHANNEL_BOOKING_JOB]: takeBooking,
   [CHANNEL_RECONCILE_JOB]: reconcileChannels,
