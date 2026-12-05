@@ -25,6 +25,7 @@ import { LineRow } from '~/components/LineRow.tsx';
 import { EmailReceiptForm, FolioReceipts, ReceiptBuyerForm } from './FolioReceipts.tsx';
 import { usePaymentReceipts } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
+import type { ReceiptState } from '@/folios/utils/receiptStates.ts';
 import { PaymentReceiptAction } from './PaymentReceipt.tsx';
 import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
@@ -158,20 +159,15 @@ const ActiveForm = ({
   );
 };
 
+/** The receipt a payment row prints, which its menu also emails. */
+const printedBy = (state: ReceiptState, receipts: Receipt[] | undefined) =>
+  state.kind === 'print' ? receipts?.find(({ id }) => id === state.receiptId) : undefined;
+
 const Payments = ({ folio }: { folio: FolioDetail }) => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
   const [active, setActive] = useState<Active | null>(null);
-  const { receipts, stateOf } = usePaymentReceipts(folio);
-
-  // The receipt each row prints, which the receipts below then leave out.
-  const printed = new Map(
-    folio.payments.flatMap((payment) => {
-      const state = stateOf(payment.id);
-
-      return state?.kind === 'print' ? [[payment.id, state.receiptId] as const] : [];
-    }),
-  );
+  const { receipts, stateOf, onRows, resend } = usePaymentReceipts(folio);
 
   if (active) {
     return (
@@ -202,12 +198,14 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
                 payment={payment}
                 state={stateOf(payment.id)}
                 payments={folio.payments}
+                stateOf={stateOf}
+                onResent={resend}
               />
             }
             actions={
               <PaymentActions
                 payment={payment}
-                receipt={receipts.data?.find(({ id }) => id === printed.get(payment.id))}
+                receipt={printedBy(stateOf(payment.id), receipts.data)}
                 editable={folio.status === 'open'}
                 onOpen={setActive}
               />
@@ -217,7 +215,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
       </RecordRows>
       <FolioReceipts
         folio={folio}
-        shown={new Set(printed.values())}
+        onRows={onRows}
         onEmail={(receipt) => setActive({ kind: 'email', receipt })}
       />
     </TabBody>

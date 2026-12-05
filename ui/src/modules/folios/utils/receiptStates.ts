@@ -1,0 +1,210 @@
+import type { Payment } from '@/folios/types/folio.ts';
+import type { Receipt } from '@/folios/types/receipt.ts';
+import { inForce } from '@/folios/utils/receiptValues.ts';
+
+/** What a payment row offers for its eBarimt receipt. */
+export type ReceiptState =
+  | { kind: 'none' }
+  // Core's receipts are being read, or could not be read.
+  | { kind: 'loading' }
+  | { kind: 'unavailable' }
+  | { kind: 'issue' }
+  | { kind: 'issuing' }
+  | { kind: 'print'; receiptId: string }
+  // `error` null: the tax service has not answered in time. `failedReceiptId`: the receipt core
+  // holds as failed, which core sends again; otherwise PMS issues it (`receipt.issue`).
+  | { kind: 'retry'; error: string | null; failedReceiptId: string | null }
+  // One receipt for payments taken together: its action is on the `leadId` row.
+  | { kind: 'grouped'; leadId: string };
+
+export type ReceiptPayment = Pick<
+  Payment,
+  | 'id'
+  | 'method'
+  | 'status'
+  | 'amount'
+  | 'invoiceId'
+  | 'receiptable'
+  | 'receiptGroupId'
+  | 'receiptRequestedAt'
+  | 'receiptInvoiceId'
+  | 'receiptError'
+>;
+
+/** A receipt sent again from this screen: the failed try it replaces, and when, server time. */
+export interface Resent {
+  receiptId: string | null;
+  at: number;
+}
+
+export interface ReceiptFacts {
+  /** Core's receipts for the folio; undefined until read. */
+  receipts: Receipt[] | undefined;
+  /** Core's receipts could not be read. */
+  failed?: boolean;
+  /** The server's time at its last answer; null until it answered. */
+  now: number | null;
+  /** By invoice id. */
+  resent?: ReadonlyMap<string, Resent>;
+}
+
+/** How long a receipt may be on its way, by the server's clock, before the row offers a retry. */
+export const RECEIPT_WAIT_MS = 60_000;
+
+const NONE = new Map<string, Resent>();
+
+/** Waiting since `askedAt`: on its way, or not answered in time. */
+const waitingSince = (askedAt: number, now: number | null): ReceiptState =>
+  now !== null && now - askedAt > RECEIPT_WAIT_MS
+    ? { kind: 'retry', error: null, failedReceiptId: null }
+    : { kind: 'issuing' };
+
+/** What core's receipts say of the invoice's receipt; null when they say nothing yet. */
+const coreStateOf = (
+  invoiceId: string,
+  { receipts, failed, resent = NONE }: ReceiptFacts,
+): ReceiptState | null => {
+  if (!receipts) return { kind: failed ? 'unavailable' : 'loading' };
+
+  const puts = receipts.filter(
+    (receipt) => receipt.kind === 'put' && receipt.invoiceId === invoiceId && !receipt.inactiveAt,
+  );
+
+  const current = puts.find(inForce);
+
+  if (current) return { kind: 'print', receiptId: current.id };
+
+  // A failed try sent again from here waits for core's next one.
+  const refused = puts.find(
+    (receipt) => receipt.status === 'failed' && receipt.id !== resent.get(invoiceId)?.receiptId,
+  );
+
+  return refused ? { kind: 'retry', error: refused.error, failedReceiptId: refused.id } : null;
+};
+
+/** A payment's receipt state on its own. */
+const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState => {
+  // Set by PMS on a refusal, a missing config or a refund core missed, cancelled rows included.
+  if (payment.receiptError !== null) {
+    return { kind: 'retry', error: payment.receiptError, failedReceiptId: null };
+  }
+
+  const gateway = payment.method === 'invoice';
+
+  // A gateway invoice gets its receipt once paid; a recorded payment while it still holds money.
+  if (gateway ? payment.status !== 'paid' : !payment.receiptable) return { kind: 'none' };
+
+  const invoiceId = payment.receiptInvoiceId ?? payment.invoiceId;
+  const core = invoiceId === null ? null : coreStateOf(invoiceId, facts);
+
+  if (core) return core;
+
+  if (gateway) {
+    // Core issues a gateway invoice's receipt itself, or none when it was turned off.
+    const resent = invoiceId === null ? undefined : facts.resent?.get(invoiceId);
+
+    return resent ? waitingSince(resent.at, facts.now) : { kind: 'none' };
+  }
+
+  // Recorded before receipts came from payments.
+  if (!payment.receiptRequestedAt) {
+    return payment.receiptInvoiceId
+      ? { kind: 'retry', error: null, failedReceiptId: null }
+      : { kind: 'issue' };
+  }
+
+  return waitingSince(payment.receiptRequestedAt.getTime(), facts.now);
+};
+
+/**
+ * Each payment's receipt state, by payment id. Payments confirmed together share one receipt:
+ * the largest of them (the first on a tie) carries its action, the others point to it.
+ */
+export const receiptStatesOf = (
+  payments: ReceiptPayment[],
+  facts: ReceiptFacts,
+): Map<string, ReceiptState> => {
+  const states = new Map(payments.map((payment) => [payment.id, ownStateOf(payment, facts)]));
+  const leads = new Map<string, ReceiptPayment>();
+
+  for (const payment of payments) {
+    const lead = leads.get(payment.receiptGroupId);
+
+    if (states.get(payment.id)?.kind !== 'none' && (!lead || payment.amount > lead.amount)) {
+      leads.set(payment.receiptGroupId, payment);
+    }
+  }
+
+  for (const payment of payments) {
+    const lead = leads.get(payment.receiptGroupId);
+
+    if (lead && lead.id !== payment.id && states.get(payment.id)?.kind !== 'none') {
+      states.set(payment.id, { kind: 'grouped', leadId: lead.id });
+    }
+  }
+
+  return states;
+};
+
+/** One payment's receipt state, among the folio's `payments` it may share a receipt with. */
+export const receiptStateOf = (
+  payment: ReceiptPayment,
+  facts: ReceiptFacts,
+  payments: ReceiptPayment[] = [payment],
+): ReceiptState => receiptStatesOf(payments, facts).get(payment.id) ?? { kind: 'none' };
+
+/** Whether a receipt is on its way, so its state is read again: polling stops once none is. */
+export const anyIssuing = (states: ReadonlyMap<string, ReceiptState>) =>
+  [...states.values()].some(({ kind }) => kind === 'issuing');
+
+type LivePayment = Pick<
+  ReceiptPayment,
+  'id' | 'receiptGroupId' | 'receiptRequestedAt' | 'receiptInvoiceId' | 'receiptError'
+>;
+
+/** The folio's payments with the receipt fields of a newer read of them. */
+export const withLive = <T extends ReceiptPayment>(
+  payments: T[],
+  live: LivePayment[] | undefined,
+): T[] => {
+  if (!live) return payments;
+
+  const byId = new Map(live.map((each) => [each.id, each]));
+
+  return payments.map((payment) => ({ ...payment, ...byId.get(payment.id) }));
+};
+
+/**
+ * What changes when a receipt moves on: the payments' receipt fields and core's receipts. The
+ * folio is read again only when this changes.
+ */
+export const receiptChangeKey = (
+  live: LivePayment[] | undefined,
+  receipts: Receipt[] | undefined,
+) =>
+  JSON.stringify([
+    live?.map((each) => [
+      each.id,
+      each.receiptRequestedAt?.getTime() ?? null,
+      each.receiptInvoiceId,
+      each.receiptError,
+    ]) ?? null,
+    receipts?.map((receipt) => [receipt.id, receipt.status, receipt.inactiveAt]) ?? null,
+  ]);
+
+/**
+ * The invoices whose receipts the payment rows stand for: the list of receipts below offers
+ * nothing more for their current ones, which the rows print or send again.
+ */
+export const invoicesOnRows = (
+  payments: ReceiptPayment[],
+  states: ReadonlyMap<string, ReceiptState>,
+) =>
+  new Set(
+    payments.flatMap((payment) => {
+      const invoiceId = payment.receiptInvoiceId ?? payment.invoiceId;
+      const kind = states.get(payment.id)?.kind ?? 'none';
+
+      return invoiceId !== null && kind !== 'none' ? [invoiceId] : [];
+    }),
+  );

@@ -175,7 +175,9 @@ describe('an eBarimt receipt for a recorded payment, when things go wrong', () =
     const before = await client.folio.get({ id: folio.id });
     const issued = await paymentOf(client, folio.id, payment.id);
 
-    await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toEqual({ ok: true });
+    await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toMatchObject({
+      ok: true,
+    });
     expect(syncedInvoices(org)).toEqual([issued?.receiptInvoiceId]);
     expect(invoicesOf(org, RECEIPTS)).toHaveLength(1);
     await expect(client.folio.get({ id: folio.id })).resolves.toMatchObject({

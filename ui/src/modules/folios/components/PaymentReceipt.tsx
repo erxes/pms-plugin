@@ -1,23 +1,29 @@
 import { NOT_GIVEN_BACK, NO_EBARIMT_CONFIG } from '@pms/api/receipt-errors';
 import { IconPrinter, IconReceipt, IconRefresh } from '@tabler/icons-react';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, cn, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { usePaymentReceipt } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Payment } from '@/folios/types/folio.ts';
-import type { ReceiptState } from '@/folios/utils/receiptValues.ts';
+import type { ReceiptState, Resent } from '@/folios/utils/receiptStates.ts';
 
-/** Why a receipt needs another try, in the member's language, with what to do. */
+/**
+ * Why a receipt needs another try, in the member's language, with what to do. Core's own words,
+ * often English, go in `reason`, shown on hover.
+ */
 const useReceiptErrorText = () => {
   const { t } = useTranslation('pms');
 
-  return (error: string | null) => {
+  return (error: string | null): { text: string; reason?: string } => {
     if (error === null) {
-      return t('ebarimt-not-answered', 'The tax service has not answered yet. Retry eBarimt.');
+      return {
+        text: t('ebarimt-not-answered', 'The tax service has not answered yet. Retry eBarimt.'),
+      };
     }
 
-    if (error === NO_EBARIMT_CONFIG) return t('Set up an eBarimt config for this property');
+    if (error === NO_EBARIMT_CONFIG)
+      return { text: t('Set up an eBarimt config for this property') };
 
     if (error.startsWith(NOT_GIVEN_BACK)) {
       // A refusal appends core's own text in brackets.
@@ -26,23 +32,22 @@ const useReceiptErrorText = () => {
         .trim()
         .replace(/^\((.*)\)$/su, '$1');
 
-      return reason
-        ? t('ebarimt-not-given-back-reason', {
-            defaultValue:
-              'The eBarimt was not changed after the refund: {{reason}}. Fix that, then retry eBarimt.',
-            reason,
-          })
-        : t(
-            'ebarimt-not-given-back',
-            'The eBarimt was not changed after the refund. Retry eBarimt.',
-          );
+      return {
+        text: t(
+          'ebarimt-not-given-back',
+          'The eBarimt was not changed after the refund. Retry eBarimt.',
+        ),
+        reason: reason || undefined,
+      };
     }
 
-    return t('ebarimt-refused', {
-      defaultValue:
-        'The tax service refused the receipt: {{reason}}. Fix that, then retry eBarimt.',
+    return {
+      text: t(
+        'ebarimt-refused',
+        'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
+      ),
       reason: error,
-    });
+    };
   };
 };
 
@@ -81,27 +86,45 @@ const SharedReceipt = ({ lead }: { lead: Payment | undefined }) => {
   );
 };
 
-/**
- * A payment row's one eBarimt action: the receipt on its way, Print, Retry with why, or Issue.
- * Printing, and where a shared receipt is, need only the folio; the rest needs
- * `pms.payment.manage`.
- */
-export const PaymentReceiptAction = ({
+/** What the row says of its receipt, in a region that stays mounted so a change is announced. */
+const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
+  const { t } = useTranslation('pms');
+  const errorText = useReceiptErrorText();
+  const error = state.kind === 'retry' ? errorText(state.error) : null;
+
+  return (
+    <output
+      aria-live="polite"
+      title={error?.reason}
+      className={cn(
+        'flex min-w-0 items-center gap-1.5 wrap-break-word',
+        error ? 'text-destructive-text' : 'text-muted-foreground',
+      )}
+    >
+      {(state.kind === 'issuing' || state.kind === 'loading') && <Spinner size="sm" />}
+      {state.kind === 'issuing' && t('Issuing…')}
+      {state.kind === 'loading' && <span className="sr-only">{t('Loading…')}</span>}
+      {state.kind === 'unavailable' &&
+        t('ebarimt-unavailable', 'The eBarimt status could not be read.')}
+      {state.kind === 'print' && <span className="sr-only">{t('eBarimt issued')}</span>}
+      {error?.text}
+    </output>
+  );
+};
+
+/** The row's one button for its receipt, if the member may press it. */
+const ReceiptAction = ({
   payment,
   state,
-  payments,
+  onResent,
 }: {
   payment: Payment;
-  state: ReceiptState | null;
-  /** The folio's payments, among them the one carrying a receipt this one shares. */
-  payments: Payment[];
+  state: ReceiptState;
+  onResent: (invoiceId: string, sent: Resent) => void;
 }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const errorText = useReceiptErrorText();
-  const action = usePaymentReceipt(payment, state);
-
-  if (!state || state.kind === 'none') return null;
+  const action = usePaymentReceipt(payment, state, onResent);
 
   if (state.kind === 'print') {
     return (
@@ -114,20 +137,7 @@ export const PaymentReceiptAction = ({
     );
   }
 
-  if (state.kind === 'grouped') {
-    return <SharedReceipt lead={payments.find(({ id }) => id === state.leadId)} />;
-  }
-
   if (!can('pms.payment.manage')) return null;
-
-  if (state.kind === 'issuing') {
-    return (
-      <output aria-live="polite" className="flex items-center gap-1.5 text-muted-foreground">
-        <Spinner size="sm" />
-        {t('Issuing…')}
-      </output>
-    );
-  }
 
   if (state.kind === 'issue') {
     return (
@@ -140,17 +150,51 @@ export const PaymentReceiptAction = ({
     );
   }
 
+  if (state.kind !== 'retry') return null;
+
+  return (
+    <ReceiptButton
+      icon={IconRefresh}
+      label={t('Retry eBarimt')}
+      pending={action.pending}
+      onClick={action.retry}
+    />
+  );
+};
+
+/**
+ * A payment row's one eBarimt action: the receipt on its way, Print, Retry with why, or Issue.
+ * Printing, and the receipt's state, need only the folio; the rest needs `pms.payment.manage`.
+ */
+export const PaymentReceiptAction = ({
+  payment,
+  state,
+  payments,
+  stateOf,
+  onResent,
+}: {
+  payment: Payment;
+  state: ReceiptState;
+  /** The folio's payments, among them the one carrying a receipt this one shares. */
+  payments: Payment[];
+  stateOf: (paymentId: string) => ReceiptState;
+  onResent: (invoiceId: string, sent: Resent) => void;
+}) => {
+  const { can } = useAccess();
+
+  if (state.kind === 'none') return null;
+
+  if (state.kind === 'grouped') {
+    // Said only where the lead row shows something the member can act on.
+    if (stateOf(state.leadId).kind !== 'print' && !can('pms.payment.manage')) return null;
+
+    return <SharedReceipt lead={payments.find(({ id }) => id === state.leadId)} />;
+  }
+
   return (
     <>
-      <span className="min-w-0 text-destructive-text wrap-break-word">
-        {errorText(state.error)}
-      </span>
-      <ReceiptButton
-        icon={IconRefresh}
-        label={t('Retry eBarimt')}
-        pending={action.pending}
-        onClick={action.retry}
-      />
+      <ReceiptStatus state={state} />
+      <ReceiptAction payment={payment} state={state} onResent={onResent} />
     </>
   );
 };

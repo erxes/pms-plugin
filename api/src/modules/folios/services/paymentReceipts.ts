@@ -50,6 +50,22 @@ export const queuePaymentReceipt = async (tx: Tx, orgId: string, receiptGroupId:
   });
 };
 
+/**
+ * The desk asked for the group's receipt again: its payments asked before wait from now, and
+ * the reason the last try left is cleared, so the row reads as on its way until core answers.
+ */
+export const askAgain = async (tx: Tx, receiptGroupId: string, at: Date) => {
+  await tx
+    .update(folioPayments)
+    .set({ receiptRequestedAt: at, receiptError: null })
+    .where(
+      and(
+        eq(folioPayments.receiptGroupId, receiptGroupId),
+        isNotNull(folioPayments.receiptRequestedAt),
+      ),
+    );
+};
+
 const groupOf = async (tx: Tx, rows: GroupRow[]) => {
   const payments = rows.filter((row) => receiptable(row, row));
   const [first] = payments;

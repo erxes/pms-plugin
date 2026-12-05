@@ -1,91 +1,149 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useMemo, useRef } from 'react';
-import type { FolioDetail } from '~/lib/api.ts';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import type { FolioDetail, Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useReceiptPrint } from '@/folios/components/FolioReceipts.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
-import { type ReceiptState, receiptStatesOf } from '@/folios/utils/receiptValues.ts';
+import type { Receipt } from '@/folios/types/receipt.ts';
+import {
+  anyIssuing,
+  invoicesOnRows,
+  type ReceiptState,
+  receiptChangeKey,
+  receiptStatesOf,
+  type Resent,
+  withLive,
+} from '@/folios/utils/receiptStates.ts';
 
-/** How often core's receipts are read while one is on its way. */
+/** How often a receipt on its way is read again. */
 const POLL_MS = 2000;
 
-const issuingIds = (states: Map<string, ReceiptState>) =>
-  new Set([...states].filter(([, state]) => state.kind === 'issuing').map(([id]) => id));
+/** Reads the folio again when its receipts moved on since the last look. */
+const useFolioOnChange = (folioId: string, key: string, read: boolean) => {
+  const queryClient = useQueryClient();
+  const seen = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!read) return;
+
+    const before = seen.current;
+
+    seen.current = key;
+
+    if (before !== null && before !== key) {
+      void queryClient.invalidateQueries({
+        queryKey: orpc.folio.get.queryKey({ input: { id: folioId } }),
+      });
+    }
+  }, [folioId, key, read, queryClient]);
+};
+
+type Live = Outputs['receipt']['states'];
+
+/** The payments' receipt states from what was read of them and of core's receipts. */
+const statesFrom = (
+  payments: Payment[],
+  list: { data?: Receipt[]; failed: boolean },
+  live: Live | undefined,
+  resent: ReadonlyMap<string, Resent>,
+) =>
+  receiptStatesOf(withLive(payments, live?.payments), {
+    receipts: list.data,
+    failed: list.failed,
+    now: live?.now.getTime() ?? null,
+    resent,
+  });
 
 /**
- * The folio's receipts and each payment's receipt state, read once for all its rows. While a
- * receipt is on its way core's receipts are read every 2 seconds, and no longer once none is.
- * The folio itself is read again only on a change: a payment stops waiting (its receipt arrived,
- * failed or took too long, so its `receiptError` may have changed), or a receipt appears while
- * one waits, whose invoice only the folio's payments name.
+ * Each payment's receipt state, read once for all the folio's rows. While a receipt is on its way
+ * the payments' receipt fields (`receipt.states`, which also gives the server's time) and core's
+ * receipts are read every 2 seconds, and no longer once none is. The folio itself is read again
+ * only when either changed.
  */
 export const usePaymentReceipts = (folio: FolioDetail) => {
   const queryClient = useQueryClient();
+  const [resent, setResent] = useState<ReadonlyMap<string, Resent>>(new Map());
+  const listOptions = orpc.receipt.list.queryOptions({ input: { folioId: folio.id } });
+  const liveOptions = orpc.receipt.states.queryOptions({ input: { folioId: folio.id } });
 
-  const receipts = useQuery({
-    ...orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }),
-    refetchInterval: ({ state }) =>
-      state.status === 'success' &&
-      state.data &&
-      issuingIds(receiptStatesOf(folio.payments, state.data, state.dataUpdatedAt)).size
-        ? POLL_MS
-        : false,
-  });
+  // Asked after each read, from both reads as cached, so polling stops once nothing is on its way.
+  const refetchInterval = () => {
+    const list = queryClient.getQueryState(listOptions.queryKey);
 
-  // The time of the last read stands for now, so a payment waits as long as core was asked.
+    const states = statesFrom(
+      folio.payments,
+      { data: list?.data, failed: list?.status === 'error' },
+      queryClient.getQueryData(liveOptions.queryKey),
+      resent,
+    );
+
+    return anyIssuing(states) ? POLL_MS : false;
+  };
+
+  const receipts = useQuery({ ...listOptions, refetchInterval });
+  const live = useQuery({ ...liveOptions, refetchInterval });
+
   const states = useMemo(
     () =>
-      receipts.data ? receiptStatesOf(folio.payments, receipts.data, receipts.dataUpdatedAt) : null,
-    [folio.payments, receipts.data, receipts.dataUpdatedAt],
+      statesFrom(
+        folio.payments,
+        { data: receipts.data, failed: receipts.isError },
+        live.data,
+        resent,
+      ),
+    [folio.payments, receipts.data, receipts.isError, live.data, resent],
   );
 
-  const seen = useRef<{ waiting: Set<string>; receipts: Set<string> } | null>(null);
-
-  useEffect(() => {
-    if (!states || !receipts.data) return;
-
-    const waiting = issuingIds(states);
-    const ids = new Set(receipts.data.map(({ id }) => id));
-    const before = seen.current;
-
-    seen.current = { waiting, receipts: ids };
-
-    if (!before) return;
-
-    const settled = [...before.waiting].some((id) => !waiting.has(id));
-    const arrived = waiting.size > 0 && [...ids].some((id) => !before.receipts.has(id));
-
-    if (settled || arrived) {
-      void queryClient.invalidateQueries({
-        queryKey: orpc.folio.get.queryKey({ input: { id: folio.id } }),
-      });
-    }
-  }, [states, receipts.data, folio.id, queryClient]);
+  useFolioOnChange(
+    folio.id,
+    receiptChangeKey(live.data?.payments, receipts.data),
+    live.isSuccess && receipts.isSuccess,
+  );
 
   return {
     receipts,
-    /** Null until core's receipts are read, or when they could not be. */
-    stateOf: (paymentId: string) => states?.get(paymentId) ?? null,
+    stateOf: (paymentId: string) => states.get(paymentId) ?? ({ kind: 'none' } as const),
+    /** The invoices whose receipts the rows stand for. */
+    onRows: invoicesOnRows(withLive(folio.payments, live.data?.payments), states),
+    /** Core sends the invoice's receipt again from `at`, server time, in place of `receiptId`. */
+    resend: (invoiceId: string, sent: Resent) =>
+      setResent((before) => new Map(before).set(invoiceId, sent)),
   };
 };
 
 /** What a payment row does about its receipt: issue it, try again, or print it. */
-export const usePaymentReceipt = (payment: Payment, state: ReceiptState | null) => {
+export const usePaymentReceipt = (
+  payment: Payment,
+  state: ReceiptState,
+  onResent: (invoiceId: string, sent: Resent) => void,
+) => {
   const issue = useMutation(orpc.receipt.issue.mutationOptions(useAfterChange()));
-  const resend = useMutation(orpc.receipt.resend.mutationOptions(useAfterChange()));
+  const invoiceId = payment.receiptInvoiceId ?? payment.invoiceId;
+  const failedReceiptId = state.kind === 'retry' ? state.failedReceiptId : null;
+
+  const resend = useMutation(
+    orpc.receipt.resend.mutationOptions(
+      useAfterChange(({ requestedAt }: { requestedAt: Date }) => {
+        if (invoiceId)
+          onResent(invoiceId, { receiptId: failedReceiptId, at: requestedAt.getTime() });
+      }),
+    ),
+  );
+
   const print = useReceiptPrint();
   const paymentId = payment.id;
 
   return {
     issue: () => issue.mutate({ paymentId }),
-    // Core holds the invoice: core sends its receipt again. Otherwise PMS issues it.
+    // Core holds the receipt, or the invoice is core's own: core sends it again. Otherwise PMS
+    // issues it.
     retry: () =>
-      state?.kind === 'retry' && state.resendInvoiceId
+      failedReceiptId !== null || payment.method === 'invoice'
         ? resend.mutate({ paymentId })
         : issue.mutate({ paymentId }),
     print: () => {
-      if (state?.kind === 'print') print.mutate({ id: state.receiptId });
+      if (state.kind === 'print') print.mutate({ id: state.receiptId });
     },
     pending: issue.isPending || resend.isPending || print.isPending,
   };

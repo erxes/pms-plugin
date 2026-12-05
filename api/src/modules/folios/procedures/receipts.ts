@@ -1,17 +1,17 @@
 import { EbarimtReceiptStatus, PrintedReceipt, TaxBuyer } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
-import { eq } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { folios } from '#/db/schema/folios.ts';
+import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { fail, found, fromCore } from '#/lib/errors.ts';
-import { callsCore, readsCore } from '#/orpc.ts';
+import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { logger } from '#/runtime/logger.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
-import { queuePaymentReceipt, syncPaymentReceipt } from '../services/paymentReceipts.ts';
+import { askAgain, queuePaymentReceipt, syncPaymentReceipt } from '../services/paymentReceipts.ts';
 import { receiptable } from '../services/receiptGroups.ts';
 import { invoiceOf } from './invoicePayments.ts';
 
@@ -86,13 +86,17 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
     return { ok: true as const };
   });
 
-/** Sends a failed receipt again: a gateway payment's, or one issued from payments taken at the desk. */
+/**
+ * Sends a failed receipt again: a gateway payment's, or one issued from payments taken at the
+ * desk. Core sends it from a job; `requestedAt` is when it was asked, so a failed try made
+ * before then is one this replaces. Payments taken at the desk also wait from then.
+ */
 const resend = callsCore(PERMISSIONS.paymentManage)
   .route({
     summary: "Send a payment's failed eBarimt receipt to the tax service again through core",
   })
   .input(z.object({ paymentId: Id }))
-  .output(z.object({ ok: z.literal(true) }))
+  .output(z.object({ ok: z.literal(true), requestedAt: z.date() }))
   .handler(async ({ input, context: { member } }) => {
     const payment = await withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
     const invoiceId = payment.invoiceId ?? payment.receiptInvoiceId;
@@ -101,7 +105,63 @@ const resend = callsCore(PERMISSIONS.paymentManage)
       throw fail('NOT_RECEIPTABLE', 'This payment has no eBarimt receipt to send again');
     }
 
-    return core.forOrg(member.orgId).ebarimt.sync({ invoiceId });
+    const requestedAt = new Date();
+
+    await core.forOrg(member.orgId).ebarimt.sync({ invoiceId });
+
+    // Only a receipt PMS asked for: a gateway invoice's receipt is core's own.
+    if (!payment.invoiceId) {
+      await withOrg(member.orgId, (tx) => askAgain(tx, payment.receiptGroupId, requestedAt));
+    }
+
+    return { ok: true as const, requestedAt };
+  });
+
+/**
+ * Where each of a folio's payments is with its eBarimt receipt, from PMS alone, and the server's
+ * time: read again while a receipt is on its way, as `folio.get` is too much to read that often.
+ */
+const states = reads(PERMISSIONS.folioView)
+  .route({
+    summary:
+      "Get where each of a folio's payments is with its eBarimt receipt, from PMS, and the server time",
+  })
+  .input(z.object({ folioId: Id }))
+  .output(
+    z.object({
+      now: z.date(),
+      payments: z.array(
+        FolioPayment.pick({
+          id: true,
+          receiptGroupId: true,
+          receiptRequestedAt: true,
+          receiptInvoiceId: true,
+          receiptError: true,
+        }),
+      ),
+    }),
+  )
+  .handler(async ({ input, context: { tx } }) => {
+    const [folio] = await tx
+      .select({ id: folios.id })
+      .from(folios)
+      .where(eq(folios.id, input.folioId));
+
+    found(folio, 'folio');
+
+    const payments = await tx
+      .select({
+        id: folioPayments.id,
+        receiptGroupId: folioPayments.receiptGroupId,
+        receiptRequestedAt: folioPayments.receiptRequestedAt,
+        receiptInvoiceId: folioPayments.receiptInvoiceId,
+        receiptError: folioPayments.receiptError,
+      })
+      .from(folioPayments)
+      .where(eq(folioPayments.folioId, input.folioId))
+      .orderBy(asc(folioPayments.createdAt), asc(folioPayments.id));
+
+    return { now: new Date(), payments };
   });
 
 /** Core's refusal of a printed or emailed receipt, as the member can act on it. */
@@ -190,6 +250,7 @@ const issue = callsCore(PERMISSIONS.paymentManage)
       }
 
       await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+      await askAgain(tx, payment.receiptGroupId, new Date());
 
       return payment;
     });
@@ -207,4 +268,4 @@ const issue = callsCore(PERMISSIONS.paymentManage)
     return withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
   });
 
-export const receiptProcedures = { list, setBuyer, resend, print, email, issue };
+export const receiptProcedures = { list, states, setBuyer, resend, print, email, issue };

@@ -205,23 +205,31 @@ export const EmailReceiptForm = ({
 /** The folio's eBarimt receipts, which core issues once a payment request is paid. */
 export const FolioReceipts = ({
   folio,
-  shown,
+  onRows,
   onEmail,
 }: {
   folio: FolioDetail;
-  /** The receipts a payment row already prints, left out here. */
-  shown: ReadonlySet<string>;
+  /** The invoices whose current receipt a payment row prints or sends again, left out here. */
+  onRows: ReadonlySet<string>;
   onEmail: (receipt: Receipt) => void;
 }) => {
   const { t } = useTranslation('pms');
   const receipts = useQuery(orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }));
-  const listed = receipts.data?.filter(({ id }) => !shown.has(id));
+
+  // Returns and replaced receipts stay listed: the rows stand for the current one only.
+  const onRow = (receipt: Receipt) =>
+    receipt.kind === 'put' &&
+    !receipt.inactiveAt &&
+    receipt.invoiceId !== null &&
+    onRows.has(receipt.invoiceId);
+
+  const listed = receipts.data?.filter((receipt) => !onRow(receipt));
 
   // A refusal is said: receipts come through core, which a read-only plan does not allow.
   if (receipts.error) return <ErrorText error={receipts.error} />;
 
   // Every receipt is on its payment's row, or there is nothing to list.
-  if (!listed?.length && (shown.size || !folio.payments.length)) return null;
+  if (!listed?.length && (onRows.size || !folio.payments.length)) return null;
 
   return (
     <section aria-label={t('eBarimt receipts')} className="flex flex-col gap-1">
