@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   ConnectAnswer,
   type ConnectBody,
+  FormSessionAnswer,
   type Stats,
   StatsAnswer,
   StatusAnswer,
@@ -82,6 +83,8 @@ export const mtoCalls = {
   putStats: async (code: string, stats: Stats) =>
     answer(await call(code, 'PUT', '/stats', stats), StatsAnswer),
   status: async (code: string) => answer(await call(code, 'GET', '/status'), StatusAnswer),
+  formSession: async (code: string) =>
+    answer(await call(code, 'POST', '/form-session'), FormSessionAnswer),
   disconnect: async (code: string) => {
     await call(code, 'POST', '/disconnect');
   },

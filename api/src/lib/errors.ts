@@ -205,6 +205,8 @@ export const ERRORS = {
   MTO_REFUSED: { status: 409, data: z.object({ code: z.string(), reason: z.string() }) },
   MTO_DOWN: { status: 502 },
   MTO_NOT_CONNECTED: { status: 409 },
+  MTO_NO_REGISTRATION: { status: 404 },
+  MTO_WEBSITE_NOT_SET: { status: 409 },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

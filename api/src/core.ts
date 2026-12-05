@@ -86,6 +86,7 @@ export const PERMISSIONS = {
   settingsManage: 'pms.settings.manage',
   channelView: 'pms.channel.view',
   channelManage: 'pms.channel.manage',
+  mtoRegistration: 'pms.mto.registration',
 } as const;
 
 export type Permission = (typeof PERMISSIONS)[keyof typeof PERMISSIONS];
@@ -264,6 +265,12 @@ export const manifest = {
     permission(P.settingsManage, 'Change property management settings'),
     permission(P.channelView, 'View channel connections and the bookings OTAs send'),
     permission(P.channelManage, 'Connect, map and run channel connections'),
+    // Its own group: settings and owner roles do not imply filling MTO's registration.
+    {
+      action: P.mtoRegistration,
+      label: 'Fill the company’s MTO membership registration',
+      group: 'MTO integration',
+    },
   ],
   permissionSets: permissionSetsOf(PERMISSIONS),
   assistant: { skills: ASSISTANT_SKILLS },

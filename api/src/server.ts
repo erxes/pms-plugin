@@ -12,6 +12,7 @@ import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { channelsRouter } from '#/modules/channels/http/webhook.ts';
+import { MTO_IN_PATH, mtoInApi } from '#/modules/mto/http/provision.ts';
 import { logger } from '#/runtime/logger.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
 import { imagesRouter } from '#/modules/website/http/images.ts';
@@ -113,6 +114,8 @@ export const createApp = (log = logger) => {
   // Room type photos for the website's <img src>: no token.
   app.use('/public/images', imagesRouter());
   app.use('/channels/v1', channelsRouter());
+  // MTO provisioning a workspace it made for a member; MTO confirms the code, no session.
+  app.use(MTO_IN_PATH, mtoInApi());
   // The plugin UI calls this API from web, at whatever address the organisation
   // uses (acme.os.erxes.io, its own domain). Any origin may: access is the
   // Bearer session token core issues, never a cookie, so CORS guards nothing here.

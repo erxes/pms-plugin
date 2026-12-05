@@ -24,6 +24,10 @@ interface MtoState {
   down: boolean;
   /** The organisation the first `connect` tied the code to. */
   sourceOrgId: string | null;
+  /** The organisation MTO made the code for on erxes.io; null for one staff made. */
+  expectedOrgId: string | null;
+  /** What `form-session` answers: the form's address, or MTO's refusal. */
+  form: { url: string } | 'NO_REGISTRATION' | 'WEBSITE_NOT_SET';
 }
 
 const ConnectBody = z.object({ member: z.object({ sourceOrgId: z.string() }) });
@@ -45,7 +49,9 @@ const refused = (status: number, code: string, message: string): Answer => ({
 const connected = (state: MtoState, body: unknown): Answer => {
   const { sourceOrgId } = ConnectBody.parse(body).member;
 
-  if (state.sourceOrgId && state.sourceOrgId !== sourceOrgId) {
+  const tiedTo = state.sourceOrgId ?? state.expectedOrgId;
+
+  if (tiedTo && tiedTo !== sourceOrgId) {
     return refused(403, 'WRONG_ORGANIZATION', 'This code is connected to another organisation');
   }
 
@@ -56,6 +62,20 @@ const connected = (state: MtoState, body: unknown): Answer => {
     status: 200,
     body: { network: { name: 'MTO', memberName: state.memberName }, status: state.status },
   };
+};
+
+const formSession = ({ status, form }: MtoState): Answer => {
+  if (status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
+
+  if (form === 'NO_REGISTRATION') {
+    return refused(404, 'NO_REGISTRATION', 'This company has not registered on the website');
+  }
+
+  if (form === 'WEBSITE_NOT_SET') {
+    return refused(409, 'WEBSITE_NOT_SET', 'The website address is not set');
+  }
+
+  return { status: 200, body: { url: form.url, expiresIn: 7200 } };
 };
 
 const answersOf =
@@ -78,8 +98,15 @@ const answersOf =
     if (route === 'GET /status') {
       const network = { name: 'MTO', memberName: state.memberName };
 
-      return { status: 200, body: { network, status: state.status, lastSentAt: null } };
+      const { expectedOrgId } = state;
+
+      return {
+        status: 200,
+        body: { network, status: state.status, lastSentAt: null, expectedOrgId },
+      };
     }
+
+    if (route === 'POST /form-session') return formSession(state);
 
     if (route === 'POST /disconnect') {
       state.status = 'disconnected';
@@ -102,6 +129,8 @@ export const fakeMto = async () => {
     memberName: 'Тэст зочид буудал ХХК',
     down: false,
     sourceOrgId: null,
+    expectedOrgId: null,
+    form: { url: 'https://mto.example.com/embed/registration#session=mtos1.test' },
   };
 
   const known = { code: '' };

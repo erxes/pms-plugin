@@ -9,6 +9,7 @@ import {
   IconCalendarTime,
   IconChartBar,
   IconDoor,
+  IconFileCertificate,
   IconLayoutDashboard,
   IconPlugConnected,
   IconReceipt,
@@ -108,6 +109,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'channels',
   },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
+  { name: 'MTO', path: 'mto', icon: IconFileCertificate, action: 'pms.mto.registration' },
 ];
 
 /** Every page the sidebar opens, folded ones included, in the sidebar's order. */

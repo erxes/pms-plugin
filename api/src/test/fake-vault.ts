@@ -34,8 +34,18 @@ const held = (org: string, id: string) => {
   return value;
 };
 
+const notGranted = new Set<string>();
+
+/** Core refuses the vault, as before the owner grants `secrets:write`. */
+export const setVaultGranted = (org: string, granted: boolean) => {
+  if (granted) notGranted.delete(org);
+  else notGranted.add(org);
+};
+
 export const fakeVault = (org: string) => ({
   save: async ({ value }: { value: string }) => {
+    if (notGranted.has(org)) throw new ORPCError('SCOPE_REQUIRED', { status: 403 });
+
     const id = randomUUID();
 
     vaultOf(org).set(id, value);

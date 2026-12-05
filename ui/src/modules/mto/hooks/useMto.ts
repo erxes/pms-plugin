@@ -10,6 +10,24 @@ import { codeSchema, type CodeValues } from '@/mto/forms/codeSchema.ts';
 /** The organisation's link to MTO, or null before a code is saved. */
 export const useMtoLink = () => useQuery(orpc.mto.get.queryOptions());
 
+/** How long before the session runs out the form's address is asked for again, in seconds. */
+const RENEW_BEFORE = 300;
+
+/**
+ * MTO's registration form for the company, asked for again before its session runs out, also
+ * while the tab is hidden, so the form never sits on a dead session.
+ */
+export const useFormSession = () =>
+  useQuery({
+    ...orpc.mto.formSession.queryOptions(),
+    refetchInterval: ({ state: { data } }) =>
+      data ? Math.max(data.expiresIn - RENEW_BEFORE, 60) * 1000 : false,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: false,
+    retry: false,
+    gcTime: 0,
+  });
+
 /** The code as a form: connecting checks it with MTO and sends the counts, then empties it. */
 export const useCodeForm = () => {
   const { t } = useTranslation('pms');

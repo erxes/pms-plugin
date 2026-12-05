@@ -1,17 +1,23 @@
 import { forPeople } from '@erxes/core-contract';
+import { passCoreError } from '@erxes/plugin-sdk';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
-import { callsCore, reads } from '#/orpc.ts';
+import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { refuseSupport } from '#/modules/channels/services/member.ts';
-import { MtoError } from '../services/client.ts';
+import { FormSessionAnswer } from '../models/protocol.ts';
+import { MtoError, mtoCalls } from '../services/client.ts';
 import { ConnectionCode } from '../services/code.ts';
 import { connectMto, removeMto } from '../services/connect.ts';
 import { MtoLink, readLink, shownLink } from '../services/link.ts';
-import { syncMto } from '../services/sync.ts';
+import { savedCode, syncMto } from '../services/sync.ts';
 
 const MANAGE = PERMISSIONS.settingsManage;
+
+const REGISTRATION = PERMISSIONS.mtoRegistration;
+
+const notConnected = () => fail('MTO_NOT_CONNECTED', 'Connect to MTO first');
 
 /** MTO's refusal as the member's error. */
 const refusal = (error: unknown) => {
@@ -31,10 +37,18 @@ const refusal = (error: unknown) => {
     return fail('MTO_WRONG_ORGANIZATION', 'This code is connected to another organisation');
   }
 
+  if (error.code === 'NOT_CONNECTED') return notConnected();
+
+  if (error.code === 'NO_REGISTRATION') {
+    return fail('MTO_NO_REGISTRATION', 'Register the company on the MTO website first');
+  }
+
+  if (error.code === 'WEBSITE_NOT_SET') {
+    return fail('MTO_WEBSITE_NOT_SET', 'MTO has not set its website address yet');
+  }
+
   return fail('MTO_REFUSED', error.message, { code: error.code, reason: error.message });
 };
-
-const notConnected = () => fail('MTO_NOT_CONNECTED', 'Connect to MTO first');
 
 const shown = async (orgId: string) => {
   const link = await withOrg(orgId, shownLink);
@@ -90,4 +104,21 @@ const remove = callsCore(MANAGE)
     return { ok: true as const };
   });
 
-export const mtoProcedures = { get, connect, sync, remove };
+const formSession = readsCore(REGISTRATION)
+  .route({
+    summary: 'Open the company’s MTO membership registration: a form address valid for two hours',
+  })
+  .output(FormSessionAnswer)
+  .handler(async ({ context: { member } }) => {
+    const link = await withOrg(member.orgId, readLink);
+
+    if (!link) throw notConnected();
+
+    const code = await savedCode(member.orgId, link.secretId).catch(passCoreError('the vault'));
+
+    return mtoCalls.formSession(code).catch((error: unknown) => {
+      throw refusal(error);
+    });
+  });
+
+export const mtoProcedures = { get, connect, sync, remove, formSession };

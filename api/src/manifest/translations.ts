@@ -225,6 +225,9 @@ const mn = {
   'View channel connections and the bookings OTAs send':
     'Сувгийн холболт, OTA-аас ирсэн захиалгыг харах',
   'Connect, map and run channel connections': 'Сувгийн холболт үүсгэх, тохируулах, ажиллуулах',
+  'MTO integration': 'MTO-гийн интеграц',
+  'Fill the company’s MTO membership registration':
+    'Компанийн MTO-гийн гишүүнчлэлийн бүртгэлийг бөглөх',
   Channex: 'Channex',
   'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex':
     'Booking.com, Expedia, Trip.com, Airbnb дээр Channex-ээр дамжуулан өрөө зарах',

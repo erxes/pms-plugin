@@ -47,13 +47,14 @@ const linkAudit = (tx: Tx, orgId: string, userId: string, action: string, label:
 
 /**
  * Connects the organisation with a code: the vault seals it, MTO ties it to the organisation
- * (`connect`), the link keeps the vault's id, and the first counts go out. A code MTO refuses
- * throws its `MtoError` and keeps nothing; a code that replaces another deletes the old one.
+ * (`connect`) under its hotels' names, else `memberName`, the link keeps the vault's id, and the
+ * first counts go out. A code MTO refuses throws its `MtoError` and keeps nothing; a code that
+ * replaces another deletes the old one.
  */
-export const connectMto = async (orgId: string, userId: string, code: string) => {
+export const connectMto = async (orgId: string, userId: string, code: string, memberName = '') => {
   if (!trustedMto(mtoUrlOf(code) ?? '')) throw untrusted();
 
-  const name = await withOrg(orgId, memberNameOf);
+  const name = (await withOrg(orgId, memberNameOf)) || memberName.slice(0, NAME_MAX);
   const vault = core.forOrg(orgId).secrets;
   const { id: secretId } = await vault.save({ value: code }).catch(passCoreError('the vault'));
 

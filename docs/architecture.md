@@ -23,7 +23,7 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                                        |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests            |
 | Channels     | `pms_channel_*`                                                    | `channel`, `channelBooking`, `channelListing`, `/channels/v1` for Channex |
-| MTO          | `pms_mto_links`                                                    | `mto`                                                                     |
+| MTO          | `pms_mto_links`                                                    | `mto`, `/api/mto-in/v1/provision` for MTO                                 |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                                      |
 
 ## API module layout
@@ -194,6 +194,22 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   booker's, else `Unknown`. Two letters are sent as an ISO code, other text as a name. A
   refused or failed push is kept as `lastError` and puts the tile in attention. `MTO_URLS` lists
   the MTO addresses PMS calls; unset, any outside production and none in production.
+  A workspace MTO makes on erxes.io for a member is linked by MTO itself:
+  `POST /api/mto-in/v1/provision {orgId, code, member: {name}}`, with no session. PMS takes it
+  only for a listed MTO (`403 UNTRUSTED_MTO`, before any call) whose `GET /status` for the code
+  names this organisation as `expectedOrgId` (`401 INVALID_CODE`, `403 WRONG_ORGANIZATION`),
+  while the organisation is linked with no other code (`409 ALREADY_LINKED`; the same code again
+  is accepted). It then connects as `mto.connect` would, as `mto:provision`, under the member's
+  name while there is no hotel, and answers `202`; `409 NOT_READY` until PMS is installed and
+  `secrets:write` granted, `502 MTO_UNREACHABLE`.
+  The hotel fills its MTO membership registration in PMS, never on MTO's website. The sidebar's
+  MTO page, for members with `pms.mto.registration` (its own group, MTO integration; no other
+  permission includes it), calls `mto.formSession`: PMS sends MTO `POST /form-session` with the
+  saved code and shows the answered address, `https` or `http` on this machine, in a frame
+  sandboxed to an opaque origin (scripts, forms, popups and downloads; no `allow-same-origin`). The session lasts two hours; the page asks for a new one five minutes before it ends.
+  Only the address's fragment changes, so the website reads the new token on `hashchange`
+  without a reload. Refusals: `MTO_NOT_CONNECTED` (no code, or MTO has no `connect` yet),
+  `MTO_NO_REGISTRATION`, `MTO_WEBSITE_NOT_SET`, `MTO_CODE_REFUSED`, `MTO_DOWN`.
 
 ## Lifecycles
 
