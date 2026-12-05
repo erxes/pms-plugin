@@ -50,6 +50,8 @@ export interface PaymentData {
   keyed: Map<string, FakeInvoice>;
   receipts: FakeReceipt[];
   emailed: { id: string; to: string }[];
+  // The invoices whose receipt core was asked to send again.
+  synced: string[];
 }
 
 const orgs = new Map<string, PaymentData>();
@@ -59,7 +61,13 @@ export const dataOf = (org: string) => {
 
   if (known) return known;
 
-  const data: PaymentData = { invoices: new Map(), keyed: new Map(), receipts: [], emailed: [] };
+  const data: PaymentData = {
+    invoices: new Map(),
+    keyed: new Map(),
+    receipts: [],
+    emailed: [],
+    synced: [],
+  };
 
   orgs.set(org, data);
 
@@ -308,6 +316,7 @@ export const fakeEbarimt = (org: string) => {
     },
     sync: async ({ invoiceId }: { invoiceId: string }) => {
       invoiceOf(data, invoiceId);
+      data.synced.push(invoiceId);
 
       return { ok: true as const };
     },
@@ -327,6 +336,9 @@ export const fakeEbarimt = (org: string) => {
 
 /** The receipts core emailed, and to whom. */
 export const emailedReceipts = (org: string) => dataOf(org).emailed;
+
+/** The invoices whose receipt core was asked to send again, in order. */
+export const syncedInvoices = (org: string) => dataOf(org).synced;
 
 export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get(id);
 

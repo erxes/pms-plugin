@@ -7,6 +7,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
+import { NO_EBARIMT_CONFIG } from '../rules/receiptErrors.ts';
 import { ebarimtConfigs, paymentChoiceOf } from './gateways.ts';
 import { followRefunds, lostRecord } from './receiptRefunds.ts';
 import {
@@ -90,9 +91,6 @@ const sharesOf = ({ payments }: Group) => {
     .map(([method, amount]) => ({ method, amount }))
     .toSorted((a, b) => b.amount - a.amount);
 };
-
-/** What the desk is told when there is no eBarimt config to issue on. */
-const NO_EBARIMT_CONFIG = 'Set up an eBarimt config for this property';
 
 /**
  * The config core issues the group's receipt on: the property's, else the organisation's default.

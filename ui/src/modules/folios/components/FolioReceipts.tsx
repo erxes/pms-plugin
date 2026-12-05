@@ -205,18 +205,23 @@ export const EmailReceiptForm = ({
 /** The folio's eBarimt receipts, which core issues once a payment request is paid. */
 export const FolioReceipts = ({
   folio,
+  shown,
   onEmail,
 }: {
   folio: FolioDetail;
+  /** The receipts a payment row already prints, left out here. */
+  shown: ReadonlySet<string>;
   onEmail: (receipt: Receipt) => void;
 }) => {
   const { t } = useTranslation('pms');
   const receipts = useQuery(orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }));
+  const listed = receipts.data?.filter(({ id }) => !shown.has(id));
 
   // A refusal is said: receipts come through core, which a read-only plan does not allow.
   if (receipts.error) return <ErrorText error={receipts.error} />;
 
-  if (!receipts.data?.length && !folio.payments.length) return null;
+  // Every receipt is on its payment's row, or there is nothing to list.
+  if (!listed?.length && (shown.size || !folio.payments.length)) return null;
 
   return (
     <section aria-label={t('eBarimt receipts')} className="flex flex-col gap-1">
@@ -224,13 +229,13 @@ export const FolioReceipts = ({
         <IconReceipt className="size-3.5" />
         {t('eBarimt receipts')}
       </h3>
-      {receipts.isSuccess && !receipts.data.length && (
+      {receipts.isSuccess && !listed?.length && (
         <p className="px-2 pb-2 text-sm text-muted-foreground">
           {t('folio-no-receipts', 'No eBarimt has been issued for this folio.')}
         </p>
       )}
       <ul className="flex flex-col">
-        {receipts.data?.map((receipt) => (
+        {listed?.map((receipt) => (
           <LineRow
             key={receipt.id}
             muted={Boolean(receipt.inactiveAt)}
@@ -243,7 +248,8 @@ export const FolioReceipts = ({
                 receipt={receipt}
                 payment={folio.payments.find(
                   (payment) =>
-                    receipt.invoiceId !== null && payment.invoiceId === receipt.invoiceId,
+                    receipt.invoiceId !== null &&
+                    (payment.receiptInvoiceId ?? payment.invoiceId) === receipt.invoiceId,
                 )}
                 onEmail={onEmail}
               />

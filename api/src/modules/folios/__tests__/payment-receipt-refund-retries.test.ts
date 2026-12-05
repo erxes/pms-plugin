@@ -1,7 +1,7 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { NOT_GIVEN_BACK } from '../services/receiptRefunds.ts';
+import { NOT_GIVEN_BACK } from '../rules/receiptErrors.ts';
 import { setCoreDown } from '#/test/fake-core.ts';
 import { invoicesOf } from '#/test/fake-payments.ts';
 import { loseAnswers } from '#/test/fake-recorded.ts';

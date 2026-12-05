@@ -6,6 +6,7 @@ import { withOrg } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { refusedByCore } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
+import { NOT_GIVEN_BACK } from '../rules/receiptErrors.ts';
 import { type GroupRow, RECEIPT_REFERENCE, receiptable, rowsOf } from './receiptGroups.ts';
 
 // Keeps a receipt group's core invoice, and so its eBarimt receipt, at what its payments still hold.
@@ -56,9 +57,6 @@ const giveBack = async (orgId: string, receiptGroupId: string, invoice: Held): P
 
   return 1 + (await giveBack(orgId, receiptGroupId, after));
 };
-
-/** Shown on the payments whose receipt core did not replace or return, with how to fix it. */
-export const NOT_GIVEN_BACK = 'eBarimt receipt not updated after refund: retry';
 
 /** Keeps `receiptError` on the group's issued payments: what went wrong, or null once in step. */
 const keepGiveBackError = (orgId: string, receiptGroupId: string, receiptError: string | null) =>

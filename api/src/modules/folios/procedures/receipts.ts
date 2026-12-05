@@ -86,16 +86,20 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
     return { ok: true as const };
   });
 
-/** Sends a failed receipt again. */
+/** Sends a failed receipt again: a gateway payment's, or one issued from payments taken at the desk. */
 const resend = callsCore(PERMISSIONS.paymentManage)
   .route({
-    summary:
-      "Send a gateway payment's failed eBarimt receipt to the tax service again through core",
+    summary: "Send a payment's failed eBarimt receipt to the tax service again through core",
   })
   .input(z.object({ paymentId: Id }))
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {
-    const { invoiceId } = await invoiceOf(member.orgId, input.paymentId);
+    const payment = await withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
+    const invoiceId = payment.invoiceId ?? payment.receiptInvoiceId;
+
+    if (!invoiceId) {
+      throw fail('NOT_RECEIPTABLE', 'This payment has no eBarimt receipt to send again');
+    }
 
     return core.forOrg(member.orgId).ebarimt.sync({ invoiceId });
   });

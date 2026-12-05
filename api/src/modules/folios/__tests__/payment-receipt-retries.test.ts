@@ -3,7 +3,7 @@ import type * as Sdk from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
-import { invoicesOf, refuseInvoices } from '#/test/fake-payments.ts';
+import { invoicesOf, refuseInvoices, syncedInvoices } from '#/test/fake-payments.ts';
 import { loseAnswers } from '#/test/fake-recorded.ts';
 import { clientAs, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -153,5 +153,34 @@ describe('an eBarimt receipt for a recorded payment, when things go wrong', () =
       receiptInvoiceId: issued.receiptInvoiceId,
     });
     expect(invoicesOf(org, RECEIPTS)).toHaveLength(1);
+  });
+
+  it('sends a receipt core failed to issue again, from its payment row', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folio = await stayingFolio(client);
+
+    const payment = await client.payment.record({
+      folioId: folio.id,
+      method: 'cash',
+      amount: AMOUNT,
+    });
+
+    // Not issued yet: there is nothing in core to send again.
+    await expect(client.receipt.resend({ paymentId: payment.id })).rejects.toMatchObject({
+      code: 'NOT_RECEIPTABLE',
+    });
+
+    await runQueuedJobs(org);
+    const before = await client.folio.get({ id: folio.id });
+    const issued = await paymentOf(client, folio.id, payment.id);
+
+    await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toEqual({ ok: true });
+    expect(syncedInvoices(org)).toEqual([issued?.receiptInvoiceId]);
+    expect(invoicesOf(org, RECEIPTS)).toHaveLength(1);
+    await expect(client.folio.get({ id: folio.id })).resolves.toMatchObject({
+      status: before.status,
+      totals: before.totals,
+    });
   });
 });

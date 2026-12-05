@@ -23,7 +23,9 @@ import { orpc } from '~/orpc.ts';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
 import { LineRow } from '~/components/LineRow.tsx';
 import { EmailReceiptForm, FolioReceipts, ReceiptBuyerForm } from './FolioReceipts.tsx';
+import { usePaymentReceipts } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
+import { PaymentReceiptAction } from './PaymentReceipt.tsx';
 import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import { TabBody } from '~/components/TabBody.tsx';
@@ -57,10 +59,13 @@ const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: stri
 
 const PaymentActions = ({
   payment,
+  receipt,
   editable,
   onOpen,
 }: {
   payment: Payment;
+  /** The receipt in force the row prints. */
+  receipt?: Receipt;
   editable: boolean;
   onOpen: (active: Active) => void;
 }) => {
@@ -93,6 +98,12 @@ const PaymentActions = ({
           icon: IconReceipt,
           hidden: !(manage && invoice && paid),
           onClick: () => onOpen({ kind: 'buyer', payment }),
+        },
+        {
+          label: t('Send by email'),
+          icon: IconMail,
+          hidden: !(manage && receipt),
+          onClick: () => receipt && onOpen({ kind: 'email', receipt }),
         },
         {
           label: t('Refresh'),
@@ -151,6 +162,16 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
   const [active, setActive] = useState<Active | null>(null);
+  const { receipts, stateOf } = usePaymentReceipts(folio);
+
+  // The receipt each row prints, which the receipts below then leave out.
+  const printed = new Map(
+    folio.payments.flatMap((payment) => {
+      const state = stateOf(payment.id);
+
+      return state?.kind === 'print' ? [[payment.id, state.receiptId] as const] : [];
+    }),
+  );
 
   if (active) {
     return (
@@ -176,9 +197,17 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
             amount={<Money amount={payment.amount} currency={folio.currency} />}
             detail={<PaymentDetail payment={payment} currency={folio.currency} />}
             date={<DateTimeText propertyId={folio.propertyId} value={payment.createdAt} />}
+            footer={
+              <PaymentReceiptAction
+                payment={payment}
+                state={stateOf(payment.id)}
+                payments={folio.payments}
+              />
+            }
             actions={
               <PaymentActions
                 payment={payment}
+                receipt={receipts.data?.find(({ id }) => id === printed.get(payment.id))}
                 editable={folio.status === 'open'}
                 onOpen={setActive}
               />
@@ -186,7 +215,11 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
           />
         ))}
       </RecordRows>
-      <FolioReceipts folio={folio} onEmail={(receipt) => setActive({ kind: 'email', receipt })} />
+      <FolioReceipts
+        folio={folio}
+        shown={new Set(printed.values())}
+        onEmail={(receipt) => setActive({ kind: 'email', receipt })}
+      />
     </TabBody>
   );
 };
