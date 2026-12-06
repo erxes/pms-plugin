@@ -57,7 +57,7 @@ export const expectAccessible = async (page: Page) => {
  * few names and the key chords printed on keyboards (Ctrl+Enter, ⌘Enter).
  */
 const KEPT =
-  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io)\b|\bsk_\S+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b(RevPAR|eBarimt|QPay|erxes|Channex|Airbnb|Expedia)\b|\bCtrl\+Enter\b|⌘Enter\b/g;
+  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io)\b|\bsk_\S+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b(RevPAR|eBarimt|QPay|erxes|Channex|Airbnb|Expedia|Mac)\b|\bCtrl\+Enter\b|⌘Enter\b/g;
 
 // Core appends this key chord to its translated record panel label.
 const PANEL_SHORTCUT = / \(Ctrl\/⌘ \+ Shift \+ Enter\)$/u;
