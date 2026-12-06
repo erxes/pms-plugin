@@ -73,6 +73,30 @@ describe('notes scoped to their record’s property', () => {
     });
   });
 
+  it('guards a note kept at no property through its subject unless that is a guest', async () => {
+    const { owner, org, a, b } = await estate();
+    const room = { type: 'room' as const, id: b.rooms[0]?.id ?? '' };
+    const note = await owner.note.add({ propertyId: b.property.id, subject: room, body: 'Leaky' });
+
+    // A note saved before notes kept their subject's property.
+    await withOrg(org, (tx) =>
+      tx.execute(sql`update pms_notes set property_id = null where id = ${note.id}`),
+    );
+
+    await expect(a.staff.note.update({ id: note.id, body: 'Fixed' })).rejects.toMatchObject(
+      refused(b.property.id),
+    );
+    await expect(a.staff.note.remove({ id: note.id })).rejects.toMatchObject(
+      refused(b.property.id),
+    );
+    await expect(
+      owner.note.update({ id: note.id, propertyId: a.property.id, body: 'Fixed' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'note' } });
+    await expect(b.staff.note.update({ id: note.id, body: 'Fixed' })).resolves.toMatchObject({
+      body: 'Fixed',
+    });
+  });
+
   it('note.forRecord omits related notes from B', async () => {
     const { owner, org, a, b } = await estate();
     const groupId = 'legacy-group-1';

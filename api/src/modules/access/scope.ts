@@ -8,6 +8,7 @@ import { properties } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { NoteSubject } from '#/modules/notes/models/model.ts';
+import { recordOf } from '#/modules/notes/services/records.ts';
 import { subjectOf } from '#/modules/notes/services/subjects.ts';
 import { IN_PROPERTY, MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
 import {
@@ -185,19 +186,28 @@ export const ofSubject = registered(
   { scope: 'subject' },
 );
 
-const noteOf = async (tx: Tx, id: string) => {
+/**
+ * The property a note is in: its own, or for a note kept at none its subject's, so an older note
+ * is guarded by its record. Null for a guest's note, undefined when the subject is gone.
+ */
+const propertyOfNote = async (tx: Tx, id: string, within?: string) => {
   const [row] = await tx
-    .select({ propertyId: notes.propertyId })
+    .select({ propertyId: notes.propertyId, type: notes.subjectType, id: notes.subjectId })
     .from(notes)
     .where(eq(notes.id, id));
 
-  return row;
+  const { propertyId, ...subject } = found(row, 'note');
+
+  if (propertyId !== null || subject.type === 'guest') return propertyId;
+
+  return (await recordOf(tx, subject, within))?.propertyId ?? undefined;
 };
 
 /**
  * `ofRecord('note')`, except for a note on a guest: a guest belongs to the whole organisation, so
- * its notes are kept at no property, and any member who works in a property works on them. A
- * given `propertyId` must still be one the member works in, and the one a property's note is in.
+ * its notes are kept at no property, and any member who works in a property works on them. Any
+ * other note is guarded by its subject's property. A given `propertyId` must still be one the
+ * member works in, and the one a property's note is in.
  */
 export const ofNote = registered(
   guard.middleware(async ({ context, next }, input: unknown) => {
@@ -208,19 +218,22 @@ export const ofNote = registered(
 
       if (given !== undefined) assertPropertyAccess(access, given);
 
-      const note = found(await noteOf(tx, field(input, 'id', Id)), 'note');
+      const propertyId = await propertyOfNote(tx, field(input, 'id', Id), given);
 
-      if (note.propertyId === null) {
+      if (propertyId === null) {
         assertWorksSomewhere(access);
 
         return { access, property: given === undefined ? null : { id: given } };
       }
 
-      if (given !== undefined && given !== note.propertyId) found(undefined, MISSING.note);
+      const owner = found(
+        given === undefined || given === propertyId ? propertyId : undefined,
+        MISSING.note,
+      );
 
-      assertPropertyAccess(access, note.propertyId);
+      assertPropertyAccess(access, owner);
 
-      return { access, property: { id: note.propertyId } };
+      return { access, property: { id: owner } };
     });
 
     return next({ context: scoped });

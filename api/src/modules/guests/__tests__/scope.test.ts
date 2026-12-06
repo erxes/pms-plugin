@@ -20,7 +20,7 @@ const stays = (where?: ReturnType<typeof inProperty>) =>
   });
 
 describe('guests shared by every property', () => {
-  it('guest.get shows an assigned member only their property’s stays', async () => {
+  it('an assigned member reads a shared guest but lists and filters only their stays', async () => {
     const { owner, a, b } = await estate();
     const person = await owner.guest.create({ firstName: 'Saran' });
     const party = { customerId: person.customerId, guests: [{ customerId: person.customerId }] };

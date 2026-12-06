@@ -168,6 +168,26 @@ describe('reservations scoped to a property', () => {
     ).resolves.toMatchObject({ rooms: [{ status: 'pending' }, { status: 'pending' }] });
   });
 
+  it('a group key used in Property B returns nothing of B to Property A staff', async () => {
+    const { owner, a, b } = await estate();
+    const idempotencyKey = '6f1c2a4e-8b3d-4c5f-9a7e-1d2b3c4d5e6f';
+
+    const groupOf = (place: typeof a) => ({
+      ...stayOf(place, 5, 6),
+      groupName: 'Choir',
+      stage: 'inquiry' as const,
+      rooms: [{ roomTypeId: place.roomType.id, ratePlanId: place.plan.id, quantity: 2 }],
+      idempotencyKey,
+    });
+
+    await owner.reservation.createGroup(groupOf(b));
+
+    await expect(a.staff.reservation.createGroup(groupOf(a))).rejects.toMatchObject({
+      code: 'TAKEN',
+      data: { field: 'idempotencyKey' },
+    });
+  });
+
   it('a group of A books no Property B room type', async () => {
     const { owner, a, b } = await estate();
 
