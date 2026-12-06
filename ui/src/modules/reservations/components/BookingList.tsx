@@ -7,6 +7,7 @@ import { RECORDS } from '~/lib/records.ts';
 import { Blank } from '~/components/Blank.tsx';
 import { RowButton } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 
 interface Props<T extends ReservationListed> {
   rows: T[];
@@ -60,7 +61,7 @@ const Row = <T extends ReservationListed>({
         {roomState && <div className="mt-1">{roomState}</div>}
       </div>
       <div className="min-w-0">
-        <StatusBadge status={overdue ? 'overdue' : row.status} />
+        <StatusBadge status={overdue ? 'overdue' : shownStatus(row)} />
       </div>
       {renderBalance?.(row)}
       <time

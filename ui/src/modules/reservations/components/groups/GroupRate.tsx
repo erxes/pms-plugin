@@ -6,6 +6,7 @@ import { RowInput, RowSelect } from '~/components/Panel.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { count } from '@/reservations/utils/bookingValues.ts';
 import { bookable, firstOffer } from '@/reservations/utils/offerSelection.ts';
@@ -95,6 +96,7 @@ const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, c
       input: { propertyId, checkIn: dates.from, checkOut: dates.to, adults, children },
     }),
     enabled: dates.to > dates.from,
+    refetchInterval: refetchAtHoldChange,
   });
 
 export const GroupRate = ({

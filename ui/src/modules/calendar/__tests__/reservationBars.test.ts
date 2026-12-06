@@ -64,6 +64,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   createdBy: 'receptionist',
   createdAt: bookedAt,
   updatedAt: bookedAt,
+  holdExpired: false,
   ...fields,
 });
 
@@ -85,6 +86,7 @@ const calendar = (
     nights: [],
     stays: [{ id: 'stay-1', reservationId: 'in-house' }],
     noteMarks,
+    nextChangeIn: null,
   },
   ...access,
 });
@@ -186,6 +188,28 @@ describe('calendar reservation bars', () => {
         span: 2,
       },
     ]);
+  });
+
+  it('shows a pending booking past its hold deadline as an expired hold', () => {
+    const view = calendar(
+      [
+        booking({ id: 'held', roomId: '101', status: 'pending', heldUntil: bookedAt }),
+        booking({
+          id: 'expired',
+          roomId: '102',
+          status: 'pending',
+          heldUntil: bookedAt,
+          holdExpired: true,
+        }),
+      ],
+      { canAssign: true, canMove: false },
+    );
+
+    expect(reservationBars(view, '101', 'standard')[0]?.tone).toBe('pending');
+    expect(reservationBars(view, '102', 'standard')[0]).toMatchObject({
+      tone: 'hold_expired',
+      roomAction: 'Change room',
+    });
   });
 
   it('names the OTA a booking came from in its title', () => {

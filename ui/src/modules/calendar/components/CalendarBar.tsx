@@ -1,4 +1,5 @@
 import { cn } from 'erxes-ui';
+import { useLabel } from '~/lib/format.ts';
 import { BAR_TONES, FALLBACK_TONE } from '@/calendar/constants/tones.ts';
 import type { CalendarBarProps } from '@/calendar/types/grid.ts';
 import { CalendarBarEdges } from './CalendarBarEdges.tsx';
@@ -6,7 +7,15 @@ import { CalendarBarLink } from './CalendarBarLink.tsx';
 import { CalendarBarRoomAction } from './CalendarBarRoomAction.tsx';
 
 /** A bar on the chart: its link opens the record, and dragging it changes the booking. */
-export const CalendarBar = ({ bar, drag }: CalendarBarProps) => {
+export const CalendarBar = ({ bar: placed, drag }: CalendarBarProps) => {
+  const valueName = useLabel();
+
+  // An expired hold says so, beside the colour, for screen readers and tooltips.
+  const bar =
+    placed.tone === 'hold_expired'
+      ? { ...placed, title: `${placed.title} · ${valueName(placed.tone)}` }
+      : placed;
+
   const cssVariables: Record<`--${string}`, string> = {
     '--start': String(bar.start + 2),
     '--span': String(bar.span),

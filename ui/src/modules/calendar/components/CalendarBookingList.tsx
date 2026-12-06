@@ -2,6 +2,7 @@ import { Button, Select, useFormat } from 'erxes-ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusCell } from '~/components/RecordList.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { RECORDS } from '~/lib/records.ts';
 import type { GridReservation, ListedGrid } from '@/calendar/types/grid.ts';
 import { CalendarBarLink } from './CalendarBarLink.tsx';
@@ -47,7 +48,7 @@ export const CalendarBookingList = ({
                 {date(booking.checkIn)} – {date(booking.checkOut)} · {room ?? t('Unassigned')}
               </div>
             </div>
-            {renderAction ? renderAction(booking) : <StatusCell status={booking.status} />}
+            {renderAction ? renderAction(booking) : <StatusCell status={shownStatus(booking)} />}
           </li>
         );
       })}

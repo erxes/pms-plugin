@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -33,7 +34,7 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
   return (
     <DetailSection title={t('Booking')}>
       <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
-        <StatusBadge status={reservation.status} />
+        <StatusBadge status={shownStatus(reservation)} />
       </DetailRow>
       <ReservationTags reservation={reservation} />
       {reservation.awaitingTransfer && (
@@ -77,7 +78,10 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
       )}
       <OtaBookingRow id={reservation.channelBookingId} />
       {reservation.status === 'pending' && (
-        <DetailRow label={t('Held until')} icon={FIELD_ICONS.time}>
+        <DetailRow
+          label={reservation.holdExpired ? t('Hold expired') : t('Held until')}
+          icon={FIELD_ICONS.time}
+        >
           {reservation.heldUntil ? (
             <DateTimeText propertyId={reservation.propertyId} value={reservation.heldUntil} />
           ) : (

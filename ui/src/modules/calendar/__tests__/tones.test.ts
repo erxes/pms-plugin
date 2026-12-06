@@ -22,6 +22,7 @@ it('uses the same category fills for the calendar legend and its bookings', () =
 
   expect(fills).toEqual([
     { tone: 'pending', fill: 'bg-warning/20' },
+    { tone: 'hold_expired', fill: 'bg-muted/60' },
     { tone: 'confirmed', fill: 'bg-success/20' },
     { tone: 'checked_in', fill: 'bg-info/20' },
     { tone: 'checked_out', fill: 'bg-primary/10' },
@@ -36,5 +37,6 @@ it('uses the same category fills for the calendar legend and its bookings', () =
 
   expect(new Map(SWATCHES).get('out_of_service')?.split(' ')).toContain('border-dashed');
   expect(BAR_TONES.out_of_service?.split(' ')).toContain('border-dashed');
+  expect(BAR_TONES.hold_expired?.split(' ')).toContain('line-through');
   expect(FALLBACK_TONE.split(' ')).toContain('bg-muted');
 });

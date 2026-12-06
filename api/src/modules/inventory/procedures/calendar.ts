@@ -10,6 +10,7 @@ import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { RoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import {
+  databaseNow,
   keepsItsRoom,
   ReservationListed,
   selectListed,
@@ -18,6 +19,7 @@ import { Room, roomColumns, stateOn } from '#/modules/rooms/services/status.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import {
   blocksInRoom,
+  nextHoldChange,
   nightsOfProperty,
   reservationsInRoom,
 } from '#/modules/inventory/queries/availability.ts';
@@ -78,6 +80,8 @@ const grid = reads(PERMISSIONS.reservationView)
       stays: z.array(z.object({ id: z.string(), reservationId: z.string() })),
       /** The reservations with notes of their own or of their group, by id. */
       noteMarks: z.record(z.string(), NoteMark),
+      /** Milliseconds until a hold on these days stops keeping rooms, or null. */
+      nextChangeIn: z.int().nullable(),
     }),
   )
   .handler(async ({ input, context: { tx } }) => {
@@ -158,6 +162,7 @@ const grid = reads(PERMISSIONS.reservationView)
         .from(stays)
         .where(and(eq(stays.propertyId, property.id), eq(stays.status, 'in_house'))),
       noteMarks: Object.fromEntries(marks),
+      nextChangeIn: await nextHoldChange(tx, { ...input, propertyId: property.id }),
     };
   });
 
@@ -177,7 +182,7 @@ const assignableRooms = reads(PERMISSIONS.reservationManage)
     const { propertyId, roomTypeId, checkIn, checkOut } = booking;
     const exceptReservationId = booking.id;
 
-    if (keepsItsRoom(booking)) {
+    if (keepsItsRoom(booking, await databaseNow(tx))) {
       const nights = await nightsOfProperty(tx, {
         propertyId,
         roomTypeIds: [roomTypeId],

@@ -17,7 +17,7 @@ import { loadRoomPricing, type RoomPricing } from '#/modules/rates/services/room
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
 import type { Night } from '#/modules/inventory/types/availability.ts';
-import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { nextHoldChange, nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import type { RoomTypeRow } from '../availability.ts';
 import { fail, found, isConflict } from '#/lib/errors.ts';
@@ -154,7 +154,13 @@ export const searchStay = async (
     });
   });
 
-  return { currency: property.currency, items };
+  const nextChangeIn = await nextHoldChange(tx, {
+    propertyId: property.id,
+    from: input.checkIn,
+    to: input.checkOut,
+  });
+
+  return { currency: property.currency, items, nextChangeIn };
 };
 
 const search = reads(PERMISSIONS.view)
@@ -175,6 +181,8 @@ const search = reads(PERMISSIONS.view)
           offers: z.array(Offer),
         }),
       ),
+      /** Milliseconds until a hold on these nights stops keeping rooms, or null. */
+      nextChangeIn: z.int().nullable(),
     }),
   )
   .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));

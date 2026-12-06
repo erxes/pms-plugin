@@ -12,6 +12,7 @@ import { reads } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import {
+  databaseNow,
   keepsItsRoom,
   ReservationListed,
   selectListed,
@@ -52,6 +53,8 @@ const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: st
       ),
     );
 
+  const now = await databaseNow(tx);
+
   const ids = sellers
     .filter((seller) => {
       const end =
@@ -60,7 +63,7 @@ const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: st
           : seller.checkOut;
 
       return (
-        keepsItsRoom(seller) &&
+        keepsItsRoom(seller, now) &&
         nights.some(
           (night) =>
             night.roomTypeId === seller.roomTypeId &&

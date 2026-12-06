@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Money, Stay } from '~/components/Cells.tsx';
 import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { RECORDS } from '~/lib/records.ts';
@@ -62,7 +63,7 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
             contentId={reservation.id}
             name={`${reservation.number} · ${reservation.roomTypeName}`}
             amount={<Money amount={reservation.totalAmount} currency={reservation.currency} />}
-            status={<StatusBadge status={reservation.status} />}
+            status={<StatusBadge status={shownStatus(reservation)} />}
             date={<Stay checkIn={reservation.checkIn} checkOut={reservation.checkOut} />}
           />
         ))}

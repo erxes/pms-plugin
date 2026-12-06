@@ -1,4 +1,4 @@
-import { and, eq, getTableColumns } from 'drizzle-orm';
+import { and, eq, getTableColumns, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -38,6 +38,8 @@ export const ReservationListed = Reservation.extend({
   roomTypeName: z.string(),
   /** The OTA's code (CTP, BDC) when an OTA booking made the reservation. */
   ota: z.string().nullable(),
+  /** Pending past its deadline, by the database's clock: it keeps no room. */
+  holdExpired: z.boolean(),
 });
 
 export const booker = alias(customers, 'booker');
@@ -50,6 +52,8 @@ const listedColumns = {
   roomNumber: rooms.number,
   roomTypeName: roomTypes.name,
   ota: channelBookings.ota,
+  holdExpired: sql<boolean>`(${reservations.status} = 'pending' and ${reservations.heldUntil} is not null
+    and ${reservations.heldUntil} <= now())`,
 };
 
 export const selectListed = (tx: Tx) =>
@@ -90,12 +94,23 @@ export const lockReservation = async (tx: Tx, id: string, propertyId?: string) =
     'reservation',
   );
 
-export const keepsItsRoom = (reservation: Pick<ReservationRow, 'status' | 'heldUntil'>) =>
+/** The database's clock, which decides when a hold runs out. */
+export const databaseNow = async (tx: Tx) => {
+  const { rows } = await tx.execute(sql`select now() as now`);
+
+  return z.object({ now: z.coerce.date() }).parse(rows[0]).now;
+};
+
+/** Whether the reservation keeps its room at `now`, the database's clock. */
+export const keepsItsRoom = (
+  reservation: Pick<ReservationRow, 'status' | 'heldUntil'>,
+  now: Date,
+) =>
   reservation.status === 'confirmed' ||
   reservation.status === 'checked_in' ||
   (reservation.status === 'pending' &&
     reservation.heldUntil !== null &&
-    reservation.heldUntil.getTime() > Date.now());
+    reservation.heldUntil.getTime() > now.getTime());
 
 export const assertDates = (stay: { checkIn: string; checkOut: string }, today: string) => {
   if (stay.checkOut <= stay.checkIn)

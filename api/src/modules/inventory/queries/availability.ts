@@ -83,6 +83,30 @@ export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Nigh
   }));
 };
 
+/**
+ * Milliseconds until the next hold on these nights stops keeping rooms, by the database's
+ * clock, or null when none will. A screen refetches then to show the rooms free.
+ */
+export const nextHoldChange = async (
+  tx: Tx,
+  range: Pick<NightsQuery, 'propertyId' | 'from' | 'to'>,
+) => {
+  const { rows } = await tx.execute<{ ms: number | null }>(sql`
+    select (extract(epoch from least(
+      (select min(held_until) from pms_reservations
+        where property_id = ${range.propertyId} and status = 'pending' and held_until > now()
+          and check_in < ${range.to} and check_out > ${range.from}),
+      (select min(expires_at) from pms_holds
+        where property_id = ${range.propertyId} and status = 'active' and expires_at > now()
+          and check_in < ${range.to} and check_out > ${range.from})
+    ) - now()) * 1000)::float8 as ms
+  `);
+
+  const ms = rows[0]?.ms ?? null;
+
+  return ms === null ? null : Math.ceil(ms);
+};
+
 export const lastCheckOut = async (tx: Tx, propertyId: string) => {
   const { rows } = await tx.execute<{ last: string | null }>(sql`
     select to_char(max(check_out), 'YYYY-MM-DD') as last from (
