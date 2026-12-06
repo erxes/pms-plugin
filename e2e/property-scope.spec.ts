@@ -19,7 +19,7 @@ const holdOf = (page: Page) => page.getByRole('spinbutton', { name: 'Түр ба
 test('Saruul House settings show 20 and the other property 30', async ({ page, pms, hotel }) => {
   const saruul = await pms.property.create({
     code: `S${hotel.property.code.slice(1)}`,
-    name: `Saruul House ${hotel.property.code.slice(1)}`,
+    name: `Саруул Хаус ${hotel.property.code.slice(1)}`,
     timezone: 'Asia/Ulaanbaatar',
     currency: 'MNT',
   });
