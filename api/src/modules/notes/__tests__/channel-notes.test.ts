@@ -76,14 +76,13 @@ describe('notes on a channel and a channel booking', () => {
 
   it('refuses a member without the write permission', async () => {
     const { org, channel, booking } = await setUp();
-    const desk = clientAs(org, without(PERMISSIONS.settingsManage), `desk-${org}`);
-    const agent = clientAs(org, without(PERMISSIONS.channelManage), `agent-${org}`);
+    const viewer = clientAs(org, without(PERMISSIONS.channelManage), `viewer-${org}`);
 
-    await expect(desk.note.add({ subject: channel, body: 'Mine' })).rejects.toMatchObject({
+    await expect(viewer.note.add({ subject: channel, body: 'Mine' })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
-      data: { permission: PERMISSIONS.settingsManage },
+      data: { permission: PERMISSIONS.channelManage },
     });
-    await expect(agent.note.add({ subject: booking, body: 'Mine' })).rejects.toMatchObject({
+    await expect(viewer.note.add({ subject: booking, body: 'Mine' })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
       data: { permission: PERMISSIONS.channelManage },
     });

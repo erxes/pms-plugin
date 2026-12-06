@@ -48,8 +48,6 @@ const serviceOf = async (at: World) => {
   return at.client.service.create({ propertyId: at.propertyId, productId: product.id });
 };
 
-const RESTAURANT = [P.outletManage, P.hallManage, P.settingsManage];
-
 const CASES: Case[] = [
   {
     type: 'check',
@@ -124,18 +122,23 @@ const CASES: Case[] = [
     },
   },
   {
+    type: 'room',
+    write: [P.roomManage],
+    seed: async (at) => at.spareRoomId,
+  },
+  {
     type: 'room_type',
-    write: [P.settingsManage],
+    write: [P.propertyManage],
     seed: async (at) => at.place.roomType.id,
   },
   {
     type: 'rate_plan',
-    write: [P.settingsManage],
+    write: [P.rateManage],
     seed: async (at) => at.place.plan.id,
   },
   {
     type: 'rate_restriction',
-    write: [P.settingsManage],
+    write: [P.rateManage],
     seed: async (at) => {
       const restriction = await at.client.restriction.create({
         propertyId: at.propertyId,
@@ -149,7 +152,7 @@ const CASES: Case[] = [
   },
   {
     type: 'pricing_rule',
-    write: [P.settingsManage],
+    write: [P.rateManage],
     seed: async (at) => {
       const rule = await at.client.pricingRule.create({
         name: 'Happy hour',
@@ -163,17 +166,17 @@ const CASES: Case[] = [
   },
   {
     type: 'service',
-    write: [P.settingsManage],
+    write: [P.serviceManage],
     seed: async (at) => (await serviceOf(at)).id,
   },
   {
     type: 'outlet',
-    write: RESTAURANT,
+    write: [P.outletManage],
     seed: async (at) => at.outlet.id,
   },
   {
     type: 'outlet_hall',
-    write: RESTAURANT,
+    write: [P.hallManage],
     seed: async (at) => {
       const hall = await at.client.outlet.addHall({ outletId: at.outlet.id, name: 'Terrace' });
 
@@ -182,7 +185,7 @@ const CASES: Case[] = [
   },
   {
     type: 'outlet_item',
-    write: RESTAURANT,
+    write: [P.outletManage],
     seed: async (at) => {
       const item = await at.client.outlet.addItem({
         outletId: at.outlet.id,
@@ -233,6 +236,21 @@ describe.each(CASES)('notes on a $type', ({ type, write, parent, seed }) => {
     await expect(limited.note.add({ subject, body: 'Mine' })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
       data: { permission: write[0] },
+    });
+  });
+
+  it('lets a member who may edit the record write its notes without the settings right', async () => {
+    const at = await world();
+    const subject = { type, id: await seed(at) };
+
+    const editor = clientAs(
+      at.org,
+      ALL.filter((one) => one !== P.settingsManage),
+      `editor-${at.org}`,
+    );
+
+    await expect(editor.note.add({ subject, body: 'Mine' })).resolves.toMatchObject({
+      body: 'Mine',
     });
   });
 

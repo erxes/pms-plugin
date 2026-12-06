@@ -9,19 +9,12 @@ const P = PERMISSIONS;
 
 type Rights = { view: Permission; write: readonly [Permission, ...Permission[]] };
 
-const SETTINGS: Rights = { view: P.view, write: [P.settingsManage] };
-
-const RESTAURANT: Rights = {
-  view: P.view,
-  write: [P.outletManage, P.hallManage, P.settingsManage],
-};
-
-/** Who may read and write the notes of each kind of record. */
+/** Who may read and write the notes of each kind of record: the rights that open and edit it. */
 export const RIGHTS: Record<SubjectType, Rights> = {
   reservation: { view: P.reservationView, write: [P.reservationManage, P.stayManage] },
   group: { view: P.reservationView, write: [P.reservationManage] },
   guest: { view: P.guestView, write: [P.guestManage] },
-  room: { view: P.view, write: [P.roomManage, P.housekeepingManage] },
+  room: { view: P.view, write: [P.roomManage] },
   folio: { view: P.folioView, write: [P.folioCharge, P.paymentManage] },
   check: { view: P.checkView, write: [P.checkWork] },
   service_order: { view: P.serviceView, write: [P.serviceManage, P.serviceWork] },
@@ -35,16 +28,16 @@ export const RIGHTS: Record<SubjectType, Rights> = {
   },
   table_booking: { view: P.tableBookingView, write: [P.tableBookingManage] },
   channel_booking: { view: P.channelView, write: [P.channelManage] },
-  property: SETTINGS,
-  room_type: SETTINGS,
-  rate_plan: SETTINGS,
-  rate_restriction: SETTINGS,
-  pricing_rule: SETTINGS,
-  channel: SETTINGS,
-  outlet: RESTAURANT,
-  outlet_hall: RESTAURANT,
-  outlet_item: RESTAURANT,
-  service: SETTINGS,
+  property: { view: P.view, write: [P.propertyManage] },
+  room_type: { view: P.view, write: [P.propertyManage] },
+  rate_plan: { view: P.view, write: [P.rateManage] },
+  rate_restriction: { view: P.view, write: [P.rateManage] },
+  pricing_rule: { view: P.view, write: [P.rateManage] },
+  channel: { view: P.channelView, write: [P.channelManage] },
+  outlet: { view: P.view, write: [P.outletManage] },
+  outlet_hall: { view: P.view, write: [P.hallManage] },
+  outlet_item: { view: P.view, write: [P.outletManage] },
+  service: { view: P.serviceView, write: [P.serviceManage] },
 };
 
 /** Every permission that lets a member read some record's notes. */
@@ -78,7 +71,8 @@ export const WRITE_PERMISSIONS = [
   P.maintenanceWork,
   P.tableBookingManage,
   P.channelManage,
-  P.settingsManage,
+  P.propertyManage,
+  P.rateManage,
   P.outletManage,
   P.hallManage,
 ] as const;
