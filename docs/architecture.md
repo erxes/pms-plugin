@@ -345,9 +345,13 @@ which uses the email or phone core has for them.
 
 ## Where it differs from the standard
 
-- A group booking reserves several rooms and room types in one transaction. Each room has a
-  reservation with the same `groupId`, its own primary guest, stay and personal folio. The desk
-  can confirm, assign guests and rooms, or check the group in or out together. A group may bill
+- A group booking reserves several rooms and room types in one transaction. The desk books it
+  by room-type lines with a quantity ("Standard × 20"), with no guest names or room numbers, as
+  an inquiry (keeps no room), a hold until a deadline no later than check-out day, or a confirmed
+  booking. A hold or confirmation gets every room or none: a shortage names the room type, night
+  and counts. The organizer is every room's booker, never a room's guest. Each room has a
+  reservation with the same `groupId`, and later its own primary guest, stay and personal folio.
+  The desk can hold, confirm, assign guests and rooms, or check the group in or out together. A group may bill
   its room nights and discounts to one master folio. Extras stay on each guest's bill. The last
   departure settles the master under the property's checkout policy.
 - `inventoryHold.confirm` makes a confirmed reservation from the hold; `reservation.create` with

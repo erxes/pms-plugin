@@ -36,19 +36,24 @@ const GroupBooking = Booking.pick({
   checkIn: true,
   checkOut: true,
   companyId: true,
-}).extend({
-  groupName: Name,
-  rooms: z.array(GroupRoom).min(1).max(MAX_GROUP_ROOMS),
-  /** The contact who books for the group; the booker of every room, never a room's guest. */
-  organizer: GuestRef.optional(),
-  /** An inquiry keeps no room, a hold keeps them until `heldUntil`, a confirmation keeps them. */
-  stage: z.enum(['inquiry', 'hold', 'confirm']),
-  heldUntil: z.iso.datetime().optional(),
-  masterFolio: z.boolean().default(false),
-  /** The deposit the whole group pays to its master folio, opened for it. */
-  depositRequired: Money.min(1).optional(),
-  idempotencyKey: z.uuid().optional(),
-});
+})
+  .extend({
+    groupName: Name,
+    rooms: z.array(GroupRoom).min(1).max(MAX_GROUP_ROOMS),
+    /** The contact who books for the group; the booker of every room, never a room's guest. */
+    organizer: GuestRef.optional(),
+    /** An inquiry keeps no room, a hold keeps them until `heldUntil`, a confirmation keeps them. */
+    stage: z.enum(['inquiry', 'hold', 'confirm']),
+    heldUntil: z.iso.datetime().optional(),
+    masterFolio: z.boolean().default(false),
+    /** The deposit the whole group pays to its master folio, opened for it. */
+    depositRequired: Money.min(1).optional(),
+    idempotencyKey: z.uuid().optional(),
+  })
+  .refine((booking) => booking.stage === 'hold' || booking.heldUntil === undefined, {
+    message: 'Only a hold takes a deadline',
+    path: ['heldUntil'],
+  });
 
 type GroupBooking = z.infer<typeof GroupBooking>;
 
@@ -142,9 +147,18 @@ export const createGroup = callsCore(PERMISSIONS.reservationManage)
       const heldUntil = await deadlineOf(tx, input);
       const booked: ReservationRow[] = [];
 
-      await lockGroupInventory(tx, lines);
-
-      if (input.stage !== 'inquiry') await assertGroupFits(tx, { ...input, rooms: lines });
+      // An inquiry keeps no room, so it neither locks nor checks the room types.
+      if (input.stage !== 'inquiry') {
+        await lockGroupInventory(tx, lines);
+        await assertGroupFits(tx, {
+          propertyId: input.propertyId,
+          rooms: lines.map((line) => ({
+            ...line,
+            checkIn: input.checkIn,
+            checkOut: input.checkOut,
+          })),
+        });
+      }
 
       await inOrder(rooms, async ({ room, guests }, index) => {
         const booking = Booking.parse({

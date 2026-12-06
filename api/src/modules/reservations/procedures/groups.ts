@@ -93,13 +93,11 @@ const lockPending = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
 };
 
 /** Refuse the group unless every pending room that keeps no room now can get one. */
-const assertPendingFit = (tx: Tx, pending: ReservationRow[]) => {
-  const [first] = pending;
-
-  return first
-    ? assertGroupFits(tx, { ...first, rooms: pending.filter((room) => !keepsItsRoom(room)) })
-    : undefined;
-};
+const assertPendingFit = (tx: Tx, group: z.infer<typeof GroupRef>, pending: ReservationRow[]) =>
+  assertGroupFits(tx, {
+    propertyId: group.propertyId,
+    rooms: pending.filter((room) => !keepsItsRoom(room)),
+  });
 
 const confirmGroup = writes(PERMISSIONS.reservationConfirm)
   .route({ summary: 'Confirm every pending room in a group, or leave the whole group unchanged' })
@@ -107,7 +105,7 @@ const confirmGroup = writes(PERMISSIONS.reservationConfirm)
   .output(z.object({ count: z.int() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const pending = await lockPending(tx, input);
-    await assertPendingFit(tx, pending);
+    await assertPendingFit(tx, input, pending);
     await inOrder(pending, (room) => confirmHeld(tx, member, room));
 
     return { count: pending.length };
@@ -121,15 +119,15 @@ const holdGroup = writes(PERMISSIONS.reservationManage)
   .input(GroupRef.extend({ heldUntil: z.iso.datetime() }))
   .output(z.object({ count: z.int(), heldUntil: z.iso.datetime() }))
   .handler(async ({ input: { heldUntil, ...group }, context: { tx, member } }) => {
-    const pending = await lockPending(tx, group);
-    const [first] = pending;
-
-    if (!first) return { count: 0, heldUntil };
-
+    const rooms = await lockGroup(tx, group);
+    const pending = rooms.filter((room) => room.status === 'pending');
     const property = await loadProperty(tx, group.propertyId);
-    const deadline = holdDeadline(heldUntil, first.checkOut, property.timezone);
+    // The hold cannot outlast the first pending room to leave, or any room when none is pending.
+    const leaving = (pending.length ? pending : rooms).map((room) => room.checkOut).toSorted();
+    const deadline = holdDeadline(heldUntil, found(leaving[0], 'reservation'), property.timezone);
 
-    await assertPendingFit(tx, pending);
+    await lockGroupInventory(tx, pending);
+    await assertPendingFit(tx, group, pending);
     await inOrder(pending, async (reservation) =>
       holdReservation(tx, member, {
         reservation,

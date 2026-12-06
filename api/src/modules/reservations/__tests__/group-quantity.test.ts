@@ -1,8 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { inArray } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { withOrg } from '#/db/client.ts';
-import { reservationGuests } from '#/db/schema/reservations.ts';
+import { coreCustomers } from '#/test/fake-core.ts';
 import {
   clientAs,
   type Client,
@@ -67,24 +65,13 @@ describe('group booking by room quantity', () => {
       expect(room.heldUntil).toEqual(new Date(heldUntil));
     }
 
+    const organizer = coreCustomers(org).find((customer) => customer.primaryPhone === '99112233');
     const { items } = await client.reservation.list(refOf(place, result));
-    const [organizer] = items;
-    expect(organizer?.customerId).toEqual(expect.any(String));
-    expect(new Set(items.map((item) => item.customerId))).toEqual(new Set([organizer?.customerId]));
+    expect(organizer?.id).toEqual(expect.any(String));
+    expect(items.map((item) => item.customerId)).toEqual(items.map(() => organizer?.id));
 
-    const linked = await withOrg(org, (tx) =>
-      tx
-        .select()
-        .from(reservationGuests)
-        .where(
-          inArray(
-            reservationGuests.reservationId,
-            rooms.map((room) => room.id),
-          ),
-        ),
-    );
-
-    expect(linked).toHaveLength(0);
+    const booked = await Promise.all(rooms.map(({ id }) => client.reservation.get({ id })));
+    expect(booked.flatMap((reservation) => reservation.guests)).toEqual([]);
     expect(await freeTwins(client, place)).toBe(0);
   });
 
@@ -189,6 +176,103 @@ describe('group booking by room quantity', () => {
     await expect(
       client.reservation.holdGroup({ ...refOf(place, result), heldUntil: afterCheckOut }),
     ).rejects.toMatchObject({ code: 'HOLD_DEADLINE' });
+  });
+
+  it('holds until the end of check-out day in the property time zone', async () => {
+    const { client, place } = await setUp();
+    await client.property.update({ id: place.property.id, timezone: 'Asia/Ulaanbaatar' });
+    const { checkOut } = stayOf(place, 1, 3);
+    const lastMinute = new Date(`${checkOut}T23:59:00+08:00`).toISOString();
+    const nextDay = new Date(`${checkOut}T24:00:00+08:00`).toISOString();
+
+    await expect(
+      client.reservation.createGroup({ ...bookingOf(place, 2), stage: 'hold', heldUntil: nextDay }),
+    ).rejects.toMatchObject({ code: 'HOLD_DEADLINE' });
+
+    const held = await client.reservation.createGroup({
+      ...bookingOf(place, 2),
+      stage: 'hold',
+      heldUntil: lastMinute,
+    });
+
+    await expect(
+      client.reservation.holdGroup({ ...refOf(place, held), heldUntil: nextDay }),
+    ).rejects.toMatchObject({ code: 'HOLD_DEADLINE' });
+  });
+
+  it('refuses a deadline for an inquiry or a confirmation, and a past one with nothing pending', async () => {
+    const { client, place } = await setUp();
+
+    for (const stage of ['inquiry', 'confirm'] as const) {
+      await expect(
+        client.reservation.createGroup({ ...bookingOf(place, 2), stage, heldUntil: deadline() }),
+      ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    }
+
+    const confirmed = await client.reservation.createGroup({
+      ...bookingOf(place, 2),
+      stage: 'confirm',
+    });
+
+    await expect(
+      client.reservation.holdGroup({ ...refOf(place, confirmed), heldUntil: deadline(-1) }),
+    ).rejects.toMatchObject({ code: 'HOLD_DEADLINE' });
+    await expect(
+      client.reservation.holdGroup({ ...refOf(place, confirmed), heldUntil: deadline() }),
+    ).resolves.toMatchObject({ count: 0 });
+  });
+
+  it('checks each room against its own nights', async () => {
+    const { client, place } = await setUp();
+
+    const inquiry = await client.reservation.createGroup({
+      ...bookingOf(place, 2),
+      stage: 'inquiry',
+    });
+
+    const group = refOf(place, inquiry);
+    const [longer] = (await client.reservation.getGroup(group)).rooms;
+    const lastNight = stayOf(place, 3, 4);
+
+    await client.reservation.modify({ id: longer?.id ?? '', checkOut: lastNight.checkOut });
+    // Night three keeps one room free: enough for the one room that stays that night.
+    await client.reservation.createGroup({
+      ...bookingOf(place, 19),
+      ...lastNight,
+      stage: 'confirm',
+    });
+
+    await expect(client.reservation.confirmGroup(group)).resolves.toEqual({ count: 2 });
+  });
+
+  it('names the night a longer room cannot get', async () => {
+    const { client, place } = await setUp();
+
+    const inquiry = await client.reservation.createGroup({
+      ...bookingOf(place, 2),
+      stage: 'inquiry',
+    });
+
+    const group = refOf(place, inquiry);
+    const [longer] = (await client.reservation.getGroup(group)).rooms;
+    const lastNight = stayOf(place, 3, 4);
+
+    await client.reservation.modify({ id: longer?.id ?? '', checkOut: lastNight.checkOut });
+    await client.reservation.createGroup({
+      ...bookingOf(place, 20),
+      ...lastNight,
+      stage: 'confirm',
+    });
+
+    await expect(client.reservation.confirmGroup(group)).rejects.toMatchObject({
+      code: 'GROUP_SHORT',
+      data: {
+        shortages: [expect.objectContaining({ night: lastNight.checkIn, needed: 1, available: 0 })],
+      },
+    });
+    await expect(
+      client.reservation.holdGroup({ ...group, heldUntil: deadline() }),
+    ).rejects.toMatchObject({ code: 'GROUP_SHORT' });
   });
 
   it('refuses a quantity line naming a room', async () => {
