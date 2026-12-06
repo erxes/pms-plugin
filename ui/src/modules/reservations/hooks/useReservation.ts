@@ -2,11 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { orpc } from '~/orpc.ts';
 
 import { useAccess } from '~/lib/access.tsx';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 
 export const useReservation = (id: string) =>
-  useQuery(orpc.reservation.get.queryOptions({ input: { id } }));
+  useQuery({
+    ...orpc.reservation.get.queryOptions({ input: { id } }),
+    refetchInterval: refetchAtHoldChange,
+  });
 
 export const useAllowed = (reservation: ReservationDetail) => {
   const { can } = useAccess();

@@ -79,10 +79,12 @@ const updateRooms = async (tx: Tx, member: PluginMember, propertyId: string, cha
       await assertRoomFree(tx, { ...before, room: place.room, exceptReservationId: before.id });
     await tx.update(reservations).set({ roomId }).where(eq(reservations.id, before.id));
   });
+  const now = await databaseNow(tx);
+
   await inOrder(changes, async ({ before, roomId, guest }) => {
     const after = { ...before, roomId };
 
-    if (before.roomId !== roomId && keepsItsRoom(before, await databaseNow(tx))) {
+    if (before.roomId !== roomId && keepsItsRoom(before, now)) {
       await assertPlaceFree(tx, after, await placeOf(tx, after));
     }
 

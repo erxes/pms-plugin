@@ -83,6 +83,9 @@ describe('a hold that runs out', () => {
     expect(before.reservations).toEqual([
       expect.objectContaining({ id: held.id, status: 'pending', holdExpired: false }),
     ]);
+    // The reservation itself says when to look again.
+    const shown = await client.reservation.get({ id: held.id });
+    expect(minutesLeft(shown.nextChangeIn)).toBe(20);
 
     await twentyMinutesPass(org);
 
@@ -97,6 +100,7 @@ describe('a hold that runs out', () => {
     await expect(client.reservation.get({ id: held.id })).resolves.toMatchObject({
       status: 'pending',
       holdExpired: true,
+      nextChangeIn: null,
     });
 
     // The expired hold does not block a new booking of the same room.

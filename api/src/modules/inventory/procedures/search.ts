@@ -154,13 +154,7 @@ export const searchStay = async (
     });
   });
 
-  const nextChangeIn = await nextHoldChange(tx, {
-    propertyId: property.id,
-    from: input.checkIn,
-    to: input.checkOut,
-  });
-
-  return { currency: property.currency, items, nextChangeIn };
+  return { currency: property.currency, items };
 };
 
 const search = reads(PERMISSIONS.view)
@@ -185,7 +179,14 @@ const search = reads(PERMISSIONS.view)
       nextChangeIn: z.int().nullable(),
     }),
   )
-  .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));
+  .handler(async ({ input, context: { tx, member } }) => ({
+    ...(await searchStay(tx, member, input)),
+    nextChangeIn: await nextHoldChange(tx, {
+      propertyId: input.propertyId,
+      from: input.checkIn,
+      to: input.checkOut,
+    }),
+  }));
 
 const quoteStay = reads(PERMISSIONS.view)
   .use(inProperty())
