@@ -127,16 +127,10 @@ export const DeskRow = ({
           </span>
         )}
         <span className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
-          <RowButton onClick={() => show()}>{row.number}</RowButton>
-          {row.note && (
-            <button
-              type="button"
-              className="rounded-xs focus-visible:ring-2 focus-visible:ring-ring"
-              onClick={() => show()}
-            >
-              <NoteMark mark={row.note} />
-            </button>
-          )}
+          <RowButton onClick={() => show()}>
+            {row.number}
+            {row.note && <NoteMark mark={row.note} className="ml-1.5 align-text-bottom" />}
+          </RowButton>
         </span>
         {row.ota && <OtaBadge ota={row.ota} reference={row.externalReference} />}
       </div>

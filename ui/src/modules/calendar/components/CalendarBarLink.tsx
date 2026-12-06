@@ -7,7 +7,7 @@ import { RECORDS } from '~/lib/records.ts';
 /**
  * A bar's label, linking to its reservation: a plain click opens it in the side panel, a
  * modified click keeps the link's normal full-page behavior. A booking with notes shows a mark
- * before its label, which the link's name includes; the panel it opens shows the notes first.
+ * before its label; the link's name says it after the guest, and the panel shows the notes first.
  */
 export const CalendarBarLink = ({
   id,
@@ -46,8 +46,8 @@ export const CalendarBarLink = ({
         }
       }}
     >
-      {note && <NoteMark mark={note} />}
       <span className={cn(wrap ? 'wrap-anywhere font-medium' : 'truncate')}>{label}</span>
+      {note && <NoteMark mark={note} className="order-first" />}
     </Link>
   );
 };

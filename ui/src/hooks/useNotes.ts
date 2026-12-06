@@ -1,6 +1,5 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toast } from 'erxes-ui';
-import { useErrorText } from '~/lib/errors.ts';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import type { NoteSubject } from '~/lib/notes.ts';
 import { orpc } from '~/orpc.ts';
 
@@ -8,39 +7,18 @@ import { orpc } from '~/orpc.ts';
 export const useNotes = (subject: NoteSubject) =>
   useQuery(orpc.note.forRecord.queryOptions({ input: { subject } }));
 
-/**
- * Refetches every list of notes: a note shows in its record's panel and, as related, in
- * other panels (a group note in each room's), and any of them may be open.
+/*
+ * A note shows in its record's panel and, as related, in other panels (a group note in each
+ * room's), and marks its bookings on the calendar and the front desk, so a change refetches all.
  */
-const useNotesChanged = (onDone?: () => void) => {
-  const queryClient = useQueryClient();
-
-  return {
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: orpc.note.key() });
-      onDone?.();
-    },
-  };
-};
 
 /** Adds a note; the form shows the refusal itself. */
 export const useAddNote = (onDone: () => void) =>
-  useMutation(orpc.note.add.mutationOptions(useNotesChanged(onDone)));
+  useMutation(orpc.note.add.mutationOptions(useAfterSave(onDone)));
 
 /** Changes a note's text or importance; the form shows the refusal itself. */
 export const useUpdateNote = (onDone: () => void) =>
-  useMutation(orpc.note.update.mutationOptions(useNotesChanged(onDone)));
+  useMutation(orpc.note.update.mutationOptions(useAfterSave(onDone)));
 
 /** Deletes a note, with a refusal as a toast: there is no form around the button. */
-export const useRemoveNote = () => {
-  const errorText = useErrorText();
-
-  return useMutation(
-    orpc.note.remove.mutationOptions({
-      ...useNotesChanged(),
-      onError: (error) => {
-        toast({ variant: 'destructive', title: errorText(error) });
-      },
-    }),
-  );
-};
+export const useRemoveNote = () => useMutation(orpc.note.remove.mutationOptions(useAfterChange()));
