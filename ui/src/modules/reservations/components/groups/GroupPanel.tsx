@@ -2,18 +2,22 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { groupStageOf } from '@/reservations/utils/groupStage.ts';
 import { DetailSection, Loaded } from '~/components/Panel.tsx';
+import { ErrorText } from '~/components/Page.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Inputs, Outputs, ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
+import { useNow } from '~/lib/useNow.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { GroupDeposit } from './GroupDeposit.tsx';
+import { GroupHoldForm, GroupStanding } from './GroupStanding.tsx';
 import { GroupRoomingList } from './GroupRoomingList.tsx';
 import { GroupStayForm } from './GroupStayForm.tsx';
 
@@ -59,14 +63,16 @@ const GroupBody = ({
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const today = useHotelToday(group.propertyId);
-  const [action, setAction] = useState<'rooming' | 'in' | 'out' | null>(null);
-  const confirm = useMutation(orpc.reservation.confirmGroup.mutationOptions(useAfterChange()));
+  const [action, setAction] = useState<'rooming' | 'hold' | 'in' | 'out' | null>(null);
+  const confirm = useMutation(orpc.reservation.confirmGroup.mutationOptions(useAfterSave()));
 
   const arriving = data.rooms.filter(
     (room) => room.status === 'pending' || room.status === 'confirmed',
   );
 
   const pending = arriving.some((room) => room.status === 'pending');
+  const stage = groupStageOf(data.rooms, useNow());
+  const holdable = stage === 'inquiry' || stage === 'held' || stage === 'expired';
 
   const canArrive =
     arriving.length > 0 &&
@@ -77,6 +83,8 @@ const GroupBody = ({
 
   if (action === 'rooming') return <GroupRoomingList group={group} rooms={arriving} done={done} />;
 
+  if (action === 'hold') return <GroupHoldForm group={group} rooms={data.rooms} done={done} />;
+
   if (action)
     return (
       <GroupStayForm group={group} currency={currency} arriving={action === 'in'} done={done} />
@@ -84,11 +92,17 @@ const GroupBody = ({
 
   return (
     <>
+      <GroupStanding propertyId={group.propertyId} stage={stage} rooms={data.rooms} />
       <GroupMembers data={data} />
       <div className="flex flex-wrap gap-2 py-2">
         {arriving.length > 0 && can('pms.reservation.manage') && (
           <Button size="sm" variant="secondary" onClick={() => setAction('rooming')}>
             {t('Edit rooming list')}
+          </Button>
+        )}
+        {holdable && can('pms.reservation.manage') && (
+          <Button size="sm" variant="secondary" onClick={() => setAction('hold')}>
+            {t('group-hold-action', 'Hold until…')}
           </Button>
         )}
         {pending && can('pms.reservation.confirm') && (
@@ -98,7 +112,7 @@ const GroupBody = ({
             disabled={confirm.isPending}
             onClick={() => confirm.mutate(group)}
           >
-            {t('Confirm group')}
+            {t('Confirm booking')}
           </Button>
         )}
         {canArrive && can('pms.stay.manage') && (
@@ -112,6 +126,8 @@ const GroupBody = ({
           </Button>
         )}
       </div>
+      {/* A shortage names each room type, night and count; it stays until staff try again. */}
+      <ErrorText error={confirm.error} />
     </>
   );
 };

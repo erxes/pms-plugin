@@ -36,6 +36,8 @@ const Rooming = ReservationListed.pick({
   status: true,
   checkIn: true,
   checkOut: true,
+  adults: true,
+  children: true,
   heldUntil: true,
 });
 

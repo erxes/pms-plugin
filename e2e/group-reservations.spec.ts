@@ -1,28 +1,8 @@
 import type { Client } from '@pms/api';
 import type { Locator, Page } from '@playwright/test';
-import { daysFromNow, openReservation, saves } from './desk.ts';
+import { assignOccupant, daysFromNow, openReservation, saves } from './desk.ts';
 import { type Hotel, expect, pluginClient, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
-
-const assignOccupant = async (
-  page: Page,
-  form: Locator,
-  index: number,
-  room: string,
-  guest: string,
-) => {
-  await form
-    .getByRole('combobox', { name: /^Өрөө(?:\s|$)/u })
-    .nth(index)
-    .click();
-  await page.getByRole('option', { name: new RegExp(`^${room}`, 'u') }).click();
-  await form
-    .getByRole('button', { name: /^Зочин/u })
-    .nth(index)
-    .click();
-  await page.keyboard.type(guest);
-  await page.getByRole('option', { name: `"${guest}" шинэ зочин нэмэх` }).click();
-};
 
 const addFamilyRoom = async (pms: Client, hotel: Hotel) => {
   const family = await pms.roomType.create({

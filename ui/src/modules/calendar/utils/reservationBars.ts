@@ -34,6 +34,9 @@ const dragOf = (view: CalendarView, row: GridReservation): Bar['drag'] => {
     : undefined;
 };
 
+/** The guest and the group the booking belongs to; a group's name stays after guests are assigned. */
+const whoOf = (row: GridReservation) => [row.guestName, row.groupName].filter(Boolean).join(' · ');
+
 export const reservationBars = (view: CalendarView, roomId: string | null, typeId: string) =>
   view.grid.reservations
     .filter((row) => row.roomId === roomId && (roomId !== null || row.roomTypeId === typeId))
@@ -48,8 +51,8 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
         ? [
             {
               id: row.id,
-              label: row.guestName ?? row.number,
-              title: [row.number, row.guestName, row.ota && otaName(row.ota)]
+              label: whoOf(row) || row.number,
+              title: [row.number, whoOf(row), row.ota && otaName(row.ota)]
                 .filter(Boolean)
                 .join(' · '),
               tone: row.status,

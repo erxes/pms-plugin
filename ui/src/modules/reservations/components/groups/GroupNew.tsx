@@ -1,6 +1,6 @@
 import { addDays } from '@pms/api/dates';
 import { useMutation } from '@tanstack/react-query';
-import { Button, fromAmountInput, type TRecordDraftProps, useFormat } from 'erxes-ui';
+import { Button, fromAmountInput, type TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GroupBilling } from './GroupBilling.tsx';
@@ -8,6 +8,7 @@ import { quotedCurrency } from './GroupDepositDraft.tsx';
 import { GroupOrganizer, ORGANIZER } from './GroupOrganizer.tsx';
 import { GroupRoomDraft } from './GroupRoomDraft.tsx';
 import { GroupRoomSetup } from './GroupRoomSetup.tsx';
+import { useHoldLabel } from './GroupStage.tsx';
 import { GroupTotal } from './GroupTotal.tsx';
 import { CompanyRow } from '@/reservations/components/CompanyRow.tsx';
 import { useBilling } from '@/reservations/hooks/useBilling.ts';
@@ -116,17 +117,11 @@ const Lines = ({
 /** The save button says what it does: the stage staff picked. */
 const useSubmitLabel = ({ stage, deadline }: GroupStageChoice) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
+  const hold = useHoldLabel(deadline);
 
   if (stage === 'inquiry') return t('Save inquiry');
 
-  if (stage === 'confirm') return t('Confirm booking');
-
-  return deadline
-    ? t('group-hold-until', 'Hold until {{deadline}}', {
-        deadline: format.date(deadline, 'MMM d, HH:mm'),
-      })
-    : t('group-hold-option', 'Hold until a deadline');
+  return stage === 'confirm' ? t('Confirm booking') : hold;
 };
 
 /** Why the group cannot be saved yet, or null. */

@@ -1,4 +1,4 @@
-import { ChoiceboxGroup } from 'erxes-ui';
+import { ChoiceboxGroup, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { RowDateTime } from '~/components/DateRows.tsx';
@@ -9,6 +9,7 @@ import {
   type GroupStage as Stage,
   type GroupStageChoice,
 } from '@/reservations/hooks/useGroupStage.ts';
+import type { DeadlineProblem } from '@/reservations/utils/holdDeadline.ts';
 
 const StageOption = ({ value, name, text }: { value: Stage; name: string; text: string }) => (
   <div className="min-w-0 rounded-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring">
@@ -20,6 +21,60 @@ const StageOption = ({ value, name, text }: { value: Stage; name: string; text: 
     </ChoiceboxGroup.Item>
   </div>
 );
+
+/** A hold's deadline, typed on the property's clock between `days.from` and `days.to`. */
+export const HoldDeadline = ({
+  deadline,
+  onChange,
+  days,
+}: {
+  deadline: string;
+  onChange: (value: string) => void;
+  days: { from: string; to: string };
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <RowDateTime
+      label={t('group-hold-deadline', 'Hold until')}
+      icon={FIELD_ICONS.date}
+      hint={t('group-hold-deadline-hint', 'In the property’s time, no later than check-out.')}
+      name="heldUntil"
+      defaultValue={deadline}
+      onChange={onChange}
+      min={days.from}
+      max={days.to}
+    />
+  );
+};
+
+/** Why a hold's deadline cannot be saved, as the API would say it. */
+export const HoldProblem = ({ problem }: { problem: DeadlineProblem | null }) => {
+  const { t } = useTranslation('pms');
+
+  return problem ? (
+    <ErrorText
+      error={{
+        message:
+          problem === 'empty'
+            ? t('group-hold-deadline-required', 'Pick when the hold ends.')
+            : t('error-HOLD_DEADLINE', 'Pick a deadline between now and check-out'),
+      }}
+    />
+  ) : null;
+};
+
+/** What a hold's save button says: until when it holds, on the property's clock. */
+export const useHoldLabel = (deadline: string) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  return deadline
+    ? t('group-hold-until', 'Hold until {{deadline}}', {
+        deadline: format.date(deadline, 'MMM d, HH:mm'),
+      })
+    : t('group-hold-option', 'Hold until a deadline');
+};
 
 /** The three ways to book the group; the form's save button does the one picked. */
 export const GroupStage = ({
@@ -60,28 +115,14 @@ export const GroupStage = ({
         )}
       </ChoiceboxGroup>
       {choice.stage === 'hold' && choice.ready && (
-        <RowDateTime
+        <HoldDeadline
           key={choice.proposed}
-          label={t('group-hold-deadline', 'Hold until')}
-          icon={FIELD_ICONS.date}
-          hint={t('group-hold-deadline-hint', 'In the property’s time, no later than check-out.')}
-          name="heldUntil"
-          defaultValue={choice.deadline}
+          deadline={choice.deadline}
           onChange={choice.setDeadline}
-          min={deadlineDays.from}
-          max={deadlineDays.to}
+          days={deadlineDays}
         />
       )}
-      {choice.stage === 'hold' && choice.problem && (
-        <ErrorText
-          error={{
-            message:
-              choice.problem === 'empty'
-                ? t('group-hold-deadline-required', 'Pick when the hold ends.')
-                : t('error-HOLD_DEADLINE', 'Pick a deadline between now and check-out'),
-          }}
-        />
-      )}
+      {choice.stage === 'hold' && <HoldProblem problem={choice.problem} />}
     </>
   );
 };

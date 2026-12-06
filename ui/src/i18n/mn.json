@@ -1,7 +1,6 @@
 {
   "Group reservation": "Бүлгийн захиалга",
   "Master folio": "Бүлгийн нэгдсэн данс",
-  "Confirm group": "Бүлгийн захиалга баталгаажуулах",
   "Check in group": "Бүлгийн зочдыг буулгах",
   "Check out group": "Бүлгийн зочдыг гаргах",
   "Group IDs checked": "Бүх зочны бичиг баримтыг шалгасан",
@@ -2041,5 +2040,9 @@
   "group-shortage": "{{roomType}} {{night}}: {{available}} сул, {{needed}} хэрэгтэй",
   "group-line-rooms-required": "Өрөөний төрөл бүрт хэдэн өрөө захиалахыг оруулна уу.",
   "group-hold-waiting": "Бүлгийг түр барихын тулд буудлын түр барих тохиргоо ачаалагдахыг хүлээнэ үү.",
-  "group-hold-deadline-required": "Түр барих хугацаа хэзээ дуусахыг сонгоно уу."
+  "group-hold-deadline-required": "Түр барих хугацаа хэзээ дуусахыг сонгоно уу.",
+  "group-stage-inquiry": "Лавлагаа · өрөө захиалаагүй",
+  "group-stage-held": "{{deadline}} хүртэл түр барьсан",
+  "group-stage-expired": "Түр барилтын хугацаа {{deadline}} дууссан · өрөөнүүд чөлөөлөгдсөн",
+  "group-hold-action": "Хугацаатай түр барих…"
 }

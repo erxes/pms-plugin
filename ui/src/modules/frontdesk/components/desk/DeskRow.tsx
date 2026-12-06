@@ -120,6 +120,11 @@ export const DeskRow = ({
         ) : (
           <Warning>{t('No guest yet')}</Warning>
         )}
+        {row.groupName && (
+          <span className="min-w-0 text-xs text-muted-foreground wrap-anywhere">
+            {row.groupName}
+          </span>
+        )}
         <span className="text-xs text-muted-foreground tabular-nums">
           <RowButton onClick={() => show()}>{row.number}</RowButton>
         </span>
