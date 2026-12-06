@@ -30,7 +30,8 @@ test('the desk books twenty twin rooms as one line, holds them and assigns one g
   await form.getByRole('button', { name: '20 өрөө үүсгэх' }).click();
   await expect(form.getByRole('combobox', { name: /^Өрөөний төрөл/u })).toHaveCount(1);
   await expect(form).toContainText('20 өрөө · 40 зочин');
-  await form.getByRole('radio', { name: /^Лавлагаа хадгалах/u }).click();
+  await form.getByText('Лавлагаа хадгалах', { exact: true }).click();
+  await expect(form.getByRole('radio', { name: /^Лавлагаа хадгалах/u })).toBeChecked();
   await saves(
     page,
     'reservation/createGroup',
