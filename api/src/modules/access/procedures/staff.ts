@@ -6,16 +6,16 @@ import { memberProperties } from '#/db/schema/access.ts';
 import { Id } from '#/lib/validation.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
-import { assertSeesAllProperties } from '../services/access.ts';
+import { acrossProperties } from '../scope.ts';
 
 const Assignment = z.object({ userId: z.string(), propertyId: z.string() });
 
+// Who works where is decided across every property, by a member who works in every one.
 const list = reads(PERMISSIONS.propertyManage)
+  .use(acrossProperties)
   .route({ summary: 'List the members who work in one property, with that property' })
   .output(z.object({ items: z.array(Assignment) }))
-  .handler(async ({ context: { member, tx } }) => {
-    assertSeesAllProperties(member);
-
+  .handler(async ({ context: { tx } }) => {
     const items = await tx
       .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
       .from(memberProperties)
@@ -25,14 +25,13 @@ const list = reads(PERMISSIONS.propertyManage)
   });
 
 const assign = writes(PERMISSIONS.propertyManage)
+  .use(acrossProperties)
   .route({
     summary: 'Set the one property a member works in, or take them off every property with null',
   })
   .input(z.object({ userId: Id, propertyId: Id.nullable() }))
   .output(z.object({ userId: z.string(), propertyId: z.string().nullable() }))
   .handler(async ({ input: { userId, propertyId }, context: { member, tx } }) => {
-    assertSeesAllProperties(member);
-
     if (propertyId === null) {
       await tx.delete(memberProperties).where(eq(memberProperties.userId, userId));
     } else {
