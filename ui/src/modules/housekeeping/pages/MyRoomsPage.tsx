@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { AreaEmpty } from '~/components/Blank.tsx';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { Page, PageContent, ErrorText } from '~/components/Page.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -93,6 +94,7 @@ const Actions = ({ task, open }: { task: Mine; open: (form: Opened) => void }) =
 
 const Row = ({ task }: { task: Mine }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const name = useLabel();
 
   const [opened, setOpened] = useState<Opened | null>(null);
@@ -133,7 +135,17 @@ const Row = ({ task }: { task: Mine }) => {
           })}
         </div>
       )}
-      {task.notes && <p className="text-sm wrap-anywhere">{task.notes}</p>}
+      {can('pms.housekeeping.view') && (
+        <div className="-mx-3">
+          <RecordNotes subject={{ type: 'housekeeping_task', id: task.id }} />
+        </div>
+      )}
+      {task.notes && (
+        <p className="text-sm wrap-anywhere">
+          <span className="text-muted-foreground">{t('Work notes')}: </span>
+          {task.notes}
+        </p>
+      )}
       {opened ? (
         <div className="rounded-lg border">{forms[opened]}</div>
       ) : (
