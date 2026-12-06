@@ -1,6 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { RowRange } from '~/components/DateRows.tsx';
+import { useState } from 'react';
+import { type DayRange, RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { useLostRoom } from '@/rooms/hooks/useLostRoom.ts';
@@ -18,7 +19,13 @@ import { Hint, WaiveFee } from './Terms.tsx';
 import type { FormProps } from '@/reservations/types/changes.ts';
 import { usePlans } from '@/reservations/hooks/useReservationPlans.ts';
 
-const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
+const StayRows = ({
+  reservation,
+  onDates,
+}: {
+  reservation: ReservationDetail;
+  onDates: (dates: DayRange) => void;
+}) => {
   const { t } = useTranslation('pms');
   const people = { icon: FIELD_ICONS.occupancy, type: 'number', max: 50 };
 
@@ -31,6 +38,7 @@ const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
         names={['checkIn', 'checkOut']}
         required
         defaultValue={{ from: reservation.checkIn, to: reservation.checkOut }}
+        onChange={onDates}
       />
       <RowInput
         {...people}
@@ -50,10 +58,10 @@ const StayRows = ({ reservation }: { reservation: ReservationDetail }) => {
   );
 };
 
-const PlanRows = ({ reservation }: { reservation: ReservationDetail }) => {
+const PlanRows = ({ reservation, dates }: { reservation: ReservationDetail; dates: DayRange }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { roomTypes, ratePlans, loading } = usePlans(reservation);
+  const { roomTypes, ratePlans, loading } = usePlans(reservation, dates);
 
   return (
     <>
@@ -65,6 +73,11 @@ const PlanRows = ({ reservation }: { reservation: ReservationDetail }) => {
         names={namesOf(roomTypes)}
         defaultValue={reservation.roomTypeId}
         loading={loading}
+        hint={
+          roomTypes.length
+            ? undefined
+            : t('no-room-type-left', 'No room type has rooms left for these dates and guests.')
+        }
       />
       <RowSelect
         label={t('Rate plan')}
@@ -96,6 +109,11 @@ export const StayForm = ({ reservation, done }: FormProps) => {
   const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterSave(done)));
   const override = can('pms.reservation.price_override');
 
+  const [dates, setDates] = useState<DayRange>({
+    from: reservation.checkIn,
+    to: reservation.checkOut,
+  });
+
   const save = (form: FormData) =>
     modify.mutate({
       id: reservation.id,
@@ -113,8 +131,8 @@ export const StayForm = ({ reservation, done }: FormProps) => {
 
   return (
     <PanelForm save={save} onCancel={done} pending={modify.isPending} error={modify.error}>
-      <StayRows reservation={reservation} />
-      <PlanRows reservation={reservation} />
+      <StayRows reservation={reservation} onDates={setDates} />
+      <PlanRows reservation={reservation} dates={dates} />
       <Hint>{t('modify-hint', 'A new room type or new dates may release the assigned room.')}</Hint>
       {reservation.status === 'confirmed' && (
         <>
