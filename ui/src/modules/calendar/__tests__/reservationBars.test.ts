@@ -196,6 +196,34 @@ describe('calendar reservation bars', () => {
     expect(reservationBars(view, '101', 'standard')[0]?.title).toBe('RS-000001 · Saraa · Trip.com');
   });
 
+  it('keeps the group name on the bar beside the guest, or alone before one is assigned', () => {
+    const view = calendar(
+      [
+        booking({ id: 'unnamed', roomId: '101', groupId: 'g', groupName: 'Choir' }),
+        booking({
+          id: 'named',
+          roomId: '102',
+          groupId: 'g',
+          groupName: 'Choir',
+          guestName: 'Bold',
+        }),
+        booking({ id: 'single', roomId: '103', guestName: 'Saraa' }),
+      ],
+      { canAssign: false, canMove: false },
+    );
+
+    const [unnamed] = reservationBars(view, '101', 'standard');
+    const [named] = reservationBars(view, '102', 'standard');
+    const [single] = reservationBars(view, '103', 'standard');
+
+    expect(unnamed?.label).toBe('Choir');
+    expect(unnamed?.title).toContain('Choir');
+    expect(named?.label).toBe('Bold · Choir');
+    expect(named?.title).toBe('RS-000001 · Bold · Choir');
+    expect(single?.label).toBe('Saraa');
+    expect(single?.title).toBe('RS-000001 · Saraa');
+  });
+
   const drags: {
     id: string;
     status: Booking['status'];

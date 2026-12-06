@@ -247,16 +247,34 @@ export const RowTime = ({
   );
 };
 
+const dayTime = (day: string, time: string) => (day ? `${day}T${time || '00:00'}` : '');
+
 export const RowDateTime = ({
   label,
   icon,
   hint,
   name,
   defaultValue = '',
-}: Row & { name: string; defaultValue?: string }) => {
+  onChange,
+  min,
+  max,
+}: Row & {
+  name: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  /** The first and last days that may be picked (`YYYY-MM-DD`). */
+  min?: string;
+  max?: string;
+}) => {
   const { t } = useTranslation('pms');
   const [day, setDay] = useState(defaultValue.slice(0, 10));
   const [time, setTime] = useState(defaultValue.slice(11, 16));
+
+  const change = (nextDay: string, nextTime: string) => {
+    setDay(nextDay);
+    setTime(nextTime);
+    onChange?.(dayTime(nextDay, nextTime));
+  };
 
   return (
     <PanelFormRow label={label} icon={icon} hint={hint}>
@@ -264,20 +282,24 @@ export const RowDateTime = ({
         <DatePicker
           {...usePickerText()}
           variant="outline"
+          aria-label={label}
           value={day || null}
+          minDate={dateOf(min)}
+          maxDate={dateOf(max)}
           clearable
-          onChange={(picked) => setDay(dayOf(picked))}
+          onChange={(picked) => change(dayOf(picked), time)}
         />
         {day && (
           <TimeSelect
             value={time}
-            onChange={setTime}
+            onChange={(picked) => change(day, picked)}
+            aria-label={`${label} · ${t('Time')}`}
             placeholder={t('Time')}
             className="w-24 shrink-0"
           />
         )}
       </div>
-      <input type="hidden" name={name} value={day ? `${day}T${time || '00:00'}` : ''} />
+      <input type="hidden" name={name} value={dayTime(day, time)} />
     </PanelFormRow>
   );
 };

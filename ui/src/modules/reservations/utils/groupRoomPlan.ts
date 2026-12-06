@@ -5,7 +5,8 @@ export const MAX_ROOM_ADULTS = 50;
 
 export type GroupOffer = Choice & { available: number; total: number };
 
-export type RoomPlan = Partial<Choice> & { adults: number };
+/** One line of the group: `quantity` rooms of one type and rate, each for `adults`. */
+export type RoomPlan = Partial<Choice> & { adults: number; quantity: number };
 
 export const groupRoomCounts = (guests: number, perRoom: number) => {
   if (
@@ -55,11 +56,14 @@ export const planGroupRooms = (
 
   const plan: RoomPlan[] = [];
 
+  let planned = 0;
+
   for (const { roomTypeId, ratePlanId, available } of fullOffers) {
     const capacity = available - (finalOffer?.roomTypeId === roomTypeId ? 1 : 0);
-    const count = Math.min(fullNeeded - plan.length, capacity);
+    const quantity = Math.min(fullNeeded - planned, capacity);
 
-    for (let index = 0; index < count; index++) plan.push({ roomTypeId, ratePlanId, adults: full });
+    if (quantity > 0) plan.push({ roomTypeId, ratePlanId, adults: full, quantity });
+    planned += Math.max(quantity, 0);
   }
 
   if (finalOffer)
@@ -67,6 +71,7 @@ export const planGroupRooms = (
       roomTypeId: finalOffer.roomTypeId,
       ratePlanId: finalOffer.ratePlanId,
       adults: last,
+      quantity: 1,
     });
 
   return plan;

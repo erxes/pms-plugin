@@ -2,7 +2,6 @@ import { useQuery } from '@tanstack/react-query';
 import { useMoney } from 'erxes-ui';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { RowInput, RowSelect } from '~/components/Panel.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -11,15 +10,8 @@ import type { DayRange } from '~/components/DateRows.tsx';
 import { count } from '@/reservations/utils/bookingValues.ts';
 import { bookable, firstOffer } from '@/reservations/utils/offerSelection.ts';
 import { namesOf } from '@/reservations/utils/options.ts';
+import type { GroupQuote } from '@/reservations/types/groups.ts';
 import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
-
-export interface GroupQuote {
-  roomType: string;
-  ratePlan: string;
-  amount: number;
-  currency: string;
-  depositPercent: number;
-}
 
 const Occupancy = ({
   prefix,
@@ -70,10 +62,13 @@ interface Offered {
 const useReportedQuote = (
   prefix: string,
   onQuote: GroupRateProps['onQuote'],
-  roomType?: string,
+  roomType?: { id: string; name: string; available: number },
   offer?: Offered,
   currency?: string,
 ) => {
+  const id = roomType?.id;
+  const name = roomType?.name;
+  const available = roomType?.available;
   const ratePlan = offer?.ratePlanName;
   const amount = offer?.price?.total;
   const depositPercent = offer?.depositPercent;
@@ -81,15 +76,17 @@ const useReportedQuote = (
   useEffect(() => {
     onQuote(
       prefix,
-      roomType &&
+      id &&
+        name &&
+        available !== undefined &&
         ratePlan !== undefined &&
         amount !== undefined &&
         depositPercent !== undefined &&
         currency
-        ? { roomType, ratePlan, amount, currency, depositPercent }
+        ? { roomTypeId: id, roomType: name, ratePlan, amount, currency, depositPercent, available }
         : undefined,
     );
-  }, [prefix, onQuote, roomType, ratePlan, amount, currency, depositPercent]);
+  }, [prefix, onQuote, id, name, available, ratePlan, amount, currency, depositPercent]);
 };
 
 const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, children: number) =>
@@ -132,7 +129,13 @@ export const GroupRate = ({
   const chosenRate = offers.find(({ ratePlanId }) => ratePlanId === rate) ?? offers[0];
   const currency = availability.data?.currency;
 
-  useReportedQuote(prefix, onQuote, item?.roomType.name, chosenRate, currency);
+  useReportedQuote(
+    prefix,
+    onQuote,
+    item && { id: item.roomType.id, name: item.roomType.name, available: item.available },
+    chosenRate,
+    currency,
+  );
 
   const rateNames = Object.fromEntries(
     offers.map((offer) => [
@@ -172,15 +175,6 @@ export const GroupRate = ({
         defaultValue={chosenRate?.ratePlanId}
         onChange={setRate}
       />
-      {roomTypeId && (
-        <RoomSelect
-          key={roomTypeId}
-          name={`${prefix}roomId`}
-          propertyId={propertyId}
-          roomTypeId={roomTypeId}
-          noneLabel={t('Assign later')}
-        />
-      )}
       <ErrorText error={availability.error} />
     </>
   );

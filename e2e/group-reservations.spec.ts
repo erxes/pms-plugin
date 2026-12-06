@@ -1,28 +1,8 @@
 import type { Client } from '@pms/api';
 import type { Locator, Page } from '@playwright/test';
-import { daysFromNow, openReservation, saves } from './desk.ts';
+import { assignOccupant, daysFromNow, openReservation, saves } from './desk.ts';
 import { type Hotel, expect, pluginClient, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
-
-const assignOccupant = async (
-  page: Page,
-  form: Locator,
-  index: number,
-  room: string,
-  guest: string,
-) => {
-  await form
-    .getByRole('combobox', { name: /^Өрөө(?:\s|$)/u })
-    .nth(index)
-    .click();
-  await page.getByRole('option', { name: new RegExp(`^${room}`, 'u') }).click();
-  await form
-    .getByRole('button', { name: /^Зочин/u })
-    .nth(index)
-    .click();
-  await page.keyboard.type(guest);
-  await page.getByRole('option', { name: `"${guest}" шинэ зочин нэмэх` }).click();
-};
 
 const addFamilyRoom = async (pms: Client, hotel: Hotel) => {
   const family = await pms.roomType.create({
@@ -43,7 +23,7 @@ const bookChoir = async (page: Page, deposit?: string) => {
 
   const form = page
     .locator('form')
-    .filter({ has: page.getByRole('button', { name: 'Бүлгийн захиалга үүсгэх' }) });
+    .filter({ has: page.getByRole('button', { name: 'Захиалга баталгаажуулах' }) });
 
   await form.getByRole('textbox', { name: /^Бүлгийн нэр/u }).fill('Найрал дууны баг');
   await form.getByRole('spinbutton', { name: 'Нийт насанд хүрэгч' }).fill('2');
@@ -53,14 +33,22 @@ const bookChoir = async (page: Page, deposit?: string) => {
   await expect(perRoom).toHaveValue('');
   await perRoom.fill('1');
   await form.getByRole('button', { name: '2 өрөө үүсгэх' }).click();
-  await expect(form).toContainText('2 зочин · 2 өрөө · 1 шөнө');
+  await expect(form).toContainText('2 өрөө · 2 зочин · 1 шөнө');
 
   if (!deposit) await form.getByRole('switch', { name: /^Бүлгийн нэгдсэн данс/u }).click();
-  await form.getByText('Өрөө 2', { exact: true }).click();
+  // The plan books both rooms as one Standard line; move one of them to a family room.
   const types = form.getByRole('combobox', { name: /^Өрөөний төрөл/u });
   await expect(types.first()).toHaveText('Стандарт');
+  await form.getByRole('spinbutton', { name: /^Өрөө(?:\s|$)/u }).fill('1');
+  await form.getByRole('button', { name: 'Өрөөний төрөл нэмэх' }).click();
+  await form.locator('details summary').nth(1).click();
   await types.nth(1).click();
   await page.getByRole('option', { name: 'Гэр бүлийн өрөө' }).click();
+  await form
+    .getByRole('spinbutton', { name: /^Насанд хүрэгч/u })
+    .nth(1)
+    .fill('1');
+  await expect(form).toContainText('2 өрөө · 2 зочин · 1 шөнө');
 
   if (deposit) {
     await form.getByRole('switch', { name: /^Бүлгээс урьдчилгаа авах/u }).click();
@@ -71,7 +59,7 @@ const bookChoir = async (page: Page, deposit?: string) => {
   await saves(
     page,
     'reservation/createGroup',
-    form.getByRole('button', { name: 'Бүлгийн захиалга үүсгэх' }),
+    form.getByRole('button', { name: 'Захиалга баталгаажуулах' }),
   );
 };
 
@@ -245,7 +233,7 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
     groupName: 'Аяллын баг',
     checkIn: daysFromNow(0),
     checkOut: daysFromNow(1),
-    confirm: true,
+    stage: 'confirm',
     masterFolio: true,
     rooms: [room, room],
   });

@@ -10,7 +10,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { type DeskAccess, type DeskBooking, DeskRow } from './DeskRow.tsx';
 
 const matches = (row: DeskBooking, term: string) =>
-  [row.number, row.guestName, row.customerName, row.roomNumber].some((value) =>
+  [row.number, row.guestName, row.groupName, row.customerName, row.roomNumber].some((value) =>
     value?.toLowerCase().includes(term),
   );
 

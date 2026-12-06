@@ -106,3 +106,24 @@ export const saves = async (page: Page, procedure: string, button: Locator) => {
 
 export const statusIs = (page: Page, status: string) =>
   expect(detailOf(page).getByRole('heading', { level: 2 })).toContainText(status);
+
+/** Puts `guest`, a new guest, in `room` on row `index` of a group's rooming list. */
+export const assignOccupant = async (
+  page: Page,
+  form: Locator,
+  index: number,
+  room: string,
+  guest: string,
+) => {
+  await form
+    .getByRole('combobox', { name: /^Өрөө(?:\s|$)/u })
+    .nth(index)
+    .click();
+  await page.getByRole('option', { name: new RegExp(`^${room}`, 'u') }).click();
+  await form
+    .getByRole('button', { name: /^Зочин/u })
+    .nth(index)
+    .click();
+  await page.keyboard.type(guest);
+  await page.getByRole('option', { name: `"${guest}" шинэ зочин нэмэх` }).click();
+};

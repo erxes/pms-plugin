@@ -17,7 +17,7 @@ import {
 const booking = (place: Hotel) => ({
   ...stayOf(place, 0, 1),
   groupName: 'Choir',
-  confirm: true,
+  stage: 'confirm' as const,
   rooms: place.rooms.slice(0, 2).map((room, i) => ({
     roomId: room.id,
     roomTypeId: room.roomTypeId,

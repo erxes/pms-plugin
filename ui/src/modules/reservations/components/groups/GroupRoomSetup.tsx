@@ -125,7 +125,7 @@ export const GroupRoomSetup = ({
         <Button
           type="button"
           variant="outline"
-          onClick={() => onPlan([{ adults: 1 }, { adults: 1 }])}
+          onClick={() => onPlan([{ adults: 2, quantity: 2 }])}
         >
           {t('group-set-rooms-manually', 'Set rooms manually')}
         </Button>

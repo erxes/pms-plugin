@@ -3,29 +3,66 @@ import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import type { DayRange } from '~/components/DateRows.tsx';
-import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
-import { type GroupQuote, GroupRate } from './GroupRate.tsx';
-import { RoomingGuest } from './RoomingGuest.tsx';
+import { RowInput } from '~/components/Panel.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import type { DraftLine, GroupQuote, LineChange } from '@/reservations/types/groups.ts';
+import { count } from '@/reservations/utils/bookingValues.ts';
+import { GroupRate } from './GroupRate.tsx';
 
-export type DraftRoom = RoomPlan & { id: string; children: number };
+/** How many rooms a line may take, and how many of its type are free for it. */
+export type LineRooms = { max: number; free?: number };
+
+const Quantity = ({
+  line,
+  rooms,
+  onChange,
+}: {
+  line: DraftLine;
+  rooms: LineRooms;
+  onChange: (quantity: number) => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <RowInput
+      label={t('Rooms')}
+      icon={FIELD_ICONS.room}
+      name={`${line.id}quantity`}
+      type="number"
+      min={1}
+      max={rooms.max}
+      required
+      // Empty while staff retype it; the form names a line without rooms before it saves.
+      value={line.quantity || ''}
+      onChange={(event) => onChange(count(event.target.value, 0))}
+      hint={
+        rooms.free === undefined
+          ? undefined
+          : t('group-line-free', '{{count}} free for these dates', { count: rooms.free })
+      }
+    />
+  );
+};
 
 export const GroupRoomDraft = ({
-  room,
+  line,
   index,
+  rooms,
   propertyId,
   dates,
   quote,
   onQuote,
-  onOccupancy,
+  onChange,
   onRemove,
 }: {
-  room: DraftRoom;
+  line: DraftLine;
   index: number;
+  rooms: LineRooms;
   propertyId: string;
   dates: DayRange;
   quote?: GroupQuote;
   onQuote: (id: string, quote?: GroupQuote) => void;
-  onOccupancy: (id: string, adults: number, children: number) => void;
+  onChange: (id: string, change: LineChange) => void;
   onRemove?: () => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -45,32 +82,40 @@ export const GroupRoomDraft = ({
         />
         <span className="min-w-0 flex-1">
           <span className="font-semibold">
-            {t('group-room-number', 'Room {{number}}', { number: index + 1 })}
+            {t('group-line-title', '{{roomType}} × {{count}}', {
+              roomType: quote?.roomType ?? t('Room type'),
+              count: line.quantity,
+            })}
           </span>
           <span className="block text-xs text-muted-foreground">
-            {quote && <>{quote.roomType} · </>}
-            {t('group-room-guests', '{{count}} guests', { count: room.adults + room.children })}
+            {t('group-line-guests', '{{count}} guests per room', {
+              count: line.adults + line.children,
+            })}
           </span>
         </span>
         {quote && (
           <span className="text-xs font-medium tabular-nums">
-            <Money amount={quote.amount} currency={quote.currency} />
+            <Money amount={quote.amount * line.quantity} currency={quote.currency} />
           </span>
         )}
       </summary>
       <div className="flex flex-col gap-1 border-t p-2">
         <GroupRate
-          prefix={room.id}
+          prefix={line.id}
           propertyId={propertyId}
           dates={dates}
-          room={room}
+          room={line}
           onQuote={onQuote}
-          onOccupancy={(adults, children) => onOccupancy(room.id, adults, children)}
+          onOccupancy={(adults, children) => onChange(line.id, { adults, children })}
         />
-        <RoomingGuest prefix={room.id} />
+        <Quantity
+          line={line}
+          rooms={rooms}
+          onChange={(quantity) => onChange(line.id, { quantity })}
+        />
         {onRemove && (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove}>
-            {t('Remove room')}
+            {t('Remove room type')}
           </Button>
         )}
       </div>

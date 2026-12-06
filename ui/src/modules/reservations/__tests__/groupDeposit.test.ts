@@ -1,7 +1,7 @@
 import { expect, test } from 'vite-plus/test';
 import { depositSuggestion, groupDepositActions } from '@/reservations/utils/groupDeposit.ts';
 
-const room = (id: string) => ({ id, adults: 2, children: 0 });
+const room = (id: string, quantity = 1) => ({ id, quantity });
 
 const quote = (depositPercent: number) => ({
   roomType: 'Standard',
@@ -15,8 +15,23 @@ test("a group's deposit is each room's rate-plan deposit added up", () => {
   expect(depositSuggestion([room('a'), room('b')], { a: quote(50), b: quote(50) })).toEqual({
     total: 100_000,
     shares: [
-      { id: 'a', label: 'Standard · Flexible', total: 100_000, deposit: 50_000 },
-      { id: 'b', label: 'Standard · Flexible', total: 100_000, deposit: 50_000 },
+      { id: 'a', label: 'Standard · Flexible', quantity: 1, total: 100_000, deposit: 50_000 },
+      { id: 'b', label: 'Standard · Flexible', quantity: 1, total: 100_000, deposit: 50_000 },
+    ],
+  });
+});
+
+test("a line for several rooms asks each room's deposit once per room", () => {
+  expect(depositSuggestion([room('a', 20)], { a: quote(50) })).toEqual({
+    total: 1_000_000,
+    shares: [
+      {
+        id: 'a',
+        label: 'Standard · Flexible',
+        quantity: 20,
+        total: 2_000_000,
+        deposit: 1_000_000,
+      },
     ],
   });
 });

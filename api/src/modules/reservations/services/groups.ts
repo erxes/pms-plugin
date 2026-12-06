@@ -3,7 +3,8 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { found } from '#/lib/errors.ts';
+import { dayIn } from '#/lib/dates.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { lockRoomTypes } from '#/modules/inventory/availability.ts';
 import { reservationColumns } from '../models/model.ts';
@@ -26,20 +27,45 @@ export const lockGroup = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
   return members;
 };
 
+/** The room type each assigned room belongs to, by room id. */
+export const typesOfRooms = async (tx: Tx, roomIds: (string | null)[]) => {
+  const named = roomIds.flatMap((roomId) => (roomId ? [roomId] : []));
+
+  const assigned = named.length
+    ? await tx
+        .select({ id: rooms.id, roomTypeId: rooms.roomTypeId })
+        .from(rooms)
+        .where(inArray(rooms.id, named))
+    : [];
+
+  return new Map(assigned.map((room) => [room.id, room.roomTypeId]));
+};
+
 /** Lock all booked and assigned room types together before checking the first allocation. */
 export const lockGroupInventory = async (
   tx: Tx,
   allocations: { roomTypeId: string; roomId: string | null }[],
 ) => {
-  const named = allocations.flatMap(({ roomId }) => (roomId ? [roomId] : []));
-
-  const assigned = await tx
-    .select({ roomTypeId: rooms.roomTypeId })
-    .from(rooms)
-    .where(inArray(rooms.id, named));
-
-  await lockRoomTypes(
+  const assigned = await typesOfRooms(
     tx,
-    [...allocations, ...assigned].map(({ roomTypeId }) => roomTypeId),
+    allocations.map(({ roomId }) => roomId),
   );
+
+  await lockRoomTypes(tx, [
+    ...allocations.map(({ roomTypeId }) => roomTypeId),
+    ...assigned.values(),
+  ]);
+};
+
+/**
+ * The hold deadline, refused unless it falls between now and the end of the earliest check-out
+ * day in the property's time.
+ */
+export const holdDeadline = (heldUntil: string | undefined, checkOut: string, timezone: string) => {
+  const deadline = heldUntil === undefined ? null : new Date(heldUntil);
+
+  if (!deadline || deadline.getTime() <= Date.now() || dayIn(timezone, deadline) > checkOut)
+    throw fail('HOLD_DEADLINE', 'Pick a deadline between now and check-out');
+
+  return deadline;
 };
