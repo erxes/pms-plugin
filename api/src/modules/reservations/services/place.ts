@@ -120,6 +120,34 @@ export const confirmReservation = async (
   return confirmed;
 };
 
+/** Keep a pending reservation's room until `heldUntil`, or move the deadline of a held one. */
+export const holdReservation = async (
+  tx: Tx,
+  member: PluginMember,
+  held: { reservation: ReservationRow; place: Place; heldUntil: Date },
+) => {
+  const { reservation, place, heldUntil } = held;
+
+  assertBefore(reservation, ['pending']);
+  await assertPlaceFree(tx, reservation, place);
+
+  const [saved] = await tx
+    .update(reservations)
+    .set({ heldUntil })
+    .where(eq(reservations.id, reservation.id))
+    .returning(reservationColumns);
+
+  const after = found(saved, 'reservation');
+
+  await announceUpdated(tx, member, {
+    before: reservation,
+    after,
+    what: `held until ${heldUntil.toISOString()}`,
+  });
+
+  return after;
+};
+
 export const announceCreated = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
   publishEvent(tx, {
     orgId: member.orgId,

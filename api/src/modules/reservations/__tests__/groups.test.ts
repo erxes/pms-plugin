@@ -18,7 +18,7 @@ const booking = (place: Hotel, nights = 1) => ({
   ...stayOf(place, 0, nights),
   groupName: 'Choir',
   masterFolio: true,
-  confirm: true,
+  stage: 'confirm' as const,
   rooms: place.rooms.slice(0, 2).map((room, i) => ({
     roomTypeId: place.roomType.id,
     ratePlanId: place.plan.id,
@@ -65,7 +65,7 @@ describe('group reservations', () => {
 
     const input = {
       ...common,
-      customerId: contact.id,
+      organizer: { customerId: contact.id },
       companyId: 'choir-company',
       idempotencyKey: randomUUID(),
       rooms: [...common.rooms.slice(0, 1), suite],
@@ -134,7 +134,10 @@ describe('group reservations', () => {
     const extra = await suiteOf(client, place);
     await expect(
       client.reservation.createGroup({ ...input, rooms: [...input.rooms, extra, extra] }),
-    ).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
+    ).rejects.toMatchObject({
+      code: 'GROUP_SHORT',
+      data: { shortages: [expect.objectContaining({ roomTypeName: 'Suite', needed: 2 })] },
+    });
     expect((await client.reservation.list({})).items).toHaveLength(0);
     expect((await client.folio.list({})).items).toHaveLength(0);
     expect((await eventsOf(org)).filter((e) => e.type === 'pms.reservation.created')).toHaveLength(
@@ -148,7 +151,7 @@ describe('group reservations', () => {
 
     expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1);
     const refused = attempts.find((result) => result.status === 'rejected');
-    expect(refused?.reason).toMatchObject({ code: 'NO_AVAILABILITY' });
+    expect(refused?.reason).toMatchObject({ code: 'GROUP_SHORT' });
     expect((await client.reservation.list({})).items).toHaveLength(2);
   });
 
@@ -159,7 +162,8 @@ describe('group reservations', () => {
 
     const result = await client.reservation.createGroup({
       ...input,
-      confirm: false,
+      stage: 'hold',
+      heldUntil: new Date(Date.now() + 3_600_000).toISOString(),
       masterFolio: false,
       rooms: input.rooms.map(({ roomTypeId, ratePlanId }) => ({ roomTypeId, ratePlanId })),
     });
@@ -233,6 +237,12 @@ describe('group reservations', () => {
       await expect(actor.reservation.getGroup(group)).rejects.toMatchObject({ code });
       await expect(actor.reservation.setRoomingList(edit)).rejects.toMatchObject({ code });
       await expect(actor.reservation.confirmGroup(group)).rejects.toMatchObject({ code });
+      await expect(
+        actor.reservation.holdGroup({
+          ...group,
+          heldUntil: new Date(Date.now() + 3_600_000).toISOString(),
+        }),
+      ).rejects.toMatchObject({ code });
       await expect(actor.stay.checkInGroup(group)).rejects.toMatchObject({ code });
       await expect(actor.stay.checkOutGroup(group)).rejects.toMatchObject({ code });
     }

@@ -101,6 +101,7 @@ export const createReservation = async (
   member: PluginMember,
   input: Booking,
   party: Party,
+  options: { heldUntil?: Date } = {},
 ) => {
   if (input.idempotencyKey) await lockKey(tx, member.orgId, input.idempotencyKey);
 
@@ -145,7 +146,9 @@ export const createReservation = async (
       customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
       number: await nextReservationNumber(tx, member.orgId, input),
-      heldUntil: keeps ? sql`now() + make_interval(mins => ${rules.holdMinutes})` : null,
+      heldUntil: keeps
+        ? (options.heldUntil ?? sql`now() + make_interval(mins => ${rules.holdMinutes})`)
+        : null,
       currency: property.currency,
       price,
       totalAmount: price.total,

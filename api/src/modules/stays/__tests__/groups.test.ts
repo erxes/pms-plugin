@@ -20,7 +20,7 @@ const setup = async (nights: number) => {
     ...stayOf(place, 0, nights),
     groupName: 'Regional choir',
     masterFolio: true,
-    confirm: true,
+    stage: 'confirm',
     rooms: place.rooms.slice(0, 2).map((room, i) => ({
       roomId: room.id,
       roomTypeId: room.roomTypeId,

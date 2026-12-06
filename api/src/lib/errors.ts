@@ -123,6 +123,23 @@ export const ERRORS = {
   ROOM_OCCUPIED: { status: 409 },
   GROUP_NOT_BOOKED: { status: 409 },
   GROUP_CHECKED_IN: { status: 409 },
+  GROUP_SIZE: { status: 400 },
+  QUANTITY_WITH_ROOM: { status: 400 },
+  HOLD_DEADLINE: { status: 400 },
+  GROUP_SHORT: {
+    status: 409,
+    data: z.object({
+      shortages: z.array(
+        z.object({
+          roomTypeId: z.string(),
+          roomTypeName: z.string(),
+          night: z.iso.date(),
+          needed: z.int(),
+          available: z.int(),
+        }),
+      ),
+    }),
+  },
   ROOM_FOLIO_PAID: { status: 409 },
   ROOM_ARCHIVED: { status: 409 },
   ROOM_TYPE_HAS_ROOMS: { status: 409 },

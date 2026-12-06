@@ -22,6 +22,9 @@ import { useAfterSave } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
+/** The organizer is the booker the page was opened for, if any. */
+const organizerOf = (customerId: string | undefined) => (customerId ? { customerId } : undefined);
+
 const allocationOf = (form: FormData, prefix: string) => ({
   roomTypeId: text(form, `${prefix}roomTypeId`),
   ratePlanId: text(form, `${prefix}ratePlanId`),
@@ -271,7 +274,7 @@ export const GroupNew = ({
 
     create.mutate({
       propertyId,
-      customerId: given(defaults.customerId),
+      organizer: organizerOf(given(defaults.customerId)),
       groupName: text(form, 'groupName'),
       checkIn: dates.from,
       checkOut: dates.to,
@@ -281,7 +284,7 @@ export const GroupNew = ({
       depositRequired: billing.deposit
         ? fromAmountInput(text(form, 'depositRequired'), currency)
         : undefined,
-      confirm: checked(form, 'confirm'),
+      stage: checked(form, 'confirm') ? 'confirm' : 'inquiry',
       rooms: group.rooms.map(({ id }) => allocationOf(form, id)),
     });
   };

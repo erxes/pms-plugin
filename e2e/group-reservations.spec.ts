@@ -245,7 +245,7 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
     groupName: 'Аяллын баг',
     checkIn: daysFromNow(0),
     checkOut: daysFromNow(1),
-    confirm: true,
+    stage: 'confirm',
     masterFolio: true,
     rooms: [room, room],
   });
