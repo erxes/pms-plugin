@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GuestField } from '@/guests/GuestField.tsx';
 import type { GuestPick } from '@/guests/types/picker.ts';
+import { ErrorText } from '~/components/Page.tsx';
 import { orpc } from '~/orpc.ts';
 import { GuestPickFields } from './RoomingGuest.tsx';
 
@@ -21,11 +22,13 @@ export const GroupOrganizer = ({ customerId }: { customerId?: string }) => {
     enabled: customerId !== undefined,
   });
 
-  const fallback: GuestPick = customerId
-    ? { kind: 'existing', id: customerId, name: booker.data?.name ?? '' }
-    : null;
+  // The customer counts only once the field can name them, so the form never sends a contact
+  // staff cannot see.
+  const fallback: GuestPick =
+    customerId && booker.data ? { kind: 'existing', id: customerId, name: booker.data.name } : null;
 
   const organizer = picked === undefined ? fallback : picked;
+  const loading = picked === undefined && customerId !== undefined && booker.isPending;
 
   return (
     <>
@@ -34,7 +37,9 @@ export const GroupOrganizer = ({ customerId }: { customerId?: string }) => {
         value={organizer}
         onChange={setPicked}
         noneLabel={t('group-no-organizer', 'No organizer')}
+        placeholder={loading ? t('Loading…') : undefined}
       />
+      {picked === undefined && <ErrorText error={booker.error} />}
       <GuestPickFields prefix={ORGANIZER} guest={organizer} />
     </>
   );

@@ -1,8 +1,7 @@
 import { useCallback, useState } from 'react';
-import type { GroupQuote } from '@/reservations/components/groups/GroupRate.tsx';
-import type { DraftLine, LineChange } from '@/reservations/components/groups/GroupRoomDraft.tsx';
+import type { DraftLine, GroupQuote, LineChange } from '@/reservations/types/groups.ts';
 import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
-import { groupTotalsOf } from '@/reservations/utils/groupStage.ts';
+import { groupTotalsOf } from '@/reservations/utils/groupLines.ts';
 
 const draftLine = (plan: RoomPlan): DraftLine => ({
   ...plan,

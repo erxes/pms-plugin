@@ -1,7 +1,7 @@
 import { Button, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { GroupQuote } from './GroupRate.tsx';
+import type { GroupQuote } from '@/reservations/types/groups.ts';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { depositSuggestion } from '@/reservations/utils/groupDeposit.ts';

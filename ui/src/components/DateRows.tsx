@@ -256,7 +256,16 @@ export const RowDateTime = ({
   name,
   defaultValue = '',
   onChange,
-}: Row & { name: string; defaultValue?: string; onChange?: (value: string) => void }) => {
+  min,
+  max,
+}: Row & {
+  name: string;
+  defaultValue?: string;
+  onChange?: (value: string) => void;
+  /** The first and last days that may be picked (`YYYY-MM-DD`). */
+  min?: string;
+  max?: string;
+}) => {
   const { t } = useTranslation('pms');
   const [day, setDay] = useState(defaultValue.slice(0, 10));
   const [time, setTime] = useState(defaultValue.slice(11, 16));
@@ -273,7 +282,10 @@ export const RowDateTime = ({
         <DatePicker
           {...usePickerText()}
           variant="outline"
+          aria-label={label}
           value={day || null}
+          minDate={dateOf(min)}
+          maxDate={dateOf(max)}
           clearable
           onChange={(picked) => change(dayOf(picked), time)}
         />
@@ -281,6 +293,7 @@ export const RowDateTime = ({
           <TimeSelect
             value={time}
             onChange={(picked) => change(day, picked)}
+            aria-label={`${label} · ${t('Time')}`}
             placeholder={t('Time')}
             className="w-24 shrink-0"
           />

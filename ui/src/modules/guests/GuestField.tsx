@@ -5,7 +5,7 @@ import { GuestList } from './components/GuestList.tsx';
 import type { GuestFieldProps } from './types/picker.ts';
 import { guestPickLabel } from './utils/guestPickLabel.ts';
 
-export const GuestField = ({ label, value, onChange, noneLabel }: GuestFieldProps) => {
+export const GuestField = ({ label, value, onChange, noneLabel, placeholder }: GuestFieldProps) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -13,7 +13,7 @@ export const GuestField = ({ label, value, onChange, noneLabel }: GuestFieldProp
       label={label}
       icon={FIELD_ICONS.guests}
       shown={guestPickLabel(value, t('New guest'))}
-      placeholder={noneLabel ?? t('Pick a guest')}
+      placeholder={placeholder ?? noneLabel ?? t('Pick a guest')}
       hint={value ? undefined : t('guest-hint', 'Search guests, or add a new one')}
     >
       {(close) => (

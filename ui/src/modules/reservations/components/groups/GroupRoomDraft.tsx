@@ -5,24 +5,20 @@ import { Money } from '~/components/Cells.tsx';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { RowInput } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import type { DraftLine, GroupQuote, LineChange } from '@/reservations/types/groups.ts';
 import { count } from '@/reservations/utils/bookingValues.ts';
-import { MAX_GROUP_ROOMS, type RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
-import { type GroupQuote, GroupRate } from './GroupRate.tsx';
+import { GroupRate } from './GroupRate.tsx';
 
-/** One line of the group being booked: `quantity` rooms of one type, rate and occupancy. */
-export type DraftLine = RoomPlan & { id: string; children: number };
-
-export type LineChange = Partial<Pick<DraftLine, 'adults' | 'children' | 'quantity'>>;
+/** How many rooms a line may take, and how many of its type are free for it. */
+export type LineRooms = { max: number; free?: number };
 
 const Quantity = ({
   line,
-  max,
-  available,
+  rooms,
   onChange,
 }: {
   line: DraftLine;
-  max: number;
-  available?: number;
+  rooms: LineRooms;
   onChange: (quantity: number) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -34,14 +30,15 @@ const Quantity = ({
       name={`${line.id}quantity`}
       type="number"
       min={1}
-      max={max}
+      max={rooms.max}
       required
-      defaultValue={line.quantity}
-      onChange={(event) => onChange(count(event.target.value, 1))}
+      // Empty while staff retype it; the form names a line without rooms before it saves.
+      value={line.quantity || ''}
+      onChange={(event) => onChange(count(event.target.value, 0))}
       hint={
-        available === undefined
+        rooms.free === undefined
           ? undefined
-          : t('group-line-free', '{{count}} free for these dates', { count: available })
+          : t('group-line-free', '{{count}} free for these dates', { count: rooms.free })
       }
     />
   );
@@ -50,7 +47,7 @@ const Quantity = ({
 export const GroupRoomDraft = ({
   line,
   index,
-  others,
+  rooms,
   propertyId,
   dates,
   quote,
@@ -60,8 +57,7 @@ export const GroupRoomDraft = ({
 }: {
   line: DraftLine;
   index: number;
-  /** Rooms the group's other lines book, which this line's quantity cannot push past the limit. */
-  others: number;
+  rooms: LineRooms;
   propertyId: string;
   dates: DayRange;
   quote?: GroupQuote;
@@ -70,7 +66,6 @@ export const GroupRoomDraft = ({
   onRemove?: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const max = Math.min(quote?.available ?? MAX_GROUP_ROOMS, MAX_GROUP_ROOMS - others);
 
   return (
     <details
@@ -115,8 +110,7 @@ export const GroupRoomDraft = ({
         />
         <Quantity
           line={line}
-          max={max}
-          available={quote?.available}
+          rooms={rooms}
           onChange={(quantity) => onChange(line.id, { quantity })}
         />
         {onRemove && (

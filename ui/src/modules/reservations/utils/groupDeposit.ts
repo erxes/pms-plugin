@@ -1,5 +1,5 @@
 import { depositOf } from '@pms/api/deposit';
-import type { GroupQuote } from '@/reservations/components/groups/GroupRate.tsx';
+import type { GroupQuote } from '@/reservations/types/groups.ts';
 
 /**
  * Each priced line's rate-plan deposit, rounded per room as the API rounds one booking's and

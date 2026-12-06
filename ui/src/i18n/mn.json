@@ -2038,5 +2038,8 @@
   "group-hold-until": "{{deadline}} хүртэл түр барих",
   "group-size": "{{rooms}} өрөө · {{guests}} зочин",
   "group-nights": "{{count}} шөнө",
-  "group-shortage": "{{roomType}} {{night}}: {{available}} сул, {{needed}} хэрэгтэй"
+  "group-shortage": "{{roomType}} {{night}}: {{available}} сул, {{needed}} хэрэгтэй",
+  "group-line-rooms-required": "Өрөөний төрөл бүрт хэдэн өрөө захиалахыг оруулна уу.",
+  "group-hold-waiting": "Бүлгийг түр барихын тулд буудлын түр барих тохиргоо ачаалагдахыг хүлээнэ үү.",
+  "group-hold-deadline-required": "Түр барих хугацаа хэзээ дуусахыг сонгоно уу."
 }

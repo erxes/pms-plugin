@@ -3,18 +3,19 @@ import { useMutation } from '@tanstack/react-query';
 import { Button, fromAmountInput, type TRecordDraftProps, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { GroupBilling, GroupTotal, useBilling } from './GroupBilling.tsx';
+import { GroupBilling } from './GroupBilling.tsx';
 import { quotedCurrency } from './GroupDepositDraft.tsx';
 import { GroupOrganizer, ORGANIZER } from './GroupOrganizer.tsx';
 import { GroupRoomDraft } from './GroupRoomDraft.tsx';
 import { GroupRoomSetup } from './GroupRoomSetup.tsx';
-import { HELD_UNTIL } from './GroupStage.tsx';
+import { GroupTotal } from './GroupTotal.tsx';
 import { CompanyRow } from '@/reservations/components/CompanyRow.tsx';
-import { whenOf } from '@/housekeeping/utils/options.ts';
+import { useBilling } from '@/reservations/hooks/useBilling.ts';
 import { type GroupLines, useGroupLines } from '@/reservations/hooks/useGroupLines.ts';
 import { type GroupStageChoice, useGroupStage } from '@/reservations/hooks/useGroupStage.ts';
 import { roomingGuestOf } from '@/reservations/utils/roomingGuest.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
+import { lineRoomsOf } from '@/reservations/utils/groupLines.ts';
 import { MAX_GROUP_ROOMS } from '@/reservations/utils/groupRoomPlan.ts';
 import { type DayRange, RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput } from '~/components/Panel.tsx';
@@ -94,7 +95,7 @@ const Lines = ({
           key={line.id}
           line={line}
           index={index}
-          others={group.totals.rooms - line.quantity}
+          rooms={lineRoomsOf(group.lines, group.quotes, line.id)}
           propertyId={propertyId}
           dates={dates}
           quote={group.quotes[line.id]}
@@ -128,13 +129,41 @@ const useSubmitLabel = ({ stage, deadline }: GroupStageChoice) => {
     : t('group-hold-option', 'Hold until a deadline');
 };
 
+/** Why the group cannot be saved yet, or null. */
+const useMissing = ({
+  group,
+  stage,
+  deposit,
+}: {
+  group: GroupLines;
+  stage: GroupStageChoice;
+  /** A deposit is asked for before the rooms have a price to read it in. */
+  deposit: boolean;
+}) => {
+  const { t } = useTranslation('pms');
+
+  if (group.lines.some((line) => line.quantity < 1))
+    return t('group-line-rooms-required', 'Enter how many rooms each room type books.');
+
+  if (group.totals.rooms < 2)
+    return t('group-rooms-required', 'Add at least two rooms to book a group.');
+
+  // The deadline is read on the property's clock, so the form waits for it.
+  if (stage.stage === 'hold' && !stage.ready)
+    return t('group-hold-waiting', 'Wait for the property’s hold settings to hold the group.');
+
+  // The amount is read in the rooms' currency, so the form waits for a price.
+  return deposit
+    ? t('group-deposit-unpriced', 'Wait for the room prices to ask for a deposit.')
+    : null;
+};
+
 export const GroupNew = ({
   propertyId,
   defaults,
   onCreated,
   onCancel,
 }: TRecordDraftProps & { propertyId: string }) => {
-  const { t } = useTranslation('pms');
   const { can } = useAccess();
   const today = useHotelToday(propertyId);
   const mayConfirm = can('pms.reservation.confirm');
@@ -147,7 +176,7 @@ export const GroupNew = ({
 
   const group = useGroupLines();
   const billing = useBilling();
-  const stage = useGroupStage(propertyId, mayConfirm);
+  const stage = useGroupStage(propertyId, mayConfirm, dates.to);
   const submit = useSubmitLabel(stage);
   const [attempted, setAttempted] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
@@ -159,17 +188,12 @@ export const GroupNew = ({
   );
 
   const currency = quotedCurrency(group.lines, group.quotes);
-
-  const missing =
-    group.totals.rooms < 2
-      ? t('group-rooms-required', 'Add at least two rooms to book a group.')
-      : billing.deposit && !currency
-        ? // The amount is read in the rooms' currency, so the form waits for a price.
-          t('group-deposit-unpriced', 'Wait for the room prices to ask for a deposit.')
-        : null;
+  const missing = useMissing({ group, stage, deposit: billing.deposit && !currency });
 
   const save = (form: FormData) => {
-    if (missing) {
+    const heldUntil = stage.stage === 'hold' ? stage.heldUntilAt(Date.now()) : undefined;
+
+    if (missing || heldUntil === null) {
       setAttempted(true);
 
       return;
@@ -188,10 +212,7 @@ export const GroupNew = ({
         ? fromAmountInput(text(form, 'depositRequired'), currency)
         : undefined,
       stage: stage.stage,
-      heldUntil:
-        stage.stage === 'hold'
-          ? whenOf(form, HELD_UNTIL, stage.timezone)?.toISOString()
-          : undefined,
+      heldUntil: heldUntil?.toISOString(),
       rooms: group.lines.map(({ id }) => lineOf(form, id)),
     });
   };
@@ -212,7 +233,13 @@ export const GroupNew = ({
         onDates={setDates}
       />
       <Lines group={group} propertyId={propertyId} dates={dates} />
-      <GroupBilling group={group} billing={billing} stage={stage} mayConfirm={mayConfirm} />
+      <GroupBilling
+        group={group}
+        billing={billing}
+        stage={stage}
+        mayConfirm={mayConfirm}
+        deadlineDays={{ from: today, to: dates.to }}
+      />
       {group.lines.length > 0 && <GroupTotal group={group} dates={dates} />}
     </PanelForm>
   );

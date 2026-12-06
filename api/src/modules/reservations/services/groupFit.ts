@@ -84,14 +84,15 @@ export const assertGroupFits = async (tx: Tx, group: GroupNeed) => {
     .where(inArray(roomTypes.id, roomTypeIds));
 
   const shortages = shortagesOf(nights, needed, new Map(types.map((type) => [type.id, type.name])));
-  const [first] = shortages;
 
-  if (first) {
-    throw fail(
-      'GROUP_SHORT',
-      `Only ${first.available} ${first.roomTypeName} rooms are free on ${first.night}; ` +
-        `the group needs ${first.needed}. Nothing was booked.`,
-      { shortages },
+  if (shortages.length) {
+    const said = shortages.map(
+      (short) =>
+        `${short.roomTypeName} on ${short.night}: ${short.available} free, ${short.needed} needed`,
     );
+
+    throw fail('GROUP_SHORT', `Not enough free rooms, so nothing was booked: ${said.join('; ')}.`, {
+      shortages,
+    });
   }
 };

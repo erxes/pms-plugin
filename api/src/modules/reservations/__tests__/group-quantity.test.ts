@@ -134,8 +134,8 @@ describe('group booking by room quantity', () => {
     ).rejects.toMatchObject({
       code: 'GROUP_SHORT',
       message:
-        'Only 19 Standard rooms are free on ' +
-        `${stayOf(place, 1, 3).checkIn}; the group needs 20. Nothing was booked.`,
+        'Not enough free rooms, so nothing was booked: ' +
+        `Standard on ${stayOf(place, 1, 3).checkIn}: 19 free, 20 needed.`,
     });
     expect((await client.reservation.list({})).items).toHaveLength(1);
   });

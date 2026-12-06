@@ -14,4 +14,6 @@ export interface GuestFieldProps {
   value: GuestPick;
   onChange: (pick: GuestPick) => void;
   noneLabel?: string;
+  /** What the empty field says instead of `noneLabel`, such as while its guest loads. */
+  placeholder?: string;
 }

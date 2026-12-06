@@ -10,17 +10,8 @@ import type { DayRange } from '~/components/DateRows.tsx';
 import { count } from '@/reservations/utils/bookingValues.ts';
 import { bookable, firstOffer } from '@/reservations/utils/offerSelection.ts';
 import { namesOf } from '@/reservations/utils/options.ts';
+import type { GroupQuote } from '@/reservations/types/groups.ts';
 import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
-
-export interface GroupQuote {
-  roomType: string;
-  ratePlan: string;
-  amount: number;
-  currency: string;
-  depositPercent: number;
-  /** Rooms of this type free for the dates and occupancy. */
-  available: number;
-}
 
 const Occupancy = ({
   prefix,
@@ -71,10 +62,11 @@ interface Offered {
 const useReportedQuote = (
   prefix: string,
   onQuote: GroupRateProps['onQuote'],
-  roomType?: { name: string; available: number },
+  roomType?: { id: string; name: string; available: number },
   offer?: Offered,
   currency?: string,
 ) => {
+  const id = roomType?.id;
   const name = roomType?.name;
   const available = roomType?.available;
   const ratePlan = offer?.ratePlanName;
@@ -84,16 +76,17 @@ const useReportedQuote = (
   useEffect(() => {
     onQuote(
       prefix,
-      name &&
+      id &&
+        name &&
         available !== undefined &&
         ratePlan !== undefined &&
         amount !== undefined &&
         depositPercent !== undefined &&
         currency
-        ? { roomType: name, ratePlan, amount, currency, depositPercent, available }
+        ? { roomTypeId: id, roomType: name, ratePlan, amount, currency, depositPercent, available }
         : undefined,
     );
-  }, [prefix, onQuote, name, available, ratePlan, amount, currency, depositPercent]);
+  }, [prefix, onQuote, id, name, available, ratePlan, amount, currency, depositPercent]);
 };
 
 const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, children: number) =>
@@ -139,7 +132,7 @@ export const GroupRate = ({
   useReportedQuote(
     prefix,
     onQuote,
-    item && { name: item.roomType.name, available: item.available },
+    item && { id: item.roomType.id, name: item.roomType.name, available: item.available },
     chosenRate,
     currency,
   );
