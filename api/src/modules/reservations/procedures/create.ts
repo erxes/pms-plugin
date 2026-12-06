@@ -178,7 +178,7 @@ export const createReservation = async (
       ...booking,
       customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
-      number: await nextReservationNumber(tx, member.orgId, input),
+      number: await nextReservationNumber(tx, input),
       heldUntil: keeps
         ? (options.heldUntil ?? sql`now() + make_interval(mins => ${rules.holdMinutes})`)
         : null,

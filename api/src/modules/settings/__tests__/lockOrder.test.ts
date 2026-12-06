@@ -14,18 +14,18 @@ describe('drawing numbers', () => {
 
     // The booking takes its number, then its folio's, while a check draws its own between them.
     const booking = withOrg(org, async (tx) => {
-      const number = await nextReservationNumber(tx, org, { propertyId: property.id });
+      const number = await nextReservationNumber(tx, { propertyId: property.id });
 
       booked();
       await pause(300);
 
-      return [number, await nextNumber(tx, org, 'folio', property.id)];
+      return [number, await nextNumber(tx, property.id, 'folio')];
     });
 
     const check = withOrg(org, async (tx) => {
       await bookingHolds;
 
-      return nextNumber(tx, org, 'check', property.id);
+      return nextNumber(tx, property.id, 'check');
     });
 
     const [numbers, checkNumber] = await Promise.all([booking, check]);

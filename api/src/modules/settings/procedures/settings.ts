@@ -9,7 +9,6 @@ import {
   OCCUPANCY_BASES,
   PAYMENT_METHODS,
   propertySettings,
-  settings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
@@ -31,64 +30,39 @@ import { Settings, settingsFor } from '../services/settings.ts';
 
 const COUNTERS = {
   folio: {
-    prefix: 'folioPrefix',
-    counter: settings.nextFolioNumber,
-    keep: (next: number) => ({
-      nextFolioNumber: sql`greatest(${propertySettings.nextFolioNumber}, ${next})`,
-    }),
-    bump: { nextFolioNumber: sql`${settings.nextFolioNumber} + 1` },
+    prefix: propertySettings.folioPrefix,
+    counter: propertySettings.nextFolioNumber,
+    bump: { nextFolioNumber: sql`${propertySettings.nextFolioNumber} + 1` },
   },
   maintenance: {
-    prefix: 'maintenancePrefix',
-    counter: settings.nextMaintenanceNumber,
-    keep: (next: number) => ({
-      nextMaintenanceNumber: sql`greatest(${propertySettings.nextMaintenanceNumber}, ${next})`,
-    }),
-    bump: { nextMaintenanceNumber: sql`${settings.nextMaintenanceNumber} + 1` },
+    prefix: propertySettings.maintenancePrefix,
+    counter: propertySettings.nextMaintenanceNumber,
+    bump: { nextMaintenanceNumber: sql`${propertySettings.nextMaintenanceNumber} + 1` },
   },
   check: {
-    prefix: 'checkPrefix',
-    counter: settings.nextCheckNumber,
-    keep: (next: number) => ({
-      nextCheckNumber: sql`greatest(${propertySettings.nextCheckNumber}, ${next})`,
-    }),
-    bump: { nextCheckNumber: sql`${settings.nextCheckNumber} + 1` },
+    prefix: propertySettings.checkPrefix,
+    counter: propertySettings.nextCheckNumber,
+    bump: { nextCheckNumber: sql`${propertySettings.nextCheckNumber} + 1` },
   },
 } as const;
 
 /**
- * The next folio, work order or check number, with the property's prefix. The numbers are still
- * unique across the organisation, so they are drawn from its counter; the property's own counter
- * is kept at or past every number its documents took, ready for numbering per property.
- *
- * Lock order: the property's settings row first, then the organisation's. A booking locks its
- * property's row for its own number before its folio draws here, so taking them the other way
- * round would deadlock against it.
+ * The next folio, work order or check number of a property, with its prefix. Each property
+ * counts on its own: the update locks its settings row until the transaction ends, the only lock
+ * a number takes, so two documents never share a number and a rolled-back one frees its number.
  */
-export const nextNumber = async (
-  tx: Tx,
-  org: string,
-  kind: keyof typeof COUNTERS,
-  propertyId: string,
-) => {
-  const { prefix, counter, keep, bump } = COUNTERS[kind];
-  const settingsOfProperty = await settingsFor(tx, propertyId, true);
-
-  await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
+export const nextNumber = async (tx: Tx, propertyId: string, kind: keyof typeof COUNTERS) => {
+  const { prefix, counter, bump } = COUNTERS[kind];
 
   const [row] = await tx
-    .update(settings)
-    .set(bump)
-    .returning({ number: sql<number>`${counter} - 1` });
-
-  const { number } = found(row, 'settings');
-
-  await tx
     .update(propertySettings)
-    .set(keep(number + 1))
-    .where(eq(propertySettings.propertyId, propertyId));
+    .set(bump)
+    .where(eq(propertySettings.propertyId, propertyId))
+    .returning({ prefix, number: sql<number>`${counter} - 1` });
 
-  return `${settingsOfProperty[prefix]}-${String(number).padStart(6, '0')}`;
+  const { prefix: shown, number } = found(row, 'settings');
+
+  return `${shown}-${String(number).padStart(6, '0')}`;
 };
 
 const DocumentPrefix = z
@@ -212,16 +186,17 @@ const usage = reads(PERMISSIONS.view)
       next: z.object({ folio: z.int(), maintenance: z.int(), check: z.int() }),
     }),
   )
-  .handler(async ({ context: { tx } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const [counters] = await tx
       .select({
-        folio: settings.nextFolioNumber,
-        maintenance: settings.nextMaintenanceNumber,
-        check: settings.nextCheckNumber,
+        folio: propertySettings.nextFolioNumber,
+        maintenance: propertySettings.nextMaintenanceNumber,
+        check: propertySettings.nextCheckNumber,
       })
-      .from(settings);
+      .from(propertySettings)
+      .where(eq(propertySettings.propertyId, input.propertyId));
 
-    return { next: counters ?? { folio: 1, maintenance: 1, check: 1 } };
+    return { next: found(counters, 'settings') };
   });
 
 const me = signedIn

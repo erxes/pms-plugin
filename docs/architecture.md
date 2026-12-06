@@ -363,8 +363,11 @@ which uses the email or phone core has for them.
 - Property rules for holds, arrivals and departures, tax, inspections, day close and required
   guest details follow the organisation's defaults until a property sets its own.
 - Properties can set prefixes for reservations, folios, maintenance orders and restaurant checks.
-  Each document kind shares its counter across the organisation. Reservation date tokens group
-  the sequence by period. Existing numbers stay as issued.
+  Every counter belongs to the property: each property numbers its own reservations, folios,
+  maintenance orders and checks, so the same number can appear in two properties but never twice
+  in one. A number draw locks only that property's settings row. Reservation date tokens group
+  the sequence by period. Existing numbers stay as issued; migration 0044 started each
+  property's counters above the numbers it already held.
 - The organisation's settings choose the payment methods the desk takes (at least one).
 
 ## Not built yet

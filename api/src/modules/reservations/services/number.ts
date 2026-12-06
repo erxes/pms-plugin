@@ -7,46 +7,38 @@ import { dayIn } from '#/lib/dates.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { numberAround, spellNumber } from '../rules/number.ts';
 
-const lastNumber = async (tx: Tx, { head, tail }: ReturnType<typeof numberAround>) => {
-  // Legacy numbers may contain any hotel's code. Read its code from the booking's property.
-  const joinsProperty = head.includes('{property}') || tail.includes('{property}');
+/** The highest counter among the property's numbers that read `head`, digits, `tail`. */
+const lastNumber = async (
+  tx: Tx,
+  propertyId: string,
+  { head, tail }: ReturnType<typeof numberAround>,
+) => {
+  const counter = sql`substr(${reservations.number}, length(${head}) + 1, greatest(length(${reservations.number}) - length(${head}) - length(${tail}), 0))`;
 
-  const partOf = (value: string) =>
-    joinsProperty ? sql`replace(${value}, '{property}', ${properties.code})` : sql`${value}::text`;
-
-  const start = partOf(head);
-  const end = partOf(tail);
-  const counter = sql`substr(${reservations.number}, length(${start}) + 1, greatest(length(${reservations.number}) - length(${start}) - length(${end}), 0))`;
-
-  const query = tx
+  const [last] = await tx
     .select({ top: sql<string | null>`max((${counter})::numeric)::text` })
-    .from(reservations);
-
-  const matching = and(
-    sql`left(${reservations.number}, length(${start})) = ${start}`,
-    sql`right(${reservations.number}, length(${end})) = ${end}`,
-    sql`${counter} ~ '^[0-9]+$'`,
-  );
-
-  const [last] = await (
-    joinsProperty ? query.innerJoin(properties, eq(properties.id, reservations.propertyId)) : query
-  ).where(matching);
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.propertyId, propertyId),
+        sql`left(${reservations.number}, length(${head})) = ${head}`,
+        sql`right(${reservations.number}, length(${tail})) = ${tail}`,
+        sql`${counter} ~ '^[0-9]+$'`,
+      ),
+    );
 
   return Number(last?.top ?? 0);
 };
 
 /**
- * The next reservation number for a booking made at `at` (now, or an imported booking's
- * original time), by the property's own prefix and format. Holds the property's settings row
- * until the transaction ends (the first lock every number draw takes, see `nextNumber`), so two
- * of its bookings never take the same number. The counter
- * starts above matching legacy numbers and stays shared across prefixes.
+ * The next reservation number of a property for a booking made at `at` (now, or an imported
+ * booking's original time), by the property's prefix and format. Each property counts on its
+ * own, and its numbers are unique within it. Holds the property's settings row until the
+ * transaction ends (the one lock every number draw takes, see `nextNumber`), so two of its
+ * bookings never take the same number. The counter starts above the property's numbers that
+ * match the format and keeps counting when its prefix changes.
  */
-export const nextReservationNumber = async (
-  tx: Tx,
-  org: string,
-  booking: { propertyId: string; at?: Date },
-) => {
+export const nextReservationNumber = async (tx: Tx, booking: { propertyId: string; at?: Date }) => {
   const {
     reservationPrefix: prefix,
     reservationNumberFormat: format,
@@ -54,26 +46,29 @@ export const nextReservationNumber = async (
   } = await settingsFor(tx, booking.propertyId, true);
 
   const [place] = await tx
-    .select({ code: properties.code, timezone: properties.timezone })
+    .select({ orgId: properties.orgId, code: properties.code, timezone: properties.timezone })
     .from(properties)
     .where(eq(properties.id, booking.propertyId));
 
-  const { code, timezone } = found(place, 'property');
+  const { orgId, code, timezone } = found(place, 'property');
   const parts = { prefix, property: code, day: dayIn(timezone, booking.at ?? new Date()) };
-  const anyProperty = { ...parts, property: '{property}' };
-  // The counter stays the organisation's, shared by every prefix, while numbers are unique across it.
-  const scope = JSON.stringify(numberAround(format, { ...anyProperty, prefix: '{prefix}' }));
-  const legacy = await lastNumber(tx, numberAround(format, anyProperty));
 
-  const existing = format.includes('{property}')
-    ? await lastNumber(tx, numberAround(format, parts))
-    : legacy;
+  // The sequence's period: the format with the day filled in, so a new prefix keeps counting.
+  const scope = JSON.stringify(
+    numberAround(format, { ...parts, prefix: '{prefix}', property: '{property}' }),
+  );
+
+  const last = await lastNumber(tx, booking.propertyId, numberAround(format, parts));
 
   const [sequence] = await tx
     .insert(reservationNumberSequences)
-    .values({ orgId: org, scope, counter: Math.max(legacy, existing) + 1 })
+    .values({ orgId, propertyId: booking.propertyId, scope, counter: last + 1 })
     .onConflictDoUpdate({
-      target: [reservationNumberSequences.orgId, reservationNumberSequences.scope],
+      target: [
+        reservationNumberSequences.orgId,
+        reservationNumberSequences.propertyId,
+        reservationNumberSequences.scope,
+      ],
       set: {
         counter: sql`greatest(${reservationNumberSequences.counter} + 1, excluded.counter)`,
       },

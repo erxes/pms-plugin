@@ -109,7 +109,11 @@ export const maintenanceOrders = table(
     createdBy: text().notNull(),
   },
   (t) => [
-    uniqueIndex('pms_maintenance_orders_org_number_key').on(t.orgId, t.number),
+    uniqueIndex('pms_maintenance_orders_org_property_number_key').on(
+      t.orgId,
+      t.propertyId,
+      t.number,
+    ),
     index('pms_maintenance_orders_org_property_idx').on(
       t.orgId,
       t.propertyId,

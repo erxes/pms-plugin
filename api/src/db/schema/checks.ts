@@ -46,7 +46,7 @@ export const checks = table(
     createdBy: text().notNull(),
   },
   (t) => [
-    uniqueIndex('pms_checks_org_number_key').on(t.orgId, t.number),
+    uniqueIndex('pms_checks_org_property_number_key').on(t.orgId, t.propertyId, t.number),
     index('pms_checks_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
     unique('pms_checks_org_id_key').on(t.orgId, t.id),
     foreignKey({

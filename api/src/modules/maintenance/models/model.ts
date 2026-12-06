@@ -92,7 +92,7 @@ export const createOrder = async (
     .values({
       ...request,
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'maintenance', request.propertyId),
+      number: await nextNumber(tx, request.propertyId, 'maintenance'),
       createdBy: member.userId,
     })
     .returning(columns);

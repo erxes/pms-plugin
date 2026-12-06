@@ -174,7 +174,7 @@ export const importReservation = async (
     .insert(reservations)
     .values({
       orgId: member.orgId,
-      number: await nextReservationNumber(tx, member.orgId, {
+      number: await nextReservationNumber(tx, {
         propertyId: input.propertyId,
         at: new Date(input.createdAt),
       }),

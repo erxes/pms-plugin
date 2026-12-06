@@ -200,7 +200,7 @@ export const bookRoom = async (tx: Tx, sale: Sale, room: ChannelRoom) => {
     .values({
       ...stay,
       orgId: member.orgId,
-      number: await nextReservationNumber(tx, member.orgId, { propertyId: property.id }),
+      number: await nextReservationNumber(tx, { propertyId: property.id }),
       propertyId: property.id,
       groupId: sale.group.id,
       groupName: sale.group.name,

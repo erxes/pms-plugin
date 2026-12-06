@@ -48,7 +48,7 @@ describe('reservation number format', () => {
 });
 
 describe('reservation numbers', () => {
-  it('continues one sequence when two properties use different prefixes', async () => {
+  it('counts each property on its own, whatever its prefix', async () => {
     const client = clientAs(newOrg());
     const first = await hotel(client, 3);
     const second = await hotel(client);
@@ -70,7 +70,7 @@ describe('reservation numbers', () => {
     const south = await book(client, second);
 
     expect(north.number).toBe(`NORTH-${today}-0002`);
-    expect(south.number).toBe(`SOUTH-${today}-0003`);
+    expect(south.number).toBe(`SOUTH-${today}-0001`);
     await expect(client.reservation.get({ id: before.id })).resolves.toMatchObject({
       number: `RS-${today}-0001`,
       folio: { number: 'FO-000001' },
@@ -79,11 +79,11 @@ describe('reservation numbers', () => {
       folio: { number: 'NF-000002' },
     });
     await expect(client.reservation.get({ id: south.id })).resolves.toMatchObject({
-      folio: { number: 'SF-000003' },
+      folio: { number: 'SF-000001' },
     });
   });
 
-  it('shares the counter even when the format includes the property code', async () => {
+  it('counts each property on its own when the format includes the property code', async () => {
     const client = clientAs(newOrg());
     const first = await hotel(client);
     const second = await hotel(client);
@@ -96,7 +96,7 @@ describe('reservation numbers', () => {
     }
 
     expect((await book(client, first)).number).toBe(`${first.property.code}-0001`);
-    expect((await book(client, second)).number).toBe(`${second.property.code}-0002`);
+    expect((await book(client, second)).number).toBe(`${second.property.code}-0001`);
   });
 
   it("numbers a property's bookings by its own prefix and format only", async () => {
