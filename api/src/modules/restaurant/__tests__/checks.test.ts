@@ -54,7 +54,9 @@ describe('outlets and their menus', () => {
     await expect(
       client.outlet.addItem({ outletId: outlet.id, productId: soup.productId }),
     ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'productId' } });
-    await expect(clientAs(newOrg()).outlet.list({})).resolves.toEqual([]);
+    await expect(
+      clientAs(newOrg()).outlet.list({ propertyId: outlet.propertyId }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
     await expect(
       clientAs(org, STAFF).outlet.create({ propertyId: outlet.propertyId, name: 'Bar' }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.outlet.manage' } });

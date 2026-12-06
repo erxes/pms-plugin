@@ -133,7 +133,11 @@ describe('portal text in the language a site asks for', () => {
     });
 
     const [table] = await client.outlet.addTables({ outletId: outlet.id, names: ['5'] });
-    const [hall] = await client.outlet.halls({ outletId: outlet.id });
+
+    const [hall] = await client.outlet.halls({
+      propertyId: outlet.propertyId,
+      outletId: outlet.id,
+    });
 
     await client.outlet.updateHall({
       id: hall?.id ?? '',

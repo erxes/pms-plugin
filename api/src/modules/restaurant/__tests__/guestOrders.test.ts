@@ -43,7 +43,7 @@ const restaurant = async () => {
 
 describe('guest orders from a table’s QR code', () => {
   it('shows the table’s menu and takes an order once however often it is sent', async () => {
-    const { client, dish, table, key } = await restaurant();
+    const { client, outlet, dish, table, key } = await restaurant();
 
     const menu = await call(`/tables/${table}`, key);
 
@@ -68,7 +68,9 @@ describe('guest orders from a table’s QR code', () => {
     expect(Order.parse(again.body).id).toBe(Order.parse(first.body).id);
 
     // Staff and the kitchen see nothing until it is paid.
-    await expect(client.check.list({})).resolves.toMatchObject({ items: [] });
+    await expect(client.check.list({ propertyId: outlet.propertyId })).resolves.toMatchObject({
+      items: [],
+    });
   });
 
   it('sends a paid order to the kitchen as a check closed on the folio the guest paid', async () => {
@@ -92,7 +94,7 @@ describe('guest orders from a table’s QR code', () => {
       body: { status: 'preparing' },
     });
 
-    const { items } = await client.check.list({});
+    const { items } = await client.check.list({ propertyId: outlet.propertyId });
 
     expect(items).toMatchObject([{ status: 'closed', tableName: '5', total: 9_000_00 }]);
     await expect(client.kitchen.tickets({ outletId: outlet.id })).resolves.toMatchObject([
@@ -118,7 +120,7 @@ describe('guest orders from a table’s QR code', () => {
     const [invoice] = payableInvoices(org);
 
     await paidInCore(org, invoice?.id ?? '');
-    await expect(client.check.list({})).resolves.toMatchObject({
+    await expect(client.check.list({ propertyId: outlet.propertyId })).resolves.toMatchObject({
       items: [{ status: 'closed', tableId: null, tableName: '', total: 9_000_00 }],
     });
   });

@@ -1036,6 +1036,8 @@
   "error-WRONG_PROPERTY_toFolioId": "Сонгосон фолио өөр буудлынх байна.",
   "error-WRONG_PROPERTY_assigneeId": "Сонгосон ажилтан өөр буудалд ажилладаг.",
   "error-WRONG_PROPERTY_serviceId": "Сонгосон үйлчилгээ өөр буудлын цэсэнд байна.",
+  "error-WRONG_PROPERTY_tableIds": "Сонгосон ширээ өөр буудлынх байна.",
+  "error-WRONG_PROPERTY_hallId": "Сонгосон танхим өөр буудлынх байна.",
   "error-INVALID_PARENT": "Үндсэн төлөвлөгөө нь энэ буудлын, өөрийн үнэтэй төлөвлөгөө байх ёстой.",
   "error-SERVICE_UNAVAILABLE": "erxes-тэй холбогдож чадсангүй. Хэсэг хугацааны дараа дахин оролдоно уу.",
   "error-PRODUCT_ARCHIVED": "Энэ бүтээгдэхүүнийг erxes-д архивласан байна.",

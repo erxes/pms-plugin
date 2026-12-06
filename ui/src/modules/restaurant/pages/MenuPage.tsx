@@ -151,7 +151,7 @@ export const MenuPage = () => {
           ),
         }}
       >
-        {manage && <MenuCommandBar rows={rows} />}
+        {manage && <MenuCommandBar rows={rows} propertyId={filters.propertyId} />}
       </CursorTable>
     </ListPage>
   );

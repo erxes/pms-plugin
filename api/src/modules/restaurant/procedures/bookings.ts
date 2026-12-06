@@ -6,6 +6,8 @@ import { TABLE_BOOKING_STATUSES, tableBookings } from '#/db/schema/tableBookings
 import { reads, writes } from '#/orpc.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
+import { propertyOfRecord } from '#/modules/access/records.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import {
   checkPlace,
   checkStay,
@@ -26,11 +28,12 @@ const MAX_RANGE_MS = 7 * 24 * 3_600_000;
 
 /** The bookings that overlap a stretch of time, at an outlet or a property, by their start. */
 const list = reads(PERMISSIONS.tableBookingView)
+  .use(inProperty())
   .route({ summary: "List an outlet's table bookings between two times" })
   .input(
     z
       .object({
-        propertyId: Id.optional(),
+        propertyId: Id,
         outletId: Id.optional(),
         from: z.coerce.date(),
         to: z.coerce.date(),
@@ -45,7 +48,7 @@ const list = reads(PERMISSIONS.tableBookingView)
     selectBookings(tx)
       .where(
         and(
-          input.propertyId ? eq(tableBookings.propertyId, input.propertyId) : undefined,
+          eq(tableBookings.propertyId, input.propertyId),
           input.outletId ? eq(tableBookings.outletId, input.outletId) : undefined,
           input.statuses ? inArray(tableBookings.status, input.statuses) : undefined,
           lt(tableBookings.startsAt, input.to),
@@ -57,17 +60,19 @@ const list = reads(PERMISSIONS.tableBookingView)
   );
 
 const get = reads(PERMISSIONS.tableBookingView)
+  .use(ofRecord('tableBooking'))
   .route({ summary: 'Get one table booking by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(TableBooking)
   .handler(({ input, context: { tx } }) => loadBooking(tx, input.id));
 
 /** Staff book tables, or a whole hall guests book whole, for a party: it is booked at once. */
 const create = writes(PERMISSIONS.tableBookingManage)
+  .use(ofRecord('hall', 'hallId'))
   .route({ summary: 'Book tables of a hall, or a whole hall, for a party at a time' })
-  .input(Place.extend(Guest.shape))
+  .input(Place.extend(Guest.shape).extend(Within.shape))
   .output(TableBooking)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) => {
     const { outlet } = await checkPlace(tx, input);
 
     const [created] = await tx
@@ -106,18 +111,32 @@ const movesFrom = (current: Place, place: Place) =>
   place.tableIds.length !== current.tableIds.length ||
   place.tableIds.some((tableId) => !current.tableIds.includes(tableId));
 
-/** A place and time checked as a new booking's are, with the outlet it is at. */
-const movedTo = async (tx: Tx, place: Parameters<typeof checkPlace>[1], except: string) => {
-  const { outlet } = await checkPlace(tx, place, except);
+/**
+ * A place and time checked as a new booking's are, with the outlet it is at. A booking stays in
+ * its property: a hall of another one is `WRONG_PROPERTY`.
+ */
+const movedTo = async (
+  tx: Tx,
+  place: Parameters<typeof checkPlace>[1],
+  current: { id: string; propertyId: string },
+) => {
+  const propertyId = found(await propertyOfRecord(tx, 'hall', place.hallId), 'outlet_hall');
+
+  if (propertyId !== current.propertyId) {
+    throw fail('WRONG_PROPERTY', 'That hall is in another property', { field: 'hallId' });
+  }
+
+  const { outlet } = await checkPlace(tx, place, current.id);
 
   return { ...place, propertyId: outlet.propertyId, outletId: outlet.id };
 };
 
 /** Moves a booking to other tables or another time, or changes its guest's details. */
 const update = writes(PERMISSIONS.tableBookingManage)
+  .use(ofRecord('tableBooking'))
   .route({ summary: 'Move a table booking or change its party, guest or tables' })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       hallId: Id.optional(),
       tableIds: TableIds.optional(),
@@ -128,7 +147,7 @@ const update = writes(PERMISSIONS.tableBookingManage)
     }),
   )
   .output(TableBooking)
-  .handler(async ({ input: { id, ...changes }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...changes }, context: { tx } }) => {
     const current = await holding(tx, id);
 
     const place = {
@@ -145,7 +164,7 @@ const update = writes(PERMISSIONS.tableBookingManage)
       ? await movedTo(
           tx,
           { ...place, reservationId: changes.reservationId ?? current.reservationId },
-          id,
+          current,
         )
       : await checkStay(tx, current.propertyId, changes.reservationId).then(() => ({}));
 
@@ -180,9 +199,13 @@ const stampOf = (status: keyof typeof STEPS, now: Date) =>
  * check at its first table, `completed` when they leave, `cancelled` or `no_show`.
  */
 const setStatus = writes(PERMISSIONS.tableBookingManage)
+  .use(ofRecord('tableBooking'))
   .route({ summary: 'Seat, cancel or mark a table booking a no-show' })
   .input(
-    z.object({ id: Id, status: z.enum(['booked', 'seated', 'completed', 'cancelled', 'no_show']) }),
+    Within.extend({
+      id: Id,
+      status: z.enum(['booked', 'seated', 'completed', 'cancelled', 'no_show']),
+    }),
   )
   .output(TableBooking)
   .handler(async ({ input, context: { tx, member } }) => {

@@ -12,13 +12,15 @@ import { queuePaymentReceipt } from '#/modules/folios/services/paymentReceipts.t
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { billCheck, chargeCheckToRoom } from '../services/settle.ts';
 
-const Checkout = z.object({ id: Id, expectedDue: z.int().nonnegative().optional() });
+const Checkout = Within.extend({ id: Id, expectedDue: z.int().nonnegative().optional() });
 
 const chargeToRoom = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: "Close a check on an in-house guest's folio" })
   .input(Checkout.extend({ reservationId: Id }))
   .output(Check)
@@ -29,6 +31,7 @@ const chargeToRoom = writes(PERMISSIONS.checkWork)
   });
 
 const bill = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: 'Close a check on a walk-in folio of its own, to pay' })
   .input(Checkout)
   .output(Check)
@@ -79,6 +82,7 @@ const Paid = Check.extend({ paymentIds: z.array(z.string()) });
  * left, if anything, is paid on the check's folio, by QR code for one.
  */
 const pay = writes(PERMISSIONS.paymentManage)
+  .use(ofRecord('check'))
   .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
   .input(
     Checkout.extend({
@@ -156,13 +160,12 @@ const pay = writes(PERMISSIONS.paymentManage)
     return { ...(await loadCheck(tx, input.id)), paymentIds: recorded.map(({ id }) => id) };
   });
 
-const DiscountInput = z
-  .object({
-    id: Id,
-    kind: z.enum(DISCOUNT_KINDS).nullable(),
-    value: z.int().min(0).max(1_000_000_000_00).default(0),
-    reason: Short.default(''),
-  })
+const DiscountInput = Within.extend({
+  id: Id,
+  kind: z.enum(DISCOUNT_KINDS).nullable(),
+  value: z.int().min(0).max(1_000_000_000_00).default(0),
+  reason: Short.default(''),
+})
   .refine((input) => input.kind !== 'percent' || input.value <= 100, {
     path: ['value'],
     message: 'A percent is up to 100',
@@ -174,6 +177,7 @@ const DiscountInput = z
 
 /** A percent off the check's lines, or an amount off them, before tax; null takes it off. */
 const discount = writes(PERMISSIONS.checkDiscount)
+  .use(ofRecord('check'))
   .route({ summary: "Set or remove a percent or amount off a check's lines before tax" })
   .input(DiscountInput)
   .output(Check)

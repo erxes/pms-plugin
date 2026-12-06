@@ -8,6 +8,7 @@ import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { NamedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { found } from '#/lib/errors.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadOutlet, Outlet, selectOutlets } from '../models/model.ts';
 import { refuseOutletBusy } from '../services/hallTables.ts';
 import { refuseKitchenInUse } from '#/modules/services/services/kitchenOutlet.ts';
@@ -32,19 +33,19 @@ const Hours = {
 
 const FILTER: FilterFields = {
   'subject.name': { expr: outlets.name, type: 'text' },
-  'subject.propertyId': { expr: outlets.propertyId, type: 'select' },
   'subject.active': { expr: outlets.active, type: 'boolean' },
 };
 
 const list = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({ summary: "List a property's restaurants and bars, active or all" })
-  .input(Narrow.extend({ propertyId: Id.optional(), active: z.boolean().optional() }).default({}))
+  .input(Narrow.extend({ propertyId: Id, active: z.boolean().optional() }))
   .output(z.array(Outlet))
   .handler(({ input, context: { tx, member } }) =>
     selectOutlets(tx)
       .where(
         and(
-          input.propertyId ? eq(outlets.propertyId, input.propertyId) : undefined,
+          eq(outlets.propertyId, input.propertyId),
           input.active === undefined ? undefined : eq(outlets.active, input.active),
           narrowed(input, { fields: FILTER, search: [outlets.name], userId: member.userId }),
         ),
@@ -53,12 +54,14 @@ const list = reads(PERMISSIONS.view)
   );
 
 const get = reads(PERMISSIONS.view)
+  .use(ofRecord('outlet'))
   .route({ summary: 'Get one restaurant or bar by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Outlet)
   .handler(({ input, context: { tx } }) => loadOutlet(tx, input.id));
 
 const create = writes(PERMISSIONS.outletManage)
+  .use(inProperty())
   .route({ summary: 'Add a restaurant or bar to a property' })
   .input(
     z.object({
@@ -92,21 +95,23 @@ const create = writes(PERMISSIONS.outletManage)
 
 /** An outlet is turned off, never deleted: its checks are the hotel's records. */
 const update = writes(PERMISSIONS.outletManage)
+  .use(ofRecord('outlet'))
   .route({ summary: "Change a restaurant or bar's name, hours or quick notes, or turn it off" })
   .input(
     z
       .object({
         id: Id,
+        propertyId: Within.shape.propertyId,
         name: Name.optional(),
         translations: NamedTranslations.optional(),
         active: z.boolean().optional(),
         quickNotes: QuickNotes.optional(),
         ...Hours,
       })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(Outlet)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx } }) => {
     await loadOutlet(tx, id);
 
     if (fields.active === false) {

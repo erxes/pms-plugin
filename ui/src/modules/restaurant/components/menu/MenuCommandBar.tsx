@@ -7,7 +7,13 @@ import { orpc } from '~/orpc.ts';
 import type { OutletItem } from '@/restaurant/types.ts';
 
 /** Puts the ticked dishes and drinks on sale or takes them off, at once. */
-export const MenuCommandBar = ({ rows }: { rows: OutletItem[] }) => {
+export const MenuCommandBar = ({
+  rows,
+  propertyId,
+}: {
+  rows: OutletItem[];
+  propertyId: string;
+}) => {
   const { t } = useTranslation('pms');
   const { table } = RecordTable.useRecordTable();
   const selection = RecordTable.useRecordTableState((state) => state.rowSelection);
@@ -27,7 +33,7 @@ export const MenuCommandBar = ({ rows }: { rows: OutletItem[] }) => {
         <Button
           variant="secondary"
           disabled={set.isPending}
-          onClick={() => set.mutate({ ids, active: true })}
+          onClick={() => set.mutate({ propertyId, ids, active: true })}
         >
           <IconEye />
           {t('Put on sale')}
@@ -35,7 +41,7 @@ export const MenuCommandBar = ({ rows }: { rows: OutletItem[] }) => {
         <Button
           variant="secondary"
           disabled={set.isPending}
-          onClick={() => set.mutate({ ids, active: false })}
+          onClick={() => set.mutate({ propertyId, ids, active: false })}
         >
           <IconEyeOff />
           {t('Take off sale')}

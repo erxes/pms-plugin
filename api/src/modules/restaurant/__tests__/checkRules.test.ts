@@ -59,19 +59,25 @@ describe('finding checks', () => {
     const { guestName } = await client.check.get({ id: roomed.id });
 
     const found = async (search: string) =>
-      (await client.check.list({ search })).items.map((check) => check.id);
+      (await client.check.list({ propertyId: place.property.id, search })).items.map(
+        (check) => check.id,
+      );
 
     await expect(found(atTable.number)).resolves.toEqual([atTable.id]);
     await expect(found('Window')).resolves.toEqual([atTable.id]);
     await expect(found('101')).resolves.toEqual([roomed.id]);
     await expect(found(guestName ?? '')).resolves.toEqual([roomed.id]);
 
-    const first = await client.check.list({ limit: 2 });
+    const first = await client.check.list({ propertyId: place.property.id, limit: 2 });
 
     expect(first.items.map((check) => check.id)).toEqual([walkIn.id, roomed.id]);
     expect(first.nextCursor).toBe(roomed.id);
     await expect(
-      client.check.list({ limit: 2, cursor: first.nextCursor ?? '' }),
+      client.check.list({
+        propertyId: place.property.id,
+        limit: 2,
+        cursor: first.nextCursor ?? '',
+      }),
     ).resolves.toMatchObject({ items: [{ id: atTable.id }], nextCursor: null });
   });
 

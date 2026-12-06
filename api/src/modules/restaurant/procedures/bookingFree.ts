@@ -5,6 +5,7 @@ import { outletHalls, outletTables } from '#/db/schema/restaurant.ts';
 import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { reads } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { HOLDING, outletHours, withinHours } from '../rules/bookings.ts';
 
 const FreeTable = z.object({
@@ -35,9 +36,10 @@ const FreeHall = z.object({
  * leaves one booking out, to move it.
  */
 export const freeProcedure = reads(PERMISSIONS.tableBookingView)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "Show which of an outlet's tables are free for a party at a time" })
   .input(
-    z.object({
+    Within.extend({
       outletId: Id,
       startsAt: z.coerce.date(),
       minutes: z.int().min(15).max(720).optional(),

@@ -57,7 +57,12 @@ describe('table bookings', () => {
       { name: '2', open: true, fits: false },
     ]);
 
-    const day = await client.tableBooking.list({ outletId: outlet.id, from: at(0), to: at(23) });
+    const day = await client.tableBooking.list({
+      propertyId: outlet.propertyId,
+      outletId: outlet.id,
+      from: at(0),
+      to: at(23),
+    });
 
     expect(day.map((booking) => booking.startsAt)).toEqual([at(18), at(20)]);
   });

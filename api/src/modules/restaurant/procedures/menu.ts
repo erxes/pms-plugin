@@ -1,10 +1,10 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { DIETARY_TAGS, outletItems, outlets } from '#/db/schema/restaurant.ts';
-import { callsCore, reads, writes } from '#/orpc.ts';
+import { callsCore, reads } from '#/orpc.ts';
 import {
   markUsed,
   productForMenu,
@@ -20,8 +20,10 @@ import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { DescribedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { priceMenu } from '../services/menuPrices.ts';
-import { loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.ts';
+import { inPropertyOf, loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.ts';
+import { menuSaleProcedures } from './menuSale.ts';
 
 /** What the dish is, the same on each outlet's line of its product. */
 const Dish = z.object({
@@ -44,19 +46,30 @@ const dishOf = ({ description, translations, prepMinutes, dietary }: Dish) =>
     ),
   );
 
-/** Gives each outlet's line of the product the dish's new description, texts, time and tags. */
-const setDish = async (tx: Tx, productId: string, dish: Dish) => {
+/**
+ * Gives each of the property's lines of the product the dish's new description, texts, time and
+ * tags; another property describes its own.
+ */
+const setDish = async (tx: Tx, propertyId: string, productId: string, dish: Dish) => {
   const fields = dishOf(dish);
 
   if (Object.keys(fields).length) {
-    await tx.update(outletItems).set(fields).where(eq(outletItems.productId, productId));
+    await tx
+      .update(outletItems)
+      .set(fields)
+      .where(and(eq(outletItems.productId, productId), inPropertyOf(tx, propertyId)));
   }
 };
 
 const items = reads(PERMISSIONS.view)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "List an outlet's menu lines with their product's price and category" })
   .input(
-    z.object({ outletId: Id, active: z.boolean().optional(), selling: z.boolean().default(false) }),
+    Within.extend({
+      outletId: Id,
+      active: z.boolean().optional(),
+      selling: z.boolean().default(false),
+    }),
   )
   .output(z.array(OutletItem))
   .handler(async ({ input, context: { tx } }) => {
@@ -78,13 +91,12 @@ const FILTER: FilterFields = {
   'subject.name': { expr: outletItems.name, type: 'text' },
   'subject.outletId': { expr: outletItems.outletId, type: 'select' },
   'subject.categoryId': { expr: outletItems.categoryId, type: 'select' },
-  'subject.propertyId': { expr: outlets.propertyId, type: 'select' },
   'subject.active': { expr: outletItems.active, type: 'boolean' },
   'subject.price': { expr: inMajorUnits(outletItems.price, properties.currency), type: 'number' },
 };
 
 const MenuFilter = Narrow.extend({
-  propertyId: Id.optional(),
+  propertyId: Id,
   outletId: Id.optional(),
   productId: Id.optional(),
   active: z.boolean().optional(),
@@ -93,7 +105,7 @@ const MenuFilter = Narrow.extend({
 const menuOf = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, cursor?: string) =>
   selectItems(tx).where(
     and(
-      input.propertyId ? eq(outlets.propertyId, input.propertyId) : undefined,
+      eq(outlets.propertyId, input.propertyId),
       input.outletId ? eq(outletItems.outletId, input.outletId) : undefined,
       input.productId ? eq(outletItems.productId, input.productId) : undefined,
       input.active === undefined ? undefined : eq(outletItems.active, input.active),
@@ -104,8 +116,9 @@ const menuOf = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, curso
     ),
   );
 
-/** Every outlet's menu lines, newest first, a page at a time. */
+/** A property's menu lines, newest first, a page at a time. */
 const menu = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({ summary: 'List menu lines a page at a time, filtered by outlet, name or category' })
   .input(MenuFilter.extend(Page.shape))
   .output(pageOutput(OutletItem))
@@ -121,8 +134,9 @@ const menu = reads(PERMISSIONS.view)
   });
 
 const getItem = reads(PERMISSIONS.view)
+  .use(ofRecord('item'))
   .route({ summary: 'Get one menu line by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(OutletItem)
   .handler(({ input, context: { tx } }) => loadItem(tx, input.id));
 
@@ -136,6 +150,7 @@ const onMenuAlready = (error: unknown): never => {
 
 /** A menu line is new (a name and a price: erxes gets its product) or sells a product erxes has. */
 const Added = OfProduct.extend(Dish.shape)
+  .extend(Within.shape)
   .extend({
     outletId: Id,
     productId: Id.optional(),
@@ -155,11 +170,13 @@ const Added = OfProduct.extend(Dish.shape)
   });
 
 const addItem = callsCore(PERMISSIONS.outletManage)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "Sell an erxes product, or a new one, on an outlet's menu at its price" })
   .input(Added)
   .output(OutletItem)
   .handler(async ({ input, context: { member } }) => {
-    const { currency } = await withOrg(member.orgId, (tx) => loadOutlet(tx, input.outletId));
+    const outlet = await withOrg(member.orgId, (tx) => loadOutlet(tx, input.outletId));
+    const { currency } = outlet;
 
     const product = await productForMenu(
       member.orgId,
@@ -173,7 +190,7 @@ const addItem = callsCore(PERMISSIONS.outletManage)
     );
 
     const item = await withOrg(member.orgId, async (tx) => {
-      // A product another outlet sells already is the same dish here.
+      // A product another of the property's outlets sells already is the same dish here.
       const [sibling] = await tx
         .select({
           description: outletItems.description,
@@ -182,7 +199,7 @@ const addItem = callsCore(PERMISSIONS.outletManage)
           dietary: outletItems.dietary,
         })
         .from(outletItems)
-        .where(eq(outletItems.productId, product.id))
+        .where(and(eq(outletItems.productId, product.id), inPropertyOf(tx, outlet.propertyId)))
         .limit(1);
 
       const [saved] = await tx
@@ -199,7 +216,7 @@ const addItem = callsCore(PERMISSIONS.outletManage)
         .returning({ id: outletItems.id })
         .catch(onMenuAlready);
 
-      await setDish(tx, product.id, input);
+      await setDish(tx, outlet.propertyId, product.id, input);
 
       return loadItem(tx, found(saved, 'outlet_item').id);
     }).catch(async (error: unknown) => {
@@ -219,20 +236,31 @@ const addItem = callsCore(PERMISSIONS.outletManage)
  * the price and whether it sells are the outlet's.
  */
 const updateItem = callsCore(PERMISSIONS.outletManage)
+  .use(ofRecord('item'))
   .route({ summary: "Change a menu line's price, description, minutes or dietary tags" })
   .input(
     OfProduct.extend(Dish.shape)
+      .extend(Within.shape)
       .extend({
         id: Id,
         price: Money.optional(),
         active: z.boolean().optional(),
       })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(OutletItem)
   .handler(async ({ input, context: { member } }) => {
-    const { id, price, active, description, translations, prepMinutes, dietary, ...ofProduct } =
-      input;
+    const {
+      id,
+      propertyId: _property,
+      price,
+      active,
+      description,
+      translations,
+      prepMinutes,
+      dietary,
+      ...ofProduct
+    } = input;
 
     const before = await withOrg(member.orgId, (tx) => loadItem(tx, id));
     const changes = productChanges(before, ofProduct);
@@ -241,7 +269,12 @@ const updateItem = callsCore(PERMISSIONS.outletManage)
     return withOrg(member.orgId, async (tx) => {
       if (product) await refreshMenus(tx, product);
 
-      await setDish(tx, before.productId, { description, translations, prepMinutes, dietary });
+      await setDish(tx, before.propertyId, before.productId, {
+        description,
+        translations,
+        prepMinutes,
+        dietary,
+      });
 
       if (price !== undefined || active !== undefined) {
         await tx.update(outletItems).set({ price, active }).where(eq(outletItems.id, id));
@@ -251,46 +284,11 @@ const updateItem = callsCore(PERMISSIONS.outletManage)
     });
   });
 
-/** Puts lines on sale or takes them off, many at once. */
-const setActive = writes(PERMISSIONS.outletManage)
-  .route({ summary: 'Put menu lines on sale or take them off, many at once' })
-  .input(z.object({ ids: z.array(Id).min(1).max(500), active: z.boolean() }))
-  .output(z.object({ ids: z.array(z.string()) }))
-  .handler(async ({ input, context: { tx } }) => {
-    const saved = await tx
-      .update(outletItems)
-      .set({ active: input.active })
-      .where(inArray(outletItems.id, input.ids))
-      .returning({ id: outletItems.id });
-
-    return { ids: saved.map((item) => item.id) };
-  });
-
-/** How many menu lines each erxes category has across a property's outlets. */
-const categoryCounts = reads(PERMISSIONS.view)
-  .route({ summary: "Count a property's menu dishes in each erxes product category" })
-  .input(z.object({ propertyId: Id }))
-  .output(z.array(z.object({ categoryId: z.string(), count: z.int() })))
-  .handler(({ input, context: { tx } }) =>
-    tx
-      .select({
-        categoryId: sql<string>`${outletItems.categoryId}`,
-        count: sql`count(*)`.mapWith(Number),
-      })
-      .from(outletItems)
-      .innerJoin(outlets, eq(outlets.id, outletItems.outletId))
-      .where(
-        and(eq(outlets.propertyId, input.propertyId), sql`${outletItems.categoryId} is not null`),
-      )
-      .groupBy(outletItems.categoryId),
-  );
-
 export const menuProcedures = {
-  categoryCounts,
   items,
   menu,
   getItem,
   addItem,
   updateItem,
-  setActive,
+  ...menuSaleProcedures,
 };

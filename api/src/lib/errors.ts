@@ -91,6 +91,8 @@ export const ERRORS = {
       'toFolioId',
       'assigneeId',
       'serviceId',
+      'tableIds',
+      'hallId',
     ),
   },
   INVALID_PARENT: { status: 400 },

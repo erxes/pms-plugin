@@ -9,6 +9,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { NamedTranslations } from '#/lib/translations.ts';
 import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadOutlet } from '../models/model.ts';
 import { refuseBusy, saveTables } from '../services/hallTables.ts';
 import {
@@ -45,8 +46,9 @@ const FILTER: FilterFields = {
  * open checks each has.
  */
 const halls = reads(PERMISSIONS.view)
-  .route({ summary: "List an outlet's halls with their tables and seat counts" })
-  .input(Narrow.extend({ propertyId: Id.optional(), outletId: Id.optional() }))
+  .use(inProperty())
+  .route({ summary: "List a property's or an outlet's halls with their tables and seat counts" })
+  .input(Narrow.extend({ propertyId: Id, outletId: Id.optional() }))
   .output(
     z.array(
       Hall.extend({
@@ -77,7 +79,7 @@ const halls = reads(PERMISSIONS.view)
       .where(
         and(
           eq(outletHalls.active, true),
-          input.propertyId ? eq(outlets.propertyId, input.propertyId) : undefined,
+          eq(outlets.propertyId, input.propertyId),
           input.outletId ? eq(outletHalls.outletId, input.outletId) : undefined,
           narrowed(input, { fields: FILTER, search: [outletHalls.name], userId: member.userId }),
         ),
@@ -87,8 +89,9 @@ const halls = reads(PERMISSIONS.view)
   );
 
 const hall = reads(PERMISSIONS.view)
+  .use(ofRecord('hall'))
   .route({ summary: "Get one hall's floor plan: walls, fixtures and tables" })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Floor)
   .handler(({ input, context: { tx } }) => floorOf(tx, input.id));
 
@@ -113,29 +116,29 @@ export const insertHall = async (
 
 /** A new, empty hall: its room the rectangle of its size, or the outline drawn. */
 const addHall = writes(PERMISSIONS.hallManage)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: 'Add a hall to an outlet with the shape of its room' })
   .input(
-    z
-      .object({
-        outletId: Id,
-        name: HallName,
-        width: Units.default(40),
-        depth: Units.default(24),
-        outline: Outline.optional(),
-      })
-      .superRefine(checkOutline),
+    Within.extend({
+      outletId: Id,
+      name: HallName,
+      width: Units.default(40),
+      depth: Units.default(24),
+      outline: Outline.optional(),
+    }).superRefine(checkOutline),
   )
   .output(Hall)
-  .handler(async ({ input, context: { tx, member } }) => {
-    await loadOutlet(tx, input.outletId);
+  .handler(async ({ input: { propertyId: _property, ...room }, context: { tx, member } }) => {
+    await loadOutlet(tx, room.outletId);
 
-    return insertHall(tx, member.orgId, input);
+    return insertHall(tx, member.orgId, room);
   });
 
 /** A hall is turned off with its tables, once no check is open at one of them. */
 const removeHall = writes(PERMISSIONS.hallManage)
+  .use(ofRecord('hall'))
   .route({ summary: 'Turn off a hall and its tables once no open check or booking holds them' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     const room = await lockHall(tx, input.id);
@@ -159,58 +162,62 @@ const removeHall = writes(PERMISSIONS.hallManage)
  * answers PLAN_CHANGED, so an old tab can't remove the tables added since.
  */
 const saveHall = writes(PERMISSIONS.hallManage)
+  .use(ofRecord('hall'))
   .route({ summary: "Save a hall's whole floor plan with its tables, refusing an older plan" })
   .input(
-    z
-      .object({
-        id: Id,
-        version: z.int().min(0),
-        name: HallName,
-        width: Units,
-        depth: Units,
-        outline: Outline,
-        fixtures: Fixtures,
-        bookable: z.boolean(),
-        tables: z.array(TableInput).max(300),
-      })
+    Within.extend({
+      id: Id,
+      version: z.int().min(0),
+      name: HallName,
+      width: Units,
+      depth: Units,
+      outline: Outline,
+      fixtures: Fixtures,
+      bookable: z.boolean(),
+      tables: z.array(TableInput).max(300),
+    })
       .superRefine(checkOutline)
       .superRefine(checkFixtures)
       .superRefine(checkTables),
   )
   .output(Floor)
-  .handler(async ({ input: { id, version, tables, ...plan }, context: { tx, member } }) => {
-    const room = await loadHall(tx, id);
+  .handler(
+    async ({
+      input: { id, version, tables, propertyId: _property, ...plan },
+      context: { tx, member },
+    }) => {
+      const room = await loadHall(tx, id);
 
-    const [saved] = await tx
-      .update(outletHalls)
-      .set({ ...plan, version: sql`${outletHalls.version} + 1` })
-      .where(and(eq(outletHalls.id, id), eq(outletHalls.version, version)))
-      .returning({ id: outletHalls.id });
+      const [saved] = await tx
+        .update(outletHalls)
+        .set({ ...plan, version: sql`${outletHalls.version} + 1` })
+        .where(and(eq(outletHalls.id, id), eq(outletHalls.version, version)))
+        .returning({ id: outletHalls.id });
 
-    if (!saved) {
-      throw fail('PLAN_CHANGED', 'Someone else changed this floor plan. Reload it and try again');
-    }
+      if (!saved) {
+        throw fail('PLAN_CHANGED', 'Someone else changed this floor plan. Reload it and try again');
+      }
 
-    await saveTables(tx, { id, outletId: room.outletId, orgId: member.orgId }, tables);
+      await saveTables(tx, { id, outletId: room.outletId, orgId: member.orgId }, tables);
 
-    return floorOf(tx, id);
-  });
+      return floorOf(tx, id);
+    },
+  );
 
 /** Renames a hall or lets guests book it whole, without its floor plan's editor. */
 const updateHall = writes(PERMISSIONS.hallManage)
+  .use(ofRecord('hall'))
   .route({ summary: 'Rename a hall or set whether guests book it whole' })
   .input(
-    z
-      .object({
-        id: Id,
-        name: HallName.optional(),
-        translations: NamedTranslations.optional(),
-        bookable: z.boolean().optional(),
-      })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+    Within.extend({
+      id: Id,
+      name: HallName.optional(),
+      translations: NamedTranslations.optional(),
+      bookable: z.boolean().optional(),
+    }).refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(Hall)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx } }) => {
     await loadHall(tx, id);
 
     // A save from an editor opened before this one is refused, as another editor's would be.

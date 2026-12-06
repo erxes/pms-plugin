@@ -23,5 +23,8 @@ describe('the property of a list', () => {
     await expect(client.maintenance.list(input)).rejects.toMatchObject(invalid);
     await expect(client.service.page(input)).rejects.toMatchObject(invalid);
     await expect(client.serviceOrder.list(input)).rejects.toMatchObject(invalid);
+    await expect(client.outlet.list(input)).rejects.toMatchObject(invalid);
+    await expect(client.outlet.menu(input)).rejects.toMatchObject(invalid);
+    await expect(client.check.list(input)).rejects.toMatchObject(invalid);
   });
 });

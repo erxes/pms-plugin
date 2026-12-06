@@ -1,5 +1,5 @@
 import { IconPhoto } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { fromAmountInput, PanelFormRow, useUpload } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
@@ -101,7 +101,7 @@ const useOutletChoices = (preset: string | undefined) => {
   const propertyId = from?.propertyId ?? (preset ? undefined : property?.id);
 
   const outlets = useQuery(
-    orpc.outlet.list.queryOptions({ input: { propertyId }, enabled: Boolean(propertyId) }),
+    orpc.outlet.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
   return { outlets, currency: from?.currency ?? outlets.data?.[0]?.currency ?? '' };

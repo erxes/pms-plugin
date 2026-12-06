@@ -82,7 +82,7 @@ export const BookingTimeline = ({ outlet, day }: { outlet: Outlet; day: string }
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const window = windowOf(outlet, day, outlet.timezone);
-  const halls = useHalls(outlet.id);
+  const halls = useHalls(outlet);
 
   const floors = useQueries({
     queries: (halls.data ?? []).map((hall) =>
@@ -90,7 +90,7 @@ export const BookingTimeline = ({ outlet, day }: { outlet: Outlet; day: string }
     ),
   });
 
-  const bookings = useBookingRange(outlet.id, window.from, window.to);
+  const bookings = useBookingRange(outlet, window.from, window.to);
   const drag = useBlockDrag(window);
   const track: Record<`--${string}`, string> = { '--track': `${window.hours.length * 6}rem` };
   const drawn = floors.flatMap((floor) => (floor.data ? [floor.data] : []));

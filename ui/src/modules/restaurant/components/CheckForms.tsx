@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import type { TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -75,8 +75,7 @@ export const CheckNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
 
   const outlets = useQuery(
     orpc.outlet.list.queryOptions({
-      input: { propertyId: property?.id, active: true },
-      enabled: Boolean(property),
+      input: property ? { propertyId: property.id, active: true } : skipToken,
     }),
   );
 

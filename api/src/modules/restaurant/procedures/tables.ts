@@ -6,6 +6,7 @@ import { outletHalls, outletTables } from '#/db/schema/restaurant.ts';
 import { reads, writes } from '#/orpc.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadOutlet, OutletTable, tablesOf } from '../models/model.ts';
 import {
   BATCH_GAP,
@@ -21,8 +22,9 @@ import { nameTaken } from '../services/hallTables.ts';
 import { insertHall } from './halls.ts';
 
 const tables = reads(PERMISSIONS.view)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "List an outlet's tables with their hall and place on its floor" })
-  .input(z.object({ outletId: Id }))
+  .input(Within.extend({ outletId: Id }))
   .output(z.array(OutletTable))
   .handler(({ input, context: { tx } }) => tablesOf(tx, input.outletId));
 
@@ -45,9 +47,10 @@ const hallFor = async (tx: Tx, orgId: string, outletId: string, name: string, co
  * outlet's first, else a new one sized for them. The floor plan editor moves them after.
  */
 const addTables = writes(PERMISSIONS.hallManage)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "Add a batch of tables by name to a hall's free floor" })
   .input(
-    z.object({
+    Within.extend({
       outletId: Id,
       hallId: Id.optional(),
       hallName: z.string().trim().min(1).max(100).default('Main hall'),

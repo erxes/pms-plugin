@@ -33,7 +33,10 @@ describe('an outlet’s halls', () => {
     ]);
     expect(all.at(-1)).toMatchObject({ name: '7', x: 2, y: 8, seats: 2 });
 
-    const [hall] = await client.outlet.halls({ outletId: outlet.id });
+    const [hall] = await client.outlet.halls({
+      propertyId: outlet.propertyId,
+      outletId: outlet.id,
+    });
 
     expect(hall).toMatchObject({ name: 'Main hall', width: 38, depth: 14, tables: 7, seats: 14 });
     await expect(
@@ -193,7 +196,9 @@ describe('an outlet’s halls', () => {
 
     await client.outlet.removeHall({ id: plan.id });
 
-    await expect(client.outlet.halls({ outletId: outlet.id })).resolves.toEqual([]);
+    await expect(
+      client.outlet.halls({ propertyId: outlet.propertyId, outletId: outlet.id }),
+    ).resolves.toEqual([]);
     await expect(client.outlet.tables({ outletId: outlet.id })).resolves.toEqual([]);
   });
 });

@@ -12,7 +12,7 @@ test('a menu manager reads hall translations but cannot change them', async ({
 
   await pms.outlet.addTables({ outletId: outlet.id, names: ['2'], hallName: 'Үндсэн танхим' });
 
-  const [hall] = await pms.outlet.halls({ outletId: outlet.id });
+  const [hall] = await pms.outlet.halls({ propertyId: outlet.propertyId, outletId: outlet.id });
   const id = hall?.id ?? '';
   const translations = { mn: { name: 'Үндсэн танхим' }, en: { name: 'Dining hall' } };
 

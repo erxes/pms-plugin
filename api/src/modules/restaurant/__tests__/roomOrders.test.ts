@@ -184,10 +184,17 @@ describe('room service at the kitchen', () => {
     await expect(desk.service.update({ id: soup.id, kitchenOutletId: null })).rejects.toMatchObject(
       { code: 'NOT_ALLOWED' },
     );
-    await expect(foreign.kitchen.roomOrders(input)).resolves.toEqual([]);
+    await expect(foreign.kitchen.roomOrders(input)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'outlet' },
+    });
     await expect(foreign.kitchen.markRoomOrder(input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // The cook, assigned nowhere, may not work in the second hotel; the owner finds no order there.
     await expect(
       cook.kitchen.markRoomOrder({ ...input, outletId: wrong.id }),
+    ).rejects.toMatchObject({ code: 'PROPERTY_ACCESS' });
+    await expect(
+      client.kitchen.markRoomOrder({ ...input, outletId: wrong.id }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(
       client.service.update({ id: soup.id, kitchenOutletId: wrong.id }),
