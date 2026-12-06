@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { READY } from '@/rooms/constants/pickers.ts';
@@ -15,7 +15,10 @@ export const useRoomOptions = ({
   'propertyId' | 'roomTypeId' | 'exclude' | 'readyOnly' | 'defaultValue'
 >) => {
   const valueName = useLabel();
-  const rooms = useQuery(orpc.room.list.queryOptions({ input: { propertyId, roomTypeId } }));
+
+  const rooms = useQuery(
+    orpc.room.list.queryOptions({ input: propertyId ? { propertyId, roomTypeId } : skipToken }),
+  );
 
   const shown = (rooms.data?.items ?? []).filter(
     (room) => room.id !== exclude && (!readyOnly || READY.includes(room.state)),
@@ -25,9 +28,7 @@ export const useRoomOptions = ({
 
   const names: Record<string, string> = Object.fromEntries(
     shown.map((room) => {
-      const name = `${room.number} · ${valueName(room.state)}`;
-
-      return [room.id, propertyId ? name : `${room.propertyName} · ${name}`];
+      return [room.id, `${room.number} · ${valueName(room.state)}`];
     }),
   );
 

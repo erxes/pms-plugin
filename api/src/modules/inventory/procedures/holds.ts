@@ -7,6 +7,7 @@ import { lockKey, type Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { holds } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { openProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, IdempotencyKey, Short } from '#/lib/validation.ts';
@@ -174,6 +175,7 @@ export const convertHold = async (
 };
 
 const create = writes(PERMISSIONS.reservationManage)
+  .use(inProperty())
   .route({
     summary:
       'Hold one room of a room type for YYYY-MM-DD dates for some minutes so it cannot be sold meanwhile',
@@ -183,14 +185,16 @@ const create = writes(PERMISSIONS.reservationManage)
   .handler(async ({ input, context: { tx, member } }) => placeHold(tx, member, input));
 
 const get = reads(PERMISSIONS.reservationView)
+  .use(ofRecord('hold'))
   .route({ summary: 'Get one inventory hold, with whether it still keeps its room' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx } }) => loadHold(tx, input.id));
 
 const release = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('hold'))
   .route({ summary: 'Release an inventory hold so its room is for sale again' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx, member } }) => {
     const hold = await loadHold(tx, input.id);

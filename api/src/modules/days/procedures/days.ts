@@ -5,6 +5,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { dayCloses } from '#/db/schema/dayCloses.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { periodEnd } from '#/modules/reports/queries/daily.ts';
 
@@ -13,6 +14,7 @@ const { orgId: _org, updatedAt: _updated, ...columns } = getTableColumns(dayClos
 const ClosedDay = createSelectSchema(dayCloses).omit({ orgId: true, updatedAt: true });
 
 const list = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'List the days a property closed over YYYY-MM-DD from..to (inclusive, max 366 days), newest first: rooms, sales and money in minor units as they stood at the close',

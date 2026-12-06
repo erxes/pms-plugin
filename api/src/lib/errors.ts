@@ -80,7 +80,7 @@ export const ERRORS = {
   INVALID_FILTER: { status: 400 },
   WRONG_PROPERTY: {
     status: 400,
-    data: Field('roomTypeId', 'roomId', 'ratePlanId', 'reservationId', 'groupId'),
+    data: Field('roomTypeId', 'roomId', 'ratePlanId', 'reservationId', 'groupId', 'parentId'),
   },
   INVALID_PARENT: { status: 400 },
   PRODUCT_ARCHIVED: { status: 409 },

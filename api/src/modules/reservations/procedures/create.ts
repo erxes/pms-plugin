@@ -6,6 +6,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
 import { NoteText } from '#/modules/notes/models/model.ts';
@@ -266,6 +267,7 @@ const duplicate = writes(PERMISSIONS.reservationManage)
   });
 
 const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
+  .use(ofRecord('hold'))
   .route({
     summary:
       'Turn an inventory hold into a confirmed reservation for its room type and dates; creates new guests in core',
@@ -279,34 +281,41 @@ const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
       holdId: true,
       hold: true,
       confirm: true,
-    }).extend({ id: Id }),
+    })
+      .extend(Within.shape)
+      .extend({ id: Id }),
   )
   .output(Reservation)
-  .handler(async ({ input: { id, customerId, guests, ...booking }, context: { member } }) => {
-    needs(member, PERMISSIONS.reservationManage, 'make a reservation');
+  .handler(
+    async ({
+      input: { id, propertyId: _property, customerId, guests, ...booking },
+      context: { member },
+    }) => {
+      needs(member, PERMISSIONS.reservationManage, 'make a reservation');
 
-    const party = await resolveParty(member, { customerId, guests });
+      const party = await resolveParty(member, { customerId, guests });
 
-    return withOrg(member.orgId, async (tx) => {
-      const hold = await loadHold(tx, id);
+      return withOrg(member.orgId, async (tx) => {
+        const hold = await loadHold(tx, id);
 
-      return createReservation(
-        tx,
-        member,
-        {
-          ...booking,
-          propertyId: hold.propertyId,
-          roomTypeId: hold.roomTypeId,
-          checkIn: hold.checkIn,
-          checkOut: hold.checkOut,
-          holdId: hold.id,
-          hold: true,
-          confirm: true,
-        },
-        party,
-      );
-    });
-  });
+        return createReservation(
+          tx,
+          member,
+          {
+            ...booking,
+            propertyId: hold.propertyId,
+            roomTypeId: hold.roomTypeId,
+            checkIn: hold.checkIn,
+            checkOut: hold.checkOut,
+            holdId: hold.id,
+            hold: true,
+            confirm: true,
+          },
+          party,
+        );
+      });
+    },
+  );
 
 export const createProcedures = { create, duplicate };
 

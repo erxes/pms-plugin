@@ -198,8 +198,10 @@ describe('every list takes the filter bar', () => {
       sellable: false,
     });
 
-    const ids = async (input: Parameters<typeof client.room.list>[0]) =>
-      (await client.room.list(input)).items.map((listed) => listed.id);
+    const ids = async (input: Partial<Parameters<typeof client.room.list>[0]>) =>
+      (await client.room.list({ propertyId: place.property.id, ...input })).items.map(
+        (listed) => listed.id,
+      );
 
     for (const search of ['210', 'mezzanine', 'west wing']) {
       await expect(ids({ search })).resolves.toEqual([room.id]);
@@ -210,9 +212,8 @@ describe('every list takes the filter bar', () => {
     await expect(ids(by('floor', 'eq', 'Mezzanine'))).resolves.toEqual([room.id]);
     await expect(ids(by('sellable', 'eq', false))).resolves.toEqual([room.id]);
     await expect(ids(by('roomTypeId', 'in', [suite.id]))).resolves.toEqual([room.id]);
-    await expect(ids(by('propertyId', 'in', [other.property.id]))).resolves.toEqual([
-      other.rooms[0]?.id,
-    ]);
+    // A filter narrows the property's rooms; it never reaches another property's.
+    await expect(ids(by('propertyId', 'in', [other.property.id]))).resolves.toEqual([]);
     await expect(ids({ propertyId: other.property.id })).resolves.toEqual([other.rooms[0]?.id]);
     await expect(ids({ roomTypeId: suite.id })).resolves.toEqual([room.id]);
   });
@@ -235,8 +236,8 @@ describe('every list takes the filter bar', () => {
       number: 'West-0001',
     });
 
-    const exact = await client.room.list({ search: 'East-' });
-    const over = await client.room.list();
+    const exact = await client.room.list({ propertyId: place.property.id, search: 'East-' });
+    const over = await client.room.list({ propertyId: place.property.id });
 
     expect(exact.capped).toBe(false);
     expect(exact.items).toHaveLength(2000);
@@ -254,13 +255,19 @@ describe('every list takes the filter bar', () => {
     await client.room.block({ roomId: room, reason: 'Leak' });
 
     const blocked = await client.room.list({
+      propertyId: first.property.id,
       filter: filter({ path: 'subject.state', op: 'in', value: ['out_of_order'] }),
     });
 
     expect(blocked.items.map((listed) => [listed.id, listed.state])).toEqual([
       [room, 'out_of_order'],
     ]);
-    await expect(client.room.list({})).resolves.toMatchObject({ items: { length: 3 } });
+    await expect(client.room.list({ propertyId: first.property.id })).resolves.toMatchObject({
+      items: { length: 2 },
+    });
+    await expect(client.room.list({ propertyId: second.property.id })).resolves.toMatchObject({
+      items: { length: 1 },
+    });
 
     const mine = await client.housekeeping.create({
       roomId: second.rooms[0]?.id ?? '',
@@ -306,6 +313,7 @@ describe('every list takes the filter bar', () => {
     });
 
     const plans = await client.ratePlan.list({
+      propertyId: first.property.id,
       filter: filter(
         { path: 'subject.status', op: 'in', value: ['active'] },
         { path: 'subject.propertyId', op: 'in', value: [first.property.id] },

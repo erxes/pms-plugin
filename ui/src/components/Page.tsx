@@ -14,10 +14,10 @@ import {
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Outputs } from '~/lib/api.ts';
 import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import type { useProperty } from '~/lib/property.tsx';
+import { type ActiveProperty, ScopedPropertyContext } from '~/lib/scopedProperty.ts';
 
 /** The page's title bar. `nav` follows the breadcrumb, after a rule: the page's own tabs. */
 export const Header = ({
@@ -89,7 +89,7 @@ export const PageContent = ({ children }: { children: ReactNode }) => (
   <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 sm:p-6">{children}</div>
 );
 
-export type ActiveProperty = Outputs['property']['list']['items'][number];
+export type { ActiveProperty };
 
 export const ScopedPage = ({
   scope,
@@ -121,7 +121,9 @@ export const ScopedPage = ({
       actions={property && actions}
     >
       <ErrorText error={error} />
-      {property && children(property)}
+      {property && (
+        <ScopedPropertyContext value={property}>{children(property)}</ScopedPropertyContext>
+      )}
       {!property && !loading && !error && (
         <Empty className="flex-1">
           <Empty.Header>

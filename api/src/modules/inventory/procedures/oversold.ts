@@ -9,6 +9,7 @@ import { addDays, daysBetween } from '#/lib/dates.ts';
 import { fail } from '#/lib/errors.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import {
   keepsItsRoom,
@@ -78,6 +79,7 @@ const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: st
 };
 
 const oversold = reads(PERMISSIONS.reservationView)
+  .use(inProperty())
   .route({
     summary:
       'Nights a room type sold more rooms than it has (YYYY-MM-DD, from today for 500 days by default), with the reservations involved',

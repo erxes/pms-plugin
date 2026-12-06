@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { stored, useListFilterParams } from 'erxes-ui';
 import { useAtom } from 'jotai';
+import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
 import { orpc } from '~/orpc.ts';
@@ -41,15 +42,22 @@ export const useProperty = (enabled = true) => {
   };
 };
 
+/**
+ * A list page's input: its filters in the chosen property. `ready` stays false until a property
+ * is chosen, since a list never asks for every property's records; `propertyId` is empty until
+ * then. With no property to choose, `scopeError` says why.
+ */
 export const usePropertyListParams = () => {
+  const { t } = useTranslation('pms');
   const { can } = useAccess();
   const filters = useListFilterParams();
   const { property, loading, error } = useProperty(can('pms.property.view'));
 
   return {
-    filters: { ...filters, propertyId: property?.id },
-    ready: !loading && (!error || Boolean(property)),
-    scopeError: property ? null : error,
+    filters: { ...filters, propertyId: property?.id ?? '' },
+    ready: Boolean(property),
+    scopeError:
+      property || loading ? null : (error ?? { message: t('no-property', 'Add a property first') }),
   };
 };
 

@@ -115,6 +115,12 @@ export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
   );
 
 /**
+ * The property a by-id call may name. The record supplies it when left out; one the record is not
+ * in is refused (`ofRecord`).
+ */
+export const Within = z.object({ propertyId: Id.optional() });
+
+/**
  * Lets a member work on the record `input[key]` names when they may work in its property. A
  * `propertyId` is optional, since the record supplies it: one the member may not work in is
  * `PROPERTY_ACCESS` before the record is read, and one the record is not in is `NOT_FOUND`, as is

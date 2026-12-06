@@ -7,6 +7,7 @@ import { ratePlans } from '#/db/schema/rates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { inLanguage, type Language } from '#/lib/translations.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { PriceSnapshot } from '#/db/schema/reservations.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType, RoomType } from '#/modules/properties/procedures/roomTypes.ts';
@@ -157,6 +158,7 @@ export const searchStay = async (
 };
 
 const search = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       'Find room types free for YYYY-MM-DD dates, with nightly availability and a price per active rate plan',
@@ -178,6 +180,7 @@ const search = reads(PERMISSIONS.view)
   .handler(({ input, context: { tx, member } }) => searchStay(tx, member, input));
 
 const quoteStay = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       'Price a stay for one room type and rate plan over YYYY-MM-DD dates in minor units, with rooms free',

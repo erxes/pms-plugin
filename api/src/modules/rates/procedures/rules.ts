@@ -7,6 +7,7 @@ import type { Tx } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { rates } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { Day, Id, Money, Weekdays } from '#/lib/validation.ts';
 import { loadRatePlan, type RatePlanRow, rateRuleColumns } from '../services/quote.ts';
@@ -68,11 +69,12 @@ const loadRate = async (tx: Tx, id: string) =>
   found((await tx.select(rateRuleColumns).from(rates).where(eq(rates.id, id)))[0], 'price');
 
 const list = reads(PERMISSIONS.view)
+  .use(ofRecord('ratePlan', 'ratePlanId'))
   .route({
     summary:
       "List a rate plan's nightly prices per room type, with seasons and weekdays; amounts in minor units",
   })
-  .input(z.object({ ratePlanId: Id }))
+  .input(Within.extend({ ratePlanId: Id }))
   .output(z.object({ items: z.array(Rate) }))
   .handler(async ({ input, context: { tx } }) => ({
     items: await tx
@@ -83,13 +85,14 @@ const list = reads(PERMISSIONS.view)
   }));
 
 const create = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('ratePlan', 'ratePlanId'))
   .route({
     summary:
       'Add a nightly price in minor units to a plan for a room type, optional YYYY-MM-DD season and weekdays 0=Sun',
   })
-  .input(Fields.extend({ ratePlanId: Id }))
+  .input(Fields.extend(Within.shape).extend({ ratePlanId: Id }))
   .output(Rate)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) => {
     const plan = await loadRatePlan(tx, input.ratePlanId);
 
     await assertRule(tx, plan, input);
@@ -105,13 +108,14 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('rate'))
   .route({
     summary:
       'Replace a nightly price: amount and extras in minor units, YYYY-MM-DD season and weekdays 0=Sun',
   })
-  .input(Fields.extend({ id: Id }))
+  .input(Fields.extend(Within.shape).extend({ id: Id }))
   .output(Rate)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await loadRate(tx, id);
     const plan = await loadRatePlan(tx, before.ratePlanId);
 
@@ -129,8 +133,9 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const remove = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('rate'))
   .route({ summary: 'Delete one nightly price from a rate plan; irreversible' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const before = await loadRate(tx, input.id);

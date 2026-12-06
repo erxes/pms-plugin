@@ -57,12 +57,12 @@ export const PricingPage = () => {
   const { t } = useTranslation('pms');
   const options = useOptions();
   const { filters, ready, scopeError } = usePropertyListParams();
-  const propertyId = filters.propertyId ?? '';
+  const { propertyId } = filters;
 
   const rules = useInfiniteQuery(
     orpc.pricingRule.list.infiniteOptions({
-      input: (cursor: string | undefined) => ({ ...filters, propertyId, limit: 50, cursor }),
-      enabled: ready && Boolean(propertyId),
+      input: (cursor: string | undefined) => ({ ...filters, limit: 50, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),

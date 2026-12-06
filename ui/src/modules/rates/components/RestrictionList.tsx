@@ -16,6 +16,7 @@ import {
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useHotelToday, useProperty } from '~/lib/property.tsx';
+import { useScopedProperty } from '~/lib/scopedProperty.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { RateSections } from '@/rates/components/RateSections.tsx';
@@ -74,16 +75,15 @@ const useColumns = (
 };
 
 const RestrictionTable = ({
-  propertyId,
   list,
   action,
 }: {
-  propertyId: string;
   list: ReturnType<typeof useCurrent>;
   action: ReactNode;
 }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const { id: propertyId } = useScopedProperty();
 
   return (
     <ListPageContext value={{ icon: IconCalendarOff, action }}>
@@ -124,7 +124,7 @@ export const RestrictionList = () => {
       actions={list.data?.items.length === 0 ? undefined : action}
       fixed
     >
-      {(property) => <RestrictionTable propertyId={property.id} list={list} action={action} />}
+      {() => <RestrictionTable list={list} action={action} />}
     </ScopedPage>
   );
 };

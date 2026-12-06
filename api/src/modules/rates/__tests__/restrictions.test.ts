@@ -299,8 +299,15 @@ describe('editing restrictions', () => {
     await expect(
       clientAs(org, [PERMISSIONS.view]).restriction.create({ ...days, stopSell: true }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    // A viewer works in the property they are assigned to: the organisation has two.
+    const viewer = 'viewer-1';
+
+    await clientAs(org, undefined, `owner-${org}`, 'owner').staff.assign({
+      userId: viewer,
+      propertyId,
+    });
     await expect(
-      clientAs(org, [PERMISSIONS.view]).restriction.list({ propertyId }),
+      clientAs(org, [PERMISSIONS.view], viewer).restriction.list({ propertyId }),
     ).resolves.toEqual({ items: [] });
   });
 });

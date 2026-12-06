@@ -56,10 +56,12 @@ export const CancellationPolicy = z
   .transform((tiers) => tiers.toSorted((a, b) => a.withinDays - b.withinDays));
 
 /**
- * An update's check that it changes a field besides `key`, the one naming its record. A
+ * An update's check that it changes a field besides `keys`, the ones naming its record. A
  * field left out keeps its value; its column holds the default a new record gets.
  */
-export const changesSomething = (key?: string) => (input: Record<string, unknown>) =>
-  Object.entries(input).some(([name, value]) => name !== key && value !== undefined);
+export const changesSomething =
+  (...keys: string[]) =>
+  (input: Record<string, unknown>) =>
+    Object.entries(input).some(([name, value]) => !keys.includes(name) && value !== undefined);
 
 export const NOTHING_TO_CHANGE = 'Change at least one field';

@@ -26,7 +26,7 @@ type Listed = Outputs['room']['list']['items'][number];
 
 const TYPE = RECORDS.room.type;
 
-const useFields = (propertyId: string | undefined, enabled: boolean): TListFilterField[] => {
+const useFields = (propertyId: string, enabled: boolean): TListFilterField[] => {
   const { t } = useTranslation('pms');
   const options = useOptions();
   const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId }, enabled }));
@@ -40,7 +40,7 @@ const useFields = (propertyId: string | undefined, enabled: boolean): TListFilte
       icon: FIELD_ICONS.roomType,
       options: (roomTypes.data?.items ?? []).map((type) => ({
         value: type.id,
-        label: `${type.propertyName} · ${type.name}`,
+        label: type.name,
       })),
     },
     {

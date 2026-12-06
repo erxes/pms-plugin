@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { DetailRow, PanelForm, RowInput, RowSelect, RowSwitch } from '~/components/Panel.tsx';
 import type { Room } from '~/lib/api.ts';
@@ -25,14 +25,13 @@ const PropertyName = ({ id }: { id: string }) => {
 export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   const { t } = useTranslation('pms');
   const { property } = useProperty();
-  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: {} }));
-  const types = roomTypes.data?.items ?? [];
-  const typeOfDefault = types.find((type) => type.id === defaults.roomTypeId);
+  const propertyId = room?.propertyId ?? defaults.propertyId ?? property?.id;
 
-  const propertyId =
-    room?.propertyId ?? defaults.propertyId ?? typeOfDefault?.propertyId ?? property?.id;
+  const roomTypes = useQuery(
+    orpc.roomType.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
+  );
 
-  const shown = types.filter((type) => type.propertyId === propertyId);
+  const shown = roomTypes.data?.items ?? [];
   const preferred = room?.roomTypeId ?? defaults.roomTypeId;
 
   return (

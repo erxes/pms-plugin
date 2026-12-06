@@ -12,6 +12,7 @@ import {
   roomTypes,
 } from '#/db/schema/property.ts';
 import { callsCore, needs, reads } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { roomTypeColumns } from '#/modules/inventory/availability.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import {
@@ -93,10 +94,11 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
-    summary: 'List room types with their property name and sellable room count; filter by property',
+    summary: "List a property's room types with their property name and sellable room count",
   })
-  .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
+  .input(Narrow.extend({ propertyId: Id }).extend(OptionalPage.shape))
   .output(
     pageOutput(RoomType.extend({ rooms: z.int(), propertyName: z.string() })).partial({
       nextCursor: true,
@@ -115,7 +117,7 @@ const list = reads(PERMISSIONS.view)
       .innerJoin(properties, eq(properties.id, roomTypes.propertyId))
       .where(
         and(
-          input.propertyId ? eq(roomTypes.propertyId, input.propertyId) : undefined,
+          eq(roomTypes.propertyId, input.propertyId),
           input.cursor
             ? sql`(${roomTypes.createdAt}, ${roomTypes.id}) < (select r.created_at, r.id from pms_room_types r where r.id = ${input.cursor})`
             : undefined,
@@ -140,8 +142,9 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .use(ofRecord('roomType'))
   .route({ summary: 'Get one room type by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(RoomType)
   .handler(async ({ input, context: { tx } }) => loadRoomType(tx, input.id));
 
@@ -252,6 +255,7 @@ const saveRoomTypes = async (
 };
 
 const create = callsCore(PERMISSIONS.propertyManage)
+  .use(inProperty())
   .route({
     summary:
       'Create a room type and its per-night core product; optionally its rooms by number and a nightly price in minor units',
@@ -265,6 +269,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const createMany = callsCore(PERMISSIONS.propertyManage)
+  .use(inProperty())
   .route({
     summary:
       'Create up to 50 room types in a property at once, with optional rooms and nightly prices for each type; all or none',
@@ -278,12 +283,18 @@ const createMany = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = callsCore(PERMISSIONS.propertyManage)
+  .use(ofRecord('roomType'))
   .route({
     summary: 'Change a room type; a new name or description also renames its product in core',
   })
-  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
+  .input(
+    Fields.partial()
+      .extend(Within.shape)
+      .extend({ id: Id })
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
+  )
   .output(RoomType)
-  .handler(async ({ input: { id, ...fields }, context: { member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { member } }) => {
     const before = await withOrg(member.orgId, (tx) => loadRoomType(tx, id));
 
     assertOccupancy({ ...before, ...fields });

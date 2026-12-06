@@ -23,7 +23,7 @@ import { CHANNELS, STATUSES } from '@/reservations/constants/options.ts';
 
 const TYPE = RECORDS.reservation.type;
 
-const useRoomTypeField = (propertyId: string | undefined, enabled: boolean): TListFilterField => {
+const useRoomTypeField = (propertyId: string, enabled: boolean): TListFilterField => {
   const { t } = useTranslation('pms');
   const { data } = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId }, enabled }));
 
@@ -34,7 +34,7 @@ const useRoomTypeField = (propertyId: string | undefined, enabled: boolean): TLi
     icon: FIELD_ICONS.roomType,
     options: (data?.items ?? []).map((type) => ({
       value: type.id,
-      label: `${type.propertyName} · ${type.name}`,
+      label: type.name,
     })),
   };
 };
@@ -53,7 +53,7 @@ const date = (name: string, title: string): TListFilterField => ({
   icon: FIELD_ICONS.date,
 });
 
-const useFields = (propertyId: string | undefined, enabled: boolean): TListFilterField[] => {
+const useFields = (propertyId: string, enabled: boolean): TListFilterField[] => {
   const { t } = useTranslation('pms');
 
   const options = useOptions();

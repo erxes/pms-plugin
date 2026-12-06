@@ -12,6 +12,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { openOrderStatus } from '#/modules/services/models/model.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 
 /** A count the member may see, or null when the page it belongs to is closed to them. */
 const Waiting = z.number().int().nonnegative().nullable();
@@ -41,6 +42,7 @@ const channelsWaiting = async (tx: Tx, propertyId: string) => {
 
 /** What waits for staff at one property: the numbers the sidebar shows beside its pages. */
 const counts = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       'Count what waits at a property today: arrivals and departures due, open tasks, work and service orders, OTA bookings to fix',

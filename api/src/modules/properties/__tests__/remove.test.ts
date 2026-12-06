@@ -30,7 +30,10 @@ describe('deleting a property', () => {
     await expect(client.property.remove({ id })).resolves.toEqual({ id });
 
     await expect(client.property.get({ id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    expect((await client.room.list({ propertyId: id })).items).toEqual([]);
+    await expect(client.room.list({ propertyId: id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
     // The portal and its accounts stay the organisation's, with no hotel website on it.
     expect((await fakePortals(org).list()).data).toMatchObject([
       { name: 'Test Hotel', plugins: [] },

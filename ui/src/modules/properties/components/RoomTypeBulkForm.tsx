@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -92,10 +92,7 @@ export const RoomTypeBulkForm = ({
   const propertyId = initialPropertyId ?? property?.id;
 
   const types = useQuery(
-    orpc.roomType.list.queryOptions({
-      input: { propertyId },
-      enabled: Boolean(propertyId),
-    }),
+    orpc.roomType.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
   const parsed = roomTypeBatch(entry, types.data?.items ?? []);

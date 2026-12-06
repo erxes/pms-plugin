@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -64,10 +64,9 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
   const { t } = useTranslation('pms');
   const [source, setSource] = useState(plan?.parentId ?? NONE);
 
-  const plans = useQuery({
-    ...orpc.ratePlan.list.queryOptions({ input: { propertyId } }),
-    enabled: Boolean(propertyId),
-  });
+  const plans = useQuery(
+    orpc.ratePlan.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
+  );
 
   const parents = (plans.data?.items ?? []).filter(
     (candidate) => !candidate.parentId && candidate.id !== plan?.id,
