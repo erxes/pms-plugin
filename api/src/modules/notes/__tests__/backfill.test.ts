@@ -121,7 +121,7 @@ describe('moving the old notes into pms_notes', () => {
     });
   });
 
-  it('cuts a full check-in note to the note limit, so it can still be saved', async () => {
+  it('keeps every character of a full check-in note, so it can still be saved', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client, 1);
@@ -148,8 +148,7 @@ describe('moving the old notes into pms_notes', () => {
       (await client.note.forRecord({ subject: { type: 'reservation', id } })).groups[0]?.notes ??
       [];
 
-    expect(note?.body).toHaveLength(NOTE_MAX);
-    expect(note?.body.startsWith('Check-in: ')).toBe(true);
+    expect(note?.body).toBe('x'.repeat(NOTE_MAX));
     await expect(
       client.note.update({ id: note?.id ?? '', body: note?.body ?? '' }),
     ).resolves.toMatchObject({ body: note?.body });

@@ -27,7 +27,7 @@ INSERT INTO "pms_notes" ("id", "org_id", "property_id", "subject_type", "subject
 SELECT gen_random_uuid()::text, "org_id", "property_id", 'reservation', "id", btrim("notes"), "updated_at", "updated_at"
 FROM "pms_reservations" WHERE btrim("notes") <> ''
 UNION ALL
-SELECT gen_random_uuid()::text, "org_id", "property_id", 'reservation', "reservation_id", left('Check-in: ' || btrim("notes"), 5000), "updated_at", "updated_at"
+SELECT gen_random_uuid()::text, "org_id", "property_id", 'reservation', "reservation_id", CASE WHEN length(btrim("notes")) <= 4990 THEN 'Check-in: ' || btrim("notes") ELSE btrim("notes") END, "updated_at", "updated_at"
 FROM "pms_stays" WHERE btrim("notes") <> ''
 UNION ALL
 SELECT gen_random_uuid()::text, "org_id", "property_id", 'room', "id", btrim("notes"), "updated_at", "updated_at"
