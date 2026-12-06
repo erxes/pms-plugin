@@ -5,6 +5,28 @@ import { clientAs, daysFromNow, hotel, letHoldsRunOut, newOrg, stayOf } from '#/
 // so a draft can leave out rooms other rows took without asking the server per row.
 
 describe('availability.rooms', () => {
+  it('says when a held room frees up, and frees it then', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+    const range = { propertyId: place.property.id, from: daysFromNow(1), to: daysFromNow(3) };
+
+    await client.reservation.create({ ...stayOf(place, 1, 3), roomId });
+
+    const held = await client.availability.rooms(range);
+
+    expect(held.rooms).toMatchObject([{ id: roomId, busy: [{ from: daysFromNow(1) }] }]);
+    expect(held.nextChangeIn).toBeGreaterThan(0);
+
+    await letHoldsRunOut(org);
+
+    await expect(client.availability.rooms(range)).resolves.toEqual({
+      rooms: [expect.objectContaining({ id: roomId, busy: [] })],
+      nextChangeIn: null,
+    });
+  });
+
   it('names the nights each room is booked or blocked, as a half-open range', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -25,11 +47,13 @@ describe('availability.rooms', () => {
     await client.reservation.create({ ...stayOf(place, 1, 3), roomId: held?.id });
     await letHoldsRunOut(org);
 
-    const rooms = await client.availability.rooms({
+    const { rooms, nextChangeIn } = await client.availability.rooms({
       propertyId: place.property.id,
       from: daysFromNow(0),
       to: daysFromNow(6),
     });
+
+    expect(nextChangeIn).toBeNull();
 
     expect(rooms).toEqual(
       expect.arrayContaining([
@@ -77,12 +101,12 @@ describe('availability.rooms', () => {
     // The stay checking out on the day the range starts does not block it.
     const range = { propertyId: place.property.id, from: daysFromNow(3), to: daysFromNow(6) };
 
-    await expect(client.availability.rooms(range)).resolves.toMatchObject([
-      { id: roomId, busy: [{ reservationId: editing.id }] },
-    ]);
+    await expect(client.availability.rooms(range)).resolves.toMatchObject({
+      rooms: [{ id: roomId, busy: [{ reservationId: editing.id }] }],
+    });
     await expect(
       client.availability.rooms({ ...range, except: [editing.id] }),
-    ).resolves.toMatchObject([{ id: roomId, busy: [] }]);
+    ).resolves.toMatchObject({ rooms: [{ id: roomId, busy: [] }] });
     expect(before.roomId).toBe(roomId);
   });
 
@@ -103,7 +127,7 @@ describe('availability.rooms', () => {
     });
     await client.room.update({ id: place.rooms[1]?.id ?? '', sellable: false });
 
-    const rooms = await client.availability.rooms({
+    const { rooms } = await client.availability.rooms({
       propertyId: place.property.id,
       from: daysFromNow(0),
       to: daysFromNow(1),

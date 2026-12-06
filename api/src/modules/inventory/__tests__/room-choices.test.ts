@@ -28,7 +28,7 @@ const offered = async (
       roomTypeId: place.roomType.id,
       except,
     })
-  )
+  ).rooms
     .filter((room) => !room.busy.length)
     .map((room) => room.id);
 

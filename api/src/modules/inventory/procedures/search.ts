@@ -17,7 +17,11 @@ import { loadRoomPricing, type RoomPricing } from '#/modules/rates/services/room
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
 import { BusyRoom, type Night } from '#/modules/inventory/types/availability.ts';
-import { busyRooms, nextHoldChange, nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import {
+  busyRooms,
+  nextHoldChange,
+  nightsOfProperty,
+} from '#/modules/inventory/queries/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import type { RoomTypeRow } from '../availability.ts';
 import { fail, found, isConflict } from '#/lib/errors.ts';
@@ -265,8 +269,11 @@ const freeRooms = reads(PERMISSIONS.reservationView)
       })
       .refine((range) => range.from < range.to, { message: 'to must be after from', path: ['to'] }),
   )
-  .output(z.array(BusyRoom))
-  .handler(({ input, context: { tx } }) => busyRooms(tx, input));
+  .output(z.object({ rooms: z.array(BusyRoom), nextChangeIn: z.int().nullable() }))
+  .handler(async ({ input, context: { tx } }) => ({
+    rooms: await busyRooms(tx, input),
+    nextChangeIn: await nextHoldChange(tx, input),
+  }));
 
 export const availabilityProcedures = { search, rooms: freeRooms };
 

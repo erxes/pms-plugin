@@ -1,5 +1,6 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useLabel } from '~/lib/format.ts';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { orpc } from '~/orpc.ts';
 import type { RoomSelectProps } from '@/rooms/types/pickers.ts';
 import { roomChoicesOf } from '@/rooms/utils/roomChoices.ts';
@@ -24,18 +25,19 @@ export const useRoomOptions = ({
     orpc.room.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
-  const busy = useQuery(
-    orpc.availability.rooms.queryOptions({
+  const busy = useQuery({
+    ...orpc.availability.rooms.queryOptions({
       input:
         propertyId && stay && stay.checkIn < stay.checkOut
           ? { propertyId, from: stay.checkIn, to: stay.checkOut, except }
           : skipToken,
     }),
-  );
+    refetchInterval: refetchAtHoldChange,
+  });
 
   const { ids, empty } = roomChoicesOf({
     rooms: rooms.data?.items ?? [],
-    busy: stay ? (busy.data ?? []) : undefined,
+    busy: stay ? (busy.data?.rooms ?? []) : undefined,
     stay,
     roomTypeId,
     picked,
