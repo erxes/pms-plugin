@@ -7,12 +7,11 @@ import { orpc } from '~/orpc.ts';
 export const useNotes = (subject: NoteSubject) =>
   useQuery(orpc.note.forRecord.queryOptions({ input: { subject } }));
 
-/*
- * A note shows in its record's panel and, as related, in other panels (a group note in each
- * room's), and marks its bookings on the calendar and the front desk, so a change refetches all.
+/**
+ * Adds a note; the form shows the refusal itself. Like the other note changes it refetches every
+ * PMS query: a note also shows in related panels (a group note in each room's) and marks its
+ * bookings on the calendar and the front desk.
  */
-
-/** Adds a note; the form shows the refusal itself. */
 export const useAddNote = (onDone: () => void) =>
   useMutation(orpc.note.add.mutationOptions(useAfterSave(onDone)));
 
