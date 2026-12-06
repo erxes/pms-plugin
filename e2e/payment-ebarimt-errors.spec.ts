@@ -17,7 +17,7 @@ import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** The tax office's own words, which core passes on as they came. */
-const CORE_SAYS = 'Merchant TIN 5317878 is not registered';
+const CORE_SAYS = 'Merchant TIN 53178780001 is not registered';
 const REFUSED = 'Татварын систем баримтыг хүлээж авсангүй.';
 const UNREAD = 'eBarimt-ийн төлөвийг уншиж чадсангүй.';
 const LIST_UNREAD = 'eBarimt баримтуудыг уншиж чадсангүй.';

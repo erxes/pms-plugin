@@ -49,7 +49,7 @@ export const useEbarimt = async (
     status: 'active',
     posApiUrl,
     companyName: 'Туршилтын ХХК',
-    merchantTin: '5317878',
+    merchantTin: '53178780001',
     districtCode: '3401',
   });
 
