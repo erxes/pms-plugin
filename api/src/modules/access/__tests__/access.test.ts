@@ -44,6 +44,59 @@ describe('property access', () => {
     expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
   });
 
+  it('an unassigned member works in the only property of a one-property organisation', async () => {
+    const org = newOrg();
+    const place = await hotel(clientAs(org));
+    const clerk = await staffIn(org, null, 'clerk');
+
+    expect((await clerk.settings.me()).properties).toEqual({
+      all: false,
+      propertyId: place.property.id,
+    });
+  });
+
+  it('an unassigned member of a two-property organisation works in neither', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+
+    await hotel(owner);
+    await hotel(owner);
+
+    const clerk = await staffIn(org, null, 'clerk');
+
+    expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
+  });
+
+  it('archiving the second property makes the first the only one', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    const first = await hotel(owner);
+    const second = await hotel(owner);
+    const clerk = await staffIn(org, null, 'clerk');
+
+    await owner.property.setArchived({ id: second.property.id, archived: true });
+
+    expect((await clerk.settings.me()).properties).toEqual({
+      all: false,
+      propertyId: first.property.id,
+    });
+  });
+
+  it('an assignment wins over the only property', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    await hotel(owner);
+    const second = await hotel(owner);
+    const clerk = await staffIn(org, second.property.id, 'clerk');
+
+    await owner.property.setArchived({ id: second.property.id, archived: true });
+
+    expect((await clerk.settings.me()).properties).toEqual({
+      all: false,
+      propertyId: second.property.id,
+    });
+  });
+
   it('a property removal drops its assignments', async () => {
     const org = newOrg();
     const owner = clientAs(org);

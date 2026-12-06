@@ -6,13 +6,8 @@ import { hashed } from '../queries/facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { messageOf } from '../utils/messages.ts';
 import { type Message, NoticeEvent } from '../types/model.ts';
-import {
-  MANAGERS,
-  type NoticeKey,
-  type NoticeRule,
-  noticesFor,
-  responsibleOf,
-} from '../rules/notices.ts';
+import { MANAGERS } from '#/modules/access/rules/roles.ts';
+import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
 import { refusedIsDone } from '../utils/refused.ts';

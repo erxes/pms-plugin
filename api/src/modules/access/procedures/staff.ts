@@ -4,7 +4,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { Id } from '#/lib/validation.ts';
-import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
 import { assertSeesAllProperties } from '../services/access.ts';
 
@@ -36,7 +36,8 @@ const assign = writes(PERMISSIONS.propertyManage)
     if (propertyId === null) {
       await tx.delete(memberProperties).where(eq(memberProperties.userId, userId));
     } else {
-      await loadProperty(tx, propertyId);
+      // Shared until commit, so a property deleted meanwhile is NOT_FOUND, not a foreign key error.
+      await openProperty(tx, propertyId, 'share');
       await tx
         .insert(memberProperties)
         .values({ orgId: member.orgId, userId, propertyId })

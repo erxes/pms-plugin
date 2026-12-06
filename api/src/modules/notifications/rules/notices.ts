@@ -2,6 +2,7 @@ import { RoleKey } from '@erxes/core-contract';
 import { z } from 'zod';
 import type { EventType } from '#/manifest/activity.ts';
 import { Id } from '#/lib/validation.ts';
+import { MANAGERS } from '#/modules/access/rules/roles.ts';
 
 type Responsible = 'booker' | 'assignee' | 'creator';
 
@@ -13,8 +14,6 @@ interface Notice {
   on: boolean;
   roles: readonly string[];
 }
-
-export const MANAGERS = ['owner', 'admin'] as const;
 
 const ROOMS_TAKEN = [
   'pms.reservation.created',

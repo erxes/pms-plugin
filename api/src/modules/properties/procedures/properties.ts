@@ -102,8 +102,8 @@ export const loadProperty = async (tx: Tx, id: string, lock?: 'share' | 'update'
   return found((await (lock ? query.for(lock) : query))[0], 'property');
 };
 
-export const openProperty = async (tx: Tx, id: string) => {
-  const property = await loadProperty(tx, id);
+export const openProperty = async (tx: Tx, id: string, lock?: 'share' | 'update') => {
+  const property = await loadProperty(tx, id, lock);
 
   if (property.status === 'archived') {
     throw fail('WRONG_STATUS', `${property.name} is archived: it takes no new reservations`, {

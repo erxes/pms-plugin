@@ -40,6 +40,17 @@ describe('staff assignment', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
   });
 
+  it('staff.assign refuses an archived property', async () => {
+    const owner = clientAs(newOrg());
+    const place = await hotel(owner);
+
+    await owner.property.setArchived({ id: place.property.id, archived: true });
+
+    await expect(
+      owner.staff.assign({ userId: 'clerk', propertyId: place.property.id }),
+    ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'archived' } });
+  });
+
   it('staff.assign writes an audit row', async () => {
     const org = newOrg();
     const owner = clientAs(org);
@@ -86,7 +97,7 @@ describe('staff assignment', () => {
     expect((await owner.staff.list()).items).toEqual([]);
   });
 
-  it('staff.list lists only this organisation’s assignments', async () => {
+  it("staff.list lists only this organisation's assignments", async () => {
     const [orgA, orgB] = [newOrg(), newOrg()];
     const ownerA = clientAs(orgA);
     const ownerB = clientAs(orgB);

@@ -5,9 +5,9 @@ import type { Tx } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
 import { fail } from '#/lib/errors.ts';
-import { MANAGERS } from '#/modules/notifications/rules/notices.ts';
+import { MANAGERS } from '../rules/roles.ts';
 
-/** Where a member may work: every property, or the one they were assigned (none when null). */
+/** Where a member may work: every property, or one (`workplaceOf`; none when null). */
 export type PropertyAccess = { all: true } | { all: false; propertyId: string | null };
 
 const isManager = (role: string) => MANAGERS.some((manager) => manager === role);
@@ -25,10 +25,28 @@ const assignedProperty = async (tx: Tx, userId: string) => {
   return row?.propertyId ?? null;
 };
 
+/** The organisation's one active property, or null when it has none or several. */
+const onlyProperty = async (tx: Tx) => {
+  const [only, another] = await tx
+    .select({ id: properties.id })
+    .from(properties)
+    .where(eq(properties.status, 'active'))
+    .limit(2);
+
+  return only && !another ? only.id : null;
+};
+
+/**
+ * The property a member works in: the one they were assigned, else the organisation's only
+ * active property, so a one-property hotel needs no assignments.
+ */
+const workplaceOf = async (tx: Tx, userId: string) =>
+  (await assignedProperty(tx, userId)) ?? (await onlyProperty(tx));
+
 export const accessOf = async (tx: Tx, member: PluginMember): Promise<PropertyAccess> =>
   seesAllProperties(member)
     ? { all: true }
-    : { all: false, propertyId: await assignedProperty(tx, member.userId) };
+    : { all: false, propertyId: await workplaceOf(tx, member.userId) };
 
 export const mayWorkIn = (access: PropertyAccess, propertyId: string) =>
   access.all || access.propertyId === propertyId;
@@ -55,10 +73,10 @@ export const accessibleProperties = (access: PropertyAccess): SQL | undefined =>
 
 /**
  * For a member core lists (notifications), who has a role but no PMS permissions: owners and
- * admins work everywhere, anyone else only in their assigned property.
+ * admins work everywhere, anyone else only where `workplaceOf` puts them.
  */
 export const userMayWorkIn = async (
   tx: Tx,
   user: { userId: string; role: string },
   propertyId: string,
-) => isManager(user.role) || (await assignedProperty(tx, user.userId)) === propertyId;
+) => isManager(user.role) || (await workplaceOf(tx, user.userId)) === propertyId;

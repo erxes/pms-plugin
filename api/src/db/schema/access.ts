@@ -5,7 +5,8 @@ import { properties } from './property.ts';
 /**
  * The one property a member works in (`modules/access`), set by someone who sees every
  * property. Owners, admins and members with `pms.property.all` need no row; a member with none
- * works in no property. A deleted property takes its rows with it.
+ * works in the organisation's only active property, or in none when it has several. A deleted
+ * property takes its rows with it.
  */
 export const memberProperties = table(
   'member_properties',
