@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { GuestName, Money, RowButton, Stay } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { column, CursorTable, moreColumn, StatusCell, TextCell } from '~/components/RecordList.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationTagged } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -155,7 +156,9 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('channel', t('Channel'), FIELD_ICONS.type, 58, (row) => (
       <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
-    col('status', t('Status'), FIELD_ICONS.status, 91, (row) => <StatusCell status={row.status} />),
+    col('status', t('Status'), FIELD_ICONS.status, 91, (row) => (
+      <StatusCell status={shownStatus(row)} />
+    )),
     col('total', t('Total'), FIELD_ICONS.amount, 90, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />

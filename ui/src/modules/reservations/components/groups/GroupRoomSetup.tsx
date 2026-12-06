@@ -7,6 +7,7 @@ import { ErrorText } from '~/components/Page.tsx';
 import { RowInput } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import type { Availability } from '@/reservations/types/booking.ts';
 import { bookable } from '@/reservations/utils/offerSelection.ts';
 import {
@@ -44,6 +45,7 @@ const useGroupPlan = (propertyId: string, dates: DayRange, counts: number[]) => 
         input: { propertyId, checkIn: dates.from, checkOut: dates.to, adults, children: 0 },
       }),
       enabled: dates.to > dates.from,
+      refetchInterval: refetchAtHoldChange,
     })),
   });
 

@@ -1,6 +1,7 @@
 import type { Bar, CalendarView } from '@/calendar/types/grid.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { spanOf } from './lanes.ts';
 
 type GridReservation = CalendarView['grid']['reservations'][number];
@@ -57,7 +58,7 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
               title: [row.number, whoOf(row), row.ota && otaName(row.ota)]
                 .filter(Boolean)
                 .join(' · '),
-              tone: row.status,
+              tone: shownStatus(row),
               to: RECORDS.reservation.path(row.id),
               roomAction: roomActionOf(view, row),
               drag: dragOf(view, row),

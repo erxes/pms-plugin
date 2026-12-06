@@ -30,6 +30,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ReservationFacts } from './ReservationFacts.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { CancelForm, DetailsForm, NoShowForm, RoomForm, StayForm } from './ReservationForms.tsx';
 import { useAllowed, useReservation } from '@/reservations/hooks/useReservation.ts';
 import { useRequestedReservationAction } from '@/reservations/hooks/useReservationAction.ts';
@@ -42,7 +43,7 @@ export const ReservationTitle = ({ contentId }: TRecordSlotProps) => {
     <PanelTitle
       loading={reservation.isPending}
       error={reservation.error}
-      status={reservation.data?.status}
+      status={reservation.data && shownStatus(reservation.data)}
     >
       {reservation.data?.number}
     </PanelTitle>

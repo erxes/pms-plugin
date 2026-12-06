@@ -27,6 +27,7 @@ import { Stay, stayOfReservation } from '#/modules/stays/models/model.ts';
 import { linkGuests } from '../services/party.ts';
 import {
   booker,
+  databaseNow,
   listedReservation,
   lockReservation,
   Reservation,
@@ -57,6 +58,8 @@ const Detail = ReservationTagged.extend({
   stay: Stay.nullable(),
   /** Booked on the website to pay by bank transfer, and still pending: staff wait for the money. */
   awaitingTransfer: z.boolean(),
+  /** Milliseconds until its hold stops keeping the room, by the database's clock, or null. */
+  nextChangeIn: z.int().nullable(),
 });
 
 const paysByTransfer = async (tx: Tx, reservationId: string) => {
@@ -187,6 +190,10 @@ const get = reads(PERMISSIONS.reservationView)
       stay,
       awaitingTransfer:
         reservation.status === 'pending' && (await paysByTransfer(tx, reservation.id)),
+      nextChangeIn:
+        reservation.status === 'pending' && reservation.heldUntil && !reservation.holdExpired
+          ? reservation.heldUntil.getTime() - (await databaseNow(tx)).getTime()
+          : null,
     };
   });
 

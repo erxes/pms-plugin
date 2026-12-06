@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { GuestPick } from '@/guests/types/picker.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
 import { firstOffer, isBookable } from '@/reservations/utils/offerSelection.ts';
 import type { Choice, Search } from '@/reservations/types/booking.ts';
@@ -33,6 +34,7 @@ export const useReservationDraft = (defaults: Record<string, unknown>, propertyI
       input: { propertyId, ...search },
     }),
     enabled: search.checkOut > search.checkIn,
+    refetchInterval: refetchAtHoldChange,
   });
 
   const fallback: GuestPick = customerId

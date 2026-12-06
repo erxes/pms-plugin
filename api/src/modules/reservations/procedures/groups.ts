@@ -9,7 +9,12 @@ import { Totals } from '#/modules/folios/services/balances.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
 import { ofRecord } from '#/modules/access/scope.ts';
-import { keepsItsRoom, ReservationListed, type ReservationRow } from '../models/model.ts';
+import {
+  databaseNow,
+  keepsItsRoom,
+  ReservationListed,
+  type ReservationRow,
+} from '../models/model.ts';
 import {
   depositFrom,
   GroupDeposit,
@@ -40,6 +45,7 @@ const Rooming = ReservationListed.pick({
   adults: true,
   children: true,
   heldUntil: true,
+  holdExpired: true,
 });
 
 const Master = Folio.pick({ id: true, number: true, currency: true, status: true }).extend({
@@ -98,11 +104,18 @@ const lockPending = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
 };
 
 /** Refuse the group unless every pending room that keeps no room now can get one. */
-const assertPendingFit = (tx: Tx, group: z.infer<typeof GroupRef>, pending: ReservationRow[]) =>
-  assertGroupFits(tx, {
+const assertPendingFit = async (
+  tx: Tx,
+  group: z.infer<typeof GroupRef>,
+  pending: ReservationRow[],
+) => {
+  const now = await databaseNow(tx);
+
+  return assertGroupFits(tx, {
     propertyId: group.propertyId,
-    rooms: pending.filter((room) => !keepsItsRoom(room)),
+    rooms: pending.filter((room) => !keepsItsRoom(room, now)),
   });
+};
 
 const confirmGroup = writes(PERMISSIONS.reservationConfirm)
   .use(ofRecord('group', 'groupId'))

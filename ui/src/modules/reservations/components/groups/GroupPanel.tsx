@@ -9,6 +9,7 @@ import { AddNote } from '~/components/RecordNotes.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { useAccess } from '~/lib/access.tsx';
 import type { Inputs, Outputs, ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -33,7 +34,7 @@ const GroupMembers = ({ data }: { data: Outputs['reservation']['getGroup'] }) =>
           contentType={RECORDS.reservation.type}
           contentId={room.id}
           name={`${room.roomNumber ?? t('Not assigned')} · ${room.roomTypeName} · ${room.guestName ?? t('No guest yet')}`}
-          status={<StatusBadge status={room.status} />}
+          status={<StatusBadge status={shownStatus(room)} />}
           date={room.number}
         />
       ))}

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useOpenRecord } from 'erxes-ui';
 import type { ActiveProperty } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { useCalendarState } from '@/calendar/states/useCalendarState.ts';
@@ -19,16 +20,7 @@ export const usePropertyCalendar = (property: ActiveProperty) => {
   const grid = useQuery({
     ...orpc.calendar.grid.queryOptions({ input: { propertyId: property.id, from, to } }),
     refetchOnWindowFocus: true,
-    refetchInterval: ({ state }) => {
-      if (!state.data?.holds.length || state.error) return false;
-
-      const first = state.data.holds.reduce(
-        (soonest, hold) => Math.min(soonest, hold.expiresAt.getTime()),
-        Infinity,
-      );
-
-      return Math.max(1_000, first - Date.now());
-    },
+    refetchInterval: refetchAtHoldChange,
   });
 
   const startNew = (room: GridRoom, day: string) =>

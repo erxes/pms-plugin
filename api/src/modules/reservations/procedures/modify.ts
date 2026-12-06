@@ -21,6 +21,7 @@ import {
 import {
   assertBefore,
   assertDates,
+  databaseNow,
   keepsItsRoom,
   lockReservation,
   Reservation,
@@ -102,7 +103,7 @@ const restay = async (
     needs(member, PERMISSIONS.priceOverride, 'change the discount');
   }
 
-  if (keepsItsRoom(before)) await assertPlaceFree(tx, next, place);
+  if (keepsItsRoom(before, await databaseNow(tx))) await assertPlaceFree(tx, next, place);
   else if (place.room) {
     await assertRoomFree(tx, { ...next, room: place.room, exceptReservationId: before.id });
   }
@@ -220,7 +221,8 @@ const assignRoom = writes(PERMISSIONS.reservationManage)
 
     const place = await placeOf(tx, { ...before, roomId: input.roomId });
 
-    if (place.room && keepsItsRoom(before)) await assertPlaceFree(tx, before, place);
+    if (place.room && keepsItsRoom(before, await databaseNow(tx)))
+      await assertPlaceFree(tx, before, place);
     else if (place.room) await assertRoomFree(tx, { ...before, room: place.room });
 
     const [saved] = await tx

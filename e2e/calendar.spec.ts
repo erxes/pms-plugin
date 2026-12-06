@@ -244,6 +244,47 @@ test('the open calendar removes a temporary hold when it expires', async ({ page
   await expect(pms.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({ live: false });
 });
 
+test('the open calendar shows a reservation hold as expired, and its room as free, once it runs out', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const propertyId = hotel.property.id;
+  const stay = { checkIn: daysFromNow(2), checkOut: daysFromNow(3) };
+
+  await pms.reservation.createGroup({
+    propertyId,
+    groupName: 'Түр баг',
+    ...stay,
+    stage: 'hold',
+    heldUntil: new Date(Date.now() + 60_000).toISOString(),
+    rooms: [
+      {
+        roomTypeId: hotel.roomType.id,
+        ratePlanId: hotel.plan.id,
+        roomId: hotel.rooms[0]?.id,
+        guest: { firstName: 'Сараа', lastName: 'Дорж' },
+      },
+    ],
+  });
+
+  const free = async () =>
+    (await pms.availability.search({ propertyId, ...stay, adults: 1, children: 0 })).items.find(
+      (item) => item.roomType.id === hotel.roomType.id,
+    )?.available;
+
+  const before = await free();
+
+  await page.goto('/pms/calendar');
+
+  const bar = page.getByRole('main').getByTitle(/Сараа Дорж · Түр баг/u);
+
+  await expect(bar).toBeVisible();
+  await expect(bar).not.toHaveAttribute('title', /Барилтын хугацаа дууссан/u);
+  await expect(bar).toHaveAttribute('title', /Барилтын хугацаа дууссан/u, { timeout: 75_000 });
+  await expect.poll(free).toBe((before ?? 0) + 1);
+});
+
 test('a click opens a booking from the calendar, and a drag moves it to another room', async ({
   page,
   pms,
