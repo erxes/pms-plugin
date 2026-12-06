@@ -7,7 +7,7 @@ import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { PolicyFields } from './PolicyFields.tsx';
@@ -143,7 +143,7 @@ export const RatePlanForm = ({
   onCancel?: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const after = useAfterChange(onSaved);
   const create = useMutation(orpc.ratePlan.create.mutationOptions(after));
   const update = useMutation(orpc.ratePlan.update.mutationOptions(after));

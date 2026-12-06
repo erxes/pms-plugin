@@ -17,7 +17,7 @@ import { PRIORITIES } from '@/housekeeping/constants/tasks.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, stringOf, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
@@ -99,7 +99,7 @@ const NewOrderForm = ({
   onCancel: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const current = propertyId ?? property?.id;
   const [room, setRoom] = useState(roomId ?? null);
 

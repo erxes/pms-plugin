@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { PanelForm, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { MAX_BATCH_ROOM_TYPES, roomTypeBatch } from '@/properties/utils/roomTypeBatch.ts';
 
@@ -87,7 +87,7 @@ export const RoomTypeBulkForm = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const [entry, setEntry] = useState('');
   const propertyId = initialPropertyId ?? property?.id;
 

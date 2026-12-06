@@ -102,8 +102,12 @@ test('a record link opens in its own property', async ({ page, pms, hotel }) => 
   const other = await newHotel(pms);
   const reservation = await book(pms, other, { from: 4 });
 
-  // The UI was on `hotel`; the link names a reservation of `other`.
-  await openReservation(page, reservation);
+  await page.goto('/pms/reservations');
+  await expect(switcherOf(page)).toContainText(hotel.property.name);
+
+  // A notification links to the record with its property, as the API's outbox writes it.
+  await page.goto(`/pms/reservations/${reservation.id}?property=${other.property.id}`);
+  await expect(page.getByRole('heading', { level: 2, name: reservation.number })).toBeVisible();
   await expect(switcherOf(page)).toContainText(other.property.name);
   await expect(switcherOf(page)).not.toContainText(hotel.property.name);
 });

@@ -1,18 +1,26 @@
 import { IconBuilding, IconList, IconSelector } from '@tabler/icons-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { DropdownMenu, Sidebar, useConfirm } from 'erxes-ui';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAccess } from '~/lib/access.tsx';
-import { useProperty } from '~/lib/property.tsx';
-import { keptOnSwitch, paramsAfterSwitch } from '~/lib/propertyChoice.ts';
-import { clearUnsaved, hasUnsaved } from '~/lib/unsaved.ts';
+import { PROPERTY_QUERY, useChooseProperty, useProperty } from '~/lib/property.tsx';
+import { forgottenOnSwitch, paramsAfterSwitch } from '~/lib/propertyChoice.ts';
+import { hasUnsaved } from '~/lib/unsaved.ts';
+import { orpc } from '~/orpc.ts';
+
+/** Cached queries that hold no property's records, kept by a switch. */
+const KEPT = {
+  plugin: orpc.key(),
+  kept: [orpc.property.list.key(), orpc.settings.me.key()],
+};
 
 /**
- * Moves the page to another property. Unsaved edits belong to the property they were made in,
- * so it asks before dropping them; it then forgets every cached query of the previous property
- * and the open panel, filters and picks that point at its records.
+ * Moves the tab to another property, from the menu or from a link or Back. Unsaved edits belong
+ * to the property they were made in, so it asks before dropping them; it then forgets the plugin's
+ * cached queries of the previous property and the open panel, filters and picks that point at its
+ * records. A link keeps its page; the menu goes to the same section of the other property.
  */
 const useSwitchProperty = () => {
   const { t } = useTranslation('pms');
@@ -20,22 +28,37 @@ const useSwitchProperty = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { confirm } = useConfirm();
+  const choose = useChooseProperty();
 
-  const go = (id: string) => {
-    clearUnsaved();
-    queryClient.removeQueries({ predicate: (query) => !keptOnSwitch(query.queryKey) });
+  const go = (id: string, fromLink: boolean) => {
+    queryClient.removeQueries({ predicate: (query) => forgottenOnSwitch(query.queryKey, KEPT) });
+    choose(id);
 
     const inSettings = pathname.startsWith('/pms/settings/');
-    const section = inSettings ? pathname : pathname.split('/').slice(0, 3).join('/');
+    const section = inSettings || fromLink ? pathname : pathname.split('/').slice(0, 3).join('/');
 
-    void navigate({
-      pathname: section === '/pms/properties' ? '/pms/overview' : section,
-      search: paramsAfterSwitch(new URLSearchParams(search), id).toString(),
-    });
+    void navigate(
+      {
+        pathname: section === '/pms/properties' ? '/pms/overview' : section,
+        search: paramsAfterSwitch(new URLSearchParams(search), id).toString(),
+      },
+      { replace: fromLink },
+    );
   };
 
-  return (id: string) => {
-    if (!hasUnsaved()) return go(id);
+  /**
+   * `from` is the property a link or Back would move the tab away from. While the member
+   * decides, the address goes back to it, so declining leaves the tab as it was.
+   */
+  return (id: string, from?: string) => {
+    if (!hasUnsaved()) return go(id, Boolean(from));
+
+    if (from) {
+      const params = new URLSearchParams(search);
+
+      params.set(PROPERTY_QUERY, from);
+      void navigate({ pathname, search: params.toString() }, { replace: true });
+    }
 
     void confirm({
       message: t('switch-discard', 'Discard unsaved changes and switch property?'),
@@ -44,20 +67,41 @@ const useSwitchProperty = () => {
         cancelLabel: t('stay-here', 'Stay'),
         variants: { ok: 'destructive' },
       },
-    }).then(() => go(id));
+    }).then(() => go(id, Boolean(from)));
   };
 };
 
 export const PropertySwitcher = () => {
   const { t } = useTranslation('pms');
-  const { property, properties, choose, linked } = useProperty();
-  const linkedId = linked?.id;
+  const { property, properties, requested, settled } = useProperty();
+  const choose = useChooseProperty();
   const switchProperty = useSwitchProperty();
   const { allProperties } = useAccess();
+  const currentId = property?.id;
+  const requestedId = requested?.id;
+  // The `?property=` last acted on, so a re-render does not ask twice.
+  const handled = useRef<string | undefined>(undefined);
 
   useEffect(() => {
-    if (linkedId) choose(linkedId);
-  }, [choose, linkedId]);
+    if (!currentId) return;
+
+    // A tab's first property becomes its own; later links and Back ask to switch.
+    if (!settled) {
+      handled.current = requestedId;
+
+      return choose(requestedId ?? currentId);
+    }
+
+    if (!requestedId || requestedId === handled.current) return;
+
+    handled.current = requestedId;
+
+    if (requestedId === currentId) return;
+
+    // Until the member decides, the address shows this property again; the same link can ask later.
+    handled.current = currentId;
+    switchProperty(requestedId, currentId);
+  });
 
   if (!property) return null;
 
@@ -92,7 +136,10 @@ export const PropertySwitcher = () => {
         >
           <DropdownMenu.Label className="shrink-0">{t('Properties')}</DropdownMenu.Label>
           <div className="styled-scroll min-h-0 overflow-y-auto overscroll-contain">
-            <DropdownMenu.RadioGroup value={property.id} onValueChange={switchProperty}>
+            <DropdownMenu.RadioGroup
+              value={property.id}
+              onValueChange={(id: string) => switchProperty(id)}
+            >
               {properties.map((candidate) => (
                 <DropdownMenu.RadioItem key={candidate.id} value={candidate.id} className="group">
                   <span

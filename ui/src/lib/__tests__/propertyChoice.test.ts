@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
-import {
-  KEEP_ON_SWITCH,
-  keptOnSwitch,
-  paramsAfterSwitch,
-  recordBelongs,
-  resolveProperty,
-} from '~/lib/propertyChoice.ts';
+import { createGeneralUtils, createProcedureUtils } from '@orpc/tanstack-query';
+import { forgottenOnSwitch, paramsAfterSwitch, resolveProperty } from '~/lib/propertyChoice.ts';
 
 const A = { id: 'a' };
 const B = { id: 'b' };
@@ -14,13 +9,25 @@ const every = { all: true, propertyId: null };
 describe('resolveProperty', () => {
   it('an unknown ?property= is not replaced by another property', () => {
     expect(
-      resolveProperty({ requested: 'x', stored: 'a', properties: [A, B], access: every }),
+      resolveProperty({
+        requested: 'x',
+        current: null,
+        stored: 'a',
+        properties: [A, B],
+        access: every,
+      }),
     ).toEqual({ kind: 'not-found', requested: 'x' });
   });
 
   it('a known ?property= wins over the stored choice', () => {
     expect(
-      resolveProperty({ requested: 'b', stored: 'a', properties: [A, B], access: every }),
+      resolveProperty({
+        requested: 'b',
+        current: null,
+        stored: 'a',
+        properties: [A, B],
+        access: every,
+      }),
     ).toEqual({ kind: 'chosen', id: 'b' });
   });
 
@@ -28,6 +35,7 @@ describe('resolveProperty', () => {
     expect(
       resolveProperty({
         requested: 'b',
+        current: null,
         stored: 'b',
         properties: [A, B],
         access: { all: false, propertyId: 'a' },
@@ -39,6 +47,7 @@ describe('resolveProperty', () => {
     expect(
       resolveProperty({
         requested: 'a',
+        current: null,
         stored: 'a',
         properties: [A],
         access: { all: false, propertyId: null },
@@ -48,22 +57,70 @@ describe('resolveProperty', () => {
 
   it('a stale stored choice falls to the only property only when there is exactly one', () => {
     expect(
-      resolveProperty({ requested: null, stored: 'gone', properties: [A], access: every }),
+      resolveProperty({
+        requested: null,
+        current: null,
+        stored: 'gone',
+        properties: [A],
+        access: every,
+      }),
     ).toEqual({ kind: 'chosen', id: 'a' });
     expect(
-      resolveProperty({ requested: null, stored: 'gone', properties: [A, B], access: every }),
+      resolveProperty({
+        requested: null,
+        current: null,
+        stored: 'gone',
+        properties: [A, B],
+        access: every,
+      }),
     ).toEqual({ kind: 'none' });
+  });
+
+  it('a tab keeps its own property when another tab switches', () => {
+    expect(
+      resolveProperty({
+        requested: null,
+        current: 'a',
+        stored: 'b',
+        properties: [A, B],
+        access: every,
+      }),
+    ).toEqual({ kind: 'chosen', id: 'a' });
+  });
+
+  it('a link to another property waits for the switch in a tab that has one', () => {
+    expect(
+      resolveProperty({
+        requested: 'b',
+        current: 'a',
+        stored: 'a',
+        properties: [A, B],
+        access: every,
+      }),
+    ).toEqual({ kind: 'chosen', id: 'a' });
   });
 
   it('a first visit starts in the first property', () => {
     expect(
-      resolveProperty({ requested: null, stored: null, properties: [A, B], access: every }),
+      resolveProperty({
+        requested: null,
+        current: null,
+        stored: null,
+        properties: [A, B],
+        access: every,
+      }),
     ).toEqual({ kind: 'chosen', id: 'a' });
   });
 
   it('no properties leaves nothing to choose', () => {
     expect(
-      resolveProperty({ requested: null, stored: null, properties: [], access: every }),
+      resolveProperty({
+        requested: null,
+        current: null,
+        stored: null,
+        properties: [],
+        access: every,
+      }),
     ).toEqual({ kind: 'none' });
   });
 });
@@ -89,22 +146,32 @@ describe('paramsAfterSwitch', () => {
   });
 });
 
-describe('keptOnSwitch', () => {
-  it('keeps only the property list and the member', () => {
-    expect(KEEP_ON_SWITCH).toHaveLength(2);
-    expect(keptOnSwitch(['pms', 'property', 'list', { type: 'query' }])).toBe(true);
-    expect(keptOnSwitch(['pms', 'settings', 'me'])).toBe(true);
-    expect(keptOnSwitch(['pms', 'reservation', 'list', { input: { propertyId: 'a' } }])).toBe(
-      false,
-    );
-    expect(keptOnSwitch(['pms', 'property'])).toBe(false);
-  });
-});
+// The keys oRPC gives TanStack Query, built the way `src/orpc.ts` builds them.
+const query = (path: string[], input?: unknown) =>
+  createProcedureUtils(async () => null, { path }).queryKey({ input });
 
-describe('recordBelongs', () => {
-  it('recordBelongs refuses a record of the previous property', () => {
-    expect(recordBelongs({ propertyId: 'a' }, 'b')).toBe(false);
-    expect(recordBelongs(undefined, 'b')).toBe(false);
-    expect(recordBelongs({ propertyId: 'b' }, 'b')).toBe(true);
+describe('forgottenOnSwitch', () => {
+  const cache = {
+    plugin: createGeneralUtils(['pms']).key(),
+    kept: [
+      createGeneralUtils(['pms', 'property', 'list']).key(),
+      createGeneralUtils(['pms', 'settings', 'me']).key(),
+    ],
+  };
+
+  it('keeps the property list and the member', () => {
+    expect(forgottenOnSwitch(query(['pms', 'property', 'list']), cache)).toBe(false);
+    expect(forgottenOnSwitch(query(['pms', 'settings', 'me']), cache)).toBe(false);
+  });
+
+  it('drops the previous property’s records', () => {
+    const reservations = query(['pms', 'reservation', 'list'], { propertyId: 'a' });
+
+    expect(forgottenOnSwitch(reservations, cache)).toBe(true);
+    expect(forgottenOnSwitch(query(['pms', 'property', 'get'], { id: 'a' }), cache)).toBe(true);
+  });
+
+  it('leaves core’s queries in the shared cache', () => {
+    expect(forgottenOnSwitch(query(['users', 'list'], { limit: 100 }), cache)).toBe(false);
   });
 });

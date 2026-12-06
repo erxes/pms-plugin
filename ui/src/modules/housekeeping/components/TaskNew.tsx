@@ -6,7 +6,7 @@ import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { pick, optional, stringOf, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty, useTimezone } from '~/lib/property.tsx';
+import { usePropertyAtOpen, useTimezone } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
 import { roomOf } from '@/rooms/utils/roomOf.ts';
@@ -16,7 +16,7 @@ import { PRIORITIES, TASK_TYPES } from '@/housekeeping/constants/tasks.ts';
 
 export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const propertyId = stringOf(defaults.propertyId) ?? property?.id;
   const timezone = useTimezone(propertyId);
 

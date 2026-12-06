@@ -5,7 +5,7 @@ import { RowInput } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { RoomNumbersField } from '@/rooms/components/RoomNumbersField.tsx';
 import { roomNumbers } from '@/rooms/utils/roomNumbers.ts';
@@ -13,7 +13,7 @@ import { roomNumbers } from '@/rooms/utils/roomNumbers.ts';
 /** What a new room type may start with: its rooms and its nightly price, each if allowed. */
 export const useRoomTypeStart = (propertyId?: string) => {
   const { can } = useAccess();
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const id = propertyId ?? property?.id ?? '';
   const chosen = useQuery(orpc.property.get.queryOptions({ input: { id }, enabled: !!id }));
   const currency = chosen.data?.currency;

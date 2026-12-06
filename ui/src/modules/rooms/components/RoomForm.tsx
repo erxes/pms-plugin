@@ -5,7 +5,7 @@ import type { Room } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import type { RoomDefaults } from '@/rooms/types/roomForm.ts';
@@ -24,7 +24,7 @@ const PropertyName = ({ id }: { id: string }) => {
 
 export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const propertyId = room?.propertyId ?? defaults.propertyId ?? property?.id;
 
   const roomTypes = useQuery(

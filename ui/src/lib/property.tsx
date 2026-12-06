@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { stored, useListFilterParams } from 'erxes-ui';
-import { useAtom } from 'jotai';
+import { useAtomValue, useSetAtom, useStore } from 'jotai';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
 import { z } from 'zod';
@@ -11,18 +12,41 @@ import { type PropertyChoice, resolveProperty } from './propertyChoice.ts';
 
 export const PROPERTY_QUERY = 'property';
 
-const chosenProperty = stored({
-  key: 'erxes:pms:property',
+const PROPERTY_KEY = 'erxes:pms:property';
+
+/** This tab's property: each tab keeps its own, so a switch in one never moves another. */
+const tabProperty = stored({
+  key: PROPERTY_KEY,
   schema: z.string().nullable(),
   initial: null,
+  session: true,
 });
+
+/** The property chosen last in any tab, where a new tab starts. Read once, never followed. */
+const lastProperty = stored({ key: PROPERTY_KEY, schema: z.string().nullable(), initial: null });
+
+/** Moves this tab to a property and makes it where the next new tab starts. */
+export const useChooseProperty = () => {
+  const setCurrent = useSetAtom(tabProperty);
+  const setLast = useSetAtom(lastProperty);
+
+  return useCallback(
+    (id: string) => {
+      setCurrent(id);
+      setLast(id);
+    },
+    [setCurrent, setLast],
+  );
+};
 
 /**
  * The property the page works in, as `resolveProperty` picks it. `choice` says why there is none:
  * a link to a property the member cannot see, a member tied to no property, or none to pick.
  */
 export const useProperty = (enabled = true) => {
-  const [chosen, choose] = useAtom(chosenProperty);
+  const current = useAtomValue(tabProperty);
+  // `get` reads it without subscribing, so another tab's later choice does not reach this one.
+  const last = useStore().get(lastProperty);
   const [params] = useSearchParams();
   const access = useAccess();
   const requestedId = params.get(PROPERTY_QUERY);
@@ -38,7 +62,8 @@ export const useProperty = (enabled = true) => {
     ? { kind: 'none' }
     : resolveProperty({
         requested: requestedId,
-        stored: chosen,
+        current,
+        stored: last,
         properties,
         access: { all: access.allProperties, propertyId: access.workplace },
       });
@@ -55,9 +80,24 @@ export const useProperty = (enabled = true) => {
     multiple: access.allProperties && properties.length > 1,
     loading,
     error: enabled ? (error ?? access.error) : null,
-    choose,
-    linked: property && property.id === requestedId ? property : undefined,
+    /** The tab has a property of its own, so a link to another one asks to switch. */
+    settled: current !== null,
+    /** The known property a `?property=` link asks for. */
+    requested: properties.find((candidate) => candidate.id === requestedId),
   };
+};
+
+/**
+ * The property a creation form was opened in. It stays while the form is open, so a switch
+ * elsewhere never moves a half-filled record to another property.
+ */
+export const usePropertyAtOpen = () => {
+  const scope = useProperty();
+  const [opened, setOpened] = useState(scope.property);
+
+  if (!opened && scope.property) setOpened(scope.property);
+
+  return { ...scope, property: opened ?? scope.property };
 };
 
 /**

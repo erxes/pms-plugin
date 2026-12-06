@@ -1,3 +1,5 @@
+import { partialMatchKey, type QueryKey } from '@tanstack/react-query';
+
 /**
  * Which property the UI works in. It never quietly swaps one property for another: a link to a
  * property the member cannot see says so, and a stale stored choice among several properties
@@ -12,11 +14,15 @@ export type PropertyChoice =
 
 export const resolveProperty = ({
   requested,
+  current,
   stored,
   properties,
   access,
 }: {
   requested: string | null;
+  /** This tab's own property; it stays until a switch moves it. */
+  current: string | null;
+  /** The property chosen last in any tab: where a new tab starts. */
   stored: string | null;
   properties: { id: string }[];
   access: { all: boolean; propertyId: string | null };
@@ -32,11 +38,17 @@ export const resolveProperty = ({
       : { kind: 'not-found', requested: access.propertyId };
   }
 
-  if (requested) {
-    return known(requested) ? { kind: 'chosen', id: requested } : { kind: 'not-found', requested };
-  }
+  if (requested && !known(requested)) return { kind: 'not-found', requested };
 
-  if (stored && known(stored)) return { kind: 'chosen', id: stored };
+  // A link to another property moves the tab only through a switch, which asks about unsaved
+  // edits first; a new tab simply opens where the link points.
+  if (current && known(current)) return { kind: 'chosen', id: current };
+
+  if (requested) return { kind: 'chosen', id: requested };
+
+  const remembered = current ?? stored;
+
+  if (remembered && known(remembered)) return { kind: 'chosen', id: remembered };
 
   const [first] = properties;
 
@@ -44,7 +56,9 @@ export const resolveProperty = ({
 
   // Nothing stored yet starts in the first property; a stored one that is gone starts there
   // only when it is the one property there is.
-  return !stored || properties.length === 1 ? { kind: 'chosen', id: first.id } : { kind: 'none' };
+  return !remembered || properties.length === 1
+    ? { kind: 'chosen', id: first.id }
+    : { kind: 'none' };
 };
 
 /** Search params that belong to one property's records, dropped when the property changes. */
@@ -71,15 +85,13 @@ export const paramsAfterSwitch = (params: URLSearchParams, propertyId: string): 
   return next;
 };
 
-/** Cached queries that hold no property's records, so a switch keeps them. */
-export const KEEP_ON_SWITCH: readonly string[][] = [
-  ['pms', 'property', 'list'],
-  ['pms', 'settings', 'me'],
-];
-
-export const keptOnSwitch = (queryKey: readonly unknown[]): boolean =>
-  KEEP_ON_SWITCH.some((kept) => kept.every((part, index) => queryKey[index] === part));
-
-/** A record shown, saved or acted on in a property must be that property's. */
-export const recordBelongs = (record: { propertyId: string } | undefined, propertyId: string) =>
-  record !== undefined && record.propertyId === propertyId;
+/**
+ * Whether a switch drops a cached query: the plugin's (`plugin`, oRPC's root key) unless it holds
+ * no property's records (`kept`, oRPC keys such as the property list's). Core's queries share the
+ * cache and stay.
+ */
+export const forgottenOnSwitch = (
+  queryKey: QueryKey,
+  { plugin, kept }: { plugin: QueryKey; kept: readonly QueryKey[] },
+): boolean =>
+  partialMatchKey(queryKey, plugin) && !kept.some((key) => partialMatchKey(queryKey, key));
