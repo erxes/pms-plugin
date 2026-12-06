@@ -57,9 +57,12 @@ const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
 /** One settings page, for a member whose role includes its permission. */
 const SettingsSection = ({ wayOut }: { wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
+  const { allProperties } = useAccess();
   const section = sectionOf(useParams().section);
+  // Who works where is for members who work in every property; others never see the page.
+  const shown = sectionsFor(() => true, allProperties).some(({ id }) => id === section?.id);
 
-  if (!section) return <Navigate to="/pms/settings" replace />;
+  if (!section || !shown) return <Navigate to="/pms/settings" replace />;
 
   const Records = SETTINGS_PAGES[section.id];
 
@@ -73,8 +76,8 @@ const SettingsSection = ({ wayOut }: { wayOut: WayOut | null }) => {
 /** Settings, each on its own page: `/pms/settings/<section>`, the first the member may open. */
 const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { search } = useLocation();
-  const { can, loading } = useAccess();
-  const first = sectionsFor(can)[0];
+  const { can, loading, allProperties } = useAccess();
+  const first = sectionsFor(can, allProperties)[0];
 
   return (
     <SettingsLayout back={home}>
@@ -103,7 +106,7 @@ const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }
 
 const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
-  const { can, error, loading } = useAccess();
+  const { can, error, loading, allProperties } = useAccess();
 
   const pageOf = (path: string) =>
     t([...NAV, ...OFF_NAV].find((item) => item.path === path.split('/')[0])?.name ?? '');
@@ -115,7 +118,7 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
       sidebar={<PmsSidebar />}
       footer={
         !loading &&
-        (error !== null || sectionsFor(can).length > 0) && (
+        (error !== null || sectionsFor(can, allProperties).length > 0) && (
           <AppLayoutFooterLink to="/pms/settings" name={t(SETTINGS)} icon={IconSettings} />
         )
       }

@@ -17,6 +17,7 @@ import {
   IconTag,
   IconTags,
   IconUserCheck,
+  IconUsers,
   IconWorld,
   type Icon,
 } from '@tabler/icons-react';
@@ -61,6 +62,14 @@ export const SETTINGS_SECTIONS = [
     name: 'Room types',
     icon: IconBedFlat,
     saves: 'page',
+    action: 'pms.property.manage',
+  },
+  {
+    id: 'staff',
+    group: 'Property',
+    name: 'Staff',
+    icon: IconUsers,
+    saves: 'instant',
     action: 'pms.property.manage',
   },
   {
@@ -216,12 +225,18 @@ export const sectionOf = (id: string | undefined): SettingsSection | undefined =
 
 type Can = (need: Need) => boolean;
 
+/** Pages only a member who works in every property may open: who works where. */
+const EVERY_PROPERTY_ONLY: readonly string[] = ['staff'];
+
 /** The settings pages a member may open, in the sidebar's order. */
-export const sectionsFor = (can: Can) => SETTINGS_SECTIONS.filter((section) => can(section.action));
+export const sectionsFor = (can: Can, seesAll: boolean): SettingsSection[] =>
+  SETTINGS_SECTIONS.filter(
+    (section) => can(section.action) && (seesAll || !EVERY_PROPERTY_ONLY.includes(section.id)),
+  );
 
 /** Each group with the pages a member may open, in the sidebar's order; empty groups left out. */
-export const settingsByGroup = (can: Can) =>
+export const settingsByGroup = (can: Can, seesAll: boolean) =>
   SETTINGS_GROUPS.map((group) => ({
     group,
-    sections: sectionsFor(can).filter((section) => section.group === group),
+    sections: sectionsFor(can, seesAll).filter((section) => section.group === group),
   })).filter(({ sections }) => sections.length > 0);

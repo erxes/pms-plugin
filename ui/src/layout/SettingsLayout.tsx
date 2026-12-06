@@ -13,7 +13,7 @@ const SETTINGS_HOME = '/pms/settings';
 /** Settings have the sidebar to themselves: a way back, then each group’s pages. */
 export const SettingsLayout = ({ back, children }: { back: string; children: ReactNode }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, allProperties } = useAccess();
 
   return (
     <AppLayout
@@ -35,7 +35,7 @@ export const SettingsLayout = ({ back, children }: { back: string; children: Rea
           <Sidebar.Group variant="compact">
             <Sidebar.Menu>{can('pms.property.view') && <PropertySwitcher />}</Sidebar.Menu>
           </Sidebar.Group>
-          {settingsByGroup(can).map(({ group, sections }) => (
+          {settingsByGroup(can, allProperties).map(({ group, sections }) => (
             <Sidebar.Group key={group} variant="compact">
               <Sidebar.GroupLabel>{t(group)}</Sidebar.GroupLabel>
               <Sidebar.GroupContent>

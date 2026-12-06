@@ -29,6 +29,8 @@ export const useAccess = () => {
     readOnly: me.data?.readOnly ?? false,
     /** The property the member works in, when they are tied to one. */
     workplace: me.data?.properties.propertyId ?? null,
+    /** Whether the member works in every property: owners, admins and `pms.property.all`. */
+    allProperties: me.data?.properties.all ?? false,
     can: (need: Need) => {
       if (typeof need === 'string') return granted.has(need);
 
