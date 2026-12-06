@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { Day as DayInput, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { periodEnd } from '../queries/daily.ts';
 import { RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
@@ -11,6 +12,7 @@ import { StaffRow, staffOf } from '../queries/staff.ts';
 const PeriodInput = z.object({ propertyId: Id, from: DayInput, to: DayInput });
 
 export const sales = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Report what a property sold over YYYY-MM-DD from..to (inclusive, max 366 days): each room type, money taken by method, and the arrivals with their length of stay and returning guests',
@@ -39,6 +41,7 @@ export const sales = reads(PERMISSIONS.reportView)
   });
 
 export const staff = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Report what each member did at a property over YYYY-MM-DD from..to (inclusive, max 366 days): check-ins, check-outs, payments taken, rooms cleaned and repairs finished',

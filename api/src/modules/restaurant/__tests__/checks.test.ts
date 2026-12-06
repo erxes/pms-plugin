@@ -152,7 +152,7 @@ describe('checks', () => {
       status: 'closed',
     });
 
-    const { items } = await client.folio.list({ unsettled: false });
+    const { items } = await client.folio.list({ propertyId: outlet.propertyId, unsettled: false });
 
     expect(items.map((item) => item.id)).toEqual(expect.arrayContaining([folioId, cashFolio]));
   });

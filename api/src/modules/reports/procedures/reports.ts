@@ -7,6 +7,7 @@ import { ROOM_STATES, rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { stateOn } from '#/modules/rooms/services/status.ts';
 import { Day as DayInput, Id } from '#/lib/validation.ts';
@@ -75,6 +76,7 @@ const openWork = async (tx: Tx, propertyId: string, today: string) => {
 };
 
 const overview = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       "Today's snapshot of a property: occupancy, arrivals, departures, room states, open work; money in minor units",
@@ -260,6 +262,7 @@ const workOf = async (
 };
 
 const summary = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Report a property over YYYY-MM-DD from..to (inclusive, max 366 days): occupancy, revenue in minor units, work',

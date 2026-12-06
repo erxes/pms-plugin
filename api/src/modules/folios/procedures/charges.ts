@@ -25,6 +25,7 @@ import type { FolioRow } from '../models/model.ts';
 import { balanceChanged } from '../services/balances.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -46,7 +47,7 @@ const audit = (
 const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
   balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 
-const ChargeInput = z.object({
+const ChargeInput = Within.extend({
   folioId: Id,
   kind: z.enum(['service', 'fee']).default('service'),
   productId: Id.nullable().default(null),
@@ -152,6 +153,7 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
 };
 
 const addCharge = callsCore(PERMISSIONS.folioCharge)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       'Post a service or fee charge to an open folio, priced from a core product or a minor-unit price',
@@ -169,12 +171,13 @@ const addCharge = callsCore(PERMISSIONS.folioCharge)
   });
 
 const adjust = writes(PERMISSIONS.folioAdjust)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       'Post an adjustment or discount line to a folio; amount in minor units, a discount always lowers it',
   })
   .input(
-    z.object({
+    Within.extend({
       folioId: Id,
       kind: z.enum(['adjustment', 'discount']).default('adjustment'),
       description: Short.min(1),
@@ -230,10 +233,11 @@ const lockedItem = async (tx: Tx, id: string) => {
 };
 
 const voidItem = writes(PERMISSIONS.folioAdjust)
+  .use(ofRecord('folioItem', 'itemId'))
   .route({
     summary: 'Void one charge line on an open folio with a reason, removing it from the balance',
   })
-  .input(z.object({ itemId: Id, reason: Short.min(1) }))
+  .input(Within.extend({ itemId: Id, reason: Short.min(1) }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
     const { item, folio } = await lockedItem(tx, input.itemId);
@@ -257,8 +261,11 @@ const voidItem = writes(PERMISSIONS.folioAdjust)
   });
 
 const transfer = writes(PERMISSIONS.folioAdjust)
-  .route({ summary: 'Move one charge line to another open folio in the same currency' })
-  .input(z.object({ itemId: Id, toFolioId: Id }))
+  .use(ofRecord('folioItem', 'itemId'))
+  .route({
+    summary: 'Move one charge line to another open folio of the same property in the same currency',
+  })
+  .input(Within.extend({ itemId: Id, toFolioId: Id }))
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
     const seen = await loadItem(tx, input.itemId);
@@ -280,6 +287,10 @@ const transfer = writes(PERMISSIONS.folioAdjust)
       locked.find((folio) => folio.id === input.toFolioId),
       'folio',
     );
+
+    if (to.propertyId !== from.propertyId) {
+      throw fail('WRONG_PROPERTY', 'That folio is in another property', { field: 'toFolioId' });
+    }
 
     assertOpen(from);
     assertOpen(to);

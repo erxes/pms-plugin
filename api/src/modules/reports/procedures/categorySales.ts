@@ -8,6 +8,7 @@ import { Day, Id } from '#/lib/validation.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { productsOf } from '#/modules/sync/core-products.ts';
 import { readsCore } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { periodEnd } from '../queries/daily.ts';
 
 const Category = z.object({
@@ -18,6 +19,7 @@ const Category = z.object({
 });
 
 export const categorySales = readsCore(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Posted folio sales by current product category and service date, including restaurant and service orders. Uncategorised charges and discounts are kept in the total.',

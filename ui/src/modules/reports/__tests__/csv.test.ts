@@ -1,5 +1,5 @@
 import { expect, it } from 'vite-plus/test';
-import { reportCsv } from '@/reports/utils/csv.ts';
+import { csvFileName, reportCsv } from '@/reports/utils/csv.ts';
 
 it('exports spreadsheet-safe UTF-8 CSV with quoted labels and numeric values', () => {
   expect(
@@ -14,5 +14,11 @@ it('exports spreadsheet-safe UTF-8 CSV with quoted labels and numeric values', (
       '"Өглөөний цай, ""A""",-120.5,"line 1\nline 2"\r\n' +
       '"\' =1+1",0,\r\n' +
       '"\'\t@SUM(A1)",,""\r\n',
+  );
+});
+
+it('csvFileName includes the property code', () => {
+  expect(csvFileName('sales', 'SH', '2026-12-01', '2026-12-31')).toBe(
+    'sales-SH-2026-12-01-2026-12-31.csv',
   );
 });

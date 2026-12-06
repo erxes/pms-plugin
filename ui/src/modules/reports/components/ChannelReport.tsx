@@ -105,7 +105,8 @@ export const ChannelReport = ({ input }: { input: Inputs['report']['channels'] }
     <DataList
       rows={report.data.channels}
       columns={columnsOf(report.data.currency, label)}
-      exportName={`channels-${input.from}-${input.to}-${input.booker ?? 'all'}`}
+      exportName={`channels-${input.booker ?? 'all'}`}
+      exportPeriod={input}
       currency={report.data.currency}
       empty={{
         icon: FIELD_ICONS.reservation,

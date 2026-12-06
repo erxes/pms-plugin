@@ -33,7 +33,12 @@ describe('every list takes the filter bar', () => {
     const lists = [
       (page: Paged) =>
         client.reservation.list({ ...page, search: 'bold', propertyId: place.property.id }),
-      (page: Paged) => client.folio.list({ ...page, ...by('customerName', 'contains', 'bold') }),
+      (page: Paged) =>
+        client.folio.list({
+          ...page,
+          ...by('customerName', 'contains', 'bold'),
+          propertyId: place.property.id,
+        }),
       (page: Paged) => client.guest.list({ ...page, search: 'bold' }),
     ];
 
@@ -85,6 +90,7 @@ describe('every list takes the filter bar', () => {
     await expect(numbers({ search: 'bold' })).resolves.toEqual([soon.number]);
 
     const folios = await client.folio.list({
+      propertyId: place.property.id,
       filter: filter({ path: 'subject.reservationNumber', op: 'eq', value: later.number }),
     });
 
@@ -121,6 +127,7 @@ describe('every list takes the filter bar', () => {
     const balanceOver = async (value: number) =>
       (
         await client.folio.list({
+          propertyId: place.property.id,
           filter: filter({ path: 'subject.balance', op: 'gt', value }),
         })
       ).items.map((listed) => listed.reservationId);
@@ -134,7 +141,7 @@ describe('every list takes the filter bar', () => {
     const first = await hotel(client);
     const second = await hotel(client);
     const owing = await client.reservation.create({ ...stayOf(first, 0, 1), guests: [guest] });
-    const settled = await client.reservation.create({ ...stayOf(second, 0, 1) });
+    const settled = await client.reservation.create({ ...stayOf(first, 0, 1) });
     const open = (await client.reservation.get({ id: owing.id })).folio;
     const closed = (await client.reservation.get({ id: settled.id })).folio;
 
@@ -149,8 +156,10 @@ describe('every list takes the filter bar', () => {
     await client.payment.record({ folioId: open.id, method: 'cash', amount: 50_000 });
     await client.folio.setClosed({ id: closed.id, closed: true });
 
-    const ids = async (input: Parameters<typeof client.folio.list>[0]) =>
-      (await client.folio.list(input)).items.map((folio) => folio.id);
+    const ids = async (input: Omit<Parameters<typeof client.folio.list>[0], 'propertyId'>) =>
+      (await client.folio.list({ ...input, propertyId: first.property.id })).items.map(
+        (folio) => folio.id,
+      );
 
     for (const search of [open.number, owing.number, 'bold']) {
       await expect(ids({ search })).resolves.toEqual([open.id]);
@@ -158,25 +167,28 @@ describe('every list takes the filter bar', () => {
 
     await expect(ids(by('number', 'eq', open.number))).resolves.toEqual([open.id]);
     await expect(ids(by('customerName', 'contains', 'bold'))).resolves.toEqual([open.id]);
-    await expect(ids(by('propertyId', 'in', [first.property.id]))).resolves.toEqual([open.id]);
+    await expect(ids(by('propertyId', 'in', [second.property.id]))).resolves.toEqual([]);
     await expect(ids(by('status', 'in', ['closed']))).resolves.toEqual([closed.id]);
     await expect(ids(by('balance', 'eq', 1500))).resolves.toEqual([open.id]);
     await expect(ids(by('unsettled', 'eq', true))).resolves.toEqual([open.id]);
     await expect(ids(by('unsettled', 'eq', false))).resolves.toEqual([closed.id]);
     await expect(ids(by('closedAt', 'gte', daysFromNow(-1)))).resolves.toEqual([closed.id]);
     await expect(ids(by('createdAt', 'gte', daysFromNow(1)))).resolves.toEqual([]);
-    await expect(ids({ propertyId: first.property.id })).resolves.toEqual([open.id]);
+    await expect(ids({})).resolves.toEqual([closed.id, open.id]);
+    await expect(client.folio.list({ propertyId: second.property.id })).resolves.toMatchObject({
+      items: [],
+    });
     await expect(ids({ status: 'closed' })).resolves.toEqual([closed.id]);
     await expect(ids({ unsettled: true })).resolves.toEqual([open.id]);
 
-    const page = await client.folio.list({ limit: 1 });
+    const page = await client.folio.list({ propertyId: first.property.id, limit: 1 });
 
     expect(page.items).toMatchObject([
       { id: closed.id, totals: { charges: 0, paid: 0, refunded: 0, balance: 0 } },
     ]);
     expect(page.nextCursor).toBe(closed.id);
     await expect(
-      client.folio.list({ limit: 1, cursor: page.nextCursor ?? '' }),
+      client.folio.list({ propertyId: first.property.id, limit: 1, cursor: page.nextCursor ?? '' }),
     ).resolves.toMatchObject({
       items: [
         { id: open.id, totals: { charges: 200_000, paid: 50_000, refunded: 0, balance: 150_000 } },

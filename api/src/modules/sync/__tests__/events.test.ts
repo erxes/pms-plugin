@@ -62,7 +62,7 @@ describe('events from core', () => {
       guestName: 'Battulga Bold',
       guests: [{ name: 'Battulga Bold', phone: '99119999', preferences: 'Quiet' }],
     });
-    await expect(client.folio.list({})).resolves.toMatchObject({
+    await expect(client.folio.list({ propertyId: place.property.id })).resolves.toMatchObject({
       items: [{ customerName: 'Battulga Bold' }],
     });
   });
@@ -269,7 +269,7 @@ describe('events from core', () => {
       guestId: null,
       guests: [],
     });
-    await expect(client.folio.list({})).resolves.toMatchObject({
+    await expect(client.folio.list({ propertyId: place.property.id })).resolves.toMatchObject({
       items: [{ reservationId: reservation.id, customerId: null }],
     });
     await expect(client.guest.list({})).resolves.toMatchObject({ items: [] });

@@ -98,6 +98,10 @@ describe('undoing an import', () => {
       id: reservation.id,
     });
 
+    const folios = (await client.folio.list({ propertyId: id })).items;
+
+    expect(folios).toHaveLength(1);
+
     const removed = await client.property.removeImported({ id });
 
     expect(removed.productIds).toEqual(preview.productIds);
@@ -108,7 +112,12 @@ describe('undoing an import', () => {
     await expect(client.reservation.get({ id: reservation.id })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
-    expect((await client.folio.list({ propertyId: id })).items).toEqual([]);
+    await expect(client.folio.get({ id: folios[0]?.id ?? '' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(client.folio.list({ propertyId: id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
   });
 
   it('keeps a property the hotel has booked in', async () => {

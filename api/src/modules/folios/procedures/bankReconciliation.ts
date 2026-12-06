@@ -5,9 +5,11 @@ import { Currency, Id } from '#/lib/validation.ts';
 import { offeredTransfer } from '#/modules/properties/rules/bankTransfer.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { needs, writes } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { BankException, BankLine, reconcileCredits } from '../services/bankReconciliation.ts';
 
 export const reconcileBankTransfers = writes(PERMISSIONS.paymentManage)
+  .use(inProperty())
   .route({ summary: 'Record uniquely matching bank credits and return the lines that need review' })
   .input(
     z.object({

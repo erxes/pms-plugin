@@ -118,10 +118,12 @@ export const useReceiptPrint = () => {
 };
 
 const ReceiptActions = ({
+  folioId,
   receipt,
   payment,
   onEmail,
 }: {
+  folioId: string;
   receipt: Receipt;
   payment?: Payment;
   onEmail: (receipt: Receipt) => void;
@@ -139,7 +141,7 @@ const ReceiptActions = ({
           label: t('Print'),
           icon: IconPrinter,
           hidden: !inForce(receipt) || print.isPending,
-          onClick: () => print.mutate({ id: receipt.id }),
+          onClick: () => print.mutate({ folioId, id: receipt.id }),
         },
         {
           label: t('Send by email'),
@@ -273,6 +275,7 @@ export const FolioReceipts = ({
             date={<DateTimeText propertyId={folio.propertyId} value={receipt.createdAt} />}
             actions={
               <ReceiptActions
+                folioId={folio.id}
                 receipt={receipt}
                 payment={folio.payments.find(
                   (payment) =>

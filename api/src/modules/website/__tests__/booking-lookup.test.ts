@@ -105,14 +105,14 @@ describe('a guest cancelling a website booking', () => {
 
 describe('a guest paying a website booking', () => {
   it('asks a confirmed booking for the whole stay, with half an hour to pay', async () => {
-    const { org, client, key, lookup } = await booked('pay-whole', 0);
+    const { org, client, place, key, lookup } = await booked('pay-whole', 0);
 
     expect(await call('/reservations/pay', key, lookup)).toMatchObject({
       status: 200,
       body: { amount: 2 * NIGHT },
     });
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
     const [payment] = (await client.folio.get({ id: folio?.id ?? '' })).payments;
 
     expect(coreInvoice(org, payment?.invoiceId ?? '')).toMatchObject({
@@ -122,11 +122,11 @@ describe('a guest paying a website booking', () => {
   });
 
   it('asks again with a new invoice once core has cancelled the last one', async () => {
-    const { org, client, key, lookup } = await booked('pay-again', 0);
+    const { org, client, place, key, lookup } = await booked('pay-again', 0);
 
     await call('/reservations/pay', key, lookup);
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
     const paymentsOf = async () => (await client.folio.get({ id: folio?.id ?? '' })).payments;
     const [first] = await paymentsOf();
 
@@ -170,11 +170,11 @@ describe('a guest paying a website booking', () => {
   });
 
   it('says nothing is due once the stay is paid', async () => {
-    const { org, client, key, lookup } = await booked('pay-done', 0);
+    const { org, client, place, key, lookup } = await booked('pay-done', 0);
 
     await call('/reservations/pay', key, lookup);
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
 
     const invoiceId =
       (await client.folio.get({ id: folio?.id ?? '' })).payments[0]?.invoiceId ?? '';

@@ -53,7 +53,8 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
         <DataList
           rows={data.categories}
           columns={columnsOf(data.currency, t('No category'))}
-          exportName={`category-sales-${input.from}-${input.to}`}
+          exportName="category-sales"
+          exportPeriod={input}
           currency={data.currency}
           exportLabel={t('Sales by product category')}
           empty={{

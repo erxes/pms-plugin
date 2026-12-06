@@ -96,7 +96,8 @@ export const ClosedDays = ({
     <DataList
       rows={report.data.days}
       columns={columnsOf(report.data.currency)}
-      exportName={`closed-days-${input.from}-${input.to}`}
+      exportName="closed-days"
+      exportPeriod={input}
       currency={report.data.currency}
       empty={{
         icon: FIELD_ICONS.date,

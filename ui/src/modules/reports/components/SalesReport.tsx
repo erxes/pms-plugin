@@ -28,7 +28,8 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
       title={t('Arrivals')}
       actions={
         <ReportDownload
-          name={`arrivals-${input.from}-${input.to}`}
+          name="arrivals"
+          period={input}
           label={t('Arrivals')}
           rows={() => [
             [
@@ -126,7 +127,8 @@ export const SalesReport = ({ input }: { input: Input }) => {
         <DataList
           rows={report.data.roomTypes}
           columns={roomTypeColumnsOf(currency)}
-          exportName={`sales-room-types-${input.from}-${input.to}`}
+          exportName="sales-room-types"
+          exportPeriod={input}
           currency={currency}
           exportLabel={t('By room type')}
           empty={{
@@ -142,7 +144,8 @@ export const SalesReport = ({ input }: { input: Input }) => {
         <DataList
           rows={report.data.payments}
           columns={paymentColumnsOf(currency, label)}
-          exportName={`sales-payments-${input.from}-${input.to}`}
+          exportName="sales-payments"
+          exportPeriod={input}
           currency={currency}
           exportLabel={t('Money taken')}
           empty={{

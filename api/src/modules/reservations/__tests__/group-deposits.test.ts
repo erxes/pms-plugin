@@ -256,7 +256,7 @@ describe('group deposits', () => {
       required: null,
       folioId: null,
     });
-    expect((await client.folio.list({})).items).toHaveLength(2);
+    expect((await client.folio.list({ propertyId: group.propertyId })).items).toHaveLength(2);
     await expect(
       client.reservation.setGroupDeposit({ ...group, required: null }),
     ).resolves.toMatchObject({ required: null });
@@ -305,6 +305,6 @@ describe('group deposits', () => {
     const rows = await rowsOf(org);
     expect(rows).toHaveLength(1);
     expect([NIGHT, 2 * NIGHT]).toContain(rows[0]?.depositRequired);
-    expect((await client.folio.list({})).items).toHaveLength(3);
+    expect((await client.folio.list({ propertyId: group.propertyId })).items).toHaveLength(3);
   });
 });

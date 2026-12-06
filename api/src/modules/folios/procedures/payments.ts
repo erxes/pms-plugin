@@ -20,6 +20,7 @@ import { balanceChanged, totalOf } from '../services/balances.ts';
 import { assertMethodOn, recordPayment, refundPayment } from '../services/record.ts';
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
 import { gatewayProcedures } from './gateways.ts';
@@ -32,12 +33,13 @@ const PaymentRequest = FolioPayment.extend({
 });
 
 const request = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       'Create a core payment invoice for a folio balance (minor units) and return its QR code and links',
   })
   .input(
-    z.object({
+    Within.extend({
       folioId: Id,
       amount: Money.min(1).optional(),
       expiresInMinutes: z
@@ -104,12 +106,13 @@ const configOffFailed = (error: unknown): never => {
 };
 
 const record = writes(PERMISSIONS.paymentManage)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       'Record a cash, card, bank transfer or other payment on an open folio; amount in minor units',
   })
   .input(
-    z.object({
+    Within.extend({
       folioId: Id,
       method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
@@ -124,10 +127,11 @@ const record = writes(PERMISSIONS.paymentManage)
   );
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary: 'Remove a hand-recorded payment with no refunds from an open folio, with a reason',
   })
-  .input(z.object({ paymentId: Id, reason: Short.min(1) }))
+  .input(Within.extend({ paymentId: Id, reason: Short.min(1) }))
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
@@ -180,11 +184,12 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
 // Money taken at the desk and handed back at the desk, most often a guest's overpaid balance in
 // cash. The refund is recorded, never removed, and is at most what the payment still holds.
 const refundRecorded = writes(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
       'Record a desk refund of part or all of a hand-recorded payment; amount in minor units',
   })
-  .input(z.object({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
+  .input(Within.extend({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);

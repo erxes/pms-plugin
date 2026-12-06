@@ -88,7 +88,7 @@ describe('a master folio opened for a deposit', () => {
       required: null,
       folioId: null,
     });
-    expect((await client.folio.list({})).items).toHaveLength(2);
+    expect((await client.folio.list({ propertyId: group.propertyId })).items).toHaveLength(2);
     expect(await rowsOf(org)).toHaveLength(0);
     expect(await auditEntriesOf(org)).not.toContainEqual(
       expect.objectContaining({ action: 'pms.group.deposit_changed' }),
@@ -138,7 +138,7 @@ describe('a retried group booking', () => {
 
     expect(again.groupId).toBe(first.groupId);
     expect(await rowsOf(org)).toHaveLength(1);
-    expect((await client.folio.list({})).items).toHaveLength(3);
+    expect((await client.folio.list({ propertyId: place.property.id })).items).toHaveLength(3);
     expect(
       (await auditEntriesOf(org)).filter(({ action }) => action === 'pms.group.deposit_changed'),
     ).toHaveLength(1);

@@ -170,7 +170,8 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
         <DataList
           rows={[{ ...forecast.total, day: 'total', isTotal: true }, ...days]}
           columns={dayColumnsOf(forecast.currency, t)}
-          exportName={`forecast-nights-${forecast.from}-${forecast.to}`}
+          exportName="forecast-nights"
+          exportPeriod={forecast}
           currency={forecast.currency}
           exportLabel={t('Each night')}
           empty={{
@@ -185,7 +186,8 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
         <DataList
           rows={forecast.roomTypes}
           columns={roomTypeColumnsOf(forecast.currency)}
-          exportName={`forecast-room-types-${forecast.from}-${forecast.to}`}
+          exportName="forecast-room-types"
+          exportPeriod={forecast}
           currency={forecast.currency}
           exportLabel={t('By room type')}
           empty={{

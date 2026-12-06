@@ -94,7 +94,7 @@ describe('group reservations', () => {
       ]),
     );
     expect(listed.masterFolio?.totals.charges).toBe(0);
-    expect((await client.folio.list({})).items).toHaveLength(3);
+    expect((await client.folio.list({ propertyId: place.property.id })).items).toHaveLength(3);
     expect(
       (await client.reservation.list(group)).items.map((r) => [r.customerId, r.companyId]),
     ).toEqual([
@@ -142,7 +142,7 @@ describe('group reservations', () => {
     expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
       0,
     );
-    expect((await client.folio.list({})).items).toHaveLength(0);
+    expect((await client.folio.list({ propertyId: place.property.id })).items).toHaveLength(0);
     expect((await eventsOf(org)).filter((e) => e.type === 'pms.reservation.created')).toHaveLength(
       0,
     );

@@ -3,6 +3,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { Id } from '#/lib/validation.ts';
 import { readsCore } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services/gateways.ts';
 
 /**
@@ -10,6 +11,7 @@ import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services
  * offered ones come first in the property's order. None offered: any of them, or core's default.
  */
 const gateways = readsCore(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       "List core's active payment gateways for a property, the ones it offers first and flagged",
