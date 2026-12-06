@@ -15,7 +15,7 @@ import type { NoteSubject } from '../models/model.ts';
  * the reservation number, group name, room number or guest name.
  */
 export type Related = {
-  type: 'reservation' | 'group' | 'room' | 'guest' | 'folio';
+  type: 'reservation' | 'group' | 'room' | 'guest';
   id: string;
   label: string;
 };

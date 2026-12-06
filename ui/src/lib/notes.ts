@@ -54,7 +54,6 @@ const RELATION_LABELS = {
   group: 'Group notes',
   room: 'Room notes',
   guest: 'Guest notes',
-  folio: 'Folio notes',
 } as const satisfies Record<Relation, string>;
 
 /** The heading of a group of notes, in English: the key its translation is under. */

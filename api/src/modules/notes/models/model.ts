@@ -29,7 +29,7 @@ export const Note = z.object({
 export type Note = z.infer<typeof Note>;
 
 /** Whose notes a group is: the record's own, or a related record's. */
-const RELATIONS = ['own', 'reservation', 'group', 'room', 'guest', 'folio'] as const;
+const RELATIONS = ['own', 'reservation', 'group', 'room', 'guest'] as const;
 
 export const NoteGroup = z.object({
   subject: NoteSubject,

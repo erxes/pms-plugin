@@ -79,7 +79,6 @@ describe('the heading of a related record’s notes', () => {
     ['group', 'Group notes'],
     ['room', 'Room notes'],
     ['guest', 'Guest notes'],
-    ['folio', 'Folio notes'],
   ] as const)('names %s notes %s', (relation, label) => {
     expect(relationLabel(relation)).toBe(label);
   });
