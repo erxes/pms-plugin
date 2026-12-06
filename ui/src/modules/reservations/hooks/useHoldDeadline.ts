@@ -12,9 +12,14 @@ import { orpc } from '~/orpc.ts';
 /**
  * A hold's deadline on the property's clock: proposed the property's hold time from when the hold
  * was started; while staff leave it as proposed, a save after it has passed proposes it again.
+ * `kept` (`YYYY-MM-DDTHH:mm`) starts it at a deadline already chosen, such as a hold still ahead.
  */
-export const useHoldDeadline = (propertyId: string, checkOut: string) => {
-  const [typed, setTyped] = useState<string | null>(null);
+export const useHoldDeadline = (
+  propertyId: string,
+  checkOut: string,
+  kept: string | null = null,
+) => {
+  const [typed, setTyped] = useState<string | null>(kept);
   const [since, setSince] = useState(() => Date.now());
   const [problem, setProblem] = useState<DeadlineProblem | null>(null);
   const { data } = useQuery(orpc.property.list.queryOptions());

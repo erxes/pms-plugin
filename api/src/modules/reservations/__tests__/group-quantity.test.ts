@@ -83,6 +83,7 @@ describe('group booking by room quantity', () => {
     const { rooms } = await client.reservation.getGroup(refOf(place, result));
     expect(rooms).toHaveLength(20);
     expect(rooms.every((room) => room.status === 'pending' && room.heldUntil === null)).toBe(true);
+    expect(rooms.every((room) => room.adults === 2 && room.children === 0)).toBe(true);
   });
 
   it('holding an inquiry refuses a partial group', async () => {

@@ -1,33 +1,21 @@
 import { TZDate } from '@date-fns/tz';
 import { partsIn } from '@pms/api/dates';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { HoldDeadline, HoldProblem, useHoldLabel } from './GroupStage.tsx';
-import { requestedStart } from '@/services/utils/serviceOrder.ts';
 import { groupTotalsOf } from '@/reservations/utils/groupLines.ts';
-import type { GroupStageOf } from '@/reservations/utils/groupStage.ts';
-import {
-  type DeadlineProblem,
-  deadlineProblem,
-  proposedDeadline,
-} from '@/reservations/utils/holdDeadline.ts';
+import { type GroupStageOf, liveRoomsOf } from '@/reservations/utils/groupStage.ts';
+import { useHoldDeadline } from '@/reservations/hooks/useHoldDeadline.ts';
 import { PanelForm } from '~/components/Panel.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { hotelDay } from '~/lib/format.ts';
+import { useTimezone } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
 type Room = Outputs['reservation']['getGroup']['rooms'][number];
-
-/** The property's time zone and hold time, once the property list has them. */
-const useHoldSettings = (propertyId: string) => {
-  const { data } = useQuery(orpc.property.list.queryOptions());
-  const property = data?.items.find((candidate) => candidate.id === propertyId);
-
-  return { timezone: property?.timezone, minutes: property?.policy.values.holdMinutes };
-};
 
 /** The earliest deadline the group's pending rooms are held until, or null. */
 const deadlineOf = (rooms: Room[]) =>
@@ -61,8 +49,8 @@ export const GroupStanding = ({
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { timezone } = useHoldSettings(propertyId);
-  const totals = groupTotalsOf(rooms.map((room) => ({ ...room, quantity: 1 })));
+  const timezone = useTimezone(propertyId);
+  const totals = groupTotalsOf(liveRoomsOf(rooms).map((room) => ({ ...room, quantity: 1 })));
   const at = deadlineOf(rooms);
 
   const deadline = at ? format.dateTime(timezone ? new TZDate(at.getTime(), timezone) : at) : '';
@@ -85,47 +73,45 @@ export const GroupStanding = ({
   );
 };
 
-/** The deadline first shown: the group's current hold while it is ahead, else a new proposal. */
-const startOf = (rooms: Room[], timezone: string, minutes: number) => {
-  const now = Date.now();
+/** The group's current hold as shown on the property's clock, while it is still ahead; else null. */
+const keptOf = (rooms: Room[], timezone: string) => {
   const held = deadlineOf(rooms);
 
-  if (held && held.getTime() > now) {
-    const { day, time } = partsIn(timezone, held);
+  if (!held || held.getTime() <= Date.now()) return null;
+  const { day, time } = partsIn(timezone, held);
 
-    return `${day}T${time}`;
-  }
-
-  return proposedDeadline(now, minutes, timezone);
+  return `${day}T${time}`;
 };
 
 const HoldFields = ({
   group,
   rooms,
   timezone,
-  minutes,
   done,
 }: {
   group: Inputs['reservation']['getGroup'];
   rooms: Room[];
   timezone: string;
-  minutes: number;
   done: () => void;
 }) => {
-  const [deadline, setDeadline] = useState(() => startOf(rooms, timezone, minutes));
-  const [problem, setProblem] = useState<DeadlineProblem | null>(null);
-  const hold = useMutation(orpc.reservation.holdGroup.mutationOptions(useAfterSave(done)));
+  const { t } = useTranslation('pms');
   const checkOut = lastDayOf(rooms);
-  const label = useHoldLabel(deadline);
+  const [kept] = useState(() => keptOf(rooms, timezone));
+  const choice = useHoldDeadline(group.propertyId, checkOut, kept);
+  const hold = useMutation(orpc.reservation.holdGroup.mutationOptions(useAfterSave(done)));
+  const label = useHoldLabel(choice.deadline);
+
+  if (!choice.ready)
+    return (
+      <p className="py-2 text-sm text-muted-foreground">
+        {t('group-hold-waiting', 'Wait for the property’s hold settings to hold the group.')}
+      </p>
+    );
 
   const save = () => {
-    const now = Date.now();
-    const at = requestedStart(deadline, timezone);
-    const found = at ? deadlineProblem(deadline, { now, timezone, checkOut }) : 'outside';
+    const at = choice.heldUntilAt(Date.now());
 
-    setProblem(found);
-
-    if (!found && at) hold.mutate({ ...group, heldUntil: at.toISOString() });
+    if (at) hold.mutate({ ...group, heldUntil: at.toISOString() });
   };
 
   return (
@@ -137,14 +123,12 @@ const HoldFields = ({
       submit={label}
     >
       <HoldDeadline
-        deadline={deadline}
-        onChange={(value) => {
-          setDeadline(value);
-          setProblem(null);
-        }}
+        key={choice.proposed}
+        deadline={choice.deadline}
+        onChange={choice.setDeadline}
         days={{ from: hotelDay(timezone), to: checkOut }}
       />
-      <HoldProblem problem={problem} />
+      <HoldProblem problem={choice.problem} />
     </PanelForm>
   );
 };
@@ -160,16 +144,14 @@ export const GroupHoldForm = ({
   done: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { timezone, minutes } = useHoldSettings(group.propertyId);
+  const timezone = useTimezone(group.propertyId);
 
-  if (!timezone || minutes === undefined)
+  if (!timezone)
     return (
       <p className="py-2 text-sm text-muted-foreground">
         {t('group-hold-waiting', 'Wait for the property’s hold settings to hold the group.')}
       </p>
     );
 
-  return (
-    <HoldFields group={group} rooms={rooms} timezone={timezone} minutes={minutes} done={done} />
-  );
+  return <HoldFields group={group} rooms={rooms} timezone={timezone} done={done} />;
 };

@@ -71,7 +71,8 @@ const GroupBody = ({
   );
 
   const pending = arriving.some((room) => room.status === 'pending');
-  const stage = groupStageOf(data.rooms, useNow());
+  const now = useNow();
+  const stage = groupStageOf(data.rooms, now);
   const holdable = stage === 'inquiry' || stage === 'held' || stage === 'expired';
 
   const canArrive =

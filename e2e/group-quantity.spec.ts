@@ -1,5 +1,6 @@
 import { expect, test } from './fixtures.ts';
 import { assignOccupant, openReservation, saves } from './desk.ts';
+import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('the desk books twenty twin rooms as one line, holds them and assigns one guest to room 202', async ({
   page,
@@ -46,6 +47,8 @@ test('the desk books twenty twin rooms as one line, holds them and assigns one g
   await expect(detail).toContainText('20 өрөө · 40 зочин');
 
   await detail.getByRole('button', { name: 'Хугацаатай түр барих…' }).click();
+  await expectMongolian(detail);
+  await expectAccessible(page);
   await saves(
     page,
     'reservation/holdGroup',
