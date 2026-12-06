@@ -13,7 +13,7 @@ catalogs:
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@1.6.0
-  '@erxes/core-contract': file:/home/zolb646/Desktop/erxes-work/erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz
+  '@erxes/core-contract': 0.1.0-v2.59
 
 importers:
 
@@ -23,8 +23,8 @@ importers:
         specifier: ^4.14.0
         version: 4.14.0(playwright-core@1.65.1)
       '@erxes/core-contract':
-        specifier: file:/home/zolb646/Desktop/erxes-work/erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz
-        version: file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: 0.1.0-v2.59
+        version: 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/lint':
         specifier: 0.1.3
         version: 0.1.3(vite-plus@1.6.0(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/ui@5.1.0(vitest@5.1.0))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@7.0.2)(yaml@2.9.1))
@@ -65,8 +65,8 @@ importers:
   api:
     dependencies:
       '@erxes/core-contract':
-        specifier: file:/home/zolb646/Desktop/erxes-work/erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz
-        version: file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: 0.1.0-v2.59
+        version: 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/plugin-sdk':
         specifier: 0.1.0-v2.53
         version: 0.1.0-v2.53(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)
@@ -150,8 +150,8 @@ importers:
         specifier: 1.5.0
         version: 1.5.0
       '@erxes/core-contract':
-        specifier: file:/home/zolb646/Desktop/erxes-work/erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz
-        version: file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+        specifier: 0.1.0-v2.59
+        version: 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@hookform/resolvers':
         specifier: 7.0.6
         version: 7.0.6(@standard-schema/spec@1.1.0)(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)(react-hook-form@7.92.0(@types/react@19.3.0)(react@19.3.1))(zod@4.6.7)
@@ -523,9 +523,8 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@erxes/core-contract@file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz':
-    resolution: {integrity: sha512-Qc5l2nj6tEgyfxowivL+H0B+VWrQpVb1+88VSSlFdD2OC4JrS+J4g/pB2JdxDrbhkbdxISBmOEWY5W6XRSh8pw==, tarball: file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz}
-    version: 0.1.0-v2.58
+  '@erxes/core-contract@0.1.0-v2.59':
+    resolution: {integrity: sha512-EzvxVWzBIfenHjm/5Gf36r5vF9KcORozuvnanzUWVSU5KROKOpbzsPwKE2TfHDVKai0/oh9KRyL3z7TOxzgCMg==}
     peerDependencies:
       '@earendil-works/chord': 1.5.2
       '@earendil-works/pi-durable': 1.5.2
@@ -5485,7 +5484,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@erxes/core-contract@file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)':
+  '@erxes/core-contract@0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)':
     dependencies:
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
@@ -5540,7 +5539,7 @@ snapshots:
 
   '@erxes/plugin-sdk@0.1.0-v2.53(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)':
     dependencies:
-      '@erxes/core-contract': file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/json-schema': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.21.3)
@@ -5592,7 +5591,7 @@ snapshots:
 
   '@erxes/plugin-sdk@0.1.0-v2.53(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.23.0)':
     dependencies:
-      '@erxes/core-contract': file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@orpc/client': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/contract': 1.16.2(@opentelemetry/api@1.10.0)
       '@orpc/json-schema': 1.16.2(@opentelemetry/api@1.10.0)(ws@8.23.0)
@@ -6994,7 +6993,7 @@ snapshots:
 
   '@pms/api@file:api(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(ws@8.21.3)':
     dependencies:
-      '@erxes/core-contract': file:../erxes-ebarimt-split/.scratch/erxes-core-contract-0.1.0-v2.60.tgz(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
+      '@erxes/core-contract': 0.1.0-v2.59(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@erxes/plugin-sdk': 0.1.0-v2.53(@opentelemetry/api@1.10.0)(@tanstack/query-core@5.107.1)(@types/pg@8.23.1)(drizzle-orm@0.45.4(@opentelemetry/api@1.10.0)(@types/pg@8.23.1)(pg@8.23.1))(pg@8.23.1)(ws@8.21.3)
       '@opentelemetry/instrumentation-express': 0.73.0(@opentelemetry/api@1.10.0)
       '@opentelemetry/instrumentation-http': 0.301.2(@opentelemetry/api@1.10.0)
