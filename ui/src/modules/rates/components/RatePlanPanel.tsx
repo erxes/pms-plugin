@@ -5,6 +5,7 @@ import { type TRecordDraftProps, type TRecordSlotProps, usePanelExpanded } from 
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
@@ -57,12 +58,15 @@ export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
   return (
     <Loaded query={useRatePlan(contentId)}>
       {(plan) => (
-        <RatePlanForm
-          key={plan.updatedAt.toString()}
-          plan={plan}
-          hideDescription={expanded}
-          readOnly={!can('pms.rate.manage')}
-        />
+        <>
+          <RecordNotes subject={{ type: 'rate_plan', id: plan.id }} />
+          <RatePlanForm
+            key={plan.updatedAt.toString()}
+            plan={plan}
+            hideDescription={expanded}
+            readOnly={!can('pms.rate.manage')}
+          />
+        </>
       )}
     </Loaded>
   );

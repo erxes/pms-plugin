@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -35,15 +36,18 @@ export const RuleDetail = ({ contentId }: TRecordSlotProps) => {
   return (
     <Loaded query={usePricingRule(contentId)}>
       {(rule) => (
-        <RuleForm
-          key={rule.updatedAt.toString()}
-          rule={rule}
-          currency={rule.currency}
-          propertyId={rule.propertyId}
-          readOnly={
-            !can('pms.rate.manage') || (rule.status === 'active' && !can('pms.rate.publish'))
-          }
-        />
+        <>
+          <RecordNotes subject={{ type: 'pricing_rule', id: rule.id }} />
+          <RuleForm
+            key={rule.updatedAt.toString()}
+            rule={rule}
+            currency={rule.currency}
+            propertyId={rule.propertyId}
+            readOnly={
+              !can('pms.rate.manage') || (rule.status === 'active' && !can('pms.rate.publish'))
+            }
+          />
+        </>
       )}
     </Loaded>
   );

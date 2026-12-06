@@ -17,6 +17,7 @@ import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import {
   CheckInForm,
   CheckOutForm,
@@ -211,7 +212,12 @@ const ReservationBody = ({ reservation }: { reservation: Reservation }) => {
   const { action, clear } = useRequestedReservationAction(reservation.id);
 
   return (
-    <WithActions actions={actions} openAction={action} onActionClosed={clear}>
+    <WithActions
+      actions={actions}
+      top={<RecordNotes subject={{ type: 'reservation', id: reservation.id }} />}
+      openAction={action}
+      onActionClosed={clear}
+    >
       <ReservationFacts reservation={reservation} />
     </WithActions>
   );

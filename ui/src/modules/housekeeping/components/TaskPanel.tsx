@@ -13,6 +13,7 @@ import { useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, RowButton, YesNo } from '~/components/Cells.tsx';
 import { ActionsMenu, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import type { DetailAction } from '~/components/Actions.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -203,7 +204,10 @@ const Facts = ({ task }: { task: TaskRecord }) => {
 };
 
 const TaskDetailOf = ({ task }: { task: TaskRecord }) => (
-  <WithActions actions={useDetailActions(task)}>
+  <WithActions
+    actions={useDetailActions(task)}
+    top={<RecordNotes subject={{ type: 'housekeeping_task', id: task.id }} />}
+  >
     <Facts task={task} />
     <Times task={task} />
     <Checklist task={task} />

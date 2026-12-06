@@ -14,6 +14,7 @@ import { usePanelExpanded, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, DayText, Money, RowButton, YesNo } from '~/components/Cells.tsx';
 import { ActionsMenu, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import type { DetailAction } from '~/components/Actions.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -222,7 +223,10 @@ const Progress = ({ order }: { order: OrderRecord }) => {
 };
 
 const OrderDetailOf = ({ order }: { order: OrderRecord }) => (
-  <WithActions actions={useDetailActions(order)}>
+  <WithActions
+    actions={useDetailActions(order)}
+    top={<RecordNotes subject={{ type: 'maintenance_order', id: order.id }} />}
+  >
     <Facts order={order} />
     <Progress order={order} />
   </WithActions>

@@ -1,5 +1,6 @@
 import type { TRecordSlotProps } from 'erxes-ui';
 import { WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { ChannelFacts } from '@/channels/components/ChannelFacts.tsx';
 import { useChannel } from '@/channels/hooks/useChannel.ts';
@@ -17,7 +18,10 @@ export const ChannelTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 const Overview = ({ channel }: { channel: Channel }) => (
-  <WithActions actions={useChannelActions(channel)}>
+  <WithActions
+    actions={useChannelActions(channel)}
+    top={<RecordNotes subject={{ type: 'channel', id: channel.id }} />}
+  >
     <ChannelFacts channel={channel} />
   </WithActions>
 );

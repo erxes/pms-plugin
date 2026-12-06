@@ -9,6 +9,7 @@ import {
   RowSwitch,
   RowTextarea,
 } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { RowTime, timeOf } from '~/components/DateRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -133,7 +134,12 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
 
 export const OutletDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOutlet(contentId)}>
-    {(outlet) => <OutletForm key={outlet.updatedAt.toString()} outlet={outlet} />}
+    {(outlet) => (
+      <>
+        <RecordNotes subject={{ type: 'outlet', id: outlet.id }} />
+        <OutletForm key={outlet.updatedAt.toString()} outlet={outlet} />
+      </>
+    )}
   </Loaded>
 );
 

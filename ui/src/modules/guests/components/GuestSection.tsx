@@ -5,6 +5,7 @@ import type { TRecordSectionProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Guest } from '~/lib/api.ts';
@@ -117,7 +118,12 @@ const Section = ({ customerId }: { customerId: string }) => {
   });
 
   if (guest.data) {
-    return <GuestForm key={String(guest.data.updatedAt)} guest={guest.data} />;
+    return (
+      <>
+        <RecordNotes subject={{ type: 'guest', id: customerId }} />
+        <GuestForm key={String(guest.data.updatedAt)} guest={guest.data} />
+      </>
+    );
   }
 
   if (notFound(guest.error)) return <AddAsGuest customerId={customerId} />;

@@ -18,6 +18,7 @@ import {
   RowSwitch,
   RowTextarea,
 } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
@@ -188,7 +189,14 @@ const Shown = ({ floor }: { floor: Floor }) => {
 
 /** The Detail tab: the hall as drawn, what stands in it, and the way to its floor plan. */
 export const HallDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useFloor(contentId)}>{(floor) => <Shown floor={floor} />}</Loaded>
+  <Loaded query={useFloor(contentId)}>
+    {(floor) => (
+      <>
+        <RecordNotes subject={{ type: 'outlet_hall', id: contentId }} />
+        <Shown floor={floor} />
+      </>
+    )}
+  </Loaded>
 );
 
 const Defaults = z.object({ outletId: z.string().optional() });

@@ -14,6 +14,7 @@ import type { TRecordSlotProps } from 'erxes-ui';
 import { toast, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { DateTimeText, GuestName, RowButton } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
@@ -241,7 +242,10 @@ const CheckDetailOf = ({ check }: { check: CheckRecord }) => {
   const editable = check.status === 'open' && can('pms.check.work');
 
   return (
-    <WithActions actions={useCheckActions(check)}>
+    <WithActions
+      actions={useCheckActions(check)}
+      top={<RecordNotes subject={{ type: 'check', id: check.id }} />}
+    >
       <Facts check={check} />
       <CheckLines check={check} editable={editable} />
       {editable && <CheckMenu check={check} />}

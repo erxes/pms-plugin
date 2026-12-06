@@ -4,6 +4,7 @@ import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useConfirm, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import type { DetailAction } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -120,7 +121,10 @@ const RoomDetailOf = ({ room }: { room: Room }) => {
   const { can } = useAccess();
 
   return (
-    <WithActions actions={useDetailActions(room)}>
+    <WithActions
+      actions={useDetailActions(room)}
+      top={<RecordNotes subject={{ type: 'room', id: room.id }} />}
+    >
       <RoomForm
         key={room.updatedAt.toString()}
         room={room}

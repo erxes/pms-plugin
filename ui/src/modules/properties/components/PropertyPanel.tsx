@@ -13,6 +13,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { AddRow, RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -111,12 +112,15 @@ export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
   return (
     <Loaded query={useOne(contentId)}>
       {(property) => (
-        <PropertyForm
-          key={property.updatedAt.toString()}
-          property={property}
-          hideDescription={expanded}
-          readOnly={!can('pms.property.manage')}
-        />
+        <>
+          <RecordNotes subject={{ type: 'property', id: property.id }} />
+          <PropertyForm
+            key={property.updatedAt.toString()}
+            property={property}
+            hideDescription={expanded}
+            readOnly={!can('pms.property.manage')}
+          />
+        </>
       )}
     </Loaded>
   );
