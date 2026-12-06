@@ -8,7 +8,9 @@ export type ReceiptError =
   | { kind: 'not-answered' }
   | { kind: 'no-config' }
   | { kind: 'not-given-back'; reason?: string }
-  | { kind: 'refused'; reason?: string };
+  | { kind: 'refused'; reason?: string }
+  // Core holds the receipt as unconfirmed: nothing to retry here, only to check and send again.
+  | { kind: 'unconfirmed'; reason?: string };
 
 /** A sentence of the `pms` namespace: its key and its English. */
 interface Copy {
@@ -35,6 +37,11 @@ const TO_RETRY: Record<ReceiptError['kind'], Copy> = {
     defaultValue:
       'The tax service refused the receipt. Check the eBarimt config, then retry eBarimt.',
   },
+  unconfirmed: {
+    key: 'ebarimt-unconfirmed',
+    defaultValue:
+      'The tax service did not confirm the receipt, so it may already be issued. Check the eBarimt portal: if it shows none for this sale, use Send again on the invoice in Settings › Payments.',
+  },
 };
 
 /** The same, to a member who may not: whom to ask, as they get no button to press. */
@@ -55,14 +62,21 @@ const TO_ASK: Record<ReceiptError['kind'], Copy> = {
     defaultValue:
       'The tax service refused the receipt. Ask a member who takes payments to check the eBarimt config and retry eBarimt.',
   },
+  // Sent again from core's settings, not from PMS: the same words for every member.
+  unconfirmed: TO_RETRY.unconfirmed,
 };
 
 /** The sentence said before core's own words: what to do, or whom to ask when `canRetry` is not. */
 export const receiptErrorCopy = (said: ReceiptError, canRetry: boolean): Copy =>
   (canRetry ? TO_RETRY : TO_ASK)[said.kind];
 
-/** `error` null: the tax service has not answered in time. */
-export const receiptErrorOf = (error: string | null): ReceiptError => {
+/**
+ * `error` null: the tax service has not answered in time. `unconfirmed`: core holds the receipt
+ * as unconfirmed, its error core's own words.
+ */
+export const receiptErrorOf = (error: string | null, unconfirmed = false): ReceiptError => {
+  if (unconfirmed) return { kind: 'unconfirmed', reason: error?.trim() || undefined };
+
   if (error === null) return { kind: 'not-answered' };
 
   if (error === NO_EBARIMT_CONFIG) return { kind: 'no-config' };

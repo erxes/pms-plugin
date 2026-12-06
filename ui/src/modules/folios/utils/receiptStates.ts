@@ -14,6 +14,9 @@ export type ReceiptState =
   // `error` null: the tax service has not answered in time. `failedReceiptId`: the receipt core
   // holds as failed, which core sends again; otherwise PMS issues it (`receipt.issue`).
   | { kind: 'retry'; error: string | null; failedReceiptId: string | null }
+  // The tax service may have issued it without confirming: core sends nothing more until staff
+  // check the eBarimt portal and send it again from core's settings, so the row offers nothing.
+  | { kind: 'unconfirmed'; error: string | null }
   // One receipt for payments taken together: its action is on the `leadId` row.
   | { kind: 'grouped'; leadId: string };
 
@@ -86,6 +89,10 @@ const coreStateOf = (
   const current = puts.find(inForce);
 
   if (current) return { kind: 'print', receiptId: current.id };
+
+  const unconfirmed = puts.find((receipt) => receipt.status === 'unconfirmed');
+
+  if (unconfirmed) return { kind: 'unconfirmed', error: unconfirmed.error };
 
   // A failed try sent again from here waits for core's next one.
   const refused = puts.find(
@@ -176,6 +183,17 @@ export const receiptStateOf = (
 /** Whether a receipt is on its way, so its state is read again: polling stops once none is. */
 export const anyIssuing = (states: ReadonlyMap<string, ReceiptState>) =>
   [...states.values()].some(({ kind }) => kind === 'issuing');
+
+/** The row's one receipt button; reading again and printing need only the folio. */
+export const receiptButtonOf = (state: ReceiptState, canManage: boolean) => {
+  if (state.kind === 'print') return 'print';
+
+  if (state.kind === 'unavailable') return 'read';
+
+  if (!canManage) return null;
+
+  return state.kind === 'issue' || state.kind === 'retry' ? state.kind : null;
+};
 
 /** How often a receipt on its way is read again. */
 export const POLL_MS = 2000;

@@ -1,7 +1,7 @@
 import { printPage } from '~/lib/printPage.ts';
 import { IconMail, IconPrinter, IconReceipt, IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { toast } from 'erxes-ui';
+import { cn, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
@@ -86,8 +86,13 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
       {receipt.lottery && <span>{`${t('Lottery')} ${receipt.lottery}`}</span>}
       {/* Core's words, often English, after the member's own sentence, as on the payment's row. */}
       {receipt.error && (
-        <span className="flex min-w-0 flex-wrap gap-x-1.5 text-destructive-text">
-          <ReceiptErrorText error={receipt.error} />
+        <span
+          className={cn(
+            'flex min-w-0 flex-wrap gap-x-1.5',
+            receipt.status === 'unconfirmed' ? 'text-warning-text' : 'text-destructive-text',
+          )}
+        >
+          <ReceiptErrorText error={receipt.error} unconfirmed={receipt.status === 'unconfirmed'} />
         </span>
       )}
     </span>

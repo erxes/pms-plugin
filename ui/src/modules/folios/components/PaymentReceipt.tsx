@@ -6,7 +6,7 @@ import { useLabel } from '~/lib/format.ts';
 import { ReceiptErrorText } from '@/folios/components/ReceiptError.tsx';
 import { usePaymentReceipt } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Payment } from '@/folios/types/folio.ts';
-import type { ReceiptState, Resent } from '@/folios/utils/receiptStates.ts';
+import { receiptButtonOf, type ReceiptState, type Resent } from '@/folios/utils/receiptStates.ts';
 
 /** One of the row's receipt buttons, held while its request is on its way. */
 const ReceiptButton = ({
@@ -54,7 +54,9 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
         'flex min-w-0 flex-wrap items-center gap-x-1.5 wrap-break-word',
         state.kind === 'retry' || state.kind === 'unavailable'
           ? 'text-destructive-text'
-          : 'text-muted-foreground',
+          : state.kind === 'unconfirmed'
+            ? 'text-warning-text'
+            : 'text-muted-foreground',
       )}
     >
       {(state.kind === 'issuing' || state.kind === 'loading') && <Spinner size="sm" />}
@@ -67,6 +69,7 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
         )}
       {state.kind === 'print' && <span className="sr-only">{t('eBarimt issued')}</span>}
       {state.kind === 'retry' && <ReceiptErrorText error={state.error} />}
+      {state.kind === 'unconfirmed' && <ReceiptErrorText error={state.error} unconfirmed />}
     </output>
   );
 };
@@ -84,8 +87,9 @@ const ReceiptAction = ({
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const action = usePaymentReceipt(payment, state, onResent);
+  const button = receiptButtonOf(state, can('pms.payment.manage'));
 
-  if (state.kind === 'print') {
+  if (button === 'print') {
     return (
       <ReceiptButton
         icon={IconPrinter}
@@ -97,7 +101,7 @@ const ReceiptAction = ({
   }
 
   // Reading again needs only the folio, as reading did; nothing is issued.
-  if (state.kind === 'unavailable') {
+  if (button === 'read') {
     return (
       <ReceiptButton
         icon={IconRefresh}
@@ -108,9 +112,7 @@ const ReceiptAction = ({
     );
   }
 
-  if (!can('pms.payment.manage')) return null;
-
-  if (state.kind === 'issue') {
+  if (button === 'issue') {
     return (
       <ReceiptButton
         icon={IconReceipt}
@@ -121,7 +123,7 @@ const ReceiptAction = ({
     );
   }
 
-  if (state.kind !== 'retry') return null;
+  if (button !== 'retry') return null;
 
   return (
     <ReceiptButton
@@ -134,7 +136,8 @@ const ReceiptAction = ({
 };
 
 /**
- * A payment row's one eBarimt action: the receipt on its way, Print, Retry with why, or Issue.
+ * A payment row's one eBarimt action: the receipt on its way, Print, Retry with why, or Issue;
+ * none, with what to check, for a receipt the tax service did not confirm.
  * Printing, and the receipt's state, need only the folio; the rest needs `pms.payment.manage`.
  */
 export const PaymentReceiptAction = ({

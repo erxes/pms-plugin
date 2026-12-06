@@ -6,10 +6,17 @@ import { receiptErrorCopy, receiptErrorOf } from '@/folios/utils/receiptErrors.t
  * Why a receipt needs another try, in the member's language, with what they can do about it.
  * Core's own words, often English, follow it as they came, so nothing core said is lost.
  */
-export const ReceiptErrorText = ({ error }: { error: string | null }) => {
+export const ReceiptErrorText = ({
+  error,
+  unconfirmed = false,
+}: {
+  error: string | null;
+  /** Core holds the receipt as unconfirmed rather than refused. */
+  unconfirmed?: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const said = receiptErrorOf(error);
+  const said = receiptErrorOf(error, unconfirmed);
   const { key, defaultValue } = receiptErrorCopy(said, can('pms.payment.manage'));
   const reason = 'reason' in said ? said.reason : undefined;
 
