@@ -19,7 +19,7 @@ const Orders = ({ reservation }: { reservation: ReservationDetail }) => {
   return (
     <TabBody>
       <OrderRows
-        of={{ reservationId: reservation.id }}
+        of={{ propertyId: reservation.propertyId, reservationId: reservation.id }}
         nameOf={orderName}
         hint={t('stay-services-hint', 'Services the guest orders during the stay show here.')}
         note={

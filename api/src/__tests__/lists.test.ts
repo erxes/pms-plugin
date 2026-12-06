@@ -299,13 +299,23 @@ describe('every list takes the filter bar', () => {
     await client.housekeeping.create({ roomId: first.rooms[1]?.id ?? '' });
 
     const tasks = await client.housekeeping.list({
-      filter: filter(
-        { path: 'subject.assigneeId', op: 'in', value: ['me'] },
-        { path: 'subject.propertyId', op: 'in', value: [second.property.id] },
-      ),
+      propertyId: second.property.id,
+      filter: filter({ path: 'subject.assigneeId', op: 'in', value: ['me'] }),
     });
 
     expect(tasks.items.map((task) => task.id)).toEqual([mine.id]);
+    await expect(
+      client.housekeeping.list({
+        propertyId: first.property.id,
+        filter: filter({ path: 'subject.assigneeId', op: 'in', value: ['me'] }),
+      }),
+    ).resolves.toMatchObject({ items: [], totalCount: 0 });
+    await expect(
+      client.housekeeping.list({
+        propertyId: second.property.id,
+        filter: filter({ path: 'subject.propertyId', op: 'in', value: [second.property.id] }),
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(client.housekeeping.get({ id: mine.id })).resolves.toMatchObject({
       priority: 'urgent',
       roomNumber: '101',
@@ -322,13 +332,17 @@ describe('every list takes the filter bar', () => {
     await client.maintenance.create({ propertyId: second.property.id, description: 'Lobby lamp' });
 
     const orders = await client.maintenance.list({
+      propertyId: first.property.id,
       filter: filter({ path: 'subject.category', op: 'eq', value: 'plumbing' }),
     });
 
     expect(orders.items.map((listed) => listed.number)).toEqual([order.number]);
-    await expect(client.maintenance.list({ search: 'lamp' })).resolves.toMatchObject({
-      items: [{ description: 'Lobby lamp' }],
-    });
+    await expect(
+      client.maintenance.list({ propertyId: second.property.id, search: 'lamp' }),
+    ).resolves.toMatchObject({ items: [{ description: 'Lobby lamp' }] });
+    await expect(
+      client.maintenance.list({ propertyId: first.property.id, search: 'lamp' }),
+    ).resolves.toMatchObject({ items: [] });
     await expect(client.maintenance.get({ id: order.id })).resolves.toMatchObject({
       roomNumber: '101',
     });

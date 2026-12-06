@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/client';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { optionalNumber, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
@@ -9,23 +9,22 @@ import { requestedStart } from '@/services/utils/serviceOrder.ts';
 import type { OrderDraft, OrderStay } from '@/services/types/orders.ts';
 
 /**
- * What can be ordered: the menu of the guest's property, and every property's until a guest
- * is picked, so the desk sees what there is before it asks who it is for.
+ * What can be ordered: the menu of the guest's property, and the selected property's until a
+ * guest is picked, so the desk sees what there is before it asks who it is for.
  */
 const useMenu = (stay: OrderStay | undefined) => {
-  const { properties } = useProperty();
-  const input = { propertyId: stay?.propertyId, active: true };
-  const menu = useQuery(orpc.service.list.queryOptions({ input }));
+  const { property } = useProperty();
+  const propertyId = stay?.propertyId ?? property?.id;
+
+  const menu = useQuery(
+    orpc.service.list.queryOptions({
+      input: propertyId ? { propertyId, active: true } : skipToken,
+    }),
+  );
+
   const lines = menu.data ?? [];
-  const several = !stay && properties.length > 1;
 
-  const nameOf = (line: (typeof lines)[number]) => {
-    const property = properties.find((candidate) => candidate.id === line.propertyId)?.name;
-
-    return several && property ? `${line.name} · ${property}` : line.name;
-  };
-
-  return { menu, lines, names: Object.fromEntries(lines.map((line) => [line.id, nameOf(line)])) };
+  return { menu, lines, names: Object.fromEntries(lines.map((line) => [line.id, line.name])) };
 };
 
 export const useOrderForm = (stay: OrderStay | undefined, onCreated: OrderDraft['onCreated']) => {

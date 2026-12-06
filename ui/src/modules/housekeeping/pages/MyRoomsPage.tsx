@@ -5,7 +5,7 @@ import {
   IconChecklist,
   IconUserCheck,
 } from '@tabler/icons-react';
-import { useMutation, useInfiniteQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, Button, Card, Skeleton } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -160,10 +160,11 @@ export const MyRoomsPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const scope = useProperty(can('pms.property.view'));
+  const propertyId = scope.property?.id;
 
   const mine = useInfiniteQuery(
     orpc.housekeeping.mine.infiniteOptions({
-      input: (cursor: string | undefined) => ({ propertyId: scope.property?.id, cursor }),
+      input: propertyId ? (cursor: string | undefined) => ({ propertyId, cursor }) : skipToken,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
       enabled: !scope.loading && !scope.error,

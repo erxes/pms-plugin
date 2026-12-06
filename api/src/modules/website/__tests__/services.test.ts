@@ -91,7 +91,10 @@ describe('guest service orders', () => {
       durationMinutes: 60,
     });
     await expect(
-      client.serviceOrder.list({ reservationId: reservation.id }),
+      client.serviceOrder.list({
+        propertyId: reservation.propertyId,
+        reservationId: reservation.id,
+      }),
     ).resolves.toMatchObject({ items: [{ id: order.id, channel: 'guest', createdBy: 'website' }] });
     await expect(send(`${path}/orders`, { key, token })).resolves.toEqual({
       status: 200,
@@ -228,7 +231,10 @@ describe('guest service orders', () => {
     expect(first.status).toBe(200);
     expect(again).toEqual(first);
     await expect(
-      client.serviceOrder.list({ reservationId: reservation.id }),
+      client.serviceOrder.list({
+        propertyId: reservation.propertyId,
+        reservationId: reservation.id,
+      }),
     ).resolves.toMatchObject({ items: [{ id: GuestOrder.parse(first.body).id }] });
 
     const pool = await client.service.create({

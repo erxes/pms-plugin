@@ -219,9 +219,9 @@ describe('finding a guest', () => {
     await client.stay.checkIn({ reservationId: reservation.id });
 
     for (const [search] of contacts) {
-      await expect(staff.serviceOrder.inHouse({ search })).resolves.toMatchObject([
-        { id: reservation.id },
-      ]);
+      await expect(
+        staff.serviceOrder.inHouse({ propertyId: place.property.id, search }),
+      ).resolves.toMatchObject([{ id: reservation.id }]);
     }
 
     const search = 'nobody@example';
@@ -229,6 +229,8 @@ describe('finding a guest', () => {
     await expect(
       client.reservation.list({ propertyId: place.property.id, search }),
     ).resolves.toMatchObject({ items: [] });
-    await expect(staff.serviceOrder.inHouse({ search })).resolves.toEqual([]);
+    await expect(
+      staff.serviceOrder.inHouse({ propertyId: place.property.id, search }),
+    ).resolves.toEqual([]);
   });
 });

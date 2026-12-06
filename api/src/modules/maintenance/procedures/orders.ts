@@ -20,6 +20,8 @@ import {
 } from '../models/model.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { get, list } from '../queries/list.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
+import { assertAssignable } from '#/modules/access/services/access.ts';
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders.$inferInsert>) =>
   found(
@@ -61,6 +63,7 @@ const audit = (
   });
 
 const create = writes(PERMISSIONS.maintenanceManage)
+  .use(inProperty())
   .route({
     summary:
       'Create a maintenance order; planned days are YYYY-MM-DD and outOfOrder blocks the room for them',
@@ -70,6 +73,7 @@ const create = writes(PERMISSIONS.maintenanceManage)
   .handler(async ({ input, context: { tx, member } }) => createOrder(tx, member, input));
 
 const update = writes(PERMISSIONS.maintenanceManage)
+  .use(ofRecord('maintenanceOrder'))
   .route({
     summary:
       'Edit an open or in-progress maintenance order; new planned days move its room block, notifies a new assignee',
@@ -78,14 +82,17 @@ const update = writes(PERMISSIONS.maintenanceManage)
     OrderInput.omit({ propertyId: true, roomId: true, outOfOrder: true })
       .partial()
       .extend({ id: Id })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+      .extend(Within.shape)
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(Order)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await lockOrder(tx, id);
 
     assertIn(before, ['open', 'in_progress']);
     assertPlanned({ ...before, ...fields });
+
+    if (fields.assigneeId) await assertAssignable(tx, fields.assigneeId, before.propertyId);
 
     const order = await save(tx, id, fields);
 
@@ -121,8 +128,9 @@ const update = writes(PERMISSIONS.maintenanceManage)
   });
 
 const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
+  .use(ofRecord('maintenanceOrder'))
   .route({ summary: "Take an order's room off sale for the planned days, or give it back" })
-  .input(z.object({ id: Id, outOfOrder: z.boolean() }))
+  .input(Within.extend({ id: Id, outOfOrder: z.boolean() }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
@@ -142,8 +150,9 @@ const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)
   });
 
 const start = writes(PERMISSIONS.maintenanceWork)
+  .use(ofRecord('maintenanceOrder'))
   .route({ summary: 'Start an open maintenance order and assign it to the signed-in member' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
@@ -159,12 +168,13 @@ const start = writes(PERMISSIONS.maintenanceWork)
   });
 
 const complete = writes(PERMISSIONS.maintenanceWork)
+  .use(ofRecord('maintenanceOrder'))
   .route({
     summary:
       'Mark a maintenance order completed with its resolution and cost in minor units; the room stays blocked',
   })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       resolution: Text.default(''),
       costAmount: Money.nullable().default(null),
@@ -172,7 +182,7 @@ const complete = writes(PERMISSIONS.maintenanceWork)
     }),
   )
   .output(Order)
-  .handler(async ({ input: { id, ...result }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...result }, context: { tx, member } }) => {
     const order = await lockOrder(tx, id);
 
     assertIn(order, ['open', 'in_progress']);
@@ -208,8 +218,9 @@ const complete = writes(PERMISSIONS.maintenanceWork)
   });
 
 const close = writes(PERMISSIONS.maintenanceClose)
+  .use(ofRecord('maintenanceOrder'))
   .route({ summary: 'Close a completed maintenance order and free its room for sale' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
@@ -222,11 +233,12 @@ const close = writes(PERMISSIONS.maintenanceClose)
   });
 
 const cancel = writes(PERMISSIONS.maintenanceManage)
+  .use(ofRecord('maintenanceOrder'))
   .route({
     summary:
       'Cancel an open or in-progress maintenance order with a reason and free its room for sale',
   })
-  .input(z.object({ id: Id, reason: Short.default('') }))
+  .input(Within.extend({ id: Id, reason: Short.default('') }))
   .output(Order)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);

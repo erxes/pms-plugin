@@ -20,7 +20,7 @@ test('housekeeping cleans a dirty room and it is clean again', async ({ page, pm
   await expectAccessible(page);
   await saves(page, 'housekeeping/create', form.getByRole('button', { name: 'Даалгавар үүсгэх' }));
 
-  const task = await pms.housekeeping.list({ roomId: room?.id });
+  const task = await pms.housekeeping.list({ propertyId: hotel.property.id, roomId: room?.id });
 
   await page.goto(`/pms/housekeeping/${task.items[0]?.id ?? ''}`);
   await statusIs(page, 'Нээлттэй');

@@ -6,6 +6,7 @@ import { maintenanceOrders, ORDER_STATUSES } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
@@ -17,7 +18,6 @@ const FILTER: FilterFields = {
   'subject.number': { expr: maintenanceOrders.number, type: 'text' },
   'subject.description': { expr: maintenanceOrders.description, type: 'text' },
   'subject.roomNumber': { expr: rooms.number, type: 'text' },
-  'subject.propertyId': { expr: maintenanceOrders.propertyId, type: 'select' },
   'subject.category': { expr: maintenanceOrders.category, type: 'select' },
   'subject.status': { expr: maintenanceOrders.status, type: 'select' },
   'subject.priority': { expr: maintenanceOrders.priority, type: 'select' },
@@ -35,8 +35,9 @@ const selectListed = (tx: Tx) =>
     .leftJoin(rooms, eq(rooms.id, maintenanceOrders.roomId));
 
 export const get = reads(PERMISSIONS.maintenanceView)
+  .use(ofRecord('maintenanceOrder'))
   .route({ summary: 'Get one maintenance order by id, with its room number and property name' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
     found(
@@ -46,13 +47,14 @@ export const get = reads(PERMISSIONS.maintenanceView)
   );
 
 export const list = reads(PERMISSIONS.maintenanceView)
+  .use(inProperty())
   .route({
     summary:
-      'List maintenance orders, newest first; filter by property, room, statuses, assignee or search',
+      'List a property’s maintenance orders, newest first; filter by room, statuses, assignee or search',
   })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       statuses: z.array(z.enum(ORDER_STATUSES)).max(5).optional(),
       roomId: Id.optional(),
       assigneeId: Id.optional(),
@@ -62,7 +64,7 @@ export const list = reads(PERMISSIONS.maintenanceView)
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectListed(tx).where(
       and(
-        input.propertyId ? eq(maintenanceOrders.propertyId, input.propertyId) : undefined,
+        eq(maintenanceOrders.propertyId, input.propertyId),
         narrowed(input, {
           fields: FILTER,
           search: [maintenanceOrders.number, maintenanceOrders.description, rooms.number],

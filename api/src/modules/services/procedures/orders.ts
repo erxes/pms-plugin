@@ -31,7 +31,9 @@ import {
 } from '../models/model.ts';
 import { cancelOrder, eventOf, OrderFields, placeOrder } from '../services/place.ts';
 import { inHouse } from '../queries/stays.ts';
-import { found } from '#/lib/errors.ts';
+import { fail, found } from '#/lib/errors.ts';
+import { propertyOfRecord } from '#/modules/access/records.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 
 /**
  * An order with the stay it is for: where, whose and which room, its price's currency and,
@@ -82,7 +84,6 @@ const selectListed = (tx: Tx) =>
 
 const FILTER: FilterFields = {
   'subject.name': { expr: serviceOrders.name, type: 'text' },
-  'subject.propertyId': { expr: serviceOrders.propertyId, type: 'select' },
   'subject.status': { expr: serviceOrders.status, type: 'select' },
   'subject.channel': { expr: serviceOrders.channel, type: 'select' },
   'subject.assigneeId': { expr: serviceOrders.assigneeId, type: 'member' },
@@ -92,24 +93,26 @@ const FILTER: FilterFields = {
 };
 
 const get = reads(PERMISSIONS.serviceView)
+  .use(ofRecord('serviceOrder'))
   .route({
     summary:
       'Get one service order by id with its stay, room, guest, currency and charged amount in minor units',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
     found((await selectListed(tx).where(eq(serviceOrders.id, input.id)))[0], 'service_order'),
   );
 
 const list = reads(PERMISSIONS.serviceView)
+  .use(inProperty())
   .route({
     summary:
-      'List service orders, newest first; filter by property, reservation, service, statuses or search',
+      'List a property’s service orders, newest first; filter by reservation, service, statuses or search',
   })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       reservationId: Id.optional(),
       serviceId: Id.optional(),
       statuses: z
@@ -122,7 +125,7 @@ const list = reads(PERMISSIONS.serviceView)
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectListed(tx).where(
       and(
-        input.propertyId ? eq(serviceOrders.propertyId, input.propertyId) : undefined,
+        eq(serviceOrders.propertyId, input.propertyId),
         input.reservationId ? eq(serviceOrders.reservationId, input.reservationId) : undefined,
         input.serviceId ? eq(serviceOrders.serviceId, input.serviceId) : undefined,
         input.statuses?.length ? inArray(serviceOrders.status, input.statuses) : undefined,
@@ -147,19 +150,31 @@ const list = reads(PERMISSIONS.serviceView)
   });
 
 const create = writes(PERMISSIONS.serviceWork)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({
     summary:
       'Order a menu service for a checked-in stay at its menu price; wantedAt is ISO date-time in opening hours',
   })
-  .input(OrderFields.extend({ reservationId: Id }))
+  .input(OrderFields.extend({ reservationId: Id }).extend(Within.shape))
   .output(ServiceOrder)
-  .handler(({ input, context: { tx, member } }) =>
-    placeOrder(tx, member, { ...input, channel: 'desk' }),
-  );
+  .handler(async ({ input: { propertyId: _property, ...input }, context }) => {
+    const { tx, member, property } = context;
+    const menu = await propertyOfRecord(tx, 'service', input.serviceId);
+
+    // The desk names another property's line plainly; a guest's app only finds its own menu.
+    if (menu !== undefined && menu !== property.id) {
+      throw fail('WRONG_PROPERTY', 'That service is on another property’s menu', {
+        field: 'serviceId',
+      });
+    }
+
+    return placeOrder(tx, member, { ...input, channel: 'desk' });
+  });
 
 const accept = writes(PERMISSIONS.serviceWork)
+  .use(ofRecord('serviceOrder'))
   .route({ summary: 'Accept a requested service order and assign it to the signed-in member' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) =>
     acceptOrder(tx, await lockOrder(tx, input.id), member.userId),
@@ -167,8 +182,9 @@ const accept = writes(PERMISSIONS.serviceWork)
 
 /** Marks an order done and charges its folio, once: the charge's source is the order. */
 const complete = writes(PERMISSIONS.serviceWork)
+  .use(ofRecord('serviceOrder'))
   .route({ summary: "Mark a service order done and charge it to the stay's folio" })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);
@@ -208,10 +224,11 @@ const complete = writes(PERMISSIONS.serviceWork)
   });
 
 const cancel = writes(PERMISSIONS.serviceWork)
+  .use(ofRecord('serviceOrder'))
   .route({
     summary: 'Cancel an open service order with a reason; nothing is charged',
   })
-  .input(z.object({ id: Id, reason: Short.default('') }))
+  .input(Within.extend({ id: Id, reason: Short.default('') }))
   .output(ServiceOrder)
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id);

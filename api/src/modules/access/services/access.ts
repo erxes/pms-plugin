@@ -85,6 +85,22 @@ export const accessibleProperties = (
 };
 
 /**
+ * Refuses giving a property's work to a member who works in another one: the property they were
+ * assigned, else the organisation's only one. Owners, admins and members with `pms.property.all`
+ * have no assignment, so they are refused nowhere; their role and permissions are core's, read
+ * outside the transaction this runs in.
+ */
+export const assertAssignable = async (tx: Tx, userId: string, propertyId: string) => {
+  const workplace = await workplaceOf(tx, userId);
+
+  if (workplace !== null && workplace !== propertyId) {
+    throw fail('WRONG_PROPERTY', 'That member works in another property', {
+      field: 'assigneeId',
+    });
+  }
+};
+
+/**
  * For a member core lists (notifications), who has a role but no PMS permissions: owners and
  * admins work everywhere, anyone else only where `workplaceOf` puts them.
  */

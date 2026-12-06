@@ -13,12 +13,12 @@ export const ServiceDay = ({
   service,
   day,
 }: {
-  service: Pick<MenuLine, 'id' | 'durationMinutes'>;
+  service: Pick<MenuLine, 'id' | 'propertyId' | 'durationMinutes'>;
   day: string;
 }) => {
   const { t } = useTranslation('pms');
   const duration = useDurationText();
-  const orders = useServiceDayOrders(service.id, day);
+  const orders = useServiceDayOrders(service, day);
 
   return (
     <DetailSection title={t('Orders')}>

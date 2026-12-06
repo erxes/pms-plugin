@@ -3,10 +3,13 @@ import { useQuery } from '@tanstack/react-query';
 import { orpc } from '~/orpc.ts';
 
 /**
- * One service's orders wanted on `day` at the property. The list filters by the database's
+ * One service's orders wanted on `day` at its property. The list filters by the database's
  * day, so it asks for the days around it and keeps those the property's own day holds.
  */
-export const useServiceDayOrders = (serviceId: string, day: string) => {
+export const useServiceDayOrders = (
+  { id: serviceId, propertyId }: { id: string; propertyId: string },
+  day: string,
+) => {
   const filter = JSON.stringify({
     match: 'all',
     rules: [
@@ -16,7 +19,7 @@ export const useServiceDayOrders = (serviceId: string, day: string) => {
   });
 
   const orders = useQuery(
-    orpc.serviceOrder.list.queryOptions({ input: { serviceId, filter, limit: 200 } }),
+    orpc.serviceOrder.list.queryOptions({ input: { propertyId, serviceId, filter, limit: 200 } }),
   );
 
   const timed = (orders.data?.items ?? []).flatMap((order) =>

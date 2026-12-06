@@ -27,8 +27,11 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
 
 serveApi();
 
-const tasksOf = async (client: Client, roomId: string) =>
-  (await client.housekeeping.list({ roomId })).items;
+const tasksOf = async (client: Client, roomId: string) => {
+  const { propertyId } = await client.room.get({ id: roomId });
+
+  return (await client.housekeeping.list({ propertyId, roomId })).items;
+};
 
 const redate = (org: string, id: string, from: number, to: number) =>
   withOrg(org, (tx) =>

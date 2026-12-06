@@ -6,6 +6,7 @@ import { properties, rooms, roomTypes, ROOM_STATES } from '#/db/schema/property.
 import { Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { stateOn } from '#/modules/rooms/services/status.ts';
 import { Task, taskColumns } from '../models/model.ts';
 
@@ -26,10 +27,12 @@ const arrivingToday = sql<boolean>`exists (
 )`;
 
 export const mine = reads([PERMISSIONS.housekeepingWork, PERMISSIONS.housekeepingInspect])
+  .use(inProperty())
   .route({
-    summary: 'List cleaning and inspection tasks the member can work today, most urgent first',
+    summary:
+      'List the cleaning and inspection tasks the member can work today in a property, most urgent first',
   })
-  .input(Page.extend({ propertyId: Id.optional() }))
+  .input(Page.extend({ propertyId: Id }))
   .output(pageOutput(Mine))
   .handler(async ({ input, context: { tx, member } }) => {
     const tasks = housekeepingTasks;
@@ -66,7 +69,7 @@ export const mine = reads([PERMISSIONS.housekeepingWork, PERMISSIONS.housekeepin
         .where(
           and(
             or(cleaning, inspection),
-            input.propertyId ? eq(tasks.propertyId, input.propertyId) : undefined,
+            eq(tasks.propertyId, input.propertyId),
             or(
               isNull(tasks.dueAt),
               sql`(${tasks.dueAt} at time zone ${properties.timezone})::date <= ${today}`,

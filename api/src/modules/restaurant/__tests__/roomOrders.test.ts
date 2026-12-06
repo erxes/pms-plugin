@@ -163,19 +163,19 @@ describe('room service at the kitchen', () => {
 
   it('limits routing to active outlets of the property and kitchen work to its permission and tenant', async () => {
     const { client, org, cook, outlet, soup, reservation } = await kitchen();
-    const elsewhere = await hotel(client);
-
-    const wrong = await client.outlet.create({
-      propertyId: elsewhere.property.id,
-      name: 'Outside',
-    });
-
     const desk = clientAs(org, ['pms.service.work', 'pms.service.view']);
     const foreign = clientAs(newOrg());
 
     const { id } = await desk.serviceOrder.create({
       reservationId: reservation.id,
       serviceId: soup.id,
+    });
+
+    const elsewhere = await hotel(client);
+
+    const wrong = await client.outlet.create({
+      propertyId: elsewhere.property.id,
+      name: 'Outside',
     });
 
     const input = { id, outletId: outlet.id, status: 'accepted' } as const;

@@ -8,6 +8,8 @@ import { mine } from '../queries/mine.ts';
 import { reportIssue } from '../services/issues.ts';
 import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { Id, Text } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { assertAssignable } from '#/modules/access/services/access.ts';
 import {
   assertTaskIn,
   Checklist,
@@ -20,12 +22,13 @@ import {
 import { complete, inspect, reopen } from '../services/cleaning.ts';
 
 const create = writes(PERMISSIONS.housekeepingManage)
+  .use(ofRecord('room', 'roomId'))
   .route({
     summary:
       'Create a housekeeping task for a room, optionally assigned, with a due ISO date-time and checklist (left out, its room type’s)',
   })
   .input(
-    z.object({
+    Within.extend({
       roomId: Id,
       type: z.enum(TASK_TYPES).default('stayover'),
       priority: z.enum(PRIORITIES).default('normal'),
@@ -36,8 +39,10 @@ const create = writes(PERMISSIONS.housekeepingManage)
     }),
   )
   .output(Task)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) => {
     const room = await loadRoom(tx, input.roomId);
+
+    if (input.assigneeId) await assertAssignable(tx, input.assigneeId, room.propertyId);
 
     return createTask(tx, member, {
       ...input,
@@ -47,12 +52,13 @@ const create = writes(PERMISSIONS.housekeepingManage)
   });
 
 const assign = writes(PERMISSIONS.housekeepingManage)
+  .use(ofRecord('housekeepingTask'))
   .route({
     summary:
       'Assign or unassign an open or in-progress task, set its priority or due time; notifies a new assignee',
   })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       assigneeId: Id.nullable(),
       priority: z.enum(PRIORITIES).optional(),
@@ -60,10 +66,12 @@ const assign = writes(PERMISSIONS.housekeepingManage)
     }),
   )
   .output(Task)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await lockTask(tx, id);
 
     assertTaskIn(before, ['open', 'in_progress']);
+
+    if (fields.assigneeId) await assertAssignable(tx, fields.assigneeId, before.propertyId);
 
     const task = await saveTask(tx, id, fields);
 
@@ -90,8 +98,9 @@ const assign = writes(PERMISSIONS.housekeepingManage)
   });
 
 const start = writes(PERMISSIONS.housekeepingWork)
+  .use(ofRecord('housekeepingTask'))
   .route({ summary: 'Start an open housekeeping task and assign it to the signed-in member' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
     const task = await lockTask(tx, input.id);
@@ -111,8 +120,9 @@ const start = writes(PERMISSIONS.housekeepingWork)
   });
 
 const cancel = writes(PERMISSIONS.housekeepingManage)
+  .use(ofRecord('housekeepingTask'))
   .route({ summary: 'Cancel an open or in-progress housekeeping task' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
     assertTaskIn(await lockTask(tx, input.id), ['open', 'in_progress']);

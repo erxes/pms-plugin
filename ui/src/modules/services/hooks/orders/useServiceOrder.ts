@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useDeferredValue, useState } from 'react';
 import { orpc } from '~/orpc.ts';
 import { ORDER_REFRESH_MS } from '@/services/constants/orders.ts';
@@ -12,8 +12,9 @@ export const useServiceOrder = (id: string) =>
   });
 
 /**
- * Guests in the house, for a service order; with `checkAt`, those at that property, for a
- * restaurant check, which restaurant staff may look up.
+ * Guests in the house at `propertyId`, for a service order; with `checkAt`, those at that
+ * property, for a restaurant check, which restaurant staff may look up. Without a property
+ * there is nobody to look up.
  */
 export const useInHouseStays = (checkAt?: string, propertyId?: string) => {
   const [search, setSearch] = useState('');
@@ -23,7 +24,9 @@ export const useInHouseStays = (checkAt?: string, propertyId?: string) => {
   const inHouse = useQuery(
     checkAt
       ? orpc.check.inHouse.queryOptions({ input: { ...input, propertyId: checkAt } })
-      : orpc.serviceOrder.inHouse.queryOptions({ input: { ...input, propertyId } }),
+      : orpc.serviceOrder.inHouse.queryOptions({
+          input: propertyId ? { ...input, propertyId } : skipToken,
+        }),
   );
 
   const stays = inHouse.data ?? [];

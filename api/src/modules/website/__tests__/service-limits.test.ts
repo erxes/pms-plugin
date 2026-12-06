@@ -61,7 +61,10 @@ describe("a guest's orders, at their limits", () => {
 
     expect(ordered).toMatchObject({ status: 200, body: { durationMinutes: 60 } });
     await expect(
-      client.serviceOrder.list({ reservationId: reservation.id }),
+      client.serviceOrder.list({
+        propertyId: reservation.propertyId,
+        reservationId: reservation.id,
+      }),
     ).resolves.toMatchObject({ items: [{ durationMinutes: 60 }] });
   });
 
@@ -102,7 +105,10 @@ describe("a guest's orders, at their limits", () => {
       }),
     ).resolves.toMatchObject({ status: 404, body: { data: { record: 'service' } } });
     await expect(
-      here.client.serviceOrder.list({ reservationId: here.reservation.id }),
+      here.client.serviceOrder.list({
+        propertyId: here.reservation.propertyId,
+        reservationId: here.reservation.id,
+      }),
     ).resolves.toMatchObject({ items: [] });
   });
 });

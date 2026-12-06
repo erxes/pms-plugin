@@ -33,14 +33,20 @@ describe('my rooms', () => {
       confirm: true,
     });
 
-    const { items } = await me.housekeeping.mine({});
+    const { items } = await me.housekeeping.mine({ propertyId: place.property.id });
 
     expect(roomsOf(items)).toEqual(['103', '102', '101']);
     expect(items.map((item) => item.arrivingToday)).toEqual([false, true, false]);
     expect(items[0]?.roomTypeName).toBe('Standard');
     expect(items[0]?.roomState).toBe('out_of_order');
-    const page = await me.housekeeping.mine({ limit: 1 });
-    const next = await me.housekeeping.mine({ cursor: page.nextCursor ?? '', limit: 2 });
+    const page = await me.housekeeping.mine({ propertyId: place.property.id, limit: 1 });
+
+    const next = await me.housekeeping.mine({
+      propertyId: place.property.id,
+      cursor: page.nextCursor ?? '',
+      limit: 2,
+    });
+
     expect(roomsOf(next.items)).toEqual(['102', '101']);
     expect(next.nextCursor).toBeNull();
   });
@@ -57,13 +63,21 @@ describe('my rooms', () => {
     const inspector = clientAs(org, [PERMISSIONS.housekeepingInspect], `inspector-${org}`);
     const worker = clientAs(org, [PERMISSIONS.housekeepingWork], `worker-${org}`);
 
-    await expect(inspector.housekeeping.mine({})).resolves.toMatchObject({
+    await expect(
+      inspector.housekeeping.mine({ propertyId: place.property.id }),
+    ).resolves.toMatchObject({
       items: [{ id: task.id, status: 'awaiting_inspection' }],
     });
-    await expect(worker.housekeeping.mine({})).resolves.toMatchObject({ items: [] });
-    await expect(clientAs(newOrg()).housekeeping.mine({})).resolves.toMatchObject({ items: [] });
     await expect(
-      clientAs(org, [PERMISSIONS.housekeepingView]).housekeeping.mine({}),
+      worker.housekeeping.mine({ propertyId: place.property.id }),
+    ).resolves.toMatchObject({ items: [] });
+    await expect(
+      clientAs(newOrg()).housekeeping.mine({ propertyId: place.property.id }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
+    await expect(
+      clientAs(org, [PERMISSIONS.housekeepingView]).housekeeping.mine({
+        propertyId: place.property.id,
+      }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 

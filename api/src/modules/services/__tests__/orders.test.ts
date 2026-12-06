@@ -112,7 +112,9 @@ describe('service orders', () => {
       createdBy: `user-${org}`,
       folioItemId: null,
     });
-    await expect(client.serviceOrder.list({ reservationId: reservation.id })).resolves.toEqual({
+    const { propertyId, id: reservationId } = reservation;
+
+    await expect(client.serviceOrder.list({ propertyId, reservationId })).resolves.toEqual({
       items: [
         expect.objectContaining({
           id: order.id,
@@ -145,7 +147,9 @@ describe('service orders', () => {
     await client.stay.checkOut({ id: stay.id, leaveBalance: true });
 
     await expect(order()).rejects.toMatchObject({ code: 'NOT_IN_HOUSE' });
-    const listed = client.serviceOrder.list({ reservationId: reservation.id });
+
+    const { propertyId, id: reservationId } = reservation;
+    const listed = client.serviceOrder.list({ propertyId, reservationId });
 
     await expect(listed).resolves.toEqual({ items: [], nextCursor: null, totalCount: 0 });
   });
@@ -161,11 +165,11 @@ describe('service orders', () => {
 
     await client.service.update({ id: massage.id, active: false });
 
-    for (const serviceId of [massage.id, theirs.id]) {
-      await expect(
-        client.serviceOrder.create({ reservationId: reservation.id, serviceId }),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'service' } });
-    }
+    const order = (serviceId: string) =>
+      client.serviceOrder.create({ reservationId: reservation.id, serviceId });
+
+    await expect(order(massage.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(order(theirs.id)).rejects.toMatchObject({ data: { field: 'serviceId' } });
   });
 
   it('refuses an order when the menu’s currency is no longer the stay’s', async () => {

@@ -203,7 +203,10 @@ describe('events from core', () => {
 
     await expect(deliver(org, 'core.product.updated', { entityId: massage.id })).resolves.toBe(204);
 
-    const { items } = await client.serviceOrder.list({ reservationId: reservation.id });
+    const { items } = await client.serviceOrder.list({
+      propertyId: reservation.propertyId,
+      reservationId: reservation.id,
+    });
 
     expect(Object.fromEntries(items.map((row) => [row.id, row.name]))).toEqual({
       [delivered.id]: 'Thai massage',
