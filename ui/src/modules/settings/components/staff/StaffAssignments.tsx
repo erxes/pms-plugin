@@ -1,7 +1,6 @@
-import { memberQueries, orpc as core } from '@erxes/core-contract/client';
 import { IconUsers } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { Badge, Select, Skeleton } from 'erxes-ui';
+import { useMutation } from '@tanstack/react-query';
+import { Badge, Button, Select, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -9,13 +8,11 @@ import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { Section } from '@/settings/components/form/Section.tsx';
-import { type StaffRow, staffRows } from '@/settings/utils/staff.ts';
+import { useStaff } from '@/settings/hooks/useStaff.ts';
+import type { StaffRow } from '@/settings/utils/staff.ts';
 
 /** The Select's value for "works in no property". */
 const NONE = 'none';
-
-/** Core's roles may number in the dozens; one page of members who work in every property. */
-const EVERY_PROPERTY = { permission: 'pms.property.all', limit: 100 } as const;
 
 const StaffLine = ({
   row,
@@ -24,7 +21,7 @@ const StaffLine = ({
   onAssign,
 }: {
   row: StaffRow;
-  properties: { id: string; name: string }[];
+  properties: { id: string; name: string; status: string }[];
   disabled: boolean;
   onAssign: (propertyId: string | null) => void;
 }) => {
@@ -63,11 +60,13 @@ const StaffLine = ({
           </Select.Trigger>
           <Select.Content>
             <Select.Item value={NONE}>{t('No property')}</Select.Item>
-            {properties.map((property) => (
-              <Select.Item key={property.id} value={property.id}>
-                {property.name}
-              </Select.Item>
-            ))}
+            {properties
+              .filter((property) => property.status === 'active')
+              .map((property) => (
+                <Select.Item key={property.id} value={property.id}>
+                  {property.name}
+                </Select.Item>
+              ))}
           </Select.Content>
         </Select>
       )}
@@ -79,23 +78,9 @@ const StaffLine = ({
 export const StaffAssignments = () => {
   const { t } = useTranslation('pms');
   const { readOnly } = useAccess();
-  const members = useQuery(memberQueries.team);
-  const everyProperty = useQuery(core.users.list.queryOptions({ input: EVERY_PROPERTY }));
-  const assignments = useQuery(orpc.staff.list.queryOptions());
-  const properties = useQuery(orpc.property.list.queryOptions());
+
+  const { members, rows, properties, error, loading } = useStaff();
   const assign = useMutation(orpc.staff.assign.mutationOptions(useAfterChange()));
-
-  const queries = [members, everyProperty, assignments, properties];
-  const error = queries.find((query) => query.error)?.error;
-  const loading = queries.some((query) => query.isPending);
-
-  const active = (properties.data?.items ?? []).filter((property) => property.status === 'active');
-
-  const rows = staffRows(
-    members.data?.data ?? [],
-    assignments.data?.items ?? [],
-    new Set(everyProperty.data?.data.map((user) => user.id)),
-  );
 
   return (
     <Section
@@ -127,12 +112,21 @@ export const StaffAssignments = () => {
             <StaffLine
               key={row.userId}
               row={row}
-              properties={active}
+              properties={properties}
               disabled={readOnly || assign.isPending}
               onAssign={(propertyId) => assign.mutate({ userId: row.userId, propertyId })}
             />
           ))}
         </ul>
+      )}
+      {members.hasNextPage && (
+        <Button
+          variant="outline"
+          disabled={members.isFetchingNextPage}
+          onClick={() => void members.fetchNextPage()}
+        >
+          {t('Show more')}
+        </Button>
       )}
     </Section>
   );
