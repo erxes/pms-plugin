@@ -320,3 +320,21 @@ describe('changing a note', () => {
     ]);
   });
 });
+
+describe('changing a note', () => {
+  it('leaves a note untouched and unaudited when nothing changes', async () => {
+    const { org, client, subject } = await setUp();
+    const note = await client.note.add({ subject, body: 'Extra towels' });
+
+    await expect(client.note.update({ id: note.id })).resolves.toEqual(note);
+    await expect(client.note.update({ id: note.id, body: ' Extra towels ' })).resolves.toEqual(
+      note,
+    );
+
+    const changed = (await auditEntriesOf(org)).filter(
+      (entry) => entry.action === 'pms.note.changed',
+    );
+
+    expect(changed).toEqual([]);
+  });
+});

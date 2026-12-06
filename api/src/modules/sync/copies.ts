@@ -8,6 +8,7 @@ import { reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { moveNotesOf, removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 const nameOf = (customer: Pick<Customer, 'firstName' | 'middleName' | 'lastName'>) =>
   [customer.firstName, customer.middleName, customer.lastName].filter(Boolean).join(' ');
@@ -108,6 +109,7 @@ export const mergeCustomers = async (tx: Tx, keepId: string, mergedIds: string[]
     .update(websiteBookings)
     .set({ customerId: keepId })
     .where(inArray(websiteBookings.customerId, mergedIds));
+  await moveNotesOf(tx, 'guest', mergedIds, keepId);
 };
 
 /**
@@ -123,6 +125,7 @@ export const forgetCustomer = async (tx: Tx, id: string) => {
     .set({ customerId: null })
     .where(eq(websiteBookings.customerId, id));
   await tx.delete(customers).where(eq(customers.customerId, id));
+  await removeNotesOf(tx, 'guest', [id]);
 };
 
 export const productCopy = (product: Product) => ({

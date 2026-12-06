@@ -14,6 +14,7 @@ import { callsCore } from '#/orpc.ts';
 import { lockRoomTypes } from '#/modules/inventory/availability.ts';
 import { withdrawProduct } from '#/modules/sync/core-products.ts';
 import { loadRoomType } from './roomTypes.ts';
+import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 /** Whether a room, booking or hold points at the room type: what keeps its row. */
 const hasHistory = async (tx: Tx, id: string) => {
@@ -75,9 +76,18 @@ export const remove = callsCore(PERMISSIONS.propertyManage)
       if (deleted) {
         await tx.delete(channelRateMaps).where(eq(channelRateMaps.roomTypeId, type.id));
         await tx.delete(channelRoomMaps).where(eq(channelRoomMaps.roomTypeId, type.id));
+        await removeNotesOf(
+          tx,
+          'rate_restriction',
+          tx
+            .select({ id: rateRestrictions.id })
+            .from(rateRestrictions)
+            .where(eq(rateRestrictions.roomTypeId, type.id)),
+        );
         await tx.delete(rateRestrictions).where(eq(rateRestrictions.roomTypeId, type.id));
         await tx.delete(rates).where(eq(rates.roomTypeId, type.id));
         await tx.delete(roomTypes).where(eq(roomTypes.id, type.id));
+        await removeNotesOf(tx, 'room_type', [type.id]);
       } else if (type.status !== 'inactive') {
         await tx.update(roomTypes).set({ status: 'inactive' }).where(eq(roomTypes.id, type.id));
       }

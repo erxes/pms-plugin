@@ -2,8 +2,7 @@ import { z } from 'zod';
 import { needs, reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { Body, Note, NoteGroup, NoteSubject } from '../models/model.ts';
-import { addNote, changeNote, lockNote, notesOf, removeNote } from '../services/notes.ts';
-import { recordOf } from '../services/records.ts';
+import { addNote, changeNote, notesOf, removeNote } from '../services/notes.ts';
 import { relatedOf } from '../services/related.ts';
 import {
   assertCanWrite,
@@ -29,10 +28,6 @@ const forRecord = reads(VIEW_PERMISSIONS)
     const notesFor = await notesOf(tx, [subject, ...related]);
     const withNotes = related.filter((one) => notesFor(one).length > 0);
 
-    const labels = await Promise.all(
-      withNotes.map(async (one) => (await recordOf(tx, one))?.label ?? ''),
-    );
-
     return {
       groups: [
         {
@@ -42,9 +37,9 @@ const forRecord = reads(VIEW_PERMISSIONS)
           notes: notesFor(subject),
           canWrite: canWrite(member, subject.type),
         },
-        ...withNotes.map((one, index) => ({
+        ...withNotes.map(({ label, ...one }) => ({
           subject: one,
-          label: labels[index] ?? '',
+          label,
           relation: one.type,
           notes: notesFor(one),
           canWrite: canWrite(member, one.type),
@@ -67,24 +62,14 @@ const update = writes(WRITE_PERMISSIONS)
   .route({ summary: "Change a staff note's text or whether it is important" })
   .input(z.object({ id: Id, body: Body.optional(), important: z.boolean().optional() }))
   .output(Note)
-  .handler(async ({ input: { id, ...change }, context: { tx, member } }) => {
-    const { note } = await lockNote(tx, id);
-
-    assertCanWrite(member, note.subject.type);
-
-    return changeNote(tx, member, id, change);
-  });
+  .handler(({ input: { id, ...change }, context: { tx, member } }) =>
+    changeNote(tx, member, id, change),
+  );
 
 const remove = writes(WRITE_PERMISSIONS)
   .route({ summary: 'Delete a staff note' })
   .input(z.object({ id: Id }))
   .output(z.object({ id: z.string() }))
-  .handler(async ({ input: { id }, context: { tx, member } }) => {
-    const { note } = await lockNote(tx, id);
-
-    assertCanWrite(member, note.subject.type);
-
-    return removeNote(tx, member, id);
-  });
+  .handler(({ input: { id }, context: { tx, member } }) => removeNote(tx, member, id));
 
 export const noteProcedures = { forRecord, add, update, remove };

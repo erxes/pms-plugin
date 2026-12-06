@@ -14,6 +14,7 @@ import { forSomeGuests } from './guest.ts';
 import { loadRule, PricingRule, ruleColumns } from './model.ts';
 import { readPricing } from './read.ts';
 import { PricingSettings } from './settings.ts';
+import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 const Fields = z.object({ name: Name, kind: z.enum(PRICING_KINDS), settings: PricingSettings });
 
@@ -130,6 +131,7 @@ const remove = writes(PERMISSIONS.rateManage)
     if (rule.status === 'active')
       needs(member, PERMISSIONS.ratePublish, 'remove a published pricing rule');
     await tx.delete(pricingRules).where(eq(pricingRules.id, rule.id));
+    await removeNotesOf(tx, 'pricing_rule', [rule.id]);
     await audit(tx, member, rule, 'removed');
 
     return { id: rule.id };

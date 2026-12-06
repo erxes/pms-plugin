@@ -1,20 +1,30 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, desc, eq, or, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, or, type SQLWrapper, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { notes } from '#/db/schema/notes.ts';
 import { found } from '#/lib/errors.ts';
-import { type Note, type NoteSubject, noteColumns, noteOf } from '../models/model.ts';
-import type { SubjectRecord } from './records.ts';
-import { subjectOf } from './subjects.ts';
+import {
+  type Note,
+  type NoteSubject,
+  noteColumns,
+  noteOf,
+  type SubjectType,
+} from '../models/model.ts';
+import { recordOf, type SubjectRecord } from './records.ts';
+import { assertCanWrite, subjectOf } from './subjects.ts';
 
 /** The organisation `withOrg` opened the transaction for. */
 const orgOf = async (tx: Tx) => {
-  const { rows } = await tx.execute<{ org: string }>(
+  const { rows } = await tx.execute<{ org: string | null }>(
     sql`select current_setting('app.org_id', true) as org`,
   );
 
-  return found(rows[0], 'note').org;
+  const org = rows[0]?.org;
+
+  if (!org) throw new Error('A note without a member must be written inside withOrg');
+
+  return org;
 };
 
 const audit = (
@@ -72,14 +82,32 @@ export const addNote = async (
   return note;
 };
 
-/** A note to change or remove, locked, with its subject's record. */
-export const lockNote = async (tx: Tx, id: string) => {
-  const [row] = await tx.select(noteColumns).from(notes).where(eq(notes.id, id)).for('update');
-  const note = noteOf(found(row, 'note'));
+/**
+ * A note to change or remove, locked, with its subject's record. A subject that is gone leaves
+ * its audit entry on its property, or on the note itself for a guest, so the note can still go.
+ */
+const lockNote = async (tx: Tx, id: string) => {
+  const [row] = await tx
+    .select({ ...noteColumns, propertyId: notes.propertyId })
+    .from(notes)
+    .where(eq(notes.id, id))
+    .for('update');
 
-  return { note, record: await subjectOf(tx, note.subject) };
+  const { propertyId, ...rest } = found(row, 'note');
+  const note = noteOf(rest);
+
+  const record: SubjectRecord = (await recordOf(tx, note.subject)) ?? {
+    propertyId,
+    label: '',
+    target: propertyId
+      ? { entityType: 'property', entityId: propertyId }
+      : { entityType: 'guest', entityId: note.subject.id },
+  };
+
+  return { note, record };
 };
 
+/** Changes a note's text or importance; nothing is written or audited when neither changes. */
 export const changeNote = async (
   tx: Tx,
   member: PluginMember,
@@ -88,33 +116,48 @@ export const changeNote = async (
 ): Promise<Note> => {
   const { note, record } = await lockNote(tx, id);
 
+  assertCanWrite(member, note.subject.type);
+
+  const changes = Object.fromEntries(
+    (['body', 'important'] as const)
+      .filter((field) => change[field] !== undefined && change[field] !== note[field])
+      .map((field) => [field, { from: note[field], to: change[field] }]),
+  );
+
+  if (Object.keys(changes).length === 0) return note;
+
   const [saved] = await tx
     .update(notes)
     .set({ ...change, updatedBy: member.userId })
     .where(eq(notes.id, id))
     .returning(noteColumns);
 
-  const after = noteOf(found(saved, 'note'));
-
-  const changes = Object.fromEntries(
-    (['body', 'important'] as const)
-      .filter((field) => note[field] !== after[field])
-      .map((field) => [field, { from: note[field], to: after[field] }]),
-  );
-
   await audit(tx, member, member.orgId, record, 'changed', { note: id, ...changes });
 
-  return after;
+  return noteOf(found(saved, 'note'));
 };
 
 export const removeNote = async (tx: Tx, member: PluginMember, id: string) => {
   const { note, record } = await lockNote(tx, id);
+
+  assertCanWrite(member, note.subject.type);
 
   await tx.delete(notes).where(eq(notes.id, id));
   await audit(tx, member, member.orgId, record, 'removed', { note: id, body: note.body });
 
   return { id };
 };
+
+/**
+ * Deletes the notes of the `type` records in `ids` (a list or a subquery). Call it wherever such
+ * a record is deleted for good, so its notes go with it.
+ */
+export const removeNotesOf = (tx: Tx, type: SubjectType, ids: string[] | SQLWrapper) =>
+  tx.delete(notes).where(and(eq(notes.subjectType, type), inArray(notes.subjectId, ids)));
+
+/** Deletes every note kept at a property, for when the property itself is deleted. */
+export const removePropertyNotes = (tx: Tx, propertyId: string) =>
+  tx.delete(notes).where(eq(notes.propertyId, propertyId));
 
 /** The notes of each subject, important first, then the latest change first. */
 export const notesOf = async (tx: Tx, subjects: NoteSubject[]) => {
@@ -133,3 +176,10 @@ export const notesOf = async (tx: Tx, subjects: NoteSubject[]) => {
       .filter((row) => row.subjectType === subject.type && row.subjectId === subject.id)
       .map(noteOf);
 };
+
+/** Moves the notes of the `type` records in `fromIds` onto `toId`, as when guests are merged. */
+export const moveNotesOf = (tx: Tx, type: SubjectType, fromIds: string[], toId: string) =>
+  tx
+    .update(notes)
+    .set({ subjectId: toId })
+    .where(and(eq(notes.subjectType, type), inArray(notes.subjectId, fromIds)));

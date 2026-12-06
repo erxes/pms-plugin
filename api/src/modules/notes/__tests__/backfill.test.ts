@@ -96,6 +96,21 @@ describe('moving the old notes into pms_notes', () => {
         },
       ]),
     );
+
+    const [stamps] = await withOrg(org, (tx) =>
+      tx
+        .select({
+          createdAt: notes.createdAt,
+          updatedAt: notes.updatedAt,
+          source: rooms.updatedAt,
+        })
+        .from(notes)
+        .innerJoin(rooms, eq(rooms.id, notes.subjectId))
+        .where(eq(notes.subjectType, 'room')),
+    );
+
+    expect(stamps?.createdAt).toEqual(stamps?.source);
+    expect(stamps?.updatedAt).toEqual(stamps?.source);
     expect(await client.note.forRecord({ subject: { type: 'reservation', id } })).toMatchObject({
       groups: [
         { relation: 'own', notes: [{}, {}] },
