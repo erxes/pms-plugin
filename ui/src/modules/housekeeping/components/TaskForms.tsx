@@ -93,7 +93,7 @@ export const CompleteForm = ({ task, done }: FormProps) => {
         />
       ))}
       <RowTextarea
-        label={t('Notes')}
+        label={t('Work notes')}
         icon={FIELD_ICONS.note}
         name="notes"
         rows={3}
@@ -135,7 +135,7 @@ export const InspectForm = ({
         defaultValue={initialResult}
       />
       <RowTextarea
-        label={t('Notes')}
+        label={t('Work notes')}
         icon={FIELD_ICONS.note}
         name="notes"
         rows={3}

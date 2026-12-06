@@ -196,7 +196,7 @@ const Facts = ({ task }: { task: TaskRecord }) => {
       <DetailRow label={t('Assignee')} icon={FIELD_ICONS.member}>
         <MemberName id={task.assigneeId} />
       </DetailRow>
-      <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
+      <DetailRow label={t('Work notes')} icon={FIELD_ICONS.note}>
         {task.notes}
       </DetailRow>
     </DetailSection>
