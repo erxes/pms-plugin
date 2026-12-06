@@ -1,3 +1,4 @@
+import { depositOf } from '@pms/api/deposit';
 import type { DraftRoom } from '@/reservations/components/groups/GroupRoomDraft.tsx';
 import type { GroupQuote } from '@/reservations/components/groups/GroupRate.tsx';
 
@@ -15,7 +16,7 @@ export const depositSuggestion = (
             id,
             label: `${quote.roomType} · ${quote.ratePlan}`,
             total: quote.amount,
-            deposit: Math.round((quote.amount * quote.depositPercent) / 100),
+            deposit: depositOf(quote.amount, quote.depositPercent),
           },
         ]
       : [];

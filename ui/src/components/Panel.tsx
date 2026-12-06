@@ -205,7 +205,9 @@ export const RowSwitch = ({
   checked,
   disabled,
   onCheckedChange,
-}: Row &
+}: Omit<Row, 'name'> &
+  // A switch kept in state needs no name: the form reads the state, not the field.
+  Partial<Pick<Row, 'name'>> &
   Pick<
     ComponentProps<typeof Switch>,
     'defaultChecked' | 'checked' | 'disabled' | 'onCheckedChange'

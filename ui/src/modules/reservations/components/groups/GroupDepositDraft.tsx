@@ -1,4 +1,4 @@
-import { Button, toAmountInput } from 'erxes-ui';
+import { Button, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DraftRoom } from './GroupRoomDraft.tsx';
@@ -25,6 +25,7 @@ export const GroupDepositDraft = ({
   quotes: Record<string, GroupQuote | undefined>;
 }) => {
   const { t } = useTranslation('pms');
+  const money = useMoney();
   const [typed, setTyped] = useState<string | null>(null);
   const currency = quotedCurrency(rooms, quotes);
   const { total, shares } = depositSuggestion(rooms, quotes);
@@ -34,7 +35,9 @@ export const GroupDepositDraft = ({
     <>
       <div className="flex flex-col gap-1 rounded-md bg-muted px-3 py-2 text-sm">
         <span className="font-semibold">
-          {t('Calculated')}: {currency ? <Money amount={total} currency={currency} /> : '—'}
+          {t('group-deposit-calculated', 'Calculated: {{amount}}', {
+            amount: currency ? money(total, currency) : '—',
+          })}
         </span>
         {shares.length > 0 && (
           <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
@@ -55,14 +58,18 @@ export const GroupDepositDraft = ({
         required
         value={typed ?? calculated}
         onChange={(event) => setTyped(event.target.value)}
-        hint={
-          typed !== null && typed !== calculated ? (
-            <Button type="button" variant="ghost" size="sm" onClick={() => setTyped(null)}>
-              {t('Use the calculated amount')}
-            </Button>
-          ) : undefined
-        }
       />
+      {typed !== null && typed !== calculated && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="self-end"
+          onClick={() => setTyped(null)}
+        >
+          {t('Use the calculated amount')}
+        </Button>
+      )}
     </>
   );
 };
