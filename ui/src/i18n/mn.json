@@ -1209,6 +1209,8 @@
   "eBarimt": "eBarimt",
   "Organisation default": "Байгууллагын үндсэн",
   "ebarimt-config-off": "Энэ eBarimt тохиргоо унтарсан: баримт гарахгүй.",
+  "ebarimt-workspace-default": "Байгууллагын үндсэн eBarimt тохиргоог ашиглана. Энэ буудалд тусдаа тохиргоо өгөх бол сонгоно уу.",
+  "ebarimt-workspace-default": "Байгууллагын үндсэн eBarimt тохиргоог ашиглана. Энэ байранд тусдаа тохиргоо өгөх бол сонгоно уу.",
   "no-ebarimt-configs": "eBarimt тохиргоо алга",
   "manage-ebarimt": "Тохиргоо › eBarimt хэсэгт удирдах",
   "move-gateway-up": "«{{name}}»-г дээш зөөх",

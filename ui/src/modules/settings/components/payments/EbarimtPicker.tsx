@@ -47,6 +47,14 @@ export const EbarimtPicker = ({
           ))}
         </Select.Content>
       </Select>
+      {picked === null && (
+        <p className="text-xs text-muted-foreground">
+          {t(
+            'ebarimt-workspace-default',
+            'Uses the workspace default eBarimt config. Pick one to give this property its own.',
+          )}
+        </p>
+      )}
       {chosen?.status === 'disabled' && (
         <p className="text-xs text-destructive-text">
           {t('ebarimt-config-off', 'This eBarimt config is turned off: no receipts are issued.')}

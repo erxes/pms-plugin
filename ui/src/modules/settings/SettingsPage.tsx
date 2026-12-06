@@ -8,6 +8,7 @@ import { ErrorMessage } from '~/lib/errors.ts';
 import { useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
+import { settingsFormKey, settingsHeading } from '@/settings/utils/settingsHeader.ts';
 import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
@@ -69,7 +70,13 @@ export const SettingsPage = () => {
 
   if (!section) return <Navigate to="/pms/settings" replace />;
 
-  const crumbs = [{ label: t('Settings'), to: '/pms/settings' }, { label: t(section.name) }];
+  // The property's name once its settings arrive, so nobody edits one property thinking it another.
+  const name = settings.data?.propertyName;
+
+  const crumbs = [
+    { label: t('Settings'), to: '/pms/settings' },
+    { label: name ? settingsHeading(t(section.name), name) : t(section.name) },
+  ];
 
   if (workplace.error) {
     return (
@@ -105,8 +112,9 @@ export const SettingsPage = () => {
           {section.id === 'payments' && <BankTransferCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
+            // One form holds every page, so it is keyed by property alone: another property remounts it.
             <SettingsForm
-              key={settings.data.propertyId}
+              key={settingsFormKey(settings.data.propertyId, 'settings')}
               settings={settings.data}
               usage={usage.data}
             />
