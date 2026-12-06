@@ -40,6 +40,27 @@ describe('a payment whose receipt the tax service did not confirm', () => {
     });
   });
 
+  it('prints no old receipt while the one replacing it is unconfirmed', () => {
+    // A buyer change or partial refund sends a replacement; the old one stays in force until
+    // the replacement is confirmed, but it may already be cancelled at the tax service.
+    const old = receipt({ id: 'rcp-0', billId: 'BILL-0' });
+    const replacing = { ...held, id: 'rcp-1' };
+
+    expect(receiptStateOf(recorded, facts([replacing, old]))).toEqual({
+      kind: 'unconfirmed',
+      error: CORE_SAYS,
+    });
+  });
+
+  it('prints the receipt staff recorded as issued from the eBarimt portal', () => {
+    const issued = { ...held, status: 'success' as const, billId: '0'.repeat(33), error: null };
+
+    expect(receiptStateOf(recorded, facts([issued]))).toEqual({
+      kind: 'print',
+      receiptId: 'rcp-1',
+    });
+  });
+
   it('offers no button to anyone, as only core’s settings send it again', () => {
     const state = receiptStateOf(recorded, facts([held]));
 

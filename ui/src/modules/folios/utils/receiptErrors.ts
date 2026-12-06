@@ -40,7 +40,7 @@ const TO_RETRY: Record<ReceiptError['kind'], Copy> = {
   unconfirmed: {
     key: 'ebarimt-unconfirmed',
     defaultValue:
-      'The tax service did not confirm the receipt, so it may already be issued. Check the eBarimt portal: if it shows none for this sale, use Send again on the invoice in Settings › Payments.',
+      'The tax service did not confirm the receipt, so it may already be issued. Check the eBarimt portal, then open the invoice in Settings › Payments: use Already issued if the portal shows the bill, Send again if not.',
   },
 };
 

@@ -86,13 +86,14 @@ const coreStateOf = (
     (receipt) => receipt.kind === 'put' && receipt.invoiceId === invoiceId && !receipt.inactiveAt,
   );
 
-  const current = puts.find(inForce);
-
-  if (current) return { kind: 'print', receiptId: current.id };
-
+  // First: the receipt it replaces stays in force until core hears back, yet may be gone.
   const unconfirmed = puts.find((receipt) => receipt.status === 'unconfirmed');
 
   if (unconfirmed) return { kind: 'unconfirmed', error: unconfirmed.error };
+
+  const current = puts.find(inForce);
+
+  if (current) return { kind: 'print', receiptId: current.id };
 
   // A failed try sent again from here waits for core's next one.
   const refused = puts.find(
