@@ -7,6 +7,7 @@ import { notes } from '#/db/schema/notes.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reservations, stays } from '#/db/schema/reservations.ts';
 import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { NOTE_MAX } from '../rules/limits.ts';
 
 const MIGRATION = readFileSync(
   new URL('../../../../drizzle/0042_notes.sql', import.meta.url),
@@ -118,5 +119,39 @@ describe('moving the old notes into pms_notes', () => {
         { relation: 'guest', notes: [{ body: 'Prefers tea' }] },
       ],
     });
+  });
+
+  it('cuts a full check-in note to the note limit, so it can still be saved', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+
+    const { id } = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: id });
+    await withOrg(org, (tx) =>
+      tx
+        .update(stays)
+        .set({ notes: 'x'.repeat(NOTE_MAX) })
+        .where(eq(stays.reservationId, id)),
+    );
+    await db.transaction(async (tx) => {
+      for (const statement of backfill()) await tx.execute(sql.raw(statement));
+    });
+
+    const [note] =
+      (await client.note.forRecord({ subject: { type: 'reservation', id } })).groups[0]?.notes ??
+      [];
+
+    expect(note?.body).toHaveLength(NOTE_MAX);
+    expect(note?.body.startsWith('Check-in: ')).toBe(true);
+    await expect(
+      client.note.update({ id: note?.id ?? '', body: note?.body ?? '' }),
+    ).resolves.toMatchObject({ body: note?.body });
   });
 });
