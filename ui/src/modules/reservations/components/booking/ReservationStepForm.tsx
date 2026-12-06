@@ -3,6 +3,7 @@ import { type ReactNode, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { BookingStep } from '@/reservations/types/booking.ts';
 import { ErrorText } from '~/components/Page.tsx';
+import { useUnsavedForm } from '~/lib/unsaved.ts';
 
 export const ReservationStepForm = ({
   step,
@@ -23,10 +24,13 @@ export const ReservationStepForm = ({
   const body = useRef<HTMLDivElement>(null);
   useFocusFirstField(body);
 
+  // Both steps are one form, so a property switch asks while any of it is filled in.
+  const unsaved = useUnsavedForm();
   const first = step === 'stay';
 
   return (
     <form
+      {...unsaved.props}
       className="flex min-h-0 flex-1 flex-col"
       aria-busy={pending || undefined}
       onSubmit={(event) => {

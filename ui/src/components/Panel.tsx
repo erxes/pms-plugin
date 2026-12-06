@@ -12,18 +12,10 @@ import {
   Switch,
   Textarea,
 } from 'erxes-ui';
-import {
-  type ComponentProps,
-  Fragment,
-  type ReactNode,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-} from 'react';
+import { type ComponentProps, Fragment, type ReactNode, useId, useState } from 'react';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useLabel } from '~/lib/format.ts';
-import { registerUnsaved } from '~/lib/unsaved.ts';
+import { useUnsavedForm } from '~/lib/unsaved.ts';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
@@ -111,12 +103,9 @@ export const PanelForm = ({
   next?: string;
   children: ReactNode;
 }) => {
-  const formRef = useRef<HTMLFormElement>(null);
   // An edit is unsaved from its first change until it is sent or cancelled, so a property
   // switch asks before dropping it.
-  const formId = useId();
-
-  useEffect(() => () => registerUnsaved(formId, false), [formId]);
+  const unsaved = useUnsavedForm();
   // Cancel starts the rows again: a date, a picker or a switch keeps its value in state,
   // which the form's own reset does not reach.
   const [round, setRound] = useState(0);
@@ -131,22 +120,21 @@ export const PanelForm = ({
 
   return (
     <form
-      ref={formRef}
+      {...unsaved.props}
       className="flex min-h-0 flex-1 flex-col"
-      onChange={() => registerUnsaved(formId, true)}
       onSubmit={(event) => {
         event.preventDefault();
-        registerUnsaved(formId, false);
+        unsaved.settle();
         save(new FormData(event.currentTarget));
       }}
     >
       <PanelFormLayout
         onCancel={() => {
-          registerUnsaved(formId, false);
+          unsaved.settle();
 
           if (onCancel) return onCancel();
 
-          formRef.current?.reset();
+          unsaved.reset();
           setRound(round + 1);
         }}
         saving={pending}

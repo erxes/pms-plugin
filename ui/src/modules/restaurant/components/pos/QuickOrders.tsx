@@ -7,6 +7,7 @@ import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
@@ -21,6 +22,8 @@ const AddTables = ({ outlet }: { outlet: Outlet }) => {
   );
 
   const tableNumbers = parseTables(numbers);
+
+  useUnsaved(numbers !== '');
 
   return (
     <form

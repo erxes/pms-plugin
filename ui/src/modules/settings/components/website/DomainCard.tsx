@@ -3,6 +3,7 @@ import { Button, Input, Label } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import { Section } from '@/settings/components/form/Section.tsx';
 
@@ -12,6 +13,8 @@ export const DomainCard = ({ domain, propertyId }: { domain: string; propertyId:
   const id = useId();
   const [value, setValue] = useState(domain);
   const save = useMutation(orpc.website.setDomain.mutationOptions(useAfterChange()));
+
+  useUnsaved(value !== domain);
 
   return (
     <Section

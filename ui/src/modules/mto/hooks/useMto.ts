@@ -4,6 +4,7 @@ import { toast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import { codeSchema, type CodeValues } from '@/mto/forms/codeSchema.ts';
 
@@ -47,6 +48,8 @@ export const useCodeForm = () => {
   );
 
   const submit = form.handleSubmit((values) => connect.mutate(values));
+
+  useUnsaved(form.formState.isDirty);
 
   return { form, submit, saving: connect.isPending };
 };

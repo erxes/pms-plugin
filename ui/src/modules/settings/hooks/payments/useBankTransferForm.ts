@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import {
   bankTransferSchema,
@@ -44,6 +45,8 @@ export const useBankTransferForm = (property: Property, disabled: boolean) => {
 
     save.mutate(on ? { ...account, on, bankCode } : { ...account, on, bankCode: bankCode || null });
   });
+
+  useUnsaved(form.formState.isDirty);
 
   return { form, submit, saving: save.isPending };
 };
