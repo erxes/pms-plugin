@@ -1,38 +1,74 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { relationLabel, sortNotes } from '~/lib/notes.ts';
+import { arrangeNotes, relationLabel } from '~/lib/notes.ts';
 
-const note = (body: string, important: boolean, createdAt: string) => ({
+const note = (body: string, important: boolean, day: number) => ({
   body,
   important,
-  createdAt: new Date(createdAt),
+  createdAt: new Date(Date.UTC(2026, 11, day, 8)),
 });
 
-describe('the order notes are shown in', () => {
-  it('puts important notes first, each part newest first', () => {
-    const notes = [
-      note('old plain', false, '2026-12-01T08:00:00Z'),
-      note('old important', true, '2026-12-01T09:00:00Z'),
-      note('new plain', false, '2026-12-05T08:00:00Z'),
-      note('new important', true, '2026-12-04T08:00:00Z'),
-    ];
+type Relation = Parameters<typeof relationLabel>[0];
 
-    expect(sortNotes(notes).map(({ body }) => body)).toEqual([
-      'new important',
-      'old important',
-      'new plain',
-      'old plain',
-    ]);
+const group = (relation: Relation, label: string, notes: ReturnType<typeof note>[]) => ({
+  relation,
+  label,
+  notes,
+});
+
+const arranged = (groups: ReturnType<typeof group>[]) => {
+  const { important, own, related } = arrangeNotes(groups);
+
+  return {
+    important: important.map(({ note: one, group: from }) => `${from.label}: ${one.body}`),
+    own: own.map(({ body }) => body),
+    related: related.map(({ group: from, notes }) => [from.label, notes.map(({ body }) => body)]),
+  };
+};
+
+describe('the order notes are shown in', () => {
+  it('shows an important group note before a plain note of the record', () => {
+    expect(
+      arranged([
+        group('own', 'R-0012', [note('Late arrival', false, 5)]),
+        group('group', 'Choir', [note('Company pays room charges', true, 1)]),
+      ]),
+    ).toEqual({
+      important: ['Choir: Company pays room charges'],
+      own: ['Late arrival'],
+      related: [],
+    });
   });
 
-  it('leaves the list it was given as it was', () => {
-    const notes = [
-      note('a', false, '2026-12-01T08:00:00Z'),
-      note('b', true, '2026-12-02T08:00:00Z'),
-    ];
+  it('shows the record’s important notes before related ones, each newest first', () => {
+    expect(
+      arranged([
+        group('own', 'R-0012', [note('Own old', true, 1), note('Own new', true, 3)]),
+        group('group', 'Choir', [note('Group newest', true, 9)]),
+        group('room', '202', [note('Room old', true, 2), note('Room plain', false, 4)]),
+      ]).important,
+    ).toEqual(['R-0012: Own new', 'R-0012: Own old', 'Choir: Group newest', '202: Room old']);
+  });
 
-    sortNotes(notes);
+  it('keeps the other notes under their record, newest first, dropping records left with none', () => {
+    expect(
+      arranged([
+        group('own', 'R-0012', [note('Own old', false, 1), note('Own new', false, 3)]),
+        group('group', 'Choir', [note('Group important', true, 9)]),
+        group('guest', 'Bold', [note('Guest old', false, 2), note('Guest new', false, 4)]),
+      ]),
+    ).toEqual({
+      important: ['Choir: Group important'],
+      own: ['Own new', 'Own old'],
+      related: [['Bold', ['Guest new', 'Guest old']]],
+    });
+  });
 
-    expect(notes.map(({ body }) => body)).toEqual(['a', 'b']);
+  it('has nothing to show for a record without notes', () => {
+    expect(arranged([group('own', 'R-0012', [])])).toEqual({
+      important: [],
+      own: [],
+      related: [],
+    });
   });
 });
 

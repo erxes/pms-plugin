@@ -33,6 +33,9 @@ export const NoteForm = ({
   return (
     <PanelForm
       save={(form) => {
+        // A second Ctrl+Enter while the first is saving would add the note twice.
+        if (saving.isPending) return;
+
         const change = { body: text(form, 'body'), important: checked(form, 'important') };
 
         if (note) update.mutate({ id: note.id, ...change });
@@ -50,7 +53,7 @@ export const NoteForm = ({
         required
         maxLength={NOTE_MAX}
         defaultValue={note?.body}
-        hint={t('note-save-keys', 'Ctrl+Enter saves.')}
+        hint={t('note-save-keys', 'Ctrl+Enter, or ⌘Enter on a Mac, saves.')}
         onKeyDown={saveOnModEnter}
       />
       <RowSwitch

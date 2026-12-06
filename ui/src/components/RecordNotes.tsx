@@ -1,68 +1,118 @@
 import { IconPlus } from '@tabler/icons-react';
 import { Button, Skeleton } from 'erxes-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotes } from '~/hooks/useNotes.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { type NoteGroup, type NoteSubject, relationLabel, sortNotes } from '~/lib/notes.ts';
+import {
+  arrangeNotes,
+  type Note,
+  type NoteGroup,
+  type NoteSubject,
+  relationLabel,
+} from '~/lib/notes.ts';
 import { NoteForm } from './NoteForm.tsx';
 import { NoteItem } from './NoteItem.tsx';
 import { ErrorText } from './Page.tsx';
 import { DetailSection } from './Panel.tsx';
 
-/** A related record's notes under its name: "Group notes · Choir". */
-const RelatedNotes = ({ group }: { group: NoteGroup }) => {
+/** "Group notes · Choir": which related record a note belongs to. */
+const useFromLabel = () => {
   const { t } = useTranslation('pms');
+
+  return (group: NoteGroup) => `${t(relationLabel(group.relation))} · ${group.label}`;
+};
+
+/** A related record's other notes under its name. */
+const RelatedNotes = ({ group, notes }: { group: NoteGroup; notes: Note[] }) => {
+  const fromLabel = useFromLabel();
 
   return (
     <section className="flex min-w-0 flex-col gap-1 pt-1">
       <h4 className="truncate px-1 text-xs font-medium text-muted-foreground">
-        {t(relationLabel(group.relation))} · {group.label}
+        {fromLabel(group)}
       </h4>
-      {sortNotes(group.notes).map((note) => (
+      {notes.map((note) => (
         <NoteItem key={note.id} note={note} canWrite={group.canWrite} />
       ))}
     </section>
   );
 };
 
-/** Add note, which opens the note form in its place until the note is saved or cancelled. */
-export const AddNote = ({ subject }: { subject: NoteSubject }) => {
+/**
+ * Add note (or `label`), which opens the note form in its place until the note is saved or
+ * cancelled; focus then goes back to the button.
+ */
+export const AddNote = ({ subject, label }: { subject: NoteSubject; label?: string }) => {
   const { t } = useTranslation('pms');
   const [adding, setAdding] = useState(false);
+  const refocus = useRef(false);
 
-  if (adding) return <NoteForm subject={subject} done={() => setAdding(false)} />;
+  if (adding) {
+    return (
+      <NoteForm
+        subject={subject}
+        done={() => {
+          refocus.current = true;
+          setAdding(false);
+        }}
+      />
+    );
+  }
 
   return (
-    <Button className="self-start" variant="ghost" size="sm" onClick={() => setAdding(true)}>
+    <Button
+      ref={(button) => {
+        if (!button || !refocus.current) return;
+
+        refocus.current = false;
+        button.focus();
+      }}
+      className="self-start"
+      variant="ghost"
+      size="sm"
+      onClick={() => setAdding(true)}
+    >
       <IconPlus />
-      {t('Add note')}
+      {label ?? t('Add note')}
     </Button>
   );
 };
 
 /**
- * The record's own notes and Add note, then each related record's notes. The API sends a
- * related group only when it has notes, so none shows an empty heading.
+ * Every important note first, the record's own then its related records' with where each
+ * comes from; then the record's other notes, then each related record's under its name;
+ * Add note last. The API sends a related group only when it has notes.
  */
 const Groups = ({ subject, groups }: { subject: NoteSubject; groups: NoteGroup[] }) => {
   const { t } = useTranslation('pms');
-  const own = groups.find((group) => group.relation === 'own');
-  const related = groups.filter((group) => group !== own);
-  const ownNotes = sortNotes(own?.notes ?? []);
+  const fromLabel = useFromLabel();
+  const { important, own, related } = arrangeNotes(groups);
+  const ownGroup = groups.find((group) => group.relation === 'own');
+  const empty = !important.length && !own.length && !related.length;
 
   return (
     <>
-      {ownNotes.map((note) => (
-        <NoteItem key={note.id} note={note} canWrite={own?.canWrite ?? false} />
+      {important.map(({ note, group }) => (
+        <NoteItem
+          key={note.id}
+          note={note}
+          canWrite={group.canWrite}
+          from={group === ownGroup ? undefined : fromLabel(group)}
+        />
       ))}
-      {!ownNotes.length && !related.length && (
-        <p className="px-1 text-sm text-muted-foreground">{t('No notes')}</p>
-      )}
-      {own?.canWrite && <AddNote subject={subject} />}
-      {related.map((group) => (
-        <RelatedNotes key={`${group.subject.type}:${group.subject.id}`} group={group} />
+      {own.map((note) => (
+        <NoteItem key={note.id} note={note} canWrite={ownGroup?.canWrite ?? false} />
       ))}
+      {empty && <p className="px-1 text-sm text-muted-foreground">{t('No notes')}</p>}
+      {related.map(({ group, notes }) => (
+        <RelatedNotes
+          key={`${group.subject.type}:${group.subject.id}`}
+          group={group}
+          notes={notes}
+        />
+      ))}
+      {ownGroup?.canWrite && <AddNote subject={subject} />}
     </>
   );
 };
@@ -93,8 +143,8 @@ const NotesOf = ({ subject }: { subject: NoteSubject }) => {
 };
 
 /**
- * The staff notes of a record, first in its panel: its own, then its reservation's, group's,
- * room's and guests' that the member may see, important first.
+ * The staff notes of a record, first in its panel: its own and its reservation's, group's,
+ * room's and guests' that the member may see, every important one first.
  */
 export const RecordNotes = ({ subject }: { subject: NoteSubject }) => {
   const { t } = useTranslation('pms');

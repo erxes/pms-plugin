@@ -148,13 +148,14 @@ export const GroupPanel = ({
 
   return (
     <>
+      {/* The group's notes already show under Notes at the top of the panel; this only adds one. */}
       {can('pms.reservation.manage') && (
-        <DetailSection title={t('Group notes')} icon={FIELD_ICONS.note}>
+        <div className="flex min-w-0 flex-col gap-1 px-3 py-2">
+          <AddNote subject={{ type: 'group', id: groupId }} label={t('Add group note')} />
           <p className="px-1 text-xs text-muted-foreground">
             {t('group-notes-hint', 'A group note shows in the Notes of every room in the group.')}
           </p>
-          <AddNote subject={{ type: 'group', id: groupId }} />
-        </DetailSection>
+        </div>
       )}
       <DetailSection title={t('Group deposit')} icon={FIELD_ICONS.amount}>
         <Loaded query={query}>{(data) => <GroupDeposit data={data} group={group} />}</Loaded>

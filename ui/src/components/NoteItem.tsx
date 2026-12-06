@@ -1,6 +1,6 @@
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 import { Badge, Button, cn, useConfirm, useFormat } from 'erxes-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRemoveNote } from '~/hooks/useNotes.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
@@ -9,7 +9,15 @@ import { MemberName } from './MemberField.tsx';
 import { NoteForm } from './NoteForm.tsx';
 
 /** Edit and Delete beside a note, for a member who may write its record's notes. */
-const NoteButtons = ({ note, onEdit }: { note: Note; onEdit: () => void }) => {
+const NoteButtons = ({
+  note,
+  onEdit,
+  editRef,
+}: {
+  note: Note;
+  onEdit: () => void;
+  editRef: (button: HTMLButtonElement | null) => void;
+}) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
@@ -17,7 +25,13 @@ const NoteButtons = ({ note, onEdit }: { note: Note; onEdit: () => void }) => {
 
   return (
     <span className="-my-1 flex shrink-0">
-      <Button variant="ghost" size="icon" aria-label={t('Edit note')} onClick={onEdit}>
+      <Button
+        ref={editRef}
+        variant="ghost"
+        size="icon"
+        aria-label={t('Edit note')}
+        onClick={onEdit}
+      >
         <IconPencil />
       </Button>
       <Button
@@ -38,14 +52,53 @@ const NoteButtons = ({ note, onEdit }: { note: Note; onEdit: () => void }) => {
   );
 };
 
-/** One note: its text as typed, whether it is important, who wrote it and when. */
-export const NoteItem = ({ note, canWrite }: { note: Note; canWrite: boolean }) => {
+/** When the note was written, and when it was last changed if it was. */
+const Written = ({ note }: { note: Note }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
+  const edited = note.updatedAt.getTime() !== note.createdAt.getTime();
+
+  return (
+    <>
+      <time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt)}</time>
+      {edited && (
+        <time dateTime={note.updatedAt.toISOString()}>
+          · {t('note-edited', 'edited {{time}}', { time: format.dateTime(note.updatedAt) })}
+        </time>
+      )}
+    </>
+  );
+};
+
+/**
+ * One note: its text as typed, whether it is important, who wrote it and when, and `from`,
+ * the related record it belongs to ("Group notes · Choir") when it is not the record's own.
+ */
+export const NoteItem = ({
+  note,
+  canWrite,
+  from,
+}: {
+  note: Note;
+  canWrite: boolean;
+  from?: string;
+}) => {
+  const { t } = useTranslation('pms');
   const [editing, setEditing] = useState(false);
+  // Once the form closes, focus goes back to the Edit button it was opened from.
+  const refocus = useRef(false);
 
   if (editing) {
-    return <NoteForm subject={note.subject} note={note} done={() => setEditing(false)} />;
+    return (
+      <NoteForm
+        subject={note.subject}
+        note={note}
+        done={() => {
+          refocus.current = true;
+          setEditing(false);
+        }}
+      />
+    );
   }
 
   return (
@@ -55,14 +108,26 @@ export const NoteItem = ({ note, canWrite }: { note: Note; canWrite: boolean }) 
         note.important && 'border-s-2 border-warning bg-warning/10',
       )}
     >
+      {from && <p className="truncate text-xs font-medium text-muted-foreground">{from}</p>}
       <div className="flex min-w-0 items-start gap-2">
         <p className="min-w-0 flex-1 whitespace-pre-wrap wrap-anywhere">{note.body}</p>
-        {canWrite && <NoteButtons note={note} onEdit={() => setEditing(true)} />}
+        {canWrite && (
+          <NoteButtons
+            note={note}
+            onEdit={() => setEditing(true)}
+            editRef={(button) => {
+              if (!button || !refocus.current) return;
+
+              refocus.current = false;
+              button.focus();
+            }}
+          />
+        )}
       </div>
       <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {note.important && <Badge variant="warning">{t('Important')}</Badge>}
         {note.createdBy && <MemberName id={note.createdBy} plain />}
-        <time dateTime={note.createdAt.toISOString()}>{format.dateTime(note.createdAt)}</time>
+        <Written note={note} />
       </p>
     </article>
   );
