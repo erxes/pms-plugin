@@ -43,6 +43,7 @@ const Offer = z.object({
   ratePlanCode: z.string(),
   ratePlanName: z.string(),
   mealPlan: z.string(),
+  depositPercent: z.int(),
   price: PriceSnapshot.nullable(),
   unavailable: z.string().nullable(),
 });
@@ -83,6 +84,7 @@ const offersFor = async (
       ratePlanCode: plan.code,
       ratePlanName: inLanguage(plan, language).name,
       mealPlan: plan.mealPlan,
+      depositPercent: plan.depositPercent,
       ...priced,
     });
   });

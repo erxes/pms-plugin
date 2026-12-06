@@ -1,8 +1,9 @@
 import { addDays, daysBetween } from '@pms/api/dates';
 import { useMutation } from '@tanstack/react-query';
-import { Button, PanelSection, type TRecordDraftProps, useFormat } from 'erxes-ui';
+import { Button, fromAmountInput, PanelSection, type TRecordDraftProps, useFormat } from 'erxes-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GroupDepositDraft, quotedCurrency } from './GroupDepositDraft.tsx';
 import { type DraftRoom, GroupRoomDraft } from './GroupRoomDraft.tsx';
 import { GroupRoomSetup } from './GroupRoomSetup.tsx';
 import type { GroupQuote } from './GroupRate.tsx';
@@ -73,21 +74,44 @@ const GroupBooker = ({
   );
 };
 
-const Billing = () => {
+const Billing = ({
+  group,
+  deposit,
+  onDeposit,
+}: {
+  group: ReturnType<typeof useGroupRooms>;
+  deposit: boolean;
+  onDeposit: (on: boolean) => void;
+}) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
 
   return (
     <PanelSection nested title={t('group-booking-billing', 'Billing and confirmation')}>
       <RowSwitch
+        key={deposit ? 'deposit' : 'choice'}
         label={t('Master folio')}
-        hint={t(
-          'group-master-hint',
-          'Bill room nights to the group. Each guest keeps a personal folio for extras.',
-        )}
+        hint={
+          deposit
+            ? t('group-deposit-folio-hint', 'The deposit is paid to the master folio')
+            : t(
+                'group-master-hint',
+                'Bill room nights to the group. Each guest keeps a personal folio for extras.',
+              )
+        }
         icon={FIELD_ICONS.folio}
         name="masterFolio"
+        checked={deposit || undefined}
+        disabled={deposit}
       />
+      <RowSwitch
+        label={t('Require group deposit')}
+        icon={FIELD_ICONS.amount}
+        name="depositOn"
+        checked={deposit}
+        onCheckedChange={onDeposit}
+      />
+      {deposit && <GroupDepositDraft rooms={group.rooms} quotes={group.quotes} />}
       {can('pms.reservation.confirm') && (
         <RowSwitch
           label={t('Confirm group')}
@@ -214,6 +238,7 @@ export const GroupNew = ({
   });
 
   const group = useGroupRooms();
+  const [deposit, setDeposit] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
 
@@ -230,6 +255,11 @@ export const GroupNew = ({
       return;
     }
 
+    const currency = quotedCurrency(group.rooms, group.quotes);
+
+    // The amount is read in the rooms' currency, so the form waits for a price.
+    if (deposit && !currency) return;
+
     create.mutate({
       propertyId,
       customerId: given(defaults.customerId),
@@ -238,7 +268,11 @@ export const GroupNew = ({
       checkOut: dates.to,
       companyId: optional(form, 'companyId'),
       idempotencyKey: key,
-      masterFolio: checked(form, 'masterFolio'),
+      // The switch is disabled while a deposit is asked for, and a disabled switch sends nothing.
+      masterFolio: deposit || checked(form, 'masterFolio'),
+      depositRequired: deposit
+        ? fromAmountInput(text(form, 'depositRequired'), currency)
+        : undefined,
       confirm: checked(form, 'confirm'),
       rooms: group.rooms.map(({ id }) => allocationOf(form, id)),
     });
@@ -264,7 +298,7 @@ export const GroupNew = ({
         onDates={setDates}
       />
       <Rooms group={group} propertyId={propertyId} dates={dates} />
-      <Billing />
+      <Billing group={group} deposit={deposit} onDeposit={setDeposit} />
       {group.rooms.length > 0 && (
         <GroupTotal rooms={group.rooms} dates={dates} quotes={group.quotes} />
       )}

@@ -203,8 +203,13 @@ export const RowSwitch = ({
   name,
   defaultChecked,
   checked,
+  disabled,
   onCheckedChange,
-}: Row & Pick<ComponentProps<typeof Switch>, 'defaultChecked' | 'checked' | 'onCheckedChange'>) => {
+}: Row &
+  Pick<
+    ComponentProps<typeof Switch>,
+    'defaultChecked' | 'checked' | 'disabled' | 'onCheckedChange'
+  >) => {
   const id = useId();
 
   return (
@@ -214,6 +219,7 @@ export const RowSwitch = ({
         name={name}
         defaultChecked={defaultChecked}
         checked={checked}
+        disabled={disabled}
         onCheckedChange={onCheckedChange}
       />
     </PanelFormRow>
