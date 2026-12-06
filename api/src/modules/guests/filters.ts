@@ -27,7 +27,14 @@ const PROFILE: FilterFields = {
   'subject.email': { expr: customers.email, type: 'text' },
   'subject.nationality': { expr: customers.nationality, type: 'text' },
   'subject.preferences': { expr: customers.preferences, type: 'text' },
-  'subject.notes': { expr: customers.notes, type: 'text' },
+  'subject.notes': {
+    // Every note on the guest, one per line, so a text rule matches any of them.
+    expr: sql`coalesce((
+      select string_agg(n.body, E'\n' order by n.created_at) from pms_notes n
+      where n.subject_type = 'guest' and n.subject_id = ${customers.customerId}
+    ), '')`,
+    type: 'text',
+  },
   'subject.createdAt': { expr: customers.createdAt, type: 'date' },
   'subject.updatedAt': { expr: customers.updatedAt, type: 'date' },
   ...PERSONAL,

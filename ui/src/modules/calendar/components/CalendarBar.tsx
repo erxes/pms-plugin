@@ -40,7 +40,13 @@ export const CalendarBar = ({ bar, drag }: CalendarBarProps) => {
       {...(source ? drag.grip(source, 'move') : {})}
     >
       {source && <CalendarBarEdges drag={drag} source={source} />}
-      <CalendarBarLink id={bar.id} to={bar.to} title={bar.title} label={bar.label} />
+      <CalendarBarLink
+        id={bar.id}
+        to={bar.to}
+        title={bar.title}
+        label={bar.label}
+        note={bar.note}
+      />
       {bar.roomAction && (
         <CalendarBarRoomAction id={bar.id} title={bar.title} roomAction={bar.roomAction} />
       )}

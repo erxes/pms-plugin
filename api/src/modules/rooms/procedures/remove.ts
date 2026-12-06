@@ -16,6 +16,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { lockRoom } from '../services/status.ts';
 import { assertNotReserved } from './rooms.ts';
+import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 /** Whether any row points at the room: what its foreign keys would refuse a delete over. */
 const hasHistory = async (tx: Tx, id: string) => {
@@ -73,8 +74,10 @@ export const remove = writes(PERMISSIONS.roomManage)
 
     const deleted = !(await hasHistory(tx, room.id));
 
-    if (deleted) await tx.delete(rooms).where(eq(rooms.id, room.id));
-    else {
+    if (deleted) {
+      await tx.delete(rooms).where(eq(rooms.id, room.id));
+      await removeNotesOf(tx, 'room', [room.id]);
+    } else {
       await tx
         .update(rooms)
         .set({ archivedAt: new Date(), sellable: false })

@@ -1,6 +1,7 @@
 import type { TRecordSlotProps } from 'erxes-ui';
 import { useMutation } from '@tanstack/react-query';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { Translations } from '~/components/Translations.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -25,7 +26,14 @@ export const ServiceTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 export const ServiceDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useService(contentId)}>{(service) => <ServiceDetails service={service} />}</Loaded>
+  <Loaded query={useService(contentId)}>
+    {(service) => (
+      <>
+        <RecordNotes subject={{ type: 'service', id: service.id }} />
+        <ServiceDetails service={service} />
+      </>
+    )}
+  </Loaded>
 );
 
 /** The description as a full-size tab: what guests read before they order. */

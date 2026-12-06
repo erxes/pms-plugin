@@ -5,7 +5,6 @@ export const roomLocationFields = (form: FormData) => ({
   building: text(form, 'building'),
   floor: text(form, 'floor'),
   sellable: checked(form, 'sellable'),
-  notes: text(form, 'notes'),
 });
 
 export const fieldsOf = (form: FormData) => ({

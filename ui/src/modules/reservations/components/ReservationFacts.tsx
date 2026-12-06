@@ -90,11 +90,6 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
           {reservation.cancelReason}
         </DetailRow>
       )}
-      {reservation.notes && (
-        <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
-          <span className="whitespace-pre-wrap">{reservation.notes}</span>
-        </DetailRow>
-      )}
     </DetailSection>
   );
 };
@@ -254,11 +249,6 @@ const StaySummary = ({ stay }: { stay: NonNullable<ReservationDetail['stay']> })
       <DetailRow label={t('ID checked')} icon={FIELD_ICONS.document}>
         <YesNo value={stay.idVerified} />
       </DetailRow>
-      {stay.notes && (
-        <DetailRow label={t('Notes')} icon={FIELD_ICONS.note}>
-          <span className="whitespace-pre-wrap">{stay.notes}</span>
-        </DetailRow>
-      )}
     </DetailSection>
   );
 };

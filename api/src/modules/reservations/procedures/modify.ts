@@ -46,7 +46,6 @@ const ModifyInput = z.object({
   groupName: Short.optional(),
   companyId: Id.nullable().optional(),
   specialRequests: Text.optional(),
-  notes: Text.optional(),
   externalReference: Short.nullable().optional(),
   waiveFee: z.boolean().default(false),
 });

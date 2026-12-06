@@ -58,7 +58,7 @@ describe('guests on a reservation', () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
-    const saved = await client.guest.create({ firstName: 'Bat', notes: 'Quiet room' });
+    const saved = await client.guest.create({ firstName: 'Bat', preferences: 'Quiet room' });
 
     setCoreDown(org, true);
 
@@ -69,7 +69,9 @@ describe('guests on a reservation', () => {
 
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       customerId: saved.customerId,
-      guests: [{ customerId: saved.customerId, name: 'Bat', notes: 'Quiet room', isPrimary: true }],
+      guests: [
+        { customerId: saved.customerId, name: 'Bat', preferences: 'Quiet room', isPrimary: true },
+      ],
     });
   });
 

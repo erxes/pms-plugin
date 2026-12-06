@@ -38,7 +38,6 @@ const checkInGroup = writes(PERMISSIONS.stayManage)
       return checkInReservation(tx, member, {
         reservationId: room.id,
         idVerified: input.idVerified,
-        notes: '',
       });
     });
 

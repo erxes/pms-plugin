@@ -1,6 +1,7 @@
 import { and, asc, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
+import type { Tx } from '#/db/client.ts';
 import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
 import { holds, reservations, stays } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
@@ -22,6 +23,22 @@ import {
 import { Night } from '#/modules/inventory/types/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import { fail } from '#/lib/errors.ts';
+import { NoteMark, noteMarksOf } from '#/modules/notes/services/marks.ts';
+
+/** The reservations on the chart's nights, from the first check-in. */
+const bookedIn = (tx: Tx, range: { propertyId: string; from: string; to: string }) =>
+  selectListed(tx)
+    .where(
+      and(
+        eq(reservations.propertyId, range.propertyId),
+        isNull(reservations.archivedAt),
+        lt(reservations.checkIn, range.to),
+        gt(reservations.checkOut, range.from),
+        inArray(reservations.status, ['pending', 'confirmed', 'checked_in', 'checked_out']),
+      ),
+    )
+    .orderBy(asc(reservations.checkIn), asc(reservations.id))
+    .limit(5000);
 
 const grid = reads(PERMISSIONS.reservationView)
   .route({
@@ -57,6 +74,8 @@ const grid = reads(PERMISSIONS.reservationView)
       nights: z.array(Night),
       /** The stay of each guest in house, so the chart moves or extends it. */
       stays: z.array(z.object({ id: z.string(), reservationId: z.string() })),
+      /** The reservations with notes of their own or of their group, by id. */
+      noteMarks: z.record(z.string(), NoteMark),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
@@ -67,6 +86,13 @@ const grid = reads(PERMISSIONS.reservationView)
 
     const property = await loadProperty(tx, input.propertyId);
     const { today } = await rulesFor(tx, member, property);
+
+    const booked = await bookedIn(tx, { propertyId: property.id, from: input.from, to: input.to });
+
+    const marks = await noteMarksOf(
+      tx,
+      booked.map(({ id }) => id),
+    );
 
     return {
       today,
@@ -81,18 +107,7 @@ const grid = reads(PERMISSIONS.reservationView)
         .where(and(eq(rooms.propertyId, property.id), isNull(rooms.archivedAt)))
         .orderBy(asc(rooms.building), asc(rooms.floor), asc(rooms.number))
         .limit(2000),
-      reservations: await selectListed(tx)
-        .where(
-          and(
-            eq(reservations.propertyId, property.id),
-            isNull(reservations.archivedAt),
-            lt(reservations.checkIn, input.to),
-            gt(reservations.checkOut, input.from),
-            inArray(reservations.status, ['pending', 'confirmed', 'checked_in', 'checked_out']),
-          ),
-        )
-        .orderBy(asc(reservations.checkIn), asc(reservations.id))
-        .limit(5000),
+      reservations: booked,
       blocks: await tx
         .select({
           id: roomBlocks.id,
@@ -140,6 +155,7 @@ const grid = reads(PERMISSIONS.reservationView)
         .select({ id: stays.id, reservationId: stays.reservationId })
         .from(stays)
         .where(and(eq(stays.propertyId, property.id), eq(stays.status, 'in_house'))),
+      noteMarks: Object.fromEntries(marks),
     };
   });
 

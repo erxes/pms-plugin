@@ -22,7 +22,6 @@ describe('room setup in bulk', () => {
         numbers,
         building: 'West',
         floor: '1',
-        notes: 'Accessible floor',
         sellable: false,
       }),
     ).resolves.toEqual({ count: numbers.length });
@@ -36,7 +35,6 @@ describe('room setup in bulk', () => {
         ...place,
         building: 'West',
         floor: '1',
-        notes: 'Accessible floor',
         state: 'vacant_clean',
         sellable: false,
       });

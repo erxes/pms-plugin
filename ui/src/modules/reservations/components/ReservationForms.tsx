@@ -142,7 +142,6 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
       companyId: text(form, 'companyId') || null,
       externalReference: text(form, 'externalReference') || null,
       specialRequests: text(form, 'specialRequests'),
-      notes: text(form, 'notes'),
     });
 
   return (
@@ -173,13 +172,6 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
         name="specialRequests"
         rows={2}
         defaultValue={reservation.specialRequests}
-      />
-      <RowTextarea
-        label={t('Notes')}
-        icon={FIELD_ICONS.note}
-        name="notes"
-        rows={2}
-        defaultValue={reservation.notes}
       />
     </PanelForm>
   );

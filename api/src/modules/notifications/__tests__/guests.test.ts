@@ -99,7 +99,7 @@ describe('messages to guests', () => {
     expect(corePortal(org)?.id).toBeTruthy();
   });
 
-  it('tells the guest about new dates, not about notes or a room assigned', async () => {
+  it('tells the guest about new dates, not about special requests or a room assigned', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client, 2);
@@ -112,7 +112,7 @@ describe('messages to guests', () => {
       confirm: true,
     });
 
-    await client.reservation.modify({ id: reservation.id, notes: 'Late arrival' });
+    await client.reservation.modify({ id: reservation.id, specialRequests: 'Late arrival' });
     await client.reservation.assignRoom({ id: reservation.id, roomId: place.rooms[0]?.id ?? '' });
     await client.reservation.modify({ id: reservation.id, checkOut: daysFromNow(6) });
     await runQueuedJobs(org);

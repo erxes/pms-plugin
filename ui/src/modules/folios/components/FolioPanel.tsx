@@ -12,6 +12,7 @@ import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money, RowButton } from '~/components/Cells.tsx';
 import { ActionsMenu, type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -184,7 +185,10 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
 };
 
 const FolioBody = ({ folio }: { folio: Folio }) => (
-  <WithActions actions={useDetailActions(folio)}>
+  <WithActions
+    actions={useDetailActions(folio)}
+    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} />}
+  >
     <Facts folio={folio} />
     <Totals folio={folio} />
   </WithActions>

@@ -86,7 +86,7 @@ describe('removing a room', () => {
       roomNumber: '101',
     });
 
-    await expect(client.room.update({ id, notes: 'Back in use' })).rejects.toMatchObject({
+    await expect(client.room.update({ id, floor: '2' })).rejects.toMatchObject({
       code: 'ROOM_ARCHIVED',
     });
     // Its number is free for a new room.

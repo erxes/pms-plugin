@@ -12,11 +12,12 @@ import { daysBetween, MAX_NIGHTS } from '#/lib/dates.ts';
 import { CancellationPolicy } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
 
-const { orgId, idempotencyKey, ...columns } = getTableColumns(reservations);
+// `notes` is the old free text, now in `pms_notes`: nothing reads it.
+const { orgId, idempotencyKey, notes, ...columns } = getTableColumns(reservations);
 
 export const reservationColumns = columns;
 
-type Hidden = 'orgId' | 'idempotencyKey';
+type Hidden = 'orgId' | 'idempotencyKey' | 'notes';
 
 export type ReservationRow = Omit<typeof reservations.$inferSelect, Hidden>;
 
@@ -26,6 +27,7 @@ export const Reservation = createSelectSchema(reservations, {
 }).omit({
   orgId: true,
   idempotencyKey: true,
+  notes: true,
 });
 
 export const ReservationListed = Reservation.extend({

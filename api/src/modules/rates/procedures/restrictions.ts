@@ -14,6 +14,7 @@ import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { loadRatePlan } from '#/modules/rates/services/quote.ts';
 import { restrictionColumns } from '#/modules/rates/services/restrictions.ts';
 import { reads, writes } from '#/orpc.ts';
+import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 const Restriction = createSelectSchema(rateRestrictions).omit({ orgId: true });
 
@@ -173,6 +174,7 @@ const remove = writes(PERMISSIONS.rateManage)
     const before = await loadRestriction(tx, input.id);
 
     await tx.delete(rateRestrictions).where(eq(rateRestrictions.id, before.id));
+    await removeNotesOf(tx, 'rate_restriction', [before.id]);
     await audit(tx, member, before.propertyId, { removed: before });
 
     return { id: before.id };

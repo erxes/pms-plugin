@@ -6,6 +6,7 @@ import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Loaded, PanelForm, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
@@ -142,6 +143,7 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={useOne(contentId)}>
       {(roomType) => (
         <>
+          <RecordNotes subject={{ type: 'room_type', id: roomType.id }} />
           {roomType.productId && <RoomTypePhotos productId={roomType.productId} />}
           <RoomTypeForm
             key={roomType.updatedAt.toString()}

@@ -51,6 +51,10 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   would need more rooms than are left.
 - **Every hold ends.** A hold has `expires_at`; a pending reservation keeps its room only until
   `held_until`. Both stop counting the moment they pass, with no clean-up job.
+- **Staff notes live in `pms_notes`.** One row per note, keyed by the record it is about
+  (`subject_type`, `subject_id`), never copied to another record; a panel reads related records'
+  notes through `note.forRecord`. The old `notes` columns are no longer read or written and stay
+  in place.
 - **A reservation needs no room number.** It books a room type; the room is assigned any time up
   to check-in.
 - **A guest is a core customer.** The booker and every guest on a reservation are core customers,

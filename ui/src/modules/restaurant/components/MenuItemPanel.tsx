@@ -14,6 +14,7 @@ import {
   RowInput,
   RowSelect,
 } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { TextRow } from '~/components/TextRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optional, optionalInt, stringOf, text } from '~/lib/form.ts';
@@ -82,7 +83,14 @@ const MenuItemDetails = ({ item }: { item: OutletItem }) => {
 };
 
 export const MenuItemDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useMenuItem(contentId)}>{(item) => <MenuItemDetails item={item} />}</Loaded>
+  <Loaded query={useMenuItem(contentId)}>
+    {(item) => (
+      <>
+        <RecordNotes subject={{ type: 'outlet_item', id: item.id }} />
+        <MenuItemDetails item={item} />
+      </>
+    )}
+  </Loaded>
 );
 
 /** The outlets a new line may go on: the one it was added from, or the sidebar property's. */

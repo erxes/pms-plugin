@@ -2,7 +2,7 @@ import { Button, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useLabel } from '~/lib/format.ts';
-import type { GridReservation, GridRoom } from '@/calendar/types/grid.ts';
+import type { GridReservation, GridRoom, ListedGrid } from '@/calendar/types/grid.ts';
 import { CalendarBookingList } from './CalendarBookingList.tsx';
 
 type Choice = Pick<GridRoom, 'id' | 'number' | 'state'>;
@@ -56,7 +56,7 @@ const RoomChoices = ({
 
 export const CalendarUnassigned = ({
   reservations,
-  rooms,
+  grid,
   shown,
   onToggle,
   editable,
@@ -69,7 +69,7 @@ export const CalendarUnassigned = ({
   assign,
 }: {
   reservations: GridReservation[];
-  rooms: GridRoom[];
+  grid: ListedGrid;
   shown: boolean;
   onToggle: () => void;
   editable: boolean;
@@ -112,7 +112,7 @@ export const CalendarUnassigned = ({
           )}
           <CalendarBookingList
             reservations={reservations}
-            rooms={rooms}
+            grid={grid}
             empty={t('calendar-no-unassigned', 'No unassigned reservations.')}
             renderAction={
               editable

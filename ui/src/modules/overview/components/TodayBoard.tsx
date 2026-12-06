@@ -6,10 +6,11 @@ import {
   BookingListSkeleton,
 } from '~/modules/reservations/components/BookingList.tsx';
 import { ARRIVALS, DEPARTURES, OVERDUE } from '@/frontdesk/constants/queues.ts';
+import type { Board } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
+import { NoteMark } from '~/components/NoteMark.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import type { ReservationListed } from '~/lib/api.ts';
 import { propertySearch } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
@@ -21,7 +22,7 @@ const QueuePreview = ({
   propertyId,
   today,
 }: {
-  rows: ReservationListed[] | undefined;
+  rows: Board['arrivals'] | undefined;
   queue: typeof ARRIVALS | typeof DEPARTURES | typeof OVERDUE;
   propertyId: string;
   today?: string;
@@ -49,7 +50,12 @@ const QueuePreview = ({
           rows={rows.slice(0, PREVIEW_ROWS)}
           empty={{ icon: queue.icon, title: t(queue.empty), hint: t(queue.hint) }}
           day={queue.key === 'departures' ? 'checkOut' : 'checkIn'}
-          renderGuest={(row) => <GuestName name={row.guestName} />}
+          renderGuest={(row) => (
+            <>
+              <GuestName name={row.guestName} />
+              {row.note && <NoteMark mark={row.note} className="ml-1.5 align-text-bottom" />}
+            </>
+          )}
           late={today ? (row) => row.checkIn < today : undefined}
         />
       ) : rows ? (

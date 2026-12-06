@@ -111,7 +111,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] 
         </TextCell>
       ),
     ),
-    column<Task>('notes', t('Notes'), FIELD_ICONS.note, 200, (row) => (
+    column<Task>('notes', t('Work notes'), FIELD_ICONS.note, 200, (row) => (
       <TextCell>{row.notes}</TextCell>
     )),
   ];

@@ -54,16 +54,19 @@ const BUTTONS = 3;
 /**
  * A detail under its actions. The first action is what the member most likely does next and
  * is the filled button, the next two quiet ones; the rest, and every destructive one, are in
- * the ··· menu. One with a form swaps the detail for it.
+ * the ··· menu. One with a form swaps the detail for it. `top` (the record's notes) stays above
+ * both, so it is still in view while a form is open.
  */
 export const WithActions = ({
   actions,
   children,
+  top,
   openAction,
   onActionClosed,
 }: {
   actions: DetailAction[];
   children: ReactNode;
+  top?: ReactNode;
   openAction?: string;
   onActionClosed?: () => void;
 }) => {
@@ -85,18 +88,22 @@ export const WithActions = ({
     if (held !== current.key) setHeld(current.key);
 
     return (
-      <DetailSection title={current.label} icon={current.icon}>
-        {current.form(() => {
-          setActive(null);
-          setHeld(null);
-          onActionClosed?.();
-        })}
-      </DetailSection>
+      <>
+        {top}
+        <DetailSection title={current.label} icon={current.icon}>
+          {current.form(() => {
+            setActive(null);
+            setHeld(null);
+            onActionClosed?.();
+          })}
+        </DetailSection>
+      </>
     );
   }
 
   return (
     <>
+      {top}
       {shown.length > 0 && (
         <div className="flex flex-wrap items-center gap-1.5 px-3 pt-3">
           {buttons.map((action, index) => (

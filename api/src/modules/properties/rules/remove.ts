@@ -7,6 +7,7 @@ import { holds } from '#/db/schema/reservations.ts';
 import { outletHalls, outletItems, outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { services } from '#/db/schema/services.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
+import { removePropertyNotes } from '#/modules/notes/services/notes.ts';
 
 /**
  * Deletes a property with its setup: housekeeping and maintenance, unexpired holds, rate plans
@@ -42,4 +43,5 @@ export const removeProperty = async (tx: Tx, propertyId: string) => {
   await tx.delete(outlets).where(eq(outlets.propertyId, propertyId));
   await tx.delete(websiteAccess).where(eq(websiteAccess.propertyId, propertyId));
   await tx.delete(properties).where(eq(properties.id, propertyId));
+  await removePropertyNotes(tx, propertyId);
 };

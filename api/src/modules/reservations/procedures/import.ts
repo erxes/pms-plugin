@@ -10,6 +10,7 @@ import { callsCore } from '#/orpc.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { queueFolio } from '#/modules/accounting/queue.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan } from '#/modules/rates/services/quote.ts';
 import { changeRoomStatus } from '#/modules/rooms/services/status.ts';
@@ -50,7 +51,6 @@ const importStay = async (
       checkedOutAt: inHouse ? null : input.checkedOutAt,
       checkedInBy: member.userId,
       checkedOutBy: inHouse ? null : member.userId,
-      notes: 'Imported',
     })
     .returning({ id: stays.id });
 
@@ -196,7 +196,6 @@ export const importReservation = async (
       depositAmount: 0,
       cancellationPolicy: plan.cancellationPolicy,
       specialRequests: input.specialRequests,
-      notes: input.notes,
       externalReference: input.externalReference,
       idempotencyKey: keyOf(input.externalReference),
       confirmedAt: input.confirmedAt,
@@ -214,6 +213,7 @@ export const importReservation = async (
     guests: party.guests,
     hasPrimary: false,
   });
+  await addTypedNote(tx, member, { type: 'reservation', id: reservation.id }, input.notes);
 
   if (STAYED.has(input.status) && input.roomId && input.checkedInAt) {
     await importStay(tx, member, reservation, {

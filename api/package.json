@@ -20,6 +20,7 @@
     "./deposit": "./src/modules/reservations/rules/deposit.ts",
     "./outline": "./src/modules/restaurant/rules/outline.ts",
     "./stay-dates": "./src/modules/stays/rules/departure.ts",
+    "./note-limits": "./src/modules/notes/rules/limits.ts",
     "./languages": "./src/lib/translations.ts",
     "./translations": "./src/manifest/translations.ts",
     "./website-groups": "./src/modules/website/rules/groups.ts"

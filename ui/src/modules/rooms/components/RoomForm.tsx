@@ -1,13 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import {
-  DetailRow,
-  PanelForm,
-  RowInput,
-  RowSelect,
-  RowSwitch,
-  RowTextarea,
-} from '~/components/Panel.tsx';
+import { DetailRow, PanelForm, RowInput, RowSelect, RowSwitch } from '~/components/Panel.tsx';
 import type { Room } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
@@ -88,13 +81,6 @@ export const RoomFields = ({ room }: { room?: Room }) => {
         name="sellable"
         hint={t('sellable-hint', 'Off: guests can’t book it')}
         defaultChecked={room?.sellable ?? true}
-      />
-      <RowTextarea
-        label={t('Notes')}
-        icon={FIELD_ICONS.note}
-        name="notes"
-        rows={3}
-        defaultValue={room?.notes}
       />
     </>
   );

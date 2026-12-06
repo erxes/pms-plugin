@@ -2062,5 +2062,22 @@
   "group-stage-inquiry": "Лавлагаа · өрөө захиалаагүй",
   "group-stage-held": "{{deadline}} хүртэл түр барьсан",
   "group-stage-expired": "Түр барилтын хугацаа {{deadline}} дууссан · өрөөнүүд чөлөөлөгдсөн",
-  "group-hold-action": "Хугацаатай түр барих…"
+  "group-hold-action": "Хугацаатай түр барих…",
+  "Add note": "Тэмдэглэл нэмэх",
+  "Important": "Чухал",
+  "No notes": "Тэмдэглэл алга",
+  "Edit note": "Тэмдэглэл засах",
+  "Delete note": "Тэмдэглэл устгах",
+  "delete-note": "Энэ тэмдэглэлийг устгах уу?",
+  "note-save-keys": "Ctrl+Enter, Mac дээр ⌘Enter дарж хадгална.",
+  "note-edited": "засварласан {{time}}",
+  "Add group note": "Бүлгийн тэмдэглэл нэмэх",
+  "Reservation notes": "Захиалгын тэмдэглэл",
+  "Group notes": "Бүлгийн тэмдэглэл",
+  "Room notes": "Өрөөний тэмдэглэл",
+  "Guest notes": "Зочны тэмдэглэл",
+  "group-notes-hint": "Бүлгийн тэмдэглэл бүлгийн өрөө бүрийн Тэмдэглэл хэсэгт харагдана.",
+  "note-mark": "Тэмдэглэлтэй",
+  "note-mark-important": "Чухал тэмдэглэлтэй",
+  "Work notes": "Ажлын тэмдэглэл"
 }

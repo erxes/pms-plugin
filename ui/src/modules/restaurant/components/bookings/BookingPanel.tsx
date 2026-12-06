@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
@@ -136,7 +137,14 @@ const WithOutlet = ({ booking }: { booking: TableBooking }) => (
 
 /** The Detail tab: when, where and who, the next steps, and changing the booking. */
 export const BookingDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useBooking(contentId)}>{(booking) => <WithOutlet booking={booking} />}</Loaded>
+  <Loaded query={useBooking(contentId)}>
+    {(booking) => (
+      <>
+        <RecordNotes subject={{ type: 'table_booking', id: booking.id }} />
+        <WithOutlet booking={booking} />
+      </>
+    )}
+  </Loaded>
 );
 
 /** What the timeline or a table hands the draft: the outlet, and where and when it starts. */

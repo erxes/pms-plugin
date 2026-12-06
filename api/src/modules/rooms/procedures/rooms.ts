@@ -16,7 +16,9 @@ import {
 } from '#/modules/listFilter.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
-import { changesSomething, Id, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
+import { changesSomething, Id, NOTHING_TO_CHANGE, Short } from '#/lib/validation.ts';
+import { NoteText } from '#/modules/notes/models/model.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   changeRoomStatus,
@@ -38,7 +40,6 @@ const Fields = z.object({
   building: Short.optional(),
   floor: Short.optional(),
   sellable: z.boolean().optional(),
-  notes: Text.optional(),
 });
 
 const numberTaken = (number: string) => (error: unknown) => {
@@ -160,9 +161,9 @@ const create = writes(PERMISSIONS.roomManage)
     summary:
       'Add a room to a property under one of its room types; the number must be unique in the property',
   })
-  .input(Fields.extend({ propertyId: Id }))
+  .input(Fields.extend({ propertyId: Id, notes: NoteText.optional() }))
   .output(Room)
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input: { notes, ...input }, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
 
     await typeIn(tx, input.roomTypeId, property.id);
@@ -173,7 +174,11 @@ const create = writes(PERMISSIONS.roomManage)
       .returning({ id: rooms.id })
       .catch(numberTaken(input.number));
 
-    return roomWithState(tx, found(saved, 'room').id, todayIn(property.timezone));
+    const { id } = found(saved, 'room');
+
+    await addTypedNote(tx, member, { type: 'room', id }, notes);
+
+    return roomWithState(tx, id, todayIn(property.timezone));
   });
 
 const createMany = writes(PERMISSIONS.roomManage)

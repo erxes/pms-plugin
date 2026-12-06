@@ -3,6 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { type TRecordSlotProps, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { type DetailAction, WithActions } from '~/components/Actions.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { Money, RowButton, Stay } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { RecordRow } from '~/components/RecordRows.tsx';
@@ -83,7 +84,10 @@ const Made = ({ booking }: Props) => {
 };
 
 const Detail = ({ booking }: Props) => (
-  <WithActions actions={useRetry(booking)}>
+  <WithActions
+    actions={useRetry(booking)}
+    top={<RecordNotes subject={{ type: 'channel_booking', id: booking.id }} />}
+  >
     <BookingFacts booking={booking} />
     <Made booking={booking} />
   </WithActions>

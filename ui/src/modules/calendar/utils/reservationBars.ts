@@ -41,6 +41,8 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
   view.grid.reservations
     .filter((row) => row.roomId === roomId && (roomId !== null || row.roomTypeId === typeId))
     .flatMap((row): Bar[] => {
+      const note = view.grid.noteMarks[row.id];
+
       const span = spanOf(
         { from: view.from, days: view.columns.length },
         row.checkIn,
@@ -59,6 +61,7 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
               to: RECORDS.reservation.path(row.id),
               roomAction: roomActionOf(view, row),
               drag: dragOf(view, row),
+              ...(note && { note }),
               ...span,
             },
           ]

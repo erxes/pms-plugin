@@ -18,6 +18,7 @@ import {
   accommodationProcedures,
   availabilityProcedures,
 } from '#/modules/inventory/procedures/search.ts';
+import { noteProcedures } from '#/modules/notes/procedures/notes.ts';
 import { mtoProcedures } from '#/modules/mto/procedures/mto.ts';
 import { maintenanceProcedures } from '#/modules/maintenance/procedures/orders.ts';
 import { propertyBankTransferProcedures } from '#/modules/properties/procedures/bankTransfer.ts';
@@ -85,6 +86,7 @@ export const router = {
   inventoryHold: { ...holdProcedures, ...holdConfirmProcedures },
   inventory: oversoldProcedures,
   guest: guestProcedures,
+  note: noteProcedures,
   reservation: {
     ...reservationProcedures,
     ...createProcedures,

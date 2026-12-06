@@ -14,6 +14,7 @@ import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
 import { READY } from '@/rooms/constants/pickers.ts';
 import { DayText, Money, RowButton } from '~/components/Cells.tsx';
+import { NoteMark } from '~/components/NoteMark.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
@@ -125,8 +126,11 @@ export const DeskRow = ({
             {row.groupName}
           </span>
         )}
-        <span className="text-xs text-muted-foreground tabular-nums">
-          <RowButton onClick={() => show()}>{row.number}</RowButton>
+        <span className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+          <RowButton onClick={() => show()}>
+            {row.number}
+            {row.note && <NoteMark mark={row.note} className="ml-1.5 align-text-bottom" />}
+          </RowButton>
         </span>
         {row.ota && <OtaBadge ota={row.ota} reference={row.externalReference} />}
       </div>

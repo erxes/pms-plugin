@@ -290,11 +290,15 @@ describe('events from core', () => {
     await expect(deliver(org, 'core.customer.merged', merged)).resolves.toBe(204);
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       customerId: kept.id,
-      guests: [{ customerId: kept.id, notes: 'Vegan' }],
+      guests: [{ customerId: kept.id }],
     });
     await expect(client.guest.list({})).resolves.toMatchObject({
-      items: [{ customerId: kept.id, notes: 'Vegan' }],
+      items: [{ customerId: kept.id }],
     });
+
+    const { groups } = await client.note.forRecord({ subject: { type: 'guest', id: kept.id } });
+
+    expect(groups.flatMap((group) => group.notes.map((note) => note.body))).toEqual(['Vegan']);
   });
 
   it("keeps a merged customer's online bookings under the one erxes kept", async () => {

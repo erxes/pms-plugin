@@ -1,9 +1,10 @@
+import type { ReactNode } from 'react';
 import { useTimezone } from '~/lib/property.tsx';
 import { useFormat, useMoney } from 'erxes-ui';
 import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
 
-export const RowButton = ({ onClick, children }: { onClick: () => void; children: string }) => (
+export const RowButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
   <button type="button" className="font-medium hover:underline" onClick={onClick}>
     {children}
   </button>

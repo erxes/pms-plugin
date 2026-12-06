@@ -9,6 +9,7 @@ import {
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
+import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -36,12 +37,15 @@ export const RestrictionDetail = ({ contentId }: TRecordSlotProps) => {
   return (
     <Loaded query={useRestriction(contentId)}>
       {(restriction) => (
-        <RestrictionForm
-          key={restriction.updatedAt.toString()}
-          restriction={restriction}
-          propertyId={restriction.propertyId}
-          readOnly={!can('pms.rate.manage')}
-        />
+        <>
+          <RecordNotes subject={{ type: 'rate_restriction', id: restriction.id }} />
+          <RestrictionForm
+            key={restriction.updatedAt.toString()}
+            restriction={restriction}
+            propertyId={restriction.propertyId}
+            readOnly={!can('pms.rate.manage')}
+          />
+        </>
       )}
     </Loaded>
   );

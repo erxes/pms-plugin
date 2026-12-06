@@ -11,6 +11,7 @@ import { fail } from '#/lib/errors.ts';
 import { nightsOf } from '#/lib/dates.ts';
 import { Day, Id, Money, Short, Text } from '#/lib/validation.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { NoteText } from '#/modules/notes/models/model.ts';
 import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
 import { eq } from 'drizzle-orm';
 import { reservationColumns } from '../models/model.ts';
@@ -60,7 +61,8 @@ export const Imported = z
     discount: Money.default(0),
     groupName: Short.default(''),
     specialRequests: Text.default(''),
-    notes: Text.default(''),
+    /** The first staff note on the reservation. */
+    notes: NoteText.default(''),
     cancelReason: Short.default(''),
     createdAt: At,
     confirmedAt: At.nullable().default(null),

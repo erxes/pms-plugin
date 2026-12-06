@@ -10,16 +10,19 @@ import { fail, found, fromCore } from '#/lib/errors.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { Email, Id, Short, Text } from '#/lib/validation.ts';
+import { NoteText } from '#/modules/notes/models/model.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { customerCopy } from '#/modules/sync/copies.ts';
 
-const { orgId, syncedAt, ...columns } = getTableColumns(customers);
+// `notes` is the old free text, now a guest note in `pms_notes`: nothing reads it.
+const { orgId, syncedAt, notes, ...columns } = getTableColumns(customers);
 
 export const guestColumns = columns;
 
-export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt'>;
+export type GuestRow = Omit<typeof customers.$inferSelect, 'orgId' | 'syncedAt' | 'notes'>;
 
 export const Guest = createSelectSchema(customers)
-  .omit({ orgId: true, syncedAt: true })
+  .omit({ orgId: true, syncedAt: true, notes: true })
   .extend({ personalHidden: z.boolean() });
 
 export const Profile = z.object({
@@ -27,7 +30,6 @@ export const Profile = z.object({
   documentType: Short.optional(),
   documentNumber: Short.optional(),
   preferences: Text.optional(),
-  notes: Text.optional(),
 });
 
 export type Profile = z.infer<typeof Profile>;
@@ -35,6 +37,8 @@ export type Profile = z.infer<typeof Profile>;
 const Phone = z.union([z.string().trim().min(3).max(40), z.literal('')]);
 
 export const NewGuest = Profile.extend({
+  /** The guest's first staff note; later ones go through `note.add`. */
+  notes: NoteText.optional(),
   firstName: z.string().trim().min(1).max(100),
   lastName: z.string().trim().max(100).default(''),
   email: Email.default(''),
@@ -130,8 +134,10 @@ const given = (own: Partial<Profile>): Partial<Profile> => ({
   ...(own.documentType && { documentType: own.documentType }),
   ...(own.documentNumber && { documentNumber: own.documentNumber }),
   ...(own.preferences && { preferences: own.preferences }),
-  ...(own.notes && { notes: own.notes }),
 });
+
+/** What a new guest's form typed about them: their profile and a first note. */
+type Typed = Partial<Profile> & { notes?: string | undefined };
 
 export const linkCustomer = async (
   tx: Tx,
@@ -167,7 +173,7 @@ export const linkCustomer = async (
 export interface Linked {
   customerId: string;
   customer: Customer | null;
-  own: Partial<Profile>;
+  own: Typed;
 }
 
 export const knownGuests = async (org: string, ids: string[]) => {
@@ -220,3 +226,9 @@ export const saveLinks = (tx: Tx, org: string, linked: Linked[]) =>
   inOrder(linked, async ({ customer, own }) => {
     if (customer) await linkCustomer(tx, org, customer, own);
   });
+
+/** Adds the first note typed with each new guest. A guest picked from the list brings none. */
+export const addGuestNotes = (tx: Tx, member: PluginMember, linked: Linked[]) =>
+  inOrder(linked, ({ customerId, own }) =>
+    addTypedNote(tx, member, { type: 'guest', id: customerId }, own.notes),
+  );

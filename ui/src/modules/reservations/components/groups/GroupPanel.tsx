@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { groupStageOf } from '@/reservations/utils/groupStage.ts';
 import { DetailSection, Loaded } from '~/components/Panel.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { AddNote } from '~/components/RecordNotes.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { RecordRow } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -143,9 +144,19 @@ export const GroupPanel = ({
   const { t } = useTranslation('pms');
   const group = { propertyId: reservation.propertyId, groupId };
   const query = useQuery(orpc.reservation.getGroup.queryOptions({ input: group }));
+  const { can } = useAccess();
 
   return (
     <>
+      {/* The group's notes already show under Notes at the top of the panel; this only adds one. */}
+      {can('pms.reservation.manage') && (
+        <div className="flex min-w-0 flex-col gap-1 px-3 py-2">
+          <AddNote subject={{ type: 'group', id: groupId }} label={t('Add group note')} />
+          <p className="px-1 text-xs text-muted-foreground">
+            {t('group-notes-hint', 'A group note shows in the Notes of every room in the group.')}
+          </p>
+        </div>
+      )}
       <DetailSection title={t('Group deposit')} icon={FIELD_ICONS.amount}>
         <Loaded query={query}>{(data) => <GroupDeposit data={data} group={group} />}</Loaded>
       </DetailSection>
