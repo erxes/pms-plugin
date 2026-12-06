@@ -1,0 +1,58 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { ALL, clientAs, hotel, newOrg, staffIn } from '#/test/helpers.ts';
+
+describe('property access', () => {
+  it('owner and admin see every property', async () => {
+    const org = newOrg();
+
+    for (const role of ['owner', 'admin']) {
+      const { properties } = await clientAs(org, [], `user-${role}`, role).settings.me();
+
+      expect(properties).toEqual({ all: true, propertyId: null });
+    }
+  });
+
+  it('a member with pms.property.all sees every property', async () => {
+    const { properties } = await clientAs(newOrg(), ['pms.property.all']).settings.me();
+
+    expect(properties).toEqual({ all: true, propertyId: null });
+  });
+
+  it('an assigned member works only in their property', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    const place = await hotel(owner);
+
+    await owner.staff.assign({ userId: 'clerk', propertyId: place.property.id });
+
+    const clerk = clientAs(
+      org,
+      ALL.filter((action) => action !== 'pms.property.all'),
+      'clerk',
+    );
+
+    expect((await clerk.settings.me()).properties).toEqual({
+      all: false,
+      propertyId: place.property.id,
+    });
+  });
+
+  it('an unassigned member has no property', async () => {
+    const org = newOrg();
+    const clerk = await staffIn(org, null, 'clerk');
+
+    expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
+  });
+
+  it('a property removal drops its assignments', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    const place = await hotel(owner);
+    const clerk = await staffIn(org, place.property.id, 'clerk');
+
+    await owner.property.remove({ id: place.property.id });
+
+    expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
+    expect((await owner.staff.list()).items).toEqual([]);
+  });
+});

@@ -302,6 +302,13 @@
       "when": 1796555422445,
       "tag": "0042_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796585789541,
+      "tag": "0043_member_properties",
+      "breakpoints": true
     }
   ]
 }

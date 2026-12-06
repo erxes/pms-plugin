@@ -106,6 +106,7 @@ describe('the signed-in member', () => {
       userId: 'user-1',
       permissions: granted,
       readOnly: false,
+      properties: { all: false, propertyId: null },
     });
   });
 });

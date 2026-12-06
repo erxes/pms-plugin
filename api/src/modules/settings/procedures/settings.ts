@@ -2,7 +2,7 @@ import { eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import {
   GUEST_DETAILS,
@@ -13,6 +13,7 @@ import {
   settings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
+import { accessOf } from '#/modules/access/services/access.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
 import {
@@ -278,13 +279,28 @@ const usage = reads(PERMISSIONS.view)
 
 const me = signedIn
   .route({
-    summary: "Get the signed-in member's user id, PMS permissions and whether they are read-only",
+    summary:
+      "Get the signed-in member's user id, PMS permissions, the properties they work in and whether they are read-only",
   })
-  .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
-  .handler(({ context: { member } }) => ({
-    userId: member.userId,
-    permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
-    readOnly: !member.canChange(),
-  }));
+  .output(
+    z.object({
+      userId: z.string(),
+      permissions: z.array(z.string()),
+      readOnly: z.boolean(),
+      properties: z.object({ all: z.boolean(), propertyId: z.string().nullable() }),
+    }),
+  )
+  .handler(async ({ context: { member } }) => {
+    const access = await withOrg(member.orgId, (tx) => accessOf(tx, member));
+
+    return {
+      userId: member.userId,
+      permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
+      readOnly: !member.canChange(),
+      properties: access.all
+        ? { all: true, propertyId: null }
+        : { all: false, propertyId: access.propertyId },
+    };
+  });
 
 export const settingsProcedures = { get, update, usage, me };

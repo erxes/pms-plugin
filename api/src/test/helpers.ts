@@ -9,11 +9,16 @@ import { router } from '#/router.ts';
 
 export const ALL: string[] = Object.values(PERMISSIONS);
 
-export const clientAs = (orgId: string, permissions: string[] = ALL, userId = `user-${orgId}`) => {
+export const clientAs = (
+  orgId: string,
+  permissions: string[] = ALL,
+  userId = `user-${orgId}`,
+  role = 'member',
+) => {
   const member: PluginMember = {
     userId,
     orgId,
-    role: 'member',
+    role,
     permissions,
     can: (action) => permissions.includes(action),
     tier: 'pro',
@@ -27,6 +32,26 @@ export const clientAs = (orgId: string, permissions: string[] = ALL, userId = `u
 };
 
 export type Client = ReturnType<typeof clientAs>;
+
+/**
+ * A member with every permission but `pms.property.all`, assigned by an owner to `propertyId`
+ * (to no property when null).
+ */
+export const staffIn = async (
+  orgId: string,
+  propertyId: string | null,
+  userId = `staff-${randomUUID().slice(0, 8)}`,
+) => {
+  if (propertyId) {
+    await clientAs(orgId, ALL, `owner-${orgId}`, 'owner').staff.assign({ userId, propertyId });
+  }
+
+  return clientAs(
+    orgId,
+    ALL.filter((action) => action !== PERMISSIONS.propertyAll),
+    userId,
+  );
+};
 
 export const newOrg = () => `org-${randomUUID().slice(0, 8)}`;
 

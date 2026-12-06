@@ -55,6 +55,7 @@ const Field = (...fields: [string, ...string[]]) => z.object({ field: z.enum(fie
 export const ERRORS = {
   // Who may call.
   NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }) },
+  PROPERTY_ACCESS: { status: 403, data: z.object({ propertyId: z.string().nullable() }) },
   READ_ONLY: { status: 402 },
   BANK_ACCOUNT_CHANGED: { status: 409 },
   API_OFF: { status: 403 },
