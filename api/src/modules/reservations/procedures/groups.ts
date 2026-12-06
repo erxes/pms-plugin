@@ -1,20 +1,26 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { and, asc, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
-import { folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { Id, Money, Name } from '#/lib/validation.ts';
 import { Folio, openFolio } from '#/modules/folios/models/model.ts';
-import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
+import { Totals } from '#/modules/folios/services/balances.ts';
 import { GuestRef, resolveGuests } from '#/modules/guests/link.ts';
 import { callsCore, needs, reads, writes } from '#/orpc.ts';
-import { ReservationListed, type ReservationRow, selectListed } from '../models/model.ts';
-import { GroupDeposit, groupDepositOf, setDeposit } from '../services/groupDeposits.ts';
-import { GroupRef, inGroup, lockGroup, lockGroupInventory } from '../services/groups.ts';
+import { ReservationListed, type ReservationRow } from '../models/model.ts';
+import {
+  depositFrom,
+  GroupDeposit,
+  groupDepositOf,
+  groupMasterOf,
+  groupRoomsOf,
+  setDeposit,
+} from '../services/groupDeposits.ts';
+import { GroupRef, lockGroup, lockGroupInventory } from '../services/groups.ts';
 import { Booking, createReservation } from './create.ts';
 import { setRoomingList } from './rooming.ts';
 import { confirmHeld } from './lifecycle.ts';
@@ -39,7 +45,7 @@ const GroupBooking = Booking.pick({
   customerId: Id.optional(),
   masterFolio: z.boolean().default(false),
   /** The deposit the whole group pays to its master folio, opened for it. */
-  depositRequired: Money.optional(),
+  depositRequired: Money.min(1).optional(),
   idempotencyKey: z.uuid().optional(),
 });
 
@@ -157,7 +163,8 @@ const Master = Folio.pick({ id: true, number: true, currency: true, status: true
 
 const getGroup = reads(PERMISSIONS.reservationView)
   .route({
-    summary: 'Get the group rooming list and, for members who can view folios, its master bill',
+    summary:
+      'Get the group rooming list and deposit figures and, for members who can view folios, its master bill',
   })
   .input(GroupRef)
   .output(
@@ -168,23 +175,16 @@ const getGroup = reads(PERMISSIONS.reservationView)
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
-    const rooms = await selectListed(tx)
-      .where(inGroup(input))
-      .orderBy(asc(reservations.number), asc(reservations.id));
+    const rooms = await groupRoomsOf(tx, input);
 
     found(rooms[0], 'reservation');
 
-    const [master] = member.can(PERMISSIONS.folioView)
-      ? await tx
-          .select()
-          .from(folios)
-          .where(and(eq(folios.propertyId, input.propertyId), eq(folios.groupId, input.groupId)))
-      : [];
+    const master = await groupMasterOf(tx, input);
 
     return {
       rooms,
-      masterFolio: master ? { ...master, totals: await totalOf(tx, master.id) } : null,
-      deposit: await groupDepositOf(tx, input),
+      masterFolio: member.can(PERMISSIONS.folioView) ? master : null,
+      deposit: await depositFrom(tx, input, rooms, master),
     };
   });
 
@@ -193,7 +193,7 @@ const setGroupDeposit = writes(PERMISSIONS.reservationManage)
     summary:
       'Set or clear the deposit a group pays to its master folio, opening that folio; amount in minor units',
   })
-  .input(GroupRef.extend({ required: Money.nullable() }))
+  .input(GroupRef.extend({ required: Money.min(1).nullable() }))
   .output(GroupDeposit)
   .handler(async ({ input: { required, ...group }, context: { tx, member } }) => {
     await setDeposit(tx, member, group, required);

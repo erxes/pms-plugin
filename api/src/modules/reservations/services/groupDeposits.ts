@@ -5,13 +5,13 @@ import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { groups } from '#/db/schema/groups.ts';
-import { roomTypes } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { found } from '#/lib/errors.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { Id, Money } from '#/lib/validation.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
-import { totalOf } from '#/modules/folios/services/balances.ts';
+import { type Totals, totalOf } from '#/modules/folios/services/balances.ts';
 import { masterFolioOf } from '#/modules/folios/services/groups.ts';
+import { type ReservationRow, selectListed } from '../models/model.ts';
 import { type GroupRef, inGroup, lockGroup } from './groups.ts';
 
 type Group = z.infer<typeof GroupRef>;
@@ -27,7 +27,7 @@ const DepositShare = z.object({
 
 export const GroupDeposit = z.object({
   /** What staff asked the group to pay; null when the group needs no deposit. */
-  required: Money.nullable(),
+  required: Money.min(1).nullable(),
   /** The members' rate-plan deposits, rooms cancelled or not arrived left out. */
   calculated: z.int(),
   /** Paid minus refunded on the group's master folio, never on the room folios. */
@@ -40,6 +40,34 @@ export const GroupDeposit = z.object({
 
 export type GroupDeposit = z.infer<typeof GroupDeposit>;
 
+/** The statuses of a room the group still has booked or staying. */
+const LIVE: readonly ReservationRow['status'][] = ['pending', 'confirmed', 'checked_in'];
+
+type Member = Pick<
+  ReservationRow,
+  'id' | 'number' | 'status' | 'currency' | 'price' | 'totalAmount' | 'depositAmount'
+> & { roomTypeName: string };
+
+type Master = { id: string; currency: string; totals: Totals } | null;
+
+/** The group's rooms, lowest number first. */
+export const groupRoomsOf = (tx: Tx, group: Group) =>
+  selectListed(tx).where(inGroup(group)).orderBy(asc(reservations.number), asc(reservations.id));
+
+export const groupMasterOf = async (tx: Tx, group: Group) => {
+  const [master] = await tx
+    .select({
+      id: folios.id,
+      number: folios.number,
+      currency: folios.currency,
+      status: folios.status,
+    })
+    .from(folios)
+    .where(and(eq(folios.propertyId, group.propertyId), eq(folios.groupId, group.groupId)));
+
+  return master ? { ...master, totals: await totalOf(tx, master.id) } : null;
+};
+
 const requirementOf = async (tx: Tx, group: Group) => {
   const [row] = await tx
     .select({ depositRequired: groups.depositRequired })
@@ -49,44 +77,28 @@ const requirementOf = async (tx: Tx, group: Group) => {
   return row?.depositRequired ?? null;
 };
 
-export const groupDepositOf = async (tx: Tx, group: Group): Promise<GroupDeposit> => {
-  const members = await tx
-    .select({
-      reservationId: reservations.id,
-      number: reservations.number,
-      status: reservations.status,
-      currency: reservations.currency,
-      price: reservations.price,
-      roomTypeName: roomTypes.name,
-      total: reservations.totalAmount,
-      deposit: reservations.depositAmount,
-    })
-    .from(reservations)
-    .innerJoin(roomTypes, eq(roomTypes.id, reservations.roomTypeId))
-    .where(inGroup(group))
-    .orderBy(asc(reservations.number), asc(reservations.id));
-
+/** The figures from rooms and a master folio the caller already loaded. */
+export const depositFrom = async (
+  tx: Tx,
+  group: Group,
+  members: Member[],
+  master: Master,
+): Promise<GroupDeposit> => {
   const first = found(members[0], 'reservation');
-
-  const [master] = await tx
-    .select({ id: folios.id, currency: folios.currency })
-    .from(folios)
-    .where(and(eq(folios.propertyId, group.propertyId), eq(folios.groupId, group.groupId)));
 
   const shares = members
     .filter(({ status }) => status !== 'cancelled' && status !== 'no_show')
-    .map(({ reservationId, number, roomTypeName, price, total, deposit }) => ({
-      reservationId,
-      number,
-      roomTypeName,
-      ratePlanName: price.ratePlanName,
-      total,
-      deposit,
+    .map((member) => ({
+      reservationId: member.id,
+      number: member.number,
+      roomTypeName: member.roomTypeName,
+      ratePlanName: member.price.ratePlanName,
+      total: member.totalAmount,
+      deposit: member.depositAmount,
     }));
 
   const required = await requirementOf(tx, group);
-  const totals = master ? await totalOf(tx, master.id) : null;
-  const received = totals ? totals.paid - totals.refunded : 0;
+  const received = master ? master.totals.paid - master.totals.refunded : 0;
 
   return {
     required,
@@ -99,6 +111,12 @@ export const groupDepositOf = async (tx: Tx, group: Group): Promise<GroupDeposit
   };
 };
 
+export const groupDepositOf = async (tx: Tx, group: Group) =>
+  depositFrom(tx, group, await groupRoomsOf(tx, group), await groupMasterOf(tx, group));
+
+const byNumber = (a: { number: string }, b: { number: string }) =>
+  a.number.localeCompare(b.number, undefined, { numeric: true });
+
 /** Set or clear the group's deposit requirement; a requirement needs the master folio. */
 export const setDeposit = async (
   tx: Tx,
@@ -106,12 +124,13 @@ export const setDeposit = async (
   group: Group,
   required: number | null,
 ) => {
-  const members = await lockGroup(tx, group);
+  const members = (await lockGroup(tx, group)).toSorted(byNumber);
+  const first = found(members[0], 'reservation');
 
-  const first = found(
-    members.toSorted((a, b) => a.number.localeCompare(b.number))[0],
-    'reservation',
-  );
+  if (required !== null && !members.some(({ status }) => LIVE.includes(status)))
+    throw fail('WRONG_STATUS', 'A deposit needs a group with rooms still booked', {
+      status: first.status,
+    });
 
   const before = await requirementOf(tx, group);
 

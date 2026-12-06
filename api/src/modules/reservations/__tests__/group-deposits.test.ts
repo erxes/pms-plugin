@@ -152,6 +152,21 @@ describe('group deposits', () => {
     });
   });
 
+  it('a cancelled payment leaves received', async () => {
+    const { client, group } = await setUp({ depositRequired: 2 * NIGHT });
+    const { folioId } = await depositOf(client, group);
+    const kept = await pay(client, folioId, 0.75 * NIGHT);
+    const wrong = await pay(client, folioId, 0.5 * NIGHT);
+
+    await client.payment.cancelRecorded({ paymentId: wrong.id, reason: 'Wrong amount' });
+
+    expect(kept.paidAmount).toBe(0.75 * NIGHT);
+    await expect(depositOf(client, group)).resolves.toMatchObject({
+      received: 0.75 * NIGHT,
+      remaining: 1.25 * NIGHT,
+    });
+  });
+
   it('setting a requirement later opens the master folio', async () => {
     const { org, client, group } = await setUp();
 
@@ -219,6 +234,44 @@ describe('group deposits', () => {
         deposit: 0.5 * NIGHT,
       }),
     );
+
+    await client.reservation.cancel({ id: deposit.shares[0]?.reservationId ?? '', reason: 'Ill' });
+
+    const left = await depositOf(client, { propertyId: place.property.id, groupId });
+    expect(left.calculated).toBe(0.5 * NIGHT);
+    expect(left.shares).toHaveLength(1);
+  });
+
+  it('a group with no rooms booked cannot take a requirement', async () => {
+    const { client, group } = await setUp();
+    const { rooms } = await client.reservation.getGroup(group);
+
+    for (const room of rooms)
+      await client.reservation.cancel({ id: room.id, reason: 'Called off' });
+
+    await expect(
+      client.reservation.setGroupDeposit({ ...group, required: NIGHT }),
+    ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'cancelled' } });
+    await expect(depositOf(client, group)).resolves.toMatchObject({
+      required: null,
+      folioId: null,
+    });
+    expect((await client.folio.list({})).items).toHaveLength(2);
+    await expect(
+      client.reservation.setGroupDeposit({ ...group, required: null }),
+    ).resolves.toMatchObject({ required: null });
+  });
+
+  it('a zero requirement is refused; null clears', async () => {
+    const { client, place, group } = await setUp();
+
+    await expect(
+      client.reservation.setGroupDeposit({ ...group, required: 0 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      client.reservation.createGroup({ ...booking(place), depositRequired: 0 }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(depositOf(client, group)).resolves.toMatchObject({ folioId: null });
   });
 
   it('reader cannot set the requirement', async () => {
