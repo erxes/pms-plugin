@@ -140,7 +140,10 @@ export const BookingDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useBooking(contentId)}>
     {(booking) => (
       <>
-        <RecordNotes subject={{ type: 'table_booking', id: booking.id }} />
+        <RecordNotes
+          subject={{ type: 'table_booking', id: booking.id }}
+          propertyId={booking.propertyId}
+        />
         <WithOutlet booking={booking} />
       </>
     )}

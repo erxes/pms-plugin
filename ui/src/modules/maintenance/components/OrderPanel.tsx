@@ -225,7 +225,12 @@ const Progress = ({ order }: { order: OrderRecord }) => {
 const OrderDetailOf = ({ order }: { order: OrderRecord }) => (
   <WithActions
     actions={useDetailActions(order)}
-    top={<RecordNotes subject={{ type: 'maintenance_order', id: order.id }} />}
+    top={
+      <RecordNotes
+        subject={{ type: 'maintenance_order', id: order.id }}
+        propertyId={order.propertyId}
+      />
+    }
   >
     <Facts order={order} />
     <Progress order={order} />

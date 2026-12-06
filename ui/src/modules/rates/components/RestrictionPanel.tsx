@@ -38,7 +38,10 @@ export const RestrictionDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={useRestriction(contentId)}>
       {(restriction) => (
         <>
-          <RecordNotes subject={{ type: 'rate_restriction', id: restriction.id }} />
+          <RecordNotes
+            subject={{ type: 'rate_restriction', id: restriction.id }}
+            propertyId={restriction.propertyId}
+          />
           <RestrictionForm
             key={restriction.updatedAt.toString()}
             restriction={restriction}

@@ -187,7 +187,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
 const FolioBody = ({ folio }: { folio: Folio }) => (
   <WithActions
     actions={useDetailActions(folio)}
-    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} />}
+    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} propertyId={folio.propertyId} />}
   >
     <Facts folio={folio} />
     <Totals folio={folio} />

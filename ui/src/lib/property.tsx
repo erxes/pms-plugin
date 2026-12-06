@@ -7,6 +7,7 @@ import { z } from 'zod';
 import { orpc } from '~/orpc.ts';
 import { useAccess } from './access.tsx';
 import { hotelDay } from './format.ts';
+import { type PropertyChoice, resolveProperty } from './propertyChoice.ts';
 
 export const PROPERTY_QUERY = 'property';
 
@@ -16,9 +17,14 @@ const chosenProperty = stored({
   initial: null,
 });
 
+/**
+ * The property the page works in, as `resolveProperty` picks it. `choice` says why there is none:
+ * a link to a property the member cannot see, a member tied to no property, or none to pick.
+ */
 export const useProperty = (enabled = true) => {
   const [chosen, choose] = useAtom(chosenProperty);
   const [params] = useSearchParams();
+  const access = useAccess();
   const requestedId = params.get(PROPERTY_QUERY);
   const { data, isPending, error } = useQuery(orpc.property.list.queryOptions({ enabled }));
 
@@ -26,19 +32,89 @@ export const useProperty = (enabled = true) => {
     (property) => property.status === 'active',
   );
 
-  const linked = properties.find((candidate) => candidate.id === requestedId);
+  const loading = enabled && (isPending || access.loading);
+
+  const choice: PropertyChoice = loading
+    ? { kind: 'none' }
+    : resolveProperty({
+        requested: requestedId,
+        stored: chosen,
+        properties,
+        access: { all: access.allProperties, propertyId: access.workplace },
+      });
 
   const property =
-    linked ?? properties.find((candidate) => candidate.id === chosen) ?? properties[0];
+    choice.kind === 'chosen'
+      ? properties.find((candidate) => candidate.id === choice.id)
+      : undefined;
 
   return {
     property,
     properties,
-    multiple: properties.length > 1,
-    loading: enabled && isPending,
-    error: enabled ? error : null,
+    choice,
+    multiple: access.allProperties && properties.length > 1,
+    loading,
+    error: enabled ? (error ?? access.error) : null,
     choose,
-    linked,
+    linked: property && property.id === requestedId ? property : undefined,
+  };
+};
+
+/**
+ * Why the page has no property, in words for the member: their role shows no property, they
+ * work in none yet, the linked one is not theirs to see, or there is none to work in.
+ */
+export const useScopeProblem = (
+  scope: Pick<ReturnType<typeof useProperty>, 'choice' | 'properties'>,
+) => {
+  const { t } = useTranslation('pms');
+  const { can, allProperties } = useAccess();
+
+  if (scope.choice.kind === 'unassigned') {
+    return {
+      title: t('no-workplace', 'You do not work in a property yet'),
+      hint: t(
+        'no-workplace-hint',
+        'An administrator assigns you to a property in Settings › Staff.',
+      ),
+      toList: false,
+    };
+  }
+
+  if (!can('pms.property.view')) {
+    return {
+      title: t('no-property-access', 'Your role doesn’t show any property'),
+      hint: t(
+        'no-property-access-hint',
+        'Ask an administrator to add viewing properties to your role.',
+      ),
+      toList: false,
+    };
+  }
+
+  if (scope.choice.kind === 'not-found') {
+    return {
+      title: t('property-not-found', 'This property isn’t available'),
+      hint: t(
+        'property-not-found-hint',
+        'It was archived or removed, or you don’t work in it. Pick one of your properties.',
+      ),
+      toList: allProperties,
+    };
+  }
+
+  if (scope.properties.length > 0) {
+    return {
+      title: t('Choose a property'),
+      hint: t('choose-property-hint', 'Pick the property to work in.'),
+      toList: true,
+    };
+  }
+
+  return {
+    title: t('no-property', 'Add a property first'),
+    hint: t('no-property-hint', 'Rooms, prices and reservations belong to a property.'),
+    toList: allProperties,
   };
 };
 
@@ -48,16 +124,16 @@ export const useProperty = (enabled = true) => {
  * then. With no property to choose, `scopeError` says why.
  */
 export const usePropertyListParams = () => {
-  const { t } = useTranslation('pms');
   const { can } = useAccess();
   const filters = useListFilterParams();
-  const { property, loading, error } = useProperty(can('pms.property.view'));
+  const scope = useProperty(can('pms.property.view'));
+  const problem = useScopeProblem(scope);
+  const { property, loading, error } = scope;
 
   return {
     filters: { ...filters, propertyId: property?.id ?? '' },
     ready: Boolean(property),
-    scopeError:
-      property || loading ? null : (error ?? { message: t('no-property', 'Add a property first') }),
+    scopeError: property || loading ? null : (error ?? { message: problem.title }),
   };
 };
 
@@ -70,6 +146,7 @@ export const useWorkplace = () => {
   const access = useAccess();
   const viewer = access.can('pms.property.view');
   const scope = useProperty(viewer);
+  const problem = useScopeProblem(scope);
   const propertyId = viewer ? scope.property?.id : (access.workplace ?? undefined);
   const loading = access.loading || scope.loading;
 
@@ -81,7 +158,10 @@ export const useWorkplace = () => {
         ? null
         : (scope.error ??
           access.error ??
-          new Error(t('no-workplace', 'You do not work in a property yet'))),
+          // A member who works without the property list is only ever missing an assignment.
+          new Error(
+            viewer ? problem.title : t('no-workplace', 'You do not work in a property yet'),
+          )),
   };
 };
 

@@ -37,7 +37,10 @@ export const RuleDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={usePricingRule(contentId)}>
       {(rule) => (
         <>
-          <RecordNotes subject={{ type: 'pricing_rule', id: rule.id }} />
+          <RecordNotes
+            subject={{ type: 'pricing_rule', id: rule.id }}
+            propertyId={rule.propertyId}
+          />
           <RuleForm
             key={rule.updatedAt.toString()}
             rule={rule}

@@ -59,7 +59,7 @@ export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={useRatePlan(contentId)}>
       {(plan) => (
         <>
-          <RecordNotes subject={{ type: 'rate_plan', id: plan.id }} />
+          <RecordNotes subject={{ type: 'rate_plan', id: plan.id }} propertyId={plan.propertyId} />
           <RatePlanForm
             key={plan.updatedAt.toString()}
             plan={plan}

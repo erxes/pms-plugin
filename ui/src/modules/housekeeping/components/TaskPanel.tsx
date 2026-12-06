@@ -206,7 +206,12 @@ const Facts = ({ task }: { task: TaskRecord }) => {
 const TaskDetailOf = ({ task }: { task: TaskRecord }) => (
   <WithActions
     actions={useDetailActions(task)}
-    top={<RecordNotes subject={{ type: 'housekeeping_task', id: task.id }} />}
+    top={
+      <RecordNotes
+        subject={{ type: 'housekeeping_task', id: task.id }}
+        propertyId={task.propertyId}
+      />
+    }
   >
     <Facts task={task} />
     <Times task={task} />

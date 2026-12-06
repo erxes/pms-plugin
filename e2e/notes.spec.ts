@@ -1,5 +1,5 @@
 import { action, book, openReservation } from './desk.ts';
-import { expect, test } from './fixtures.ts';
+import { expect, newHotel, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 const NOTE = 'Зочин самрын харшилтай.\nӨглөөний цайнд самаргүй хоол бэлтгэнэ.';
@@ -41,4 +41,26 @@ test('an important note on a reservation shows first on its folio and stays in v
   await expect(folio.getByText('Чухал', { exact: true })).toBeVisible();
   await expectMongolian(folio);
   await expectAccessible(page);
+});
+
+test('notes load for a reservation of another accessible property opened from a contact', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  // The UI works in `hotel`; the contact's reservation is another property's, opened by its link.
+  const other = await newHotel(pms);
+  const reservation = await book(pms, other);
+
+  await pms.note.add({
+    subject: { type: 'reservation', id: reservation.id },
+    propertyId: other.property.id,
+    body: NOTE,
+  });
+
+  const detail = await openReservation(page, reservation);
+
+  await expect(detail.getByText('Зочин самрын харшилтай.')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  expect(hotel.property.id).not.toBe(other.property.id);
 });

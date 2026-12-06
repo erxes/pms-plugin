@@ -29,7 +29,10 @@ export const ServiceDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useService(contentId)}>
     {(service) => (
       <>
-        <RecordNotes subject={{ type: 'service', id: service.id }} />
+        <RecordNotes
+          subject={{ type: 'service', id: service.id }}
+          propertyId={service.propertyId}
+        />
         <ServiceDetails service={service} />
       </>
     )}

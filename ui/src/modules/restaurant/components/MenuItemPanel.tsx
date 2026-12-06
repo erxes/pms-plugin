@@ -86,7 +86,7 @@ export const MenuItemDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useMenuItem(contentId)}>
     {(item) => (
       <>
-        <RecordNotes subject={{ type: 'outlet_item', id: item.id }} />
+        <RecordNotes subject={{ type: 'outlet_item', id: item.id }} propertyId={item.propertyId} />
         <MenuItemDetails item={item} />
       </>
     )}

@@ -85,7 +85,7 @@ export const pluginClient = async (
  * A property of the spec's own, with three rooms and an active rate plan, so specs that
  * book, block or move rooms never meet each other. The UI opens on it.
  */
-const newHotel = async (pms: Client) => {
+export const newHotel = async (pms: Client) => {
   // Digits, so a page's text stays free of Latin letters; nine, so ~180 hotels a run never share one.
   const tag = String(randomInt(100_000_000, 1_000_000_000));
 

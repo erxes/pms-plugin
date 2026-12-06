@@ -14,9 +14,9 @@ import {
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
+import { ReadOnlyNotice } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
-import type { useProperty } from '~/lib/property.tsx';
+import { type useProperty, useScopeProblem } from '~/lib/property.tsx';
 import { type ActiveProperty, ScopedPropertyContext } from '~/lib/scopedProperty.ts';
 
 /** The page's title bar. `nav` follows the breadcrumb, after a rule: the page's own tabs. */
@@ -110,7 +110,7 @@ export const ScopedPage = ({
 }) => {
   const { t } = useTranslation('pms');
   const { property, loading, error } = scope;
-  const { can } = useAccess();
+  const problem = useScopeProblem(scope);
 
   return (
     <Page
@@ -130,12 +130,10 @@ export const ScopedPage = ({
             <Empty.Media variant="icon">
               <IconBuilding />
             </Empty.Media>
-            <Empty.Title>{t('no-property', 'Add a property first')}</Empty.Title>
-            <Empty.Description>
-              {t('no-property-hint', 'Rooms, prices and reservations belong to a property.')}
-            </Empty.Description>
+            <Empty.Title>{problem.title}</Empty.Title>
+            <Empty.Description>{problem.hint}</Empty.Description>
           </Empty.Header>
-          {can('pms.property.view') && (
+          {problem.toList && (
             <Empty.Content>
               <Link to="/pms" className={buttonVariants({ variant: 'default' })}>
                 {t('Properties')}

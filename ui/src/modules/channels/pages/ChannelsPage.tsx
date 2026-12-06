@@ -16,7 +16,9 @@ import { KEY_PAGE } from '@/channels/utils/paths.ts';
 /** Without a channel manager key there is nothing to connect, so the page leads to it. */
 const NoKey = () => {
   const { t } = useTranslation('pms');
-  const manages = useAccess().can('pms.channel.manage');
+  // The key is the workspace's, and saving it needs every property.
+  const { can, allProperties } = useAccess();
+  const manages = can('pms.channel.manage') && allProperties;
 
   return (
     <AreaEmpty

@@ -164,17 +164,26 @@ const NotesOf = ({ subject, propertyId }: { subject: NoteSubject; propertyId: st
 
 /**
  * The staff notes of a record, first in its panel: its own and its reservation's, group's,
- * room's and guests' that the member may see, every important one first.
+ * room's and guests' that the member may see, every important one first. A record of a property
+ * reads them in its own property, as a link may open it from another one; a guest has none and
+ * reads them in the selected property.
  */
-export const RecordNotes = ({ subject }: { subject: NoteSubject }) => {
+export const RecordNotes = ({
+  subject,
+  propertyId,
+}: {
+  subject: NoteSubject;
+  propertyId?: string;
+}) => {
   const { t } = useTranslation('pms');
-  const { property, error } = useProperty();
+  const { property, error } = useProperty(!propertyId);
+  const own = propertyId ?? property?.id;
 
   return (
     <section aria-label={t('Notes')}>
       <DetailSection title={t('Notes')} icon={FIELD_ICONS.note}>
-        {property ? (
-          <NotesOf subject={subject} propertyId={property.id} />
+        {own ? (
+          <NotesOf subject={subject} propertyId={own} />
         ) : error ? (
           <ErrorText error={error} />
         ) : (
