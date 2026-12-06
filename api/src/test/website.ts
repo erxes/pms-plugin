@@ -133,6 +133,7 @@ export const paidIn = (base: () => string) => async (org: string, invoiceId: str
       entityId: null,
       actorType: 'user',
       actorId: 'someone',
+      agentKeyId: null,
       occurredAt: at,
       createdAt: at,
     },

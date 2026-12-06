@@ -1,0 +1,86 @@
+import { IconCircleCheck } from '@tabler/icons-react';
+import { Button, Spinner } from 'erxes-ui';
+import { useEffect, useRef } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Money } from '~/components/Cells.tsx';
+import { ErrorText } from '~/components/Page.tsx';
+import { useLabel } from '~/lib/format.ts';
+import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
+import type { Payment } from '@/folios/types/folio.ts';
+import type { Requested } from '@/folios/types/paymentForm.ts';
+import { ConfirmedReceipts } from './ConfirmedReceipts.tsx';
+
+/**
+ * A payment just recorded: what was taken, its eBarimt (Issuing…, then Print in one press) and
+ * Done, which only closes this. Nothing here changes the payment.
+ */
+export const PaymentRecorded = ({
+  payment,
+  currency,
+  done,
+}: {
+  payment: Pick<Payment, 'id' | 'folioId' | 'amount' | 'method'>;
+  currency: string;
+  done: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const label = useLabel();
+  const title = useRef<HTMLOutputElement>(null);
+
+  // The form's button is gone: focus moves to what took its place, which is also announced.
+  useEffect(() => title.current?.focus(), []);
+
+  return (
+    <div className="flex flex-col items-start gap-3 p-3 text-sm">
+      <output
+        ref={title}
+        tabIndex={-1}
+        className="flex items-center gap-2 font-semibold outline-none"
+      >
+        <IconCircleCheck className="size-5 text-success-text" aria-hidden />
+        {t('Payment recorded')}
+      </output>
+      <p>
+        <Money amount={payment.amount} currency={currency} />
+        {` · ${label(payment.method)}`}
+      </p>
+      <ConfirmedReceipts folioId={payment.folioId} paymentIds={[payment.id]} />
+      <Button size="sm" onClick={done}>
+        {t('Done')}
+      </Button>
+    </div>
+  );
+};
+
+/**
+ * A gateway payment requested from the folio, waited for while the guest pays: once paid, its
+ * eBarimt shows as on the payment row (core issues it), with Print in one press.
+ */
+export const RequestedReceipt = ({ requested }: { requested: Requested }) => {
+  const { t } = useTranslation('pms');
+  const { status, waiting, error } = useAwaitPayment(requested.id);
+
+  if (status === 'paid') {
+    return (
+      <>
+        <output className="flex items-center gap-2 font-semibold">
+          <IconCircleCheck className="size-5 text-success-text" aria-hidden />
+          {t('Paid')}
+        </output>
+        <ConfirmedReceipts folioId={requested.folioId} paymentIds={[requested.id]} />
+      </>
+    );
+  }
+
+  return (
+    <>
+      {waiting && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <Spinner className="size-4" />
+          {t('Waiting for the payment…')}
+        </p>
+      )}
+      <ErrorText error={error} />
+    </>
+  );
+};

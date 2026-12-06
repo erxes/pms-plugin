@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
@@ -16,6 +17,7 @@ import { closeAfterPayment } from './groups.ts';
 import { announcePayment } from './announce.ts';
 import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
+import { queuePaymentReceipt } from './paymentReceipts.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
@@ -48,24 +50,40 @@ export interface Saved extends Omit<Recorded, 'method'> {
   method: Exclude<(typeof FOLIO_PAYMENT_METHODS)[number], 'invoice'>;
 }
 
+/**
+ * How a payment gets its eBarimt receipt: payments taken together share the first one's id as
+ * their group, and whoever takes them asks for the group's receipt once, after the last.
+ */
+export interface ReceiptOptions {
+  receiptGroupId?: string | undefined;
+  queueReceipt?: boolean;
+}
+
 /** Records money taken at the desk, by a method the hotel has turned on. */
 export const recordPayment = async (
   tx: Tx,
   member: PluginMember,
   folio: FolioRow,
   input: Recorded,
+  options: ReceiptOptions = {},
 ) => {
   assertOpen(folio);
   await assertMethodOn(tx, member.orgId, input.method);
 
-  return savePayment(tx, member, folio, input);
+  return savePayment(tx, member, folio, input, options);
 };
 
 /**
  * Records a payment on a locked, open folio: once per idempotency key. A walk-in bill has no stay
  * to end, so it closes once it is paid.
  */
-export const savePayment = async (tx: Tx, member: PluginMember, folio: FolioRow, input: Saved) => {
+export const savePayment = async (
+  tx: Tx,
+  member: PluginMember,
+  folio: FolioRow,
+  input: Saved,
+  { receiptGroupId, queueReceipt = true }: ReceiptOptions = {},
+) => {
   assertOpen(folio);
 
   if (input.idempotencyKey) {
@@ -82,10 +100,14 @@ export const savePayment = async (tx: Tx, member: PluginMember, folio: FolioRow,
     if (recorded) return recorded;
   }
 
+  const id = randomUUID();
+
   const [saved] = await tx
     .insert(folioPayments)
     .values({
       ...input,
+      id,
+      receiptGroupId: receiptGroupId ?? id,
       folioId: folio.id,
       orgId: member.orgId,
       paidAmount: input.amount,
@@ -95,6 +117,10 @@ export const savePayment = async (tx: Tx, member: PluginMember, folio: FolioRow,
     .returning(paymentColumns);
 
   const payment = found(saved, 'payment');
+
+  if (queueReceipt) {
+    await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+  }
 
   const { balance } = await balanceChanged(tx, folio, {
     orgId: member.orgId,
@@ -164,6 +190,11 @@ export const refundPayment = async (
     .returning(paymentColumns);
 
   const refunded = found(saved, 'payment');
+
+  // Its receipt, if it was asked for, follows: core gives back the same and replaces or returns it.
+  if (payment.receiptRequestedAt) {
+    await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+  }
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,

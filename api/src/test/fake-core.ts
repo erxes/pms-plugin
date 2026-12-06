@@ -3,10 +3,12 @@ import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { fakeAudience } from './fake-audience.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
+import { fakeRecordPayment } from './fake-recorded.ts';
+import { fakeRefund } from './fake-refunds.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
 import { fakeVault, reportIntegration } from './fake-vault.ts';
-import { assertUp, changed, dataOf, missing, now, type OrgData } from './fake-org-data.ts';
+import { assertUp, changed, dataOf, missing, now, type OrgData, whileUp } from './fake-org-data.ts';
 
 const blankCustomer = (fields: Partial<Customer>): Customer => ({
   id: randomUUID(),
@@ -196,8 +198,11 @@ const products = (data: OrgData) => ({
       id: randomUUID(),
       kind: 'goods',
       status: 'active',
+      shortName: null,
       code: null,
       barcode: null,
+      barcodes: [],
+      subUnits: [],
       categoryId: null,
       description: null,
       parentId: null,
@@ -277,6 +282,7 @@ export const setPlanAccess = (org: string, access: 'full' | 'warning' | 'read_on
 export const fakeCore = {
   forOrg: (org: string) => {
     const data = dataOf(org);
+    const payments = fakePayments(org);
 
     return {
       customers: customers(data),
@@ -286,7 +292,14 @@ export const fakeCore = {
       },
       files: files(data),
       ...fakeAudience(data),
-      payments: fakePayments(org),
+      payments: {
+        ...payments,
+        recordPayment: fakeRecordPayment(org),
+        // What a receipt's refund reads and does fails while core is down.
+        getInvoice: whileUp(data, payments.getInvoice),
+        invoices: whileUp(data, payments.invoices),
+        refund: whileUp(data, fakeRefund(org)),
+      },
       ebarimt: fakeEbarimt(org),
       portals: fakePortals(org),
       secrets: fakeVault(org),

@@ -13,3 +13,6 @@ export const amountOf = (form: FormData, currency: string) => {
 
 export const imageOf = (qr: string) =>
   qr.startsWith('data:') || qr.startsWith('http') ? qr : `data:image/png;base64,${qr}`;
+
+/** A gateway payment still waiting for the guest's bank; any other status is final. */
+export const isWaiting = (status: string | undefined) => !status || status === 'pending';

@@ -8,6 +8,7 @@ export const LineRow = ({
   detail,
   date,
   muted,
+  footer,
   actions,
 }: {
   name: ReactNode;
@@ -15,6 +16,8 @@ export const LineRow = ({
   detail: ReactNode;
   date: ReactNode;
   muted?: boolean;
+  /** A line under the detail, for the row's own visible action. */
+  footer?: ReactNode;
   actions?: ReactNode;
 }) => (
   <li className={cn('flex items-center gap-1 rounded-md hover:bg-accent', tabRowSize)}>
@@ -33,6 +36,11 @@ export const LineRow = ({
         <span className="truncate">{detail}</span>
         <span className="ml-auto min-w-0 text-right wrap-break-word">{date}</span>
       </span>
+      {footer && (
+        <span className="flex w-full min-w-0 flex-wrap items-center gap-x-2 gap-y-1 pt-1 empty:hidden">
+          {footer}
+        </span>
+      )}
     </span>
     <span className="w-8 flex-none">{actions}</span>
   </li>

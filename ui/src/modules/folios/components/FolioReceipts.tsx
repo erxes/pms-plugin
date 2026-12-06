@@ -1,7 +1,7 @@
 import { printPage } from '~/lib/printPage.ts';
 import { IconMail, IconPrinter, IconReceipt, IconSend } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { toast } from 'erxes-ui';
+import { cn, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { LineRow } from '~/components/LineRow.tsx';
@@ -16,6 +16,7 @@ import { useErrorText } from '~/lib/errors.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { ReceiptErrorText } from '@/folios/components/ReceiptError.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import { receiptOf, buyerOf, inForce } from '@/folios/utils/receiptValues.ts';
@@ -83,7 +84,17 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
       <StatusBadge status={receipt.inactiveAt ? 'cancelled' : receipt.status} />
       {buyerOf(receipt) && <span className="truncate">{buyerOf(receipt)}</span>}
       {receipt.lottery && <span>{`${t('Lottery')} ${receipt.lottery}`}</span>}
-      {receipt.error && <span className="truncate text-destructive-text">{receipt.error}</span>}
+      {/* Core's words, often English, after the member's own sentence, as on the payment's row. */}
+      {receipt.error && (
+        <span
+          className={cn(
+            'flex min-w-0 flex-wrap gap-x-1.5',
+            receipt.status === 'unconfirmed' ? 'text-warning-text' : 'text-destructive-text',
+          )}
+        >
+          <ReceiptErrorText error={receipt.error} unconfirmed={receipt.status === 'unconfirmed'} />
+        </span>
+      )}
     </span>
   );
 };
@@ -205,18 +216,40 @@ export const EmailReceiptForm = ({
 /** The folio's eBarimt receipts, which core issues once a payment request is paid. */
 export const FolioReceipts = ({
   folio,
+  onRows,
   onEmail,
 }: {
   folio: FolioDetail;
+  /** The invoices whose current receipt a payment row prints or sends again, left out here. */
+  onRows: ReadonlySet<string>;
   onEmail: (receipt: Receipt) => void;
 }) => {
   const { t } = useTranslation('pms');
   const receipts = useQuery(orpc.receipt.list.queryOptions({ input: { folioId: folio.id } }));
 
-  // A refusal is said: receipts come through core, which a read-only plan does not allow.
-  if (receipts.error) return <ErrorText error={receipts.error} />;
+  // Returns and replaced receipts stay listed: the rows stand for the current one only.
+  const onRow = (receipt: Receipt) =>
+    receipt.kind === 'put' &&
+    !receipt.inactiveAt &&
+    receipt.invoiceId !== null &&
+    onRows.has(receipt.invoiceId);
 
-  if (!receipts.data?.length && !folio.payments.length) return null;
+  const listed = receipts.data?.filter((receipt) => !onRow(receipt));
+
+  // A refusal is said: receipts come through core, which a read-only plan does not allow.
+  if (receipts.error) {
+    return (
+      <ErrorText
+        error={receipts.error}
+        lead={t('ebarimt-receipts-failed', 'The eBarimt receipts could not be read.')}
+        onRetry={() => void receipts.refetch()}
+        retrying={receipts.isFetching}
+      />
+    );
+  }
+
+  // Every receipt is on its payment's row, or there is nothing to list.
+  if (!listed?.length && (onRows.size || !folio.payments.length)) return null;
 
   return (
     <section aria-label={t('eBarimt receipts')} className="flex flex-col gap-1">
@@ -224,13 +257,13 @@ export const FolioReceipts = ({
         <IconReceipt className="size-3.5" />
         {t('eBarimt receipts')}
       </h3>
-      {receipts.isSuccess && !receipts.data.length && (
+      {receipts.isSuccess && !listed?.length && (
         <p className="px-2 pb-2 text-sm text-muted-foreground">
           {t('folio-no-receipts', 'No eBarimt has been issued for this folio.')}
         </p>
       )}
       <ul className="flex flex-col">
-        {receipts.data?.map((receipt) => (
+        {listed?.map((receipt) => (
           <LineRow
             key={receipt.id}
             muted={Boolean(receipt.inactiveAt)}
@@ -243,7 +276,8 @@ export const FolioReceipts = ({
                 receipt={receipt}
                 payment={folio.payments.find(
                   (payment) =>
-                    receipt.invoiceId !== null && payment.invoiceId === receipt.invoiceId,
+                    receipt.invoiceId !== null &&
+                    (payment.receiptInvoiceId ?? payment.invoiceId) === receipt.invoiceId,
                 )}
                 onEmail={onEmail}
               />

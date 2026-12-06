@@ -48,6 +48,19 @@ export const ebarimtConfigs = async (orgId: string) => {
   return data.map((config) => EbarimtConfig.parse(config));
 };
 
+/**
+ * The config core issues a property's receipts on: its own (`ebarimtId`), else the
+ * organisation's default. None, or one that is off: core takes the money with no receipt.
+ */
+export const issuingConfigOf = async (orgId: string, ebarimtId: string | null) => {
+  const configs = await ebarimtConfigs(orgId);
+
+  const config =
+    configs.find((each) => each.id === ebarimtId) ?? configs.find((each) => each.isDefault);
+
+  return config?.status === 'active' ? config.id : null;
+};
+
 export const paymentChoiceOf = async (tx: Tx, propertyId: string): Promise<PaymentChoice> =>
   found(
     (

@@ -28,6 +28,7 @@ const VARIANTS: Record<string, Variant> = {
   voided: 'destructive',
   no_show: 'destructive',
   failed: 'destructive',
+  unconfirmed: 'warning',
   expired: 'destructive',
   released: 'default',
   archived: 'default',

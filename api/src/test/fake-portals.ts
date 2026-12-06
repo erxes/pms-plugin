@@ -41,6 +41,7 @@ const newPortal = (name: string, origins: string[]): Portal => {
     androidPackages: [],
     emailSignIn: true,
     phoneSignIn: true,
+    passwordSignIn: false,
     phoneConnectionId: null,
     phoneTexts: true,
     smsConnectionId: null,

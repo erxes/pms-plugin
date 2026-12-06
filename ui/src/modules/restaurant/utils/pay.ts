@@ -18,6 +18,3 @@ export const leftToPay = (owed: number, tenders: readonly Handed[]) =>
 /** The change to hand back: what each tender gave over what it paid. */
 export const changeOf = (tenders: readonly Handed[]) =>
   tenders.reduce((sum, tender) => sum + tender.given - tender.amount, 0);
-
-/** A gateway payment still waiting for the guest's bank; any other status is final. */
-export const isWaiting = (status: string | undefined) => !status || status === 'pending';

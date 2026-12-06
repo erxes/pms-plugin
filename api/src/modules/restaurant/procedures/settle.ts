@@ -1,13 +1,14 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { lockKey } from '#/db/client.ts';
+import { lockKey, type Tx } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { checks, DISCOUNT_KINDS } from '#/db/schema/checks.ts';
 import { writes } from '#/orpc.ts';
-import { lockFolio } from '#/modules/folios/models/model.ts';
+import { type FolioPaymentRow, lockFolio } from '#/modules/folios/models/model.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
+import { queuePaymentReceipt } from '#/modules/folios/services/paymentReceipts.ts';
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
@@ -37,19 +38,41 @@ const bill = writes(PERMISSIONS.checkWork)
     return loadCheck(tx, input.id);
   });
 
-/** Runs `step` on each value, one after the other: each payment reads the balance the last left. */
-const inTurn = async <T>(
+/**
+ * Runs `step` on each value, one after the other, with what the earlier steps returned: each
+ * payment reads the balance the last left.
+ */
+const inTurn = async <T, R>(
   values: T[],
-  step: (value: T, index: number) => Promise<unknown>,
-  index = 0,
-): Promise<void> => {
-  const value = values[index];
+  step: (value: T, earlier: R[]) => Promise<R>,
+  earlier: R[] = [],
+): Promise<R[]> => {
+  const value = values[earlier.length];
 
-  if (value === undefined) return;
+  if (value === undefined) return earlier;
 
-  await step(value, index);
-  await inTurn(values, step, index + 1);
+  return inTurn(values, step, [...earlier, await step(value, earlier)]);
 };
+
+/** Each payment of a `pay` call is recorded under the call's key and its place: `key:0`, `key:1`. */
+const MOST_PAYMENTS = 10;
+
+/** The payments an earlier press with this key recorded, in the order they were handed over. */
+const takenBefore = async (tx: Tx, folioId: string, idempotencyKey: string) => {
+  const keys = Array.from({ length: MOST_PAYMENTS }, (_, place) => `${idempotencyKey}:${place}`);
+
+  const rows = await tx
+    .select({ id: folioPayments.id, idempotencyKey: folioPayments.idempotencyKey })
+    .from(folioPayments)
+    .where(and(eq(folioPayments.folioId, folioId), inArray(folioPayments.idempotencyKey, keys)));
+
+  return keys.flatMap((key) =>
+    rows.filter((row) => row.idempotencyKey === key).map(({ id }) => id),
+  );
+};
+
+/** The check, with the payments this call recorded (or an earlier press with its key did). */
+const Paid = Check.extend({ paymentIds: z.array(z.string()) });
 
 /**
  * Bills a check and takes what the table hands over, in one go: cash, a card or both. What is
@@ -68,12 +91,12 @@ const pay = writes(PERMISSIONS.paymentManage)
           }),
         )
         .min(1)
-        .max(10),
+        .max(MOST_PAYMENTS),
       // The same for a double press: the check is paid once.
       idempotencyKey: IdempotencyKey,
     }),
   )
-  .output(Check)
+  .output(Paid)
   .handler(async ({ input, context: { tx, member } }) => {
     // A second press waits for the first to commit, then finds its payment and replays it.
     await lockKey(tx, member.orgId, `check-pay:${input.id}:${input.idempotencyKey}`);
@@ -81,17 +104,9 @@ const pay = writes(PERMISSIONS.paymentManage)
     const paid = await loadCheck(tx, input.id);
 
     if (paid.folioId) {
-      const [again] = await tx
-        .select({ id: folioPayments.id })
-        .from(folioPayments)
-        .where(
-          and(
-            eq(folioPayments.folioId, paid.folioId),
-            eq(folioPayments.idempotencyKey, `${input.idempotencyKey}:0`),
-          ),
-        );
+      const again = await takenBefore(tx, paid.folioId, input.idempotencyKey);
 
-      if (again) return paid;
+      if (again.length) return { ...paid, paymentIds: again };
     }
 
     // A check billed already (say for a QR code the guest didn't pay) takes the cash or card on
@@ -121,14 +136,24 @@ const pay = writes(PERMISSIONS.paymentManage)
       });
     }
 
-    await inTurn(input.payments, (payment, index) =>
-      recordPayment(tx, member, folio, {
-        ...payment,
-        idempotencyKey: `${input.idempotencyKey}:${index}`,
-      }),
+    // The payments handed over together get one eBarimt receipt, asked for once they are all in.
+    const recorded = await inTurn(input.payments, (payment, earlier: FolioPaymentRow[]) =>
+      recordPayment(
+        tx,
+        member,
+        folio,
+        { ...payment, idempotencyKey: `${input.idempotencyKey}:${earlier.length}` },
+        { receiptGroupId: earlier[0]?.id, queueReceipt: false },
+      ),
     );
 
-    return loadCheck(tx, input.id);
+    const [first] = recorded;
+
+    if (first) {
+      await queuePaymentReceipt(tx, member.orgId, first.id);
+    }
+
+    return { ...(await loadCheck(tx, input.id)), paymentIds: recorded.map(({ id }) => id) };
   });
 
 const DiscountInput = z

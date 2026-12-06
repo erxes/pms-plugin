@@ -1,4 +1,5 @@
 import { TaxBuyer } from '@erxes/core-contract';
+import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -20,6 +21,7 @@ import { assertMethodOn, recordPayment, refundPayment } from '../services/record
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
+import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
 
@@ -82,12 +84,24 @@ const request = callsCore(PERMISSIONS.paymentManage)
       ...route,
       amount,
       dedupeKey,
-    });
+    }).catch(configOffFailed);
 
     const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));
 
     return { ...payment, ...payable(invoice) };
   });
+
+/** Core refuses a receipt on the property's eBarimt config while it is turned off. */
+const configOffFailed = (error: unknown): never => {
+  if (error instanceof ORPCError && error.code === 'EBARIMT_CONFIG_OFF') {
+    throw fail(
+      'EBARIMT_CONFIG_OFF',
+      'The property’s eBarimt config is turned off in erxes: turn it on, pick another, or ask for no receipt',
+    );
+  }
+
+  throw error;
+};
 
 const record = writes(PERMISSIONS.paymentManage)
   .route({
@@ -139,6 +153,11 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       .set({ status: 'cancelled', paidAmount: 0 })
       .where(eq(folioPayments.id, payment.id))
       .returning(paymentColumns);
+
+    // Its receipt, if it was asked for, is returned in core.
+    if (payment.receiptRequestedAt) {
+      await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+    }
 
     await balanceChanged(tx, folio, {
       orgId: member.orgId,

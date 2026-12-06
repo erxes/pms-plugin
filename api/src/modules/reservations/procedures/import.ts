@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { PERMISSIONS } from '#/core.ts';
@@ -103,16 +104,22 @@ const importFolio = async (
 
   if (input.payments.length) {
     await tx.insert(folioPayments).values(
-      input.payments.map(({ externalId, paidAt, ...payment }) => ({
-        ...payment,
-        orgId: member.orgId,
-        folioId: folio.id,
-        paidAmount: payment.amount,
-        refundedAmount: payment.status === 'refunded' ? payment.amount : 0,
-        idempotencyKey: `import:${externalId}`,
-        createdAt: paidAt,
-        createdBy: member.userId,
-      })),
+      input.payments.map(({ externalId, paidAt, ...payment }) => {
+        const id = randomUUID();
+
+        return {
+          ...payment,
+          id,
+          receiptGroupId: id,
+          orgId: member.orgId,
+          folioId: folio.id,
+          paidAmount: payment.amount,
+          refundedAmount: payment.status === 'refunded' ? payment.amount : 0,
+          idempotencyKey: keyOf(externalId),
+          createdAt: paidAt,
+          createdBy: member.userId,
+        };
+      }),
     );
   }
 

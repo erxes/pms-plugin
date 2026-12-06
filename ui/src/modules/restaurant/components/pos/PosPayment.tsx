@@ -1,23 +1,18 @@
 import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useLabel } from '~/lib/format.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
-import { orpc } from '~/orpc.ts';
+import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
 import { imageOf } from '@/folios/utils/paymentValues.ts';
 import { usePayCheck, type Requested } from '@/restaurant/hooks/usePayCheck.ts';
-import { isWaiting } from '@/restaurant/utils/pay.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { DoneStage } from './PayDone.tsx';
 import { Due } from './PayDue.tsx';
 import { type Method, MethodPicker, type Tender, TenderEntry, TenderList } from './PayTender.tsx';
-
-const POLL_MS = 3000;
 
 /**
  * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
@@ -36,32 +31,7 @@ const QrStage = ({
 }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
-  // Paid refetches the check, as the other payments do; still waiting refetches nothing.
-  const { onSuccess: settled } = useAfterSave(onPaid);
-
-  const {
-    mutate: refresh,
-    data: checked,
-    error,
-  } = useMutation(orpc.payment.refresh.mutationOptions());
-
-  const status = checked?.status;
-  const waiting = isWaiting(status) && !error;
-
-  useEffect(() => {
-    if (!waiting) return undefined;
-
-    const timer = setInterval(
-      () =>
-        refresh(
-          { paymentId: asked.id },
-          { onSuccess: (payment) => payment.status === 'paid' && settled(payment) },
-        ),
-      POLL_MS,
-    );
-
-    return () => clearInterval(timer);
-  }, [waiting, refresh, settled, asked.id]);
+  const { status, waiting, error } = useAwaitPayment(asked.id, onPaid);
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -173,11 +143,21 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
     busy,
     error,
     billedFolio,
+    paymentIds,
     ...act
   } = usePayCheck(check);
 
-  if (paid)
-    return <DoneStage check={check} change={change} billedFolio={billedFolio} onDone={onDone} />;
+  if (paid) {
+    return (
+      <DoneStage
+        check={check}
+        change={change}
+        billedFolio={billedFolio}
+        paymentIds={paymentIds}
+        onDone={onDone}
+      />
+    );
+  }
 
   if (asked) {
     return (

@@ -68,6 +68,9 @@ services:
     secrets: *core-secrets
     volumes:
       - files:/app/data
+    # The e2e suite's stand-in PosAPI listens on the host: core reaches it under this name.
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
     depends_on:
       migrate: { condition: service_completed_successfully }
 

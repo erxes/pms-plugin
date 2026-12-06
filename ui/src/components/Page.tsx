@@ -1,7 +1,9 @@
-import { IconBuilding } from '@tabler/icons-react';
+import { IconBuilding, IconRefresh } from '@tabler/icons-react';
 import {
   AppBreadcrumb,
+  Button,
   buttonVariants,
+  cn,
   type Crumb,
   Empty,
   PageContainer,
@@ -144,9 +146,39 @@ export const ScopedPage = ({
   );
 };
 
-export const ErrorText = ({ error }: { error: unknown }) =>
-  error ? (
-    <p role="alert" className="p-4 text-sm text-destructive">
+/** Why a read failed; with `onRetry`, a button to read again beside it. */
+export const ErrorText = ({
+  error,
+  lead,
+  onRetry,
+  retrying = false,
+}: {
+  error: unknown;
+  /** What failed, said before the error itself. */
+  lead?: string;
+  onRetry?: () => void;
+  retrying?: boolean;
+}) => {
+  const { t } = useTranslation('pms');
+
+  if (!error) return null;
+
+  const text = (
+    <p role="alert" className={cn('text-sm text-destructive-text', !onRetry && 'p-4')}>
+      {lead && `${lead} `}
       <ErrorMessage error={error} />
     </p>
-  ) : null;
+  );
+
+  if (!onRetry) return text;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 p-4">
+      {text}
+      <Button type="button" variant="outline" size="sm" disabled={retrying} onClick={onRetry}>
+        <IconRefresh />
+        {t('Retry')}
+      </Button>
+    </div>
+  );
+};

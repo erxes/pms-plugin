@@ -110,8 +110,11 @@ export const assertConsistent = (input: Imported) => {
     });
 };
 
+/** What starts the idempotency key of each reservation and payment brought from an old system. */
+export const IMPORTED_KEY = 'import:';
+
 /** Imports are keyed on the unique idempotency key, so a desk or OTA reference never matches. */
-export const keyOf = (externalReference: string) => `import:${externalReference}`;
+export const keyOf = (externalReference: string) => `${IMPORTED_KEY}${externalReference}`;
 
 export const existing = async (tx: Tx, input: Pick<Imported, 'externalReference'>) => {
   const [same] = await tx

@@ -23,6 +23,7 @@ import {
 import { Totals, totalOf, totalsOf } from '../services/balances.ts';
 import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { voidPendingInvoices } from '../services/invoices.ts';
+import { receiptable } from '../services/receiptGroups.ts';
 import { fail, found } from '#/lib/errors.ts';
 
 const Listed = Folio.extend({
@@ -128,28 +129,41 @@ const get = reads(PERMISSIONS.folioView)
     summary: 'Get one folio by id with its charge lines, payments and totals in minor units',
   })
   .input(z.object({ id: Id }))
-  .output(Listed.extend({ items: z.array(FolioItem), payments: z.array(FolioPayment) }))
+  .output(
+    Listed.extend({
+      items: z.array(FolioItem),
+      // Whether the payment gets an eBarimt receipt of its own (`receipt.issue`).
+      payments: z.array(FolioPayment.extend({ receiptable: z.boolean() })),
+    }),
+  )
   .handler(async ({ input, context: { tx } }) => {
-    const [folio] = await tx
+    const [row] = await tx
       .select(listed)
       .from(folios)
       .leftJoin(reservations, eq(reservations.id, folios.reservationId))
       .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(eq(folios.id, input.id));
 
+    const folio = found(row, 'folio');
+
+    const payments = await tx
+      .select(paymentColumns)
+      .from(folioPayments)
+      .where(eq(folioPayments.folioId, input.id))
+      .orderBy(asc(folioPayments.createdAt), asc(folioPayments.id));
+
     return {
-      ...found(folio, 'folio'),
+      ...folio,
       totals: await totalOf(tx, input.id),
       items: await tx
         .select(itemColumns)
         .from(folioItems)
         .where(eq(folioItems.folioId, input.id))
         .orderBy(asc(folioItems.serviceDate), asc(folioItems.createdAt), asc(folioItems.id)),
-      payments: await tx
-        .select(paymentColumns)
-        .from(folioPayments)
-        .where(eq(folioPayments.folioId, input.id))
-        .orderBy(asc(folioPayments.createdAt), asc(folioPayments.id)),
+      payments: payments.map((payment) => ({
+        ...payment,
+        receiptable: receiptable(payment, folio),
+      })),
     };
   });
 

@@ -79,7 +79,7 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
     'check/chargeToRoom',
     detail.getByRole('button', { name: 'Өрөөнд бичих', exact: true }),
   );
-  await expect(detail.getByRole('button', { name: /201/ })).toContainText(reservation.number);
+  await expect(detail.getByRole('button', { name: /^201\b/ })).toContainText(reservation.number);
 
   // The guest's folio has a line per dish, which they pay at check-out.
   const [check] = (await pms.check.list({ outletId: outlet.id })).items;
@@ -126,6 +126,10 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
   await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('6000.00');
   await expectMongolian(page);
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  // Paid in full, the folio closes; its confirmation stays until Done, then nothing more is offered.
+  await expect(folio).toContainText('Төлбөр бүртгэгдлээ');
+  await folio.getByRole('button', { name: 'Дууссан', exact: true }).click();
+  await expect(folio.getByRole('button', { name: 'Төлбөр бүртгэх' })).toHaveCount(0);
 
   const billed = await pms.check.get({ id: check.id });
 

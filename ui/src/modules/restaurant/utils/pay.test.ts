@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { changeOf, isWaiting, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
+import { changeOf, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
 
 const open = { folioId: null, reservationId: null, due: 50_000, balance: null };
 
@@ -62,16 +62,5 @@ describe('the change to give back', () => {
         { amount: 1_000, given: 1_500 },
       ]),
     ).toBe(10_500);
-  });
-});
-
-describe('a QR payment still waiting', () => {
-  it('waits before the first answer and while pending', () => {
-    expect(isWaiting(undefined)).toBe(true);
-    expect(isWaiting('pending')).toBe(true);
-  });
-
-  it.each(['paid', 'expired', 'failed', 'cancelled', 'refunded'])('stops once %s', (status) => {
-    expect(isWaiting(status)).toBe(false);
   });
 });

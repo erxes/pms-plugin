@@ -4,7 +4,7 @@ import { ORPCError } from '@orpc/server';
 
 // Core's payment invoices and eBarimt receipts, in memory for fake-core.ts.
 
-interface FakeInvoice {
+export interface FakeInvoice {
   id: string;
   amount: number;
   referenceType: string | null;
@@ -17,6 +17,10 @@ interface FakeInvoice {
   expiresInMinutes: number | null;
   gatewayId: string | null;
   ebarimtId: string | null;
+  // Set on a payment recorded as taken: how it was taken, and each method's share of a split.
+  method?: string;
+  methodSplit?: { method: string; amount: number }[] | null;
+  metadata?: Record<string, unknown>;
 }
 
 type FakeReceipt = Pick<
@@ -41,21 +45,29 @@ type FakeReceipt = Pick<
   | 'createdAt'
 > & { referenceId: string };
 
-interface PaymentData {
+export interface PaymentData {
   invoices: Map<string, FakeInvoice>;
   keyed: Map<string, FakeInvoice>;
   receipts: FakeReceipt[];
   emailed: { id: string; to: string }[];
+  // The invoices whose receipt core was asked to send again.
+  synced: string[];
 }
 
 const orgs = new Map<string, PaymentData>();
 
-const dataOf = (org: string) => {
+export const dataOf = (org: string) => {
   const known = orgs.get(org);
 
   if (known) return known;
 
-  const data: PaymentData = { invoices: new Map(), keyed: new Map(), receipts: [], emailed: [] };
+  const data: PaymentData = {
+    invoices: new Map(),
+    keyed: new Map(),
+    receipts: [],
+    emailed: [],
+    synced: [],
+  };
 
   orgs.set(org, data);
 
@@ -64,7 +76,7 @@ const dataOf = (org: string) => {
 
 const missing = () => new ORPCError('NOT_FOUND', { status: 404 });
 
-const invoiceOf = (data: PaymentData, id: string) => {
+export const invoiceOf = (data: PaymentData, id: string) => {
   const invoice = data.invoices.get(id);
 
   if (!invoice) throw missing();
@@ -87,10 +99,16 @@ const printable = (data: PaymentData, id: string) => {
 
 const refusals = new Map<string, string>();
 
-/** Core refuses the organisation's next invoices with `message`, as when its gateway does. */
-export const refuseInvoices = (org: string, message: string) => {
-  refusals.set(org, message);
+/**
+ * Core refuses the organisation's next invoices and recorded payments with `message`, as when its
+ * gateway or eBarimt does; null takes the refusal back.
+ */
+export const refuseInvoices = (org: string, message: string | null) => {
+  if (message === null) refusals.delete(org);
+  else refusals.set(org, message);
 };
+
+export const refusalOf = (org: string) => refusals.get(org);
 
 const holds = new Map<string, { waiting: number; open: Promise<void>; release: () => void }>();
 
@@ -170,6 +188,17 @@ export const fakePayments = (org: string) => {
         throw new ORPCError('GATEWAY_REFUSED', { status: 400, message: refusal, defined: true });
       }
 
+      // Core refuses a receipt on a config that is turned off, so none goes missing unseen.
+      const config = ebarimtConfigsOf(org).find(({ id }) => id === input.ebarimtId);
+
+      if (config?.status === 'disabled' && input.taxReceipt !== false) {
+        throw new ORPCError('EBARIMT_CONFIG_OFF', {
+          status: 400,
+          message: `${config.name} is turned off`,
+          defined: true,
+        });
+      }
+
       // Core stores the first invoice of a dedupe key and answers every later call with it.
       const known = input.dedupeKey ? data.keyed.get(input.dedupeKey) : undefined;
 
@@ -204,20 +233,14 @@ export const fakePayments = (org: string) => {
 
       return shown(invoice);
     },
-    // Core gives back what is left of a paid invoice, or `amount` of it.
-    refund: async ({ id, amount }: { id: string; amount?: number }) => {
-      const invoice = invoiceOf(data, id);
-      const before = invoice.refunded ?? 0;
-      const back = amount ?? invoice.amount - before;
-
-      if (!invoice.paid || back < 1 || before + back > invoice.amount) {
-        throw new ORPCError('NOT_REFUNDABLE', { status: 409 });
-      }
-
-      invoice.refunded = before + back;
-
-      return { invoice: shown(invoice) };
-    },
+    // Core's invoices of one record, newest first, on one page.
+    invoices: async ({ referenceId }: { referenceId?: string }) => ({
+      data: [...data.invoices.values()]
+        .filter((invoice) => invoice.referenceId === referenceId)
+        .toReversed()
+        .map(shown),
+      pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
+    }),
   };
 };
 
@@ -227,8 +250,9 @@ const statusOf = (invoice: FakeInvoice) => {
   return invoice.cancelled ? 'cancelled' : 'pending';
 };
 
-const shown = (invoice: FakeInvoice) => ({
+export const shown = (invoice: FakeInvoice) => ({
   ...invoice,
+  metadata: invoice.metadata ?? {},
   status: statusOf(invoice),
   paidAmount: invoice.paid ? invoice.amount : null,
   refundedAmount: invoice.refunded ?? 0,
@@ -261,11 +285,25 @@ const FAKE_EBARIMT_CONFIGS = [
   updatedAt: '2026-01-01',
 }));
 
+const configs = new Map<string, typeof FAKE_EBARIMT_CONFIGS>();
+
+/** Replaces the organisation's eBarimt configs in core; none given puts the usual ones back. */
+export const setEbarimtConfigs = (org: string, ids?: string[]) => {
+  if (ids)
+    configs.set(
+      org,
+      FAKE_EBARIMT_CONFIGS.filter((config) => ids.includes(config.id)),
+    );
+  else configs.delete(org);
+};
+
+export const ebarimtConfigsOf = (org: string) => configs.get(org) ?? FAKE_EBARIMT_CONFIGS;
+
 export const fakeEbarimt = (org: string) => {
   const data = dataOf(org);
 
   return {
-    configs: async () => ({ data: FAKE_EBARIMT_CONFIGS }),
+    configs: async () => ({ data: ebarimtConfigsOf(org) }),
     receipts: async ({ referenceId }: { referenceId?: string }) => ({
       data: data.receipts.filter((receipt) => receipt.referenceId === referenceId).toReversed(),
     }),
@@ -289,6 +327,7 @@ export const fakeEbarimt = (org: string) => {
     },
     sync: async ({ invoiceId }: { invoiceId: string }) => {
       invoiceOf(data, invoiceId);
+      data.synced.push(invoiceId);
 
       return { ok: true as const };
     },
@@ -309,7 +348,14 @@ export const fakeEbarimt = (org: string) => {
 /** The receipts core emailed, and to whom. */
 export const emailedReceipts = (org: string) => dataOf(org).emailed;
 
+/** The invoices whose receipt core was asked to send again, in order. */
+export const syncedInvoices = (org: string) => dataOf(org).synced;
+
 export const coreInvoice = (org: string, id: string) => dataOf(org).invoices.get(id);
+
+/** The organisation's invoices in core recorded under `referenceType`. */
+export const invoicesOf = (org: string, referenceType: string) =>
+  [...dataOf(org).invoices.values()].filter((invoice) => invoice.referenceType === referenceType);
 
 /** The organisation's invoices a payer could still pay in core. */
 export const payableInvoices = (org: string) =>

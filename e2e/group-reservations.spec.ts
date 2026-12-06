@@ -72,6 +72,8 @@ const settleMaster = async (panel: Locator, screenshot: string) => {
   const payment = panel.locator('form');
   await expect(payment.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('400000.00');
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
+  // The payment's confirmation, with its eBarimt: Done closes it.
+  await panel.getByRole('button', { name: 'Дууссан', exact: true }).click();
   await expect(panel).toContainText(/Үлдэгдэл\s*MNT\s*0\.00/u);
 };
 
@@ -187,6 +189,7 @@ test('the desk asks a group for a deposit, records part of it and keeps the figu
   await expect(amount).toHaveValue('200000.00');
   await amount.fill('75000');
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
+  await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();
   await depositReads(detail, '75,000\\.00', '125,000\\.00');
   await expectMongolian(detail);
   await expectAccessible(page);

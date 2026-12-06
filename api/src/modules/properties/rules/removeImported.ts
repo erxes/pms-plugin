@@ -12,10 +12,11 @@ import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { fail } from '#/lib/errors.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { IMPORTED_KEY } from '#/modules/reservations/services/imported.ts';
 
 // What `reservation.import` writes: its reservations and payments carry `import:` keys, its
 // charges are `import` lines or the room nights the system posts for them.
-const IMPORTED = 'import:%';
+const IMPORTED = `${IMPORTED_KEY}%`;
 const IMPORTED_CHARGES = ['import', SYSTEM_SOURCES.roomNight];
 
 const total = async (rows: PromiseLike<{ value: number }[]>) => (await rows)[0]?.value ?? 0;

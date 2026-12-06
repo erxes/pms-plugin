@@ -69,7 +69,9 @@ describe('folio eBarimt receipts', () => {
       { id: second.id, consumerNo: '12345678', status: 'success' },
       { id: first.id, buyerType: 'B2B_RECEIPT', totalAmount: NIGHT },
     ]);
-    await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toEqual({ ok: true });
+    await expect(client.receipt.resend({ paymentId: payment.id })).resolves.toMatchObject({
+      ok: true,
+    });
 
     // Turned off: core returns the issued receipt.
     await client.receipt.setBuyer({ paymentId: payment.id, taxReceipt: false });

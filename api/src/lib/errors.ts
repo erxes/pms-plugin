@@ -197,11 +197,13 @@ export const ERRORS = {
   REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int() }) },
   HAS_REFUNDS: { status: 409 },
   NOT_AN_INVOICE: { status: 409 },
+  NOT_RECEIPTABLE: { status: 400 },
   NOT_MOVABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },
   CONTACT_HOTEL: { status: 409 },
   EBARIMT_NOT_SET_UP: { status: 409 },
+  EBARIMT_CONFIG_OFF: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
 
   // Restrictions and channel managers.
@@ -263,6 +265,14 @@ export const fromCore =
  */
 export const isConflict = (error: unknown): error is ORPCError<ErrorCode, unknown> =>
   error instanceof ORPCError && error.defined && error.status === 409;
+
+/** Core turned the request down: a 4xx, but not a timeout (408) or a rate limit (429), which pass on a retry. */
+export const refusedByCore = (error: unknown): error is ORPCError<string, unknown> =>
+  error instanceof ORPCError &&
+  error.status >= 400 &&
+  error.status < 500 &&
+  error.status !== 408 &&
+  error.status !== 429;
 
 /** `row`, or `NOT_FOUND` naming the record when there is none. */
 export const found = <T>(row: T | undefined, record: RecordKind): T => {

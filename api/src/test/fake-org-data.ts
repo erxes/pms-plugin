@@ -80,3 +80,12 @@ export const changed = <Row extends { updatedAt: string }>(
 
   return updated;
 };
+
+/** `call`, as core answers it: not at all while it is down. */
+export const whileUp =
+  <I, O>(data: OrgData, call: (input: I) => Promise<O>) =>
+  async (input: I) => {
+    if (data.down) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+
+    return call(input);
+  };
