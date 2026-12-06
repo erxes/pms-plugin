@@ -146,6 +146,22 @@ describe('folio eBarimt receipts', () => {
     });
   });
 
+  it('prints and emails a folio’s oldest receipt past its hundredth', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { folioId, invoiceId } = await paidFolio(client);
+    const oldest = issueReceipt(org, invoiceId);
+
+    for (let count = 0; count < 100; count += 1) issueReceipt(org, invoiceId);
+
+    const printed = await client.receipt.print({ folioId, id: oldest.id });
+
+    expect(printed.html).toContain(oldest.billId);
+    await expect(
+      client.receipt.email({ id: oldest.id, folioId, to: 'guest@example.com' }),
+    ).resolves.toEqual({ ok: true });
+  });
+
   it('refuses to print a replaced, failed or another organisation’s receipt', async () => {
     const org = newOrg();
     const client = clientAs(org);

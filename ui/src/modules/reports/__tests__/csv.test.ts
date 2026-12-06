@@ -22,3 +22,7 @@ it('csvFileName includes the property code', () => {
     'sales-SH-2026-12-01-2026-12-31.csv',
   );
 });
+
+it('csvFileName names a report without a period by its property code alone', () => {
+  expect(csvFileName('outstanding-folios', 'SH')).toBe('outstanding-folios-SH.csv');
+});

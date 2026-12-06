@@ -25,7 +25,9 @@ export const ReportDownload = ({
   const errorText = useErrorText();
   const { code } = useScopedProperty();
 
-  const fileName = period ? csvFileName(name, code, period.from, period.to) : `${name}-${code}.csv`;
+  const fileName = period
+    ? csvFileName(name, code, period.from, period.to)
+    : csvFileName(name, code);
 
   const download = useMutation({
     mutationFn: async () => {

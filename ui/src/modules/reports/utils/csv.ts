@@ -6,9 +6,12 @@ export interface CsvPeriod {
   to: string;
 }
 
-/** A report's file name: what it is, the property it is from and the days it covers. */
-export const csvFileName = (report: string, propertyCode: string, from: string, to: string) =>
-  `${report}-${propertyCode}-${from}-${to}.csv`;
+/** A report's file name: what it is, the property it is from and the days it covers, if any. */
+export const csvFileName = (
+  report: string,
+  propertyCode: string,
+  ...period: [from: string, to: string] | []
+) => `${[report, propertyCode, ...period].join('-')}.csv`;
 
 const quoted = (value: string) => {
   const formula = /^[=+@-]/u.test(value.trimStart().normalize('NFKC')) || /^[\t\r\n]/u.test(value);

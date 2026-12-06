@@ -167,7 +167,9 @@ describe('every list takes the filter bar', () => {
 
     await expect(ids(by('number', 'eq', open.number))).resolves.toEqual([open.id]);
     await expect(ids(by('customerName', 'contains', 'bold'))).resolves.toEqual([open.id]);
-    await expect(ids(by('propertyId', 'in', [second.property.id]))).resolves.toEqual([]);
+    await expect(ids(by('propertyId', 'in', [second.property.id]))).rejects.toMatchObject({
+      code: 'INVALID_FILTER',
+    });
     await expect(ids(by('status', 'in', ['closed']))).resolves.toEqual([closed.id]);
     await expect(ids(by('balance', 'eq', 1500))).resolves.toEqual([open.id]);
     await expect(ids(by('unsettled', 'eq', true))).resolves.toEqual([open.id]);

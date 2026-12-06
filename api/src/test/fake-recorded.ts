@@ -1,13 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ORPCError } from '@orpc/server';
-import {
-  dataOf,
-  ebarimtConfigsOf,
-  type FakeInvoice,
-  issueReceipt,
-  refusalOf,
-  shown,
-} from './fake-payments.ts';
+import { ebarimtConfigsOf } from './fake-ebarimt-configs.ts';
+import { dataOf, type FakeInvoice, issueReceipt, refusalOf, shown } from './fake-payments.ts';
 
 // Core's payments recorded as taken outside a gateway, in memory for fake-core.ts.
 

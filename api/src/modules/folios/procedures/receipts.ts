@@ -221,12 +221,23 @@ const receiptFailed = (error: unknown): never => {
 /** A receipt not issued for the folio is `NOT_FOUND`, so one folio never reaches another's. */
 type Ebarimt = ReturnType<typeof core.forOrg>['ebarimt'];
 
-const assertOnFolio = async (ebarimt: Ebarimt, folioId: string, id: string) => {
-  const page = await ebarimt.receipts({ referenceId: folioId, limit: 100 });
+const assertOnFolio = async (
+  ebarimt: Ebarimt,
+  folioId: string,
+  id: string,
+  cursor?: string,
+): Promise<void> => {
+  const page = await ebarimt.receipts({ referenceId: folioId, limit: 100, cursor });
 
-  if (!page.data.some((receipt) => receipt.id === id)) {
+  if (page.data.some((receipt) => receipt.id === id)) return;
+
+  const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+
+  if (next === null) {
     throw fail('NOT_FOUND', 'No such receipt on this folio', { record: 'receipt' });
   }
+
+  return assertOnFolio(ebarimt, folioId, id, next);
 };
 
 /** An issued receipt as a whole HTML page, in the organisation's print template. */

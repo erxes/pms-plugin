@@ -55,7 +55,6 @@ const FILTER: FilterFields = {
   'subject.number': { expr: folios.number, type: 'text' },
   'subject.reservationNumber': { expr: reservations.number, type: 'text' },
   'subject.customerName': { expr: customers.name, type: 'text' },
-  'subject.propertyId': { expr: folios.propertyId, type: 'select' },
   'subject.status': { expr: folios.status, type: 'select' },
   'subject.balance': { expr: inMajorUnits(BALANCE, folios.currency), type: 'number' },
   'subject.unsettled': { expr: sql`(${BALANCE} <> 0)`, type: 'boolean' },

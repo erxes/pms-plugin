@@ -81,6 +81,47 @@ describe('folios scoped to a property', () => {
     await expect(owner.folio.get({ id: ofB })).resolves.toMatchObject({ totals: { paid: 100 } });
   });
 
+  it('Property A staff cannot move a Property B charge, nor an own charge into B', async () => {
+    const { owner, a, b } = await estate();
+    const ofA = await folioIn(owner, a);
+    const ofB = await folioIn(owner, b);
+    const charge = { kind: 'fee' as const, description: 'Minibar', unitPrice: 500 };
+    const theirs = await owner.folio.addCharge({ folioId: ofB, ...charge });
+    const ours = await a.staff.folio.addCharge({ folioId: ofA, ...charge });
+
+    await expect(
+      a.staff.folio.transfer({ itemId: theirs.id, toFolioId: ofA }),
+    ).rejects.toMatchObject(refused(b.property.id));
+    await expect(a.staff.folio.transfer({ itemId: ours.id, toFolioId: ofB })).rejects.toMatchObject(
+      { code: 'WRONG_PROPERTY', data: { field: 'toFolioId' } },
+    );
+    await expect(owner.folio.get({ id: ofA })).resolves.toMatchObject({
+      totals: { charges: NIGHT + 500 },
+    });
+    await expect(owner.folio.get({ id: ofB })).resolves.toMatchObject({
+      totals: { charges: NIGHT + 500 },
+    });
+  });
+
+  it('receipt.email of another property’s folio or receipt is not found', async () => {
+    const { org, owner, a, b } = await estate();
+    const ofA = await folioIn(owner, a);
+    const ofB = await folioIn(owner, b);
+    const paid = await owner.payment.request({ folioId: ofB, amount: NIGHT });
+    const receipt = issueReceipt(org, paid.invoiceId ?? '');
+    const to = 'guest@example.com';
+
+    await expect(
+      owner.receipt.email({ propertyId: a.property.id, folioId: ofB, id: receipt.id, to }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'folio' } });
+    await expect(a.staff.receipt.email({ folioId: ofA, id: receipt.id, to })).rejects.toMatchObject(
+      { code: 'NOT_FOUND', data: { record: 'receipt' } },
+    );
+    await expect(b.staff.receipt.email({ folioId: ofB, id: receipt.id, to })).resolves.toEqual({
+      ok: true,
+    });
+  });
+
   it('receipt.print of a receipt from another folio is not found', async () => {
     const { org, owner, a } = await estate();
     const first = await folioIn(owner, a, 0);
