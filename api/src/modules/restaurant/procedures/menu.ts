@@ -25,7 +25,7 @@ import { priceMenu } from '../services/menuPrices.ts';
 import { inPropertyOf, loadItem, loadOutlet, OutletItem, selectItems } from '../models/model.ts';
 import { menuSaleProcedures } from './menuSale.ts';
 
-/** What the dish is, the same on each outlet's line of its product. */
+/** What the dish is, the same on each line of its product at the property's outlets. */
 const Dish = z.object({
   description: Text.max(1000).optional(),
   translations: DescribedTranslations.optional(),

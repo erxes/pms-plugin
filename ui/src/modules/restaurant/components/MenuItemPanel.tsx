@@ -22,7 +22,7 @@ import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { useAccess } from '~/lib/access.tsx';
 import { Translations } from '~/components/Translations.tsx';
 import { DescribedTranslations } from '@pms/api/languages';
-import { useProperty } from '~/lib/property.tsx';
+import { useWorkplace } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { CategoryRow } from '@/services/components/menu/CategoryRow.tsx';
 import { ServiceImages } from '@/services/components/menu/ServiceImageSection.tsx';
@@ -95,23 +95,28 @@ export const MenuItemDetail = ({ contentId }: TRecordSlotProps) => (
 
 /** The outlets a new line may go on: the one it was added from, or the sidebar property's. */
 const useOutletChoices = (preset: string | undefined) => {
-  const { property } = useProperty();
+  const workplace = useWorkplace();
   const outlet = useOutlet(preset ?? '');
   const from = preset ? outlet.data : undefined;
-  const propertyId = from?.propertyId ?? (preset ? undefined : property?.id);
+  const propertyId = from?.propertyId ?? (preset ? undefined : workplace.propertyId);
 
   const outlets = useQuery(
     orpc.outlet.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
-  return { outlets, currency: from?.currency ?? outlets.data?.[0]?.currency ?? '' };
+  return {
+    outlets,
+    // With no outlet to add from, say why no property's outlets are offered.
+    error: outlets.error ?? (preset ? null : workplace.error),
+    currency: from?.currency ?? outlets.data?.[0]?.currency ?? '',
+  };
 };
 
 /** A new dish or drink is named and priced here; erxes gets its product. */
 export const MenuItemNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const preset = stringOf(defaults.outletId);
-  const { outlets, currency } = useOutletChoices(preset);
+  const { outlets, error, currency } = useOutletChoices(preset);
   const [categoryId, setCategoryId] = useState<string | null>(null);
   const [imageIds, setImageIds] = useState<string[]>([]);
   const [dietary, setDietary] = useState<DietaryTag[]>([]);
@@ -143,7 +148,7 @@ export const MenuItemNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps
       save={save}
       onCancel={onCancel}
       pending={add.isPending || uploader.isLoading}
-      error={add.error ?? outlets.error}
+      error={add.error ?? error}
       submit={t('Add to menu')}
       next={t('menu-item-next', 'Waiters see it on the point of sale under its category.')}
     >

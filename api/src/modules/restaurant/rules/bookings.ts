@@ -151,10 +151,6 @@ const checkTimes = (
   }
 };
 
-/**
- * The hall, locked so its bookings are checked one at a time, with its outlet's hours, and the
- * tables asked for, which stand in it. A booking names tables, or the whole of a bookable hall.
- */
 /** Refuses tables at another property's outlet: a booking stays in its hall's property. */
 const refuseOtherProperty = async (tx: Tx, tableIds: string[], propertyId: string) => {
   const [stranger] = await tx
@@ -169,6 +165,10 @@ const refuseOtherProperty = async (tx: Tx, tableIds: string[], propertyId: strin
   }
 };
 
+/**
+ * The hall, locked so its bookings are checked one at a time, with its outlet's hours, and the
+ * tables asked for, which stand in it. A booking names tables, or the whole of a bookable hall.
+ */
 const lockPlace = async (tx: Tx, place: Place) => {
   const room = await lockHall(tx, place.hallId);
 

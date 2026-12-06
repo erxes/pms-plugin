@@ -155,8 +155,8 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   total, it becomes a check at the table, its lines sent to the kitchen, closed on that folio.
 - A menu line copies its product's name, category and main image, so the point of sale lays the
   menu out by erxes category without calling core; product events refresh the copies. Its
-  description, minutes to make and dietary tags are the dish's, the same on every outlet's line of
-  the product. `check.summary` adds up a property's day in its time zone: what closed checks
+  description, minutes to make and dietary tags are the dish's, the same on every outlet of the
+  property that sells the product; another property keeps its own. `check.summary` adds up a property's day in its time zone: what closed checks
   sold before tax, and what their folios took by payment method.
 - **The strictest restriction wins.** `pms_rate_restrictions` closes a rate plan, or all of them,
   for a room type, or all, on dates and weekdays: stop-sell, closed to arrival or departure, a

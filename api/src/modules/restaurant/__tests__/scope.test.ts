@@ -62,6 +62,73 @@ describe('restaurant scoped to a property', () => {
     await expect(owner.outlet.getItem({ id: there.item.id })).resolves.toMatchObject({
       active: true,
     });
+
+    // Ids mixed from A and B: refused as a whole, so neither line goes off sale.
+    const here = await restaurant(owner, a);
+
+    await expect(
+      owner.outlet.setActive({
+        propertyId: a.property.id,
+        ids: [here.item.id, there.item.id],
+        active: false,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'outlet_item' } });
+    await expect(owner.outlet.getItem({ id: there.item.id })).resolves.toMatchObject({
+      active: true,
+    });
+    await expect(owner.outlet.getItem({ id: here.item.id })).resolves.toMatchObject({
+      active: true,
+    });
+  });
+
+  it("a dish is described per property: A's edits and copies leave B's lines alone", async () => {
+    const { owner, a, b } = await estate();
+    const grill = await owner.outlet.create({ propertyId: a.property.id, name: 'Grill' });
+    const bar = await owner.outlet.create({ propertyId: a.property.id, name: 'Bar' });
+    const lounge = await owner.outlet.create({ propertyId: b.property.id, name: 'Lounge' });
+
+    const atB = await owner.outlet.addItem({
+      outletId: lounge.id,
+      name: 'Soup',
+      price: 1000,
+      description: 'From B',
+      prepMinutes: 30,
+      dietary: ['spicy'],
+    });
+
+    const atA = await owner.outlet.addItem({
+      outletId: grill.id,
+      productId: atB.productId,
+      price: 1200,
+    });
+
+    const asB = {
+      description: 'From B',
+      translations: {},
+      prepMinutes: 30,
+      dietary: ['spicy'],
+    };
+
+    await a.staff.outlet.updateItem({
+      id: atA.id,
+      description: 'From A',
+      translations: { mn: { description: 'А-гийн шөл' } },
+      prepMinutes: 10,
+      dietary: ['vegetarian'],
+    });
+
+    await expect(owner.outlet.getItem({ id: atB.id })).resolves.toMatchObject(asB);
+
+    // A second outlet of A copies A's dish, not B's.
+    await expect(
+      a.staff.outlet.addItem({ outletId: bar.id, productId: atB.productId, price: 1500 }),
+    ).resolves.toMatchObject({
+      description: 'From A',
+      translations: { mn: { description: 'А-гийн шөл' } },
+      prepMinutes: 10,
+      dietary: ['vegetarian'],
+    });
+    await expect(owner.outlet.getItem({ id: atB.id })).resolves.toMatchObject(asB);
   });
 
   it('kitchen.mark with a B line id is refused', async () => {

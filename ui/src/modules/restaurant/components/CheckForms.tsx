@@ -7,7 +7,7 @@ import { PickerField } from '~/components/PickerField.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optionalInt, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useWorkplace } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { StayList } from '@/services/components/orders/StayList.tsx';
 import type { InHouse } from '@/services/types/orders.ts';
@@ -71,11 +71,12 @@ const tableOf = (form: FormData) => {
 /** A check opens at one of the sidebar property's outlets. */
 export const CheckNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const workplace = useWorkplace();
+  const { propertyId } = workplace;
 
   const outlets = useQuery(
     orpc.outlet.list.queryOptions({
-      input: property ? { propertyId: property.id, active: true } : skipToken,
+      input: propertyId ? { propertyId, active: true } : skipToken,
     }),
   );
 
@@ -98,7 +99,7 @@ export const CheckNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
       }
       onCancel={onCancel}
       pending={open.isPending}
-      error={open.error ?? outlets.error}
+      error={open.error ?? outlets.error ?? workplace.error}
       submit={t('Open a check')}
       next={t(
         'check-next',
