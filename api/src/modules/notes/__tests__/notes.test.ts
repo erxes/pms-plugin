@@ -88,15 +88,21 @@ describe('notes on a record', () => {
     ]);
   });
 
-  it('refuses an empty body or one over 2000 characters', async () => {
+  it('refuses an empty body or one over 5000 characters, and edits one of 5000', async () => {
     const { client, subject } = await setUp();
 
     await expect(client.note.add({ subject, body: '   ' })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
-    await expect(client.note.add({ subject, body: 'x'.repeat(2001) })).rejects.toMatchObject({
+    await expect(client.note.add({ subject, body: 'x'.repeat(5001) })).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
+
+    const long = await client.note.add({ subject, body: 'x'.repeat(5000) });
+
+    await expect(
+      client.note.update({ id: long.id, body: 'y'.repeat(5000) }),
+    ).resolves.toMatchObject({ body: 'y'.repeat(5000) });
   });
 
   it('takes a note on a checked-in reservation', async () => {

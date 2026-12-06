@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { NOTE_SUBJECTS, notes } from '#/db/schema/notes.ts';
 import { Id } from '#/lib/validation.ts';
+import { NOTE_MAX } from '../rules/limits.ts';
 
 /** The record a note is about. */
 export const NoteSubject = z.object({ type: z.enum(NOTE_SUBJECTS), id: Id });
@@ -9,13 +10,10 @@ export type NoteSubject = z.infer<typeof NoteSubject>;
 
 export type SubjectType = NoteSubject['type'];
 
-export const Body = z.string().trim().min(1).max(2000);
+export const Body = z.string().trim().min(1).max(NOTE_MAX);
 
 /** A form's optional notes field, written as the record's first note when it is not empty. */
-export const NoteText = z.string().trim().max(2000);
-
-/** The Notes field of a form that creates a record: empty adds no note. */
-export const FirstNote = z.string().trim().max(2000);
+export const NoteText = z.string().trim().max(NOTE_MAX);
 
 export const Note = z.object({
   id: z.string(),

@@ -23,6 +23,7 @@ import { assertPlaceFree, placeOf } from '#/modules/reservations/services/place.
 import { changeRoomStatus, type RoomRow, roomWithState } from '#/modules/rooms/services/status.ts';
 import { Id } from '#/lib/validation.ts';
 import { NoteText } from '#/modules/notes/models/model.ts';
+import { CHECK_IN_NOTE_MAX, CHECK_IN_PREFIX } from '#/modules/notes/rules/limits.ts';
 import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { Stay, stayColumns } from '../models/model.ts';
 
@@ -57,7 +58,7 @@ export const Arriving = z.object({
   roomId: Id.optional(),
   idVerified: z.boolean().default(false),
   /** Added to the reservation as a note that starts with "Check-in:". */
-  notes: NoteText.optional(),
+  notes: NoteText.max(CHECK_IN_NOTE_MAX).optional(),
 });
 
 /** Check in one confirmed reservation; a group checks in its rooms one by one in one transaction. */
@@ -165,7 +166,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
     tx,
     member,
     { type: 'reservation', id: reservation.id },
-    arrival.notes && `Check-in: ${arrival.notes}`,
+    arrival.notes && `${CHECK_IN_PREFIX}${arrival.notes}`,
   );
 
   await tx.insert(stayRooms).values({

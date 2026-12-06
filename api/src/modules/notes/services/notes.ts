@@ -82,24 +82,34 @@ export const addNote = async (
   return note;
 };
 
-/** Adds the note a form typed when it created `subject`; an empty one adds nothing. */
-export const addFirstNote = async (
-  tx: Tx,
-  member: PluginMember | null,
-  subject: NoteSubject,
-  body: string | undefined,
-) => {
-  if (body?.trim()) await addNote(tx, member, { subject, body });
-};
-
-/** Adds the notes a form typed with a new record as its first note; empty text adds none. */
+/**
+ * Adds the notes a form typed with a record as a note on it. Empty text adds none, and neither
+ * does text the record already has as a note, so a rerun import or a guest typed again with the
+ * same notes adds no copy, while new text from a returning guest still lands.
+ */
 export const addTypedNote = async (
   tx: Tx,
   member: PluginMember,
   subject: NoteSubject,
-  body: string | undefined,
+  typed: string | undefined,
 ) => {
-  if (body) await addNote(tx, member, { subject, body });
+  const body = typed?.trim();
+
+  if (!body) return;
+
+  const [same] = await tx
+    .select({ id: notes.id })
+    .from(notes)
+    .where(
+      and(
+        eq(notes.subjectType, subject.type),
+        eq(notes.subjectId, subject.id),
+        eq(notes.body, body),
+      ),
+    )
+    .limit(1);
+
+  if (!same) await addNote(tx, member, { subject, body });
 };
 
 /**

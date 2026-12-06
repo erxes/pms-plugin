@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { addDays } from '#/lib/dates.ts';
+import { CHECK_IN_NOTE_MAX, CHECK_IN_PREFIX } from '#/modules/notes/rules/limits.ts';
 import { clientAs, type Client, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 type Subject = Parameters<Client['note']['forRecord']>[0]['subject'];
@@ -59,6 +60,33 @@ describe('notes typed into a form', () => {
     expect(stay).not.toHaveProperty('notes');
   });
 
+  it('takes check-in notes up to the longest that still makes an editable note', async () => {
+    const { client, place } = await setUp();
+
+    const { id } = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    const typed = 'x'.repeat(CHECK_IN_NOTE_MAX);
+
+    await expect(
+      client.stay.checkIn({ reservationId: id, notes: `${typed}x` }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await client.stay.checkIn({ reservationId: id, notes: typed });
+
+    const { groups } = await client.note.forRecord({ subject: { type: 'reservation', id } });
+    const [note] = groups[0]?.notes ?? [];
+    const edited = (note?.body ?? '').replace('x', 'y');
+
+    expect(note?.body).toBe(`${CHECK_IN_PREFIX}${typed}`);
+    await expect(client.note.update({ id: note?.id ?? '', body: edited })).resolves.toMatchObject({
+      body: edited,
+    });
+  });
+
   it("adds an imported booking's notes as a reservation note", async () => {
     const { client, place } = await setUp();
     const today = new Date().toISOString().slice(0, 10);
@@ -115,6 +143,22 @@ describe('notes typed into a form', () => {
       ownBodies(client, { type: 'guest', id: booked?.customerId ?? '' }),
     ).resolves.toEqual(['Quiet room']);
     expect(saved).not.toHaveProperty('notes');
+  });
+});
+
+describe('typed notes again', () => {
+  it('adds a guest import rerun with the same notes once, and new notes from it again', async () => {
+    const { client } = await setUp();
+    const person = { firstName: 'Saraa', email: 'saraa@example.com', createdAt: '2024-01-05' };
+
+    await client.guest.import({ ...person, notes: 'Vegan' });
+    await client.guest.import({ ...person, notes: ' Vegan ' });
+    const { customerId } = await client.guest.import({ ...person, notes: 'Gluten free' });
+
+    await expect(ownBodies(client, { type: 'guest', id: customerId })).resolves.toEqual([
+      'Gluten free',
+      'Vegan',
+    ]);
   });
 });
 

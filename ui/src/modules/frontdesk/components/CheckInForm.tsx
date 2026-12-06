@@ -1,3 +1,4 @@
+import { CHECK_IN_NOTE_MAX } from '@pms/api/note-limits';
 import { IconAlertTriangle } from '@tabler/icons-react';
 import { hashKey, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Button, useRecordPanel } from 'erxes-ui';
@@ -166,7 +167,13 @@ export const CheckInForm = ({ reservation, done }: FormProps) => {
         </Button>
       )}
       <RowSwitch label={t('ID checked')} icon={FIELD_ICONS.document} name="idVerified" />
-      <RowTextarea label={t('Notes')} icon={FIELD_ICONS.note} name="notes" rows={3} />
+      <RowTextarea
+        label={t('Notes')}
+        icon={FIELD_ICONS.note}
+        name="notes"
+        rows={3}
+        maxLength={CHECK_IN_NOTE_MAX}
+      />
     </PanelForm>
   );
 };
