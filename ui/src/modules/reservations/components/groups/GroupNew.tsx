@@ -1,8 +1,9 @@
 import { addDays, daysBetween } from '@pms/api/dates';
 import { useMutation } from '@tanstack/react-query';
-import { Button, PanelSection, type TRecordDraftProps, useFormat } from 'erxes-ui';
+import { Button, fromAmountInput, PanelSection, type TRecordDraftProps, useFormat } from 'erxes-ui';
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { GroupDepositDraft, quotedCurrency } from './GroupDepositDraft.tsx';
 import { type DraftRoom, GroupRoomDraft } from './GroupRoomDraft.tsx';
 import { GroupRoomSetup } from './GroupRoomSetup.tsx';
 import type { GroupQuote } from './GroupRate.tsx';
@@ -73,7 +74,22 @@ const GroupBooker = ({
   );
 };
 
-const Billing = () => {
+const useBilling = () => {
+  const [deposit, setDeposit] = useState(false);
+  const [master, setMaster] = useState(false);
+
+  // A deposit is paid to the master folio, so asking for one keeps it on; staff's own choice
+  // comes back when the deposit is off again.
+  return { deposit, setDeposit, master: deposit || master, setMaster };
+};
+
+const Billing = ({
+  group,
+  billing,
+}: {
+  group: ReturnType<typeof useGroupRooms>;
+  billing: ReturnType<typeof useBilling>;
+}) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
 
@@ -86,8 +102,21 @@ const Billing = () => {
           'Bill room nights to the group. Each guest keeps a personal folio for extras.',
         )}
         icon={FIELD_ICONS.folio}
-        name="masterFolio"
+        checked={billing.master}
+        disabled={billing.deposit}
+        onCheckedChange={billing.setMaster}
       />
+      <RowSwitch
+        label={t('Require group deposit')}
+        hint={t(
+          'group-deposit-folio-hint',
+          'The deposit is paid to the master folio, which also takes the room nights at check-in.',
+        )}
+        icon={FIELD_ICONS.amount}
+        checked={billing.deposit}
+        onCheckedChange={billing.setDeposit}
+      />
+      {billing.deposit && <GroupDepositDraft rooms={group.rooms} quotes={group.quotes} />}
       {can('pms.reservation.confirm') && (
         <RowSwitch
           label={t('Confirm group')}
@@ -214,6 +243,7 @@ export const GroupNew = ({
   });
 
   const group = useGroupRooms();
+  const billing = useBilling();
   const [attempted, setAttempted] = useState(false);
   const [key] = useState(() => crypto.randomUUID());
 
@@ -223,8 +253,17 @@ export const GroupNew = ({
     ),
   );
 
+  const currency = quotedCurrency(group.rooms, group.quotes);
+
+  const missing = !group.rooms.length
+    ? t('group-rooms-required', 'Add at least two rooms to book a group.')
+    : billing.deposit && !currency
+      ? // The amount is read in the rooms' currency, so the form waits for a price.
+        t('group-deposit-unpriced', 'Wait for the room prices to ask for a deposit.')
+      : null;
+
   const save = (form: FormData) => {
-    if (!group.rooms.length) {
+    if (missing) {
       setAttempted(true);
 
       return;
@@ -238,7 +277,10 @@ export const GroupNew = ({
       checkOut: dates.to,
       companyId: optional(form, 'companyId'),
       idempotencyKey: key,
-      masterFolio: checked(form, 'masterFolio'),
+      masterFolio: billing.master,
+      depositRequired: billing.deposit
+        ? fromAmountInput(text(form, 'depositRequired'), currency)
+        : undefined,
       confirm: checked(form, 'confirm'),
       rooms: group.rooms.map(({ id }) => allocationOf(form, id)),
     });
@@ -248,12 +290,7 @@ export const GroupNew = ({
     <PanelForm
       save={save}
       pending={create.isPending}
-      error={
-        create.error ??
-        (attempted && !group.rooms.length
-          ? { message: t('group-rooms-required', 'Add at least two rooms to book a group.') }
-          : null)
-      }
+      error={create.error ?? (attempted && missing ? { message: missing } : null)}
       onCancel={onCancel}
       submit={t('Book group')}
     >
@@ -264,7 +301,7 @@ export const GroupNew = ({
         onDates={setDates}
       />
       <Rooms group={group} propertyId={propertyId} dates={dates} />
-      <Billing />
+      <Billing group={group} billing={billing} />
       {group.rooms.length > 0 && (
         <GroupTotal rooms={group.rooms} dates={dates} quotes={group.quotes} />
       )}

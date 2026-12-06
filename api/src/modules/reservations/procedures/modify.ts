@@ -29,6 +29,7 @@ import {
 import { announceUpdated, assertPlaceFree, placeOf } from '../services/place.ts';
 import { chargeShortening } from '../services/shorten.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { depositOf } from '../rules/deposit.ts';
 
 const ModifyInput = z.object({
   id: Id,
@@ -132,7 +133,7 @@ const restay = async (
       roomId: place.room?.id ?? null,
       price,
       totalAmount: price.total,
-      depositAmount: Math.round((price.total * plan.depositPercent) / 100),
+      depositAmount: depositOf(price.total, plan.depositPercent),
       // A new plan brings its own terms; the same plan keeps the ones agreed at booking.
       ...(plan.id === before.ratePlanId
         ? {}

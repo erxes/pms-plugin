@@ -13,6 +13,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { GroupDeposit } from './GroupDeposit.tsx';
 import { GroupRoomingList } from './GroupRoomingList.tsx';
 import { GroupStayForm } from './GroupStayForm.tsx';
 
@@ -127,10 +128,15 @@ export const GroupPanel = ({
   const query = useQuery(orpc.reservation.getGroup.queryOptions({ input: group }));
 
   return (
-    <DetailSection title={t('Rooming list')} icon={FIELD_ICONS.guests}>
-      <Loaded query={query}>
-        {(data) => <GroupBody data={data} group={group} currency={reservation.currency} />}
-      </Loaded>
-    </DetailSection>
+    <>
+      <DetailSection title={t('Group deposit')} icon={FIELD_ICONS.amount}>
+        <Loaded query={query}>{(data) => <GroupDeposit data={data} group={group} />}</Loaded>
+      </DetailSection>
+      <DetailSection title={t('Rooming list')} icon={FIELD_ICONS.guests}>
+        <Loaded query={query}>
+          {(data) => <GroupBody data={data} group={group} currency={reservation.currency} />}
+        </Loaded>
+      </DetailSection>
+    </>
   );
 };

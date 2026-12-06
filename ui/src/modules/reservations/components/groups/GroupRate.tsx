@@ -15,8 +15,10 @@ import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
 
 export interface GroupQuote {
   roomType: string;
+  ratePlan: string;
   amount: number;
   currency: string;
+  depositPercent: number;
 }
 
 const Occupancy = ({
@@ -59,19 +61,35 @@ interface GroupRateProps {
   onQuote: (id: string, quote?: GroupQuote) => void;
 }
 
+interface Offered {
+  ratePlanName: string;
+  depositPercent: number;
+  price: { total: number } | null;
+}
+
 const useReportedQuote = (
   prefix: string,
   onQuote: GroupRateProps['onQuote'],
   roomType?: string,
-  amount?: number,
+  offer?: Offered,
   currency?: string,
 ) => {
+  const ratePlan = offer?.ratePlanName;
+  const amount = offer?.price?.total;
+  const depositPercent = offer?.depositPercent;
+
   useEffect(() => {
     onQuote(
       prefix,
-      roomType && amount !== undefined && currency ? { roomType, amount, currency } : undefined,
+      roomType &&
+        ratePlan !== undefined &&
+        amount !== undefined &&
+        depositPercent !== undefined &&
+        currency
+        ? { roomType, ratePlan, amount, currency, depositPercent }
+        : undefined,
     );
-  }, [prefix, onQuote, roomType, amount, currency]);
+  }, [prefix, onQuote, roomType, ratePlan, amount, currency, depositPercent]);
 };
 
 const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, children: number) =>
@@ -114,7 +132,7 @@ export const GroupRate = ({
   const chosenRate = offers.find(({ ratePlanId }) => ratePlanId === rate) ?? offers[0];
   const currency = availability.data?.currency;
 
-  useReportedQuote(prefix, onQuote, item?.roomType.name, chosenRate?.price?.total, currency);
+  useReportedQuote(prefix, onQuote, item?.roomType.name, chosenRate, currency);
 
   const rateNames = Object.fromEntries(
     offers.map((offer) => [

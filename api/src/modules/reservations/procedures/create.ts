@@ -28,6 +28,7 @@ import {
 } from '../services/place.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { linkGuests, type Party, People, resolveParty } from '../services/party.ts';
+import { depositOf } from '../rules/deposit.ts';
 
 export const Booking = z.object({
   propertyId: Id,
@@ -95,9 +96,6 @@ export const assertBookingPrice = async (tx: Tx, member: PluginMember, input: Bo
   await baseNights(tx, { ...input, plan, roomType: place.booked, ...rules });
 };
 
-const depositOf = (total: number, plan: RatePlanRow) =>
-  Math.round((total * plan.depositPercent) / 100);
-
 export const createReservation = async (
   tx: Tx,
   member: PluginMember,
@@ -151,7 +149,7 @@ export const createReservation = async (
       currency: property.currency,
       price,
       totalAmount: price.total,
-      depositAmount: depositOf(price.total, plan),
+      depositAmount: depositOf(price.total, plan.depositPercent),
       cancellationPolicy: plan.cancellationPolicy.length
         ? plan.cancellationPolicy
         : rules.cancellationPolicy,

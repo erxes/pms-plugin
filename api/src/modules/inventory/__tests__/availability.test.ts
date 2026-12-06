@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { depositPlan } from '#/test/booking.ts';
 import {
   clientAs,
   type Client,
@@ -331,6 +332,17 @@ describe('availability', () => {
     expect(offer('FAM')).toMatchObject({ price: { roomTotal: NIGHT }, unavailable: null });
     expect(offer('STD')?.price).toBeNull();
     expect(offer('STD')?.unavailable).toContain('Standard takes up to 2 adults');
+  });
+
+  it('offers each rate plan with its deposit percent', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+    const plan = await depositPlan(client, place, 30);
+
+    const { items } = await client.availability.search(stayOf(place, 5, 7));
+    const percents = items[0]?.offers.map((offer) => [offer.ratePlanId, offer.depositPercent]);
+
+    expect(Object.fromEntries(percents ?? [])).toEqual({ [plan.id]: 30, [place.plan.id]: 0 });
   });
 
   it('shows the calendar, with its guests and totals, only to those who may see reservations', async () => {
