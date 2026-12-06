@@ -7,6 +7,8 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties, PROPERTY_TYPES } from '#/db/schema/property.ts';
 import { isTimezone, todayIn } from '#/lib/dates.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
+import { acrossProperties, inProperty } from '#/modules/access/scope.ts';
+import { accessibleProperties, accessOf } from '#/modules/access/services/access.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import {
@@ -172,6 +174,7 @@ const list = reads(PERMISSIONS.view)
             search: [properties.name, properties.code, properties.city],
             userId: member.userId,
           }),
+          accessibleProperties(await accessOf(tx, member)),
         ),
       );
 
@@ -196,6 +199,7 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .use(inProperty('id'))
   .route({ summary: 'Get one property by id' })
   .input(z.object({ id: Id }))
   .output(Property)
@@ -209,6 +213,7 @@ const get = reads(PERMISSIONS.view)
  * that fails after the property exists is logged, and Settings › Website API offers it again.
  */
 const create = callsCore(PERMISSIONS.propertyManage)
+  .use(acrossProperties)
   .route({
     summary:
       'Create a property (IANA time zone, currency code) and optionally link its website to a core portal',
@@ -256,6 +261,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = writes(PERMISSIONS.propertyManage)
+  .use(inProperty('id'))
   .route({
     summary:
       "Change a property's details; the currency changes only while nothing uses the old one",
@@ -286,6 +292,7 @@ const update = writes(PERMISSIONS.propertyManage)
   });
 
 const setArchived = writes(PERMISSIONS.propertyManage)
+  .use(inProperty('id'))
   .route({
     summary:
       'Archive a property with no current or upcoming reservations so it takes no new ones, or restore it',

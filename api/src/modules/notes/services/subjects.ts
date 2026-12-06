@@ -118,11 +118,15 @@ const RECORDS: Record<SubjectType, RecordKind> = {
   service: 'service',
 };
 
-/** The subject's property and label; `NOT_FOUND` when the organisation has no such record. */
-export const subjectOf = async (tx: Tx, subject: NoteSubject) => {
+/**
+ * The subject's property and label; `NOT_FOUND` when the organisation has no such record, or
+ * when it is in a property other than `propertyId` (a guest is in none, so in every one).
+ */
+export const subjectOf = async (tx: Tx, subject: NoteSubject, propertyId?: string) => {
   const record = await recordOf(tx, subject);
+  const elsewhere = Boolean(propertyId && record?.propertyId && record.propertyId !== propertyId);
 
-  if (!record) {
+  if (!record || elsewhere) {
     throw fail('NOT_FOUND', `No such ${subject.type.replaceAll('_', ' ')}`, {
       record: RECORDS[subject.type],
     });

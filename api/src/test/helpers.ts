@@ -9,29 +9,37 @@ import { router } from '#/router.ts';
 
 export const ALL: string[] = Object.values(PERMISSIONS);
 
+/** The signed-in member core hands a procedure, as `clientAs` calls with it. */
+export const memberAs = (
+  orgId: string,
+  permissions: string[] = ALL,
+  userId = `user-${orgId}`,
+  role = 'member',
+): PluginMember => ({
+  userId,
+  orgId,
+  role,
+  permissions,
+  can: (action) => permissions.includes(action),
+  tier: 'pro',
+  access: 'full',
+  canChange: () => true,
+  saas: false,
+  bundles: [],
+});
+
 export const clientAs = (
   orgId: string,
   permissions: string[] = ALL,
   userId = `user-${orgId}`,
   role = 'member',
-) => {
-  const member: PluginMember = {
-    userId,
-    orgId,
-    role,
-    permissions,
-    can: (action) => permissions.includes(action),
-    tier: 'pro',
-    access: 'full',
-    canChange: () => true,
-    saas: false,
-    bundles: [],
-  };
-
-  return createRouterClient(router, { context: { member } });
-};
+) =>
+  createRouterClient(router, { context: { member: memberAs(orgId, permissions, userId, role) } });
 
 export type Client = ReturnType<typeof clientAs>;
+
+/** Every permission but `pms.property.all`: a member who works in one property. */
+export const STAFF = ALL.filter((action) => action !== PERMISSIONS.propertyAll);
 
 /**
  * A member with every permission but `pms.property.all`, assigned by an owner to `propertyId`
@@ -46,11 +54,7 @@ export const staffIn = async (
     await clientAs(orgId, ALL, `owner-${orgId}`, 'owner').staff.assign({ userId, propertyId });
   }
 
-  return clientAs(
-    orgId,
-    ALL.filter((action) => action !== PERMISSIONS.propertyAll),
-    userId,
-  );
+  return clientAs(orgId, STAFF, userId);
 };
 
 export const newOrg = () => `org-${randomUUID().slice(0, 8)}`;
