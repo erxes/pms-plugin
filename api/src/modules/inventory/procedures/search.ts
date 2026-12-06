@@ -20,6 +20,7 @@ import { BusyRoom, type Night } from '#/modules/inventory/types/availability.ts'
 import {
   busyRooms,
   nextHoldChange,
+  nextRoomHoldChange,
   nightsOfProperty,
 } from '#/modules/inventory/queries/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
@@ -272,7 +273,7 @@ const freeRooms = reads(PERMISSIONS.reservationView)
   .output(z.object({ rooms: z.array(BusyRoom), nextChangeIn: z.int().nullable() }))
   .handler(async ({ input, context: { tx } }) => ({
     rooms: await busyRooms(tx, input),
-    nextChangeIn: await nextHoldChange(tx, input),
+    nextChangeIn: await nextRoomHoldChange(tx, input),
   }));
 
 export const availabilityProcedures = { search, rooms: freeRooms };

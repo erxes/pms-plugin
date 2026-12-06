@@ -64,7 +64,7 @@ export const assertNotReserved = async (tx: Tx, room: RoomRow, today: string) =>
   const [taken] = await reservationsInRoom(tx, { room, checkIn: today, checkOut: FOREVER });
 
   if (taken) {
-    throw fail('ROOM_TAKEN', `Move ${taken.number} out of room ${room.number} first`, {
+    throw fail('ROOM_RESERVED', `Move ${taken.number} out of room ${room.number} first`, {
       roomId: room.id,
       room: room.number,
       reservationId: taken.id,

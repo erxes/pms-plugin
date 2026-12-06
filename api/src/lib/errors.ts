@@ -145,6 +145,16 @@ export const ERRORS = {
     }),
   },
   ROOM_BLOCKED: { status: 409, data: z.object({ roomId: z.string(), room: z.string() }) },
+  // Blocking, re-typing or removing a room that a reservation still holds: move it out first.
+  ROOM_RESERVED: {
+    status: 409,
+    data: z.object({
+      roomId: z.string(),
+      room: z.string(),
+      reservationId: z.string(),
+      number: z.string(),
+    }),
+  },
   ROOM_OCCUPIED: { status: 409 },
   GROUP_NOT_BOOKED: { status: 409 },
   GROUP_CHECKED_IN: { status: 409 },

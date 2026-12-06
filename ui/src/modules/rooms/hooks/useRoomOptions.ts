@@ -25,10 +25,14 @@ export const useRoomOptions = ({
     orpc.room.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
+  // A stay that ends on or before it starts asks nothing: the picker says to fix the dates.
+  const datesWrong = Boolean(stay && stay.checkIn >= stay.checkOut);
+  const asksBusy = Boolean(propertyId && stay && !datesWrong);
+
   const busy = useQuery({
     ...orpc.availability.rooms.queryOptions({
       input:
-        propertyId && stay && stay.checkIn < stay.checkOut
+        propertyId && stay && asksBusy
           ? { propertyId, from: stay.checkIn, to: stay.checkOut, except }
           : skipToken,
     }),
@@ -45,20 +49,26 @@ export const useRoomOptions = ({
     readyOnly,
   });
 
+  // Every room is named, so a kept choice reads right while the offer cannot be worked out.
   const names: Record<string, string> = Object.fromEntries(
-    (rooms.data?.items ?? [])
-      .filter((room) => ids.includes(room.id))
-      .map((room) => [room.id, `${room.number} · ${valueName(room.state)}`]),
+    (rooms.data?.items ?? []).map((room) => [room.id, `${room.number} · ${valueName(room.state)}`]),
+  );
+
+  const numbers: Record<string, string> = Object.fromEntries(
+    (rooms.data?.items ?? []).map((room) => [room.id, room.number]),
   );
 
   const chosen = defaultValue && ids.includes(defaultValue) ? defaultValue : undefined;
-  const ready = Boolean(rooms.data && (!stay || busy.data));
+  const ready = Boolean(rooms.data && (!stay || (asksBusy && busy.data)));
 
   return {
-    pending: rooms.isPending || (Boolean(stay) && busy.isPending),
+    pending: rooms.isPending || (asksBusy && busy.isPending),
     ready,
+    datesWrong,
+    error: rooms.error ?? (asksBusy ? busy.error : null),
     ids,
     names,
+    numbers,
     chosen,
     empty,
   };

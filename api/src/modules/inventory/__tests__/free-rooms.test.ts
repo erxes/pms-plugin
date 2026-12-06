@@ -27,6 +27,27 @@ describe('availability.rooms', () => {
     });
   });
 
+  it('waits only for holds on rooms it lists', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const roomId = place.rooms[0]?.id ?? '';
+    const range = { propertyId: place.property.id, from: daysFromNow(1), to: daysFromNow(3) };
+
+    const edited = await client.reservation.create({ ...stayOf(place, 1, 3), roomId });
+    await client.reservation.create({ ...stayOf(place, 1, 3), roomId: null });
+
+    // The form editing the held room and a hold with no room change no room in the list.
+    const { rooms, nextChangeIn } = await client.availability.rooms({
+      ...range,
+      except: [edited.id],
+    });
+
+    expect(rooms.every((room) => room.busy.length === 0)).toBe(true);
+    expect(nextChangeIn).toBeNull();
+    expect((await client.availability.search(stayOf(place, 1, 3))).nextChangeIn).toBeGreaterThan(0);
+  });
+
   it('names the nights each room is booked or blocked, as a half-open range', async () => {
     const org = newOrg();
     const client = clientAs(org);

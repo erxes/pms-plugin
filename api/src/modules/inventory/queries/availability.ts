@@ -121,9 +121,38 @@ export const nextHoldChange = async (
     ) - now()) * 1000)::float8 as ms
   `);
 
-  const ms = rows[0]?.ms ?? null;
+  return wholeMs(rows[0]?.ms ?? null);
+};
 
-  return ms === null ? null : Math.ceil(ms);
+const wholeMs = (ms: number | null) => (ms === null ? null : Math.ceil(ms));
+
+/**
+ * Milliseconds until the next hold on a room these nights stops keeping it, by the database's
+ * clock, or null. Counts only what `busyRooms` would list, so a room picker refetches only when
+ * its choices change.
+ */
+export const nextRoomHoldChange = async (tx: Tx, query: RoomsQuery) => {
+  const [row] = await tx
+    .select({
+      ms: sql<
+        number | null
+      >`(extract(epoch from min(${reservations.heldUntil}) - now()) * 1000)::float8`,
+    })
+    .from(reservations)
+    .innerJoin(rooms, eq(rooms.id, reservations.roomId))
+    .where(
+      and(
+        eq(reservations.propertyId, query.propertyId),
+        eq(reservations.status, 'pending'),
+        gt(reservations.heldUntil, sql`now()`),
+        lt(reservations.checkIn, query.to),
+        gt(reservations.checkOut, query.from),
+        query.roomTypeId ? eq(rooms.roomTypeId, query.roomTypeId) : undefined,
+        query.except.length ? notInArray(reservations.id, query.except) : undefined,
+      ),
+    );
+
+  return wholeMs(row?.ms ?? null);
 };
 
 export const lastCheckOut = async (tx: Tx, propertyId: string) => {
