@@ -7,12 +7,13 @@ import { folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Id, Name } from '#/lib/validation.ts';
+import { Id, Money, Name } from '#/lib/validation.ts';
 import { Folio, openFolio } from '#/modules/folios/models/model.ts';
 import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
 import { GuestRef, resolveGuests } from '#/modules/guests/link.ts';
 import { callsCore, needs, reads, writes } from '#/orpc.ts';
 import { ReservationListed, type ReservationRow, selectListed } from '../models/model.ts';
+import { GroupDeposit, groupDepositOf, setDeposit } from '../services/groupDeposits.ts';
 import { GroupRef, inGroup, lockGroup, lockGroupInventory } from '../services/groups.ts';
 import { Booking, createReservation } from './create.ts';
 import { setRoomingList } from './rooming.ts';
@@ -37,6 +38,8 @@ const GroupBooking = Booking.pick({
   rooms: z.array(GroupRoom).min(2).max(50),
   customerId: Id.optional(),
   masterFolio: z.boolean().default(false),
+  /** The deposit the whole group pays to its master folio, opened for it. */
+  depositRequired: Money.optional(),
   idempotencyKey: z.uuid().optional(),
 });
 
@@ -127,6 +130,9 @@ const createGroup = callsCore(PERMISSIONS.reservationManage)
       if (input.masterFolio)
         await openFolio(tx, member, { ...group, currency: first.currency }, null, groupId);
 
+      if (input.depositRequired !== undefined)
+        await setDeposit(tx, member, group, input.depositRequired);
+
       return { groupId, reservationId: first.id };
     });
   });
@@ -154,7 +160,13 @@ const getGroup = reads(PERMISSIONS.reservationView)
     summary: 'Get the group rooming list and, for members who can view folios, its master bill',
   })
   .input(GroupRef)
-  .output(z.object({ rooms: z.array(Rooming), masterFolio: Master.nullable() }))
+  .output(
+    z.object({
+      rooms: z.array(Rooming),
+      masterFolio: Master.nullable(),
+      deposit: GroupDeposit,
+    }),
+  )
   .handler(async ({ input, context: { tx, member } }) => {
     const rooms = await selectListed(tx)
       .where(inGroup(input))
@@ -172,7 +184,21 @@ const getGroup = reads(PERMISSIONS.reservationView)
     return {
       rooms,
       masterFolio: master ? { ...master, totals: await totalOf(tx, master.id) } : null,
+      deposit: await groupDepositOf(tx, input),
     };
+  });
+
+const setGroupDeposit = writes(PERMISSIONS.reservationManage)
+  .route({
+    summary:
+      'Set or clear the deposit a group pays to its master folio, opening that folio; amount in minor units',
+  })
+  .input(GroupRef.extend({ required: Money.nullable() }))
+  .output(GroupDeposit)
+  .handler(async ({ input: { required, ...group }, context: { tx, member } }) => {
+    await setDeposit(tx, member, group, required);
+
+    return groupDepositOf(tx, group);
   });
 
 const confirmGroup = writes(PERMISSIONS.reservationConfirm)
@@ -187,4 +213,10 @@ const confirmGroup = writes(PERMISSIONS.reservationConfirm)
     return { count: pending.length };
   });
 
-export const groupProcedures = { createGroup, getGroup, confirmGroup, setRoomingList };
+export const groupProcedures = {
+  createGroup,
+  getGroup,
+  confirmGroup,
+  setRoomingList,
+  setGroupDeposit,
+};
