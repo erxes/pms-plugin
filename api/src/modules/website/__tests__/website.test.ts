@@ -229,10 +229,9 @@ describe('website catalog', () => {
     expect(
       await call('/holds', key, { ...holdFor(place, 'no-such-type'), roomTypeId: 'no-such-type' }),
     ).toMatchObject(missing);
-    expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject({
-      status: 400,
-      body: { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } },
-    });
+    expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject(
+      missing,
+    );
   });
 
   it('refuses dates in the past or the wrong way round', async () => {

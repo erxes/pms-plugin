@@ -14,6 +14,7 @@ const publish = (orgId: string, entityType: EntityType, actorUserId?: string | n
   withOrg(orgId, (tx) =>
     publishEvent(tx, {
       orgId,
+      propertyId: null,
       type: 'pms.property.changed',
       payload: { propertyId: 'p', changed: ['name'] },
       summary: 'Changed',

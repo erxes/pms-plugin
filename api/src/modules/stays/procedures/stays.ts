@@ -98,6 +98,7 @@ const move = writes(PERMISSIONS.stayManage)
     });
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: stay.propertyId,
       type: 'pms.stay.room_moved',
       entityType: 'reservation',
       entityId: reservation.id,
@@ -186,6 +187,7 @@ const extend = writes(PERMISSIONS.stayManage)
     });
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: extended.propertyId,
       type: 'pms.reservation.updated',
       entityType: 'reservation',
       entityId: extended.id,

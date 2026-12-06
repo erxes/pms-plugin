@@ -103,6 +103,7 @@ export const createOrder = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: order.propertyId,
     type: 'pms.maintenance.order_created',
     entityType: 'maintenance_order',
     entityId: order.id,

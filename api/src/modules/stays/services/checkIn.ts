@@ -203,6 +203,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   });
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: reservation.propertyId,
     type: 'pms.stay.checked_in',
     entityType: 'reservation',
     entityId: reservation.id,

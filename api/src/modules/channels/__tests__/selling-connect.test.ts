@@ -91,7 +91,7 @@ describe('connecting a property in create mode', () => {
       expect.objectContaining({
         type: 'pms.channel.connected',
         entity_type: 'pms.channel',
-        link: `/pms/channels/${connection.id}`,
+        link: `/pms/channels/${connection.id}?property=${place.property.id}`,
         entity_id: connection.id,
         payload: { connectionId: connection.id, propertyId: place.property.id, adapter: 'channex' },
         summary: 'Test Hotel connected to the channel manager',

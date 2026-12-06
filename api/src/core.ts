@@ -118,6 +118,8 @@ const TIMELINES = [
   ['channel', 'Channel connection', P.channelView],
 ] as const;
 
+export type TimelineType = (typeof TIMELINES)[number][0];
+
 export const manifest = {
   title: 'PMS',
   translations: TRANSLATIONS,
@@ -221,6 +223,8 @@ export const manifest = {
     type: `${PLUGIN}.${type}`,
     label,
     permission: view,
+    // Core asks `/timelines/access` whether a member may read the record: one of their property.
+    recordAccess: true,
   })),
   permissions: [
     permission(P.view, 'View properties, rooms, rates and the calendar'),

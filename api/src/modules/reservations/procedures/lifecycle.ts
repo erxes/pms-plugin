@@ -72,6 +72,7 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
   await voidPendingInvoices(tx, member.orgId, folio.id);
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: ended.propertyId,
     type: ending.type,
     entityType: 'reservation',
     entityId: ended.id,

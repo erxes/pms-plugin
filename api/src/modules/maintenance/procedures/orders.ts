@@ -114,6 +114,7 @@ const update = callsCore(PERMISSIONS.maintenanceManage)
       if (order.assigneeId && order.assigneeId !== before.assigneeId) {
         await publishEvent(tx, {
           orgId: member.orgId,
+          propertyId: order.propertyId,
           type: 'pms.maintenance.order_assigned',
           entityType: 'maintenance_order',
           entityId: order.id,
@@ -203,6 +204,7 @@ const complete = writes(PERMISSIONS.maintenanceWork)
 
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: done.propertyId,
       type: 'pms.maintenance.order_completed',
       entityType: 'maintenance_order',
       entityId: done.id,

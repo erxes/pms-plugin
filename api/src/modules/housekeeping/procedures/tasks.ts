@@ -85,6 +85,7 @@ const assign = callsCore(PERMISSIONS.housekeepingManage)
       if (task.assigneeId && task.assigneeId !== before.assigneeId) {
         await publishEvent(tx, {
           orgId: member.orgId,
+          propertyId: task.propertyId,
           type: 'pms.housekeeping.task_assigned',
           entityType: 'housekeeping_task',
           entityId: task.id,

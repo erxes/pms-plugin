@@ -106,6 +106,7 @@ export const placeHold = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: hold.propertyId,
     type: 'pms.inventory_hold.created',
     entityType: 'hold',
     entityId: hold.id,
@@ -127,6 +128,7 @@ export const releaseHold = async (tx: Tx, member: PluginMember, id: string) => {
   if (released) {
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: released.propertyId,
       type: 'pms.inventory_hold.released',
       entityType: 'hold',
       entityId: released.id,
@@ -172,6 +174,7 @@ export const convertHold = async (
   await tx.update(holds).set({ status: 'confirmed', reservationId }).where(eq(holds.id, hold.id));
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: hold.propertyId,
     type: 'pms.inventory_hold.confirmed',
     entityType: 'hold',
     entityId: hold.id,

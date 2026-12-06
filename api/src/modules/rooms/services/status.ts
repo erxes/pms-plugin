@@ -83,6 +83,7 @@ export const changeRoomStatus = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: room.propertyId,
     type: 'pms.room.status_changed',
     entityType: 'room',
     entityId: room.id,

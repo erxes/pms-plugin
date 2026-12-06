@@ -171,6 +171,7 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
   if (failing) {
     await publishEvent(tx, {
       orgId,
+      propertyId: connection.propertyId,
       type: 'pms.channel.failing',
       entityType: 'channel',
       entityId: connection.id,

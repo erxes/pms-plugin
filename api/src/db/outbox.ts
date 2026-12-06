@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
 import { CHANNEL_ACTOR, CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
 import type { EventType, PayloadOf } from '#/manifest/activity.ts';
+import { propertyOfRecord } from '#/modules/access/records.ts';
 import { ariChanged } from '#/modules/channels/services/hook.ts';
 import { queueNotices } from '#/modules/notifications/services/queue.ts';
 import type { Tx } from './client.ts';
@@ -33,6 +34,8 @@ export interface Entity {
 
 interface EventBase extends Entity {
   orgId: string;
+  /** The property the event happened in; null for one of the organisation as a whole. */
+  propertyId: string | null;
   summary: string;
   customerId?: string | null;
   actorUserId?: string | null;
@@ -58,10 +61,18 @@ const PAGES: Partial<Record<EntityType, string>> = {
   channel: 'channels',
 };
 
-export const linkOf = ({ entityType, entityId }: Entity) => {
+/** Opens a link in its property, so a member who works in several lands in the right one. */
+export const inProperty = (link: string, propertyId: string | null) =>
+  propertyId ? `${link}${link.includes('?') ? '&' : '?'}property=${propertyId}` : link;
+
+export const linkOf = ({
+  entityType,
+  entityId,
+  propertyId,
+}: Entity & { propertyId: string | null }) => {
   const page = PAGES[entityType];
 
-  return page ? `/pms/${page}/${entityId}` : '/pms';
+  return inProperty(page ? `/pms/${page}/${entityId}` : '/pms', propertyId);
 };
 
 export const timelineOf = (entityType: EntityType) => `${PLUGIN}.${entityType}`;
@@ -102,13 +113,32 @@ export interface Change {
   changes?: Record<string, unknown>;
 }
 
-export const publishChange = (
+const propertyOfChange = async (tx: Tx, { entityType, entityId }: Change) =>
+  entityType === 'property'
+    ? entityId
+    : ((await propertyOfRecord(
+        tx,
+        entityType === 'room_type' ? 'roomType' : 'ratePlan',
+        entityId,
+      )) ?? null);
+
+export const publishChange = async (
   tx: Tx,
   member: { orgId: string; userId: string },
   change: Change,
 ) => {
   const { entityType, entityId, summary } = change;
-  const base = { orgId: member.orgId, entityType, entityId, summary, actorUserId: member.userId };
+  const propertyId = await propertyOfChange(tx, change);
+
+  const base = {
+    orgId: member.orgId,
+    propertyId,
+    entityType,
+    entityId,
+    summary,
+    actorUserId: member.userId,
+  };
+
   const changed = Object.keys(change.changes ?? {});
 
   switch (entityType) {

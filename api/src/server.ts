@@ -10,6 +10,7 @@ import { config, PLUGIN } from '#/config.ts';
 import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
+import { timelinesRouter } from '#/modules/access/http/timelines.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { channelsRouter } from '#/modules/channels/http/webhook.ts';
 import { MTO_IN_PATH, mtoInApi } from '#/modules/mto/http/provision.ts';
@@ -133,6 +134,7 @@ export const createApp = (log = logger) => {
   });
 
   app.use('/api', eventsRouter());
+  app.use('/api', timelinesRouter());
 
   // A 5-minute session token core issued for this member and plugin: erxes-ui's pluginFetch
   // adds it, and a script gets one from core with an API key.

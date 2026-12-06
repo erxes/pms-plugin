@@ -189,6 +189,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: stay.propertyId,
     type: 'pms.stay.checked_out',
     entityType: 'reservation',
     entityId: reservation.id,

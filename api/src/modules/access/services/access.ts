@@ -1,7 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { type Column, eq, type SQL, sql } from 'drizzle-orm';
+import { type Column, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import { core, PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
 import { fail } from '#/lib/errors.ts';
@@ -129,4 +129,56 @@ export const assertAssignable = async (tx: Tx, assignee: Colleague | null, prope
       field: 'assigneeId',
     });
   }
+};
+
+/** Of these members, by id, the ones not assigned elsewhere: those whose workplace is the property. */
+const workingIn = async (tx: Tx, userIds: string[], propertyId: string) => {
+  if (!userIds.length) return new Set<string>();
+
+  const assigned = new Map(
+    (
+      await tx
+        .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
+        .from(memberProperties)
+        .where(inArray(memberProperties.userId, userIds))
+    ).map((row) => [row.userId, row.propertyId]),
+  );
+
+  const only = await onlyProperty(tx);
+
+  return new Set(userIds.filter((id) => (assigned.get(id) ?? only) === propertyId));
+};
+
+/**
+ * Of members as core lists them (at most a page), the ones who may work in the property, by the
+ * rule the guard applies: managers and `pms.property.all` holders anywhere, others where they work.
+ */
+export const colleaguesIn = async (
+  orgId: string,
+  people: { id: string; role: string }[],
+  propertyId: string,
+) => {
+  const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
+
+  if (!others.length) return people.map((person) => person.id);
+
+  const granted = await core.forOrg(orgId).users.list({
+    ids: others.join(','),
+    permission: PERMISSIONS.propertyAll,
+    limit: others.length,
+  });
+
+  const everywhere = new Set(granted.data.map((user) => user.id));
+
+  const here = await withOrg(orgId, (tx) =>
+    workingIn(
+      tx,
+      others.filter((id) => !everywhere.has(id)),
+      propertyId,
+    ),
+  );
+
+  return people
+    .filter(({ id, role }) => isManager(role) || everywhere.has(id) || here.has(id))
+    .map((person) => person.id);
 };

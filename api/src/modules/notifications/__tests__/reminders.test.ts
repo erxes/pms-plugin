@@ -72,7 +72,7 @@ describe('reminders', () => {
       expect.objectContaining({
         userIds: people,
         title: 'Test Hotel today: arrivals 1, departures 0',
-        link: '/pms/front-desk',
+        link: `/pms/front-desk?property=${place.property.id}`,
       }),
     ]);
   });
@@ -209,7 +209,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.cleaning_overdue')).toEqual([
       expect.objectContaining({
         userIds: [`maid-${org}`],
-        link: `/pms/housekeeping/${task.id}`,
+        link: `/pms/housekeeping/${task.id}?property=${place.property.id}`,
       }),
     ]);
   });

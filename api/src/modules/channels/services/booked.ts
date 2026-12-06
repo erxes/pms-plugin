@@ -170,6 +170,7 @@ const reportOversold = async (tx: Tx, sale: Sale, reservation: ReservationRow) =
 
   await publishEvent(tx, {
     orgId: sale.member.orgId,
+    propertyId: reservation.propertyId,
     type: 'pms.inventory.oversold',
     entityType: 'reservation',
     entityId: reservation.id,

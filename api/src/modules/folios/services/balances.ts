@@ -64,6 +64,7 @@ export const balanceChanged = async (
 
   await publishEvent(tx, {
     orgId: change.orgId,
+    propertyId: folio.propertyId,
     type: 'pms.folio.balance_changed',
     entityType: 'folio',
     entityId: folio.id,

@@ -16,7 +16,12 @@ export const announcePayment = async (
     refundedBefore: number;
   },
 ) => {
-  const base = { orgId: change.orgId, entityType: 'folio' as const, entityId: folio.id };
+  const base = {
+    orgId: change.orgId,
+    propertyId: folio.propertyId,
+    entityType: 'folio' as const,
+    entityId: folio.id,
+  };
 
   const payload = {
     paymentId: payment.id,

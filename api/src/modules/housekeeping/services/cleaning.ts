@@ -88,6 +88,7 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
 
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: done.propertyId,
       type: 'pms.housekeeping.task_completed',
       entityType: 'housekeeping_task',
       entityId: done.id,

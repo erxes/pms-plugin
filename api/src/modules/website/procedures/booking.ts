@@ -9,7 +9,7 @@ import { resolveParty } from '#/modules/reservations/services/party.ts';
 import { loadHold, placeHold, releaseHold } from '#/modules/inventory/procedures/holds.ts';
 import { NewGuest } from '#/modules/guests/link.ts';
 import { Day, Id, IdempotencyKey, Text } from '#/lib/validation.ts';
-import { propertyFor } from './catalog.ts';
+import { propertyFor, roomTypeFor } from './catalog.ts';
 import { codeOf, rememberBooking } from '../services/codes.ts';
 import { hideCoreRefusal } from '../rules/own.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
@@ -51,6 +51,7 @@ const createHold = site('booking', true)
   .output(PublicHold)
   .handler(async ({ input, context: { tx, site: current, member } }) => {
     await propertyFor(tx, current, input.propertyId);
+    await roomTypeFor(tx, input.propertyId, input.roomTypeId);
 
     const hold = await placeHold(tx, member, {
       ...input,

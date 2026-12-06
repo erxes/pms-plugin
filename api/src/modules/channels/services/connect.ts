@@ -268,6 +268,7 @@ const save = (member: PluginMember, saved: Saved) =>
 
     await publishEvent(tx, {
       orgId,
+      propertyId: property.id,
       type: 'pms.channel.connected',
       entityType: 'channel',
       entityId: id,

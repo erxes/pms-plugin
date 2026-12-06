@@ -296,6 +296,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
       if (after.customerId !== before.customerId) {
         await publishEvent(tx, {
           orgId: member.orgId,
+          propertyId: after.propertyId,
           type: 'pms.reservation.updated',
           entityType: 'reservation',
           entityId: after.id,
