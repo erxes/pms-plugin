@@ -33,20 +33,25 @@ export const stayingFolio = async (pms: Client, hotel: Hotel) => {
 };
 
 /**
- * An eBarimt config for this property only, so no other spec's payments get receipts, sending to
- * `posApiUrl`; with `gateway`, a core test gateway too, which nothing is charged through.
+ * An eBarimt config of this property's own, sending to `posApiUrl`; with `gateway`, a core test
+ * gateway too, which nothing is charged through. The organisation's first config becomes its
+ * default, which a property with none issues on: a spec that needs the property to issue nothing
+ * gives it one with `status: 'disabled'`.
  */
 export const useEbarimt = async (
   api: CoreClient,
   pms: Client,
   hotel: Hotel,
   posApiUrl: string,
-  { gateway = false } = {},
+  {
+    gateway = false,
+    status = 'active',
+  }: { gateway?: boolean; status?: 'active' | 'disabled' } = {},
 ) => {
   const config = await api.ebarimt.createConfig({
     name: `PMS ${hotel.property.code}`,
     isDefault: false,
-    status: 'active',
+    status,
     posApiUrl,
     companyName: 'Туршилтын ХХК',
     merchantTin: '53178780001',

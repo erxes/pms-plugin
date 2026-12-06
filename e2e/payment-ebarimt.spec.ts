@@ -58,7 +58,7 @@ test('folio payment row shows Print eBarimt after a cash payment', async ({
   }
 });
 
-test('a cash payment with no eBarimt config says what to set up, and Retry issues it once one is', async ({
+test('a cash payment with its eBarimt config off says what to set up, and Retry issues it once one is on', async ({
   page,
   pms,
   api,
@@ -69,13 +69,14 @@ test('a cash payment with no eBarimt config says what to set up, and Retry issue
   try {
     const { reservation, folio } = await stayingFolio(pms, hotel);
 
+    await useEbarimt(api, pms, hotel, posApi.url, { status: 'disabled' });
     await pms.payment.record({ folioId: folio.id, method: 'cash', amount: 20_000_00 });
 
     const payments = await openPayments(page, reservation.id);
     const row = paymentRow(payments, 'Бэлэн мөнгө');
     const retry = row.getByRole('button', { name: RETRY });
 
-    // The property has no eBarimt config: the row says so, in Mongolian, with how to go on.
+    // The property's eBarimt config is off: the row says so, in Mongolian, with how to go on.
     await settled(row);
     await expect(row).toContainText(NO_CONFIG);
     await expect(retry).toBeVisible();
@@ -103,12 +104,14 @@ test('a cash payment with no eBarimt config says what to set up, and Retry issue
 });
 
 /**
- * A closed folio, its cash payment's receipt refused for want of a config. (A payment from before
+ * A closed folio, its cash payment's receipt refused while its config is off. (A payment from before
  * receipts came from payments, which shows Issue, cannot be made through the API: the unit tests
  * cover that state.)
  */
-const closedFolio = async (api: CoreClient, pms: Client, hotel: Hotel) => {
+const closedFolio = async (api: CoreClient, pms: Client, hotel: Hotel, posApiUrl: string) => {
   const { reservation, folio } = await stayingFolio(pms, hotel);
+
+  await useEbarimt(api, pms, hotel, posApiUrl, { status: 'disabled' });
 
   const category = await api.productCategories.create({
     name: `Үйлчилгээ ${hotel.property.code.slice(1)}`,
@@ -145,7 +148,7 @@ test('a closed folio still issues the eBarimt of its cash row', async ({
   const posApi = await startPosApi();
 
   try {
-    const reservation = await closedFolio(api, pms, hotel);
+    const reservation = await closedFolio(api, pms, hotel, posApi.url);
     const payments = await openPayments(page, reservation.id);
     const row = paymentRow(payments, 'Бэлэн мөнгө');
 
@@ -238,7 +241,10 @@ test('a walk-in folio closed by its payment keeps the confirmation and its Print
 
     await page.goto(`/pms/folios/${folioId}`);
 
-    const detail = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
+    // The folio's own page shows its detail beside the activity, under the folio's heading.
+    const detail = page
+      .getByRole('tabpanel')
+      .filter({ has: page.getByRole('heading', { level: 2, name: /FO-\d+/ }) });
 
     await recordInForm(page, detail, 'Бэлэн мөнгө');
     // Paid in full, the folio closes: the confirmation stays until Done.

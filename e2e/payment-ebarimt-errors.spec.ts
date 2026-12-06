@@ -14,7 +14,7 @@ import {
 } from './ebarimt.ts';
 import { expect, test } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
-import { expectAccessible, expectMongolian } from './screenChecks.ts';
+import { expectAccessible, expectCutOff, expectMongolian } from './screenChecks.ts';
 
 /** The tax office's own words, which core passes on as they came. */
 const CORE_SAYS = 'Merchant TIN 53178780001 is not registered';
@@ -96,6 +96,7 @@ test('a confirmation whose eBarimt could not be read keeps the payment shown and
   pms,
   api,
   hotel,
+  errors,
 }) => {
   const posApi = await startPosApi();
 
@@ -117,6 +118,7 @@ test('a confirmation whose eBarimt could not be read keeps the payment shown and
     await expectAccessible(page);
 
     await page.unroute(RECEIPT_LIST);
+    expectCutOff(errors, RECEIPT_LIST);
     await detail.getByRole('button', { name: READ_AGAIN }).click();
     await printsInOneClick(detail, prints, posApi.issued);
   } finally {
@@ -129,6 +131,7 @@ test('the Payments tab whose eBarimt receipts could not be read keeps its rows a
   pms,
   api,
   hotel,
+  errors,
 }) => {
   const posApi = await startPosApi();
 
@@ -155,6 +158,7 @@ test('the Payments tab whose eBarimt receipts could not be read keeps its rows a
     await expectAccessible(page);
 
     await page.unroute(RECEIPT_LIST);
+    expectCutOff(errors, RECEIPT_LIST);
     await row.getByRole('button', { name: READ_AGAIN }).click();
     await expect(row.getByRole('button', { name: PRINT })).toBeVisible(JOB);
     await expect(payments.getByRole('alert')).toHaveCount(0);
@@ -188,7 +192,7 @@ test('a member who may not take payments prints an issued eBarimt and gets no Is
 
     const role = await api.roles.create({
       name: `Folio viewer ${code}`,
-      permissions: ['pms.property.view', 'pms.reservation.view', 'pms.folio.view'],
+      permissions: ['team.view', 'pms.property.view', 'pms.reservation.view', 'pms.folio.view'],
     });
 
     await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });

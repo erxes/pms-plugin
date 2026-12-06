@@ -164,7 +164,7 @@ export const ErrorText = ({
   if (!error) return null;
 
   const text = (
-    <p role="alert" className={cn('text-sm text-destructive', !onRetry && 'p-4')}>
+    <p role="alert" className={cn('text-sm text-destructive-text', !onRetry && 'p-4')}>
       {lead && `${lead} `}
       <ErrorMessage error={error} />
     </p>

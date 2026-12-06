@@ -28,9 +28,12 @@ export const expectAccessible = async (page: Page) => {
   // can't see, so the check runs again until the page has settled.
   // A full scan can take over 30 seconds on a busy runner.
   await expect(async () => {
-    // Core's top bar is core's to fix: its notification count fails colour contrast.
+    // Core's top bar is core's to fix: its notification count fails colour contrast. A receipt's
+    // print frame, and its preview in core's print settings, run no scripts, so axe can't enter
+    // them and waits on them for ever; what they show is the tax office's receipt layout.
     const { violations } = await new AxeBuilder({ page })
       .exclude('header:not(main header)')
+      .exclude('iframe[sandbox]:not([sandbox~="allow-scripts"])')
       .analyze();
 
     const blocking = violations
@@ -147,11 +150,20 @@ const PMS_FIELDS = /\/core\/v1\/data-fields\?recordType=pms\./;
 const coreFieldsNoise = (message: ConsoleMessage) =>
   message.text().includes('status of 400') && PMS_FIELDS.test(message.location().url);
 
+/**
+ * A receipt prints, and core's print settings preview it, in a frame sandboxed to run no
+ * scripts. Chromium under Playwright logs a blocked script for every such frame, even one whose
+ * page has none.
+ */
+const sandboxedFrameNoise = (message: ConsoleMessage) =>
+  message.location().url === 'about:srcdoc' &&
+  message.text().startsWith("Blocked script execution in 'about:srcdoc'");
+
 /** What the browser reports going wrong: uncaught errors, console errors and warnings, failed calls. */
 export const watch = (page: Page, problems: string[]) => {
   page.on('pageerror', (error) => problems.push(`uncaught: ${error.message}`));
   page.on('console', (message) => {
-    if (coreFieldsNoise(message)) return;
+    if (coreFieldsNoise(message) || sandboxedFrameNoise(message)) return;
 
     if (message.type() === 'error' || message.type() === 'warning') {
       problems.push(`console ${message.type()}: ${message.text()}`);
@@ -179,5 +191,20 @@ export const expectRefused = (problems: string[], status: number) => {
   const kept = problems.filter((problem) => !problem.startsWith(line));
 
   expect(problems.length - kept.length, `the browser saw a ${status}`).toBeGreaterThan(0);
+  problems.splice(0, problems.length, ...kept);
+};
+
+/**
+ * Takes out of `problems` what the browser reports for calls to `url` a spec cut off on purpose
+ * (`route.abort('failed')`): the failed calls and their console lines. They must be there.
+ */
+export const expectCutOff = (problems: string[], url: RegExp) => {
+  const cut = (problem: string) =>
+    problem === 'console error: Failed to load resource: net::ERR_FAILED' ||
+    (problem.startsWith('failed: ') && problem.endsWith(' net::ERR_FAILED') && url.test(problem));
+
+  const kept = problems.filter((problem) => !cut(problem));
+
+  expect(problems.length - kept.length, `the browser saw ${url} cut off`).toBeGreaterThan(0);
   problems.splice(0, problems.length, ...kept);
 };

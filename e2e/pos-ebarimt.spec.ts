@@ -43,13 +43,15 @@ const paymentsOf = async (pms: Client, checkId: string) => {
   return { payments: payments.map(({ id, amount, status }) => ({ id, amount, status })), totals };
 };
 
-/** Done closes the confirmation and leaves the payments as they were. */
+/** Done closes the confirmation for a new check and leaves the payments as they were. */
 const doneKeepsPayments = async (pms: Client, pay: Locator, checkId: string, count: number) => {
   const before = await paymentsOf(pms, checkId);
+  const done = pay.getByRole('button', { name: 'Дууссан' });
 
   expect(before.payments).toHaveLength(count);
-  await pay.getByRole('button', { name: 'Дууссан' }).click();
-  await expect(pay).toBeHidden();
+  await done.click();
+  await expect(done).toBeHidden();
+  await expect(pay).toContainText('Шинэ чек');
   expect(await paymentsOf(pms, checkId)).toEqual(before);
 };
 
