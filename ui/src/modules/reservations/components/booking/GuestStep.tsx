@@ -22,7 +22,7 @@ export const GuestStep = ({
         propertyId={stay.propertyId}
         roomTypeId={stay.choice.roomTypeId}
         roomId={roomId}
-        stayDates={`${search.checkIn}:${search.checkOut}`}
+        stay={{ checkIn: search.checkIn, checkOut: search.checkOut }}
         guest={guest}
         onGuest={onGuest}
       />

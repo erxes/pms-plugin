@@ -46,3 +46,29 @@ export interface RoomWanted {
   originalCheckIn?: string;
   exceptReservationId?: string | null;
 }
+
+export interface RoomsQuery {
+  propertyId: string;
+  from: string;
+  to: string;
+  roomTypeId?: string;
+  /** Reservations the form is editing: their own rooms stay free for them. */
+  except: string[];
+}
+
+/** One night range a room is not free: a booking (with its number) or a block (`to` null: open). */
+export const Busy = z.object({
+  from: z.iso.date(),
+  to: z.iso.date().nullable(),
+  reservationId: z.string().nullable(),
+  number: z.string().nullable(),
+});
+
+export const BusyRoom = z.object({
+  id: z.string(),
+  number: z.string(),
+  roomTypeId: z.string(),
+  busy: z.array(Busy),
+});
+
+export type BusyRoom = z.infer<typeof BusyRoom>;

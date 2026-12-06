@@ -23,6 +23,7 @@ const Facts = z
     maxChildren: z.number(),
     maxOccupancy: z.number(),
     number: z.string(),
+    room: z.string(),
     check: z.string(),
     table: z.string(),
     tables: z.string(),

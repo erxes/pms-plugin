@@ -97,7 +97,7 @@ describe('room details', () => {
       confirm: true,
     });
 
-    const taken = { code: 'ROOM_TAKEN', data: { reservationId: reservation.id } };
+    const taken = { code: 'ROOM_RESERVED', data: { reservationId: reservation.id } };
 
     await expect(client.room.update({ id: roomId, sellable: false })).rejects.toMatchObject(taken);
     await expect(client.room.update({ id: roomId, roomTypeId: suite.id })).rejects.toMatchObject(

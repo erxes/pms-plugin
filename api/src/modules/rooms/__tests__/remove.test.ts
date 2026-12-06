@@ -111,7 +111,7 @@ describe('removing a room', () => {
     });
 
     await expect(client.room.remove({ id })).rejects.toMatchObject({
-      code: 'ROOM_TAKEN',
+      code: 'ROOM_RESERVED',
       data: { reservationId: booked.id },
     });
 

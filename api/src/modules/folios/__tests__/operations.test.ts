@@ -305,7 +305,7 @@ describe('housekeeping and maintenance', () => {
 
     await expect(
       client.room.block({ roomId, fromDate: daysFromNow(3), reason: 'Paint' }),
-    ).rejects.toMatchObject({ code: 'ROOM_TAKEN' });
+    ).rejects.toMatchObject({ code: 'ROOM_RESERVED' });
   });
 });
 

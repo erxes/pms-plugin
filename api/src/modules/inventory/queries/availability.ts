@@ -1,8 +1,27 @@
-import { and, eq, gt, inArray, isNull, lt, ne, or, type SQLWrapper, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  notInArray,
+  or,
+  type SQLWrapper,
+  sql,
+} from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { roomBlocks } from '#/db/schema/property.ts';
+import { roomBlocks, rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import type { Night, NightsQuery, RoomWanted } from '../types/availability.ts';
+import type {
+  BusyRoom,
+  Night,
+  NightsQuery,
+  RoomsQuery,
+  RoomWanted,
+} from '../types/availability.ts';
 
 const keepsRoom = () =>
   or(
@@ -102,9 +121,38 @@ export const nextHoldChange = async (
     ) - now()) * 1000)::float8 as ms
   `);
 
-  const ms = rows[0]?.ms ?? null;
+  return wholeMs(rows[0]?.ms ?? null);
+};
 
-  return ms === null ? null : Math.ceil(ms);
+const wholeMs = (ms: number | null) => (ms === null ? null : Math.ceil(ms));
+
+/**
+ * Milliseconds until the next hold on a room these nights stops keeping it, by the database's
+ * clock, or null. Counts only what `busyRooms` would list, so a room picker refetches only when
+ * its choices change.
+ */
+export const nextRoomHoldChange = async (tx: Tx, query: RoomsQuery) => {
+  const [row] = await tx
+    .select({
+      ms: sql<
+        number | null
+      >`(extract(epoch from min(${reservations.heldUntil}) - now()) * 1000)::float8`,
+    })
+    .from(reservations)
+    .innerJoin(rooms, eq(rooms.id, reservations.roomId))
+    .where(
+      and(
+        eq(reservations.propertyId, query.propertyId),
+        eq(reservations.status, 'pending'),
+        gt(reservations.heldUntil, sql`now()`),
+        lt(reservations.checkIn, query.to),
+        gt(reservations.checkOut, query.from),
+        query.roomTypeId ? eq(rooms.roomTypeId, query.roomTypeId) : undefined,
+        query.except.length ? notInArray(reservations.id, query.except) : undefined,
+      ),
+    );
+
+  return wholeMs(row?.ms ?? null);
 };
 
 export const lastCheckOut = async (tx: Tx, propertyId: string) => {
@@ -167,3 +215,72 @@ export const blocksInRoom = (tx: Tx, wanted: RoomNights) =>
         or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, wanted.checkIn)),
       ),
     );
+
+/**
+ * Every sellable room of a property with the nights it is busy in a range, by the rules
+ * `assertRoomFree` refuses with: a booking keeping its room for `[checkIn, heldUntilDay)` and a
+ * block for `[fromDate, toDate)`. Forms filter one answer per row instead of asking per row.
+ */
+export const busyRooms = async (tx: Tx, query: RoomsQuery): Promise<BusyRoom[]> => {
+  const listed = await tx
+    .select({ id: rooms.id, number: rooms.number, roomTypeId: rooms.roomTypeId })
+    .from(rooms)
+    .where(
+      and(
+        eq(rooms.propertyId, query.propertyId),
+        eq(rooms.sellable, true),
+        isNull(rooms.archivedAt),
+        query.roomTypeId ? eq(rooms.roomTypeId, query.roomTypeId) : undefined,
+      ),
+    )
+    .orderBy(asc(rooms.number));
+
+  const ids = listed.map((room) => room.id);
+
+  if (!ids.length) return [];
+
+  const booked = await tx
+    .select({
+      roomId: reservations.roomId,
+      from: reservations.checkIn,
+      to: sql<string>`to_char(${heldUntilDay}, 'YYYY-MM-DD')`,
+      reservationId: reservations.id,
+      number: reservations.number,
+    })
+    .from(reservations)
+    .where(
+      and(
+        inArray(reservations.roomId, ids),
+        lt(reservations.checkIn, query.to),
+        gt(heldUntilDay, query.from),
+        keepsRoom(),
+        query.except.length ? notInArray(reservations.id, query.except) : undefined,
+      ),
+    )
+    .orderBy(asc(reservations.checkIn));
+
+  const blocked = await tx
+    .select({ roomId: roomBlocks.roomId, from: roomBlocks.fromDate, to: roomBlocks.toDate })
+    .from(roomBlocks)
+    .where(
+      and(
+        inArray(roomBlocks.roomId, ids),
+        isNull(roomBlocks.releasedAt),
+        lt(roomBlocks.fromDate, query.to),
+        or(isNull(roomBlocks.toDate), gt(roomBlocks.toDate, query.from)),
+      ),
+    )
+    .orderBy(asc(roomBlocks.fromDate));
+
+  return listed.map((room) => ({
+    ...room,
+    busy: [
+      ...booked
+        .filter((stay) => stay.roomId === room.id)
+        .map(({ from, to, reservationId, number }) => ({ from, to, reservationId, number })),
+      ...blocked
+        .filter((block) => block.roomId === room.id)
+        .map(({ from, to }) => ({ from, to, reservationId: null, number: null })),
+    ],
+  }));
+};

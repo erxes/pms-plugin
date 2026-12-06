@@ -13,7 +13,7 @@ export const BookingRows = ({
   propertyId,
   roomTypeId,
   roomId,
-  stayDates,
+  stay,
   guest,
   onGuest,
 }: BookingRowsProps) => {
@@ -31,10 +31,11 @@ export const BookingRows = ({
         />
         {guest?.kind === 'new' && <NewGuestFields name={guest.name} />}
         <RoomSelect
-          key={`${propertyId}:${roomTypeId}:${stayDates}`}
+          key={`${propertyId}:${roomTypeId}:${stay.checkIn}:${stay.checkOut}`}
           label={t('Room')}
           propertyId={propertyId}
           roomTypeId={roomTypeId}
+          stay={stay}
           noneLabel={t('Assign later')}
           defaultValue={roomId}
         />

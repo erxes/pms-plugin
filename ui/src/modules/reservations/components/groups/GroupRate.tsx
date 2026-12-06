@@ -5,12 +5,13 @@ import { useTranslation } from 'react-i18next';
 import { RowInput, RowSelect } from '~/components/Panel.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import type { Outputs } from '~/lib/api.ts';
 import { orpc } from '~/orpc.ts';
 import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { count } from '@/reservations/utils/bookingValues.ts';
 import { bookable, firstOffer } from '@/reservations/utils/offerSelection.ts';
-import { namesOf } from '@/reservations/utils/options.ts';
+import { typesLeftOf } from '@/reservations/utils/groupLines.ts';
 import type { GroupQuote } from '@/reservations/types/groups.ts';
 import type { RoomPlan } from '@/reservations/utils/groupRoomPlan.ts';
 
@@ -52,6 +53,10 @@ interface GroupRateProps {
   room: RoomPlan & { children: number };
   onOccupancy: (adults: number, children: number) => void;
   onQuote: (id: string, quote?: GroupQuote) => void;
+  /** Rooms of each type the draft's other lines take: a type with none left is not offered. */
+  taken?: Record<string, number>;
+  /** The type the line shows now, picked or defaulted: it stays on offer while the line keeps it. */
+  shownTypeId?: string;
 }
 
 interface Offered {
@@ -99,6 +104,34 @@ const useAvailableRoom = (propertyId: string, dates: DayRange, adults: number, c
     refetchInterval: refetchAtHoldChange,
   });
 
+type Searched = Outputs['availability']['search'];
+
+/** The bookable room types the other lines left rooms of, named with the rooms left. */
+const useTypesLeft = (
+  data: Searched | undefined,
+  taken: Record<string, number>,
+  own: string | undefined,
+) => {
+  const { t } = useTranslation('pms');
+
+  const items = typesLeftOf(
+    (data?.items ?? []).filter((item) => item.offers.some((offer) => bookable(item, offer))),
+    taken,
+    own,
+  );
+
+  const names = Object.fromEntries(
+    items.map(({ roomType, left }) => [
+      roomType.id,
+      left > 0
+        ? t('room-type-left', '{{name}} · {{count}} left', { name: roomType.name, count: left })
+        : roomType.name,
+    ]),
+  );
+
+  return { items, names };
+};
+
 export const GroupRate = ({
   prefix,
   propertyId,
@@ -106,6 +139,8 @@ export const GroupRate = ({
   room,
   onOccupancy,
   onQuote,
+  taken = {},
+  shownTypeId,
 }: GroupRateProps) => {
   const { t } = useTranslation('pms');
   const money = useMoney();
@@ -115,16 +150,16 @@ export const GroupRate = ({
 
   const availability = useAvailableRoom(propertyId, dates, adults, children);
 
-  const items = (availability.data?.items ?? []).filter((item) =>
-    item.offers.some((offer) => bookable(item, offer)),
-  );
+  const own = selected || shownTypeId;
+  const { items, names } = useTypesLeft(availability.data, taken, own);
 
   const first = firstOffer(availability.data);
   const roomTypeIds = items.map((available) => available.roomType.id);
 
   const item =
-    items.find((available) => available.roomType.id === selected) ??
-    items.find((available) => available.roomType.id === first?.roomTypeId);
+    items.find((available) => available.roomType.id === own) ??
+    items.find((available) => available.roomType.id === first?.roomTypeId) ??
+    items[0];
 
   const roomTypeId = item?.roomType.id;
   const offers = item?.offers.filter((offer) => bookable(item, offer)) ?? [];
@@ -155,14 +190,14 @@ export const GroupRate = ({
         icon={FIELD_ICONS.roomType}
         name={`${prefix}roomTypeId`}
         options={roomTypeIds}
-        names={namesOf(items.map((row) => row.roomType))}
+        names={names}
         loading={availability.isFetching && !availability.data}
         required
         defaultValue={roomTypeId}
         onChange={setSelected}
         hint={
           availability.data && !items.length
-            ? t('no-rooms-free', 'No room fits right now.')
+            ? t('no-room-type-left', 'No room type has rooms left for these dates and guests.')
             : undefined
         }
       />

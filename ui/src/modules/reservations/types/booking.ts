@@ -1,3 +1,4 @@
+import type { Stay } from '@/rooms/utils/roomChoices.ts';
 import type { GuestPick } from '@/guests/types/picker.ts';
 import type { Outputs } from '~/lib/api.ts';
 
@@ -41,7 +42,8 @@ export interface BookingRowsProps extends GuestSelection {
   propertyId: string;
   roomTypeId: string;
   roomId?: string;
-  stayDates: string;
+  /** The nights searched: the room picker offers rooms free on all of them. */
+  stay: Stay;
 }
 
 export interface GuestStepProps extends GuestSelection {

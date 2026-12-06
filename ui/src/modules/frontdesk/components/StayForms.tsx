@@ -8,6 +8,9 @@ import { addDays } from '@pms/api/dates';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
+import { useLostRoom } from '@/rooms/hooks/useLostRoom.ts';
+import { stayFromToday } from '@/rooms/utils/roomChoices.ts';
+import { useHotelToday } from '~/lib/property.tsx';
 import { roomOf } from '@/rooms/utils/roomOf.ts';
 import type { FormProps } from '@/frontdesk/types/stayForm.ts';
 import { stayIdOf } from '@/frontdesk/utils/stayForm.ts';
@@ -18,7 +21,12 @@ export { CheckOutForm } from './CheckOutForm.tsx';
 
 export const MoveForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const move = useMutation(orpc.stay.move.mutationOptions(useAfterSave(done)));
+
+  const move = useMutation(
+    orpc.stay.move.mutationOptions({ ...useAfterSave(done), ...useLostRoom() }),
+  );
+
+  const today = useHotelToday(reservation.propertyId);
 
   const save = (form: FormData) =>
     move.mutate({
@@ -38,8 +46,11 @@ export const MoveForm = ({ reservation, done }: FormProps) => {
       <RoomSelect
         label={t('New room')}
         propertyId={reservation.propertyId}
+        roomTypeId={reservation.roomTypeId}
         exclude={reservation.roomId ?? undefined}
         readyOnly
+        stay={today ? stayFromToday(today, reservation.checkOut) : undefined}
+        except={[reservation.id]}
       />
       <RowInput label={t('Reason')} icon={FIELD_ICONS.note} name="reason" />
     </PanelForm>
