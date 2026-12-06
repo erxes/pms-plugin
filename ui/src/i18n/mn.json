@@ -1030,6 +1030,7 @@
   "error-WRONG_PROPERTY_roomTypeId": "Сонгосон өрөөний төрөл өөр буудлынх байна.",
   "error-WRONG_PROPERTY_roomId": "Сонгосон өрөө өөр буудлынх байна.",
   "error-WRONG_PROPERTY_ratePlanId": "Сонгосон үнийн төлөвлөгөө өөр буудлынх байна.",
+  "error-WRONG_PROPERTY_groupId": "Сонгосон бүлэг өөр буудлынх байна.",
   "error-INVALID_PARENT": "Үндсэн төлөвлөгөө нь энэ буудлын, өөрийн үнэтэй төлөвлөгөө байх ёстой.",
   "error-SERVICE_UNAVAILABLE": "erxes-тэй холбогдож чадсангүй. Хэсэг хугацааны дараа дахин оролдоно уу.",
   "error-PRODUCT_ARCHIVED": "Энэ бүтээгдэхүүнийг erxes-д архивласан байна.",

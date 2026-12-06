@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
@@ -64,6 +64,23 @@ type Booking = Omit<z.infer<typeof Booking>, 'confirm'> & {
 
 const CreateInput = Booking.extend(People.shape);
 
+/**
+ * A group's id is unique only within its property, so a booking may not join a group of another
+ * property: two properties sharing one id would make one group of them.
+ */
+const assertGroupHere = async (tx: Tx, { propertyId, groupId }: Booking) => {
+  if (!groupId) return;
+
+  const [elsewhere] = await tx
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(and(eq(reservations.groupId, groupId), ne(reservations.propertyId, propertyId)))
+    .limit(1);
+
+  if (elsewhere)
+    throw fail('WRONG_PROPERTY', 'That group is in another property', { field: 'groupId' });
+};
+
 const assertOnSale = (propertyId: string, place: Place, plan: RatePlanRow) => {
   if (place.booked.status !== 'active')
     throw fail('WRONG_STATUS', `${place.booked.name} is not sold`, { status: place.booked.status });
@@ -110,6 +127,8 @@ export const createReservation = async (
 
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);
+
+  await assertGroupHere(tx, input);
 
   if (input.idempotencyKey) {
     const [same] = await tx

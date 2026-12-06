@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { estate } from '#/test/estate.ts';
 import { addCustomer } from '#/test/fake-core.ts';
 import {
   clientAs,
@@ -258,5 +259,20 @@ describe('group reservations', () => {
       data: { permission: PERMISSIONS.reservationConfirm },
     });
     await expect(viewer.reservation.getGroup(group)).resolves.toMatchObject({ masterFolio: null });
+  });
+});
+
+describe('a group belongs to one property', () => {
+  it('refuses a reservation that names another property’s group', async () => {
+    const { owner, a, b } = await estate();
+    const { groupId } = await owner.reservation.createGroup(booking(a));
+
+    await expect(
+      owner.reservation.create({ ...stayOf(b, 3, 4), guests: [guest], groupId }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'groupId' } });
+
+    await expect(
+      owner.reservation.create({ ...stayOf(a, 3, 4), guests: [guest], groupId }),
+    ).resolves.toMatchObject({ groupId, propertyId: a.property.id });
   });
 });

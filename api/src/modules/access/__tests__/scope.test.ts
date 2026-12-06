@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { OWNED_KINDS, propertyOfRecord } from '#/modules/access/records.ts';
+import { IN_PROPERTY, OWNED_KINDS, propertyOfRecord } from '#/modules/access/records.ts';
 import {
   acrossProperties,
   inProperty,
@@ -43,6 +43,10 @@ const guarded = {
     .use(ofRecord('reservation', 'reservationId'))
     .output(z.string())
     .handler(({ context }) => context.property.id),
+  group: reads(PERMISSIONS.view)
+    .use(ofRecord('group'))
+    .output(z.string())
+    .handler(({ context }) => context.property.id),
   subject: reads(PERMISSIONS.view)
     .use(ofSubject)
     .output(z.string())
@@ -67,6 +71,9 @@ const refused = (propertyId: string | null) => ({
 
 const of = (id: string) => ({ type: 'reservation', id });
 
+const each = (propertyId: string) =>
+  Object.fromEntries(OWNED_KINDS.map((kind) => [kind, propertyId]));
+
 const notFound = (record: string) => ({ defined: true, code: 'NOT_FOUND', data: { record } });
 
 const booked = async () => {
@@ -79,6 +86,17 @@ const booked = async () => {
 };
 
 describe('inProperty', () => {
+  it('refuses a property the organisation does not have', async () => {
+    const { org } = await estate();
+    const propertyId = crypto.randomUUID();
+
+    await expect(asOwner(org).property({ propertyId })).rejects.toMatchObject(notFound('property'));
+    await expect(asOwner(org).byId({ id: propertyId })).rejects.toMatchObject(notFound('property'));
+    await expect(asOwner(org).outsideOrg({ propertyId })).rejects.toMatchObject(
+      notFound('property'),
+    );
+  });
+
   it('refuses a missing propertyId', async () => {
     const { org } = await estate();
 
@@ -131,6 +149,24 @@ describe('inProperty', () => {
 });
 
 describe('ofRecord', () => {
+  it('names a group within the given property', async () => {
+    const { org, owner, a, b } = await estate();
+    const { group } = await recordsIn(org, owner, a);
+
+    await expect(asOwner(org).group({ id: group, propertyId: a.property.id })).resolves.toBe(
+      a.property.id,
+    );
+    await expect(asOwner(org).group({ id: group })).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      asOwner(org).group({ id: group, propertyId: b.property.id }),
+    ).rejects.toMatchObject(notFound('reservation'));
+    await expect(
+      asStaff(org, b.staffId).group({ id: group, propertyId: a.property.id }),
+    ).rejects.toMatchObject(refused(a.property.id));
+  });
+
   it('refuses a record of the other property', async () => {
     const { org, a, inB } = await booked();
     const query = { id: inB, propertyId: a.property.id };
@@ -240,20 +276,39 @@ describe('scopeOf', () => {
 });
 
 describe('propertyOfRecord', () => {
-  it('resolves every kind', async () => {
-    const { org, owner, a } = await estate();
-    const records = await recordsIn(org, owner, a);
+  it('resolves every kind to the property it is in', async () => {
+    const { org, owner, a, b } = await estate();
+    const inA = await recordsIn(org, owner, a);
+    const inB = await recordsIn(org, owner, b);
 
-    const found = await withOrg(org, async (tx) =>
-      Promise.all(
-        OWNED_KINDS.map(async (kind) => [kind, await propertyOfRecord(tx, kind, records[kind])]),
-      ),
-    );
+    const resolve = (records: Record<string, string>, propertyId: string) =>
+      withOrg(org, async (tx) => {
+        const found: [string, string | undefined][] = [];
 
-    expect(Object.fromEntries(found)).toEqual(
-      Object.fromEntries(OWNED_KINDS.map((kind) => [kind, a.property.id])),
-    );
-    expect(Object.values(records).every((id) => id !== '')).toBe(true);
+        for (const kind of OWNED_KINDS) {
+          const within = IN_PROPERTY.has(kind) ? propertyId : undefined;
+
+          found.push([kind, await propertyOfRecord(tx, kind, records[kind] ?? '', within)]);
+        }
+
+        return Object.fromEntries(found);
+      });
+
+    await expect(resolve(inA, a.property.id)).resolves.toEqual(each(a.property.id));
+    await expect(resolve(inB, b.property.id)).resolves.toEqual(each(b.property.id));
+    expect(OWNED_KINDS.every((kind) => inA[kind] !== inB[kind])).toBe(true);
+  });
+
+  it('finds a group only in the property it is in', async () => {
+    const { org, owner, a, b } = await estate();
+    const { group } = await recordsIn(org, owner, a);
+
+    await expect(
+      withOrg(org, (tx) => propertyOfRecord(tx, 'group', group, b.property.id)),
+    ).resolves.toBeUndefined();
+    await expect(
+      withOrg(org, (tx) => propertyOfRecord(tx, 'group', group)),
+    ).resolves.toBeUndefined();
   });
 
   it('finds nothing for an unknown id', async () => {

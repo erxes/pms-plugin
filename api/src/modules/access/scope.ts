@@ -1,12 +1,14 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { isProcedure, ORPCError, os, ValidationError } from '@orpc/server';
+import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { properties } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { NoteSubject } from '#/modules/notes/models/model.ts';
 import { subjectOf } from '#/modules/notes/services/subjects.ts';
-import { MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
+import { IN_PROPERTY, MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
 import { accessOf, assertPropertyAccess, assertSeesAllProperties } from './services/access.ts';
 
 /**
@@ -56,6 +58,15 @@ const invalid = (input: unknown, issues: ValidationError['issues']) =>
     cause: new ValidationError({ message: 'Input validation failed', issues, data: input }),
   });
 
+const propertyOf = async (tx: Tx, id: string) => {
+  const [row] = await tx
+    .select({ id: properties.id })
+    .from(properties)
+    .where(eq(properties.id, id));
+
+  return row;
+};
+
 const Fields = z.looseObject({});
 
 /**
@@ -81,7 +92,8 @@ const field = <T>(input: unknown, key: string, schema: z.ZodType<T>): T => {
 
 /**
  * Lets a member work in the property `input[key]` names (`propertyId`, or `id` for the property
- * procedures) when they may work there, else `PROPERTY_ACCESS`; a missing id is `BAD_REQUEST`.
+ * procedures) when they may work there, else `PROPERTY_ACCESS`; a missing id is `BAD_REQUEST`,
+ * and a property the organisation does not have is `NOT_FOUND`.
  */
 export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
   registered(
@@ -92,6 +104,7 @@ export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
         const own = await accessOf(tx, context.member);
 
         assertPropertyAccess(own, propertyId);
+        found(await propertyOf(tx, propertyId), 'property');
 
         return own;
       });
@@ -105,19 +118,22 @@ export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
  * Lets a member work on the record `input[key]` names when they may work in its property. A
  * `propertyId` is optional, since the record supplies it: one the member may not work in is
  * `PROPERTY_ACCESS` before the record is read, and one the record is not in is `NOT_FOUND`, as is
- * a record the organisation does not have, so another property's record is never revealed.
+ * a record the organisation does not have, so another property's record is never revealed. A
+ * kind in `IN_PROPERTY` (a group) is named only within a property, so it needs `propertyId`.
  */
 export const ofRecord = (kind: OwnedKind, key = 'id') =>
   registered(
     guard.middleware(async ({ context, next }, input: unknown) => {
-      const given = field(input, 'propertyId', Id.optional());
+      const given = IN_PROPERTY.has(kind)
+        ? field(input, 'propertyId', Id)
+        : field(input, 'propertyId', Id.optional());
 
       const scoped = await checked(context, async (tx) => {
         const access = await accessOf(tx, context.member);
 
         if (given !== undefined) assertPropertyAccess(access, given);
 
-        const recorded = await propertyOfRecord(tx, kind, field(input, key, Id));
+        const recorded = await propertyOfRecord(tx, kind, field(input, key, Id), given);
 
         const owner = found(
           given === undefined || given === recorded ? recorded : undefined,

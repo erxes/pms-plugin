@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Tx } from '#/db/client.ts';
 import { channelBookings } from '#/db/schema/channelBookings.ts';
@@ -60,7 +60,8 @@ export const MISSING: Record<OwnedKind, RecordKind> = {
   pricingRule: 'price',
   hold: 'hold',
   reservation: 'reservation',
-  group: 'group',
+  // The group procedures name a missing group as a missing reservation.
+  group: 'reservation',
   stay: 'stay',
   note: 'note',
   folio: 'folio',
@@ -80,7 +81,17 @@ export const MISSING: Record<OwnedKind, RecordKind> = {
   channelBooking: 'channel_booking',
 };
 
-type Lookup = (tx: Tx, id: string) => PromiseLike<{ propertyId: string | null }[]>;
+/**
+ * Kinds whose id is unique only within a property: a group is its reservations' `group_id`, which
+ * two properties may share, so it is named by its property and its id together.
+ */
+export const IN_PROPERTY: ReadonlySet<OwnedKind> = new Set(['group']);
+
+type Lookup = (
+  tx: Tx,
+  id: string,
+  within: string | undefined,
+) => PromiseLike<{ propertyId: string | null }[]>;
 
 /** A record that holds its property itself. */
 const own =
@@ -116,12 +127,17 @@ const LOOKUPS: Record<OwnedKind, Lookup> = {
   pricingRule: own(pricingRules, pricingRules.propertyId),
   hold: own(holds, holds.propertyId),
   reservation: own(reservations, reservations.propertyId),
-  // A group is named by its reservations' `group_id`; every one is in the same property.
-  group: (tx, id) =>
+  // A group is found only within the property it is named in (`IN_PROPERTY`).
+  group: (tx, id, within) =>
     tx
       .select({ propertyId: reservations.propertyId })
       .from(reservations)
-      .where(eq(reservations.groupId, id))
+      .where(
+        and(
+          eq(reservations.groupId, id),
+          within === undefined ? sql`false` : eq(reservations.propertyId, within),
+        ),
+      )
       .limit(1),
   stay: own(stays, stays.propertyId),
   note: own(notes, notes.propertyId),
@@ -149,14 +165,16 @@ const LOOKUPS: Record<OwnedKind, Lookup> = {
 
 /**
  * The property that owns a record, or undefined when the organisation has no such record. A
- * note on a guest belongs to no property, so it has none either.
+ * note on a guest belongs to no property, so it has none either. A kind in `IN_PROPERTY` is
+ * looked for `within` that property only, and found nowhere without one.
  */
 export const propertyOfRecord = async (
   tx: Tx,
   kind: OwnedKind,
   id: string,
+  within?: string,
 ): Promise<string | undefined> => {
-  const [row] = await LOOKUPS[kind](tx, id);
+  const [row] = await LOOKUPS[kind](tx, id, within);
 
   return row?.propertyId ?? undefined;
 };
