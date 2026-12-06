@@ -36,3 +36,50 @@ export const lineRoomsOf = (
 
   return { max: Math.min(free, left), free };
 };
+
+/** The rooms of each type the other lines of a draft already take. */
+export const typesTakenElsewhere = (
+  lines: { id: string; quantity: number }[],
+  quotes: Record<string, Pick<GroupQuote, 'roomTypeId'> | undefined>,
+  id: string,
+) => {
+  const taken: Record<string, number> = {};
+
+  for (const line of lines) {
+    const type = quotes[line.id]?.roomTypeId;
+
+    if (line.id !== id && type) taken[type] = (taken[type] ?? 0) + line.quantity;
+  }
+
+  return taken;
+};
+
+/**
+ * The room types a line may still pick, each with the rooms left for it: a type stays while the
+ * other lines leave it a room, and the line's own type always stays so editing keeps it.
+ */
+export const typesLeftOf = <Item extends { roomType: { id: string }; available: number }>(
+  items: Item[],
+  taken: Record<string, number>,
+  own?: string,
+) =>
+  items.flatMap((item) => {
+    const left = item.available - (taken[item.roomType.id] ?? 0);
+
+    return left > 0 || item.roomType.id === own ? [{ ...item, left }] : [];
+  });
+
+/**
+ * The rooms the draft's lines name, as room pickers read them. Only a line for one room names a
+ * room; the whole group stays the same nights.
+ */
+export const linePicksOf = (
+  lines: { id: string; quantity: number; roomId?: string | null }[],
+  dates: { from: string; to: string },
+) =>
+  lines.map((line) => ({
+    id: line.id,
+    roomId: line.quantity === 1 ? line.roomId : null,
+    checkIn: dates.from,
+    checkOut: dates.to,
+  }));

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RoomSelect } from '@/rooms/components/RoomSelect.tsx';
+import { useLostRoom } from '@/rooms/hooks/useLostRoom.ts';
 import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -179,7 +180,10 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
 
 export const RoomForm = ({ reservation, done }: FormProps) => {
   const { t } = useTranslation('pms');
-  const assign = useMutation(orpc.reservation.assignRoom.mutationOptions(useAfterSave(done)));
+
+  const assign = useMutation(
+    orpc.reservation.assignRoom.mutationOptions({ ...useAfterSave(done), ...useLostRoom() }),
+  );
 
   return (
     <PanelForm
@@ -194,6 +198,8 @@ export const RoomForm = ({ reservation, done }: FormProps) => {
         propertyId={reservation.propertyId}
         roomTypeId={reservation.roomTypeId}
         defaultValue={reservation.roomId ?? undefined}
+        stay={reservation}
+        except={[reservation.id]}
       />
     </PanelForm>
   );

@@ -16,7 +16,10 @@ import { type GroupLines, useGroupLines } from '@/reservations/hooks/useGroupLin
 import { type GroupStageChoice, useGroupStage } from '@/reservations/hooks/useGroupStage.ts';
 import { roomingGuestOf } from '@/reservations/utils/roomingGuest.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
-import { lineRoomsOf } from '@/reservations/utils/groupLines.ts';
+import { linePicksOf, lineRoomsOf, typesTakenElsewhere } from '@/reservations/utils/groupLines.ts';
+import { useLostRoom } from '@/rooms/hooks/useLostRoom.ts';
+import { pickedElsewhere } from '@/rooms/utils/roomChoices.ts';
+import { roomOf } from '@/rooms/utils/roomOf.ts';
 import { MAX_GROUP_ROOMS } from '@/reservations/utils/groupRoomPlan.ts';
 import { type DayRange, RowRange } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput } from '~/components/Panel.tsx';
@@ -33,6 +36,7 @@ const lineOf = (form: FormData, prefix: string) => ({
   adults: int(form, `${prefix}adults`),
   children: int(form, `${prefix}children`),
   quantity: int(form, `${prefix}quantity`),
+  roomId: roomOf(form, `${prefix}roomId`) ?? undefined,
 });
 
 const GroupBooker = ({
@@ -97,6 +101,8 @@ const Lines = ({
           line={line}
           index={index}
           rooms={lineRoomsOf(group.lines, group.quotes, line.id)}
+          taken={typesTakenElsewhere(group.lines, group.quotes, line.id)}
+          picked={pickedElsewhere(linePicksOf(group.lines, dates), line.id)}
           propertyId={propertyId}
           dates={dates}
           quote={group.quotes[line.id]}
@@ -177,9 +183,11 @@ export const GroupNew = ({
   const [key] = useState(() => crypto.randomUUID());
 
   const create = useMutation(
-    orpc.reservation.createGroup.mutationOptions(
-      useAfterSave((saved) => onCreated(saved.reservationId)),
-    ),
+    orpc.reservation.createGroup.mutationOptions({
+      ...useAfterSave((saved: { reservationId: string }) => onCreated(saved.reservationId)),
+      // The room another desk took leaves its line; the rest of the draft stays as typed.
+      ...useLostRoom(group.release),
+    }),
   );
 
   const currency = quotedCurrency(group.lines, group.quotes);

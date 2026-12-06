@@ -6,6 +6,7 @@ import { orpc } from '~/orpc.ts';
 import { calendarRoom } from '@/reservations/utils/bookingDefaults.ts';
 import type { BookableStay, BookingStep } from '@/reservations/types/booking.ts';
 import { useBookingOf } from './useBookingOf.ts';
+import { useLostRoom } from '@/rooms/hooks/useLostRoom.ts';
 import { useReservationDraft } from './useReservationDraft.ts';
 
 export const useReservationBooking = (
@@ -20,7 +21,10 @@ export const useReservationBooking = (
   const [unchosen, setUnchosen] = useState(false);
 
   const create = useMutation(
-    orpc.reservation.create.mutationOptions(useAfterSave((saved) => onCreated(saved.id))),
+    orpc.reservation.create.mutationOptions({
+      ...useAfterSave((saved: { id: string }) => onCreated(saved.id)),
+      ...useLostRoom(),
+    }),
   );
 
   const { choice, availability } = draft;

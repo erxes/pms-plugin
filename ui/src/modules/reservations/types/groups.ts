@@ -12,7 +12,12 @@ export interface GroupQuote {
   available: number;
 }
 
-/** One line of the group being booked: `quantity` rooms of one type, rate and occupancy. */
-export type DraftLine = RoomPlan & { id: string; children: number };
+/**
+ * One line of the group being booked: `quantity` rooms of one type, rate and occupancy; a line
+ * for one room may name it (`roomId`).
+ */
+export type DraftLine = RoomPlan & { id: string; children: number; roomId?: string | null };
 
-export type LineChange = Partial<Pick<DraftLine, 'adults' | 'children' | 'quantity'>>;
+export type LineChange = Partial<
+  Pick<DraftLine, 'adults' | 'children' | 'quantity' | 'roomId' | 'roomTypeId'>
+>;
