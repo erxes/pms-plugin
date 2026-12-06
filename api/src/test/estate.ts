@@ -1,11 +1,15 @@
+import { addMember } from './fake-team.ts';
 import { ALL, clientAs, hotel, newOrg, staffIn } from './helpers.ts';
 
 /**
- * One organisation with two hotels, A and B: its owner, who works in both, and a member
- * assigned to each (`staff`, signed in as `staffId`).
+ * One organisation with two hotels, A and B: its owner, who works in both (and core lists),
+ * and a member assigned to each (`staff`, signed in as `staffId`).
  */
 export const estate = async (orgId = newOrg()) => {
   const owner = clientAs(orgId, ALL, `owner-${orgId}`, 'owner');
+
+  addMember(orgId, `owner-${orgId}`, 'owner');
+
   const a = await hotel(owner);
   const b = await hotel(owner);
   const staffA = `staff-a-${orgId}`;
@@ -20,3 +24,6 @@ export const estate = async (orgId = newOrg()) => {
 };
 
 export type Estate = Awaited<ReturnType<typeof estate>>;
+
+/** How the API refuses to link a record to one from another property. */
+export const wrongProperty = (field: string) => ({ code: 'WRONG_PROPERTY', data: { field } });

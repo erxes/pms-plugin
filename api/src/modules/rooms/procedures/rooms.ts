@@ -75,7 +75,6 @@ const TODAY = sql<string>`(now() at time zone ${properties.timezone})::date`;
 
 const FILTER: FilterFields = {
   'subject.number': { expr: rooms.number, type: 'text' },
-  'subject.propertyId': { expr: rooms.propertyId, type: 'select' },
   'subject.roomTypeId': { expr: rooms.roomTypeId, type: 'select' },
   'subject.state': { expr: stateOn(TODAY), type: 'select' },
   'subject.building': { expr: rooms.building, type: 'text' },

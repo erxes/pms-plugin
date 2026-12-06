@@ -32,14 +32,19 @@ export const reportIssue = writes(PERMISSIONS.housekeepingWork)
 
     const task = await lockTask(tx, id);
 
-    return createOrder(tx, member, {
-      ...issue,
-      propertyId: task.propertyId,
-      roomId: task.roomId,
-      asset: '',
-      assigneeId: null,
-      plannedStart: null,
-      plannedEnd: null,
-      housekeepingTaskId: task.id,
-    });
+    return createOrder(
+      tx,
+      member,
+      {
+        ...issue,
+        propertyId: task.propertyId,
+        roomId: task.roomId,
+        asset: '',
+        assigneeId: null,
+        plannedStart: null,
+        plannedEnd: null,
+        housekeepingTaskId: task.id,
+      },
+      null,
+    );
   });

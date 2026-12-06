@@ -61,6 +61,30 @@ export const usePropertyListParams = () => {
   };
 };
 
+/**
+ * The property the signed-in member works in now: the chosen one for those who see the property
+ * list, otherwise their own. `error` says why there is none, once that is known.
+ */
+export const useWorkplace = () => {
+  const { t } = useTranslation('pms');
+  const access = useAccess();
+  const viewer = access.can('pms.property.view');
+  const scope = useProperty(viewer);
+  const propertyId = viewer ? scope.property?.id : (access.workplace ?? undefined);
+  const loading = access.loading || scope.loading;
+
+  return {
+    propertyId,
+    loading,
+    error:
+      propertyId || loading
+        ? null
+        : (scope.error ??
+          access.error ??
+          new Error(t('no-workplace', 'You do not work in a property yet'))),
+  };
+};
+
 export const propertySearch = (id?: string) =>
   id ? `?${new URLSearchParams({ [PROPERTY_QUERY]: id })}` : '';
 

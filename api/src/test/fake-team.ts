@@ -9,6 +9,7 @@ interface Member {
   id: string;
   role: string;
   isActive: boolean;
+  permissions: string[];
 }
 
 interface Team {
@@ -41,8 +42,15 @@ const teamOf = (orgId: string) => {
   return team;
 };
 
-export const addMember = (orgId: string, id: string, role = 'member', isActive = true) => {
-  teamOf(orgId).members.push({ id, role, isActive });
+/** A member core lists, with the permissions their role grants (a custom role's, say). */
+export const addMember = (
+  orgId: string,
+  id: string,
+  role = 'member',
+  isActive = true,
+  permissions: string[] = [],
+) => {
+  teamOf(orgId).members.push({ id, role, isActive, permissions });
 };
 
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
@@ -67,7 +75,12 @@ export const teamFor = (orgId: string) => {
 
   return {
     users: {
-      list: async (query: { ids?: string; role?: string; isActive?: boolean }) => {
+      list: async (query: {
+        ids?: string;
+        role?: string;
+        permission?: string;
+        isActive?: boolean;
+      }) => {
         const ids = query.ids?.split(',');
 
         return page(
@@ -76,9 +89,10 @@ export const teamFor = (orgId: string) => {
               (member) =>
                 (!ids || ids.includes(member.id)) &&
                 (!query.role || member.role === query.role) &&
+                (!query.permission || member.permissions.includes(query.permission)) &&
                 (query.isActive === undefined || member.isActive === query.isActive),
             )
-            .map(({ id }) => ({ id })),
+            .map(({ id, role }) => ({ id, role })),
         );
       },
     },

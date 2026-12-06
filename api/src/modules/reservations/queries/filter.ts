@@ -9,7 +9,6 @@ export const RESERVATION_FILTER: FilterFields = {
   'subject.number': { expr: reservations.number, type: 'text' },
   'subject.guestName': { expr: customers.name, type: 'text' },
   'subject.customerName': { expr: booker.name, type: 'text' },
-  'subject.propertyId': { expr: reservations.propertyId, type: 'select' },
   'subject.roomTypeId': { expr: reservations.roomTypeId, type: 'select' },
   'subject.status': { expr: reservations.status, type: 'select' },
   'subject.tagIds': { expr: tagFilter, type: 'tags' },

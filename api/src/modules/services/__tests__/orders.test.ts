@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { wrongProperty } from '#/test/estate.ts';
+import { missing } from '#/test/folio.ts';
 import {
   clientAs,
   type Client,
@@ -156,20 +158,16 @@ describe('service orders', () => {
 
   it('refuses a service off the menu or on another property’s menu', async () => {
     const { client, product, massage, reservation } = await inHouse();
-    const elsewhere = await hotel(client);
-
-    const theirs = await client.service.create({
-      propertyId: elsewhere.property.id,
-      productId: product.id,
-    });
+    const { property } = await hotel(client);
+    const theirs = await client.service.create({ propertyId: property.id, productId: product.id });
 
     await client.service.update({ id: massage.id, active: false });
 
     const order = (serviceId: string) =>
       client.serviceOrder.create({ reservationId: reservation.id, serviceId });
 
-    await expect(order(massage.id)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    await expect(order(theirs.id)).rejects.toMatchObject({ data: { field: 'serviceId' } });
+    await expect(order(massage.id)).rejects.toMatchObject(missing('service'));
+    await expect(order(theirs.id)).rejects.toMatchObject(wrongProperty('serviceId'));
   });
 
   it('refuses an order when the menu’s currency is no longer the stay’s', async () => {

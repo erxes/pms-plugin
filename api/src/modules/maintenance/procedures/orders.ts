@@ -2,10 +2,10 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { maintenanceOrders } from '#/db/schema/operations.ts';
-import { writes } from '#/orpc.ts';
+import { callsCore, writes } from '#/orpc.ts';
 import { releaseBlocksOf } from '#/modules/rooms/procedures/blocks.ts';
 import { changesSomething, Id, Money, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
 import {
@@ -21,7 +21,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { get, list } from '../queries/list.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
-import { assertAssignable } from '#/modules/access/services/access.ts';
+import { assertAssignable, assigneeOf } from '#/modules/access/services/access.ts';
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders.$inferInsert>) =>
   found(
@@ -62,7 +62,7 @@ const audit = (
     changes: entry.changes,
   });
 
-const create = writes(PERMISSIONS.maintenanceManage)
+const create = callsCore(PERMISSIONS.maintenanceManage)
   .use(inProperty())
   .route({
     summary:
@@ -70,9 +70,13 @@ const create = writes(PERMISSIONS.maintenanceManage)
   })
   .input(OrderInput)
   .output(Order)
-  .handler(async ({ input, context: { tx, member } }) => createOrder(tx, member, input));
+  .handler(async ({ input, context: { member } }) => {
+    const assignee = await assigneeOf(member.orgId, input.assigneeId);
 
-const update = writes(PERMISSIONS.maintenanceManage)
+    return withOrg(member.orgId, (tx) => createOrder(tx, member, input, assignee));
+  });
+
+const update = callsCore(PERMISSIONS.maintenanceManage)
   .use(ofRecord('maintenanceOrder'))
   .route({
     summary:
@@ -86,45 +90,48 @@ const update = writes(PERMISSIONS.maintenanceManage)
       .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(Order)
-  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
-    const before = await lockOrder(tx, id);
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { member } }) => {
+    const assignee = await assigneeOf(member.orgId, fields.assigneeId);
 
-    assertIn(before, ['open', 'in_progress']);
-    assertPlanned({ ...before, ...fields });
+    return withOrg(member.orgId, async (tx) => {
+      const before = await lockOrder(tx, id);
 
-    if (fields.assigneeId) await assertAssignable(tx, fields.assigneeId, before.propertyId);
+      assertIn(before, ['open', 'in_progress']);
+      assertPlanned({ ...before, ...fields });
+      await assertAssignable(tx, assignee, before.propertyId);
 
-    const order = await save(tx, id, fields);
+      const order = await save(tx, id, fields);
 
-    const moved =
-      order.plannedStart !== before.plannedStart || order.plannedEnd !== before.plannedEnd;
+      const moved =
+        order.plannedStart !== before.plannedStart || order.plannedEnd !== before.plannedEnd;
 
-    // The room's block follows the plan: new days, new block.
-    if (order.outOfOrder && moved) {
-      await releaseBlocksOf(tx, member, order.id);
-      await blockFor(tx, member, order);
-    }
+      // The room's block follows the plan: new days, new block.
+      if (order.outOfOrder && moved) {
+        await releaseBlocksOf(tx, member, order.id);
+        await blockFor(tx, member, order);
+      }
 
-    if (order.assigneeId && order.assigneeId !== before.assigneeId) {
-      await publishEvent(tx, {
-        orgId: member.orgId,
-        type: 'pms.maintenance.order_assigned',
-        entityType: 'maintenance_order',
-        entityId: order.id,
-        payload: {
-          orderId: order.id,
-          number: order.number,
-          propertyId: order.propertyId,
-          roomId: order.roomId,
-          priority: order.priority,
-          assigneeId: order.assigneeId,
-        },
-        summary: `Maintenance ${order.number} assigned`,
-        actorUserId: member.userId,
-      });
-    }
+      if (order.assigneeId && order.assigneeId !== before.assigneeId) {
+        await publishEvent(tx, {
+          orgId: member.orgId,
+          type: 'pms.maintenance.order_assigned',
+          entityType: 'maintenance_order',
+          entityId: order.id,
+          payload: {
+            orderId: order.id,
+            number: order.number,
+            propertyId: order.propertyId,
+            roomId: order.roomId,
+            priority: order.priority,
+            assigneeId: order.assigneeId,
+          },
+          summary: `Maintenance ${order.number} assigned`,
+          actorUserId: member.userId,
+        });
+      }
 
-    return order;
+      return order;
+    });
   });
 
 const setOutOfOrder = writes(PERMISSIONS.maintenanceManage)

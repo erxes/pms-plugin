@@ -1,6 +1,6 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { type Column, eq, type SQL, sql } from 'drizzle-orm';
-import { PERMISSIONS } from '#/core.ts';
+import { core, PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
@@ -43,10 +43,11 @@ const onlyProperty = async (tx: Tx) => {
 const workplaceOf = async (tx: Tx, userId: string) =>
   (await assignedProperty(tx, userId)) ?? (await onlyProperty(tx));
 
-export const accessOf = async (tx: Tx, member: PluginMember): Promise<PropertyAccess> =>
-  seesAllProperties(member)
-    ? { all: true }
-    : { all: false, propertyId: await workplaceOf(tx, member.userId) };
+const accessFor = async (tx: Tx, userId: string, all: boolean): Promise<PropertyAccess> =>
+  all ? { all: true } : { all: false, propertyId: await workplaceOf(tx, userId) };
+
+export const accessOf = (tx: Tx, member: PluginMember) =>
+  accessFor(tx, member.userId, seesAllProperties(member));
 
 export const mayWorkIn = (access: PropertyAccess, propertyId: string) =>
   access.all || access.propertyId === propertyId;
@@ -85,27 +86,47 @@ export const accessibleProperties = (
 };
 
 /**
- * Refuses giving a property's work to a member who works in another one: the property they were
- * assigned, else the organisation's only one. Owners, admins and members with `pms.property.all`
- * have no assignment, so they are refused nowhere; their role and permissions are core's, read
- * outside the transaction this runs in.
+ * Another member, as core lists them: their role, and whether it grants `pms.property.all`
+ * (a custom role may). Someone core does not list has no role and no permissions.
  */
-export const assertAssignable = async (tx: Tx, userId: string, propertyId: string) => {
-  const workplace = await workplaceOf(tx, userId);
+export interface Colleague {
+  userId: string;
+  role: string;
+  allProperties: boolean;
+}
 
-  if (workplace !== null && workplace !== propertyId) {
-    throw fail('WRONG_PROPERTY', 'That member works in another property', {
+/** Asks core who `userId` is; outside a transaction, as every core call. */
+export const colleagueOf = async (orgId: string, userId: string): Promise<Colleague> => {
+  const { users } = core.forOrg(orgId);
+
+  const [listed, granted] = await Promise.all([
+    users.list({ ids: userId, limit: 1 }),
+    users.list({ ids: userId, permission: PERMISSIONS.propertyAll, limit: 1 }),
+  ]);
+
+  return {
+    userId,
+    role: listed.data[0]?.role ?? '',
+    allProperties: granted.data.length > 0,
+  };
+};
+
+/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
+export const assigneeOf = (orgId: string, assigneeId: string | null | undefined) =>
+  assigneeId ? colleagueOf(orgId, assigneeId) : Promise.resolve(null);
+
+/** Where another member may work, by the rule the guard applies to a signed-in one. */
+export const colleagueMayWorkIn = async (tx: Tx, colleague: Colleague, propertyId: string) =>
+  mayWorkIn(
+    await accessFor(tx, colleague.userId, isManager(colleague.role) || colleague.allProperties),
+    propertyId,
+  );
+
+/** Refuses giving a property's work to a member who may not open that property. */
+export const assertAssignable = async (tx: Tx, assignee: Colleague | null, propertyId: string) => {
+  if (assignee && !(await colleagueMayWorkIn(tx, assignee, propertyId))) {
+    throw fail('WRONG_PROPERTY', 'That member may not work in this property', {
       field: 'assigneeId',
     });
   }
 };
-
-/**
- * For a member core lists (notifications), who has a role but no PMS permissions: owners and
- * admins work everywhere, anyone else only where `workplaceOf` puts them.
- */
-export const userMayWorkIn = async (
-  tx: Tx,
-  user: { userId: string; role: string },
-  propertyId: string,
-) => isManager(user.role) || (await workplaceOf(tx, user.userId)) === propertyId;

@@ -196,13 +196,16 @@ describe('lists the filter bar narrows', () => {
 
     const picked = await client.roomType.list({
       propertyId: second.property.id,
-      filter: filter([
-        { path: 'subject.propertyId', op: 'in', value: [second.property.id] },
-        { path: 'subject.maxOccupancy', op: 'gte', value: 4 },
-      ]),
+      filter: filter([{ path: 'subject.maxOccupancy', op: 'gte', value: 4 }]),
     });
 
     expect(picked.items.map((type) => type.name)).toEqual(['Family']);
+    await expect(
+      client.roomType.list({
+        propertyId: second.property.id,
+        filter: filter([{ path: 'subject.propertyId', op: 'in', value: [second.property.id] }]),
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(client.roomType.get({ id: first.roomType.id })).resolves.toMatchObject({
       name: 'Standard',
       propertyId: first.property.id,

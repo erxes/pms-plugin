@@ -87,7 +87,6 @@ const assertOccupancy = (type: {
 const FILTER: FilterFields = {
   'subject.name': { expr: roomTypes.name, type: 'text' },
   'subject.code': { expr: roomTypes.code, type: 'text' },
-  'subject.propertyId': { expr: roomTypes.propertyId, type: 'select' },
   'subject.status': { expr: roomTypes.status, type: 'select' },
   'subject.bedConfiguration': { expr: roomTypes.bedConfiguration, type: 'text' },
   'subject.maxOccupancy': { expr: roomTypes.maxOccupancy, type: 'number' },

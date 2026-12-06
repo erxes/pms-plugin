@@ -2,6 +2,7 @@ import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { memberAs } from '#/test/helpers.ts';
 
 const refused = (propertyId: string | null) => ({
@@ -46,6 +47,27 @@ describe('maintenance scoped to a property', () => {
     await expect(owner.maintenance.get({ id: made.id })).resolves.toMatchObject({
       assigneeId: a.staffId,
     });
+  });
+
+  it('an order goes only to someone who may open its property', async () => {
+    const { org, owner, a } = await estate();
+    const order = { propertyId: a.property.id, description: 'Broken lamp' };
+    const loose = `loose-${org}`;
+    const roaming = `roaming-${org}`;
+
+    addMember(org, loose, 'engineer');
+    addMember(org, roaming, 'engineer', true, ['pms.property.all']);
+
+    await expect(owner.maintenance.create({ ...order, assigneeId: loose })).rejects.toMatchObject({
+      code: 'WRONG_PROPERTY',
+      data: { field: 'assigneeId' },
+    });
+
+    const made = await owner.maintenance.create({ ...order, assigneeId: roaming });
+
+    await expect(
+      owner.maintenance.update({ id: made.id, assigneeId: loose }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'assigneeId' } });
   });
 
   it('an order of Property B is out of reach from Property A', async () => {

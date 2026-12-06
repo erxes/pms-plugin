@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
+import { PERMISSIONS } from '#/core.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const filter = (...rules: { path: string; op: string; value?: unknown }[]) =>
@@ -233,8 +235,10 @@ describe('every list takes the filter bar', () => {
     await expect(ids(by('floor', 'eq', 'Mezzanine'))).resolves.toEqual([room.id]);
     await expect(ids(by('sellable', 'eq', false))).resolves.toEqual([room.id]);
     await expect(ids(by('roomTypeId', 'in', [suite.id]))).resolves.toEqual([room.id]);
-    // A filter narrows the property's rooms; it never reaches another property's.
-    await expect(ids(by('propertyId', 'in', [other.property.id]))).resolves.toEqual([]);
+    // The property is the input's alone; a filter cannot name one.
+    await expect(ids(by('propertyId', 'in', [other.property.id]))).rejects.toMatchObject({
+      code: 'INVALID_FILTER',
+    });
     await expect(ids({ propertyId: other.property.id })).resolves.toEqual([other.rooms[0]?.id]);
     await expect(ids({ roomTypeId: suite.id })).resolves.toEqual([room.id]);
   });
@@ -268,10 +272,14 @@ describe('every list takes the filter bar', () => {
   });
 
   it('narrows rooms, housekeeping, maintenance and rate plans across properties', async () => {
-    const client = clientAs(newOrg(), undefined, 'cleaner-1');
+    const org = newOrg();
+    const client = clientAs(org, undefined, 'cleaner-1');
     const first = await hotel(client);
     const second = await hotel(client, 1);
     const room = first.rooms[0]?.id ?? '';
+
+    // Core lists the cleaner as it signs them in: with every permission, so in every property.
+    addMember(org, 'cleaner-1', 'member', true, [PERMISSIONS.propertyAll]);
 
     await client.room.block({ roomId: room, reason: 'Leak' });
 
@@ -310,12 +318,6 @@ describe('every list takes the filter bar', () => {
         filter: filter({ path: 'subject.assigneeId', op: 'in', value: ['me'] }),
       }),
     ).resolves.toMatchObject({ items: [], totalCount: 0 });
-    await expect(
-      client.housekeeping.list({
-        propertyId: second.property.id,
-        filter: filter({ path: 'subject.propertyId', op: 'in', value: [second.property.id] }),
-      }),
-    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(client.housekeeping.get({ id: mine.id })).resolves.toMatchObject({
       priority: 'urgent',
       roomNumber: '101',
@@ -349,10 +351,7 @@ describe('every list takes the filter bar', () => {
 
     const plans = await client.ratePlan.list({
       propertyId: first.property.id,
-      filter: filter(
-        { path: 'subject.status', op: 'in', value: ['active'] },
-        { path: 'subject.propertyId', op: 'in', value: [first.property.id] },
-      ),
+      filter: filter({ path: 'subject.status', op: 'in', value: ['active'] }),
     });
 
     expect(plans.items.map((plan) => plan.id)).toEqual([first.plan.id]);

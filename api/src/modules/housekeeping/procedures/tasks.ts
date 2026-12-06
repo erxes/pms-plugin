@@ -2,14 +2,15 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
-import { writes } from '#/orpc.ts';
+import { withOrg } from '#/db/client.ts';
+import { callsCore, writes } from '#/orpc.ts';
 import { get, list } from '../queries/list.ts';
 import { mine } from '../queries/mine.ts';
 import { reportIssue } from '../services/issues.ts';
 import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { Id, Text } from '#/lib/validation.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
-import { assertAssignable } from '#/modules/access/services/access.ts';
+import { assertAssignable, assigneeOf } from '#/modules/access/services/access.ts';
 import {
   assertTaskIn,
   Checklist,
@@ -21,7 +22,7 @@ import {
 } from '../models/model.ts';
 import { complete, inspect, reopen } from '../services/cleaning.ts';
 
-const create = writes(PERMISSIONS.housekeepingManage)
+const create = callsCore(PERMISSIONS.housekeepingManage)
   .use(ofRecord('room', 'roomId'))
   .route({
     summary:
@@ -39,19 +40,23 @@ const create = writes(PERMISSIONS.housekeepingManage)
     }),
   )
   .output(Task)
-  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) => {
-    const room = await loadRoom(tx, input.roomId);
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { member } }) => {
+    const assignee = await assigneeOf(member.orgId, input.assigneeId);
 
-    if (input.assigneeId) await assertAssignable(tx, input.assigneeId, room.propertyId);
+    return withOrg(member.orgId, async (tx) => {
+      const room = await loadRoom(tx, input.roomId);
 
-    return createTask(tx, member, {
-      ...input,
-      propertyId: room.propertyId,
-      roomNumber: room.number,
+      await assertAssignable(tx, assignee, room.propertyId);
+
+      return createTask(tx, member, {
+        ...input,
+        propertyId: room.propertyId,
+        roomNumber: room.number,
+      });
     });
   });
 
-const assign = writes(PERMISSIONS.housekeepingManage)
+const assign = callsCore(PERMISSIONS.housekeepingManage)
   .use(ofRecord('housekeepingTask'))
   .route({
     summary:
@@ -66,35 +71,38 @@ const assign = writes(PERMISSIONS.housekeepingManage)
     }),
   )
   .output(Task)
-  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
-    const before = await lockTask(tx, id);
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { member } }) => {
+    const assignee = await assigneeOf(member.orgId, fields.assigneeId);
 
-    assertTaskIn(before, ['open', 'in_progress']);
+    return withOrg(member.orgId, async (tx) => {
+      const before = await lockTask(tx, id);
 
-    if (fields.assigneeId) await assertAssignable(tx, fields.assigneeId, before.propertyId);
+      assertTaskIn(before, ['open', 'in_progress']);
+      await assertAssignable(tx, assignee, before.propertyId);
 
-    const task = await saveTask(tx, id, fields);
+      const task = await saveTask(tx, id, fields);
 
-    if (task.assigneeId && task.assigneeId !== before.assigneeId) {
-      await publishEvent(tx, {
-        orgId: member.orgId,
-        type: 'pms.housekeeping.task_assigned',
-        entityType: 'housekeeping_task',
-        entityId: task.id,
-        payload: {
-          taskId: task.id,
-          propertyId: task.propertyId,
-          roomId: task.roomId,
-          type: task.type,
-          priority: task.priority,
-          assigneeId: task.assigneeId,
-        },
-        summary: 'Housekeeping task assigned',
-        actorUserId: member.userId,
-      });
-    }
+      if (task.assigneeId && task.assigneeId !== before.assigneeId) {
+        await publishEvent(tx, {
+          orgId: member.orgId,
+          type: 'pms.housekeeping.task_assigned',
+          entityType: 'housekeeping_task',
+          entityId: task.id,
+          payload: {
+            taskId: task.id,
+            propertyId: task.propertyId,
+            roomId: task.roomId,
+            type: task.type,
+            priority: task.priority,
+            assigneeId: task.assigneeId,
+          },
+          summary: 'Housekeeping task assigned',
+          actorUserId: member.userId,
+        });
+      }
 
-    return task;
+      return task;
+    });
   });
 
 const start = writes(PERMISSIONS.housekeepingWork)

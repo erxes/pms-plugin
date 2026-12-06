@@ -2,7 +2,8 @@ import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
-import { memberAs } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
+import { clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
 
 const refused = (propertyId: string | null) => ({
   defined: true,
@@ -113,5 +114,44 @@ describe('housekeeping scoped to a property', () => {
         propertyId: b.property.id,
       }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'task' } });
+  });
+
+  it('a task goes only to someone who may open its property', async () => {
+    const { org, owner, a } = await estate();
+    const roomId = a.rooms[0]?.id ?? '';
+    const loose = `loose-${org}`;
+    const roaming = `roaming-${org}`;
+    const admin = `admin-${org}`;
+
+    addMember(org, loose, 'housekeeper');
+    addMember(org, roaming, 'concierge', true, ['pms.property.all']);
+    addMember(org, admin, 'admin');
+
+    await expect(owner.housekeeping.create({ roomId, assigneeId: loose })).rejects.toMatchObject({
+      code: 'WRONG_PROPERTY',
+      data: { field: 'assigneeId' },
+    });
+
+    const task = await owner.housekeeping.create({ roomId, assigneeId: roaming });
+
+    await expect(
+      owner.housekeeping.assign({ id: task.id, assigneeId: loose }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'assigneeId' } });
+    await expect(
+      owner.housekeeping.assign({ id: task.id, assigneeId: admin }),
+    ).resolves.toMatchObject({ assigneeId: admin });
+  });
+
+  it('in a one-property organisation anyone may be given a task', async () => {
+    const org = newOrg();
+    const manager = clientAs(org);
+    const place = await hotel(manager, 1);
+    const loose = `loose-${org}`;
+
+    addMember(org, loose, 'housekeeper');
+
+    await expect(
+      manager.housekeeping.create({ roomId: place.rooms[0]?.id ?? '', assigneeId: loose }),
+    ).resolves.toMatchObject({ assigneeId: loose });
   });
 });

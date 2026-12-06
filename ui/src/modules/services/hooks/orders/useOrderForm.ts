@@ -3,7 +3,7 @@ import { skipToken, useMutation, useQuery, useQueryClient } from '@tanstack/reac
 import { useState } from 'react';
 import { optionalNumber, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useWorkplace } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { requestedStart } from '@/services/utils/serviceOrder.ts';
 import type { OrderDraft, OrderStay } from '@/services/types/orders.ts';
@@ -13,8 +13,8 @@ import type { OrderDraft, OrderStay } from '@/services/types/orders.ts';
  * guest is picked, so the desk sees what there is before it asks who it is for.
  */
 const useMenu = (stay: OrderStay | undefined) => {
-  const { property } = useProperty();
-  const propertyId = stay?.propertyId ?? property?.id;
+  const workplace = useWorkplace();
+  const propertyId = stay?.propertyId ?? workplace.propertyId;
 
   const menu = useQuery(
     orpc.service.list.queryOptions({

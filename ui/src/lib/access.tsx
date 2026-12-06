@@ -27,6 +27,8 @@ export const useAccess = () => {
     retry: () => void me.refetch(),
     userId: me.data?.userId ?? null,
     readOnly: me.data?.readOnly ?? false,
+    /** The property the member works in, when they are tied to one. */
+    workplace: me.data?.properties.propertyId ?? null,
     can: (need: Need) => {
       if (typeof need === 'string') return granted.has(need);
 

@@ -88,7 +88,6 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
 const FILTER: FilterFields = {
   'subject.name': { expr: ratePlans.name, type: 'text' },
   'subject.code': { expr: ratePlans.code, type: 'text' },
-  'subject.propertyId': { expr: ratePlans.propertyId, type: 'select' },
   'subject.status': { expr: ratePlans.status, type: 'select' },
   'subject.mealPlan': { expr: ratePlans.mealPlan, type: 'select' },
   'subject.minStay': { expr: ratePlans.minStay, type: 'number' },
