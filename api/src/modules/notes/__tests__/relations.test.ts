@@ -103,7 +103,7 @@ describe('related notes', () => {
     const { groupId } = await client.reservation.createGroup({
       ...stayOf(place, 0, 1),
       groupName: 'Choir',
-      confirm: true,
+      stage: 'confirm',
       masterFolio: true,
       rooms: place.rooms.slice(0, 2).map((room, i) => ({
         roomTypeId: place.roomType.id,

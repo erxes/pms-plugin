@@ -8,7 +8,7 @@ const setUp = async () => {
   const { groupId } = await client.reservation.createGroup({
     ...stayOf(place, 0, 2),
     groupName: 'Choir',
-    confirm: true,
+    stage: 'confirm',
     rooms: place.rooms.slice(1, 3).map((room, i) => ({
       roomTypeId: place.roomType.id,
       ratePlanId: place.plan.id,
