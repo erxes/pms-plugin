@@ -177,9 +177,10 @@ export const deliverRevision = async (
 /** The booking a revision belongs to, as PMS holds it, with the reservations it made. */
 export const bookingOf = async (
   client: Client,
+  connected: Pick<Connected, 'connection'>,
   revision: Pick<ChannexRevision, 'ota_reservation_code'>,
 ) => {
-  const { items } = await client.channelBooking.list({});
+  const { items } = await client.channelBooking.list({ connectionId: connected.connection.id });
   const found = items.find((item) => item.otaReference === revision.ota_reservation_code);
 
   return client.channelBooking.get({ id: found?.id ?? '' });

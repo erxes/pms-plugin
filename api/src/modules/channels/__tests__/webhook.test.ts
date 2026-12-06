@@ -46,7 +46,7 @@ describe('a booking Channex sends', () => {
 
     await expect(deliverRevision(address(), org, connected, revision)).resolves.toBe(200);
 
-    const { items } = await client.channelBooking.list({});
+    const { items } = await client.channelBooking.list({ connectionId: connected.connection.id });
 
     expect(items).toEqual([
       expect.objectContaining({
@@ -110,7 +110,7 @@ describe('a booking Channex sends', () => {
     await expect(postWebhook(address(), path, secret, event)).resolves.toBe(200);
     await runQueuedJobs(org);
 
-    const { items } = await client.channelBooking.list({});
+    const { items } = await client.channelBooking.list({ connectionId: connected.connection.id });
     const booking = await client.channelBooking.get({ id: items[0]?.id ?? '' });
 
     expect(items).toHaveLength(1);
@@ -142,7 +142,7 @@ describe('a booking Channex sends', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const { items } = await client.channelBooking.list({});
+    const { items } = await client.channelBooking.list({ connectionId: connected.connection.id });
 
     expect(channexOf(connected.key).acked).toEqual([revision.id]);
     await expect(client.channelBooking.get({ id: items[0]?.id ?? '' })).resolves.toMatchObject({
@@ -213,7 +213,11 @@ describe('a call that is not Channex’s', () => {
     ).resolves.toBe(400);
     await expect(runQueuedJobs(first.org)).resolves.toEqual([]);
     await expect(runQueuedJobs(second.org)).resolves.toEqual([]);
-    await expect(first.client.channelBooking.list({})).resolves.toMatchObject({ items: [] });
-    await expect(second.client.channelBooking.list({})).resolves.toMatchObject({ items: [] });
+    await expect(
+      first.client.channelBooking.list({ connectionId: first.connected.connection.id }),
+    ).resolves.toMatchObject({ items: [] });
+    await expect(
+      second.client.channelBooking.list({ connectionId: second.connected.connection.id }),
+    ).resolves.toMatchObject({ items: [] });
   });
 });

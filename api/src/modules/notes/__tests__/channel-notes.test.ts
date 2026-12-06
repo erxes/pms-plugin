@@ -38,7 +38,7 @@ const setUp = async () => {
 
   await deliverRevision(address(), org, connected, revision);
 
-  const booking = await bookingOf(client, revision);
+  const booking = await bookingOf(client, connected, revision);
 
   return {
     org,

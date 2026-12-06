@@ -1,4 +1,4 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, not } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { channelBookings } from '#/db/schema/channelBookings.ts';
 import {
@@ -10,6 +10,7 @@ import {
 import { properties, roomTypes } from '#/db/schema/property.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
 import { found } from '#/lib/errors.ts';
+import { accessibleProperties, type PropertyAccess } from '#/modules/access/services/access.ts';
 import { accountColumns } from './accounts.ts';
 
 const connectionColumns = {
@@ -66,13 +67,13 @@ const listedColumns = (tx: Tx) => ({
   ),
 });
 
-/** The organisation's connections with their property's name, or one property's. */
-export const listConnections = (tx: Tx, propertyId?: string) =>
+/** A property's connections, with its name. */
+export const listConnections = (tx: Tx, propertyId: string) =>
   tx
     .select(listedColumns(tx))
     .from(channelConnections)
     .innerJoin(properties, eq(properties.id, channelConnections.propertyId))
-    .where(propertyId ? eq(channelConnections.propertyId, propertyId) : undefined)
+    .where(eq(channelConnections.propertyId, propertyId))
     .orderBy(asc(properties.name), asc(channelConnections.createdAt));
 
 /** A connection with its room type and rate plan maps. */
@@ -113,4 +114,18 @@ export const detailOf = async (tx: Tx, id: string) => {
     .orderBy(asc(ratePlans.name));
 
   return { ...found(connection, 'channel_connection'), roomMaps, rateMaps };
+};
+
+/** The channel manager's properties connected to a property the member may not work in. */
+export const connectedElsewhere = async (tx: Tx, access: PropertyAccess) => {
+  const theirs = accessibleProperties(access, channelConnections.propertyId);
+
+  if (!theirs) return new Set<string>();
+
+  const rows = await tx
+    .select({ externalId: channelConnections.externalId })
+    .from(channelConnections)
+    .where(not(theirs));
+
+  return new Set(rows.map((row) => row.externalId));
 };

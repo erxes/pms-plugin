@@ -85,7 +85,7 @@ describe('the managers are told', () => {
     expect(await deliverRevision(address(), org, connected, revision)).toBe(200);
     await runQueuedJobs(org);
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     expect(booking.state).toBe('needs_attention');
     expect(booking.issue?.message).toContain('channex-rate-nr');
@@ -111,7 +111,7 @@ describe('the managers are told', () => {
     expect(await deliverRevision(address(), org, connected, revision)).toBe(200);
     await runQueuedJobs(org);
 
-    const [taken] = (await bookingOf(client, revision)).reservations;
+    const [taken] = (await bookingOf(client, connected, revision)).reservations;
 
     expect(taken?.status).toBe('confirmed');
     expect(told(org, 'pms.channel.oversold')).toEqual([

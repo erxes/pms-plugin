@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AreaEmpty } from '~/components/Blank.tsx';
 import { AddButton } from '~/components/ListPage.tsx';
-import { ErrorText, Page } from '~/components/Page.tsx';
+import { ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
@@ -41,36 +41,41 @@ const NoKey = () => {
   );
 };
 
-/** The organisation's properties on the channel manager. A row opens the connection. */
+/** The property's connection to the channel manager. A row opens the connection. */
 export const ChannelsPage = () => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { property } = useProperty();
+  const scope = useProperty();
   const account = useChannelAccount();
 
   return (
-    <Page
+    <ScopedPage
       fixed
+      scope={scope}
       icon={IconPlugConnected}
       crumbs={[{ label: t('Channels') }]}
       actions={
         can('pms.channel.manage') &&
         account.data &&
-        property && (
-          <AddButton recordType={RECORDS.channel.type} defaults={{ propertyId: property.id }}>
+        scope.property && (
+          <AddButton recordType={RECORDS.channel.type} defaults={{ propertyId: scope.property.id }}>
             {t('Connect property')}
           </AddButton>
         )
       }
     >
-      {account.error && <ErrorText error={account.error} />}
-      {account.data === null && <NoKey />}
-      {account.data && (
+      {(property) => (
         <>
-          {property && <OversoldNotice propertyId={property.id} />}
-          <ChannelList />
+          {account.error && <ErrorText error={account.error} />}
+          {account.data === null && <NoKey />}
+          {account.data && (
+            <>
+              <OversoldNotice propertyId={property.id} />
+              <ChannelList propertyId={property.id} />
+            </>
+          )}
         </>
       )}
-    </Page>
+    </ScopedPage>
   );
 };

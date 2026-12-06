@@ -15,8 +15,14 @@ export const SHARED: ReadonlySet<string> = new Set([
   'guest.create',
   'guest.import',
   'guest.update',
+  // The organisation's one Channex account: whether a key is saved, and its hint. Saving it spans
+  // every property (`acrossProperties`).
+  'channel.account',
   // The Channex properties of the organisation's one account, to connect a property to.
   'channel.properties',
   // Core portals are the organisation's; a property's website goes on one.
   'website.portals',
+  // The company's MTO membership form: the organisation's, with no property data on it. Its
+  // permission is given to applicants who need not work in every property.
+  'mto.formSession',
 ]);

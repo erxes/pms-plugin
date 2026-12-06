@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { eq, not } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { config } from '#/config.ts';
@@ -9,6 +9,12 @@ import { websiteAccess } from '#/db/schema/website.ts';
 import { WEBSITE_GROUPS } from '../rules/groups.ts';
 import { callsCore, reads, readsCore, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
+import { inProperty } from '#/modules/access/scope.ts';
+import {
+  accessibleProperties,
+  accessOf,
+  type PropertyAccess,
+} from '#/modules/access/services/access.ts';
 import { joinPortal, keepPortal, PortalChoice, websiteRow } from '../services/corePortal.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 
@@ -75,6 +81,7 @@ const readAccess = async (tx: Tx, propertyId: string) => {
 };
 
 const get = reads(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary:
       "Get a property's public website API settings: on or off, allowed groups, domain, portal and address",
@@ -88,6 +95,7 @@ const get = reads(PERMISSIONS.settingsManage)
   });
 
 const update = writes(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary:
       "Turn a property's website API on or off and set what it exposes; each group adds the ones it needs",
@@ -123,6 +131,7 @@ const update = writes(PERMISSIONS.settingsManage)
 
 /** The public booking site's host name, for staff and the site's developers; core never sees it. */
 const setDomain = writes(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary:
       "Set or clear the host name of a property's public booking site, such as book.example.mn",
@@ -147,9 +156,24 @@ const setDomain = writes(PERMISSIONS.settingsManage)
     return readAccess(tx, propertyId);
   });
 
+/** The portals of the websites of properties the member may not work in. */
+const portalsElsewhere = async (tx: Tx, access: PropertyAccess) => {
+  const theirs = accessibleProperties(access, websiteAccess.propertyId);
+
+  if (!theirs) return new Set<string>();
+
+  const rows = await tx
+    .select({ portalId: websiteAccess.portalId })
+    .from(websiteAccess)
+    .where(not(theirs));
+
+  return new Set(rows.flatMap((row) => (row.portalId === null ? [] : [row.portalId])));
+};
+
 /**
  * The organisation's portals, each with the plugins already on it: where a website may go. For
- * the property create form too, which has no property yet.
+ * the property create form too, which has no property yet. One holding the website of a property
+ * the member does not work in is left out.
  */
 const portals = readsCore([PERMISSIONS.settingsManage, PERMISSIONS.propertyManage])
   .route({
@@ -158,9 +182,15 @@ const portals = readsCore([PERMISSIONS.settingsManage, PERMISSIONS.propertyManag
   })
   .output(z.array(z.object({ id: z.string(), name: z.string(), plugins: z.array(z.string()) })))
   .handler(async ({ context: { member } }) => {
+    const hidden = await withOrg(member.orgId, async (tx) =>
+      portalsElsewhere(tx, await accessOf(tx, member)),
+    );
+
     const { data } = await core.forOrg(member.orgId).portals.list({});
 
-    return data.map((portal) => ({ id: portal.id, name: portal.name, plugins: portal.plugins }));
+    return data
+      .filter((portal) => !hidden.has(portal.id))
+      .map((portal) => ({ id: portal.id, name: portal.name, plugins: portal.plugins }));
   });
 
 /**
@@ -168,6 +198,7 @@ const portals = readsCore([PERMISSIONS.settingsManage, PERMISSIONS.propertyManag
  * called before the website's transaction, which then keeps the portal id with its audit entry.
  */
 const setPortal = callsCore(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary: "Move a property's website to an existing core portal or a new one created in core",
   })

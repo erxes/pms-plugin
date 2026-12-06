@@ -36,7 +36,7 @@ describe('a booking the OTA collected for, changed again and again', () => {
 
     await deliverRevision(address(), org, connected, first);
 
-    const id = (await bookingOf(client, first)).reservations[0]?.id ?? '';
+    const id = (await bookingOf(client, connected, first)).reservations[0]?.id ?? '';
 
     /** Sends the booking for nights 10 to `to` (or cancelled with `fee`); what the folio holds. */
     const revise = async (step: number, to: number, fee?: number) => {

@@ -41,7 +41,7 @@ describe('a booking the OTA changes', () => {
 
     await deliverRevision(address(), org, connected, first);
 
-    const before = await bookingOf(client, first);
+    const before = await bookingOf(client, connected, first);
 
     const changed = revisionFor(connected, {
       bookingId: first.booking_id,
@@ -52,7 +52,7 @@ describe('a booking the OTA changes', () => {
 
     await deliverRevision(address(), org, connected, changed);
 
-    const after = await bookingOf(client, first);
+    const after = await bookingOf(client, connected, first);
 
     expect(after).toMatchObject({ revisionId: changed.id, status: 'modified', state: 'applied' });
     expect(after.reservations).toEqual([
@@ -73,7 +73,7 @@ describe('a booking the OTA changes', () => {
 
     await deliverRevision(address(), org, connected, first);
 
-    const before = await bookingOf(client, first);
+    const before = await bookingOf(client, connected, first);
     const roomId = randomUUID();
 
     const change = (from: number, to: number, minutesLater: number) =>
@@ -87,7 +87,7 @@ describe('a booking the OTA changes', () => {
     await deliverRevision(address(), org, connected, change(10, 13, 1));
     await deliverRevision(address(), org, connected, change(11, 13, 2));
 
-    const after = await bookingOf(client, first);
+    const after = await bookingOf(client, connected, first);
 
     expect(after.reservations).toEqual([
       expect.objectContaining({
@@ -115,7 +115,7 @@ describe('a booking the OTA changes', () => {
     await deliverRevision(address(), org, connected, changed);
     await deliverRevision(address(), org, connected, original);
 
-    const booking = await bookingOf(client, original);
+    const booking = await bookingOf(client, connected, original);
 
     expect(booking).toMatchObject({ revisionId: changed.id, status: 'modified', state: 'applied' });
     expect(booking.reservations).toEqual([
@@ -143,7 +143,7 @@ describe('a booking of several rooms', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     const made = await Promise.all(
       booking.reservations.map(({ id }) => client.reservation.get({ id })),
@@ -180,7 +180,7 @@ describe('a booking of several rooms', () => {
 
     await deliverRevision(address(), org, connected, changed);
 
-    const { reservations } = await bookingOf(client, revision);
+    const { reservations } = await bookingOf(client, connected, revision);
 
     expect(reservations.map(({ checkIn, status }) => ({ checkIn, status }))).toEqual([
       { checkIn: daysFromNow(10), status: 'confirmed' },
@@ -200,12 +200,17 @@ describe('a booking PMS cannot apply', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const waiting = await bookingOf(client, revision);
+    const waiting = await bookingOf(client, connected, revision);
     const issue = { code: 'NOT_MAPPED', message: "The OTA's rate channex-rate-nr is not mapped" };
 
     expect(waiting).toMatchObject({ state: 'needs_attention', issue, reservations: [] });
     expect(channexOf(connected.key).acked).toEqual([revision.id]);
-    await expect(client.channelBooking.list({ state: 'needs_attention' })).resolves.toMatchObject({
+    await expect(
+      client.channelBooking.list({
+        connectionId: connected.connection.id,
+        state: 'needs_attention',
+      }),
+    ).resolves.toMatchObject({
       items: [{ id: waiting.id }],
     });
     await expect(client.channelBooking.retry({ id: waiting.id })).resolves.toMatchObject({
@@ -270,7 +275,7 @@ describe('a room the OTA sends without a rate', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const waiting = await bookingOf(client, revision);
+    const waiting = await bookingOf(client, connected, revision);
 
     expect(waiting).toMatchObject({
       state: 'needs_attention',
@@ -343,7 +348,7 @@ describe('a room the OTA sends without a rate', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     expect(booking.state).toBe('applied');
     await expect(

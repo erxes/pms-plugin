@@ -8,6 +8,7 @@ import { roomTypes } from '#/db/schema/property.ts';
 import { ratePlans } from '#/db/schema/rates.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id, Short } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { readsCore, writes } from '#/orpc.ts';
 import { ADAPTERS } from '../adapters.ts';
 import { accountOf, asked } from '../services/accounts.ts';
@@ -17,10 +18,11 @@ import { queuePush } from '../services/hook.ts';
 import { ConnectionDetail, RemoteProducts } from '../types/channels.ts';
 
 const products = readsCore(PERMISSIONS.channelView)
+  .use(ofRecord('connection'))
   .route({
     summary: 'The room types and rate plans the channel manager has for a connected property',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(RemoteProducts)
   .handler(async ({ input, context: { member } }) => {
     const found = await withOrg(member.orgId, async (tx) => {
@@ -55,12 +57,11 @@ const RateMapInput = z.object({
 
 const once = (values: string[]) => new Set(values).size === values.length;
 
-const Mapping = z
-  .object({
-    id: Id,
-    roomMaps: z.array(RoomMapInput).max(200),
-    rateMaps: z.array(RateMapInput).max(1000),
-  })
+const Mapping = Within.extend({
+  id: Id,
+  roomMaps: z.array(RoomMapInput).max(200),
+  rateMaps: z.array(RateMapInput).max(1000),
+})
   .refine(({ roomMaps }) => once(roomMaps.map((map) => map.roomTypeId)), {
     message: 'Map each room type once',
     path: ['roomMaps'],
@@ -107,6 +108,7 @@ const assertOwn = async (tx: Tx, propertyId: string, input: z.infer<typeof Mappi
 };
 
 const map = writes(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
   .route({
     summary:
       'Sets which room types and rate plans a connection sells, with rooms held back and a markup. A selling connection sends every night again',

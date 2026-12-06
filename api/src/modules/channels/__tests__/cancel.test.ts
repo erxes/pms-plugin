@@ -75,7 +75,7 @@ describe('a booking the OTA cancels', () => {
 
     await deliverRevision(address(), org, connected, cancelled);
 
-    const booking = await bookingOf(client, booked);
+    const booking = await bookingOf(client, connected, booked);
 
     expect(booking).toMatchObject({ status: 'cancelled', state: 'applied' });
     expect(booking.reservations).toEqual([expect.objectContaining({ status: 'cancelled' })]);
@@ -109,7 +109,7 @@ describe('a booking the OTA cancels', () => {
       }),
     );
 
-    const { reservations } = await bookingOf(client, booked);
+    const { reservations } = await bookingOf(client, connected, booked);
 
     const fees = await Promise.all(
       reservations.map(async ({ id }) => (await folioOf(client, id)).fees),
@@ -132,7 +132,7 @@ describe('a booking the OTA collected', () => {
 
     await deliverRevision(address(), org, connected, booked);
 
-    const { reservations } = await bookingOf(client, booked);
+    const { reservations } = await bookingOf(client, connected, booked);
     const id = reservations[0]?.id ?? '';
 
     await expect(folioOf(client, id)).resolves.toMatchObject({
