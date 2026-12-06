@@ -97,6 +97,15 @@ describe('rates and pricing scoped to a property', () => {
     await expect(owner.restriction.list({ propertyId: a.property.id })).resolves.toEqual({
       items: [],
     });
+
+    const own = await owner.restriction.create({ propertyId: a.property.id, ...dates });
+
+    await expect(
+      owner.restriction.update({ id: own.id, ...dates, ratePlanId: b.plan.id }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'ratePlanId' } });
+    await expect(
+      owner.restriction.update({ id: own.id, ...dates, roomTypeId: b.roomType.id }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } });
   });
 
   it('pricing rules of B are not reached through A', async () => {
@@ -134,6 +143,9 @@ describe('rates and pricing scoped to a property', () => {
       a.staff.roomType.create({ propertyId: b.property.id, code: 'DLX', name: 'Deluxe' }),
     ).rejects.toMatchObject(refused(b.property.id));
     await expect(a.staff.roomType.get({ id: b.roomType.id })).rejects.toMatchObject(
+      refused(b.property.id),
+    );
+    await expect(a.staff.roomType.remove({ id: b.roomType.id })).rejects.toMatchObject(
       refused(b.property.id),
     );
     await expect(

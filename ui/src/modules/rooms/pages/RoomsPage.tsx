@@ -118,7 +118,7 @@ export const RoomsPage = () => {
             <AddButton
               recordType={TYPE}
               variant="outline"
-              defaults={{ bulk: true, propertyId: filters.propertyId }}
+              defaults={{ bulk: true, propertyId: ready ? filters.propertyId : undefined }}
             >
               {t('Add rooms in bulk', 'Add rooms in bulk')}
             </AddButton>

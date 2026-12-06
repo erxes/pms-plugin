@@ -74,6 +74,13 @@ export const placeHold = async (
       .from(holds)
       .where(eq(holds.idempotencyKey, request.idempotencyKey));
 
+    // The key is the organisation's; a hold it names in another property is not this caller's.
+    if (same && same.propertyId !== property.id) {
+      throw fail('TAKEN', 'That idempotencyKey was used for another hold', {
+        field: 'idempotencyKey',
+      });
+    }
+
     if (same) return same;
   }
 

@@ -2,7 +2,7 @@ import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
-import { type Client, daysFromNow, memberAs, stayOf } from '#/test/helpers.ts';
+import { type Client, daysFromNow, guest, memberAs, stayOf } from '#/test/helpers.ts';
 
 const refused = (propertyId: string | null) => ({
   defined: true,
@@ -114,6 +114,50 @@ describe('rooms and inventory scoped to a property', () => {
     await expect(owner.inventoryHold.get({ id: hold.id })).resolves.toMatchObject({
       status: 'active',
     });
+    await expect(
+      a.staff.inventoryHold.confirm({ id: hold.id, ratePlanId: a.plan.id }),
+    ).rejects.toMatchObject(refused(b.property.id));
+  });
+
+  it('an idempotency key used in B answers no B hold through A', async () => {
+    const { owner, a, b } = await estate();
+    const key = 'hold-retry-0001';
+    const { ratePlanId: _b, ...inB } = stayOf(b, 1, 2);
+    const { ratePlanId: _a, ...inA } = stayOf(a, 1, 2);
+
+    await owner.inventoryHold.create({ ...inB, idempotencyKey: key });
+
+    await expect(
+      a.staff.inventoryHold.create({ ...inA, idempotencyKey: key }),
+    ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'idempotencyKey' } });
+  });
+
+  it('rooms of A take no Property B room type', async () => {
+    const { owner, a, b } = await estate();
+    const wrongType = { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } };
+
+    await expect(
+      owner.room.update({ id: a.rooms[0]?.id ?? '', roomTypeId: b.roomType.id }),
+    ).rejects.toMatchObject(wrongType);
+    await expect(
+      owner.room.createMany({
+        propertyId: a.property.id,
+        roomTypeId: b.roomType.id,
+        numbers: ['901', '902'],
+      }),
+    ).rejects.toMatchObject(wrongType);
+  });
+
+  it('rooms and reservations of B are not changed or read through A', async () => {
+    const { owner, a, b } = await estate();
+    const reservation = await owner.reservation.create({ ...stayOf(b, 1, 2), guests: [guest] });
+
+    await expect(
+      a.staff.room.setStatus({ id: b.rooms[0]?.id ?? '', status: 'vacant_dirty' }),
+    ).rejects.toMatchObject(refused(b.property.id));
+    await expect(
+      a.staff.calendar.assignableRooms({ reservationId: reservation.id }),
+    ).rejects.toMatchObject(refused(b.property.id));
   });
 
   it('a.staff cannot read B’s calendar', async () => {
