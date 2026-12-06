@@ -36,6 +36,14 @@ const Facts = z
     checkIn: z.string(),
     checkOut: z.string(),
     nights: z.array(z.string()),
+    shortages: z.array(
+      z.object({
+        roomTypeName: z.string(),
+        night: z.string(),
+        needed: z.number(),
+        available: z.number(),
+      }),
+    ),
   })
   .partial();
 
@@ -68,6 +76,15 @@ export const useRefusalText = () => {
       checkIn: day(facts.checkIn),
       checkOut: day(facts.checkOut),
       nights: facts.nights?.map(day).join(', '),
+      shortages: facts.shortages
+        ?.map((shortage) =>
+          t('group-shortage', '{{roomType}} on {{night}}: {{available}} free, {{needed}} needed', {
+            ...shortage,
+            roomType: shortage.roomTypeName,
+            night: day(shortage.night),
+          }),
+        )
+        .join('; '),
     });
   };
 };

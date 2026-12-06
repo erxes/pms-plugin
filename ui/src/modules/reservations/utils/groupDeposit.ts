@@ -1,13 +1,18 @@
 import { depositOf } from '@pms/api/deposit';
-import type { DraftRoom } from '@/reservations/components/groups/GroupRoomDraft.tsx';
 import type { GroupQuote } from '@/reservations/components/groups/GroupRate.tsx';
 
-/** Each priced room's rate-plan deposit, rounded as the API rounds one booking's, and their sum. */
+/**
+ * Each priced line's rate-plan deposit, rounded per room as the API rounds one booking's and
+ * taken once per room of the line, and their sum.
+ */
 export const depositSuggestion = (
-  rooms: DraftRoom[],
-  quotes: Record<string, GroupQuote | undefined>,
+  lines: { id: string; quantity: number }[],
+  quotes: Record<
+    string,
+    Pick<GroupQuote, 'roomType' | 'ratePlan' | 'amount' | 'depositPercent'> | undefined
+  >,
 ) => {
-  const shares = rooms.flatMap(({ id }) => {
+  const shares = lines.flatMap(({ id, quantity }) => {
     const quote = quotes[id];
 
     return quote
@@ -15,8 +20,9 @@ export const depositSuggestion = (
           {
             id,
             label: `${quote.roomType} · ${quote.ratePlan}`,
-            total: quote.amount,
-            deposit: depositOf(quote.amount, quote.depositPercent),
+            quantity,
+            total: quote.amount * quantity,
+            deposit: depositOf(quote.amount, quote.depositPercent) * quantity,
           },
         ]
       : [];
