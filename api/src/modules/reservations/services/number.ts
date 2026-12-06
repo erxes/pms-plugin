@@ -38,7 +38,8 @@ const lastNumber = async (tx: Tx, { head, tail }: ReturnType<typeof numberAround
 /**
  * The next reservation number for a booking made at `at` (now, or an imported booking's
  * original time), by the property's own prefix and format. Holds the property's settings row
- * until the transaction ends, so two of its bookings never take the same number. The counter
+ * until the transaction ends (the first lock every number draw takes, see `nextNumber`), so two
+ * of its bookings never take the same number. The counter
  * starts above matching legacy numbers and stays shared across prefixes.
  */
 export const nextReservationNumber = async (

@@ -1,13 +1,13 @@
 import { randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
 import { enqueueJob } from '@erxes/plugin-sdk';
 import type { EventType } from '#/manifest/activity.ts';
 import { NOTIFY_JOB } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import type { PmsEvent } from '#/db/outbox.ts';
 import { z } from 'zod';
-import { propertySettings } from '#/db/schema/property.ts';
+import { found } from '#/lib/errors.ts';
 import { propertyOfRecord } from '#/modules/access/records.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { guestMessagesFor, guestRulesOf } from '../rules/guestRules.ts';
 import { noticesFor, rulesOf } from '../rules/notices.ts';
 
@@ -23,28 +23,19 @@ export const propertyOfEvent = async (tx: Tx, payload: Record<string, unknown>) 
 
   if (propertyId) return propertyId;
 
-  return folioId ? propertyOfRecord(tx, 'folio', folioId) : undefined;
+  return folioId ? found(await propertyOfRecord(tx, 'folio', folioId), 'folio') : undefined;
 };
 
+/** A wrong id is refused rather than read as the built-in rules. */
 const savedRow = async (tx: Tx, propertyId: string | undefined) =>
-  propertyId
-    ? (
-        await tx
-          .select({
-            notices: propertySettings.notifications,
-            guests: propertySettings.guestMessages,
-          })
-          .from(propertySettings)
-          .where(eq(propertySettings.propertyId, propertyId))
-      )[0]
-    : undefined;
+  propertyId ? settingsFor(tx, propertyId) : undefined;
 
 /** The property's notification rules; built-in defaults for an event of no property. */
 export const savedRules = async (tx: Tx, propertyId: string | undefined) =>
-  rulesOf((await savedRow(tx, propertyId))?.notices);
+  rulesOf((await savedRow(tx, propertyId))?.notifications);
 
 export const savedGuestRules = async (tx: Tx, propertyId: string | undefined) =>
-  guestRulesOf((await savedRow(tx, propertyId))?.guests);
+  guestRulesOf((await savedRow(tx, propertyId))?.guestMessages);
 
 const anyOn = async (tx: Tx, type: string, payload: Record<string, unknown>) => {
   const notices = noticesFor(type, payload);
@@ -55,8 +46,8 @@ const anyOn = async (tx: Tx, type: string, payload: Record<string, unknown>) => 
   const row = await savedRow(tx, await propertyOfEvent(tx, payload));
 
   return (
-    rulesOf(row?.notices).some((rule) => rule.on && notices.includes(rule.notice)) ||
-    guestRulesOf(row?.guests).some((rule) => rule.on && guests.includes(rule.message))
+    rulesOf(row?.notifications).some((rule) => rule.on && notices.includes(rule.notice)) ||
+    guestRulesOf(row?.guestMessages).some((rule) => rule.on && guests.includes(rule.message))
   );
 };
 

@@ -101,6 +101,22 @@ describe('per-property settings', () => {
     });
   });
 
+  it('property create and update refuse the settings they no longer carry', async () => {
+    const org = newOrg();
+    const { a } = await estate(org);
+    const context = { context: { member: memberAs(org) } };
+    const create: AnyProcedure = router.property.create;
+    const update: AnyProcedure = router.property.update;
+    const fresh = { code: 'NEW', name: 'New', timezone: 'UTC', currency: 'MNT' };
+
+    await expect(call(create, { ...fresh, holdMinutes: 45 }, context)).rejects.toMatchObject({
+      code: 'BAD_REQUEST',
+    });
+    await expect(
+      call(update, { id: a.property.id, name: 'Renamed', checkInTime: '15:00' }, context),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('a new property starts with built-in defaults', async () => {
     const { owner, a } = await estate();
 

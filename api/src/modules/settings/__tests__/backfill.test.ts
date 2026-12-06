@@ -28,12 +28,14 @@ const runBackfill = () =>
     for (const statement of backfill()) await tx.execute(sql.raw(statement));
   });
 
+const POLICY = [{ withinDays: 3, penaltyPercent: 40 }];
+
 /**
  * An organisation as it was before the migration: workspace settings with a hold of 30 minutes,
  * Saruul House (A) holding for 20 with its own reservation prefix, B following the workspace, and
  * an archived C; no property has a settings row yet.
  */
-const beforeMigration = async () => {
+const beforeMigration = async (format = '{year}-{number}') => {
   const place = await estate();
   const archived = await hotel(place.owner, 1);
 
@@ -53,7 +55,8 @@ const beforeMigration = async () => {
         orgId: place.org,
         holdMinutes: 30,
         taxPercent: 10,
-        reservationNumberFormat: '{year}-{number}',
+        reservationNumberFormat: format,
+        cancellationPolicy: POLICY,
         nextFolioNumber: 41,
         nextMaintenanceNumber: 7,
         nextCheckNumber: 12,
@@ -63,7 +66,8 @@ const beforeMigration = async () => {
         set: {
           holdMinutes: 30,
           taxPercent: 10,
-          reservationNumberFormat: '{year}-{number}',
+          reservationNumberFormat: format,
+          cancellationPolicy: POLICY,
           nextFolioNumber: 41,
           nextMaintenanceNumber: 7,
           nextCheckNumber: 12,
@@ -92,6 +96,8 @@ const rowsOf = (org: string) =>
         checkInTime: propertySettings.checkInTime,
         reservationPrefix: propertySettings.reservationPrefix,
         reservationNumberFormat: propertySettings.reservationNumberFormat,
+        cancellationPolicy: propertySettings.cancellationPolicy,
+        paymentMethods: propertySettings.paymentMethods,
         nextFolioNumber: propertySettings.nextFolioNumber,
         nextMaintenanceNumber: propertySettings.nextMaintenanceNumber,
         nextCheckNumber: propertySettings.nextCheckNumber,
@@ -114,6 +120,38 @@ describe('giving each property its own settings', () => {
       checkInTime: '14:00',
       reservationPrefix: 'RS',
       reservationNumberFormat: '{year}-{number}',
+      cancellationPolicy: POLICY,
+    });
+  });
+
+  it('a format that already has the prefix is not given it twice', async () => {
+    const { org, a } = await beforeMigration('{prefix}/{number}');
+
+    await runBackfill();
+
+    expect(await rowFor(org, a.property.id)).toMatchObject({
+      reservationPrefix: 'SH',
+      reservationNumberFormat: '{prefix}/{number}',
+    });
+  });
+
+  it('an organisation without workspace settings gets the built-in defaults', async () => {
+    const { org, b } = await beforeMigration();
+
+    await withOrg(org, (tx) => tx.delete(settings));
+    await runBackfill();
+
+    const defaults = await withOrg(org, (tx) =>
+      tx.insert(settings).values({ orgId: org }).returning(),
+    );
+
+    expect(await rowFor(org, b.property.id)).toMatchObject({
+      holdMinutes: defaults[0]?.holdMinutes,
+      taxPercent: defaults[0]?.taxPercent,
+      reservationNumberFormat: defaults[0]?.reservationNumberFormat,
+      cancellationPolicy: [],
+      paymentMethods: defaults[0]?.paymentMethods,
+      nextFolioNumber: 1,
     });
   });
 

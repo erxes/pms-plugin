@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { estate } from '#/test/estate.ts';
-import { type Client, daysFromNow, type Hotel } from '#/test/helpers.ts';
+import { type Client, daysFromNow, guest, type Hotel, stayOf } from '#/test/helpers.ts';
 
 const MINUTE = 60_000;
 
@@ -49,5 +49,20 @@ describe('Saruul House holds', () => {
     await expect(owner.settings.get({ propertyId: other.property.id })).resolves.toMatchObject({
       holdMinutes: 30,
     });
+  });
+
+  it('changing Saruul House to 45 minutes keeps a held booking’s deadline', async () => {
+    const { owner, a: saruul } = await estate();
+
+    await owner.settings.update({ propertyId: saruul.property.id, holdMinutes: 20 });
+
+    const held = await owner.reservation.create({ ...stayOf(saruul, 3, 4), guests: [guest] });
+    const heldUntil = held.heldUntil?.getTime() ?? 0;
+
+    expect((heldUntil - held.createdAt.getTime()) / MINUTE).toBeCloseTo(20, 0);
+
+    await owner.settings.update({ propertyId: saruul.property.id, holdMinutes: 45 });
+
+    expect((await owner.reservation.get({ id: held.id })).heldUntil?.getTime()).toBe(heldUntil);
   });
 });

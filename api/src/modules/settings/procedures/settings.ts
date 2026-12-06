@@ -60,6 +60,10 @@ const COUNTERS = {
  * The next folio, work order or check number, with the property's prefix. The numbers are still
  * unique across the organisation, so they are drawn from its counter; the property's own counter
  * is kept at or past every number its documents took, ready for numbering per property.
+ *
+ * Lock order: the property's settings row first, then the organisation's. A booking locks its
+ * property's row for its own number before its folio draws here, so taking them the other way
+ * round would deadlock against it.
  */
 export const nextNumber = async (
   tx: Tx,
@@ -68,7 +72,7 @@ export const nextNumber = async (
   propertyId: string,
 ) => {
   const { prefix, counter, keep, bump } = COUNTERS[kind];
-  const settingsOfProperty = await settingsFor(tx, propertyId);
+  const settingsOfProperty = await settingsFor(tx, propertyId, true);
 
   await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
 

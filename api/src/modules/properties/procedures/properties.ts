@@ -67,7 +67,8 @@ const Timezone = z
   .max(60)
   .refine(isTimezone, 'an IANA zone such as Asia/Ulaanbaatar');
 
-const Fields = z.object({
+// Strict, so a script still sending a setting moved to settings.update is told, not ignored.
+const Fields = z.strictObject({
   code: Code,
   name: Name,
   type: z.enum(PROPERTY_TYPES).optional(),
