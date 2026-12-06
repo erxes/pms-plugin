@@ -168,6 +168,7 @@ test('a report reader needs folio access to see outstanding balances', async ({
   hotel,
   page,
   pluginURL,
+  pms,
 }) => {
   const role = await api.roles.create({
     name: `Тайлан уншигч ${hotel.property.code}`,
@@ -176,7 +177,15 @@ test('a report reader needs folio access to see outstanding balances', async ({
 
   const email = `report-${hotel.property.code}@e2e.test`;
   const password = 'Report-reader-123';
-  await api.users.invite({ email, password, role: role.key, fullName: 'Тайлан уншигч' });
+
+  const member = await api.users.invite({
+    email,
+    password,
+    role: role.key,
+    fullName: 'Тайлан уншигч',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

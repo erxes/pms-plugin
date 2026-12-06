@@ -71,6 +71,7 @@ test('a member who can view rooms cannot add inventory in bulk', async ({
   hotel,
   page,
   pluginURL,
+  pms: owner,
 }) => {
   const { property, roomType } = hotel;
 
@@ -82,7 +83,14 @@ test('a member who can view rooms cannot add inventory in bulk', async ({
   const email = `inventory-${property.code.toLowerCase()}@e2e.test`;
   const password = 'Inventory-view-test-1';
 
-  await api.users.invite({ email, role: role.key, password, fullName: 'Өрөөний бүртгэл' });
+  const member = await api.users.invite({
+    email,
+    role: role.key,
+    password,
+    fullName: 'Өрөөний бүртгэл',
+  });
+
+  await owner.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

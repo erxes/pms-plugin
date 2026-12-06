@@ -17,7 +17,7 @@ const linksIn = async (page: Page) => {
 };
 
 test.describe('a role shows only its own work', () => {
-  test.beforeEach(async ({ api, hotel }, info) => {
+  test.beforeEach(async ({ api, hotel, pms }, info) => {
     const permissions =
       info.title === 'a cook sees the kitchen and nothing else'
         ? ['pms.property.view', 'pms.kitchen.work']
@@ -28,7 +28,9 @@ test.describe('a role shows only its own work', () => {
     const email = `role-${code}@e2e.test`;
     const password = 'Role-scoped-test-1';
 
-    await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
+    const member = await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
+
+    await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
     await api.auth.signOut();
     await api.auth.signIn({ email, password });
     await api.auth.onboarded({ language: 'mn' });

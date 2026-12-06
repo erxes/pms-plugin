@@ -210,7 +210,9 @@ test('a member who may not take payments prints an issued eBarimt and gets no Is
       permissions: ['team.view', 'pms.property.view', 'pms.reservation.view', 'pms.folio.view'],
     });
 
-    await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
+    const member = await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
+
+    await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
     await api.auth.signOut();
     await api.auth.signIn({ email, password });
     await api.auth.onboarded({ language: 'mn' });
