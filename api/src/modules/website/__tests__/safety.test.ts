@@ -22,7 +22,7 @@ describe('website booking safety', () => {
       [1, 2, 3, 4].map(() => call('/reservations/pay', key, { code, email: guest.email })),
     );
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
 
     const { payments } = await client.folio.get({ id: folio?.id ?? '' });
 
@@ -44,7 +44,7 @@ describe('website booking safety', () => {
     );
     await call('/reservations/pay', key, { code, email: guest.email });
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
     const [payment] = (await client.folio.get({ id: folio?.id ?? '' })).payments;
 
     expect(coreInvoice(org, payment?.invoiceId ?? '')?.expiresInMinutes).toBeLessThanOrEqual(5);

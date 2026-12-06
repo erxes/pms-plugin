@@ -11,6 +11,7 @@ import { todayIn } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertNotOversold, lockRoomTypes } from '#/modules/inventory/availability.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
@@ -51,11 +52,12 @@ const hasHistory = async (tx: Tx, id: string) => {
  * again, while its history keeps pointing at it. Archiving an archived room does nothing.
  */
 export const remove = writes(PERMISSIONS.roomManage)
+  .use(ofRecord('room'))
   .route({
     summary:
       'Delete a never-used room, or archive one with history; fails while it is booked from today on or occupied',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: z.string(), deleted: z.boolean() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const room = await lockRoom(tx, input.id);

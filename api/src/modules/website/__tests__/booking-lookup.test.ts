@@ -4,7 +4,15 @@ import { CANCELLED_ONLINE } from '#/modules/reservations/models/model.ts';
 import { Booked, booker, depositPlan, guest } from '#/test/booking.ts';
 import { fakeCore } from '#/test/fake-core.ts';
 import { coreInvoice } from '#/test/fake-payments.ts';
-import { clientAs, hotel, letHoldsRunOut, newOrg, NIGHT } from '#/test/helpers.ts';
+import {
+  type Client,
+  clientAs,
+  type Hotel,
+  hotel,
+  letHoldsRunOut,
+  newOrg,
+  NIGHT,
+} from '#/test/helpers.ts';
 import { paidIn, servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
@@ -33,11 +41,13 @@ const booked = async (tag: string, depositPercent: number) => {
   const key = await websiteKey(client, place.property.id);
   const { code, number } = Booked.parse((await book(key, place, plan.id, tag)).body);
 
-  return { org, client, key, number, lookup: { code, email: guest.email } };
+  return { org, client, place, key, number, lookup: { code, email: guest.email } };
 };
 
-const reservationOf = async (client: ReturnType<typeof clientAs>, number: string) =>
-  (await client.reservation.list({})).items.find((row) => row.number === number);
+const reservationOf = async (sale: { client: Client; place: Hotel; number: string }) =>
+  (await sale.client.reservation.list({ propertyId: sale.place.property.id })).items.find(
+    (row) => row.number === sale.number,
+  );
 
 describe('a guest looking up a website booking', () => {
   it('answers a wrong email with the record it could not find', async () => {
@@ -83,11 +93,11 @@ describe('a guest cancelling a website booking', () => {
     await call('/reservations/cancel', quiet.key, quiet.lookup);
     await call('/reservations/cancel', told.key, { ...told.lookup, reason: 'Flight moved' });
 
-    expect(await reservationOf(quiet.client, quiet.number)).toMatchObject({
+    expect(await reservationOf(quiet)).toMatchObject({
       status: 'cancelled',
       cancelReason: CANCELLED_ONLINE,
     });
-    expect(await reservationOf(told.client, told.number)).toMatchObject({
+    expect(await reservationOf(told)).toMatchObject({
       cancelReason: 'Flight moved',
     });
   });
@@ -95,14 +105,14 @@ describe('a guest cancelling a website booking', () => {
 
 describe('a guest paying a website booking', () => {
   it('asks a confirmed booking for the whole stay, with half an hour to pay', async () => {
-    const { org, client, key, lookup } = await booked('pay-whole', 0);
+    const { org, client, place, key, lookup } = await booked('pay-whole', 0);
 
     expect(await call('/reservations/pay', key, lookup)).toMatchObject({
       status: 200,
       body: { amount: 2 * NIGHT },
     });
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
     const [payment] = (await client.folio.get({ id: folio?.id ?? '' })).payments;
 
     expect(coreInvoice(org, payment?.invoiceId ?? '')).toMatchObject({
@@ -112,11 +122,11 @@ describe('a guest paying a website booking', () => {
   });
 
   it('asks again with a new invoice once core has cancelled the last one', async () => {
-    const { org, client, key, lookup } = await booked('pay-again', 0);
+    const { org, client, place, key, lookup } = await booked('pay-again', 0);
 
     await call('/reservations/pay', key, lookup);
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
     const paymentsOf = async () => (await client.folio.get({ id: folio?.id ?? '' })).payments;
     const [first] = await paymentsOf();
 
@@ -160,11 +170,11 @@ describe('a guest paying a website booking', () => {
   });
 
   it('says nothing is due once the stay is paid', async () => {
-    const { org, client, key, lookup } = await booked('pay-done', 0);
+    const { org, client, place, key, lookup } = await booked('pay-done', 0);
 
     await call('/reservations/pay', key, lookup);
 
-    const folio = (await client.folio.list({})).items[0];
+    const folio = (await client.folio.list({ propertyId: place.property.id })).items[0];
 
     const invoiceId =
       (await client.folio.get({ id: folio?.id ?? '' })).payments[0]?.invoiceId ?? '';

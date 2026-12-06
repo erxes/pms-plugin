@@ -5,6 +5,7 @@ import type { Said } from '../utils/words.ts';
 export const NoticeEvent = z.object({
   key: z.string().min(1),
   type: z.string(),
+  propertyId: z.string().min(1),
   entityId: z.string().min(1),
   payload: z.record(z.string(), z.unknown()),
   actorUserId: z.string().nullable(),

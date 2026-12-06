@@ -1,4 +1,4 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { PanelSection } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { PolicyFields } from './PolicyFields.tsx';
@@ -64,10 +64,9 @@ const Derivation = ({ plan, propertyId }: { plan?: Plan; propertyId?: string }) 
   const { t } = useTranslation('pms');
   const [source, setSource] = useState(plan?.parentId ?? NONE);
 
-  const plans = useQuery({
-    ...orpc.ratePlan.list.queryOptions({ input: { propertyId } }),
-    enabled: Boolean(propertyId),
-  });
+  const plans = useQuery(
+    orpc.ratePlan.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
+  );
 
   const parents = (plans.data?.items ?? []).filter(
     (candidate) => !candidate.parentId && candidate.id !== plan?.id,
@@ -144,7 +143,7 @@ export const RatePlanForm = ({
   onCancel?: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const after = useAfterChange(onSaved);
   const create = useMutation(orpc.ratePlan.create.mutationOptions(after));
   const update = useMutation(orpc.ratePlan.update.mutationOptions(after));

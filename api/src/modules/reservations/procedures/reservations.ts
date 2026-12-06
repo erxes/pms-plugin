@@ -9,6 +9,7 @@ import { folios } from '#/db/schema/folios.ts';
 import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { Folio, folioColumns } from '#/modules/folios/models/model.ts';
 import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
@@ -68,13 +69,14 @@ const paysByTransfer = async (tx: Tx, reservationId: string) => {
 };
 
 const list = reads(PERMISSIONS.reservationView)
+  .use(inProperty())
   .route({
     summary:
-      'List reservations newest first, filtered by property, status, YYYY-MM-DD dates, guest or group; archived ones only by the archived filter; paginated',
+      'List the reservations of a property newest first, filtered by status, YYYY-MM-DD dates, guest or group; archived ones only by the archived filter; paginated',
   })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       statuses: z.array(z.enum(RESERVATION_STATUSES)).max(6).optional(),
       from: Day.optional(),
       to: Day.optional(),
@@ -89,7 +91,7 @@ const list = reads(PERMISSIONS.reservationView)
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectListed(tx).where(
       and(
-        input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
+        eq(reservations.propertyId, input.propertyId),
         input.statuses?.length ? inArray(reservations.status, input.statuses) : undefined,
         unlessArchived(input, reservations.archivedAt),
         narrowed(input, {
@@ -164,11 +166,12 @@ const detailOf = async (tx: Tx, id: string) => {
 };
 
 const get = reads(PERMISSIONS.reservationView)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Get one reservation with its guests, folio totals in minor units, stay and the property IANA time zone',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Detail)
   .handler(async ({ input, context: { tx, member } }) => {
     const { reservation, people, folio, stay } = await detailOf(tx, input.id);
@@ -190,10 +193,11 @@ const get = reads(PERMISSIONS.reservationView)
 const GuestList = z.object({ items: z.array(Guest.extend({ isPrimary: z.boolean() })) });
 
 const addGuest = callsCore(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({
     summary: 'Add a guest to a reservation, creating them in core if new; returns all its guests',
   })
-  .input(z.object({ reservationId: Id, guest: GuestRef }))
+  .input(Within.extend({ reservationId: Id, guest: GuestRef }))
   .output(GuestList)
   .handler(async ({ input, context: { member } }) => {
     const guests = await resolveGuests(member, [input.guest]);
@@ -220,8 +224,9 @@ const addGuest = callsCore(PERMISSIONS.reservationManage)
   });
 
 const removeGuest = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({ summary: 'Remove a guest from a reservation' })
-  .input(z.object({ reservationId: Id, customerId: Id }))
+  .input(Within.extend({ reservationId: Id, customerId: Id }))
   .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     await lockReservation(tx, input.reservationId);
@@ -238,8 +243,9 @@ const removeGuest = writes(PERMISSIONS.reservationManage)
   });
 
 const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({ summary: 'Make a guest of a reservation its primary guest, the one who checks in' })
-  .input(z.object({ reservationId: Id, customerId: Id }))
+  .input(Within.extend({ reservationId: Id, customerId: Id }))
   .output(z.object({ customerId: z.string() }))
   .handler(async ({ input, context: { tx } }) => {
     await lockReservation(tx, input.reservationId);
@@ -265,8 +271,9 @@ const setPrimaryGuest = writes(PERMISSIONS.reservationManage)
   });
 
 const setCustomer = callsCore(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({ summary: 'Set the core customer who booked a reservation, or clear it with null' })
-  .input(z.object({ id: Id, customerId: Id.nullable() }))
+  .input(Within.extend({ id: Id, customerId: Id.nullable() }))
   .output(Reservation)
   .handler(async ({ input, context: { member } }) => {
     const [booking] = input.customerId
@@ -289,6 +296,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
       if (after.customerId !== before.customerId) {
         await publishEvent(tx, {
           orgId: member.orgId,
+          propertyId: after.propertyId,
           type: 'pms.reservation.updated',
           entityType: 'reservation',
           entityId: after.id,

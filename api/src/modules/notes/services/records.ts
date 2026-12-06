@@ -1,4 +1,4 @@
-import { asc, eq, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, type SQL, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Tx } from '#/db/client.ts';
 import type { Entity, EntityType } from '#/db/outbox.ts';
@@ -27,7 +27,8 @@ export interface SubjectRecord {
 
 type Found = { propertyId: string | null; label: string; targetId?: string };
 
-type Finder = (tx: Tx, id: string) => PromiseLike<Found[]>;
+/** Finds a record by id; a group, whose id is unique only within a property, `within` it. */
+type Finder = (tx: Tx, id: string, within?: string) => PromiseLike<Found[]>;
 
 /** One record of `from` by id, with its property and label. */
 const byId =
@@ -45,7 +46,7 @@ const FINDERS: Record<SubjectType, { target: EntityType; find: Finder }> = {
   },
   group: {
     target: 'reservation',
-    find: (tx, id) =>
+    find: (tx, id, within) =>
       tx
         .select({
           propertyId: reservations.propertyId,
@@ -53,7 +54,12 @@ const FINDERS: Record<SubjectType, { target: EntityType; find: Finder }> = {
           targetId: reservations.id,
         })
         .from(reservations)
-        .where(eq(reservations.groupId, id))
+        .where(
+          and(
+            eq(reservations.groupId, id),
+            within === undefined ? undefined : eq(reservations.propertyId, within),
+          ),
+        )
         .orderBy(asc(reservations.number))
         .limit(1),
   },
@@ -148,13 +154,17 @@ const FINDERS: Record<SubjectType, { target: EntityType; find: Finder }> = {
   service: { target: 'property', find: byId(services, services.propertyId, services.name) },
 };
 
-/** The subject's record, or undefined when the organisation has no such record. */
+/**
+ * The subject's record, or undefined when the organisation has no such record. A group is looked
+ * for `within` that property when one is given.
+ */
 export const recordOf = async (
   tx: Tx,
   subject: { type: SubjectType; id: string },
+  within?: string,
 ): Promise<SubjectRecord | undefined> => {
   const { target, find } = FINDERS[subject.type];
-  const [row] = await find(tx, subject.id);
+  const [row] = await find(tx, subject.id, within);
 
   if (!row) return undefined;
   const { targetId, ...record } = row;

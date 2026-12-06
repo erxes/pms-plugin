@@ -58,7 +58,7 @@ export const openCheck = async (
     .insert(checks)
     .values({
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'check', propertyId),
+      number: await nextNumber(tx, propertyId, 'check'),
       propertyId,
       outletId,
       ...(input.paid

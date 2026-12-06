@@ -164,7 +164,9 @@ describe('what an order may ask for', () => {
     const order = await client.serviceOrder.create(request);
     const refused = { code: 'NOT_ALLOWED', data: { permission: 'pms.service.work' } };
 
-    await expect(viewer.serviceOrder.list({})).resolves.toMatchObject({
+    await expect(
+      viewer.serviceOrder.list({ propertyId: reservation.propertyId }),
+    ).resolves.toMatchObject({
       items: [{ id: order.id }],
     });
     await expect(viewer.serviceOrder.get({ id: order.id })).resolves.toMatchObject({
@@ -175,7 +177,9 @@ describe('what an order may ask for', () => {
     await expect(viewer.serviceOrder.complete({ id: order.id })).rejects.toMatchObject(refused);
     await expect(viewer.serviceOrder.cancel({ id: order.id })).rejects.toMatchObject(refused);
     await expect(
-      clientAs(org, ['pms.view', 'pms.service.work']).serviceOrder.list({}),
+      clientAs(org, ['pms.view', 'pms.service.work']).serviceOrder.list({
+        propertyId: reservation.propertyId,
+      }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.service.view' } });
     await expect(client.serviceOrder.get({ id: order.id })).resolves.toMatchObject({
       status: 'requested',

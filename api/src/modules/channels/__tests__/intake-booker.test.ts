@@ -77,7 +77,9 @@ describe("an OTA booking's booker", () => {
 
     await deliverBookedBy(org, connected, revision, { name: null, surname: 'Smith' });
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({ state: 'applied' });
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
+      state: 'applied',
+    });
     expect(coreCustomers(org)).toEqual([
       expect.objectContaining({ firstName: 'Smith', lastName: null, primaryEmail: null }),
     ]);
@@ -94,7 +96,9 @@ describe("an OTA booking's booker", () => {
       phone: '12',
     });
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({ state: 'applied' });
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
+      state: 'applied',
+    });
     expect(coreCustomers(org)).toEqual([
       expect.objectContaining({
         firstName: 'A'.repeat(100),
@@ -122,7 +126,7 @@ describe("an OTA booking's booker", () => {
 
     await deliverBookedBy(org, connected, revision, { name: '', surname: '' });
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     expect(booking).toMatchObject({ state: 'applied', customerId: null });
     expect(booking.reservations).toHaveLength(1);
@@ -136,7 +140,7 @@ describe("an OTA booking's booker", () => {
     refuseNextInCore(org, new ORPCError('BAD_REQUEST', { message: 'Refused' }));
     await deliverRevision(address(), org, connected, revision);
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
       state: 'applied',
       customerId: null,
     });
@@ -150,7 +154,7 @@ describe("an OTA booking's booker", () => {
     await deliverRevision(address(), org, connected, revision);
     setCoreDown(org, false);
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
       state: 'received',
       customerId: null,
       reservations: [],
@@ -163,7 +167,7 @@ describe("an OTA booking's booker", () => {
 
     await deliverRevision(address(), org, connected, first);
 
-    const { customerId } = await bookingOf(client, first);
+    const { customerId } = await bookingOf(client, connected, first);
 
     const later = revisionFor(connected, {
       bookingId: first.booking_id,
@@ -175,7 +179,7 @@ describe("an OTA booking's booker", () => {
     await deliverBookedBy(org, connected, later, { name: 'Anna', mail: 'other@example.com' });
 
     expect(customerId).toEqual(expect.any(String));
-    await expect(bookingOf(client, later)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, later)).resolves.toMatchObject({
       state: 'applied',
       customerId,
     });
@@ -206,7 +210,7 @@ describe('an OTA revision older than the one PMS keeps', () => {
     await deliverRevision(address(), org, connected, newer);
     await deliverRevision(address(), org, connected, older);
 
-    const booking = await bookingOf(client, first);
+    const booking = await bookingOf(client, connected, first);
 
     expect(booking).toMatchObject({ revisionId: newer.id, state: 'applied' });
     await expect(

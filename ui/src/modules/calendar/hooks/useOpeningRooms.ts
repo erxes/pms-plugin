@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActiveProperty } from '~/components/Page.tsx';
 import { useAfterSave } from '~/lib/mutate.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import {
   newOpeningType,
@@ -30,6 +31,8 @@ export const useOpeningRooms = (property: ActiveProperty, canPrice: boolean) => 
 
   const create = useMutation(orpc.roomType.createMany.mutationOptions(after));
   const saving = create.isPending || create.isSuccess;
+
+  useUnsaved(rows !== initial && !saving);
 
   const save = () => {
     if (!inventory.valid || saving) return;

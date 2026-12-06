@@ -5,40 +5,56 @@ import { withOrg } from '#/db/client.ts';
 import { channelMessages, MESSAGE_KINDS } from '#/db/schema/channels.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Day, Id } from '#/lib/validation.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
+import { accessOf } from '#/modules/access/services/access.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { ADAPTERS } from '../adapters.ts';
 import { accountOf, asked, loadAccount, reportState } from '../services/accounts.ts';
 import { connectChannel } from '../services/connect.ts';
-import { detailOf, listConnections, loadConnection } from '../services/connections.ts';
+import {
+  connectedElsewhere,
+  detailOf,
+  listConnections,
+  loadConnection,
+} from '../services/connections.ts';
 import { refuseSupport } from '../services/member.ts';
 import { ConnectionDetail, ListedConnection, Message, RemoteProperty } from '../types/channels.ts';
 
 const list = reads(PERMISSIONS.channelView)
+  .use(inProperty())
   .route({
     summary: 'The properties connected to the channel manager, with how their sync is going',
   })
-  .input(z.object({ propertyId: Id.optional() }))
+  .input(z.object({ propertyId: Id }))
   .output(z.array(ListedConnection))
   .handler(({ input, context: { tx } }) => listConnections(tx, input.propertyId));
 
 const get = reads(PERMISSIONS.channelView)
+  .use(ofRecord('connection'))
   .route({ summary: 'A connection with the room types and rate plans it sells' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(({ input, context: { tx } }) => detailOf(tx, input.id));
 
 const properties = readsCore(PERMISSIONS.channelView)
   .route({
     summary: 'The properties on the channel manager account, to link one that is already there',
+    description:
+      'One connected to a property the member does not work in is left out; one connected to none is listed.',
   })
   .input(z.object({}))
   .output(z.array(RemoteProperty))
   .handler(async ({ context: { member } }) => {
-    const account = await withOrg(member.orgId, (tx) => loadAccount(tx, 'channex'));
-    const key = await accountOf(member.orgId, account);
+    const { account, hidden } = await withOrg(member.orgId, async (tx) => ({
+      account: await loadAccount(tx, 'channex'),
+      hidden: await connectedElsewhere(tx, await accessOf(tx, member)),
+    }));
 
-    return asked(ADAPTERS[account.adapter].properties(key));
+    const key = await accountOf(member.orgId, account);
+    const listed = await asked(ADAPTERS[account.adapter].properties(key));
+
+    return listed.filter((property) => !hidden.has(property.externalId));
   });
 
 const Connecting = z.discriminatedUnion('mode', [
@@ -47,6 +63,7 @@ const Connecting = z.discriminatedUnion('mode', [
 ]);
 
 const connect = callsCore(PERMISSIONS.channelManage)
+  .use(inProperty())
   .route({
     summary:
       'Connects a property to the channel manager: makes it there with its room types and rate plans, or links one already there. Nothing is sold until it is activated',
@@ -66,12 +83,14 @@ const connect = callsCore(PERMISSIONS.channelManage)
 const FAILED = ['retry', 'refused', 'unauthorized'] as const;
 
 const messages = reads(PERMISSIONS.channelView)
+  .use(ofRecord('connection'))
   .route({
     summary: 'What PMS sent to the channel manager and what it answered, newest first',
     description: '`from` and `to` are days at the property, inclusive.',
   })
   .input(
     Page.extend({
+      ...Within.shape,
       id: Id,
       kind: z.enum(MESSAGE_KINDS).optional(),
       failed: z.boolean().optional(),

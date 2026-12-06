@@ -175,7 +175,7 @@ export const dueFor = async (
     throw fail('WRONG_STATUS', 'This order expired: order again', { status: 'expired' });
   }
 
-  await assertMethodOn(tx, member.orgId, 'invoice');
+  await assertMethodOn(tx, order.propertyId, 'invoice');
 
   const folio = await lockFolio(tx, order.folioId);
 
@@ -246,7 +246,7 @@ export const quoteOrder = async (
 
   const now = new Date();
   const pricing = await loadPricing(tx, table.propertyId, 'restaurant');
-  const rules = await rulesFor(tx, member, await loadProperty(tx, table.propertyId));
+  const rules = await rulesFor(tx, await loadProperty(tx, table.propertyId));
 
   const lines = priceBasket(pricing, requested, now, now).map(
     ({ categoryId: _category, ...line }) => {
@@ -282,7 +282,7 @@ export const placeOrder = async (
   confirmDue(total, input.expectedTotal);
 
   // A complimentary order goes straight to the kitchen without a payment method.
-  if (total > 0) await assertMethodOn(tx, member.orgId, 'invoice');
+  if (total > 0) await assertMethodOn(tx, table.propertyId, 'invoice');
 
   const folio = await openFolio(
     tx,

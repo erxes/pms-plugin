@@ -143,7 +143,10 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={useOne(contentId)}>
       {(roomType) => (
         <>
-          <RecordNotes subject={{ type: 'room_type', id: roomType.id }} />
+          <RecordNotes
+            subject={{ type: 'room_type', id: roomType.id }}
+            propertyId={roomType.propertyId}
+          />
           {roomType.productId && <RoomTypePhotos productId={roomType.productId} />}
           <RoomTypeForm
             key={roomType.updatedAt.toString()}

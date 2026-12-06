@@ -49,7 +49,7 @@ const backdate = (org: string, id: string, checkIn: number, checkOut: number) =>
 const missedArrival = async (client: Client, org: string, autoNoShow: boolean) => {
   const place = await hotel(client, 1);
 
-  await client.settings.update({ dayClosesAt: '00:00', autoNoShow });
+  await client.settings.update({ propertyId: place.property.id, dayClosesAt: '00:00', autoNoShow });
 
   const reservation = await client.reservation.create({
     ...stayOf(place, 1, 3),
@@ -74,8 +74,8 @@ describe('closing the day', () => {
     const today = daysFromNow(0);
     const yesterday = daysFromNow(-1);
 
-    await client.property.update({
-      id: second.place.property.id,
+    await client.settings.update({
+      propertyId: second.place.property.id,
       dayClosesAt: '08:00',
       autoNoShow: false,
     });
@@ -189,7 +189,7 @@ describe('closing the day', () => {
     const place = await hotel(client, 1);
     const [today, yesterday, before] = [daysFromNow(0), daysFromNow(-1), daysFromNow(-2)];
 
-    await client.settings.update({ dayClosesAt: '04:00' });
+    await client.settings.update({ propertyId: place.property.id, dayClosesAt: '04:00' });
 
     at(today, '03:59');
     await runJob(org, DAY_CLOSE_JOB);
@@ -208,7 +208,7 @@ describe('closing the day', () => {
     const place = await hotel(client, 1);
     const days = Array.from({ length: 12 }, (_, back) => daysFromNow(-back));
 
-    await client.settings.update({ dayClosesAt: '00:00' });
+    await client.settings.update({ propertyId: place.property.id, dayClosesAt: '00:00' });
 
     at(days[10] ?? '', '05:00');
     await runJob(org, DAY_CLOSE_JOB);
@@ -227,7 +227,7 @@ describe('closing the day', () => {
     const place = await hotel(client, 2);
     const [today, tomorrow] = [daysFromNow(0), daysFromNow(1)];
 
-    await client.settings.update({ dayClosesAt: '00:00' });
+    await client.settings.update({ propertyId: place.property.id, dayClosesAt: '00:00' });
 
     const staying = await client.reservation.create({
       ...stayOf(place, 0, 2),
@@ -263,10 +263,14 @@ describe('closing the day', () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);
 
-    await expect(client.settings.update({ dayClosesAt: '12:01' })).rejects.toMatchObject({
+    await expect(
+      client.settings.update({ propertyId: place.property.id, dayClosesAt: '12:01' }),
+    ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
-    await expect(client.settings.update({ dayClosesAt: '12:00' })).resolves.toMatchObject({
+    await expect(
+      client.settings.update({ propertyId: place.property.id, dayClosesAt: '12:00' }),
+    ).resolves.toMatchObject({
       dayClosesAt: '12:00',
     });
     await expect(

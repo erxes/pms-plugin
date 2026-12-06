@@ -23,7 +23,17 @@ const numbers = (rows: { number: string }[]) =>
 const teamDue = (place: Place, notice: NoticeKey, message: Due['message'], people: string[]) => {
   const rule = place.rules.get(notice);
 
-  return rule?.on ? [{ notice, rule, message, people: rule.responsible ? people : [] }] : [];
+  return rule?.on
+    ? [
+        {
+          propertyId: place.property.id,
+          notice,
+          rule,
+          message,
+          people: rule.responsible ? people : [],
+        },
+      ]
+    : [];
 };
 
 const isOn = (place: Place, notice: NoticeKey) => place.rules.get(notice)?.on === true;

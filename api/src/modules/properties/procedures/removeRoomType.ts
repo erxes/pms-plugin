@@ -11,6 +11,7 @@ import { holds, reservations } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { lockRoomTypes } from '#/modules/inventory/availability.ts';
 import { withdrawProduct } from '#/modules/sync/core-products.ts';
 import { loadRoomType } from './roomTypes.ts';
@@ -46,11 +47,12 @@ const hasHistory = async (tx: Tx, id: string) => {
  * so old bookings keep their type. It fails while the type still has rooms: remove those first.
  */
 export const remove = callsCore(PERMISSIONS.propertyManage)
+  .use(ofRecord('roomType'))
   .route({
     summary:
       'Delete a never-used room type, or make one with history inactive; fails while it has rooms',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: z.string(), deleted: z.boolean() }))
   .handler(async ({ input, context: { member } }) => {
     const result = await withOrg(member.orgId, async (tx) => {

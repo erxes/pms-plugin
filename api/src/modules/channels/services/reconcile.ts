@@ -78,6 +78,7 @@ const flagFailing = async (tx: Tx, orgId: string) => {
   await inOrder(failing, (connection) =>
     publishEvent(tx, {
       orgId,
+      propertyId: connection.propertyId,
       type: 'pms.channel.failing',
       entityType: 'channel',
       entityId: connection.id,

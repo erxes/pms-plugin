@@ -13,18 +13,17 @@ import { brief, cleaningOverdue, lateCheckOut, notArrived } from './team.ts';
 
 const dueNow = (orgId: string, now: Date) =>
   withOrg(orgId, async (tx) => {
-    const rules = new Map((await savedRules(tx)).map((rule) => [rule.notice, rule]));
-
-    const guestRule = (await savedGuestRules(tx)).find(
-      (rule) => rule.message === 'pms.guest.arriving' && rule.on,
-    );
-
     const open = await tx.select().from(properties).where(isNull(properties.archivedAt));
     const team: Due[] = [];
     const guests: GuestNote[] = [];
 
     await inOrder(open, async (property) => {
-      const { checkInTime, checkOutTime } = await rulesFor(tx, { orgId }, property);
+      const { checkInTime, checkOutTime } = await rulesFor(tx, property);
+      const rules = new Map((await savedRules(tx, property.id)).map((rule) => [rule.notice, rule]));
+
+      const guestRule = (await savedGuestRules(tx, property.id)).find(
+        (rule) => rule.message === 'pms.guest.arriving' && rule.on,
+      );
 
       const place: Place = {
         tx,

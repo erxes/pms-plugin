@@ -44,8 +44,8 @@ const Notice = ({
 
 const NotConnected = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const manages = can('pms.settings.manage');
+  const { can, allProperties } = useAccess();
+  const manages = can('pms.settings.manage') && allProperties;
 
   return (
     <Notice

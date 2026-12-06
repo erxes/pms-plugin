@@ -20,15 +20,4 @@ export type Contact = Pick<
 
 export type Listing = Pick<Property, 'starRating' | 'latitude' | 'longitude'>;
 
-export type Rules = Pick<
-  Property,
-  | 'checkInTime'
-  | 'checkOutTime'
-  | 'holdMinutes'
-  | 'taxPercent'
-  | 'taxIncluded'
-  | 'requireInspection'
-  | 'policy'
->;
-
 export type About = Pick<Property, 'amenities' | 'description' | 'policies'>;

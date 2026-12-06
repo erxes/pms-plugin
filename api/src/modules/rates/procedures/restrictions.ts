@@ -14,6 +14,7 @@ import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { loadRatePlan } from '#/modules/rates/services/quote.ts';
 import { restrictionColumns } from '#/modules/rates/services/restrictions.ts';
 import { reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 
 const Restriction = createSelectSchema(rateRestrictions).omit({ orgId: true });
@@ -101,6 +102,7 @@ const audit = async (
 };
 
 const list = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary: 'Restrictions of a property that touch YYYY-MM-DD from..to (both inclusive), by start',
   })
@@ -121,12 +123,14 @@ const list = reads(PERMISSIONS.view)
   }));
 
 const get = reads(PERMISSIONS.view)
+  .use(ofRecord('restriction'))
   .route({ summary: 'A restriction by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Restriction)
   .handler(({ input, context: { tx } }) => loadRestriction(tx, input.id));
 
 const create = writes(PERMISSIONS.rateManage)
+  .use(inProperty())
   .route({
     summary: `Close or limit rates on some nights: stop sell, closed to arrival or departure, shortest or longest stay; ${FIELDS}`,
   })
@@ -147,10 +151,11 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('restriction'))
   .route({ summary: `Replace a restriction; ${FIELDS}` })
-  .input(Fields.extend({ id: Id }).refine(restricts, RESTRICTS))
+  .input(Fields.extend(Within.shape).extend({ id: Id }).refine(restricts, RESTRICTS))
   .output(Restriction)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await loadRestriction(tx, id);
 
     await assertRestriction(tx, before.propertyId, fields);
@@ -167,8 +172,9 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const remove = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('restriction'))
   .route({ summary: 'Delete a restriction, opening its nights again; irreversible' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const before = await loadRestriction(tx, input.id);

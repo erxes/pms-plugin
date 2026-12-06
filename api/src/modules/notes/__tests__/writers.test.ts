@@ -5,8 +5,8 @@ import { clientAs, type Client, guest, hotel, newOrg, stayOf } from '#/test/help
 
 type Subject = Parameters<Client['note']['forRecord']>[0]['subject'];
 
-const ownBodies = async (client: Client, subject: Subject) => {
-  const { groups } = await client.note.forRecord({ subject });
+const ownBodies = async (client: Client, subject: Subject, propertyId: string) => {
+  const { groups } = await client.note.forRecord({ subject, propertyId });
 
   return groups.find((group) => group.relation === 'own')?.notes.map((note) => note.body);
 };
@@ -28,9 +28,9 @@ describe('notes typed into a form', () => {
       notes: '  Late arrival after 23:00 ',
     });
 
-    await expect(ownBodies(client, { type: 'reservation', id })).resolves.toEqual([
-      'Late arrival after 23:00',
-    ]);
+    await expect(
+      ownBodies(client, { type: 'reservation', id }, place.property.id),
+    ).resolves.toEqual(['Late arrival after 23:00']);
     expect(await client.reservation.get({ id })).not.toHaveProperty('notes');
   });
 
@@ -39,7 +39,9 @@ describe('notes typed into a form', () => {
 
     const { id } = await client.reservation.create({ ...stayOf(place, 0, 1), guests: [guest] });
 
-    await expect(ownBodies(client, { type: 'reservation', id })).resolves.toEqual([]);
+    await expect(
+      ownBodies(client, { type: 'reservation', id }, place.property.id),
+    ).resolves.toEqual([]);
   });
 
   it("adds a check-in's notes to the reservation, marked as from check-in", async () => {
@@ -54,9 +56,9 @@ describe('notes typed into a form', () => {
 
     const stay = await client.stay.checkIn({ reservationId: id, notes: 'Extra pillow' });
 
-    await expect(ownBodies(client, { type: 'reservation', id })).resolves.toEqual([
-      'Check-in: Extra pillow',
-    ]);
+    await expect(
+      ownBodies(client, { type: 'reservation', id }, place.property.id),
+    ).resolves.toEqual(['Check-in: Extra pillow']);
     expect(stay).not.toHaveProperty('notes');
   });
 
@@ -77,7 +79,11 @@ describe('notes typed into a form', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
     await client.stay.checkIn({ reservationId: id, notes: typed });
 
-    const { groups } = await client.note.forRecord({ subject: { type: 'reservation', id } });
+    const { groups } = await client.note.forRecord({
+      propertyId: place.property.id,
+      subject: { type: 'reservation', id },
+    });
+
     const [note] = groups[0]?.notes ?? [];
     const edited = (note?.body ?? '').replace('x', 'y');
 
@@ -105,9 +111,9 @@ describe('notes typed into a form', () => {
       notes: 'Paid at the old desk',
     });
 
-    await expect(ownBodies(client, { type: 'reservation', id })).resolves.toEqual([
-      'Paid at the old desk',
-    ]);
+    await expect(
+      ownBodies(client, { type: 'reservation', id }, place.property.id),
+    ).resolves.toEqual(['Paid at the old desk']);
   });
 
   it("adds a new room's notes as a room note", async () => {
@@ -120,7 +126,9 @@ describe('notes typed into a form', () => {
       notes: 'Leaky tap',
     });
 
-    await expect(ownBodies(client, { type: 'room', id: room.id })).resolves.toEqual(['Leaky tap']);
+    await expect(
+      ownBodies(client, { type: 'room', id: room.id }, place.property.id),
+    ).resolves.toEqual(['Leaky tap']);
     expect(room).not.toHaveProperty('notes');
   });
 
@@ -136,11 +144,11 @@ describe('notes typed into a form', () => {
 
     const [booked] = (await client.reservation.get({ id })).guests;
 
-    await expect(ownBodies(client, { type: 'guest', id: saved.customerId })).resolves.toEqual([
-      'Vegan',
-    ]);
     await expect(
-      ownBodies(client, { type: 'guest', id: booked?.customerId ?? '' }),
+      ownBodies(client, { type: 'guest', id: saved.customerId }, place.property.id),
+    ).resolves.toEqual(['Vegan']);
+    await expect(
+      ownBodies(client, { type: 'guest', id: booked?.customerId ?? '' }, place.property.id),
     ).resolves.toEqual(['Quiet room']);
     expect(saved).not.toHaveProperty('notes');
   });
@@ -148,17 +156,16 @@ describe('notes typed into a form', () => {
 
 describe('typed notes again', () => {
   it('adds a guest import rerun with the same notes once, and new notes from it again', async () => {
-    const { client } = await setUp();
+    const { client, place } = await setUp();
     const person = { firstName: 'Saraa', email: 'saraa@example.com', createdAt: '2024-01-05' };
 
     await client.guest.import({ ...person, notes: 'Vegan' });
     await client.guest.import({ ...person, notes: ' Vegan ' });
     const { customerId } = await client.guest.import({ ...person, notes: 'Gluten free' });
 
-    await expect(ownBodies(client, { type: 'guest', id: customerId })).resolves.toEqual([
-      'Gluten free',
-      'Vegan',
-    ]);
+    await expect(
+      ownBodies(client, { type: 'guest', id: customerId }, place.property.id),
+    ).resolves.toEqual(['Gluten free', 'Vegan']);
   });
 });
 
@@ -178,15 +185,21 @@ describe('the old notes fields', () => {
       specialRequests: 'Crib',
     });
 
-    await expect(ownBodies(client, { type: 'reservation', id })).resolves.toEqual([]);
+    await expect(
+      ownBodies(client, { type: 'reservation', id }, place.property.id),
+    ).resolves.toEqual([]);
   });
 
   it('finds a guest by the text of a guest note', async () => {
-    const { client } = await setUp();
+    const { client, place } = await setUp();
     const vegan = await client.guest.create({ firstName: 'Saraa' });
     await client.guest.create({ firstName: 'Dorj', notes: 'Quiet room' });
 
-    await client.note.add({ subject: { type: 'guest', id: vegan.customerId }, body: 'Vegan diet' });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'guest', id: vegan.customerId },
+      body: 'Vegan diet',
+    });
 
     const filter = JSON.stringify({
       match: 'all',

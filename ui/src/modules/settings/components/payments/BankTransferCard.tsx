@@ -96,10 +96,10 @@ const AccountRow = ({
   );
 };
 
-const OfferField = () => {
+const OfferField = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const { control } = useFormContext<BankTransferValues>();
-  const { recorded } = usePaymentMethods();
+  const { recorded } = usePaymentMethods(propertyId);
 
   return (
     <Form.Field
@@ -150,7 +150,7 @@ const BankTransferForm = ({ property }: { property: Property }) => {
         aria-label={t('Bank transfer')}
         onSubmit={(event) => void submit(event)}
       >
-        <OfferField />
+        <OfferField propertyId={property.id} />
         <div className="grid gap-4 md:grid-cols-2">
           <BankField />
           <AccountRow name="accountNumber" label={t('Account number')} numeric />

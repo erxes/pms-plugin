@@ -17,8 +17,6 @@ describe('an update changes only what it is sent', () => {
       address: 'Peace Avenue 1',
       phone: '99001122',
       amenities: ['wifi'],
-      checkInTime: '15:30',
-      taxPercent: 10,
     });
 
     const after = await client.property.update({ id: place.property.id, name: 'Steppe Lodge' });
@@ -124,7 +122,9 @@ describe('an update changes only what it is sent', () => {
     });
 
     await expect(client.reservation.modify({ id: booked.id })).rejects.toMatchObject(NOTHING);
-    await expect(client.settings.update({})).rejects.toMatchObject(NOTHING);
+    await expect(client.settings.update({ propertyId: place.property.id })).rejects.toMatchObject(
+      NOTHING,
+    );
     await expect(client.stay.update({ id: stay.id })).rejects.toMatchObject(NOTHING);
     await expect(client.property.update({ id: place.property.id })).rejects.toMatchObject(NOTHING);
     await expect(client.room.update({ id: place.rooms[0]?.id ?? '' })).rejects.toMatchObject(

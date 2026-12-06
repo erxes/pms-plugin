@@ -44,6 +44,7 @@ export const confirmIfDepositPaid = async (tx: Tx, orgId: string, folioId: strin
     );
     await publishEvent(tx, {
       orgId,
+      propertyId: reservation.propertyId,
       type: 'pms.reservation.unplaced',
       entityType: 'reservation',
       entityId: reservation.id,

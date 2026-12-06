@@ -130,7 +130,8 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await openFloor(page);
   await expect(two).toHaveAccessibleName('2: сул, 4 суудал');
 
-  const [paid] = (await pms.check.list({ outletId: outlet.id })).items;
+  const [paid] = (await pms.check.list({ propertyId: outlet.propertyId, outletId: outlet.id }))
+    .items;
 
   expect(paid).toMatchObject({ status: 'closed', total: 21_000_00 });
   await expect

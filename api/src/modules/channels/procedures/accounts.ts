@@ -6,6 +6,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { CHANNEL_ADAPTERS, CHANNEL_ENVIRONMENTS, channelAccounts } from '#/db/schema/channels.ts';
+import { acrossProperties } from '#/modules/access/scope.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { reportState, saveAccount } from '../services/accounts.ts';
 import { refuseSupport } from '../services/member.ts';
@@ -42,6 +43,7 @@ const account = reads(PERMISSIONS.channelView)
   });
 
 const saveKey = callsCore(PERMISSIONS.channelManage)
+  .use(acrossProperties)
   .route({
     summary: 'Check an API key with the channel manager and keep it in core’s vault',
     spec: forPeople,

@@ -82,11 +82,17 @@ describe('the point of sale’s outlets and menu', () => {
       prepMinutes: null,
       price: 10_000_00,
     });
-    await expect(client.outlet.menu({ productId: soup.productId })).resolves.toMatchObject({
+    await expect(
+      client.outlet.menu({ propertyId: place.property.id, productId: soup.productId }),
+    ).resolves.toMatchObject({
       items: [{ outletName: 'Bar' }, { outletName: 'Kitchen' }],
     });
 
-    const { ids } = await client.outlet.setActive({ ids: [soup.id, atBar.id], active: false });
+    const { ids } = await client.outlet.setActive({
+      propertyId: place.property.id,
+      ids: [soup.id, atBar.id],
+      active: false,
+    });
 
     expect(ids.toSorted()).toEqual([soup.id, atBar.id].toSorted());
     await expect(client.outlet.items({ outletId: bar.id, active: true })).resolves.toEqual([]);
@@ -176,19 +182,29 @@ describe('the point of sale’s outlets and menu', () => {
       items: [{ name: 'Soup', outletName: 'Kitchen' }],
       nextCursor: null,
     });
-    await expect(client.outlet.menu({ outletId: bar.id })).resolves.toMatchObject({
+    await expect(
+      client.outlet.menu({ propertyId: place.property.id, outletId: bar.id }),
+    ).resolves.toMatchObject({
       items: [{ name: 'Beer', active: false }],
     });
-    await expect(client.outlet.menu({ active: true, search: 'S' })).resolves.toMatchObject({
+    await expect(
+      client.outlet.menu({ propertyId: place.property.id, active: true, search: 'S' }),
+    ).resolves.toMatchObject({
       items: [{ name: 'Steak' }, { name: 'Salad' }, { name: 'Soup' }],
     });
-    await expect(clientAs(newOrg()).outlet.menu({})).resolves.toMatchObject({ items: [] });
-    await expect(client.outlet.menu({ active: false })).resolves.toMatchObject({
+    await expect(
+      clientAs(newOrg()).outlet.menu({ propertyId: place.property.id }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
+    await expect(
+      client.outlet.menu({ propertyId: place.property.id, active: false }),
+    ).resolves.toMatchObject({
       items: [{ name: 'Beer' }],
     });
-    expect((await client.outlet.menu({ search: 'Be' })).items.map((item) => item.name)).toEqual([
-      'Beer',
-    ]);
+    expect(
+      (await client.outlet.menu({ propertyId: place.property.id, search: 'Be' })).items.map(
+        (item) => item.name,
+      ),
+    ).toEqual(['Beer']);
   });
 
   it('refuses a line with no name, a name on an erxes product, or a new one with no price', async () => {
@@ -208,7 +224,9 @@ describe('the point of sale’s outlets and menu', () => {
     await expect(
       client.outlet.addItem({ outletId: outlet.id, name: 'Soup' }),
     ).rejects.toMatchObject(refused('price', 'A new dish or drink needs a price'));
-    await expect(client.outlet.menu({})).resolves.toMatchObject({ items: [] });
+    await expect(client.outlet.menu({ propertyId: place.property.id })).resolves.toMatchObject({
+      items: [],
+    });
     expect(coreProducts(org).map((product) => product.name)).toEqual(before);
   });
 
@@ -244,7 +262,9 @@ describe('the point of sale’s outlets and menu', () => {
         description: 'Embedded\u0000null',
       }),
     ).rejects.toMatchObject({ cause: { code: '22021' } });
-    await expect(client.outlet.menu({})).resolves.toMatchObject({ items: [] });
+    await expect(client.outlet.menu({ propertyId: place.property.id })).resolves.toMatchObject({
+      items: [],
+    });
     expect(coreProducts(org).find((product) => product.name === 'Soup')?.archivedAt).toBeTruthy();
   });
 });

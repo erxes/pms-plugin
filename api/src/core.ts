@@ -47,6 +47,7 @@ export const MTO_INTEGRATION = 'mto';
 export const PERMISSIONS = {
   view: 'pms.property.view',
   propertyManage: 'pms.property.manage',
+  propertyAll: 'pms.property.all',
   roomManage: 'pms.room.manage',
   roomStatus: 'pms.room.status',
   rateManage: 'pms.rate.manage',
@@ -116,6 +117,8 @@ const TIMELINES = [
   ['room_type', 'Room type', P.view],
   ['channel', 'Channel connection', P.channelView],
 ] as const;
+
+export type TimelineType = (typeof TIMELINES)[number][0];
 
 export const manifest = {
   title: 'PMS',
@@ -220,10 +223,13 @@ export const manifest = {
     type: `${PLUGIN}.${type}`,
     label,
     permission: view,
+    // Core asks `/timelines/access` whether a member may read the record: one of their property.
+    recordAccess: true,
   })),
   permissions: [
     permission(P.view, 'View properties, rooms, rates and the calendar'),
     permission(P.propertyManage, 'Create, change, archive and delete properties and room types'),
+    permission(P.propertyAll, 'Work in every property'),
     permission(P.roomManage, 'Create and change rooms'),
     permission(P.roomStatus, 'Change room status and block rooms'),
     permission(P.rateManage, 'Create and change rate plans and prices'),

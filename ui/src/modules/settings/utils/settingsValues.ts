@@ -26,4 +26,8 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   guestMessages: settings.guestMessages,
 });
 
-export const inputOf = (values: SettingsValues): Inputs['settings']['update'] => values;
+/** What `settings.update` saves: the form's values, for the one property they belong to. */
+export const inputOf = (
+  values: SettingsValues,
+  propertyId: string,
+): Inputs['settings']['update'] => ({ ...values, propertyId });

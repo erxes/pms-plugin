@@ -35,7 +35,7 @@ const booked = async () => {
 
   await deliverRevision(address(), org, connected, first);
 
-  const [made] = (await bookingOf(client, first)).reservations;
+  const [made] = (await bookingOf(client, connected, first)).reservations;
   const roomId = connected.place.rooms[0]?.id ?? '';
 
   await client.reservation.assignRoom({ id: made?.id ?? '', roomId });
@@ -115,23 +115,23 @@ describe('an OTA change to a reservation in a room', () => {
   });
 
   it('leaves the reservation alone when the revision changes nothing', async () => {
-    const { client, first, roomId, revise, changes } = await booked();
+    const { client, connected, first, roomId, revise, changes } = await booked();
 
     await expect(revise([{ from: 10, to: 12 }])).resolves.toMatchObject({
       roomId,
       totalAmount: 200_000,
     });
     expect(await changes()).toEqual([]);
-    await expect(bookingOf(client, first)).resolves.toMatchObject({ state: 'applied' });
+    await expect(bookingOf(client, connected, first)).resolves.toMatchObject({ state: 'applied' });
   });
 
   it('needs attention when the hotel already cancelled the reservation', async () => {
-    const { client, first, id, revise } = await booked();
+    const { client, connected, first, id, revise } = await booked();
 
     await client.reservation.cancel({ id, reason: 'Guest called', waiveFee: true });
     await revise([{ from: 11, to: 13 }]);
 
-    await expect(bookingOf(client, first)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, first)).resolves.toMatchObject({
       state: 'needs_attention',
       issue: { code: 'WRONG_STATUS' },
     });

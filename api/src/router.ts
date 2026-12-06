@@ -1,4 +1,5 @@
 import type { RouterClient } from '@orpc/server';
+import { staffProcedures } from '#/modules/access/procedures/staff.ts';
 import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
 import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
 import { connectionProcedures } from '#/modules/channels/procedures/channels.ts';
@@ -66,6 +67,7 @@ import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts'
 
 export const router = {
   settings: settingsProcedures,
+  staff: staffProcedures,
   website: websiteAccessProcedures,
   property: {
     ...propertyProcedures,

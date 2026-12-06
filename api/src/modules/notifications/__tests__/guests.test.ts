@@ -25,10 +25,16 @@ type Client = ReturnType<typeof clientAs>;
 
 type Rule = Awaited<ReturnType<Client['settings']['get']>>['guestMessages'][number];
 
-const setGuestMessage = async (client: Client, message: Rule['message'], change: Partial<Rule>) => {
-  const { guestMessages } = await client.settings.get();
+const setGuestMessage = async (
+  client: Client,
+  propertyId: string,
+  message: Rule['message'],
+  change: Partial<Rule>,
+) => {
+  const { guestMessages } = await client.settings.get({ propertyId });
 
   await client.settings.update({
+    propertyId,
     guestMessages: guestMessages.map((rule) =>
       rule.message === message ? { ...rule, ...change } : rule,
     ),
@@ -52,8 +58,8 @@ describe('messages to guests', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
 
-    await setGuestMessage(client, 'pms.guest.confirmed', { on: true });
-    await setGuestMessage(client, 'pms.guest.paid', { on: true });
+    await setGuestMessage(client, place.property.id, 'pms.guest.confirmed', { on: true });
+    await setGuestMessage(client, place.property.id, 'pms.guest.paid', { on: true });
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 3, 5),
@@ -89,7 +95,7 @@ describe('messages to guests', () => {
     const place = await hotel(client, 2);
 
     await websiteKey(client, place.property.id);
-    await setGuestMessage(client, 'pms.guest.confirmed', { on: true });
+    await setGuestMessage(client, place.property.id, 'pms.guest.confirmed', { on: true });
     await client.reservation.create({ ...stayOf(place, 3, 5), guests: [guest], confirm: true });
     await runQueuedJobs(org);
 
@@ -104,7 +110,7 @@ describe('messages to guests', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
 
-    await setGuestMessage(client, 'pms.guest.changed', { on: true });
+    await setGuestMessage(client, place.property.id, 'pms.guest.changed', { on: true });
 
     const reservation = await client.reservation.create({
       ...stayOf(place, 3, 5),
@@ -127,7 +133,10 @@ describe('messages to guests', () => {
     const client = clientAs(org);
     const place = await hotel(client, 3);
 
-    await setGuestMessage(client, 'pms.guest.cancelled', { on: true, channels: ['sms'] });
+    await setGuestMessage(client, place.property.id, 'pms.guest.cancelled', {
+      on: true,
+      channels: ['sms'],
+    });
 
     const first = await client.reservation.create({
       ...stayOf(place, 3, 4),
@@ -137,7 +146,7 @@ describe('messages to guests', () => {
 
     await client.reservation.cancel({ id: first.id, reason: 'Plans changed' });
     await runQueuedJobs(org);
-    await setGuestMessage(client, 'pms.guest.cancelled', { on: false });
+    await setGuestMessage(client, place.property.id, 'pms.guest.cancelled', { on: false });
 
     const second = await client.reservation.create({
       ...stayOf(place, 3, 4),

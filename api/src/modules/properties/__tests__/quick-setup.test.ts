@@ -22,7 +22,10 @@ describe('room type with its rooms and price', () => {
       price: 180_000_00,
     });
 
-    const { items: rooms } = await client.room.list({ roomTypeId: deluxe.id });
+    const { items: rooms } = await client.room.list({
+      propertyId: property.id,
+      roomTypeId: deluxe.id,
+    });
 
     expect(rooms.map(({ number }) => number).toSorted()).toEqual(['201', '202', '203']);
 
@@ -52,7 +55,9 @@ describe('room type with its rooms and price', () => {
         expect.objectContaining({ roomTypeId: suite.id, amount: 300_000_00 }),
       ]),
     );
-    expect(await client.room.list({ roomTypeId: suite.id })).toMatchObject({ items: [] });
+    expect(await client.room.list({ propertyId: property.id, roomTypeId: suite.id })).toMatchObject(
+      { items: [] },
+    );
   });
 
   it('prices in the active plan, adds nothing when a room number is taken, and asks for access', async () => {

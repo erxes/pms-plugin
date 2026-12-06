@@ -64,10 +64,22 @@ export const reservationNumberSequences = table(
   'reservation_number_sequences',
   {
     ...base(),
+    propertyId: text().notNull(),
     scope: text().notNull(),
     counter: bigint({ mode: 'number' }).notNull(),
   },
-  (t) => [uniqueIndex('pms_reservation_number_sequences_org_scope_key').on(t.orgId, t.scope)],
+  (t) => [
+    uniqueIndex('pms_reservation_number_sequences_org_property_scope_key').on(
+      t.orgId,
+      t.propertyId,
+      t.scope,
+    ),
+    foreignKey({
+      name: 'pms_reservation_number_sequences_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }).onDelete('cascade'),
+  ],
 );
 
 export const holds = table(
@@ -145,9 +157,9 @@ export const reservations = table(
     createdBy: text().notNull(),
   },
   (t) => [
-    uniqueIndex('pms_reservations_org_number_key').on(t.orgId, t.number),
-    uniqueIndex('pms_reservations_org_idempotency_key')
-      .on(t.orgId, t.idempotencyKey)
+    uniqueIndex('pms_reservations_org_property_number_key').on(t.orgId, t.propertyId, t.number),
+    uniqueIndex('pms_reservations_org_property_idempotency_key')
+      .on(t.orgId, t.propertyId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
     index('pms_reservations_org_created_idx').on(t.orgId, t.createdAt.desc(), t.id.desc()),
     index('pms_reservations_org_property_dates_idx').on(

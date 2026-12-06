@@ -10,6 +10,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { found } from '#/lib/errors.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { needs, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { forSomeGuests } from './guest.ts';
 import { loadRule, PricingRule, ruleColumns } from './model.ts';
 import { readPricing } from './read.ts';
@@ -60,6 +61,7 @@ const audit = (
   });
 
 const create = writes(PERMISSIONS.rateManage)
+  .use(inProperty())
   .route({ summary: 'Create a draft rule in the currency of its property' })
   .input(Fields.extend({ propertyId: Id }))
   .output(PricingRule)
@@ -83,17 +85,19 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('pricingRule'))
   .route({
     summary:
       'Edit a rule, activate it, return it to draft or archive it; published changes require rate publishing permission',
   })
   .input(
     Fields.partial()
+      .extend(Within.shape)
       .extend({ id: Id, status: z.enum(PRICING_STATUSES).optional() })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(PricingRule)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await loadRule(tx, id, true);
 
     if (before.status === 'active' || fields.status === 'active' || fields.status === 'archived') {
@@ -119,11 +123,12 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const remove = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('pricingRule'))
   .route({
     summary:
       'Delete an automatic pricing rule; deleting an active rule requires rate publishing permission',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ id: Id }))
   .handler(async ({ input, context: { tx, member } }) => {
     const rule = await loadRule(tx, input.id, true);

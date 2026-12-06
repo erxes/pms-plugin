@@ -46,10 +46,16 @@ describe('bank transfer on the website', () => {
       },
     });
 
-    await client.settings.update({ paymentMethods: ['cash', 'card', 'invoice'] });
+    await client.settings.update({
+      propertyId: place.property.id,
+      paymentMethods: ['cash', 'card', 'invoice'],
+    });
     expect(await details()).toMatchObject({ bankTransfer: null });
 
-    await client.settings.update({ paymentMethods: ['cash', 'bank_transfer'] });
+    await client.settings.update({
+      propertyId: place.property.id,
+      paymentMethods: ['cash', 'bank_transfer'],
+    });
     await client.property.setBankTransfer({ propertyId: place.property.id, on: false, ...account });
     expect(await details()).toMatchObject({ bankTransfer: null });
   });
@@ -83,7 +89,7 @@ describe('bank transfer on the website', () => {
       (await call('/reservations/lookup', key, { code, email: guest.email })).body,
     ).toMatchObject({ status: 'pending', paid: 0 });
 
-    const [listed] = (await client.reservation.list({})).items;
+    const [listed] = (await client.reservation.list({ propertyId: place.property.id })).items;
     const reservation = await client.reservation.get({ id: listed?.id ?? '' });
 
     expect(reservation).toMatchObject({ status: 'pending', awaitingTransfer: true });
@@ -128,7 +134,7 @@ describe('bank transfer on the website', () => {
     await offerTransfer(client, place);
 
     const { number } = Booked.parse((await bookByTransfer(key, place, plan.id, 'statement')).body);
-    const [reservation] = (await client.reservation.list({})).items;
+    const [reservation] = (await client.reservation.list({ propertyId: place.property.id })).items;
     const amount = Math.round(2 * NIGHT * 0.3);
 
     const credit = {
@@ -202,7 +208,9 @@ describe('bank transfer on the website', () => {
 
     expect(refused.status).toBe(409);
     expect(refused.body).toMatchObject({ code: 'METHOD_OFF', data: { method: 'bank_transfer' } });
-    expect((await client.reservation.list({})).items).toHaveLength(0);
+    expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
+      0,
+    );
   });
 
   it('answers an online booking with no transfer details', async () => {

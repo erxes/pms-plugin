@@ -73,7 +73,7 @@ describe('a cancelled service order', () => {
       expect.objectContaining({
         userIds: [`owner-${org}`],
         title: 'Guest cancelled: Massage ×2, room 101',
-        link: `/pms/service-orders/${byGuest.id}`,
+        link: `/pms/service-orders/${byGuest.id}?property=${place.property.id}`,
       }),
     ]);
   });

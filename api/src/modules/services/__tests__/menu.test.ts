@@ -37,10 +37,9 @@ describe('service menu', () => {
       nextCursor: null,
     });
     await expect(client.service.list({ propertyId })).resolves.toEqual([first, next]);
-    await expect(clientAs(newOrg()).service.page({ propertyId })).resolves.toEqual({
-      items: [],
-      nextCursor: null,
-      totalCount: 0,
+    await expect(clientAs(newOrg()).service.page({ propertyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
     });
   });
 
@@ -274,24 +273,26 @@ describe('service menu', () => {
     await client.serviceOrder.create({ reservationId: reservation.id, serviceId: line.id });
     await client.serviceOrder.create({ reservationId: reservation.id, serviceId: pool.id });
 
-    const { items } = await client.serviceOrder.list({ serviceId: pool.id });
+    const { items } = await client.serviceOrder.list({ propertyId, serviceId: pool.id });
 
     expect(items).toMatchObject([{ name: 'Pool', serviceId: pool.id }]);
   });
 
-  it('lists every property’s services, or one property’s, and finds them by name', async () => {
+  it('lists one property’s services, and finds them by name within it', async () => {
     const { client, propertyId, massage } = await withMassage();
     const elsewhere = await hotel(client);
 
     await client.service.create({ propertyId, productId: massage.id });
     await client.service.create({ propertyId: elsewhere.property.id, name: 'Pool', price: 100 });
 
-    await expect(client.service.list()).resolves.toMatchObject([
-      { name: 'Massage' },
-      { name: 'Pool' },
-    ]);
     await expect(client.service.list({ propertyId })).resolves.toMatchObject([{ name: 'Massage' }]);
-    await expect(client.service.list({ search: 'poo' })).resolves.toMatchObject([{ name: 'Pool' }]);
+    await expect(client.service.list({ propertyId: elsewhere.property.id })).resolves.toMatchObject(
+      [{ name: 'Pool' }],
+    );
+    await expect(
+      client.service.list({ propertyId: elsewhere.property.id, search: 'poo' }),
+    ).resolves.toMatchObject([{ name: 'Pool' }]);
+    await expect(client.service.list({ propertyId, search: 'poo' })).resolves.toEqual([]);
   });
 
   it('shows another organisation nothing and lets only menu managers change it', async () => {
@@ -299,7 +300,10 @@ describe('service menu', () => {
     const line = await client.service.create({ propertyId, productId: massage.id });
     const viewer = clientAs(org, [PERMISSIONS.view, PERMISSIONS.serviceView]);
 
-    await expect(clientAs(newOrg()).service.list({ propertyId })).resolves.toEqual([]);
+    await expect(clientAs(newOrg()).service.list({ propertyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
     await expect(viewer.service.list({ propertyId })).resolves.toEqual([line]);
     await expect(viewer.service.update({ id: line.id, active: false })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',

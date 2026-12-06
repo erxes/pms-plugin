@@ -10,6 +10,7 @@ import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadRule, PricingRule, ruleColumns } from './model.ts';
 
 const FILTER: FilterFields = {
@@ -19,6 +20,7 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.rateManage)
+  .use(inProperty())
   .route({ summary: 'List automatic pricing rules for a property, newest first' })
   .input(
     Page.extend(Narrow.shape).extend({
@@ -54,18 +56,20 @@ const list = reads(PERMISSIONS.rateManage)
   });
 
 const get = reads(PERMISSIONS.rateManage)
+  .use(ofRecord('pricingRule'))
   .route({ summary: 'Get an automatic pricing rule and its eligibility conditions' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(PricingRule)
   .handler(({ input, context: { tx } }) => loadRule(tx, input.id));
 
 const preview = reads(PERMISSIONS.rateManage)
+  .use(ofRecord('pricingRule'))
   .route({
     summary:
       'Try a saved rule, including drafts, with sample order and checkout times; saves nothing',
   })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       unitPrice: Money,
       quantity: z.int().positive(),
@@ -80,7 +84,7 @@ const preview = reads(PERMISSIONS.rateManage)
     }),
   )
   .output(z.object({ unitPrice: Money, eligible: z.boolean() }))
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) => {
     const rule = await loadRule(tx, input.id);
     const { timezone } = await loadProperty(tx, rule.propertyId);
     const guest = await loadGuest(member.orgId, input.customerId, [rule.settings]);

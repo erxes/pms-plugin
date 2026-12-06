@@ -34,7 +34,7 @@ export const folios = table(
     closedBy: text(),
   },
   (t) => [
-    uniqueIndex('pms_folios_org_number_key').on(t.orgId, t.number),
+    uniqueIndex('pms_folios_org_property_number_key').on(t.orgId, t.propertyId, t.number),
     uniqueIndex('pms_folios_org_reservation_key').on(t.orgId, t.reservationId),
     uniqueIndex('pms_folios_org_group_key').on(t.orgId, t.propertyId, t.groupId),
     index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),

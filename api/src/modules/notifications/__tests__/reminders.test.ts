@@ -72,7 +72,7 @@ describe('reminders', () => {
       expect.objectContaining({
         userIds: people,
         title: 'Test Hotel today: arrivals 1, departures 0',
-        link: '/pms/front-desk',
+        link: `/pms/front-desk?property=${place.property.id}`,
       }),
     ]);
   });
@@ -106,9 +106,10 @@ describe('reminders', () => {
     const people = managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
-    const { guestMessages } = await client.settings.get();
+    const { guestMessages } = await client.settings.get({ propertyId: place.property.id });
 
     await client.settings.update({
+      propertyId: place.property.id,
       guestMessages: guestMessages.map((rule) =>
         rule.message === 'pms.guest.arriving' ? { ...rule, on: true } : rule,
       ),
@@ -208,7 +209,7 @@ describe('reminders', () => {
     expect(told(org, 'pms.reminder.cleaning_overdue')).toEqual([
       expect.objectContaining({
         userIds: [`maid-${org}`],
-        link: `/pms/housekeeping/${task.id}`,
+        link: `/pms/housekeeping/${task.id}?property=${place.property.id}`,
       }),
     ]);
   });

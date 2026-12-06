@@ -5,7 +5,7 @@ import {
   IconChecklist,
   IconUserCheck,
 } from '@tabler/icons-react';
-import { useMutation, useInfiniteQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useInfiniteQuery } from '@tanstack/react-query';
 import { Badge, Button, Card, Skeleton } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,7 +19,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useWorkplace } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { CompleteForm, InspectForm, IssueForm } from '@/housekeeping/components/TaskForms.tsx';
 
@@ -158,15 +158,14 @@ const Row = ({ task }: { task: Mine }) => {
 /** Today's rooms for the signed-in member, sorted so the most pressing is on top. */
 export const MyRoomsPage = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const scope = useProperty(can('pms.property.view'));
+  const workplace = useWorkplace();
+  const { propertyId } = workplace;
 
   const mine = useInfiniteQuery(
     orpc.housekeeping.mine.infiniteOptions({
-      input: (cursor: string | undefined) => ({ propertyId: scope.property?.id, cursor }),
+      input: propertyId ? (cursor: string | undefined) => ({ propertyId, cursor }) : skipToken,
       initialPageParam: undefined,
       getNextPageParam: (page) => page.nextCursor ?? undefined,
-      enabled: !scope.loading && !scope.error,
     }),
   );
 
@@ -180,8 +179,8 @@ export const MyRoomsPage = () => {
       actions={<RefreshButton queryKeys={[orpc.housekeeping.mine.key()]} />}
     >
       <PageContent>
-        <ErrorText error={scope.error ?? mine.error} />
-        {mine.isPending && <Skeleton className="h-24" />}
+        <ErrorText error={workplace.error ?? mine.error} />
+        {(workplace.loading || mine.isLoading) && <Skeleton className="h-24" />}
         {mine.isSuccess && !items.length && (
           <AreaEmpty
             icon={IconChecklist}

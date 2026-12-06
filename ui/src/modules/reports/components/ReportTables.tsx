@@ -145,7 +145,8 @@ export const DayTable = ({ summary }: { summary: Summary }) => {
     <DataList
       rows={rows}
       columns={columnsOf(summary.currency, t('Total'))}
-      exportName={`daily-${summary.days[0]?.day ?? ''}-${summary.days.at(-1)?.day ?? ''}`}
+      exportName="daily"
+      exportPeriod={{ from: summary.days[0]?.day ?? '', to: summary.days.at(-1)?.day ?? '' }}
       currency={summary.currency}
       empty={{
         icon: FIELD_ICONS.date,

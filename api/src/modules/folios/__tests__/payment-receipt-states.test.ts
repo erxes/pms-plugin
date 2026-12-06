@@ -1,7 +1,8 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { setEbarimtConfigs, syncedInvoices } from '#/test/fake-payments.ts';
+import { setEbarimtConfigs } from '#/test/fake-ebarimt-configs.ts';
+import { syncedInvoices } from '#/test/fake-payments.ts';
 import { clientAs, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { AMOUNT, paymentOf, stayingFolio } from '#/test/receipts.ts';

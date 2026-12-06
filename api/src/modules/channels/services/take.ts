@@ -79,6 +79,7 @@ const flag = async (tx: Tx, link: Seller, row: StoredBooking, issue: BookingIssu
     .where(eq(channelBookings.id, row.id));
   await publishEvent(tx, {
     orgId: link.orgId,
+    propertyId: link.propertyId,
     type: 'pms.channel_booking.needs_attention',
     entityType: 'channel',
     entityId: link.connectionId,

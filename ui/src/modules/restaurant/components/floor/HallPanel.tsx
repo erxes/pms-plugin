@@ -1,6 +1,6 @@
 import { footprintCorners, type Preset, presetOutline } from '@pms/api/outline';
 import { IconArmchair, IconPencil, IconPolygon, IconTrash, IconUsers } from '@tabler/icons-react';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { Button, buttonVariants, PanelFormRow, useConfirm } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
@@ -23,7 +23,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { useWorkplace } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { hallPath } from '@/restaurant/components/OutletHalls.tsx';
 import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
@@ -208,13 +208,13 @@ const Defaults = z.object({ outletId: z.string().optional() });
 export const HallNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const names = usePresetNames();
-  const { property } = useProperty();
+  const workplace = useWorkplace();
+  const { propertyId } = workplace;
   const [preset, setPreset] = useState<Preset>('rectangle');
 
   const outlets = useQuery(
     orpc.outlet.list.queryOptions({
-      input: { propertyId: property?.id ?? '', active: true },
-      enabled: Boolean(property),
+      input: propertyId ? { propertyId, active: true } : skipToken,
     }),
   );
 
@@ -251,7 +251,7 @@ export const HallNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       save={(form) => void save(form)}
       onCancel={onCancel}
       pending={add.isPending || addTables.isPending}
-      error={add.error ?? addTables.error}
+      error={add.error ?? addTables.error ?? outlets.error ?? workplace.error}
       submit={t('Add a hall')}
     >
       <RowSelect

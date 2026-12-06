@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { TextCell } from '~/components/RecordList.tsx';
 import type { Column } from '@/reports/types/table.ts';
+import type { CsvPeriod } from '@/reports/utils/csv.ts';
 import { ReportDownload } from './ReportDownload.tsx';
 
 const defOf = <T extends object>(column: Column<T>, label: string): RecordTableColumnDef<T> => ({
@@ -31,6 +32,7 @@ export const DataList = <T extends object>({
   rowKey,
   fitHeight,
   exportName,
+  exportPeriod,
   exportLabel,
   currency,
   loadRows,
@@ -42,6 +44,7 @@ export const DataList = <T extends object>({
   rowKey: (row: T) => string;
   fitHeight?: boolean;
   exportName: string;
+  exportPeriod?: CsvPeriod;
   exportLabel?: string;
   currency?: string;
   loadRows?: () => Promise<T[]>;
@@ -57,6 +60,7 @@ export const DataList = <T extends object>({
       <div className="flex shrink-0 justify-end px-3 py-2">
         <ReportDownload
           name={exportName}
+          period={exportPeriod}
           label={exportLabel}
           rows={async () => {
             const source = loadRows ? await loadRows() : rows;

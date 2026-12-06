@@ -183,7 +183,7 @@ describe('stays', () => {
     expect(events.find((event) => event.type === 'pms.stay.checked_out')).toMatchObject({
       entity_type: 'pms.reservation',
       entity_id: reservation.id,
-      link: `/pms/reservations/${reservation.id}`,
+      link: `/pms/reservations/${reservation.id}?property=${place.property.id}`,
       subject_type: 'customer',
       subject_id: reservation.customerId,
       summary: `Checked out of room ${room?.number} (${reservation.number})`,
@@ -196,15 +196,15 @@ describe('stays', () => {
       },
     });
     expect(events.findLast((event) => event.type === 'pms.room.status_changed')).toMatchObject({
-      link: `/pms/rooms/${room?.id}`,
+      link: `/pms/rooms/${room?.id}?property=${place.property.id}`,
       payload: { reason: `Check-out ${reservation.number}` },
     });
     expect(events.find((event) => event.type === 'pms.housekeeping.task_created')).toMatchObject({
-      link: `/pms/housekeeping/${items[0]?.id}`,
+      link: `/pms/housekeeping/${items[0]?.id}?property=${place.property.id}`,
     });
     expect(events.find((event) => event.type === 'pms.folio.balance_changed')).toMatchObject({
       entity_type: 'pms.folio',
-      link: `/pms/folios/${folio.id}`,
+      link: `/pms/folios/${folio.id}?property=${place.property.id}`,
     });
     await expect(client.stay.checkOut({ id: stay.id })).rejects.toMatchObject({
       code: 'WRONG_STATUS',

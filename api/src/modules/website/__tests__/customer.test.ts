@@ -218,7 +218,9 @@ describe("a signed-in guest's /me routes", () => {
     // At the old address the guest's token alone still finds the website, which is off.
     expect((await send('/customer/reservations', { token })).status).toBe(403);
     expect(
-      (await signed.client.reservation.list({})).items.find((row) => row.number === number),
+      (await signed.client.reservation.list({ propertyId: signed.place.property.id })).items.find(
+        (row) => row.number === number,
+      ),
     ).toMatchObject({ status: 'confirmed' });
   });
 

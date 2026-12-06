@@ -5,6 +5,7 @@ import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, NOT_AVAILABLE } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import type { CodeValues } from '@/mto/forms/codeSchema.ts';
 import { useCodeForm, useMtoActions, useMtoLink } from '@/mto/hooks/useMto.ts';
@@ -120,7 +121,7 @@ const Actions = () => {
 };
 
 /** What PMS holds: whom MTO knows the hotel as, where the link stands and the last push. */
-const LinkState = ({ link }: { link: MtoLink }) => {
+const LinkState = ({ link, manages }: { link: MtoLink; manages: boolean }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -138,7 +139,7 @@ const LinkState = ({ link }: { link: MtoLink }) => {
           {link.lastError}
         </p>
       )}
-      <Actions />
+      {manages && <Actions />}
     </div>
   );
 };
@@ -147,8 +148,13 @@ const LinkState = ({ link }: { link: MtoLink }) => {
  * Settings › Integrations › MTO: the connection code MTO made for the hotel. Once saved, PMS
  * sends MTO every hour how many tourists checked in each month, by nationality.
  */
+/**
+ * The connection is the workspace's, shared by every property, so only a member who works in
+ * every property connects, syncs or removes it; others see its state.
+ */
 export const MtoConnection = () => {
   const link = useMtoLink();
+  const { allProperties } = useAccess();
 
   if (link.error) return <ErrorText error={link.error} />;
 
@@ -156,8 +162,8 @@ export const MtoConnection = () => {
 
   return (
     <div className="flex max-w-2xl flex-col gap-4">
-      {link.data && <LinkState link={link.data} />}
-      <CodeForm key={link.data?.id ?? 'none'} replacing={link.data !== null} />
+      {link.data && <LinkState link={link.data} manages={allProperties} />}
+      {allProperties && <CodeForm key={link.data?.id ?? 'none'} replacing={link.data !== null} />}
     </div>
   );
 };

@@ -16,6 +16,14 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   Both check the permission and run the handler in `withOrg(member.orgId)`, so
   row-level security shows `context.tx` one organisation's rows. Queries carry
   no org filter; only an insert sets `orgId`, from `context.member`.
+- Every procedure declares its property with a guard from
+  `src/modules/access/scope.ts`, in `.use()` before `.input()`: `inProperty()`
+  (the input's `propertyId`), `ofRecord(kind, key)` (the record's property;
+  `ofNote` for a note), `ofSubject` (a note's subject) or `acrossProperties`
+  (only members who work in every property). One that serves what every property shares goes in
+  `SHARED` (`src/modules/access/shared.ts`) instead, and limits property data
+  to `accessibleProperties`. `src/__tests__/propertyScope.test.ts` walks the
+  router and fails on a procedure with neither.
 - Call core (`core.forOrg(orgId)...`) outside a transaction. A procedure that
   needs core is built on `callsCore(action)`: it calls core first, then writes
   in `withOrg(member.orgId, ...)`.

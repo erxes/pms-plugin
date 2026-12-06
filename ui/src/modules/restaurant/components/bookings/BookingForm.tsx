@@ -88,7 +88,7 @@ type Set = <K extends keyof BookingPlace>(key: K, value: BookingPlace[K]) => voi
 
 const HallRows = ({ outlet, place, set }: { outlet: Outlet; place: BookingPlace; set: Set }) => {
   const { t } = useTranslation('pms');
-  const query = useHalls(outlet.id);
+  const query = useHalls(outlet);
   const halls = query.data ?? [];
   const hall = halls.find((each) => each.id === place.hallId);
 

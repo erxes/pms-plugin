@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { TRelationTabProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money, Stay } from '~/components/Cells.tsx';
@@ -18,11 +18,18 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
   const { can, loading, error: accessError } = useAccess();
   const allowed = can('pms.reservation.view');
 
+  const properties = useQuery(orpc.property.list.queryOptions({ input: {}, enabled: allowed }));
+
+  // A list is one property's: the customer's reservations in each property the member works in.
   const lists = useQueries({
-    queries: customerIds.map((customerId) => ({
-      ...orpc.reservation.list.queryOptions({ input: { customerId, limit: LIMIT } }),
-      enabled: allowed,
-    })),
+    queries: (properties.data?.items ?? []).flatMap(({ id: propertyId }) =>
+      customerIds.map((customerId) => ({
+        ...orpc.reservation.list.queryOptions({
+          input: { propertyId, customerId, limit: LIMIT },
+        }),
+        enabled: allowed,
+      })),
+    ),
   });
 
   const items = latestReservations(
@@ -30,12 +37,14 @@ export const ReservationsTab = ({ customerIds }: TRelationTabProps) => {
     LIMIT,
   );
 
-  const error = lists.find((list) => list.error)?.error ?? null;
+  const error = properties.error ?? lists.find((list) => list.error)?.error ?? null;
 
   return (
     <TabBody>
       <RecordRows
-        loading={loading || (allowed && lists.some((list) => list.isPending))}
+        loading={
+          loading || (allowed && (properties.isPending || lists.some((list) => list.isPending)))
+        }
         error={
           accessError ??
           (!loading && !allowed

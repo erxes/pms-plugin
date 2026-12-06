@@ -150,7 +150,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const { can } = useAccess();
   const editable = folio.status === 'open';
   const takePayments = editable && can('pms.payment.manage');
-  const methods = usePaymentMethods();
+  const methods = usePaymentMethods(folio.propertyId);
 
   return [
     {
@@ -187,7 +187,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
 const FolioBody = ({ folio }: { folio: Folio }) => (
   <WithActions
     actions={useDetailActions(folio)}
-    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} />}
+    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} propertyId={folio.propertyId} />}
   >
     <Facts folio={folio} />
     <Totals folio={folio} />

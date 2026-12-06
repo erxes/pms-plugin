@@ -58,7 +58,7 @@ const booked = async (rooms: Rooms) => {
       }),
     );
 
-  return { client, first, revise, booking: () => bookingOf(client, first) };
+  return { client, first, revise, booking: () => bookingOf(client, connected, first) };
 };
 
 /** The cancellation fee on each reservation's folio. */

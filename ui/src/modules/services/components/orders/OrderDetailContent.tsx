@@ -8,7 +8,12 @@ import { OrderProgress } from './OrderProgress.tsx';
 export const OrderDetailContent = ({ order }: OrderDetailsProps) => (
   <WithActions
     actions={useOrderActions(order)}
-    top={<RecordNotes subject={{ type: 'service_order', id: order.id }} />}
+    top={
+      <RecordNotes
+        subject={{ type: 'service_order', id: order.id }}
+        propertyId={order.propertyId}
+      />
+    }
   >
     <OrderFacts order={order} />
     <OrderProgress order={order} />

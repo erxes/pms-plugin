@@ -11,6 +11,7 @@ import {
   lockGroupInventory,
 } from '#/modules/reservations/services/groups.ts';
 import { writes } from '#/orpc.ts';
+import { ofRecord } from '#/modules/access/scope.ts';
 import { checkInReservation } from '../services/checkIn.ts';
 import { lockDepartureFolios } from '../services/departureFolios.ts';
 import { Departing, prepareDeparture, finishDeparture } from '../services/checkOut.ts';
@@ -18,6 +19,7 @@ import { Departing, prepareDeparture, finishDeparture } from '../services/checkO
 const Count = z.object({ count: z.int() });
 
 const checkInGroup = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Check all confirmed group rooms in together using their assigned rooms and primary guests',
@@ -31,7 +33,7 @@ const checkInGroup = writes(PERMISSIONS.stayManage)
       (room) => room.status === 'pending' || room.status === 'confirmed',
     );
 
-    await lockGroupInventory(tx, arriving);
+    await lockGroupInventory(tx, input.propertyId, arriving);
     await inOrder(arriving, (room) => {
       assertBefore(room, ['confirmed']);
 
@@ -45,6 +47,7 @@ const checkInGroup = writes(PERMISSIONS.stayManage)
   });
 
 const checkOutGroup = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Check out every in-house room in a group together, settling personal bills and the master folio',
@@ -63,7 +66,7 @@ const checkOutGroup = writes(PERMISSIONS.stayManage)
 
     const rooms = await lockGroup(tx, input);
     const inHouse = rooms.filter((room) => room.status === 'checked_in');
-    await lockGroupInventory(tx, inHouse);
+    await lockGroupInventory(tx, input.propertyId, inHouse);
     const bills = await lockDepartureFolios(tx, inHouse);
     const prepared: Awaited<ReturnType<typeof prepareDeparture>>[] = [];
     // A transferred night or discount can change another member's bill. Reprice all stays

@@ -1,7 +1,5 @@
-import { timeOf } from '~/components/DateRows.tsx';
 import type { Inputs } from '~/lib/api.ts';
-import { list, optional, optionalInt, optionalNumber, text } from '~/lib/form.ts';
-import { GUEST_DETAILS } from '@/settings/constants/formOptions.ts';
+import { list, text } from '~/lib/form.ts';
 
 export const PROPERTY_TYPES = [
   'hotel',
@@ -12,20 +10,6 @@ export const PROPERTY_TYPES = [
   'guesthouse',
   'other',
 ] as const satisfies NonNullable<Inputs['property']['create']['type']>[];
-
-export const INHERIT = ['inherit', 'yes', 'no'] as const;
-
-const tri = (form: FormData, name: string) => {
-  const value = text(form, name);
-
-  return value === 'inherit' || value === '' ? null : value === 'yes';
-};
-
-export const triOf = (value: boolean | null | undefined) => {
-  if (value === null || value === undefined) return 'inherit';
-
-  return value ? 'yes' : 'no';
-};
 
 export const identityOf = (form: FormData) => ({
   code: text(form, 'code'),
@@ -49,23 +33,4 @@ export const aboutOf = (form: FormData) => ({
   description: form.has('description') ? text(form, 'description') : undefined,
   amenities: list(form, 'amenities'),
   policies: text(form, 'policies'),
-});
-
-export const rulesOf = (form: FormData) => ({
-  holdMinutes: optionalInt(form, 'holdMinutes'),
-  checkInTime: timeOf(form, 'checkInTime'),
-  checkOutTime: timeOf(form, 'checkOutTime'),
-  taxPercent: optionalNumber(form, 'taxPercent'),
-  taxIncluded: tri(form, 'taxIncluded'),
-  requireInspection: tri(form, 'requireInspection'),
-  dayClosesAt: timeOf(form, 'dayClosesAt'),
-  autoNoShow: tri(form, 'autoNoShow'),
-  requiredGuestDetails:
-    text(form, 'guestDetailsMode') === 'own'
-      ? GUEST_DETAILS.filter((detail) => form.getAll('requiredGuestDetails').includes(detail))
-      : null,
-  reservationPrefix: optional(form, 'reservationPrefix')?.toUpperCase() ?? null,
-  folioPrefix: optional(form, 'folioPrefix')?.toUpperCase() ?? null,
-  maintenancePrefix: optional(form, 'maintenancePrefix')?.toUpperCase() ?? null,
-  checkPrefix: optional(form, 'checkPrefix')?.toUpperCase() ?? null,
 });

@@ -8,6 +8,7 @@ import { Folio } from '#/modules/folios/models/model.ts';
 import { Totals } from '#/modules/folios/services/balances.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
+import { ofRecord } from '#/modules/access/scope.ts';
 import { keepsItsRoom, ReservationListed, type ReservationRow } from '../models/model.ts';
 import {
   depositFrom,
@@ -46,6 +47,7 @@ const Master = Folio.pick({ id: true, number: true, currency: true, status: true
 });
 
 const getGroup = reads(PERMISSIONS.reservationView)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Get the group rooming list and deposit figures and, for members who can view folios, its master bill',
@@ -73,6 +75,7 @@ const getGroup = reads(PERMISSIONS.reservationView)
   });
 
 const setGroupDeposit = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Set or clear the deposit a group pays to its master folio, opening that folio; amount in minor units',
@@ -89,7 +92,7 @@ const setGroupDeposit = writes(PERMISSIONS.reservationManage)
 const lockPending = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
   const pending = (await lockGroup(tx, group)).filter((room) => room.status === 'pending');
 
-  await lockGroupInventory(tx, pending);
+  await lockGroupInventory(tx, group.propertyId, pending);
 
   return pending;
 };
@@ -102,6 +105,7 @@ const assertPendingFit = (tx: Tx, group: z.infer<typeof GroupRef>, pending: Rese
   });
 
 const confirmGroup = writes(PERMISSIONS.reservationConfirm)
+  .use(ofRecord('group', 'groupId'))
   .route({ summary: 'Confirm every pending room in a group, or leave the whole group unchanged' })
   .input(GroupRef)
   .output(z.object({ count: z.int() }))
@@ -114,6 +118,7 @@ const confirmGroup = writes(PERMISSIONS.reservationConfirm)
   });
 
 const holdGroup = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Hold every pending room in a group until a deadline no later than check-out day, or leave the whole group unchanged',
@@ -128,7 +133,7 @@ const holdGroup = writes(PERMISSIONS.reservationManage)
     const leaving = (pending.length ? pending : rooms).map((room) => room.checkOut).toSorted();
     const deadline = holdDeadline(heldUntil, found(leaving[0], 'reservation'), property.timezone);
 
-    await lockGroupInventory(tx, pending);
+    await lockGroupInventory(tx, group.propertyId, pending);
     await assertPendingFit(tx, group, pending);
     await inOrder(pending, async (reservation) =>
       holdReservation(tx, member, {

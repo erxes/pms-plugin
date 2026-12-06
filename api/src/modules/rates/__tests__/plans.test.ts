@@ -99,13 +99,12 @@ describe('editing a translated rate plan', () => {
     });
     await client.ratePlan.update({ id, parentId: place.plan.id, translations });
 
-    for (const parentId of [sibling.id, other.plan.id]) {
-      await expect(
-        client.ratePlan.update({ id, parentId, translations: {} }),
-      ).rejects.toMatchObject({
-        code: 'INVALID_PARENT',
-      });
-    }
+    await expect(
+      client.ratePlan.update({ id, parentId: sibling.id, translations: {} }),
+    ).rejects.toMatchObject({ code: 'INVALID_PARENT' });
+    await expect(
+      client.ratePlan.update({ id, parentId: other.plan.id, translations: {} }),
+    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'parentId' } });
 
     await expect(client.ratePlan.get({ id })).resolves.toMatchObject({
       name: 'Members',

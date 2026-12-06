@@ -8,6 +8,7 @@ import { found } from '#/lib/errors.ts';
 import { reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { Id } from '#/lib/validation.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Task, taskColumns } from '../models/model.ts';
 
@@ -15,7 +16,6 @@ const Listed = Task.extend({ roomNumber: z.string(), propertyName: z.string() })
 
 const FILTER: FilterFields = {
   'subject.roomNumber': { expr: rooms.number, type: 'text' },
-  'subject.propertyId': { expr: housekeepingTasks.propertyId, type: 'select' },
   'subject.type': { expr: housekeepingTasks.type, type: 'select' },
   'subject.status': { expr: housekeepingTasks.status, type: 'select' },
   'subject.priority': { expr: housekeepingTasks.priority, type: 'select' },
@@ -32,21 +32,23 @@ const selectListed = (tx: Tx) =>
     .innerJoin(properties, eq(properties.id, housekeepingTasks.propertyId));
 
 export const get = reads(PERMISSIONS.housekeepingView)
+  .use(ofRecord('housekeepingTask'))
   .route({ summary: 'Get one housekeeping task by id, with its room number and property name' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Listed)
   .handler(async ({ input, context: { tx } }) =>
     found((await selectListed(tx).where(eq(housekeepingTasks.id, input.id)))[0], 'task'),
   );
 
 export const list = reads(PERMISSIONS.housekeepingView)
+  .use(inProperty())
   .route({
     summary:
-      'List housekeeping tasks, newest first; filter by property, room, statuses, assignee or search',
+      'List a property’s housekeeping tasks, newest first; filter by room, statuses, assignee or search',
   })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       statuses: z.array(z.enum(TASK_STATUSES)).max(5).optional(),
       assigneeId: Id.optional(),
       roomId: Id.optional(),
@@ -56,7 +58,7 @@ export const list = reads(PERMISSIONS.housekeepingView)
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectListed(tx).where(
       and(
-        input.propertyId ? eq(housekeepingTasks.propertyId, input.propertyId) : undefined,
+        eq(housekeepingTasks.propertyId, input.propertyId),
         narrowed(input, {
           fields: FILTER,
           search: [rooms.number, housekeepingTasks.notes],

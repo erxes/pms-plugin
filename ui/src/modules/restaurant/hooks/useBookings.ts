@@ -6,6 +6,7 @@ import { useErrorText } from '~/lib/errors.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { useTranslation } from 'react-i18next';
+import type { Outlet } from '@/restaurant/types.ts';
 
 /** Other staff book and seat tables too, so the bookings are read again now and then. */
 const REFRESH_MS = 30_000;
@@ -14,11 +15,15 @@ export const useBooking = (id: string) =>
   useQuery(orpc.tableBooking.get.queryOptions({ input: { id }, enabled: Boolean(id) }));
 
 /** An outlet's bookings that overlap `from` to `to`. */
-export const useBookingRange = (outletId: string, from: Date, to: Date) =>
+export const useBookingRange = (
+  { id, propertyId }: Pick<Outlet, 'id' | 'propertyId'>,
+  from: Date,
+  to: Date,
+) =>
   useQuery({
     ...orpc.tableBooking.list.queryOptions({
-      input: { outletId, from, to },
-      enabled: Boolean(outletId),
+      input: { propertyId, outletId: id, from, to },
+      enabled: Boolean(id),
     }),
     refetchInterval: REFRESH_MS,
   });
@@ -26,14 +31,15 @@ export const useBookingRange = (outletId: string, from: Date, to: Date) =>
 const HOUR_MS = 3_600_000;
 
 /** The outlet's bookings still to come within the hour, or due now and not seated yet. */
-export const useUpcomingBookings = (outletId: string) => {
+export const useUpcomingBookings = ({ id, propertyId }: Pick<Outlet, 'id' | 'propertyId'>) => {
   const now = useNow();
   const { can } = useAccess();
 
   return useQuery({
     ...orpc.tableBooking.list.queryOptions({
       input: {
-        outletId,
+        propertyId,
+        outletId: id,
         from: now,
         to: new Date(now.getTime() + HOUR_MS),
         statuses: ['requested', 'booked'],

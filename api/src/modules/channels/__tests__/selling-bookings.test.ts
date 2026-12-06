@@ -36,8 +36,8 @@ const setUp = async () => {
 
 type SetUp = Awaited<ReturnType<typeof setUp>>;
 
-const madeBy = async ({ client }: SetUp, revision: ReturnType<typeof revisionFor>) => {
-  const booking = await bookingOf(client, revision);
+const madeBy = async ({ client, connected }: SetUp, revision: ReturnType<typeof revisionFor>) => {
+  const booking = await bookingOf(client, connected, revision);
 
   return Promise.all(booking.reservations.map(({ id }) => client.reservation.get({ id })));
 };
@@ -52,7 +52,7 @@ describe('a booking PMS may not apply', () => {
     setPlanAccess(org, 'read_only');
     await deliverRevision(address(), org, connected, revision);
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
       state: 'needs_attention',
       issue: { code: 'READ_ONLY' },
       reservations: [],
@@ -69,7 +69,7 @@ describe('a booking PMS may not apply', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
       state: 'needs_attention',
       issue: { code: 'CURRENCY_MISMATCH', data: { currency: 'USD' } },
       reservations: [],

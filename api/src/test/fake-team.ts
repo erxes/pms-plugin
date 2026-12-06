@@ -9,6 +9,7 @@ interface Member {
   id: string;
   role: string;
   isActive: boolean;
+  permissions: string[];
 }
 
 interface Team {
@@ -41,8 +42,15 @@ const teamOf = (orgId: string) => {
   return team;
 };
 
-export const addMember = (orgId: string, id: string, role = 'member', isActive = true) => {
-  teamOf(orgId).members.push({ id, role, isActive });
+/** A member core lists, with the permissions their role grants (a custom role's, say). */
+export const addMember = (
+  orgId: string,
+  id: string,
+  role = 'member',
+  isActive = true,
+  permissions: string[] = [],
+) => {
+  teamOf(orgId).members.push({ id, role, isActive, permissions });
 };
 
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
@@ -56,18 +64,37 @@ export const setNotificationsDown = (orgId: string, down: boolean) => {
   teamOf(orgId).down = down;
 };
 
-const page = <T>(data: T[]) => ({
-  data,
-  pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
-  totalCount: data.length,
-});
+/** One page of what core lists, `limit` at a time from `cursor` (the offset), as core pages. */
+const page = <T>(all: T[], { limit, cursor }: { limit?: number; cursor?: string }) => {
+  const start = cursor ? Number(cursor) : 0;
+  const end = limit === undefined ? all.length : start + limit;
+  const hasNextPage = end < all.length;
+
+  return {
+    data: all.slice(start, end),
+    pageInfo: {
+      hasNextPage,
+      hasPreviousPage: start > 0,
+      startCursor: null,
+      endCursor: hasNextPage ? String(end) : null,
+    },
+    totalCount: all.length,
+  };
+};
 
 export const teamFor = (orgId: string) => {
   const team = teamOf(orgId);
 
   return {
     users: {
-      list: async (query: { ids?: string; role?: string; isActive?: boolean }) => {
+      list: async (query: {
+        ids?: string;
+        role?: string;
+        permission?: string;
+        isActive?: boolean;
+        limit?: number;
+        cursor?: string;
+      }) => {
         const ids = query.ids?.split(',');
 
         return page(
@@ -76,9 +103,11 @@ export const teamFor = (orgId: string) => {
               (member) =>
                 (!ids || ids.includes(member.id)) &&
                 (!query.role || member.role === query.role) &&
+                (!query.permission || member.permissions.includes(query.permission)) &&
                 (query.isActive === undefined || member.isActive === query.isActive),
             )
-            .map(({ id }) => ({ id })),
+            .map(({ id, role }) => ({ id, role })),
+          query,
         );
       },
     },

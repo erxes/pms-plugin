@@ -9,8 +9,6 @@ import { PropertyAbout } from './PropertyAbout.tsx';
 import { PropertyContact } from './PropertyContact.tsx';
 import { PropertyIdentity } from './PropertyIdentity.tsx';
 import { PropertyListing } from './PropertyListing.tsx';
-import { PropertyNumbering } from './PropertyNumbering.tsx';
-import { PropertyOperations } from './PropertyOperations.tsx';
 import { PropertyRules } from './PropertyRules.tsx';
 import type { PropertyFormProps } from '@/properties/types/form.ts';
 import { usePropertyForm } from '@/properties/hooks/form/usePropertyForm.ts';
@@ -53,9 +51,7 @@ export const PropertyForm = ({
       )}
       {property && <PropertyContact property={property} />}
       {property && <PropertyListing property={property} />}
-      {property && <PropertyRules property={property} />}
-      {property && <PropertyOperations property={property} />}
-      {property && <PropertyNumbering property={property} />}
+      {property && <PropertyRules propertyId={property.id} />}
       {property && <PropertyAbout property={property} hideDescription={hideDescription} />}
     </PanelForm>
   );

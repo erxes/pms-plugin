@@ -14,10 +14,10 @@ import {
 import type { ComponentType, ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import type { Outputs } from '~/lib/api.ts';
-import { ReadOnlyNotice, useAccess } from '~/lib/access.tsx';
+import { ReadOnlyNotice } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
-import type { useProperty } from '~/lib/property.tsx';
+import { type useProperty, useScopeProblem } from '~/lib/property.tsx';
+import { type ActiveProperty, ScopedPropertyContext } from '~/lib/scopedProperty.ts';
 
 /** The page's title bar. `nav` follows the breadcrumb, after a rule: the page's own tabs. */
 export const Header = ({
@@ -89,7 +89,7 @@ export const PageContent = ({ children }: { children: ReactNode }) => (
   <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 sm:p-6">{children}</div>
 );
 
-export type ActiveProperty = Outputs['property']['list']['items'][number];
+export type { ActiveProperty };
 
 export const ScopedPage = ({
   scope,
@@ -110,7 +110,7 @@ export const ScopedPage = ({
 }) => {
   const { t } = useTranslation('pms');
   const { property, loading, error } = scope;
-  const { can } = useAccess();
+  const problem = useScopeProblem(scope);
 
   return (
     <Page
@@ -121,19 +121,19 @@ export const ScopedPage = ({
       actions={property && actions}
     >
       <ErrorText error={error} />
-      {property && children(property)}
+      {property && (
+        <ScopedPropertyContext value={property}>{children(property)}</ScopedPropertyContext>
+      )}
       {!property && !loading && !error && (
         <Empty className="flex-1">
           <Empty.Header>
             <Empty.Media variant="icon">
               <IconBuilding />
             </Empty.Media>
-            <Empty.Title>{t('no-property', 'Add a property first')}</Empty.Title>
-            <Empty.Description>
-              {t('no-property-hint', 'Rooms, prices and reservations belong to a property.')}
-            </Empty.Description>
+            <Empty.Title>{problem.title}</Empty.Title>
+            <Empty.Description>{problem.hint}</Empty.Description>
           </Empty.Header>
-          {can('pms.property.view') && (
+          {problem.toList && (
             <Empty.Content>
               <Link to="/pms" className={buttonVariants({ variant: 'default' })}>
                 {t('Properties')}

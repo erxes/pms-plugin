@@ -5,6 +5,7 @@ import { channelBookings } from '#/db/schema/channelBookings.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { BOOKERS, bookedBy, periodEnd } from '../queries/daily.ts';
 
@@ -35,6 +36,7 @@ const ChannelFigures = z.object({
 const perNight = (amount: number, nights: number) => (nights > 0 ? Math.round(amount / nights) : 0);
 
 export const channels = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Report each sales channel and OTA over YYYY-MM-DD from..to (inclusive, max 366 days) by arrival: reservations, nights, revenue, commission and ADR in minor units, cancellations',

@@ -4,18 +4,14 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
-import { properties, PROPERTY_TYPES } from '#/db/schema/property.ts';
+import { properties, propertySettings, PROPERTY_TYPES } from '#/db/schema/property.ts';
 import { isTimezone, todayIn } from '#/lib/dates.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
+import { acrossProperties, inProperty } from '#/modules/access/scope.ts';
+import { accessibleProperties, accessOf } from '#/modules/access/services/access.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
-import {
-  DayCloseTime,
-  DocumentPrefix,
-  RequiredGuestDetails,
-  settingsOf,
-} from '#/modules/settings/procedures/settings.ts';
-import { Policy, policyOf, withPolicy } from '../policy.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
 import {
   changesSomething,
   Code,
@@ -25,10 +21,8 @@ import {
   Labels,
   Name,
   NOTHING_TO_CHANGE,
-  Percent,
   Short,
   Text,
-  TimeOfDay,
 } from '#/lib/validation.ts';
 import { PropertyTranslations } from '#/lib/translations.ts';
 import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
@@ -46,9 +40,26 @@ const { orgId, ...columns } = getTableColumns(properties);
 
 export type PropertyRow = Omit<typeof properties.$inferSelect, 'orgId'>;
 
-export const Property = createSelectSchema(properties, { translations: PropertyTranslations })
-  .omit({ orgId: true })
-  .extend({ policy: Policy });
+/** The columns a property once overrode the workspace settings with; its settings row holds them now. */
+const RETIRED = {
+  holdMinutes: true,
+  checkInTime: true,
+  checkOutTime: true,
+  taxPercent: true,
+  taxIncluded: true,
+  requireInspection: true,
+  dayClosesAt: true,
+  autoNoShow: true,
+  requiredGuestDetails: true,
+  reservationPrefix: true,
+  folioPrefix: true,
+  maintenancePrefix: true,
+  checkPrefix: true,
+} as const;
+
+export const Property = createSelectSchema(properties, { translations: PropertyTranslations }).omit(
+  { orgId: true, ...RETIRED },
+);
 
 const Timezone = z
   .string()
@@ -56,7 +67,8 @@ const Timezone = z
   .max(60)
   .refine(isTimezone, 'an IANA zone such as Asia/Ulaanbaatar');
 
-const Fields = z.object({
+// Strict, so a script still sending a setting moved to settings.update is told, not ignored.
+const Fields = z.strictObject({
   code: Code,
   name: Name,
   type: z.enum(PROPERTY_TYPES).optional(),
@@ -76,24 +88,6 @@ const Fields = z.object({
   amenities: Labels.optional(),
   policies: Text.optional(),
   translations: PropertyTranslations.optional(),
-  holdMinutes: z
-    .int()
-    .min(1)
-    .max(60 * 24 * 14)
-    .nullable()
-    .optional(),
-  checkInTime: TimeOfDay.nullable().optional(),
-  checkOutTime: TimeOfDay.nullable().optional(),
-  taxPercent: Percent.nullable().optional(),
-  taxIncluded: z.boolean().nullable().optional(),
-  requireInspection: z.boolean().nullable().optional(),
-  dayClosesAt: DayCloseTime.nullable().optional(),
-  autoNoShow: z.boolean().nullable().optional(),
-  requiredGuestDetails: RequiredGuestDetails.nullable().optional(),
-  reservationPrefix: DocumentPrefix.nullable().optional(),
-  folioPrefix: DocumentPrefix.nullable().optional(),
-  maintenancePrefix: DocumentPrefix.nullable().optional(),
-  checkPrefix: DocumentPrefix.nullable().optional(),
 });
 
 export const loadProperty = async (tx: Tx, id: string, lock?: 'share' | 'update') => {
@@ -102,8 +96,8 @@ export const loadProperty = async (tx: Tx, id: string, lock?: 'share' | 'update'
   return found((await (lock ? query.for(lock) : query))[0], 'property');
 };
 
-export const openProperty = async (tx: Tx, id: string) => {
-  const property = await loadProperty(tx, id);
+export const openProperty = async (tx: Tx, id: string, lock?: 'share' | 'update') => {
+  const property = await loadProperty(tx, id, lock);
 
   if (property.status === 'archived') {
     throw fail('WRONG_STATUS', `${property.name} is archived: it takes no new reservations`, {
@@ -114,11 +108,11 @@ export const openProperty = async (tx: Tx, id: string) => {
   return property;
 };
 
-export const rulesFor = async (tx: Tx, owner: { orgId: string }, property: PropertyRow) => {
-  const defaults = await settingsOf(tx, owner.orgId);
-
-  return { ...defaults, ...policyOf(defaults, property).values, today: todayIn(property.timezone) };
-};
+/** The settings a property works by, and its today in its own time zone. */
+export const rulesFor = async (tx: Tx, property: PropertyRow) => ({
+  ...(await settingsFor(tx, property.id)),
+  today: todayIn(property.timezone),
+});
 
 export type Rules = Awaited<ReturnType<typeof rulesFor>>;
 
@@ -172,15 +166,14 @@ const list = reads(PERMISSIONS.view)
             search: [properties.name, properties.code, properties.city],
             userId: member.userId,
           }),
+          accessibleProperties(await accessOf(tx, member)),
         ),
       );
-
-    const shown = await withPolicy(tx, member.orgId);
 
     if (!paged) {
       const items = await query.orderBy(asc(properties.status), asc(properties.name));
 
-      return { items: items.map(shown) };
+      return { items };
     }
 
     const limit = input.limit ?? 50;
@@ -192,16 +185,15 @@ const list = reads(PERMISSIONS.view)
 
     const page = pageOf(rows, limit);
 
-    return { ...page, items: page.items.map(shown), ...total };
+    return { ...page, ...total };
   });
 
 const get = reads(PERMISSIONS.view)
+  .use(inProperty('id'))
   .route({ summary: 'Get one property by id' })
   .input(z.object({ id: Id }))
   .output(Property)
-  .handler(async ({ input, context: { tx, member } }) =>
-    (await withPolicy(tx, member.orgId))(await loadProperty(tx, input.id)),
-  );
+  .handler(async ({ input, context: { tx } }) => loadProperty(tx, input.id));
 
 /**
  * A new property, and its website on the portal the member chose: a portal made in Settings ›
@@ -209,6 +201,7 @@ const get = reads(PERMISSIONS.view)
  * that fails after the property exists is logged, and Settings › Website API offers it again.
  */
 const create = callsCore(PERMISSIONS.propertyManage)
+  .use(acrossProperties)
   .route({
     summary:
       'Create a property (IANA time zone, currency code) and optionally link its website to a core portal',
@@ -227,6 +220,8 @@ const create = callsCore(PERMISSIONS.propertyManage)
 
       const made = found(saved, 'property');
 
+      await tx.insert(propertySettings).values({ orgId: member.orgId, propertyId: made.id });
+
       await publishChange(tx, member, {
         entityType: 'property',
         entityId: made.id,
@@ -234,7 +229,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
       });
 
       return {
-        property: (await withPolicy(tx, member.orgId))(made),
+        property: made,
         website: portal ? await websiteRow(tx, member.orgId, made.id) : null,
       };
     });
@@ -256,6 +251,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
   });
 
 const update = writes(PERMISSIONS.propertyManage)
+  .use(inProperty('id'))
   .route({
     summary:
       "Change a property's details; the currency changes only while nothing uses the old one",
@@ -282,10 +278,11 @@ const update = writes(PERMISSIONS.propertyManage)
       changes: fields,
     });
 
-    return (await withPolicy(tx, member.orgId))(property);
+    return property;
   });
 
 const setArchived = writes(PERMISSIONS.propertyManage)
+  .use(inProperty('id'))
   .route({
     summary:
       'Archive a property with no current or upcoming reservations so it takes no new ones, or restore it',
@@ -322,7 +319,7 @@ const setArchived = writes(PERMISSIONS.propertyManage)
       changes: { status: property.status },
     });
 
-    return (await withPolicy(tx, member.orgId))(property);
+    return property;
   });
 
 export const propertyProcedures = { list, get, create, update, setArchived };

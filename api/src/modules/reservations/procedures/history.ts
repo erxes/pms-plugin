@@ -9,6 +9,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 
 const HistoryEntry = z.object({
   /** The old system's id for the line, so a rerun adds it once. */
@@ -23,11 +24,12 @@ const HistoryEntry = z.object({
 // Straight onto the reservation's timeline: core publishes no event, so no automation,
 // webhook or notification sees a booking's past again.
 const importHistory = callsCore(PERMISSIONS.reservationImport)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       "Add a reservation's history from an old system to its timeline, keeping each line's time; a rerun adds nothing twice",
   })
-  .input(z.object({ id: Id, entries: z.array(HistoryEntry).max(200) }))
+  .input(Within.extend({ id: Id, entries: z.array(HistoryEntry).max(200) }))
   .output(z.object({ added: z.number().int(), skipped: z.number().int() }))
   .handler(async ({ input, context: { member } }) => {
     const [reservation] = await withOrg(member.orgId, (tx) =>
@@ -63,10 +65,11 @@ const importHistory = callsCore(PERMISSIONS.reservationImport)
 // Takes imported lines back off a timeline, by the keys they were imported with. The
 // reservation may be gone already; a line that is not there is skipped.
 const removeHistory = callsCore(PERMISSIONS.reservationImport)
+  .use(ofRecord('reservation'))
   .route({
     summary: "Remove lines imported with reservation.importHistory from a reservation's timeline",
   })
-  .input(z.object({ id: Id, keys: z.array(Id).max(200) }))
+  .input(Within.extend({ id: Id, keys: z.array(Id).max(200) }))
   .output(z.object({ removed: z.number().int() }))
   .handler(async ({ input, context: { member } }) => {
     const client = core.forOrg(member.orgId);

@@ -75,7 +75,7 @@ const pricesOf = (plans: RatePlanRow[], types: RoomTypeRow[], rules: RateRow[], 
 
 const loadListing = async (tx: Tx, owner: { orgId: string }, propertyId: string) => {
   const property = await loadProperty(tx, propertyId);
-  const rules = await rulesFor(tx, owner, property);
+  const rules = await rulesFor(tx, property);
 
   const types = await tx
     .select(roomTypeColumns)

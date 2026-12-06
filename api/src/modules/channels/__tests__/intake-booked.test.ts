@@ -87,8 +87,12 @@ const deliverRaw = async (
   return status;
 };
 
-const reservationOf = async (client: ReturnType<typeof clientAs>, revision: ChannexRevision) => {
-  const booking = await bookingOf(client, revision);
+const reservationOf = async (
+  client: ReturnType<typeof clientAs>,
+  connected: Connected,
+  revision: ChannexRevision,
+) => {
+  const booking = await bookingOf(client, connected, revision);
 
   return client.reservation.get({ id: booking.reservations[0]?.id ?? '' });
 };
@@ -102,7 +106,7 @@ describe('an OTA room PMS books', () => {
       checkout_date: room.checkin_date,
     }));
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
       state: 'needs_attention',
       issue: { code: 'CHECK_OUT_BEFORE_CHECK_IN' },
       reservations: [],
@@ -117,7 +121,7 @@ describe('an OTA room PMS books', () => {
       occupancy: { adults: 0, children: 2, infants: 0 },
     }));
 
-    await expect(reservationOf(client, revision)).resolves.toMatchObject({
+    await expect(reservationOf(client, connected, revision)).resolves.toMatchObject({
       adults: 1,
       children: 2,
     });
@@ -131,7 +135,7 @@ describe('an OTA room PMS books', () => {
       days: { [daysFromNow(10)]: decimal(80_000), [daysFromNow(11)]: decimal(120_000) },
     }));
 
-    const reservation = await reservationOf(client, revision);
+    const reservation = await reservationOf(client, connected, revision);
 
     expect(reservation.totalAmount).toBe(200_000);
     expect(reservation.price.nights.map((night) => night.price + night.tax)).toEqual([
@@ -148,7 +152,7 @@ describe('an OTA room PMS books', () => {
       amount: decimal(300_000),
     }));
 
-    const reservation = await reservationOf(client, revision);
+    const reservation = await reservationOf(client, connected, revision);
 
     expect(reservation.totalAmount).toBe(300_000);
     expect(reservation.price.nights.map((night) => night.price + night.tax)).toEqual([
@@ -164,7 +168,7 @@ describe('an OTA room PMS books', () => {
       days: { [daysFromNow(10)]: decimal(200_000) },
     }));
 
-    const reservation = await reservationOf(client, revision);
+    const reservation = await reservationOf(client, connected, revision);
 
     expect(reservation.totalAmount).toBe(200_000);
     expect(reservation.price.nights.map((night) => night.price + night.tax)).toEqual([
@@ -181,7 +185,7 @@ describe('an OTA room PMS books', () => {
       amount: decimal(0),
     }));
 
-    const reservation = await reservationOf(client, revision);
+    const reservation = await reservationOf(client, connected, revision);
 
     expect(reservation.totalAmount).toBe(160_000);
     expect(reservation.price.nights.map((night) => night.price + night.tax)).toEqual([
@@ -195,7 +199,7 @@ describe('an OTA room PMS books', () => {
 
     await deliverRevision(address(), org, connected, revision);
 
-    const reservation = await reservationOf(client, revision);
+    const reservation = await reservationOf(client, connected, revision);
 
     expect(reservation.customerId).toEqual(expect.any(String));
     expect(reservation.guests).toEqual([
@@ -225,7 +229,7 @@ describe('an OTA booking with more rooms than a night has', () => {
 
     await deliverRaw(org, connected, { ...revision, ota_name: null, unique_id: null });
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     const oversold = (await eventsOf(org)).filter(
       (event) => event.type === 'pms.inventory.oversold',

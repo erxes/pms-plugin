@@ -89,6 +89,7 @@ export const eventOf = async (tx: Tx, member: PluginMember, order: OrderRow) => 
 
   return {
     orgId: member.orgId,
+    propertyId: order.propertyId,
     entityType: 'service_order' as const,
     entityId: order.id,
     customerId,

@@ -7,6 +7,7 @@ import { withOrg } from '#/db/client.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { fail, found, fromCore } from '#/lib/errors.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { logger } from '#/runtime/logger.ts';
@@ -41,11 +42,12 @@ const Receipt = z.object({
 
 /** The folio's receipts, newest first: the active one has no `inactiveAt`. */
 const list = readsCore(PERMISSIONS.folioView)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       "List a folio's eBarimt tax receipts from core, newest first; the active one has no inactiveAt",
   })
-  .input(z.object({ folioId: Id }))
+  .input(Within.extend({ folioId: Id }))
   .output(z.array(Receipt))
   .handler(async ({ input, context: { member } }) => {
     const page = await core
@@ -57,12 +59,17 @@ const list = readsCore(PERMISSIONS.folioView)
 
 /** Who a payment's receipt is for, or that it gets none: core replaces or returns an issued one. */
 const setBuyer = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
       "Set who a gateway payment's eBarimt receipt is for, or turn it off; core reissues or returns it",
   })
   .input(
-    z.object({ paymentId: Id, taxBuyer: TaxBuyer.optional(), taxReceipt: z.boolean().optional() }),
+    Within.extend({
+      paymentId: Id,
+      taxBuyer: TaxBuyer.optional(),
+      taxReceipt: z.boolean().optional(),
+    }),
   )
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {
@@ -93,10 +100,11 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
  * before then is one this replaces. Payments taken at the desk also wait from then.
  */
 const resend = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary: "Send a payment's failed eBarimt receipt to the tax service again through core",
   })
-  .input(z.object({ paymentId: Id }))
+  .input(Within.extend({ paymentId: Id }))
   .output(z.object({ ok: z.literal(true), requestedAt: z.date() }))
   .handler(async ({ input, context: { member } }) => {
     const payment = await withOrg(member.orgId, (tx) => loadPayment(tx, input.paymentId));
@@ -123,11 +131,12 @@ const resend = callsCore(PERMISSIONS.paymentManage)
  * time: read again while a receipt is on its way, as `folio.get` is too much to read that often.
  */
 const states = reads(PERMISSIONS.folioView)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       "Get where each of a folio's payments is with its eBarimt receipt, from PMS, and the server time",
   })
-  .input(z.object({ folioId: Id }))
+  .input(Within.extend({ folioId: Id }))
   .output(
     z.object({
       now: z.date(),
@@ -170,11 +179,12 @@ const states = reads(PERMISSIONS.folioView)
  * whose property's config, else the organisation's default, is on. Otherwise none comes.
  */
 const issuer = readsCore(PERMISSIONS.folioView)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       "Get whether core issues eBarimt receipts for a folio's payments: an active eBarimt config and tögrög",
   })
-  .input(z.object({ folioId: Id }))
+  .input(Within.extend({ folioId: Id }))
   .output(z.object({ issues: z.boolean() }))
   .handler(async ({ input, context: { member } }) => {
     const { folio, ebarimtId } = await withOrg(member.orgId, async (tx) => {
@@ -208,34 +218,58 @@ const receiptFailed = (error: unknown): never => {
   return fromCore('eBarimt', 'receipt')(error);
 };
 
+/** A receipt not issued for the folio is `NOT_FOUND`, so one folio never reaches another's. */
+type Ebarimt = ReturnType<typeof core.forOrg>['ebarimt'];
+
+const assertOnFolio = async (
+  ebarimt: Ebarimt,
+  folioId: string,
+  id: string,
+  cursor?: string,
+): Promise<void> => {
+  const page = await ebarimt.receipts({ referenceId: folioId, limit: 100, cursor });
+
+  if (page.data.some((receipt) => receipt.id === id)) return;
+
+  const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+
+  if (next === null) {
+    throw fail('NOT_FOUND', 'No such receipt on this folio', { record: 'receipt' });
+  }
+
+  return assertOnFolio(ebarimt, folioId, id, next);
+};
+
 /** An issued receipt as a whole HTML page, in the organisation's print template. */
 const print = readsCore(PERMISSIONS.folioView)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
-      "Get an issued eBarimt receipt as a full HTML page in the organisation's print template",
+      "Get one of a folio's issued eBarimt receipts as a full HTML page in the organisation's print template",
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ folioId: Id, id: Id }))
   .output(PrintedReceipt)
-  .handler(({ input, context: { member } }) =>
-    core.forOrg(member.orgId).ebarimt.printReceipt({ id: input.id }).catch(receiptFailed),
-  );
+  .handler(async ({ input, context: { member } }) => {
+    const ebarimt = core.forOrg(member.orgId).ebarimt;
+
+    await assertOnFolio(ebarimt, input.folioId, input.id);
+
+    return ebarimt.printReceipt({ id: input.id }).catch(receiptFailed);
+  });
 
 /** Emails one of the folio's issued receipts, its QR code inline. */
 const email = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
       "Email one of a folio's issued eBarimt receipts, QR code inline, to an address through core",
   })
-  .input(z.object({ id: Id, folioId: Id, to: z.email().max(320) }))
+  .input(Within.extend({ id: Id, folioId: Id, to: z.email().max(320) }))
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ input, context: { member } }) => {
     const ebarimt = core.forOrg(member.orgId).ebarimt;
-    const page = await ebarimt.receipts({ referenceId: input.folioId, limit: 100 });
 
-    if (!page.data.some((receipt) => receipt.id === input.id)) {
-      throw fail('NOT_FOUND', 'No such receipt on this folio', { record: 'receipt' });
-    }
-
+    await assertOnFolio(ebarimt, input.folioId, input.id);
     await ebarimt.emailReceipt({ id: input.id, to: input.to }).catch(receiptFailed);
     await withOrg(member.orgId, (tx) =>
       recordAudit(tx, {
@@ -258,11 +292,12 @@ const email = callsCore(PERMISSIONS.paymentManage)
  * payment itself was refunded or removed. A receipt in step is kept, so asking twice is safe.
  */
 const issue = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
       'Issue the eBarimt receipt of a cash, card or bank transfer payment through core, once',
   })
-  .input(z.object({ paymentId: Id }))
+  .input(Within.extend({ paymentId: Id }))
   .output(FolioPayment)
   .handler(async ({ input, context: { member } }) => {
     const { receiptGroupId } = await withOrg(member.orgId, async (tx) => {

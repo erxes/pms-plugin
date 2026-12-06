@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { wrongProperty } from '#/test/estate.ts';
+import { missing } from '#/test/folio.ts';
 import {
   clientAs,
   type Client,
@@ -112,7 +114,9 @@ describe('service orders', () => {
       createdBy: `user-${org}`,
       folioItemId: null,
     });
-    await expect(client.serviceOrder.list({ reservationId: reservation.id })).resolves.toEqual({
+    const { propertyId, id: reservationId } = reservation;
+
+    await expect(client.serviceOrder.list({ propertyId, reservationId })).resolves.toEqual({
       items: [
         expect.objectContaining({
           id: order.id,
@@ -145,27 +149,25 @@ describe('service orders', () => {
     await client.stay.checkOut({ id: stay.id, leaveBalance: true });
 
     await expect(order()).rejects.toMatchObject({ code: 'NOT_IN_HOUSE' });
-    const listed = client.serviceOrder.list({ reservationId: reservation.id });
+
+    const { propertyId, id: reservationId } = reservation;
+    const listed = client.serviceOrder.list({ propertyId, reservationId });
 
     await expect(listed).resolves.toEqual({ items: [], nextCursor: null, totalCount: 0 });
   });
 
   it('refuses a service off the menu or on another property’s menu', async () => {
     const { client, product, massage, reservation } = await inHouse();
-    const elsewhere = await hotel(client);
-
-    const theirs = await client.service.create({
-      propertyId: elsewhere.property.id,
-      productId: product.id,
-    });
+    const { property } = await hotel(client);
+    const theirs = await client.service.create({ propertyId: property.id, productId: product.id });
 
     await client.service.update({ id: massage.id, active: false });
 
-    for (const serviceId of [massage.id, theirs.id]) {
-      await expect(
-        client.serviceOrder.create({ reservationId: reservation.id, serviceId }),
-      ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'service' } });
-    }
+    const order = (serviceId: string) =>
+      client.serviceOrder.create({ reservationId: reservation.id, serviceId });
+
+    await expect(order(massage.id)).rejects.toMatchObject(missing('service'));
+    await expect(order(theirs.id)).rejects.toMatchObject(wrongProperty('serviceId'));
   });
 
   it('refuses an order when the menu’s currency is no longer the stay’s', async () => {
@@ -322,8 +324,9 @@ describe('service orders', () => {
 
   it('shows what the folio was charged where tax comes on top of the price', async () => {
     const { client, place, massage, reservation } = await inHouse();
+    const tax = { taxPercent: 10, taxIncluded: false };
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({ propertyId: place.property.id, ...tax });
 
     const order = await client.serviceOrder.create({
       reservationId: reservation.id,

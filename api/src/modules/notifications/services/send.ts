@@ -1,18 +1,14 @@
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
+import { inProperty, linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
 import { hashed } from '../queries/facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { messageOf } from '../utils/messages.ts';
 import { type Message, NoticeEvent } from '../types/model.ts';
-import {
-  MANAGERS,
-  type NoticeKey,
-  type NoticeRule,
-  noticesFor,
-  responsibleOf,
-} from '../rules/notices.ts';
+import { MANAGERS } from '#/modules/access/rules/roles.ts';
+import { colleaguesIn } from '#/modules/access/services/access.ts';
+import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
 import { refusedIsDone } from '../utils/refused.ts';
@@ -37,6 +33,8 @@ const responsiblePeople = (notice: NoticeKey, event: NoticeEvent, message: Messa
 };
 
 export interface Due {
+  /** The property it is about: only members who may work there hear of it. */
+  propertyId: string;
   notice: NoticeKey;
   rule: NoticeRule;
   message: Message;
@@ -45,7 +43,7 @@ export interface Due {
 
 const dueNotices = (orgId: string, event: NoticeEvent, notices: NoticeKey[]) =>
   withOrg(orgId, async (tx) => {
-    const rules = await savedRules(tx);
+    const rules = await savedRules(tx, event.propertyId);
     const due: Due[] = [];
 
     await inOrder(notices, async (notice) => {
@@ -61,14 +59,20 @@ const dueNotices = (orgId: string, event: NoticeEvent, notices: NoticeKey[]) =>
         ? responsiblePeople(notice, event, message).flatMap((id) => (id ? [id] : []))
         : [];
 
-      due.push({ notice, rule, message, people });
+      due.push({ propertyId: event.propertyId, notice, rule, message, people });
     });
 
     return due;
   });
 
-const activeMembers = async (
+/**
+ * The active members core lists for the query who may work in the property, page by page, until
+ * `MAX_RECIPIENTS` of them are found. Filtering each page first keeps members of this property
+ * that core lists late.
+ */
+const membersIn = async (
   orgId: string,
+  propertyId: string,
   query: { ids?: string; role?: string },
   cursor?: string,
   found: string[] = [],
@@ -77,18 +81,24 @@ const activeMembers = async (
     .forOrg(orgId)
     .users.list({ ...query, isActive: true, limit: PAGE, cursor });
 
-  const all = [...found, ...page.data.map((user) => user.id)];
+  const here = await colleaguesIn(
+    orgId,
+    page.data.map(({ id, role }) => ({ id, role })),
+    propertyId,
+  );
+
+  const all = [...found, ...here];
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
 
-  return next && all.length < MAX_RECIPIENTS ? activeMembers(orgId, query, next, all) : all;
+  return next && all.length < MAX_RECIPIENTS ? membersIn(orgId, propertyId, query, next, all) : all;
 };
 
-const chunks = (ids: string[]) =>
+const chunks = <Item>(ids: Item[]) =>
   Array.from({ length: Math.ceil(ids.length / PAGE) }, (_, index) =>
     ids.slice(index * PAGE, (index + 1) * PAGE),
   );
 
-const recipientsOf = async (orgId: string, { rule, people }: Due) => {
+const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) => {
   const named = [...new Set([...rule.userIds, ...people])];
 
   // A notice for the person responsible, when there is nobody (a task nobody was given), goes
@@ -96,8 +106,8 @@ const recipientsOf = async (orgId: string, { rule, people }: Due) => {
   const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
 
   const groups = await Promise.all([
-    ...chunks(named).map((ids) => activeMembers(orgId, { ids: ids.join(',') })),
-    ...roles.map((role) => activeMembers(orgId, { role })),
+    ...chunks(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
+    ...roles.map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 
   return [...new Set(groups.flat())].slice(0, MAX_RECIPIENTS);
@@ -116,7 +126,9 @@ const send = async (orgId: string, due: Due, actorUserId: string | null) => {
     kind: due.notice,
     title: message.title.slice(0, 200),
     body: message.body?.slice(0, 2000),
-    link: message.link ?? linkOf(message.entity),
+    link: message.link
+      ? inProperty(message.link, due.propertyId)
+      : linkOf({ ...message.entity, propertyId: due.propertyId }),
     data: { text: message.text },
     dedupeKey: hashed(message.dedupeKey),
     entityType: timelineOf(message.entity.entityType),

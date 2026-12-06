@@ -9,7 +9,11 @@ const restaurant = async () => {
   const client = clientAs(org);
   const place = await hotel(client);
 
-  await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+  await client.settings.update({
+    propertyId: place.property.id,
+    taxPercent: 10,
+    taxIncluded: false,
+  });
 
   const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Restaurant' });
   const [table] = await client.outlet.addTables({ outletId: outlet.id, names: ['1'] });
@@ -100,7 +104,7 @@ const at = (hour: number) => new Date(Date.UTC(2030, 0, 15, hour));
 
 describe('seating a booked party', () => {
   it('seats them on the check already open at their table', async () => {
-    const { client, tableId, hallId, withLines, tea } = await restaurant();
+    const { client, place, tableId, hallId, withLines, tea } = await restaurant();
 
     const booking = await client.tableBooking.create({
       hallId,
@@ -116,7 +120,9 @@ describe('seating a booked party', () => {
     const seated = await client.tableBooking.setStatus({ id: booking.id, status: 'seated' });
 
     expect(seated.checkId).toBe(waiting.id);
-    await expect(client.check.list({ statuses: ['open'] })).resolves.toMatchObject({
+    await expect(
+      client.check.list({ propertyId: place.property.id, statuses: ['open'] }),
+    ).resolves.toMatchObject({
       items: [{ id: waiting.id }],
     });
   });

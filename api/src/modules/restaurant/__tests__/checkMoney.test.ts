@@ -195,9 +195,9 @@ describe('charging a check to a room', () => {
     await expect(
       client.check.chargeToRoom({ id: there.id, reservationId: reservation.id }),
     ).rejects.toMatchObject({
-      code: 'WRONG_PROPERTY',
-      message: `Reservation ${reservation.number} is at another property`,
-      data: { field: 'reservationId' },
+      code: 'NOT_FOUND',
+      message: 'No such reservation',
+      data: { record: 'reservation' },
     });
 
     const check = await withLines([soup.id]);

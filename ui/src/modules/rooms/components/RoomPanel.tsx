@@ -123,7 +123,7 @@ const RoomDetailOf = ({ room }: { room: Room }) => {
   return (
     <WithActions
       actions={useDetailActions(room)}
-      top={<RecordNotes subject={{ type: 'room', id: room.id }} />}
+      top={<RecordNotes subject={{ type: 'room', id: room.id }} propertyId={room.propertyId} />}
     >
       <RoomForm
         key={room.updatedAt.toString()}

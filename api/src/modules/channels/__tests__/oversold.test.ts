@@ -47,7 +47,11 @@ describe('two OTAs selling the last room together', () => {
     await deliverRevision(address(), org, connected, expedia);
     await runQueuedJobs(org);
 
-    const taken = await Promise.all([bookingOf(client, booking), bookingOf(client, expedia)]);
+    const taken = await Promise.all([
+      bookingOf(client, connected, booking),
+      bookingOf(client, connected, expedia),
+    ]);
+
     const ids = taken.map(({ reservations }) => reservations[0]?.id ?? '');
 
     expect(taken.map(({ state, reservations }) => [state, reservations[0]?.status])).toEqual([
@@ -101,7 +105,7 @@ describe('an OTA booking the desk would refuse', () => {
 
     await deliverRevision(address(), org, connected, booking);
 
-    await expect(bookingOf(client, booking)).resolves.toMatchObject({
+    await expect(bookingOf(client, connected, booking)).resolves.toMatchObject({
       state: 'applied',
       issue: null,
       reservations: [{ status: 'confirmed', checkIn: daysFromNow(10), totalAmount: 200_000 }],

@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, desc, eq, inArray, or, type SQLWrapper, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, or, type SQLWrapper, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { notes } from '#/db/schema/notes.ts';
@@ -52,9 +52,9 @@ const audit = (
 export const addNote = async (
   tx: Tx,
   member: PluginMember | null,
-  input: { subject: NoteSubject; body: string; important?: boolean },
+  input: { subject: NoteSubject; body: string; important?: boolean; propertyId?: string },
 ): Promise<Note> => {
-  const record = await subjectOf(tx, input.subject);
+  const record = await subjectOf(tx, input.subject, input.propertyId);
   const orgId = member?.orgId ?? (await orgOf(tx));
 
   const [saved] = await tx
@@ -126,7 +126,7 @@ const lockNote = async (tx: Tx, id: string) => {
   const { propertyId, ...rest } = found(row, 'note');
   const note = noteOf(rest);
 
-  const record: SubjectRecord = (await recordOf(tx, note.subject)) ?? {
+  const record: SubjectRecord = (await recordOf(tx, note.subject, propertyId ?? undefined)) ?? {
     propertyId,
     label: '',
     target: propertyId
@@ -189,14 +189,22 @@ export const removeNotesOf = (tx: Tx, type: SubjectType, ids: string[] | SQLWrap
 export const removePropertyNotes = (tx: Tx, propertyId: string) =>
   tx.delete(notes).where(eq(notes.propertyId, propertyId));
 
-/** The notes of each subject, important first, then the latest change first. */
-export const notesOf = async (tx: Tx, subjects: NoteSubject[]) => {
+/**
+ * The notes of each subject kept at `propertyId` or, for a guest, at none, important first, then
+ * the latest change first.
+ */
+export const notesOf = async (tx: Tx, subjects: NoteSubject[], propertyId: string) => {
   const rows = await tx
     .select(noteColumns)
     .from(notes)
     .where(
-      or(
-        ...subjects.map((one) => and(eq(notes.subjectType, one.type), eq(notes.subjectId, one.id))),
+      and(
+        or(isNull(notes.propertyId), eq(notes.propertyId, propertyId)),
+        or(
+          ...subjects.map((one) =>
+            and(eq(notes.subjectType, one.type), eq(notes.subjectId, one.id)),
+          ),
+        ),
       ),
     )
     .orderBy(desc(notes.important), desc(notes.updatedAt), desc(notes.id));

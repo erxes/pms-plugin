@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import type { Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import { keySchema, type KeyValues } from '@/channels/forms/keySchema.ts';
 import type { ChannelAccount } from '@/channels/types/channel.ts';
@@ -29,6 +30,8 @@ export const useKeyForm = (account: ChannelAccount | null, disabled: boolean) =>
   );
 
   const submit = form.handleSubmit((values) => save.mutate(values));
+
+  useUnsaved(form.formState.isDirty);
 
   return { form, submit, saving: save.isPending };
 };

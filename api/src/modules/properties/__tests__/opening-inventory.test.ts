@@ -50,7 +50,10 @@ it('opens 200 rooms under three types with their own prices and rolls back a con
   ).rejects.toMatchObject({ code: 'BATCH_TAKEN' });
   expect((await client.roomType.list({ propertyId })).items).toHaveLength(3);
   expect((await client.rate.list({ ratePlanId: plan?.id ?? '' })).items).toHaveLength(3);
-  expect((await clientAs(newOrg()).roomType.list({ propertyId })).items).toEqual([]);
+  await expect(clientAs(newOrg()).roomType.list({ propertyId })).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+    data: { record: 'property' },
+  });
 });
 
 it('checks the rooms and prices of every type in a mixed batch and permits unpriced rooms', async () => {

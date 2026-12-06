@@ -5,6 +5,7 @@ import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders } from '#/db/schema/services.ts';
 import { Id } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import {
   acceptOrder,
   assertIn,
@@ -27,8 +28,9 @@ const RoomOrder = ServiceOrder.pick({
 }).extend({ roomNumber: z.string().nullable(), reservationNumber: z.string() });
 
 const roomOrders = reads(PERMISSIONS.kitchenWork)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: 'List outstanding room service for an outlet, oldest first' })
-  .input(z.object({ outletId: Id }))
+  .input(Within.extend({ outletId: Id }))
   .output(z.array(RoomOrder))
   .handler(({ input, context: { tx } }) =>
     tx
@@ -52,8 +54,9 @@ const roomOrders = reads(PERMISSIONS.kitchenWork)
   );
 
 const markRoomOrder = writes(PERMISSIONS.kitchenWork)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: 'Start cooking a room order or mark it ready for delivery' })
-  .input(z.object({ outletId: Id, id: Id, status: z.enum(['accepted', 'ready']) }))
+  .input(Within.extend({ outletId: Id, id: Id, status: z.enum(['accepted', 'ready']) }))
   .output(RoomOrder.pick({ id: true, status: true }))
   .handler(async ({ input, context: { tx, member } }) => {
     const order = await lockOrder(tx, input.id, eq(serviceOrders.kitchenOutletId, input.outletId));

@@ -7,6 +7,7 @@ import { lockKey, type Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { holds } from '#/db/schema/reservations.ts';
 import { reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { openProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, IdempotencyKey, Short } from '#/lib/validation.ts';
@@ -73,13 +74,20 @@ export const placeHold = async (
       .from(holds)
       .where(eq(holds.idempotencyKey, request.idempotencyKey));
 
+    // The key is the organisation's; a hold it names in another property is not this caller's.
+    if (same && same.propertyId !== property.id) {
+      throw fail('TAKEN', 'That idempotencyKey was used for another hold', {
+        field: 'idempotencyKey',
+      });
+    }
+
     if (same) return same;
   }
 
   if (roomType.propertyId !== property.id)
     throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   assertDates(request, rules.today);
   await assertAvailable(tx, { ...request, roomType });
@@ -98,6 +106,7 @@ export const placeHold = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: hold.propertyId,
     type: 'pms.inventory_hold.created',
     entityType: 'hold',
     entityId: hold.id,
@@ -119,6 +128,7 @@ export const releaseHold = async (tx: Tx, member: PluginMember, id: string) => {
   if (released) {
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: released.propertyId,
       type: 'pms.inventory_hold.released',
       entityType: 'hold',
       entityId: released.id,
@@ -164,6 +174,7 @@ export const convertHold = async (
   await tx.update(holds).set({ status: 'confirmed', reservationId }).where(eq(holds.id, hold.id));
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: hold.propertyId,
     type: 'pms.inventory_hold.confirmed',
     entityType: 'hold',
     entityId: hold.id,
@@ -174,6 +185,7 @@ export const convertHold = async (
 };
 
 const create = writes(PERMISSIONS.reservationManage)
+  .use(inProperty())
   .route({
     summary:
       'Hold one room of a room type for YYYY-MM-DD dates for some minutes so it cannot be sold meanwhile',
@@ -183,14 +195,16 @@ const create = writes(PERMISSIONS.reservationManage)
   .handler(async ({ input, context: { tx, member } }) => placeHold(tx, member, input));
 
 const get = reads(PERMISSIONS.reservationView)
+  .use(ofRecord('hold'))
   .route({ summary: 'Get one inventory hold, with whether it still keeps its room' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx } }) => loadHold(tx, input.id));
 
 const release = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('hold'))
   .route({ summary: 'Release an inventory hold so its room is for sale again' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Hold)
   .handler(async ({ input, context: { tx, member } }) => {
     const hold = await loadHold(tx, input.id);

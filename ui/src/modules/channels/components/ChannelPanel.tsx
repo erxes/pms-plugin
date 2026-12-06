@@ -20,7 +20,9 @@ export const ChannelTitle = ({ contentId }: TRecordSlotProps) => {
 const Overview = ({ channel }: { channel: Channel }) => (
   <WithActions
     actions={useChannelActions(channel)}
-    top={<RecordNotes subject={{ type: 'channel', id: channel.id }} />}
+    top={
+      <RecordNotes subject={{ type: 'channel', id: channel.id }} propertyId={channel.propertyId} />
+    }
   >
     <ChannelFacts channel={channel} />
   </WithActions>

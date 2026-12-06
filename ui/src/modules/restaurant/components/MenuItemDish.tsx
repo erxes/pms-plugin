@@ -193,7 +193,9 @@ export const SoldAtSection = ({ item, editable }: { item: OutletItem; editable: 
   const { open } = useOpenRecord();
 
   const lines = useQuery(
-    orpc.outlet.menu.queryOptions({ input: { productId: item.productId, limit: 50 } }),
+    orpc.outlet.menu.queryOptions({
+      input: { propertyId: item.propertyId, productId: item.productId, limit: 50 },
+    }),
   );
 
   const all = lines.data?.items ?? [];

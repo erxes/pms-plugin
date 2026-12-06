@@ -163,13 +163,6 @@ describe('room service at the kitchen', () => {
 
   it('limits routing to active outlets of the property and kitchen work to its permission and tenant', async () => {
     const { client, org, cook, outlet, soup, reservation } = await kitchen();
-    const elsewhere = await hotel(client);
-
-    const wrong = await client.outlet.create({
-      propertyId: elsewhere.property.id,
-      name: 'Outside',
-    });
-
     const desk = clientAs(org, ['pms.service.work', 'pms.service.view']);
     const foreign = clientAs(newOrg());
 
@@ -178,16 +171,30 @@ describe('room service at the kitchen', () => {
       serviceId: soup.id,
     });
 
+    const elsewhere = await hotel(client);
+
+    const wrong = await client.outlet.create({
+      propertyId: elsewhere.property.id,
+      name: 'Outside',
+    });
+
     const input = { id, outletId: outlet.id, status: 'accepted' } as const;
     await expect(desk.kitchen.roomOrders(input)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(desk.kitchen.markRoomOrder(input)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(desk.service.update({ id: soup.id, kitchenOutletId: null })).rejects.toMatchObject(
       { code: 'NOT_ALLOWED' },
     );
-    await expect(foreign.kitchen.roomOrders(input)).resolves.toEqual([]);
+    await expect(foreign.kitchen.roomOrders(input)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'outlet' },
+    });
     await expect(foreign.kitchen.markRoomOrder(input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    // The cook, assigned nowhere, may not work in the second hotel; the owner finds no order there.
     await expect(
       cook.kitchen.markRoomOrder({ ...input, outletId: wrong.id }),
+    ).rejects.toMatchObject({ code: 'PROPERTY_ACCESS' });
+    await expect(
+      client.kitchen.markRoomOrder({ ...input, outletId: wrong.id }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     await expect(
       client.service.update({ id: soup.id, kitchenOutletId: wrong.id }),

@@ -9,6 +9,7 @@ import type { CONNECTION_STATUSES } from '#/db/schema/channels.ts';
 import { channelConnections, channelRateMaps, channelRoomMaps } from '#/db/schema/channels.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { ADAPTERS } from '../adapters.ts';
 import { accountOf, asked, reportState } from '../services/accounts.ts';
@@ -91,12 +92,13 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
 };
 
 const activate = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
   .route({
     summary:
       'Starts selling a connection: PMS sends its rooms, prices and restrictions for 500 nights and takes its bookings',
     spec: forPeople,
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(({ input, context: { member } }) =>
     move(member, {
@@ -108,10 +110,11 @@ const activate = callsCore(PERMISSIONS.channelManage)
   );
 
 const pause = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
   .route({
     summary: 'Stops selling: PMS sends no rooms for sale until the connection is activated again',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(({ input, context: { member } }) =>
     move(member, {
@@ -123,8 +126,9 @@ const pause = callsCore(PERMISSIONS.channelManage)
   );
 
 const sync = writes(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
   .route({ summary: 'Sends every night again, not only the ones that changed' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(async ({ input, context: { tx, member } }) => {
     const connection = await loadConnection(tx, input.id, 'update');
@@ -143,13 +147,14 @@ const sync = writes(PERMISSIONS.channelManage)
   });
 
 const screen = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
   .route({
     summary:
       'A one-time link to the channel manager’s screen where the hotel connects OTAs such as Trip.com',
     spec: forPeople,
   })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       language: z
         .string()

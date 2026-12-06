@@ -5,6 +5,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { Day, Id } from '#/lib/validation.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import {
   byHourOn,
   byMethodOn,
@@ -38,6 +39,7 @@ const Summary = z.object({
  * sold most, by outlet, by hour and by how it was paid, and what is open now.
  */
 export const summary = reads(PERMISSIONS.checkView)
+  .use(inProperty())
   .route({
     summary:
       "Add up a property's restaurant day: sales by item, outlet and hour, and payments by method",

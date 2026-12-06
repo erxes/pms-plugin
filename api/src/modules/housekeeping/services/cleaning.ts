@@ -9,6 +9,7 @@ import { writes } from '#/orpc.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { changeRoomStatus, lockRoom, type RoomStatus } from '#/modules/rooms/services/status.ts';
 import { Id, Text } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import {
   assertTaskIn,
   Checklist,
@@ -53,19 +54,20 @@ const cleanedSince = async (tx: Tx, task: TaskRow) => {
 };
 
 export const complete = writes(PERMISSIONS.housekeepingWork)
+  .use(ofRecord('housekeepingTask'))
   .route({
     summary:
       'Finish a cleaning task; marks a dirty room clean, or awaits inspection if the property requires it',
   })
-  .input(z.object({ id: Id, checklist: Checklist.optional(), notes: Text.optional() }))
+  .input(Within.extend({ id: Id, checklist: Checklist.optional(), notes: Text.optional() }))
   .output(Task)
-  .handler(async ({ input: { id, ...result }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...result }, context: { tx, member } }) => {
     const task = await lockTask(tx, id);
 
     assertTaskIn(task, ['open', 'in_progress']);
 
     const property = await loadProperty(tx, task.propertyId);
-    const { requireInspection } = await rulesFor(tx, member, property);
+    const { requireInspection } = await rulesFor(tx, property);
 
     const done = await saveTask(tx, id, {
       ...result,
@@ -86,6 +88,7 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
 
     await publishEvent(tx, {
       orgId: member.orgId,
+      propertyId: done.propertyId,
       type: 'pms.housekeeping.task_completed',
       entityType: 'housekeeping_task',
       entityId: done.id,
@@ -106,11 +109,12 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
   });
 
 export const inspect = writes(PERMISSIONS.housekeepingInspect)
+  .use(ofRecord('housekeepingTask'))
   .route({
     summary:
       'Pass or fail a cleaned task awaiting inspection; a pass marks the room inspected, a fail reopens it',
   })
-  .input(z.object({ id: Id, passed: z.boolean(), notes: Text.optional() }))
+  .input(Within.extend({ id: Id, passed: z.boolean(), notes: Text.optional() }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
     const task = await lockTask(tx, input.id);
@@ -147,11 +151,12 @@ export const inspect = writes(PERMISSIONS.housekeepingInspect)
   });
 
 export const reopen = writes(PERMISSIONS.housekeepingInspect)
+  .use(ofRecord('housekeepingTask'))
   .route({
     summary:
       'Reopen a done or awaiting-inspection task and mark its room dirty unless it was cleaned again since',
   })
-  .input(z.object({ id: Id, notes: Text.optional() }))
+  .input(Within.extend({ id: Id, notes: Text.optional() }))
   .output(Task)
   .handler(async ({ input, context: { tx, member } }) => {
     const task = await lockTask(tx, input.id);

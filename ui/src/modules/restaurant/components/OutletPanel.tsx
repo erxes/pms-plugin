@@ -136,7 +136,7 @@ export const OutletDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOutlet(contentId)}>
     {(outlet) => (
       <>
-        <RecordNotes subject={{ type: 'outlet', id: outlet.id }} />
+        <RecordNotes subject={{ type: 'outlet', id: outlet.id }} propertyId={outlet.propertyId} />
         <OutletForm key={outlet.updatedAt.toString()} outlet={outlet} />
       </>
     )}

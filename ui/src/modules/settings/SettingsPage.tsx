@@ -1,18 +1,21 @@
 import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button, cn, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
+import { useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
+import { settingsFormKey, settingsHeading } from '@/settings/utils/settingsHeader.ts';
 import { sectionOf } from '@/settings/utils/sections.ts';
 import { SettingsForm } from '@/settings/components/form/SettingsForm.tsx';
 import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
 import { BankTransferCard } from '@/settings/components/payments/BankTransferCard.tsx';
 import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
+import { StaffAssignments } from '@/settings/components/staff/StaffAssignments.tsx';
 
 const Loading = () => (
   <div className="flex flex-col gap-4">
@@ -22,7 +25,13 @@ const Loading = () => (
   </div>
 );
 
-const Failed = ({ settings }: { settings: ReturnType<typeof useSettings> }) => {
+const Failed = ({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry?: { run: () => void; busy: boolean };
+}) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -33,33 +42,58 @@ const Failed = ({ settings }: { settings: ReturnType<typeof useSettings> }) => {
         </Empty.Media>
         <Empty.Title>{t('settings-failed', 'Couldn’t load settings')}</Empty.Title>
         <Empty.Description>
-          <ErrorMessage error={settings.error} />
+          <ErrorMessage error={error} />
         </Empty.Description>
       </Empty.Header>
-      <Empty.Content>
-        <Button onClick={() => void settings.refetch()} disabled={settings.isFetching}>
-          {t('Retry')}
-        </Button>
-      </Empty.Content>
+      {retry && (
+        <Empty.Content>
+          <Button onClick={retry.run} disabled={retry.busy}>
+            {t('Retry')}
+          </Button>
+        </Empty.Content>
+      )}
     </Empty>
   );
 };
 
 export const SettingsPage = () => {
   const { t } = useTranslation('pms');
-  const settings = useSettings();
-  const usage = useQuery(orpc.settings.usage.queryOptions());
+  const workplace = useWorkplace();
+  const { propertyId } = workplace;
+  const settings = useSettings(propertyId);
+
+  const usage = useQuery(
+    orpc.settings.usage.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
+  );
+
   const { section: id } = useParams();
   const section = sectionOf(id);
 
   if (!section) return <Navigate to="/pms/settings" replace />;
 
-  const crumbs = [{ label: t('Settings'), to: '/pms/settings' }, { label: t(section.name) }];
+  // The property's name once its settings arrive, so nobody edits one property thinking it another.
+  const name = settings.data?.propertyName;
+
+  const crumbs = [
+    { label: t('Settings'), to: '/pms/settings' },
+    { label: name ? settingsHeading(t(section.name), name) : t(section.name) },
+  ];
+
+  if (workplace.error) {
+    return (
+      <Page icon={IconSettings} crumbs={crumbs}>
+        <Failed error={workplace.error} />
+      </Page>
+    );
+  }
 
   if (settings.error && !settings.data) {
     return (
       <Page icon={IconSettings} crumbs={crumbs}>
-        <Failed settings={settings} />
+        <Failed
+          error={settings.error}
+          retry={{ run: () => void settings.refetch(), busy: settings.isFetching }}
+        />
       </Page>
     );
   }
@@ -74,12 +108,18 @@ export const SettingsPage = () => {
       >
         <div className="flex min-w-0 flex-col gap-4">
           {/* The pages that save at once, each drawn only while it is open. */}
+          {section.id === 'staff' && <StaffAssignments />}
           {section.id === 'website' && <WebsiteApi />}
           {section.id === 'payments' && <PaymentsCard />}
           {section.id === 'payments' && <BankTransferCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
-            <SettingsForm settings={settings.data} usage={usage.data} />
+            // One form holds every page, so it is keyed by property alone: another property remounts it.
+            <SettingsForm
+              key={settingsFormKey(settings.data.propertyId, 'settings')}
+              settings={settings.data}
+              usage={usage.data}
+            />
           ) : (
             section.saves === 'form' && <Loading />
           )}

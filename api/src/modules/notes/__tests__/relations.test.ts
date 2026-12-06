@@ -3,8 +3,8 @@ import { clientAs, type Client, guest, hotel, newOrg, stayOf } from '#/test/help
 
 type Subject = Parameters<Client['note']['forRecord']>[0]['subject'];
 
-const panelOf = async (client: Client, subject: Subject) =>
-  (await client.note.forRecord({ subject })).groups.map((group) => ({
+const panelOf = async (client: Client, subject: Subject, propertyId: string) =>
+  (await client.note.forRecord({ subject, propertyId })).groups.map((group) => ({
     relation: group.relation,
     label: group.label,
     bodies: group.notes.map((note) => note.body),
@@ -36,11 +36,19 @@ describe('related notes', () => {
       confirm: true,
     });
 
-    await client.note.add({ subject: { type: 'room', id: assigned.id }, body: 'Booked room' });
-    await client.note.add({ subject: { type: 'room', id: actual.id }, body: 'Window sticks' });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'room', id: assigned.id },
+      body: 'Booked room',
+    });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'room', id: actual.id },
+      body: 'Window sticks',
+    });
     await client.stay.checkIn({ reservationId: id, roomId: actual.id });
 
-    expect(await panelOf(client, { type: 'reservation', id })).toEqual([
+    expect(await panelOf(client, { type: 'reservation', id }, place.property.id)).toEqual([
       expect.objectContaining({ relation: 'own' }),
       { relation: 'room', label: actual.number, bodies: ['Window sticks'] },
     ]);
@@ -60,9 +68,21 @@ describe('related notes', () => {
     const reservation = await client.reservation.get({ id });
     const guestId = reservation.guests[0]?.customerId ?? '';
 
-    await client.note.add({ subject: { type: 'reservation', id }, body: 'Late arrival' });
-    await client.note.add({ subject: { type: 'room', id: room.id }, body: 'Window sticks' });
-    await client.note.add({ subject: { type: 'guest', id: guestId }, body: 'Prefers tea' });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'reservation', id },
+      body: 'Late arrival',
+    });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'room', id: room.id },
+      body: 'Window sticks',
+    });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'guest', id: guestId },
+      body: 'Prefers tea',
+    });
 
     const stay = await client.stay.checkIn({ reservationId: id });
 
@@ -85,16 +105,12 @@ describe('related notes', () => {
       { relation: 'guest', label: 'Bat Bold', bodies: ['Prefers tea'] },
     ];
 
-    expect(await panelOf(client, { type: 'housekeeping_task', id: task?.id ?? '' })).toEqual([
-      expect.objectContaining({ relation: 'own' }),
-      chain[1],
-      chain[0],
-      chain[2],
-    ]);
-    expect(await panelOf(client, { type: 'folio', id: reservation.folio.id })).toEqual([
-      expect.objectContaining({ relation: 'own' }),
-      ...chain,
-    ]);
+    expect(
+      await panelOf(client, { type: 'housekeeping_task', id: task?.id ?? '' }, place.property.id),
+    ).toEqual([expect.objectContaining({ relation: 'own' }), chain[1], chain[0], chain[2]]);
+    expect(
+      await panelOf(client, { type: 'folio', id: reservation.folio.id }, place.property.id),
+    ).toEqual([expect.objectContaining({ relation: 'own' }), ...chain]);
   });
 
   it("shows the group's notes on its master folio", async () => {
@@ -118,9 +134,15 @@ describe('related notes', () => {
       groupId,
     });
 
-    await client.note.add({ subject: { type: 'group', id: groupId }, body: 'Company pays' });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'group', id: groupId },
+      body: 'Company pays',
+    });
 
-    expect(await panelOf(client, { type: 'folio', id: masterFolio?.id ?? '' })).toEqual([
+    expect(
+      await panelOf(client, { type: 'folio', id: masterFolio?.id ?? '' }, place.property.id),
+    ).toEqual([
       expect.objectContaining({ relation: 'own' }),
       { relation: 'group', label: 'Choir', bodies: ['Company pays'] },
     ]);

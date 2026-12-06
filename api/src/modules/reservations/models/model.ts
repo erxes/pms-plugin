@@ -72,9 +72,21 @@ export const selectListed = (tx: Tx) =>
 export const listedReservation = async (tx: Tx, id: string) =>
   found((await selectListed(tx).where(eq(reservations.id, id)))[0], 'reservation');
 
-export const lockReservation = async (tx: Tx, id: string) =>
+/** Locks a reservation; given a property, one at another property is `NOT_FOUND`. */
+export const lockReservation = async (tx: Tx, id: string, propertyId?: string) =>
   found(
-    (await tx.select(columns).from(reservations).where(eq(reservations.id, id)).for('update'))[0],
+    (
+      await tx
+        .select(columns)
+        .from(reservations)
+        .where(
+          and(
+            eq(reservations.id, id),
+            propertyId === undefined ? undefined : eq(reservations.propertyId, propertyId),
+          ),
+        )
+        .for('update')
+    )[0],
     'reservation',
   );
 

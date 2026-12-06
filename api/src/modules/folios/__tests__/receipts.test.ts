@@ -130,7 +130,7 @@ describe('folio eBarimt receipts', () => {
     const { folioId, invoiceId } = await paidFolio(client);
     const receipt = issueReceipt(org, invoiceId);
 
-    const printed = await client.receipt.print({ id: receipt.id });
+    const printed = await client.receipt.print({ folioId, id: receipt.id });
 
     expect(printed.paperSize).toBe('80mm');
     expect(printed.html).toContain(receipt.billId);
@@ -146,6 +146,22 @@ describe('folio eBarimt receipts', () => {
     });
   });
 
+  it('prints and emails a folio’s oldest receipt past its hundredth', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { folioId, invoiceId } = await paidFolio(client);
+    const oldest = issueReceipt(org, invoiceId);
+
+    for (let count = 0; count < 100; count += 1) issueReceipt(org, invoiceId);
+
+    const printed = await client.receipt.print({ folioId, id: oldest.id });
+
+    expect(printed.html).toContain(oldest.billId);
+    await expect(
+      client.receipt.email({ id: oldest.id, folioId, to: 'guest@example.com' }),
+    ).resolves.toEqual({ ok: true });
+  });
+
   it('refuses to print a replaced, failed or another organisation’s receipt', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -153,7 +169,7 @@ describe('folio eBarimt receipts', () => {
     const replaced = issueReceipt(org, invoiceId, { inactiveAt: new Date().toISOString() });
     const failed = issueReceipt(org, invoiceId, { status: 'failed', billId: null });
 
-    await expect(client.receipt.print({ id: replaced.id })).rejects.toMatchObject({
+    await expect(client.receipt.print({ folioId, id: replaced.id })).rejects.toMatchObject({
       code: 'RECEIPT_NOT_PRINTABLE',
       status: 409,
       message: 'Only an issued receipt that is still in force prints',
@@ -165,7 +181,7 @@ describe('folio eBarimt receipts', () => {
     const other = newOrg();
     const theirs = issueReceipt(other, (await paidFolio(clientAs(other))).invoiceId);
 
-    await expect(client.receipt.print({ id: theirs.id })).rejects.toMatchObject({
+    await expect(client.receipt.print({ folioId, id: theirs.id })).rejects.toMatchObject({
       code: 'NOT_FOUND',
       data: { record: 'receipt' },
     });
@@ -181,7 +197,7 @@ describe('folio eBarimt receipts', () => {
     const receipt = issueReceipt(org, invoiceId);
     const viewer = clientAs(org, [PERMISSIONS.view, PERMISSIONS.folioView]);
 
-    await expect(viewer.receipt.print({ id: receipt.id })).resolves.toMatchObject({
+    await expect(viewer.receipt.print({ folioId, id: receipt.id })).resolves.toMatchObject({
       paperSize: '80mm',
     });
     await expect(

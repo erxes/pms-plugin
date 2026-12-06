@@ -45,11 +45,11 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ChannelL
   ];
 };
 
-/** Every connected property, failing ones included: a row opens its connection. */
-export const ChannelList = () => {
+/** The property's connections, failing ones included: a row opens its connection. */
+export const ChannelList = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
-  const connections = useQuery(orpc.channel.list.queryOptions({ input: {} }));
+  const connections = useQuery(orpc.channel.list.queryOptions({ input: { propertyId } }));
 
   return (
     <CursorTable

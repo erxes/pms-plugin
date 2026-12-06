@@ -17,6 +17,7 @@ import { Room, stateOn } from '#/modules/rooms/services/status.ts';
 import { reservationsWithOpenOrders } from '#/modules/services/models/model.ts';
 import { NoteMark, noteMarksOf } from '#/modules/notes/services/marks.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 
 const BoardReservation = ReservationListed.extend({
   roomState: Room.shape.state.nullable(),
@@ -86,6 +87,7 @@ const balancesOfReservations = async (tx: Tx, ids: string[]) => {
 };
 
 export const board = reads(PERMISSIONS.reservationView)
+  .use(inProperty())
   .route({
     summary:
       'Get the front desk board of a property for today: arrivals, overdue arrivals, departures, in house',
@@ -102,7 +104,7 @@ export const board = reads(PERMISSIONS.reservationView)
   )
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
 
     const expected = (when: ReturnType<typeof eq>) =>
       selectListed(tx)

@@ -1,11 +1,11 @@
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { MAX_BATCH_ROOM_TYPES, roomTypeBatch } from '@/properties/utils/roomTypeBatch.ts';
 
@@ -87,15 +87,12 @@ export const RoomTypeBulkForm = ({
   onClose: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { property } = useProperty();
+  const { property } = usePropertyAtOpen();
   const [entry, setEntry] = useState('');
   const propertyId = initialPropertyId ?? property?.id;
 
   const types = useQuery(
-    orpc.roomType.list.queryOptions({
-      input: { propertyId },
-      enabled: Boolean(propertyId),
-    }),
+    orpc.roomType.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
   );
 
   const parsed = roomTypeBatch(entry, types.data?.items ?? []);

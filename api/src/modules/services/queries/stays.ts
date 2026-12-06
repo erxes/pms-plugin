@@ -5,6 +5,7 @@ import { Id } from '#/lib/validation.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { narrowed } from '#/modules/listFilter.ts';
 import { booker, ReservationListed, selectListed } from '#/modules/reservations/models/model.ts';
 import { customers } from '#/db/schema/customers.ts';
@@ -21,18 +22,19 @@ const InHouse = ReservationListed.pick({
 
 /**
  * Guests in the house, for whoever takes a service order or charges a check to a room: found by
- * room, name, email, phone or reservation number, at one property or all. That staff have no
+ * room, name, email, phone or reservation number, at one property. That staff have no
  * other view of reservations.
  */
 export const inHouseFor = (permission: Permission) =>
   reads(permission)
+    .use(inProperty())
     .route({
       summary: 'Find checked-in stays by room, guest name, email, phone or reservation number',
     })
     .input(
       z.object({
         search: z.string().trim().max(200).optional(),
-        propertyId: Id.optional(),
+        propertyId: Id,
         limit: z.int().min(1).max(50).default(20),
       }),
     )
@@ -42,7 +44,7 @@ export const inHouseFor = (permission: Permission) =>
         .where(
           and(
             eq(reservations.status, 'checked_in'),
-            input.propertyId ? eq(reservations.propertyId, input.propertyId) : undefined,
+            eq(reservations.propertyId, input.propertyId),
             narrowed(input, {
               fields: {},
               search: [

@@ -2,7 +2,7 @@ import { mongolianBank, MongolianBankCode } from '@erxes/core-contract/mongolian
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import type { PropertyRow } from '#/modules/properties/procedures/properties.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { Id } from '#/lib/validation.ts';
 
 const AccountNumber = z.string().trim().max(30).regex(/^\d*$/, 'digits only');
@@ -39,21 +39,21 @@ export const PublicBankAccount = z.object({
 
 type Account = Pick<
   PropertyRow,
-  'bankTransferOn' | 'bankCode' | 'bankAccountNumber' | 'bankRecipient'
+  'id' | 'bankTransferOn' | 'bankCode' | 'bankAccountNumber' | 'bankRecipient'
 >;
 
 /**
  * The account guests may transfer to, or null: it is offered only while it is on and complete,
  * and while the desk can record a bank transfer, which is how staff confirm the money arrived.
  */
-export const offeredTransfer = async (tx: Tx, orgId: string, property: Account) => {
+export const offeredTransfer = async (tx: Tx, property: Account) => {
   const bank = property.bankCode ? mongolianBank(property.bankCode) : undefined;
 
   if (!property.bankTransferOn || !bank) return null;
 
   if (!property.bankAccountNumber || !property.bankRecipient) return null;
 
-  const { paymentMethods } = await settingsOf(tx, orgId);
+  const { paymentMethods } = await settingsFor(tx, property.id);
 
   if (!paymentMethods.includes('bank_transfer')) return null;
 

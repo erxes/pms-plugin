@@ -3,6 +3,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { addDays } from '#/lib/dates.ts';
 import { Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { dailyOf, Day, totalOf } from '../queries/daily.ts';
 import { Pace, paceOf, RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
@@ -12,6 +13,7 @@ const FORECAST_DAYS = [7, 14, 30, 90] as const;
 const ForecastDay = Day.extend(Pace.omit({ day: true }).shape);
 
 export const forecast = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Forecast a property for the next 7, 14, 30 or 90 nights from tomorrow, from the reservations on the books: occupancy, room revenue in minor units, pickup over the last 7 days and pace against a year earlier',
@@ -27,9 +29,9 @@ export const forecast = reads(PERMISSIONS.reportView)
       roomTypes: z.array(RoomTypeFigures),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today, occupancyBase } = await rulesFor(tx, member, property);
+    const { today, occupancyBase } = await rulesFor(tx, property);
     const from = addDays(today, 1);
     const period = { propertyId: property.id, from, to: addDays(from, input.days) };
     const nights = await dailyOf(tx, { ...period, base: occupancyBase });

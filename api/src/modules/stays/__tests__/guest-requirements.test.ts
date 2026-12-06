@@ -14,9 +14,8 @@ it('checks guest details only against the property accepting the arrival', async
   const strict = await hotel(client);
   const flexible = await hotel(client);
 
-  await client.settings.update({ requiredGuestDetails: ['email'] });
-  await client.property.update({ id: strict.property.id, requiredGuestDetails: ['phone'] });
-  await client.property.update({ id: flexible.property.id, requiredGuestDetails: [] });
+  await client.settings.update({ propertyId: strict.property.id, requiredGuestDetails: ['phone'] });
+  await client.settings.update({ propertyId: flexible.property.id, requiredGuestDetails: [] });
 
   const first = await arriving(client, strict);
   const second = await arriving(client, flexible);

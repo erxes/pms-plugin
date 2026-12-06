@@ -6,6 +6,7 @@ import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
 import { holds, reservations, stays } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { RoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import {
@@ -41,6 +42,7 @@ const bookedIn = (tx: Tx, range: { propertyId: string; from: string; to: string 
     .limit(5000);
 
 const grid = reads(PERMISSIONS.reservationView)
+  .use(inProperty())
   .route({
     summary:
       'Get the room calendar of a property for 1 to 62 days (YYYY-MM-DD): rooms, reservations, blocks, holds',
@@ -78,14 +80,14 @@ const grid = reads(PERMISSIONS.reservationView)
       noteMarks: z.record(z.string(), NoteMark),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const days = daysBetween(input.from, input.to);
 
     if (days < 1 || days > 62)
       throw fail('TOO_MANY_DAYS', 'The calendar shows 1 to 62 days', { max: 62 });
 
     const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
 
     const booked = await bookedIn(tx, { propertyId: property.id, from: input.from, to: input.to });
 
@@ -160,10 +162,11 @@ const grid = reads(PERMISSIONS.reservationView)
   });
 
 const assignableRooms = reads(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({ summary: 'List rooms of the booked type free for the whole reservation' })
-  .input(z.object({ reservationId: Id }))
+  .input(Within.extend({ reservationId: Id }))
   .output(z.array(z.object({ id: Id, number: z.string(), state: Room.shape.state })))
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const [booking] = await tx
       .select()
       .from(reservations)
@@ -187,7 +190,7 @@ const assignableRooms = reads(PERMISSIONS.reservationManage)
     }
 
     const property = await loadProperty(tx, propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
     const wanted = { room: { id: rooms.id }, checkIn, checkOut, exceptReservationId };
 
     return tx

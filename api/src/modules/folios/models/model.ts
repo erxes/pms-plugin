@@ -81,7 +81,7 @@ export const openFolio = async (
     .insert(folios)
     .values({
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'folio', owner.propertyId),
+      number: await nextNumber(tx, owner.propertyId, 'folio'),
       propertyId: owner.propertyId,
       reservationId,
       groupId,

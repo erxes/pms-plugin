@@ -54,7 +54,7 @@ describe('maintenance orders', () => {
     ).toMatchObject({
       entity_type: 'pms.maintenance_order',
       entity_id: order.id,
-      link: `/pms/maintenance/${order.id}`,
+      link: `/pms/maintenance/${order.id}?property=${place.property.id}`,
     });
   });
 

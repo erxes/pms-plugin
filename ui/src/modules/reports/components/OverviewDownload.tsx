@@ -49,7 +49,8 @@ export const OverviewDownload = ({ summary }: { summary: Summary }) => {
 
   return (
     <ReportDownload
-      name={`overview-${summary.days[0]?.day ?? ''}-${summary.days.at(-1)?.day ?? ''}`}
+      name="overview"
+      period={{ from: summary.days[0]?.day ?? '', to: summary.days.at(-1)?.day ?? '' }}
       rows={rows}
     />
   );

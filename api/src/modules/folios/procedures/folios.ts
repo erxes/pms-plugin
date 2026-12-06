@@ -25,6 +25,7 @@ import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { voidPendingInvoices } from '../services/invoices.ts';
 import { receiptable } from '../services/receiptGroups.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 
 const Listed = Folio.extend({
   reservationNumber: z.string().nullable(),
@@ -54,7 +55,6 @@ const FILTER: FilterFields = {
   'subject.number': { expr: folios.number, type: 'text' },
   'subject.reservationNumber': { expr: reservations.number, type: 'text' },
   'subject.customerName': { expr: customers.name, type: 'text' },
-  'subject.propertyId': { expr: folios.propertyId, type: 'select' },
   'subject.status': { expr: folios.status, type: 'select' },
   'subject.balance': { expr: inMajorUnits(BALANCE, folios.currency), type: 'number' },
   'subject.unsettled': { expr: sql`(${BALANCE} <> 0)`, type: 'boolean' },
@@ -63,20 +63,21 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.folioView)
+  .use(inProperty())
   .route({
     summary:
-      'List folios with totals in minor units, newest first unless oldestFirst is set. Filter by property, status or unsettled.',
+      "List a property's folios with totals in minor units, newest first unless oldestFirst is set. Filter by status or unsettled.",
   })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       status: z.enum(FOLIO_STATUSES).optional(),
       unsettled: z.boolean().optional(),
       oldestFirst: z.boolean().optional(),
     }),
   )
   .output(pageOutput(Listed))
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx, member, property } }) => {
     const sort = input.oldestFirst ? asc : desc;
     const afterCursor = input.oldestFirst ? sql`>` : sql`<`;
 
@@ -87,7 +88,7 @@ const list = reads(PERMISSIONS.folioView)
       .leftJoin(customers, eq(customers.customerId, reservations.customerId))
       .where(
         and(
-          input.propertyId ? eq(folios.propertyId, input.propertyId) : undefined,
+          eq(folios.propertyId, property.id),
           input.status ? eq(folios.status, input.status) : undefined,
           input.unsettled ? sql`${BALANCE} <> 0` : undefined,
           narrowed(input, {
@@ -125,10 +126,11 @@ const list = reads(PERMISSIONS.folioView)
   });
 
 const get = reads(PERMISSIONS.folioView)
+  .use(ofRecord('folio'))
   .route({
     summary: 'Get one folio by id with its charge lines, payments and totals in minor units',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(
     Listed.extend({
       items: z.array(FolioItem),
@@ -168,11 +170,12 @@ const get = reads(PERMISSIONS.folioView)
   });
 
 const setClosed = writes(PERMISSIONS.folioClose)
+  .use(ofRecord('folio'))
   .route({
     summary:
       'Close a settled folio (zero balance, no open orders) and void its pending invoices, or reopen it',
   })
-  .input(z.object({ id: Id, closed: z.boolean() }))
+  .input(Within.extend({ id: Id, closed: z.boolean() }))
   .output(Folio)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, input.id);

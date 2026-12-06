@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useAccess } from '~/lib/access.tsx';
@@ -17,7 +17,14 @@ const field = (
 const usePropertyFields = (enabled: boolean): TListFilterField[] => {
   const { t } = useTranslation('pms');
   const properties = useQuery(orpc.property.list.queryOptions({ input: {}, enabled }));
-  const roomTypes = useQuery(orpc.roomType.list.queryOptions({ input: {}, enabled }));
+
+  // Room types are listed per property: those of each property the member works in.
+  const roomTypes = useQueries({
+    queries: (enabled ? (properties.data?.items ?? []) : []).map(({ id }) =>
+      orpc.roomType.list.queryOptions({ input: { propertyId: id } }),
+    ),
+    combine: (results) => results.flatMap((result) => result.data?.items ?? []),
+  });
 
   if (!enabled) return [];
 
@@ -28,7 +35,7 @@ const usePropertyFields = (enabled: boolean): TListFilterField[] => {
     },
     {
       ...field('roomTypeId', t('Room type'), 'select', FIELD_ICONS.roomType),
-      options: roomTypes.data?.items.map(({ id, name, propertyName }) => ({
+      options: roomTypes.map(({ id, name, propertyName }) => ({
         value: id,
         label: `${propertyName} · ${name}`,
       })),

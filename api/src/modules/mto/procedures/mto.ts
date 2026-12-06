@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
+import { acrossProperties } from '#/modules/access/scope.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { refuseSupport } from '#/modules/channels/services/member.ts';
 import { FormSessionAnswer } from '../models/protocol.ts';
@@ -59,11 +60,13 @@ const shown = async (orgId: string) => {
 };
 
 const get = reads(MANAGE)
+  .use(acrossProperties)
   .route({ summary: 'The link to MTO, or null before a connection code is saved' })
   .output(MtoLink.nullable())
   .handler(({ context: { tx } }) => shownLink(tx));
 
 const connect = callsCore(MANAGE)
+  .use(acrossProperties)
   .route({
     summary: 'Save the connection code MTO made: MTO checks it, core’s vault keeps it',
     spec: forPeople,
@@ -81,6 +84,7 @@ const connect = callsCore(MANAGE)
   });
 
 const sync = callsCore(MANAGE)
+  .use(acrossProperties)
   .route({ summary: 'Send MTO the tourists of the last 13 months now, changed or not' })
   .output(MtoLink)
   .handler(async ({ context: { member } }) => {
@@ -92,6 +96,7 @@ const sync = callsCore(MANAGE)
   });
 
 const remove = callsCore(MANAGE)
+  .use(acrossProperties)
   .route({ summary: 'Disconnect from MTO and delete the connection code', spec: forPeople })
   .output(z.object({ ok: z.literal(true) }))
   .handler(async ({ context: { member } }) => {

@@ -10,6 +10,7 @@ import { BLOCK_KINDS, roomBlocks, rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { cleanAfterBlock } from '#/modules/housekeeping/services/afterBlock.ts';
 import { assertNotOversold, lockRoomType } from '#/modules/inventory/availability.ts';
 import { reservationsInRoom } from '#/modules/inventory/queries/availability.ts';
@@ -77,6 +78,7 @@ export const announce = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: room.propertyId,
     type: 'pms.room.status_changed',
     entityType: 'room',
     entityId: room.id,
@@ -229,12 +231,13 @@ export const releaseBlocksOf = async (tx: Tx, member: PluginMember, maintenanceO
 };
 
 const block = writes(PERMISSIONS.roomStatus)
+  .use(ofRecord('room', 'roomId'))
   .route({
     summary:
       'Take a room out of order or service from a YYYY-MM-DD day (default today) to an end day, or open-ended',
   })
   .input(
-    z.object({
+    Within.extend({
       roomId: Id,
       kind: z.enum(BLOCK_KINDS).default('out_of_order'),
       fromDate: Day.optional(),
@@ -243,14 +246,17 @@ const block = writes(PERMISSIONS.roomStatus)
     }),
   )
   .output(Block)
-  .handler(async ({ input, context: { tx, member } }) => blockRoom(tx, member, input));
+  .handler(async ({ input: { propertyId: _property, ...request }, context: { tx, member } }) =>
+    blockRoom(tx, member, request),
+  );
 
 const unblock = writes(PERMISSIONS.roomStatus)
+  .use(ofRecord('roomBlock'))
   .route({
     summary:
       'Release a room block; a started block returns the room dirty with a cleaning task and clears its maintenance out-of-order flag',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Block)
   .handler(async ({ input, context: { tx, member } }) => {
     const [row] = await tx.select(columns).from(roomBlocks).where(eq(roomBlocks.id, input.id));
@@ -262,6 +268,7 @@ const unblock = writes(PERMISSIONS.roomStatus)
   });
 
 const blocks = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       "List a property's room blocks, latest first, up to 500; open ones only unless open is false",

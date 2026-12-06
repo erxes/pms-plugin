@@ -4,6 +4,11 @@ import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 const filter = (rules: { path: string; op: string; value?: unknown }[], match = 'all') =>
   JSON.stringify({ match, rules });
 
+interface Paging {
+  limit?: number;
+  cursor?: string;
+}
+
 const translated = (name: string) => ({ name, translations: { en: { name: `Guest ${name}` } } });
 
 describe('lists the filter bar narrows', () => {
@@ -11,12 +16,29 @@ describe('lists the filter bar narrows', () => {
     const client = clientAs(newOrg());
     const first = await hotel(client);
     const second = await hotel(client);
+    const propertyId = second.property.id;
 
+    const deluxe = await client.roomType.create({ propertyId, code: 'DLX', name: 'Deluxe' });
+    const member = await client.ratePlan.create({ propertyId, code: 'MEM', name: 'Members' });
+
+    // A property's own records: the other property's never show on its pages.
     const lists = [
       { list: client.property.list, expected: second.property.id, total: 2 },
-      { list: client.roomType.list, expected: second.roomType.id, total: 2 },
-      { list: client.ratePlan.list, expected: second.plan.id, total: 2 },
-      { list: client.room.list, expected: second.rooms.at(-1)?.id, total: 4 },
+      {
+        list: (input: Paging) => client.roomType.list({ propertyId, ...input }),
+        expected: deluxe.id,
+        total: 2,
+      },
+      {
+        list: (input: Paging) => client.ratePlan.list({ propertyId, ...input }),
+        expected: member.id,
+        total: 2,
+      },
+      {
+        list: (input: Paging) => client.room.list({ propertyId, ...input }),
+        expected: second.rooms.at(-1)?.id,
+        total: 2,
+      },
     ];
 
     for (const { list, expected, total } of lists) {
@@ -46,6 +68,7 @@ describe('lists the filter bar narrows', () => {
 
   it('keeps translated records in display order and reads the remaining page with only its cursor', async () => {
     const client = clientAs(newOrg());
+    const places: string[] = [];
 
     for (const name of ['Alpine', 'Valley', 'Forest']) {
       const property = await client.property.create({
@@ -55,10 +78,18 @@ describe('lists the filter bar narrows', () => {
         ...translated(name),
       });
 
-      await client.roomType.create({ propertyId: property.id, code: 'STD', ...translated(name) });
+      places.push(property.id);
     }
 
-    for (const list of [client.property.list, client.roomType.list]) {
+    const propertyId = places[0] ?? '';
+
+    for (const name of ['Alpine', 'Valley', 'Forest']) {
+      await client.roomType.create({ propertyId, code: name, ...translated(name) });
+    }
+
+    const types = (input: Paging) => client.roomType.list({ propertyId, ...input });
+
+    for (const list of [client.property.list, types]) {
       const display = await list({});
 
       expect(display.items).toMatchObject([
@@ -145,7 +176,7 @@ describe('lists the filter bar narrows', () => {
     });
   });
 
-  it('lists room types of every property, or of the one picked', async () => {
+  it('lists the room types of the property picked', async () => {
     const client = clientAs(newOrg());
     const first = await hotel(client);
     const second = await hotel(client);
@@ -158,23 +189,23 @@ describe('lists the filter bar narrows', () => {
       maxAdults: 4,
     });
 
-    const all = await client.roomType.list({});
+    const all = await client.roomType.list({ propertyId: second.property.id });
 
-    expect(all.items.map((type) => type.name).toSorted()).toEqual([
-      'Family',
-      'Standard',
-      'Standard',
-    ]);
+    expect(all.items.map((type) => type.name).toSorted()).toEqual(['Family', 'Standard']);
     expect(new Set(all.items.map((type) => type.propertyName))).toEqual(new Set(['Test Hotel']));
 
     const picked = await client.roomType.list({
-      filter: filter([
-        { path: 'subject.propertyId', op: 'in', value: [second.property.id] },
-        { path: 'subject.maxOccupancy', op: 'gte', value: 4 },
-      ]),
+      propertyId: second.property.id,
+      filter: filter([{ path: 'subject.maxOccupancy', op: 'gte', value: 4 }]),
     });
 
     expect(picked.items.map((type) => type.name)).toEqual(['Family']);
+    await expect(
+      client.roomType.list({
+        propertyId: second.property.id,
+        filter: filter([{ path: 'subject.propertyId', op: 'in', value: [second.property.id] }]),
+      }),
+    ).rejects.toMatchObject({ code: 'INVALID_FILTER' });
     await expect(client.roomType.get({ id: first.roomType.id })).resolves.toMatchObject({
       name: 'Standard',
       propertyId: first.property.id,

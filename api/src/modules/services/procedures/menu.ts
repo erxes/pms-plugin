@@ -8,6 +8,7 @@ import { services } from '#/db/schema/services.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import {
   changesSomething,
   Id,
@@ -50,17 +51,16 @@ const onMenuAlready = (error: unknown): never => {
 const FILTER: FilterFields = {
   'subject.name': { expr: services.name, type: 'text' },
   'subject.description': { expr: services.description, type: 'text' },
-  'subject.propertyId': { expr: services.propertyId, type: 'select' },
   'subject.active': { expr: services.active, type: 'boolean' },
   'subject.price': { expr: inMajorUnits(services.price, properties.currency), type: 'number' },
 };
 
-const MenuFilter = Narrow.extend({ propertyId: Id.optional(), active: z.boolean().optional() });
+const MenuFilter = Narrow.extend({ propertyId: Id, active: z.boolean().optional() });
 
 const menu = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, cursor?: string) =>
   selectServices(tx).where(
     and(
-      input.propertyId ? eq(services.propertyId, input.propertyId) : undefined,
+      eq(services.propertyId, input.propertyId),
       input.active === undefined ? undefined : eq(services.active, input.active),
       cursor
         ? sql`(${services.createdAt}, ${services.id}) < (select s.created_at, s.id from pms_services s where s.id = ${cursor})`
@@ -70,20 +70,22 @@ const menu = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, cursor?
   );
 
 const list = reads(PERMISSIONS.serviceView)
+  .use(inProperty())
   .route({
     summary:
-      'List all menu services by name, prices in minor units; filter by property, active or search',
+      'List all of a property’s menu services by name, prices in minor units; filter by active or search',
   })
-  .input(MenuFilter.default({}))
+  .input(MenuFilter)
   .output(z.array(Service))
   .handler(({ input, context: { tx, member } }) =>
     menu(tx, input, member.userId).orderBy(asc(services.name), asc(services.id)),
   );
 
 const page = reads(PERMISSIONS.serviceView)
+  .use(inProperty())
   .route({
     summary:
-      'List menu services a page at a time, newest first; filter by property, active or search',
+      'List a property’s menu services a page at a time, newest first; filter by active or search',
   })
   .input(MenuFilter.extend(Page.shape))
   .output(pageOutput(Service))
@@ -99,8 +101,9 @@ const page = reads(PERMISSIONS.serviceView)
   });
 
 const get = reads(PERMISSIONS.serviceView)
+  .use(ofRecord('service'))
   .route({ summary: 'Get one menu service by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Service)
   .handler(({ input, context: { tx } }) => loadService(tx, input.id));
 
@@ -154,6 +157,7 @@ const productOf = async (orgId: string, input: z.infer<typeof Added>) => {
 };
 
 const create = callsCore(PERMISSIONS.serviceManage)
+  .use(inProperty())
   .route({
     summary:
       'Add a service to a property menu from a core product, or a new one created in core; price in minor units',
@@ -201,6 +205,7 @@ const create = callsCore(PERMISSIONS.serviceManage)
   });
 
 const update = callsCore(PERMISSIONS.serviceManage)
+  .use(ofRecord('service'))
   .route({
     summary:
       'Edit a menu service: price in minor units, HH:MM hours, active; name, code or images update the core product',
@@ -214,7 +219,9 @@ const update = callsCore(PERMISSIONS.serviceManage)
       description: Text.optional(),
       translations: DescribedTranslations.optional(),
       active: z.boolean().optional(),
-    }).refine(changesSomething('id'), NOTHING_TO_CHANGE),
+    })
+      .extend(Within.shape)
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )
   .output(Service)
   .handler(
@@ -230,6 +237,7 @@ const update = callsCore(PERMISSIONS.serviceManage)
         description,
         translations,
         active,
+        propertyId: _property,
         ...ofProduct
       },
       context,
@@ -273,11 +281,12 @@ const update = callsCore(PERMISSIONS.serviceManage)
   );
 
 const quote = reads(PERMISSIONS.serviceView)
+  .use(ofRecord('service'))
   .route({
     summary:
       'Quote a service at the requested quantity, in the property currency before additional tax',
   })
-  .input(z.object({ id: Id, quantity: OrderFields.shape.quantity }))
+  .input(Within.extend({ id: Id, quantity: OrderFields.shape.quantity }))
   .output(z.object({ unitPrice: Money, currency: Service.shape.currency }))
   .handler(async ({ input, context: { tx } }) => {
     const service = await loadService(tx, input.id);

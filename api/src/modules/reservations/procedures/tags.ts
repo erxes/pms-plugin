@@ -6,11 +6,12 @@ import { reservationTags, tags } from '#/db/schema/reservationTags.ts';
 import { found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { lockReservation } from '../models/model.ts';
 import { Tag, tagColumns } from '../models/tags.ts';
 
 const Name = z.string().trim().min(1).max(80);
-const Link = z.object({ reservationId: Id, tagId: Id });
+const Link = Within.extend({ reservationId: Id, tagId: Id });
 
 const listTags = reads(PERMISSIONS.reservationView)
   .route({ summary: 'List labels available for reservations, by name' })
@@ -45,6 +46,7 @@ const namedTag = async (tx: Tx, orgId: string, name: string) => {
 };
 
 const addTag = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({ summary: 'Assign a reservation tag by id or create or reuse one by name' })
   .input(z.union([Link, Link.omit({ tagId: true }).extend({ name: Name })]))
   .output(Tag)
@@ -65,6 +67,7 @@ const addTag = writes(PERMISSIONS.reservationManage)
   });
 
 const removeTag = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({ summary: 'Remove a tag from a reservation' })
   .input(Link)
   .output(z.object({ ok: z.literal(true) }))

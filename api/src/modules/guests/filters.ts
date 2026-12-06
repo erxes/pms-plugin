@@ -13,6 +13,11 @@ import { customers } from '#/db/schema/customers.ts';
 import { reservationGuests, reservations, stays } from '#/db/schema/reservations.ts';
 import { archivedField } from '#/modules/listFilter.ts';
 import { needs } from '#/orpc.ts';
+import {
+  accessibleProperties,
+  assertPropertyAccess,
+  type PropertyAccess,
+} from '#/modules/access/services/access.ts';
 
 const PERSONAL: FilterFields = {
   'subject.documentType': { expr: customers.documentType, type: 'text' },
@@ -38,20 +43,27 @@ const PROFILE: FilterFields = {
   'subject.createdAt': { expr: customers.createdAt, type: 'date' },
   'subject.updatedAt': { expr: customers.updatedAt, type: 'date' },
   ...PERSONAL,
-  [BOOKED_BY]: {
-    type: 'select',
+};
+
+/** Whether the guest booked as an individual or for a company, in the member's properties. */
+const bookedBy = (access: PropertyAccess) => {
+  const mine = accessibleProperties(access, reservations.propertyId);
+
+  return {
+    type: 'select' as const,
     array: true,
     expr: sql`array(
       select distinct case when bookings.company_id is null then 'individual' else 'company' end
       from (
-        select company_id from pms_reservations where customer_id = ${customers.customerId}
+        select ${reservations.companyId} as company_id from ${reservations}
+        where ${and(eq(reservations.customerId, customers.customerId), mine)}
         union all
-        select r.company_id from pms_reservation_guests g
-        join pms_reservations r on r.id = g.reservation_id
-        where g.customer_id = ${customers.customerId}
+        select ${reservations.companyId} as company_id from ${reservationGuests}
+        join ${reservations} on ${reservations.id} = ${reservationGuests.reservationId}
+        where ${and(eq(reservationGuests.customerId, customers.customerId), mine)}
       ) bookings
     )`,
-  },
+  };
 };
 
 const PROPERTY: FilterFields = {
@@ -108,7 +120,23 @@ const HISTORY = new Map<string, HistoryMeasure>([
   ],
 ]);
 
-const historyValue = (rule: ConditionRule, measure: HistoryMeasure) => {
+/** The properties a history rule's `subject.propertyId` conditions name, at any depth. */
+const propertiesNamed = (group: ConditionGroup | undefined): unknown[] =>
+  (group?.rules ?? []).flatMap((rule) => {
+    if ('match' in rule) return propertiesNamed(rule);
+
+    return rule.path === 'subject.propertyId' ? [rule.value].flat() : [];
+  });
+
+/**
+ * A rule on another property's bookings is refused (`PROPERTY_ACCESS`), and every rule counts
+ * the bookings and stays of the properties the member works in only.
+ */
+const historyValue = (rule: ConditionRule, measure: HistoryMeasure, access: PropertyAccess) => {
+  for (const propertyId of propertiesNamed(rule.where)) {
+    if (typeof propertyId === 'string') assertPropertyAccess(access, propertyId);
+  }
+
   const isStay = measure.source === 'stays';
 
   const from = isStay
@@ -121,6 +149,7 @@ const historyValue = (rule: ConditionRule, measure: HistoryMeasure) => {
 
   const where = and(
     eq(guestId, customers.customerId),
+    accessibleProperties(access, reservations.propertyId),
     compileFilter(isStay ? STAYS : BOOKINGS, rule.where),
   );
 
@@ -131,7 +160,11 @@ const historyValue = (rule: ConditionRule, measure: HistoryMeasure) => {
   return sql`(select ${measure.aggregate} from ${from} where ${where})`;
 };
 
-export const filterGuests = (filter: ConditionGroup | undefined, member: PluginMember) => {
+export const filterGuests = (
+  filter: ConditionGroup | undefined,
+  member: PluginMember,
+  access: PropertyAccess,
+) => {
   if (!filter) return undefined;
 
   return compileGroup(filter, (rule) => {
@@ -143,7 +176,7 @@ export const filterGuests = (filter: ConditionGroup | undefined, member: PluginM
 
     if (measure) {
       return compileColumn(
-        { type: measure.type, expr: historyValue(rule, measure) },
+        { type: measure.type, expr: historyValue(rule, measure, access) },
         rule.path,
         rule,
       );
@@ -153,9 +186,9 @@ export const filterGuests = (filter: ConditionGroup | undefined, member: PluginM
       needs(member, PERMISSIONS.guestPersonal, 'filter guests by their identity documents');
     }
 
-    const field = PROFILE[rule.path];
+    const field = rule.path === BOOKED_BY ? bookedBy(access) : PROFILE[rule.path];
 
-    if (!Object.hasOwn(PROFILE, rule.path) || !field)
+    if (!(rule.path === BOOKED_BY || Object.hasOwn(PROFILE, rule.path)) || !field)
       throw invalidFilter(`Unknown field: ${rule.path}`);
 
     if (rule.where) throw invalidFilter(`“${rule.path}” has no related records to narrow`);

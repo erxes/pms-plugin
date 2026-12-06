@@ -7,6 +7,7 @@ import {
   holdDeadlineAt,
   proposedDeadline,
 } from '@/reservations/utils/holdDeadline.ts';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 
 /**
@@ -25,7 +26,7 @@ export const useHoldDeadline = (
   const { data } = useQuery(orpc.property.list.queryOptions());
   const property = data?.items.find((candidate) => candidate.id === propertyId);
   const timezone = property?.timezone;
-  const minutes = property?.policy.values.holdMinutes;
+  const minutes = useSettings(propertyId).data?.holdMinutes;
 
   const proposed =
     timezone && minutes !== undefined ? proposedDeadline(since, minutes, timezone) : '';

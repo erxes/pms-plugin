@@ -90,6 +90,18 @@ export const propertyFor = async (tx: Tx, current: Site, id: string) => {
   return row;
 };
 
+/** A room type of the site's property `propertyId`; another property's is not found. */
+export const roomTypeFor = async (tx: Tx, propertyId: string, id: string) => {
+  const [row] = await tx
+    .select({ id: roomTypes.id })
+    .from(roomTypes)
+    .where(and(eq(roomTypes.id, id), eq(roomTypes.propertyId, propertyId)));
+
+  if (!row) throw fail('NOT_FOUND', 'No such room type', { record: 'room_type' });
+
+  return row;
+};
+
 const list = site('catalog')
   .route({ method: 'GET', path: '/properties', tags: ['Catalog'] })
   .input(InLanguage)
@@ -104,7 +116,7 @@ const list = site('catalog')
 /** The property's details from PMS's own tables; photos come from erxes after. */
 const detailsOf = async (tx: Tx, current: Site, id: string, language: Language | undefined) => {
   const property = inLanguage(await propertyFor(tx, current, id), language);
-  const rules = await rulesFor(tx, current, property);
+  const rules = await rulesFor(tx, property);
 
   const types = await tx
     .select(roomTypeColumns)
@@ -138,7 +150,7 @@ const detailsOf = async (tx: Tx, current: Site, id: string, language: Language |
         ? plan.cancellationPolicy
         : rules.cancellationPolicy,
     })),
-    bankTransfer: await offeredTransfer(tx, current.orgId, property),
+    bankTransfer: await offeredTransfer(tx, property),
   };
 };
 
@@ -210,6 +222,8 @@ const availability = site('availability')
   )
   .handler(async ({ input, context: { tx, site: current } }) => {
     await propertyFor(tx, current, input.propertyId);
+
+    if (input.roomTypeId) await roomTypeFor(tx, input.propertyId, input.roomTypeId);
 
     const language = languageOf(input.lang);
     const found = await searchStay(tx, current, input, language);

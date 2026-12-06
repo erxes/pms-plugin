@@ -1,4 +1,4 @@
-import { and, asc, eq, getTableColumns, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -91,6 +91,13 @@ export const selectItems = (tx: Tx) =>
     .from(outletItems)
     .innerJoin(outlets, eq(outlets.id, outletItems.outletId))
     .innerJoin(properties, eq(properties.id, outlets.propertyId));
+
+/** The menu lines of a property's outlets. */
+export const inPropertyOf = (tx: Tx, propertyId: string) =>
+  inArray(
+    outletItems.outletId,
+    tx.select({ id: outlets.id }).from(outlets).where(eq(outlets.propertyId, propertyId)),
+  );
 
 export const loadItem = async (tx: Tx, id: string) =>
   found((await selectItems(tx).where(eq(outletItems.id, id)))[0], 'outlet_item');

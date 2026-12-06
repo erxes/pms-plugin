@@ -1,0 +1,2 @@
+DROP INDEX "pms_reservations_org_idempotency_key";--> statement-breakpoint
+CREATE UNIQUE INDEX "pms_reservations_org_property_idempotency_key" ON "pms_reservations" USING btree ("org_id","property_id","idempotency_key") WHERE "pms_reservations"."idempotency_key" is not null;

@@ -151,6 +151,20 @@ const checkTimes = (
   }
 };
 
+/** Refuses tables at another property's outlet: a booking stays in its hall's property. */
+const refuseOtherProperty = async (tx: Tx, tableIds: string[], propertyId: string) => {
+  const [stranger] = await tx
+    .select({ id: outletTables.id })
+    .from(outletTables)
+    .innerJoin(outlets, eq(outlets.id, outletTables.outletId))
+    .where(and(inArray(outletTables.id, tableIds), ne(outlets.propertyId, propertyId)))
+    .limit(1);
+
+  if (stranger) {
+    throw fail('WRONG_PROPERTY', 'A table is in another property', { field: 'tableIds' });
+  }
+};
+
 /**
  * The hall, locked so its bookings are checked one at a time, with its outlet's hours, and the
  * tables asked for, which stand in it. A booking names tables, or the whole of a bookable hall.
@@ -173,11 +187,15 @@ const lockPlace = async (tx: Tx, place: Place) => {
       ),
     );
 
+  const outlet = await outletHours(tx, room.outletId);
+
   if (standing.length !== place.tableIds.length) {
+    await refuseOtherProperty(tx, place.tableIds, outlet.propertyId);
+
     throw fail('NOT_FOUND', `A table is not in ${room.name}`, { record: 'outlet_table' });
   }
 
-  return { hall: room, outlet: await outletHours(tx, room.outletId) };
+  return { hall: room, outlet };
 };
 
 /** Refuses a booking that would hold a table or the hall another holds at the same time. */

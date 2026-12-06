@@ -214,7 +214,12 @@ const ReservationBody = ({ reservation }: { reservation: Reservation }) => {
   return (
     <WithActions
       actions={actions}
-      top={<RecordNotes subject={{ type: 'reservation', id: reservation.id }} />}
+      top={
+        <RecordNotes
+          subject={{ type: 'reservation', id: reservation.id }}
+          propertyId={reservation.propertyId}
+        />
+      }
       openAction={action}
       onActionClosed={clear}
     >

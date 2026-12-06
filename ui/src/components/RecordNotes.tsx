@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNotes } from '~/hooks/useNotes.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useProperty } from '~/lib/property.tsx';
 import {
   arrangeNotes,
   type Note,
@@ -43,7 +44,15 @@ const RelatedNotes = ({ group, notes }: { group: NoteGroup; notes: Note[] }) => 
  * Add note (or `label`), which opens the note form in its place until the note is saved or
  * cancelled; focus then goes back to the button.
  */
-export const AddNote = ({ subject, label }: { subject: NoteSubject; label?: string }) => {
+export const AddNote = ({
+  subject,
+  propertyId,
+  label,
+}: {
+  subject: NoteSubject;
+  propertyId: string;
+  label?: string;
+}) => {
   const { t } = useTranslation('pms');
   const [adding, setAdding] = useState(false);
   const refocus = useRef(false);
@@ -52,6 +61,7 @@ export const AddNote = ({ subject, label }: { subject: NoteSubject; label?: stri
     return (
       <NoteForm
         subject={subject}
+        propertyId={propertyId}
         done={() => {
           refocus.current = true;
           setAdding(false);
@@ -84,7 +94,15 @@ export const AddNote = ({ subject, label }: { subject: NoteSubject; label?: stri
  * comes from; then the record's other notes, then each related record's under its name;
  * Add note last. The API sends a related group only when it has notes.
  */
-const Groups = ({ subject, groups }: { subject: NoteSubject; groups: NoteGroup[] }) => {
+const Groups = ({
+  subject,
+  propertyId,
+  groups,
+}: {
+  subject: NoteSubject;
+  propertyId: string;
+  groups: NoteGroup[];
+}) => {
   const { t } = useTranslation('pms');
   const fromLabel = useFromLabel();
   const { important, own, related } = arrangeNotes(groups);
@@ -112,16 +130,18 @@ const Groups = ({ subject, groups }: { subject: NoteSubject; groups: NoteGroup[]
           notes={notes}
         />
       ))}
-      {ownGroup?.canWrite && <AddNote subject={subject} />}
+      {ownGroup?.canWrite && <AddNote subject={subject} propertyId={propertyId} />}
     </>
   );
 };
 
-const NotesOf = ({ subject }: { subject: NoteSubject }) => {
+const NotesOf = ({ subject, propertyId }: { subject: NoteSubject; propertyId: string }) => {
   const { t } = useTranslation('pms');
-  const notes = useNotes(subject);
+  const notes = useNotes(subject, propertyId);
 
-  if (notes.data) return <Groups subject={subject} groups={notes.data.groups} />;
+  if (notes.data) {
+    return <Groups subject={subject} propertyId={propertyId} groups={notes.data.groups} />;
+  }
 
   if (notes.error) {
     return (
@@ -144,15 +164,31 @@ const NotesOf = ({ subject }: { subject: NoteSubject }) => {
 
 /**
  * The staff notes of a record, first in its panel: its own and its reservation's, group's,
- * room's and guests' that the member may see, every important one first.
+ * room's and guests' that the member may see, every important one first. A record of a property
+ * reads them in its own property, as a link may open it from another one; a guest has none and
+ * reads them in the selected property.
  */
-export const RecordNotes = ({ subject }: { subject: NoteSubject }) => {
+export const RecordNotes = ({
+  subject,
+  propertyId,
+}: {
+  subject: NoteSubject;
+  propertyId?: string;
+}) => {
   const { t } = useTranslation('pms');
+  const { property, error } = useProperty(!propertyId);
+  const own = propertyId ?? property?.id;
 
   return (
     <section aria-label={t('Notes')}>
       <DetailSection title={t('Notes')} icon={FIELD_ICONS.note}>
-        <NotesOf subject={subject} />
+        {own ? (
+          <NotesOf subject={subject} propertyId={own} />
+        ) : error ? (
+          <ErrorText error={error} />
+        ) : (
+          <Skeleton className="mx-1 h-4 w-40" />
+        )}
       </DetailSection>
     </section>
   );

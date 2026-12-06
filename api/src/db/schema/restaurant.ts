@@ -179,7 +179,7 @@ export const DIETARY_TAGS = ['vegetarian', 'vegan', 'spicy', 'gluten_free', 'nut
  * An outlet's menu line: one core product at the outlet's price, in its property's currency. The
  * name, description, category and main image are copies of the product's, so the point of sale
  * lays the menu out without asking erxes. How long it takes and its dietary tags are the dish's,
- * the same on each outlet's line of the product.
+ * the same on each line of the product at the property's outlets.
  */
 export const outletItems = table(
   'outlet_items',

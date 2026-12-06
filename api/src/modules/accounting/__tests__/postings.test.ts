@@ -149,7 +149,11 @@ describe('PMS folios sent to Accounting', () => {
     const goods = await addProduct(org, { name: 'Water', kind: 'goods' });
     const service = await addProduct(org, { name: 'Massage', kind: 'service' });
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({
+      propertyId: place.property.id,
+      taxPercent: 10,
+      taxIncluded: false,
+    });
     await client.folio.addCharge({ folioId: folio.id, productId: goods.id, unitPrice: 500 });
     await client.folio.addCharge({ folioId: folio.id, productId: service.id, unitPrice: 800 });
     await deliver(org);

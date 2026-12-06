@@ -6,6 +6,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { Id } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { logger } from '#/runtime/logger.ts';
 import { leavePortal } from '#/modules/website/services/corePortal.ts';
 import { assertNoHistory } from '../rules/guards.ts';
@@ -72,6 +73,7 @@ const deleteProperty = async <T>(
  * (`PROPERTY_HAS_HISTORY`).
  */
 export const remove = callsCore(PERMISSIONS.propertyManage)
+  .use(inProperty('id'))
   .route({
     summary:
       'Delete a never-used property with its rooms, rates and website, and detach it from its portal; irreversible',
@@ -92,6 +94,7 @@ export const remove = callsCore(PERMISSIONS.propertyManage)
  * answers, deleting nothing.
  */
 export const removeImported = callsCore(PERMISSIONS.reservationImport)
+  .use(inProperty('id'))
   .route({
     summary:
       'Delete a property that holds only imported records, with its reservations, stays and folios; irreversible',

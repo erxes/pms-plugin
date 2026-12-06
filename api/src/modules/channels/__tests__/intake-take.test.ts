@@ -63,7 +63,9 @@ describe('the job that takes a booking revision in', () => {
     await announce(connected, revision.id);
 
     await expect(runQueuedJobs(org)).resolves.toEqual([{ name: 'channel_booking', status: 204 }]);
-    await expect(client.channelBooking.list({})).resolves.toMatchObject({ items: [] });
+    await expect(
+      client.channelBooking.list({ connectionId: connected.connection.id }),
+    ).resolves.toMatchObject({ items: [] });
     expect(channexOf(connected.key).acked).toEqual([]);
     await expect(
       client.channel.messages({ id: connected.connection.id, kind: 'bookings' }),
@@ -102,14 +104,18 @@ describe('the job that takes a booking revision in', () => {
     const [failed] = await runQueuedJobs(org);
 
     expect(failed?.status).toBeGreaterThanOrEqual(500);
-    await expect(client.channelBooking.list({})).resolves.toMatchObject({ items: [] });
+    await expect(
+      client.channelBooking.list({ connectionId: connected.connection.id }),
+    ).resolves.toMatchObject({ items: [] });
     await expect(
       client.channel.messages({ id: connected.connection.id, kind: 'bookings' }),
     ).resolves.toMatchObject({ items: [] });
 
     await runQueuedJobs(org, true);
 
-    await expect(bookingOf(client, revision)).resolves.toMatchObject({ state: 'applied' });
+    await expect(bookingOf(client, connected, revision)).resolves.toMatchObject({
+      state: 'applied',
+    });
   });
 
   it('skips the revision when the key is gone from the vault', async () => {
@@ -127,7 +133,9 @@ describe('the job that takes a booking revision in', () => {
     await announce(connected, revision.id);
 
     await expect(runQueuedJobs(org)).resolves.toEqual([{ name: 'channel_booking', status: 204 }]);
-    await expect(client.channelBooking.list({})).resolves.toMatchObject({ items: [] });
+    await expect(
+      client.channelBooking.list({ connectionId: connected.connection.id }),
+    ).resolves.toMatchObject({ items: [] });
   });
 });
 

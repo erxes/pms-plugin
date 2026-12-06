@@ -5,6 +5,7 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { writes } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { BankTransferInput } from '../rules/bankTransfer.ts';
 
 const accountColumns = {
@@ -26,6 +27,7 @@ const BankTransfer = z.object({
  * transfer to. Staff confirm each transfer by recording it on the folio.
  */
 const setBankTransfer = writes(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary:
       "Turn bank transfer on or off for a property's website guests and set the bank account to pay into",

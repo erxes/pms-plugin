@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import type { OutletItem, SaveMenuItem } from '@/restaurant/types.ts';
+import type { Outlet, OutletItem, SaveMenuItem } from '@/restaurant/types.ts';
 
 /** Other waiters and the kitchen change checks too, so the floor is read again now and then. */
 const FLOOR_REFRESH_MS = 10_000;
@@ -36,8 +36,9 @@ export const useOutlet = (id: string) =>
 export const useTables = (outletId: string) =>
   useQuery(orpc.outlet.tables.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }));
 
-export const useHalls = (outletId: string) =>
-  useQuery(orpc.outlet.halls.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }));
+/** The halls of an outlet, which its property names. */
+export const useHalls = ({ id, propertyId }: Pick<Outlet, 'id' | 'propertyId'>) =>
+  useQuery(orpc.outlet.halls.queryOptions({ input: { propertyId, outletId: id } }));
 
 export const useMenu = (outletId: string, selling?: boolean) =>
   useQuery(
@@ -51,11 +52,10 @@ export const useMenuItem = (id: string) =>
   useQuery(orpc.outlet.getItem.queryOptions({ input: { id } }));
 
 /** The outlet's open checks, read again as the floor changes. */
-export const useOpenChecks = (outletId: string) =>
+export const useOpenChecks = ({ id, propertyId }: Pick<Outlet, 'id' | 'propertyId'>) =>
   useQuery({
     ...orpc.check.list.queryOptions({
-      input: { outletId, statuses: ['open'], limit: 200 },
-      enabled: Boolean(outletId),
+      input: { propertyId, outletId: id, statuses: ['open'], limit: 200 },
     }),
     refetchInterval: FLOOR_REFRESH_MS,
   });

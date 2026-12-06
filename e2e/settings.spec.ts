@@ -163,16 +163,18 @@ test('Tax and receipts has how the receipts print, with the way to eBarimt’s s
   await expectMongolian(page);
 });
 
-// Settings are the organisation's: the spec changes only how long a pending booking holds its
-// room, which no other spec reads, and puts it back.
+// Settings are each property's: the spec changes only how long a pending booking holds its room
+// in its own hotel, and puts it back.
 test('a settings change is kept, and leaving with one unsaved asks first', async ({
   page,
   pms,
+  hotel,
 }) => {
-  const { holdMinutes } = await pms.settings.get();
+  const propertyId = hotel.property.id;
+  const { holdMinutes } = await pms.settings.get({ propertyId });
 
   try {
-    await page.goto('/pms/settings/arrivals');
+    await page.goto(`/pms/settings/arrivals?property=${propertyId}`);
 
     const hold = page.getByRole('spinbutton', { name: 'Түр барих хугацаа' });
 
@@ -211,7 +213,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
     await page.reload();
     await expect(hold).toHaveValue(String(holdMinutes + 15));
   } finally {
-    await pms.settings.update({ holdMinutes });
+    await pms.settings.update({ propertyId, holdMinutes });
   }
 });
 

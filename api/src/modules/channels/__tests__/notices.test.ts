@@ -64,7 +64,7 @@ describe('the managers are told', () => {
         userIds: [owner],
         title: 'Test Hotel: OTAs are not getting updates',
         body: failing.lastError,
-        link: `/pms/channels/${connection.id}`,
+        link: `/pms/channels/${connection.id}?property=${place.property.id}`,
       }),
     ]);
 
@@ -85,7 +85,7 @@ describe('the managers are told', () => {
     expect(await deliverRevision(address(), org, connected, revision)).toBe(200);
     await runQueuedJobs(org);
 
-    const booking = await bookingOf(client, revision);
+    const booking = await bookingOf(client, connected, revision);
 
     expect(booking.state).toBe('needs_attention');
     expect(booking.issue?.message).toContain('channex-rate-nr');
@@ -94,7 +94,7 @@ describe('the managers are told', () => {
         userIds: [owner],
         title: `Booking.com booking ${revision.ota_reservation_code} needs attention`,
         body: `Test Hotel · ${booking.issue?.message ?? ''}`,
-        link: `/pms/channel-bookings/${booking.id}`,
+        link: `/pms/channel-bookings/${booking.id}?property=${connected.place.property.id}`,
       }),
     ]);
   });
@@ -111,7 +111,7 @@ describe('the managers are told', () => {
     expect(await deliverRevision(address(), org, connected, revision)).toBe(200);
     await runQueuedJobs(org);
 
-    const [taken] = (await bookingOf(client, revision)).reservations;
+    const [taken] = (await bookingOf(client, connected, revision)).reservations;
 
     expect(taken?.status).toBe('confirmed');
     expect(told(org, 'pms.channel.oversold')).toEqual([
@@ -119,7 +119,7 @@ describe('the managers are told', () => {
         userIds: [owner],
         title: `Standard oversold by 1: ${dayOf(10)}, ${dayOf(11)}`,
         body: `Test Hotel · ${taken?.number ?? ''} · Booking.com`,
-        link: `/pms/reservations/${taken?.id ?? ''}`,
+        link: `/pms/reservations/${taken?.id ?? ''}?property=${place.property.id}`,
       }),
     ]);
   });

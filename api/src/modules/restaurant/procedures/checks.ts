@@ -29,6 +29,7 @@ import { openCheck, tableAt } from '../services/openCheck.ts';
 import { chargedTotal } from '../queries/charged.ts';
 import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts';
 import { chargesOf, dueOf } from '../services/pricing.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { lineProcedures } from './lines.ts';
 import { settleProcedures } from './settle.ts';
 import { summary } from './summary.ts';
@@ -37,7 +38,6 @@ const FILTER: FilterFields = {
   'subject.number': { expr: checks.number, type: 'text' },
   'subject.tableName': { expr: checks.tableName, type: 'text' },
   'subject.outletId': { expr: checks.outletId, type: 'select' },
-  'subject.propertyId': { expr: checks.propertyId, type: 'select' },
   'subject.status': { expr: checks.status, type: 'select' },
   'subject.roomNumber': { expr: rooms.number, type: 'text' },
   'subject.total': {
@@ -50,10 +50,11 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.checkView)
+  .use(inProperty())
   .route({ summary: 'List checks at an outlet or property, open or closed, newest first' })
   .input(
     Page.extend(Narrow.shape).extend({
-      propertyId: Id.optional(),
+      propertyId: Id,
       outletId: Id.optional(),
       statuses: z.array(z.enum(CHECK_STATUSES)).max(3).optional(),
     }),
@@ -62,7 +63,7 @@ const list = reads(PERMISSIONS.checkView)
   .handler(async ({ input, context: { tx, member } }) => {
     const query = selectChecks(tx).where(
       and(
-        input.propertyId ? eq(checks.propertyId, input.propertyId) : undefined,
+        eq(checks.propertyId, input.propertyId),
         input.outletId ? eq(checks.outletId, input.outletId) : undefined,
         input.statuses?.length ? inArray(checks.status, input.statuses) : undefined,
         narrowed(input, {
@@ -128,11 +129,7 @@ const detail = async (tx: Tx, member: PluginMember, id: string, review: boolean)
           lines.map((line) => line.id),
         )
       : dueOf(
-          chargesOf(
-            await rulesFor(tx, member, await loadProperty(tx, check.propertyId)),
-            priced,
-            lines,
-          ),
+          chargesOf(await rulesFor(tx, await loadProperty(tx, check.propertyId)), priced, lines),
         );
 
   const folio = check.folioId && !check.reservationId ? await totalOf(tx, check.folioId) : null;
@@ -147,17 +144,19 @@ const detail = async (tx: Tx, member: PluginMember, id: string, review: boolean)
 };
 
 const get = reads(PERMISSIONS.checkView)
+  .use(ofRecord('check'))
   .route({
     summary: 'Get one check with its lines, tax, what it is due and what its folio was paid',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(CheckDetail)
   .handler(({ input, context: { tx, member } }) => detail(tx, member, input.id, false));
 
 /** Opening a ticket at the till updates its stored price so the floor shows the same amount. */
 const review = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: 'Refresh an open ticket at current prices and show its detail' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(CheckDetail)
   .handler(({ input, context: { tx, member } }) => {
     needs(member, PERMISSIONS.checkView, 'view this check');
@@ -169,24 +168,31 @@ const Covers = z.int().min(1).max(500).nullable();
 
 /** The outlet's table a check sits at, in use; null for none. */
 const open = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "Open a check at an outlet's table, or at none" })
   .input(
-    z.object({ outletId: Id, tableId: Id.nullable().default(null), covers: Covers.default(null) }),
+    Within.extend({
+      outletId: Id,
+      tableId: Id.nullable().default(null),
+      covers: Covers.default(null),
+    }),
   )
   .output(Check)
-  .handler(async ({ input, context: { tx, member } }) =>
+  .handler(async ({ input: { propertyId: _property, ...input }, context: { tx, member } }) =>
     loadCheck(tx, await openCheck(tx, member, input)),
   );
 
 /** Moves a check to another table of its outlet, or none, or changes how many sit at it. */
 const update = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: 'Move a check to another table or change how many sit at it' })
   .input(
-    z
-      .object({ id: Id, tableId: Id.nullable().optional(), covers: Covers.optional() })
-      .refine((input) => input.tableId !== undefined || input.covers !== undefined, {
+    Within.extend({ id: Id, tableId: Id.nullable().optional(), covers: Covers.optional() }).refine(
+      (input) => input.tableId !== undefined || input.covers !== undefined,
+      {
         message: 'Change at least one field',
-      }),
+      },
+    ),
   )
   .output(Check)
   .handler(async ({ input: { id, tableId, covers }, context: { tx } }) => {
@@ -205,8 +211,9 @@ const update = writes(PERMISSIONS.checkWork)
 
 /** Voids an open check: what it held was never served or never charged. */
 const voidCheck = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: 'Void an open check with a reason' })
-  .input(z.object({ id: Id, reason: z.string().trim().min(1).max(200) }))
+  .input(Within.extend({ id: Id, reason: z.string().trim().min(1).max(200) }))
   .output(Check)
   .handler(async ({ input, context: { tx, member } }) => {
     const check = await lockOpenCheck(tx, input.id);

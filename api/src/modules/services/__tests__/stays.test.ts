@@ -33,7 +33,8 @@ describe('guests in the house, for an order', () => {
 
     await client.reservation.create({ ...stayOf(place, 3, 5), guests: [guest] });
 
-    const found = await staff.serviceOrder.inHouse({});
+    const propertyId = place.property.id;
+    const found = await staff.serviceOrder.inHouse({ propertyId });
 
     expect(found).toEqual([
       {
@@ -45,17 +46,24 @@ describe('guests in the house, for an order', () => {
         customerName: 'Bat Bold',
       },
     ]);
-    await expect(staff.serviceOrder.inHouse({ search: reservation.number })).resolves.toEqual(
-      found,
-    );
-    await expect(staff.serviceOrder.inHouse({ search: 'nobody here' })).resolves.toEqual([]);
+    await expect(
+      staff.serviceOrder.inHouse({ propertyId, search: reservation.number }),
+    ).resolves.toEqual(found);
+    await expect(
+      staff.serviceOrder.inHouse({ propertyId, search: 'nobody here' }),
+    ).resolves.toEqual([]);
     await expect(
       staff.serviceOrder.create({ reservationId: reservation.id, serviceId: massage.id }),
     ).resolves.toMatchObject({ status: 'requested' });
-    await expect(staff.reservation.list({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(staff.reservation.list({ propertyId: place.property.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
     await expect(
-      clientAs(org, ['pms.view', 'pms.service.view']).serviceOrder.inHouse({}),
+      clientAs(org, ['pms.view', 'pms.service.view']).serviceOrder.inHouse({ propertyId }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.service.work' } });
-    await expect(clientAs(newOrg()).serviceOrder.inHouse({})).resolves.toEqual([]);
+    await expect(clientAs(newOrg()).serviceOrder.inHouse({ propertyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
   });
 });

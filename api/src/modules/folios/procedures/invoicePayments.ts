@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { Id, Money } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
@@ -18,12 +19,13 @@ export const invoiceOf = async (orgOf: string, paymentId: string) => {
 };
 
 const refund = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
       'Refund a paid gateway payment through core, all or a minor-unit amount, or mark it refunded by hand',
   })
   .input(
-    z.object({
+    Within.extend({
       paymentId: Id,
       amount: Money.min(1).optional(),
       reason: z.string().trim().min(1).max(255),
@@ -49,10 +51,11 @@ const refund = callsCore(PERMISSIONS.paymentManage)
   });
 
 const refresh = callsCore(PERMISSIONS.paymentManage)
+  .use(ofRecord('payment', 'paymentId'))
   .route({
     summary: "Re-read a gateway payment's invoice from core and update its status on the folio",
   })
-  .input(z.object({ paymentId: Id }))
+  .input(Within.extend({ paymentId: Id }))
   .output(FolioPayment)
   .handler(async ({ input, context: { member } }) => {
     const { invoiceId } = await invoiceOf(member.orgId, input.paymentId);

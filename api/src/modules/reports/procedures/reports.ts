@@ -7,6 +7,7 @@ import { ROOM_STATES, rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reads } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { stateOn } from '#/modules/rooms/services/status.ts';
 import { Day as DayInput, Id } from '#/lib/validation.ts';
@@ -75,6 +76,7 @@ const openWork = async (tx: Tx, propertyId: string, today: string) => {
 };
 
 const overview = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       "Today's snapshot of a property: occupancy, arrivals, departures, room states, open work; money in minor units",
@@ -101,7 +103,7 @@ const overview = reads(PERMISSIONS.view)
   )
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today, occupancyBase } = await rulesFor(tx, member, property);
+    const { today, occupancyBase } = await rulesFor(tx, property);
 
     const states = await tx
       .select({ state: stateOn(today) })
@@ -260,6 +262,7 @@ const workOf = async (
 };
 
 const summary = reads(PERMISSIONS.reportView)
+  .use(inProperty())
   .route({
     summary:
       'Report a property over YYYY-MM-DD from..to (inclusive, max 366 days): occupancy, revenue in minor units, work',
@@ -285,10 +288,10 @@ const summary = reads(PERMISSIONS.reportView)
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const end = periodEnd(input.from, input.to);
     const property = await loadProperty(tx, input.propertyId);
-    const { occupancyBase } = await rulesFor(tx, member, property);
+    const { occupancyBase } = await rulesFor(tx, property);
     const period = { propertyId: property.id, from: input.from, to: end, booker: input.booker };
     const days = await dailyOf(tx, { ...period, base: occupancyBase });
 

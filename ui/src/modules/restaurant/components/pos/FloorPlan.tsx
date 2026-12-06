@@ -82,7 +82,7 @@ export const FloorPlan = ({
   actions: FloorActions;
 }) => {
   const floor = useQuery(orpc.outlet.hall.queryOptions({ input: { id: hall.id } }));
-  const bookings = useUpcomingBookings(outlet.id);
+  const bookings = useUpcomingBookings(outlet);
 
   if (floor.error) return <ErrorText error={floor.error} />;
 

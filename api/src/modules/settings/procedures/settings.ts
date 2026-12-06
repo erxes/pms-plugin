@@ -1,120 +1,71 @@
-import { eq, getTableColumns, isNull, sql } from 'drizzle-orm';
-import { createSelectSchema } from 'drizzle-zod';
+import { eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Permission, PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import {
   GUEST_DETAILS,
   NO_SHOW_CHARGES,
   OCCUPANCY_BASES,
   PAYMENT_METHODS,
-  properties,
-  settings,
+  propertySettings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
+import { accessOf } from '#/modules/access/services/access.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
   CancellationPolicy,
   changesSomething,
+  Id,
   NOTHING_TO_CHANGE,
   Percent,
   TimeOfDay,
 } from '#/lib/validation.ts';
 import { found } from '#/lib/errors.ts';
 import { isNumberFormat } from '#/modules/reservations/rules/number.ts';
-
-const {
-  orgId,
-  id,
-  createdAt,
-  updatedAt,
-  nextReservationNumber: _reservations,
-  nextFolioNumber: _folios,
-  nextMaintenanceNumber: _orders,
-  nextCheckNumber: _checks,
-  propertyMode: _retiredMode,
-  paymentGatewayIds: _retiredGateways,
-  ...columns
-} = getTableColumns(settings);
-
-export const Settings = createSelectSchema(settings, {
-  cancellationPolicy: CancellationPolicy,
-  notifications: NoticeRules,
-  guestMessages: GuestRules,
-}).omit({
-  orgId: true,
-  id: true,
-  createdAt: true,
-  updatedAt: true,
-  nextReservationNumber: true,
-  nextFolioNumber: true,
-  nextMaintenanceNumber: true,
-  nextCheckNumber: true,
-  propertyMode: true,
-  paymentGatewayIds: true,
-});
-
-export type SettingsRow = z.infer<typeof Settings>;
-
-export const settingsOf = async (tx: Tx, org: string) => {
-  const [kept] = await tx.select(columns).from(settings);
-
-  if (kept) return kept;
-
-  await tx.insert(settings).values({ orgId: org }).onConflictDoNothing();
-
-  return found((await tx.select(columns).from(settings))[0], 'settings');
-};
+import { Settings, settingsFor } from '../services/settings.ts';
 
 const COUNTERS = {
   folio: {
-    prefix: settings.folioPrefix,
-    ownPrefix: properties.folioPrefix,
-    counter: settings.nextFolioNumber,
-    bump: { nextFolioNumber: sql`${settings.nextFolioNumber} + 1` },
+    prefix: propertySettings.folioPrefix,
+    counter: propertySettings.nextFolioNumber,
+    bump: { nextFolioNumber: sql`${propertySettings.nextFolioNumber} + 1` },
   },
   maintenance: {
-    prefix: settings.maintenancePrefix,
-    ownPrefix: properties.maintenancePrefix,
-    counter: settings.nextMaintenanceNumber,
-    bump: { nextMaintenanceNumber: sql`${settings.nextMaintenanceNumber} + 1` },
+    prefix: propertySettings.maintenancePrefix,
+    counter: propertySettings.nextMaintenanceNumber,
+    bump: { nextMaintenanceNumber: sql`${propertySettings.nextMaintenanceNumber} + 1` },
   },
   check: {
-    prefix: settings.checkPrefix,
-    ownPrefix: properties.checkPrefix,
-    counter: settings.nextCheckNumber,
-    bump: { nextCheckNumber: sql`${settings.nextCheckNumber} + 1` },
+    prefix: propertySettings.checkPrefix,
+    counter: propertySettings.nextCheckNumber,
+    bump: { nextCheckNumber: sql`${propertySettings.nextCheckNumber} + 1` },
   },
-};
+} as const;
 
-export const nextNumber = async (
-  tx: Tx,
-  org: string,
-  kind: keyof typeof COUNTERS,
-  propertyId: string,
-) => {
-  await settingsOf(tx, org);
-
-  const { prefix, ownPrefix, counter, bump } = COUNTERS[kind];
+/**
+ * The next folio, work order or check number of a property, with its prefix. Each property
+ * counts on its own: the update locks its settings row until the transaction ends, the only lock
+ * a number takes, so two documents never share a number and a rolled-back one frees its number.
+ */
+export const nextNumber = async (tx: Tx, propertyId: string, kind: keyof typeof COUNTERS) => {
+  const { prefix, counter, bump } = COUNTERS[kind];
 
   const [row] = await tx
-    .update(settings)
+    .update(propertySettings)
     .set(bump)
+    .where(eq(propertySettings.propertyId, propertyId))
     .returning({ prefix, number: sql<number>`${counter} - 1` });
 
-  const taken = found(row, 'settings');
+  const { prefix: shown, number } = found(row, 'settings');
 
-  const [property] = await tx
-    .select({ prefix: ownPrefix })
-    .from(properties)
-    .where(eq(properties.id, propertyId));
-
-  return `${property?.prefix ?? taken.prefix}-${String(taken.number).padStart(6, '0')}`;
+  return `${shown}-${String(number).padStart(6, '0')}`;
 };
 
-export const DocumentPrefix = z
+const DocumentPrefix = z
   .string()
   .trim()
   .regex(/^[A-Z0-9]{1,10}$/, 'up to 10 capital letters or digits');
@@ -125,31 +76,45 @@ const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
     .max(options.length)
     .refine((chosen) => new Set(chosen).size === chosen.length, 'Each option once');
 
-export const DayCloseTime = TimeOfDay.refine((time) => time <= '12:00', 'Close the day by noon');
-export const RequiredGuestDetails = OneEach(GUEST_DETAILS);
+const DayCloseTime = TimeOfDay.refine((time) => time <= '12:00', 'Close the day by noon');
+const RequiredGuestDetails = OneEach(GUEST_DETAILS);
 
-const shown = <T extends { notifications: unknown; guestMessages: unknown }>(row: T) => ({
-  ...row,
-  notifications: rulesOf(row.notifications),
-  guestMessages: guestRulesOf(row.guestMessages),
-});
+const Shown = Settings.extend({ propertyId: z.string(), propertyName: z.string() });
+
+const shown = async (tx: Tx, propertyId: string) => {
+  const { name } = await loadProperty(tx, propertyId);
+  const row = await settingsFor(tx, propertyId);
+
+  return {
+    ...Settings.parse({
+      ...row,
+      notifications: rulesOf(row.notifications),
+      guestMessages: guestRulesOf(row.guestMessages),
+    }),
+    propertyId,
+    propertyName: name,
+  };
+};
 
 const get = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
-      "Get the organisation's PMS settings: number prefixes, default times, tax, payment methods, notices",
+      "Get a property's PMS settings: number prefixes, default times, tax, payment methods, notices",
   })
-  .output(Settings)
-  .handler(async ({ context: { tx, member } }) => shown(await settingsOf(tx, member.orgId)));
+  .input(z.object({ propertyId: Id }))
+  .output(Shown)
+  .handler(async ({ input, context: { tx } }) => shown(tx, input.propertyId));
 
 const update = writes(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
-    summary:
-      "Change the organisation's PMS settings; times as HH:MM, hold in minutes, tax as a percent",
+    summary: "Change a property's PMS settings; times as HH:MM, hold in minutes, tax as a percent",
   })
   .input(
     z
       .object({
+        propertyId: Id,
         reservationPrefix: DocumentPrefix.optional(),
         reservationNumberFormat: z
           .string()
@@ -186,105 +151,78 @@ const update = writes(PERMISSIONS.settingsManage)
         notifications: NoticeRules.optional(),
         guestMessages: GuestRules.optional(),
       })
-      .refine(changesSomething(), NOTHING_TO_CHANGE),
+      .refine(changesSomething('propertyId'), NOTHING_TO_CHANGE),
   )
-  .output(Settings)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const before = await settingsOf(tx, member.orgId);
-    const [saved] = await tx.update(settings).set(input).returning(columns);
+  .output(Shown)
+  .handler(async ({ input: { propertyId, ...changes }, context: { tx, member } }) => {
+    const before = await shown(tx, propertyId);
+
+    await tx
+      .update(propertySettings)
+      .set(changes)
+      .where(eq(propertySettings.propertyId, propertyId));
 
     await recordAudit(tx, {
       orgId: member.orgId,
       userId: member.userId,
       action: 'pms.settings.updated',
       targetType: 'settings',
-      targetId: 'pms',
-      changes: { before, after: input },
+      targetId: propertyId,
+      targetLabel: before.propertyName,
+      changes: { before, after: changes },
     });
 
-    return shown(found(saved, 'settings'));
+    return shown(tx, propertyId);
   });
 
-const OVERRIDABLE = [
-  'holdMinutes',
-  'checkInTime',
-  'checkOutTime',
-  'taxPercent',
-  'taxIncluded',
-  'requireInspection',
-] as const;
-
 const usage = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
-    summary:
-      'Get the next folio, work order and check numbers, and which properties override each default',
+    summary: "Get the next folio, work order and check numbers a property's documents take",
   })
+  .input(z.object({ propertyId: Id }))
   .output(
     z.object({
-      next: z.object({
-        folio: z.int(),
-        maintenance: z.int(),
-        check: z.int(),
-      }),
-      overrides: z.record(
-        z.enum(OVERRIDABLE),
-        z.array(z.object({ id: z.string(), name: z.string() })),
-      ),
+      next: z.object({ folio: z.int(), maintenance: z.int(), check: z.int() }),
     }),
   )
-  .handler(async ({ context: { tx, member } }) => {
-    await settingsOf(tx, member.orgId);
-
+  .handler(async ({ input, context: { tx } }) => {
     const [counters] = await tx
       .select({
-        folio: settings.nextFolioNumber,
-        maintenance: settings.nextMaintenanceNumber,
-        check: settings.nextCheckNumber,
+        folio: propertySettings.nextFolioNumber,
+        maintenance: propertySettings.nextMaintenanceNumber,
+        check: propertySettings.nextCheckNumber,
       })
-      .from(settings);
+      .from(propertySettings)
+      .where(eq(propertySettings.propertyId, input.propertyId));
 
-    const places = await tx
-      .select({
-        id: properties.id,
-        name: properties.name,
-        holdMinutes: properties.holdMinutes,
-        checkInTime: properties.checkInTime,
-        checkOutTime: properties.checkOutTime,
-        taxPercent: properties.taxPercent,
-        taxIncluded: properties.taxIncluded,
-        requireInspection: properties.requireInspection,
-      })
-      .from(properties)
-      .where(isNull(properties.archivedAt))
-      .orderBy(properties.name);
-
-    const setting = (field: (typeof OVERRIDABLE)[number]) =>
-      places
-        .filter((place) => place[field] !== null)
-        .map((place) => ({ id: place.id, name: place.name }));
-
-    return {
-      next: found(counters, 'settings'),
-      overrides: {
-        holdMinutes: setting('holdMinutes'),
-        checkInTime: setting('checkInTime'),
-        checkOutTime: setting('checkOutTime'),
-        taxPercent: setting('taxPercent'),
-        taxIncluded: setting('taxIncluded'),
-        requireInspection: setting('requireInspection'),
-      },
-    };
+    return { next: found(counters, 'settings') };
   });
 
 const me = signedIn
   .route({
-    summary: "Get the signed-in member's user id, PMS permissions and whether they are read-only",
+    summary:
+      "Get the signed-in member's user id, PMS permissions, the properties they work in and whether they are read-only",
   })
-  .output(z.object({ userId: z.string(), permissions: z.array(z.string()), readOnly: z.boolean() }))
-  .handler(({ context: { member } }) => ({
-    userId: member.userId,
-    permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
-    readOnly: !member.canChange(),
-  }));
+  .output(
+    z.object({
+      userId: z.string(),
+      permissions: z.array(z.string()),
+      readOnly: z.boolean(),
+      properties: z.object({ all: z.boolean(), propertyId: z.string().nullable() }),
+    }),
+  )
+  .handler(async ({ context: { member } }) => {
+    const access = await withOrg(member.orgId, (tx) => accessOf(tx, member));
+
+    return {
+      userId: member.userId,
+      permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
+      readOnly: !member.canChange(),
+      properties: access.all
+        ? { all: true, propertyId: null }
+        : { all: false, propertyId: access.propertyId },
+    };
+  });
 
 export const settingsProcedures = { get, update, usage, me };

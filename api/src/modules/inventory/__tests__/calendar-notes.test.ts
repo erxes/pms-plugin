@@ -17,7 +17,8 @@ const setUp = async () => {
     })),
   });
 
-  const listed = await client.reservation.list({ limit: 10 });
+  const propertyId = place.property.id;
+  const listed = await client.reservation.list({ propertyId, limit: 10 });
 
   const idIn = (index: number) =>
     listed.items.find((item) => item.roomId === place.rooms[index]?.id)?.id ?? '';
@@ -33,6 +34,7 @@ const setUp = async () => {
 
   return {
     client,
+    propertyId,
     groupId,
     room202: idIn(1),
     room203: idIn(2),
@@ -48,24 +50,34 @@ const setUp = async () => {
 
 describe('note marks on the calendar and the front desk', () => {
   it('marks a reservation with notes, and with an important one as important', async () => {
-    const { client, room202, room203, alone, marks } = await setUp();
+    const { client, room202, room203, alone, marks, propertyId } = await setUp();
 
-    await client.note.add({ subject: { type: 'reservation', id: alone }, body: 'Quiet room' });
     await client.note.add({
+      propertyId,
+      subject: { type: 'reservation', id: alone },
+      body: 'Quiet room',
+    });
+    await client.note.add({
+      propertyId,
       subject: { type: 'reservation', id: room202 },
       body: 'VIP',
       important: true,
     });
-    await client.note.add({ subject: { type: 'reservation', id: room202 }, body: 'Extra towel' });
+    await client.note.add({
+      propertyId,
+      subject: { type: 'reservation', id: room202 },
+      body: 'Extra towel',
+    });
 
     expect(await marks()).toEqual({ [alone]: 'note', [room202]: 'important' });
     expect((await marks())[room203]).toBeUndefined();
   });
 
   it("marks only room 202 for room 202's note, and every room for the group's note", async () => {
-    const { client, groupId, room202, room203, alone, marks, board } = await setUp();
+    const { client, groupId, room202, room203, alone, marks, board, propertyId } = await setUp();
 
     await client.note.add({
+      propertyId,
       subject: { type: 'reservation', id: room202 },
       body: 'Late arrival after 23:00',
     });
@@ -73,6 +85,7 @@ describe('note marks on the calendar and the front desk', () => {
     expect(await marks()).toEqual({ [room202]: 'note' });
 
     await client.note.add({
+      propertyId,
       subject: { type: 'group', id: groupId },
       body: 'Company pays room charges. Guests pay extras.',
       important: true,
@@ -87,14 +100,16 @@ describe('note marks on the calendar and the front desk', () => {
   });
 
   it('leaves out notes on the room or the guest, which are not about the booking', async () => {
-    const { client, alone, marks } = await setUp();
+    const { client, alone, marks, propertyId } = await setUp();
     const reservation = await client.reservation.get({ id: alone });
 
     await client.note.add({
+      propertyId,
       subject: { type: 'room', id: reservation.roomId ?? '' },
       body: 'Window sticks',
     });
     await client.note.add({
+      propertyId,
       subject: { type: 'guest', id: reservation.guests[0]?.customerId ?? '' },
       body: 'Prefers tea',
     });

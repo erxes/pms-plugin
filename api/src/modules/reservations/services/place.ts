@@ -151,6 +151,7 @@ export const holdReservation = async (
 export const announceCreated = (tx: Tx, member: PluginMember, reservation: ReservationRow) =>
   publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: reservation.propertyId,
     type: 'pms.reservation.created',
     entityType: 'reservation',
     entityId: reservation.id,
@@ -172,6 +173,7 @@ export const announceConfirmed = (
 ) =>
   publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: confirmed.propertyId,
     type: 'pms.reservation.confirmed',
     entityType: 'reservation',
     entityId: confirmed.id,
@@ -194,6 +196,7 @@ export const announceUpdated = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: after.propertyId,
     type: 'pms.reservation.updated',
     entityType: 'reservation',
     entityId: after.id,

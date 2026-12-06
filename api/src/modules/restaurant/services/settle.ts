@@ -44,7 +44,7 @@ export const closeOn = async (
     );
   }
 
-  const charges = chargesOf(await rulesFor(tx, member, property), check, lines);
+  const charges = chargesOf(await rulesFor(tx, property), check, lines);
   confirmDue(dueOf(charges).due, expectedDue);
   await postItems(tx, member, folio, charges);
 
@@ -78,18 +78,12 @@ export const chargeCheckToRoom = async (
   member: PluginMember,
   input: { id: string; reservationId: string; expectedDue?: number },
 ) => {
-  const reservation = await lockReservation(tx, input.reservationId);
+  const check = await lockOpenCheck(tx, input.id);
+  // A reservation at another property is not found, so its number and status stay hidden.
+  const reservation = await lockReservation(tx, input.reservationId, check.propertyId);
 
   if (reservation.status !== 'checked_in') {
     throw fail('NOT_IN_HOUSE', `Reservation ${reservation.number} is not checked in`);
-  }
-
-  const check = await lockOpenCheck(tx, input.id);
-
-  if (reservation.propertyId !== check.propertyId) {
-    throw fail('WRONG_PROPERTY', `Reservation ${reservation.number} is at another property`, {
-      field: 'reservationId',
-    });
   }
 
   const lines = await refreshCheckPrices(tx, check);

@@ -113,7 +113,7 @@ export const PropertyDetail = ({ contentId }: TRecordSlotProps) => {
     <Loaded query={useOne(contentId)}>
       {(property) => (
         <>
-          <RecordNotes subject={{ type: 'property', id: property.id }} />
+          <RecordNotes subject={{ type: 'property', id: property.id }} propertyId={property.id} />
           <PropertyForm
             key={property.updatedAt.toString()}
             property={property}

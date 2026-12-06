@@ -44,7 +44,7 @@ describe('occupancy, ADR and RevPAR', () => {
       revPar: 100_000,
     });
 
-    await client.settings.update({ occupancyBase: 'all' });
+    await client.settings.update({ propertyId: place.property.id, occupancyBase: 'all' });
 
     expect((await month()).total).toMatchObject({
       available: 30,
@@ -80,7 +80,7 @@ describe('occupancy, ADR and RevPAR', () => {
     expect(overview.day).toMatchObject({ available: 0, occupancy: null });
     expect(overview.rates).toEqual({ roomRevenue: 0, adr: null, revPar: null });
 
-    await client.settings.update({ occupancyBase: 'all' });
+    await client.settings.update({ propertyId: place.property.id, occupancyBase: 'all' });
 
     expect((await client.report.summary(today)).total).toMatchObject({
       available: 1,

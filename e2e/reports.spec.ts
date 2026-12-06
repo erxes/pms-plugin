@@ -180,7 +180,9 @@ test('the daily report downloads the selected period as a CSV with monetary valu
     page.getByRole('button', { name: 'CSV татах' }).click(),
   ]);
 
-  expect(download.suggestedFilename()).toBe(`pms-daily-${firstDay}-${lastDay}.csv`);
+  expect(download.suggestedFilename()).toBe(
+    `daily-${hotel.property.code}-${firstDay}-${lastDay}.csv`,
+  );
   const csv = await readFile(await download.path(), 'utf8');
   expect(csv).toContain('"Нийт"');
   expect(csv).toContain('150000,"MNT"');

@@ -106,7 +106,10 @@ describe('who a notification reaches, and in what words', () => {
     const ids = team(org);
     const place = await hotel(clientAs(org), 1);
 
-    await clientAs(org).settings.update({ requireInspection: true });
+    await clientAs(org).settings.update({
+      propertyId: place.property.id,
+      requireInspection: true,
+    });
 
     const task = await clientAs(org, undefined, ids.desk).housekeeping.create({
       roomId: place.rooms[0]?.id ?? '',

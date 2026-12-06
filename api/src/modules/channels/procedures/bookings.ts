@@ -7,6 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { loadConnection } from '../services/connections.ts';
 import { bookingColumns, loadBooking } from '../services/revisions.ts';
@@ -38,10 +39,17 @@ const detailOf = async (tx: Tx, id: string) => {
 };
 
 const list = reads(PERMISSIONS.channelView)
+  .use(ofRecord('connection', 'connectionId'))
   .route({
     summary: 'The bookings OTAs sent, newest first, with what stopped any that need attention',
   })
-  .input(Page.extend({ connectionId: Id.optional(), state: z.enum(BOOKING_STATES).optional() }))
+  .input(
+    Page.extend({
+      ...Within.shape,
+      connectionId: Id,
+      state: z.enum(BOOKING_STATES).optional(),
+    }),
+  )
   .output(pageOutput(OtaBooking))
   .handler(async ({ input, context: { tx } }) => {
     const query = tx
@@ -49,7 +57,7 @@ const list = reads(PERMISSIONS.channelView)
       .from(channelBookings)
       .where(
         and(
-          input.connectionId ? eq(channelBookings.connectionId, input.connectionId) : undefined,
+          eq(channelBookings.connectionId, input.connectionId),
           input.state ? eq(channelBookings.state, input.state) : undefined,
           input.cursor
             ? sql`(${channelBookings.createdAt}, ${channelBookings.id}) < (select b.created_at, b.id from pms_channel_bookings b where b.id = ${input.cursor})`
@@ -67,17 +75,19 @@ const list = reads(PERMISSIONS.channelView)
   });
 
 const get = reads(PERMISSIONS.channelView)
+  .use(ofRecord('channelBooking'))
   .route({ summary: 'An OTA booking as the OTA sent it, and the reservations it made' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(OtaBookingDetail)
   .handler(({ input, context: { tx } }) => detailOf(tx, input.id));
 
 const retry = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('channelBooking'))
   .route({
     summary:
       'Applies a booking that needs attention again, once what stopped it is fixed, such as a room type that was not mapped',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(OtaBookingDetail)
   .handler(async ({ input, context: { member } }) => {
     const { row, propertyId } = await withOrg(member.orgId, async (tx) => {

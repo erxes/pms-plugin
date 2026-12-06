@@ -1,0 +1,96 @@
+import { PluginJobDelivery } from '@erxes/core-contract';
+import type * as Sdk from '@erxes/plugin-sdk';
+import { describe, expect, it, vi } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
+import { estate } from '#/test/estate.ts';
+import { addMember, sentNotifications } from '#/test/fake-team.ts';
+import { type Client, stayOf } from '#/test/helpers.ts';
+import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
+
+vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
+  ...(await importOriginal<typeof Sdk>()),
+  verifyCoreJob: async (authorization: string | undefined, body: string) => {
+    if (authorization !== `Bearer ${JOB_TOKEN}`) throw new Error('invalid signature');
+
+    return PluginJobDelivery.parse(JSON.parse(body));
+  },
+}));
+
+serveApi();
+
+const CREATED = 'pms.reservation.created';
+
+/** Sends a property's "new reservation" notice to every plain member, or turns it off. */
+const ruleFor = async (client: Client, propertyId: string, on = true) => {
+  const { notifications } = await client.settings.get({ propertyId });
+
+  await client.settings.update({
+    propertyId,
+    notifications: notifications.map((rule) =>
+      rule.notice === CREATED ? { ...rule, on, roles: ['member'], userIds: [] } : rule,
+    ),
+  });
+};
+
+const sent = (org: string) =>
+  sentNotifications(org).filter((notification) => notification.kind === CREATED);
+
+describe('notifications of a property', () => {
+  it('a notification about A is not sent to B staff, and its link names A', async () => {
+    const { org, owner, a, b } = await estate();
+
+    addMember(org, a.staffId);
+    addMember(org, b.staffId);
+    addMember(org, 'nowhere');
+    await ruleFor(owner, a.property.id);
+
+    const reservation = await owner.reservation.create(stayOf(a, 3, 5));
+
+    await runQueuedJobs(org);
+
+    expect(sent(org)).toEqual([
+      expect.objectContaining({
+        userIds: [a.staffId],
+        link: `/pms/reservations/${reservation.id}?property=${a.property.id}`,
+      }),
+    ]);
+  });
+
+  it('reaches A staff that core lists after 500 members of other properties', async () => {
+    const { org, owner, a } = await estate();
+
+    for (let index = 0; index < 600; index += 1) addMember(org, `elsewhere-${index}`);
+    addMember(org, a.staffId);
+    await ruleFor(owner, a.property.id);
+    await owner.reservation.create(stayOf(a, 3, 5));
+    await runQueuedJobs(org);
+
+    expect(sent(org).flatMap(({ userIds }) => userIds)).toEqual([a.staffId]);
+  });
+
+  it('a custom role with every-property access still gets notifications', async () => {
+    const { org, owner, a } = await estate();
+
+    addMember(org, 'roaming', 'member', true, [PERMISSIONS.propertyAll]);
+    await ruleFor(owner, a.property.id);
+    await owner.reservation.create(stayOf(a, 3, 5));
+    await runQueuedJobs(org);
+
+    expect(sent(org).flatMap(({ userIds }) => userIds)).toEqual(['roaming']);
+  });
+
+  it("A's notification rules do not affect B", async () => {
+    const { org, owner, a, b } = await estate();
+
+    addMember(org, a.staffId);
+    addMember(org, b.staffId);
+    await ruleFor(owner, a.property.id, false);
+    await ruleFor(owner, b.property.id);
+
+    await owner.reservation.create(stayOf(a, 3, 5));
+    await owner.reservation.create(stayOf(b, 3, 5));
+
+    await runQueuedJobs(org);
+    expect(sent(org).flatMap(({ userIds }) => userIds)).toEqual([b.staffId]);
+  });
+});

@@ -244,7 +244,7 @@ const CheckDetailOf = ({ check }: { check: CheckRecord }) => {
   return (
     <WithActions
       actions={useCheckActions(check)}
-      top={<RecordNotes subject={{ type: 'check', id: check.id }} />}
+      top={<RecordNotes subject={{ type: 'check', id: check.id }} propertyId={check.propertyId} />}
     >
       <Facts check={check} />
       <CheckLines check={check} editable={editable} />

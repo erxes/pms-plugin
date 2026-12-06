@@ -97,7 +97,8 @@ export const StaffReport = ({
     <DataList
       rows={report.data.members}
       columns={columnsOf(report.data.currency, nameOf)}
-      exportName={`staff-${input.from}-${input.to}`}
+      exportName="staff"
+      exportPeriod={input}
       currency={report.data.currency}
       empty={{
         icon: FIELD_ICONS.member,

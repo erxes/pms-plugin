@@ -8,7 +8,7 @@ import { NoProperty } from '~/components/NoProperty.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useReservationBooking } from '@/reservations/hooks/booking/useReservationBooking.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
-import { useProperty } from '~/lib/property.tsx';
+import { usePropertyAtOpen } from '~/lib/property.tsx';
 import { GuestStep } from './GuestStep.tsx';
 import { Offers } from './Offers.tsx';
 import { ReservationStepForm } from './ReservationStepForm.tsx';
@@ -71,7 +71,7 @@ const ReservationWizard = ({
 export const ReservationNew = (props: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
   const [group, setGroup] = useState(false);
-  const { property, loading, error } = useProperty();
+  const { property, loading, error } = usePropertyAtOpen();
   const propertyId = given(props.defaults.propertyId) ?? property?.id;
 
   if (loading) return <Spinner area="lg" />;

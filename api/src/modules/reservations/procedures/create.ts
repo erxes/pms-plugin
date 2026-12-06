@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
 import { NoteText } from '#/modules/notes/models/model.ts';
@@ -64,6 +65,23 @@ type Booking = Omit<z.infer<typeof Booking>, 'confirm'> & {
 
 const CreateInput = Booking.extend(People.shape);
 
+/**
+ * A group's id is unique only within its property, so a booking may not join a group of another
+ * property: two properties sharing one id would make one group of them.
+ */
+const assertGroupHere = async (tx: Tx, { propertyId, groupId }: Booking) => {
+  if (!groupId) return;
+
+  const [elsewhere] = await tx
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(and(eq(reservations.groupId, groupId), ne(reservations.propertyId, propertyId)))
+    .limit(1);
+
+  if (elsewhere)
+    throw fail('WRONG_PROPERTY', 'That group is in another property', { field: 'groupId' });
+};
+
 const assertOnSale = (propertyId: string, place: Place, plan: RatePlanRow) => {
   if (place.booked.status !== 'active')
     throw fail('WRONG_STATUS', `${place.booked.name} is not sold`, { status: place.booked.status });
@@ -81,7 +99,7 @@ type Sold = { property: Awaited<ReturnType<typeof openProperty>>; place: Place }
 /** The rate plan and the hotel's rules for a booking that is on sale and in dates. */
 const termsOf = async (tx: Tx, member: PluginMember, input: Booking, { property, place }: Sold) => {
   const plan = await loadRatePlan(tx, input.ratePlanId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   assertOnSale(property.id, place, plan);
   assertDates(input, rules.today);
@@ -111,12 +129,20 @@ export const createReservation = async (
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);
 
+  await assertGroupHere(tx, input);
+
   if (input.idempotencyKey) {
     const [same] = await tx
       .select(reservationColumns)
       .from(reservations)
-      .where(eq(reservations.idempotencyKey, input.idempotencyKey));
+      .where(
+        and(
+          eq(reservations.propertyId, input.propertyId),
+          eq(reservations.idempotencyKey, input.idempotencyKey),
+        ),
+      );
 
+    // Keys are per property: the same key at another property books its own reservation.
     if (same) return same;
   }
 
@@ -150,7 +176,7 @@ export const createReservation = async (
       ...booking,
       customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
-      number: await nextReservationNumber(tx, member.orgId, input),
+      number: await nextReservationNumber(tx, input),
       heldUntil: keeps
         ? (options.heldUntil ?? sql`now() + make_interval(mins => ${rules.holdMinutes})`)
         : null,
@@ -193,6 +219,7 @@ export const createReservation = async (
 };
 
 const create = callsCore(PERMISSIONS.reservationManage)
+  .use(inProperty())
   .route({
     summary:
       'Book a room type and rate plan for YYYY-MM-DD dates, held or confirmed; creates new guests in core',
@@ -206,11 +233,12 @@ const create = callsCore(PERMISSIONS.reservationManage)
   });
 
 const duplicate = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Copy a reservation into a new held one with the same room type, plan, dates and party, in one group',
   })
-  .input(z.object({ id: Id, groupName: Short.optional() }))
+  .input(Within.extend({ id: Id, groupName: Short.optional() }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const original = await lockReservation(tx, input.id);
@@ -247,6 +275,7 @@ const duplicate = writes(PERMISSIONS.reservationManage)
   });
 
 const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
+  .use(ofRecord('hold'))
   .route({
     summary:
       'Turn an inventory hold into a confirmed reservation for its room type and dates; creates new guests in core',
@@ -260,34 +289,41 @@ const confirmHold = callsCore(PERMISSIONS.reservationConfirm)
       holdId: true,
       hold: true,
       confirm: true,
-    }).extend({ id: Id }),
+    })
+      .extend(Within.shape)
+      .extend({ id: Id }),
   )
   .output(Reservation)
-  .handler(async ({ input: { id, customerId, guests, ...booking }, context: { member } }) => {
-    needs(member, PERMISSIONS.reservationManage, 'make a reservation');
+  .handler(
+    async ({
+      input: { id, propertyId: _property, customerId, guests, ...booking },
+      context: { member },
+    }) => {
+      needs(member, PERMISSIONS.reservationManage, 'make a reservation');
 
-    const party = await resolveParty(member, { customerId, guests });
+      const party = await resolveParty(member, { customerId, guests });
 
-    return withOrg(member.orgId, async (tx) => {
-      const hold = await loadHold(tx, id);
+      return withOrg(member.orgId, async (tx) => {
+        const hold = await loadHold(tx, id);
 
-      return createReservation(
-        tx,
-        member,
-        {
-          ...booking,
-          propertyId: hold.propertyId,
-          roomTypeId: hold.roomTypeId,
-          checkIn: hold.checkIn,
-          checkOut: hold.checkOut,
-          holdId: hold.id,
-          hold: true,
-          confirm: true,
-        },
-        party,
-      );
-    });
-  });
+        return createReservation(
+          tx,
+          member,
+          {
+            ...booking,
+            propertyId: hold.propertyId,
+            roomTypeId: hold.roomTypeId,
+            checkIn: hold.checkIn,
+            checkOut: hold.checkOut,
+            holdId: hold.id,
+            hold: true,
+            confirm: true,
+          },
+          party,
+        );
+      });
+    },
+  );
 
 export const createProcedures = { create, duplicate };
 

@@ -88,7 +88,10 @@ const folioLinks = async (tx: Tx, id: string): Promise<Related[]> => {
       groupName: reservations.groupName,
     })
     .from(folios)
-    .leftJoin(reservations, eq(reservations.groupId, folios.groupId))
+    .leftJoin(
+      reservations,
+      and(eq(reservations.groupId, folios.groupId), eq(reservations.propertyId, folios.propertyId)),
+    )
     .where(eq(folios.id, id))
     .orderBy(asc(reservations.number))
     .limit(1);

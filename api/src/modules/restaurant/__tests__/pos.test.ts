@@ -10,7 +10,11 @@ const restaurant = async () => {
   const client = clientAs(org);
   const place = await hotel(client);
 
-  await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+  await client.settings.update({
+    propertyId: place.property.id,
+    taxPercent: 10,
+    taxIncluded: false,
+  });
 
   const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Restaurant' });
   const [table] = await client.outlet.addTables({ outletId: outlet.id, names: ['1'] });

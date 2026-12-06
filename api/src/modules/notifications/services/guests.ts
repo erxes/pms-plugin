@@ -88,7 +88,7 @@ const wordsOf = (key: GuestKey, reservation: ReservationFacts, event: NoticeEven
 
 const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
   withOrg(orgId, async (tx) => {
-    const rules = await savedGuestRules(tx);
+    const rules = await savedGuestRules(tx, event.propertyId);
     const due: GuestNote[] = [];
 
     await inOrder(keys, async (key) => {

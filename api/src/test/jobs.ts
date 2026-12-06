@@ -27,6 +27,8 @@ export const serveApi = () => {
   afterAll(() => {
     server?.close();
   });
+
+  return () => base;
 };
 
 /** Delivers one run of a scheduled job to the plugin, as core's cron would; the plugin's answer. */

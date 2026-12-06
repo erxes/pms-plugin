@@ -88,6 +88,7 @@ export const createTask = async (tx: Tx, member: Actor, request: TaskRequest) =>
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: task.propertyId,
     type: 'pms.housekeeping.task_created',
     entityType: 'housekeeping_task',
     entityId: task.id,

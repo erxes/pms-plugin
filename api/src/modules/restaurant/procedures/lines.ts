@@ -10,6 +10,7 @@ import { loadPricing } from '#/modules/pricing/evaluate.ts';
 import { refreshCheckPrices } from '../services/checkPrices.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Id, Short } from '#/lib/validation.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   Check,
@@ -38,9 +39,15 @@ const Quantity = z.int().min(1).max(999);
  * note, adds to its quantity, so a tap per plate counts the plates.
  */
 const addLine = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check', 'checkId'))
   .route({ summary: 'Add a dish from the menu to an open check' })
   .input(
-    z.object({ checkId: Id, itemId: Id, quantity: Quantity.default(1), note: Short.default('') }),
+    Within.extend({
+      checkId: Id,
+      itemId: Id,
+      quantity: Quantity.default(1),
+      note: Short.default(''),
+    }),
   )
   .output(CheckLine)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -117,10 +124,11 @@ const lockLine = async (tx: Tx, id: string) => {
 
 /** A line changes until it goes to the kitchen: the kitchen cooks what it was sent. */
 const updateLine = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('checkLine'))
   .route({ summary: "Change a line's quantity or note before it goes to the kitchen" })
-  .input(z.object({ id: Id, quantity: Quantity.optional(), note: Short.optional() }))
+  .input(Within.extend({ id: Id, quantity: Quantity.optional(), note: Short.optional() }))
   .output(CheckLine)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx } }) => {
     const { line, check } = await lockLine(tx, id);
 
     if (line.status !== 'new') {
@@ -141,8 +149,9 @@ const updateLine = writes(PERMISSIONS.checkWork)
  * kitchen has comes off with a reason, kept on record.
  */
 const removeLine = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('checkLine'))
   .route({ summary: 'Take a line off a check, with a reason once it was sent' })
-  .input(z.object({ id: Id, reason: Short.default('') }))
+  .input(Within.extend({ id: Id, reason: Short.default('') }))
   .output(z.object({ id: z.string() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const { line, check } = await lockLine(tx, input.id);
@@ -176,8 +185,9 @@ const removeLine = writes(PERMISSIONS.checkWork)
 
 /** Sends what is new on the check to the kitchen, for its ticket. */
 const send = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: "Send a check's new lines to the kitchen" })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(z.object({ check: Check, sent: z.array(CheckLine) }))
   .handler(async ({ input, context: { tx, member } }) => {
     const check = await lockOpenCheck(tx, input.id);
@@ -223,9 +233,10 @@ const priceSplit = async (
  * stays.
  */
 const split = writes(PERMISSIONS.checkWork)
+  .use(ofRecord('check'))
   .route({ summary: 'Move lines, or part of one, to a new check at the same table' })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       lines: z
         .array(z.object({ id: Id, quantity: Quantity }))
@@ -262,7 +273,7 @@ const split = writes(PERMISSIONS.checkWork)
       .insert(checks)
       .values({
         orgId: member.orgId,
-        number: await nextNumber(tx, member.orgId, 'check', check.propertyId),
+        number: await nextNumber(tx, check.propertyId, 'check'),
         propertyId: check.propertyId,
         outletId: check.outletId,
         tableId: check.tableId,

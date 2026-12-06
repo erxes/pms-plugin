@@ -51,7 +51,7 @@ test('the sales report groups posted charges by core product category for a day 
     price: 12_500_00,
   });
 
-  await pms.property.update({ id: propertyId, taxPercent: 10, taxIncluded: false });
+  await pms.settings.update({ propertyId, taxPercent: 10, taxIncluded: false });
   const folio = await stayFolio(pms, hotel, 0);
   const charge = { folioId: folio.id, productId: product.id };
   const yesterday = daysFromNow(-1);

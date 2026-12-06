@@ -12,6 +12,7 @@ import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Day, Id, Short, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { assertAssignable, type Colleague } from '#/modules/access/services/access.ts';
 
 const { orgId, ...columns } = getTableColumns(maintenanceOrders);
 
@@ -71,6 +72,7 @@ export const createOrder = async (
   tx: Tx,
   member: PluginMember,
   request: OrderInput & { housekeepingTaskId?: string | null },
+  assignee: Colleague | null,
 ) => {
   assertPlanned(request);
 
@@ -80,6 +82,8 @@ export const createOrder = async (
     throw fail('WRONG_PROPERTY', 'That room is in another property', { field: 'roomId' });
   }
 
+  await assertAssignable(tx, assignee, request.propertyId);
+
   // The room type first, the counter after, as a booking takes them: the other order deadlocks.
   if (room && request.outOfOrder) await lockRoomType(tx, room.roomTypeId);
 
@@ -88,7 +92,7 @@ export const createOrder = async (
     .values({
       ...request,
       orgId: member.orgId,
-      number: await nextNumber(tx, member.orgId, 'maintenance', request.propertyId),
+      number: await nextNumber(tx, request.propertyId, 'maintenance'),
       createdBy: member.userId,
     })
     .returning(columns);
@@ -99,6 +103,7 @@ export const createOrder = async (
 
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: order.propertyId,
     type: 'pms.maintenance.order_created',
     entityType: 'maintenance_order',
     entityId: order.id,

@@ -130,23 +130,23 @@ describe('website catalog', () => {
     const client = clientAs(newOrg());
     const place = await hotel(client);
 
-    await client.property.update({ id: place.property.id, policies: 'No pets' });
-    const roomId = place.rooms[0]?.id ?? '';
-    await client.note.add({ subject: { type: 'room', id: roomId }, body: 'Leaky tap' });
-    await client.settings.update({ cancellationPolicy: [{ withinDays: 2, penaltyPercent: 50 }] });
-    await client.roomType.create({
-      propertyId: place.property.id,
-      code: 'OLD',
-      name: 'Old wing',
-      status: 'inactive',
-    });
+    const propertyId = place.property.id;
 
-    const key = await website(client, place.property.id);
-    const { status, body } = await call(`/properties/${place.property.id}`, key);
+    await client.property.update({ id: propertyId, policies: 'No pets' });
+    const roomId = place.rooms[0]?.id ?? '';
+    await client.note.add({ subject: { type: 'room', id: roomId }, propertyId, body: 'Leaky tap' });
+    await client.settings.update({
+      propertyId,
+      cancellationPolicy: [{ withinDays: 2, penaltyPercent: 50 }],
+    });
+    await client.roomType.create({ propertyId, code: 'OLD', name: 'Old wing', status: 'inactive' });
+
+    const key = await website(client, propertyId);
+    const { status, body } = await call(`/properties/${propertyId}`, key);
 
     expect(status).toBe(200);
     expect(body).toMatchObject({
-      id: place.property.id,
+      id: propertyId,
       policies: 'No pets',
       checkInTime: '14:00',
       roomTypes: [{ id: place.roomType.id, name: 'Standard' }],
@@ -229,10 +229,9 @@ describe('website catalog', () => {
     expect(
       await call('/holds', key, { ...holdFor(place, 'no-such-type'), roomTypeId: 'no-such-type' }),
     ).toMatchObject(missing);
-    expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject({
-      status: 400,
-      body: { code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } },
-    });
+    expect(await call(`${stayQuery(place)}&roomTypeId=${other.roomType.id}`, key)).toMatchObject(
+      missing,
+    );
   });
 
   it('refuses dates in the past or the wrong way round', async () => {

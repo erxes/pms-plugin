@@ -5,7 +5,7 @@ import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { type FOLIO_PAYMENT_METHODS, folioPayments } from '#/db/schema/folios.ts';
 import type { PAYMENT_METHODS } from '#/db/schema/property.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   assertOpen,
@@ -30,8 +30,9 @@ const METHOD_NAMES = {
   other: 'Other payments',
 } satisfies Record<Method, string>;
 
-export const assertMethodOn = async (tx: Tx, org: string, method: Method) => {
-  const { paymentMethods } = await settingsOf(tx, org);
+/** Refuses a payment method the property has turned off. */
+export const assertMethodOn = async (tx: Tx, propertyId: string, method: Method) => {
+  const { paymentMethods } = await settingsFor(tx, propertyId);
 
   if (!paymentMethods.includes(method)) {
     throw fail('METHOD_OFF', `${METHOD_NAMES[method]} are turned off in PMS settings`, { method });
@@ -68,7 +69,7 @@ export const recordPayment = async (
   options: ReceiptOptions = {},
 ) => {
   assertOpen(folio);
-  await assertMethodOn(tx, member.orgId, input.method);
+  await assertMethodOn(tx, folio.propertyId, input.method);
 
   return savePayment(tx, member, folio, input, options);
 };

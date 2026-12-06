@@ -67,7 +67,7 @@ describe('team notifications', () => {
       expect.objectContaining({
         userIds: [ids.owner, ids.admin],
         title: `New reservation ${reservation.number}`,
-        link: `/pms/reservations/${reservation.id}`,
+        link: `/pms/reservations/${reservation.id}?property=${place.property.id}`,
         actorUserId: ids.desk,
       }),
     ]);
@@ -78,10 +78,11 @@ describe('team notifications', () => {
     const ids = team(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
-    const { notifications } = await client.settings.get();
+    const { notifications } = await client.settings.get({ propertyId: place.property.id });
 
     const pick = (change: Partial<(typeof notifications)[number]>) =>
       client.settings.update({
+        propertyId: place.property.id,
         notifications: notifications.map((rule) =>
           rule.notice === 'pms.reservation.created' ? { ...rule, ...change } : rule,
         ),
@@ -160,13 +161,13 @@ describe('team notifications', () => {
       expect.objectContaining({
         userIds: [ids.maid],
         title: `Cleaning for you: room ${place.rooms[0]?.number}, deep clean`,
-        link: `/pms/housekeeping/${task.id}`,
+        link: `/pms/housekeeping/${task.id}?property=${place.property.id}`,
       }),
     ]);
     expect(sent(org, 'pms.payment.received')).toEqual([
       expect.objectContaining({
         userIds: [ids.desk, ids.owner, ids.admin],
-        link: `/pms/reservations/${reservation.id}`,
+        link: `/pms/reservations/${reservation.id}?property=${place.property.id}`,
       }),
     ]);
   });
@@ -255,7 +256,7 @@ describe('team notifications', () => {
         userIds: [ids.admin],
         title: 'Service ordered: Massage ×2, room 101',
         body: `Test Hotel · ${shortDay.format(wantedAt)}, 10:00 · Strong pressure`,
-        link: `/pms/service-orders/${order.id}`,
+        link: `/pms/service-orders/${order.id}?property=${place.property.id}`,
         actorUserId: ids.owner,
       }),
     ]);
@@ -276,7 +277,10 @@ describe('team notifications', () => {
     await runQueuedJobs(org);
 
     expect(sent(org, 'pms.maintenance.assigned')).toEqual([
-      expect.objectContaining({ userIds: [ids.maid], link: `/pms/maintenance/${order.id}` }),
+      expect.objectContaining({
+        userIds: [ids.maid],
+        link: `/pms/maintenance/${order.id}?property=${place.property.id}`,
+      }),
     ]);
   });
 });

@@ -234,6 +234,7 @@ describe('a table booking’s steps', () => {
 
     await expect(
       client.tableBooking.list({
+        propertyId: outlet.propertyId,
         outletId: outlet.id,
         from: at(0),
         to: new Date(at(0).getTime() + week),
@@ -241,6 +242,7 @@ describe('a table booking’s steps', () => {
     ).resolves.toEqual([]);
     await expect(
       client.tableBooking.list({
+        propertyId: outlet.propertyId,
         outletId: outlet.id,
         from: at(0),
         to: new Date(at(0).getTime() + week + 1),

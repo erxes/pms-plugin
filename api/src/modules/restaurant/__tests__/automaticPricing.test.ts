@@ -24,7 +24,7 @@ const restaurant = async () => {
   const org = newOrg();
   const client = clientAs(org);
   const { property } = await hotel(client);
-  await client.property.update({ id: property.id, taxPercent: 10, taxIncluded: false });
+  await client.settings.update({ propertyId: property.id, taxPercent: 10, taxIncluded: false });
   const outlet = await client.outlet.create({ propertyId: property.id, name: 'Dining' });
   const dish = await client.outlet.addItem({ outletId: outlet.id, name: 'Soup', price: 1_000 });
 
@@ -87,8 +87,9 @@ describe('automatic restaurant pricing', () => {
     });
     await expect(client.check.review({ id: check.id })).resolves.toMatchObject({ subtotal: 3_200 });
     expect(
-      (await client.check.list({ outletId: outlet.id })).items.find((one) => one.id === check.id)
-        ?.subtotal,
+      (await client.check.list({ propertyId: outlet.propertyId, outletId: outlet.id })).items.find(
+        (one) => one.id === check.id,
+      )?.subtotal,
     ).toBe(3_200);
     const billed = await client.check.bill({ id: check.id, expectedDue: 3_168 });
 
@@ -137,7 +138,9 @@ describe('automatic restaurant pricing', () => {
     await client.pricingRule.update({ id: rule.id, status: 'archived' });
     const viewer = clientAs(org, ['pms.check.view']);
     await expect(viewer.check.get({ id: check.id })).resolves.toMatchObject({ total: 1_000 });
-    await expect(viewer.check.list({ outletId: outlet.id })).resolves.toMatchObject({
+    await expect(
+      viewer.check.list({ propertyId: outlet.propertyId, outletId: outlet.id }),
+    ).resolves.toMatchObject({
       items: [{ total: 750 }],
     });
     const worker = clientAs(org, ['pms.check.work']);
@@ -159,7 +162,12 @@ describe('automatic restaurant pricing', () => {
     await client.check.discount({ id: check.id, kind: 'amount', value: 1_500 });
     const split = await client.check.split({ id: check.id, lines: [{ id: main.id, quantity: 2 }] });
     expect(split).toMatchObject({ total: 2_000, discount: 0 });
-    const { items } = await client.check.list({ outletId: outlet.id });
+
+    const { items } = await client.check.list({
+      propertyId: outlet.propertyId,
+      outletId: outlet.id,
+    });
+
     expect(items.find((ticket) => ticket.id === check.id)).toMatchObject({
       subtotal: 2_400,
       discount: 1_500,
@@ -206,9 +214,9 @@ describe('automatic restaurant pricing', () => {
 
     expect(order.body).toMatchObject({ total: 2_640, payment: { amount: 2_640 } });
     await client.pricingRule.update({ id: rule.id, status: 'archived' });
-    await client.property.update({ id: outlet.propertyId, taxPercent: 5 });
+    await client.settings.update({ propertyId: outlet.propertyId, taxPercent: 5 });
     await paidInCore(org, payableInvoices(org)[0]?.id ?? '');
-    const { items } = await client.check.list({});
+    const { items } = await client.check.list({ propertyId: outlet.propertyId });
     await expect(client.check.get({ id: items[0]?.id ?? '' })).resolves.toMatchObject({
       status: 'closed',
       lines: [{ unitPrice: 800 }],
@@ -267,7 +275,7 @@ describe('automatic restaurant pricing', () => {
       status: 409,
       body: { code: 'TAKEN' },
     });
-    await client.settings.update({ paymentMethods: ['cash'] });
+    await client.settings.update({ propertyId: outlet.propertyId, paymentMethods: ['cash'] });
     const freeRequest = { lines, idempotencyKey: 'restaurant-free' };
 
     await client.pricingRule.update({ id: rule.id, status: 'archived' });
@@ -283,7 +291,7 @@ describe('automatic restaurant pricing', () => {
     expect(free.body).toMatchObject({ total: 0, payment: null, status: 'preparing' });
     expect(retry.body.id).toBe(free.body.id);
     expect(payableInvoices(org)).toHaveLength(1);
-    const { items } = await client.check.list({});
+    const { items } = await client.check.list({ propertyId: outlet.propertyId });
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({ status: 'closed', total: 0 });
     await expect(client.folio.get({ id: items[0]?.folioId ?? '' })).resolves.toMatchObject({

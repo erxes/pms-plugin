@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Blank } from '~/components/Blank.tsx';
 import { PortalChoiceField } from '~/components/PortalChoiceField.tsx';
+import { useUnsaved } from '~/lib/unsaved.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { choiceOf, newPortalDraft } from '~/lib/portalChoice.ts';
 import { orpc } from '~/orpc.ts';
@@ -45,9 +46,12 @@ const PortalChooser = ({
 }) => {
   const { t } = useTranslation('pms');
   const [draft, setDraft] = useState(newPortalDraft);
+  const [start] = useState(draft);
   const choose = useMutation(orpc.website.setPortal.mutationOptions(useAfterChange(onCancel)));
   const portal = choiceOf(draft, propertyName);
   const ready = portal?.kind === 'existing' ? Boolean(portal.portalId) : Boolean(portal?.name);
+
+  useUnsaved(draft !== start);
 
   return (
     <form

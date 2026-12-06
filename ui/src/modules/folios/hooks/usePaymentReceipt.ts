@@ -212,7 +212,7 @@ export const usePaymentReceipt = (
         ? resend.mutate({ paymentId })
         : issue.mutate({ paymentId }),
     print: () => {
-      if (state.kind === 'print') print.mutate({ id: state.receiptId });
+      if (state.kind === 'print') print.mutate({ folioId: payment.folioId, id: state.receiptId });
     },
     pending: issue.isPending || resend.isPending || print.isPending,
   };

@@ -69,8 +69,8 @@ export const MenuCategoriesPage = () => {
 
   const counts = useQuery(
     orpc.outlet.categoryCounts.queryOptions({
-      input: { propertyId: filters.propertyId ?? '' },
-      enabled: ready && Boolean(filters.propertyId),
+      input: { propertyId: filters.propertyId },
+      enabled: ready,
     }),
   );
 

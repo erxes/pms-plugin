@@ -21,7 +21,7 @@ export const OrderRows = ({
   hint,
   note,
 }: {
-  of: Pick<NonNullable<Inputs['serviceOrder']['list']>, 'reservationId' | 'serviceId'>;
+  of: Pick<Inputs['serviceOrder']['list'], 'propertyId' | 'reservationId' | 'serviceId'>;
   nameOf: (order: Order) => string;
   hint: ReactNode;
   note?: string;

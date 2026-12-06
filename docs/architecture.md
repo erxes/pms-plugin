@@ -32,6 +32,43 @@ Each API feature has a folder under `api/src/modules/`. Group oRPC handlers in `
 `queries/`, business operations in `services/`, and record shapes in `models/` or `types/`.
 Create the folders a feature uses. The database tables stay in `api/src/db/schema/`.
 
+## Property boundary
+
+An organisation can run several properties. Every record a property owns carries its
+`property_id`, and a member works in one property or in all of them.
+
+- **Who works where.** Owners, admins and members with `pms.property.all` work in every property.
+  Anyone else works in the one property an every-property member assigned them to
+  (`pms_member_properties`, Settings › Staff, `staff.assign`). In an organisation with one active
+  property an unassigned member works there; once it has several, an unassigned member works
+  nowhere until assigned. `accessOf` in `api/src/modules/access/services/access.ts` decides it.
+- **Every procedure names its property.** A guard from `api/src/modules/access/scope.ts` runs
+  before input validation: `inProperty()` for the input's `propertyId`, `ofRecord(kind, key)` for
+  the property of the record the input names (`ofNote` for notes, `ofSubject` for a note's
+  subject), and `acrossProperties` for what spans every property (creating a property, assigning
+  staff, the Channex key, MTO). A member outside the property gets `PROPERTY_ACCESS`; a record of
+  another property is `NOT_FOUND`, also when its id is sent with this property's `propertyId`.
+  What every property shares is listed in `SHARED` (`api/src/modules/access/shared.ts`): the
+  member's own access, the property list (limited to the member's properties), reservation tags,
+  guests (core customers; their stays are filtered per property), the Channex account, core
+  portals and the MTO form. `api/src/__tests__/propertyScope.test.ts` walks the router and fails
+  on a procedure with neither a guard nor a `SHARED` entry.
+- **Links between records stay in one property.** A reservation, stay, folio, check, service
+  order or channel mapping that names a room, room type, folio or reservation of another property
+  is refused with `WRONG_PROPERTY` or `NOT_FOUND`. Idempotency keys and external references are
+  the property's: the same key in A books A its own record and answers nothing of B.
+- **Settings per property.** Each property has its own settings row (`pms_property_settings`):
+  holds, arrivals and departures, tax, inspections, day close, guest details, payment methods,
+  prefixes and counters. Settings › General edits the selected property only. A property with
+  no eBarimt config of its own uses core's workspace default.
+- **Background work runs per property.** Reminders, day close and channel pushes read each
+  property's own settings and time zone; notifications go to members who work in the record's
+  property, and their links name it; core's timeline asks the API, which refuses a member of
+  another property.
+- **The UI** keeps the selected property in the URL (`?property=`). A record link opens in the
+  record's property; switching property drops cached data, closes an open record panel and asks
+  first when a form has unsaved changes. A member of one property sees its name and no switcher.
+
 ## Rules the code keeps
 
 - **A reservation is not a stay.** `pms_reservations` is the promise, `pms_stays` is the guest in
@@ -155,8 +192,8 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
   total, it becomes a check at the table, its lines sent to the kitchen, closed on that folio.
 - A menu line copies its product's name, category and main image, so the point of sale lays the
   menu out by erxes category without calling core; product events refresh the copies. Its
-  description, minutes to make and dietary tags are the dish's, the same on every outlet's line of
-  the product. `check.summary` adds up a property's day in its time zone: what closed checks
+  description, minutes to make and dietary tags are the dish's, the same on every outlet of the
+  property that sells the product; another property keeps its own. `check.summary` adds up a property's day in its time zone: what closed checks
   sold before tax, and what their folios took by payment method.
 - **The strictest restriction wins.** `pms_rate_restrictions` closes a rate plan, or all of them,
   for a room type, or all, on dates and weekdays: stop-sell, closed to arrival or departure, a
@@ -361,11 +398,14 @@ which uses the email or phone core has for them.
 - `inventoryHold.confirm` makes a confirmed reservation from the hold; `reservation.create` with
   `holdId` does the same and can leave it pending.
 - Property rules for holds, arrivals and departures, tax, inspections, day close and required
-  guest details follow the organisation's defaults until a property sets its own.
+  guest details are each property's own (`pms_property_settings`).
 - Properties can set prefixes for reservations, folios, maintenance orders and restaurant checks.
-  Each document kind shares its counter across the organisation. Reservation date tokens group
-  the sequence by period. Existing numbers stay as issued.
-- The organisation's settings choose the payment methods the desk takes (at least one).
+  Every counter belongs to the property: each property numbers its own reservations, folios,
+  maintenance orders and checks, so the same number can appear in two properties but never twice
+  in one. A number draw locks only that property's settings row. Reservation date tokens group
+  the sequence by period. Existing numbers stay as issued; migration 0044 started each
+  property's counters above the numbers it already held.
+- Each property's settings choose the payment methods its desk takes (at least one).
 
 ## Not built yet
 

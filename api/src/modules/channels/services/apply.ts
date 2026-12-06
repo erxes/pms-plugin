@@ -110,7 +110,7 @@ export const applyBooking = async (tx: Tx, member: PluginMember, applied: Applie
     member,
     connectionId: row.connectionId,
     property,
-    rules: await rulesFor(tx, member, property),
+    rules: await rulesFor(tx, property),
     bookingId: row.id,
     booking,
     booker,

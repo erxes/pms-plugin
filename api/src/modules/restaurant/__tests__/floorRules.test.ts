@@ -104,17 +104,18 @@ describe('an outlet’s halls and outlets listed', () => {
   it('orders halls as added, and narrows them by name and filter', async () => {
     const { client, outlet } = await floor();
 
-    const halls = await client.outlet.halls({ outletId: outlet.id });
+    const halls = await client.outlet.halls({ propertyId: outlet.propertyId, outletId: outlet.id });
 
     expect(halls.map(({ name, sort }) => ({ name, sort }))).toEqual([
       { name: 'Main hall', sort: 0 },
       { name: 'Terrace', sort: 1 },
     ]);
-    await expect(client.outlet.halls({ outletId: outlet.id, search: 'terr' })).resolves.toEqual([
-      expect.objectContaining({ name: 'Terrace' }),
-    ]);
+    await expect(
+      client.outlet.halls({ propertyId: outlet.propertyId, outletId: outlet.id, search: 'terr' }),
+    ).resolves.toEqual([expect.objectContaining({ name: 'Terrace' })]);
     await expect(
       client.outlet.halls({
+        propertyId: outlet.propertyId,
         outletId: outlet.id,
         filter: filter('subject.name', 'eq', 'Main hall'),
       }),
@@ -127,8 +128,10 @@ describe('an outlet’s halls and outlets listed', () => {
 
     await client.outlet.update({ id: bar.id, active: false });
 
-    const names = async (input: Parameters<typeof client.outlet.list>[0]) =>
-      (await client.outlet.list(input)).map((outlet) => outlet.name);
+    const names = async (input: Omit<Parameters<typeof client.outlet.list>[0], 'propertyId'>) =>
+      (await client.outlet.list({ ...input, propertyId: place.property.id })).map(
+        (outlet) => outlet.name,
+      );
 
     await expect(names({})).resolves.toEqual(['Bar', 'Restaurant']);
     await expect(names({ active: true })).resolves.toEqual(['Restaurant']);
@@ -165,7 +168,10 @@ describe('an outlet’s halls and outlets listed', () => {
     );
     await expect(client.outlet.removeHall({ id: 'nobody' })).rejects.toMatchObject(noHall);
 
-    const [hall] = await client.outlet.halls({ outletId: outlet.id });
+    const [hall] = await client.outlet.halls({
+      propertyId: outlet.propertyId,
+      outletId: outlet.id,
+    });
 
     await expect(
       client.outlet.addTables({ outletId: other.id, hallId: hall?.id ?? '', names: ['9'] }),

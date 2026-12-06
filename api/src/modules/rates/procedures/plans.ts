@@ -8,6 +8,7 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties } from '#/db/schema/property.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
 import { reads, writes } from '#/orpc.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
   CancellationPolicy,
@@ -67,7 +68,10 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
 
   const parent = await loadRatePlan(tx, plan.parentId);
 
-  if (parent.id === plan.id || parent.parentId || parent.propertyId !== plan.propertyId) {
+  if (parent.propertyId !== plan.propertyId)
+    throw fail('WRONG_PROPERTY', 'That rate plan is in another property', { field: 'parentId' });
+
+  if (parent.id === plan.id || parent.parentId) {
     throw fail(
       'INVALID_PARENT',
       'A plan derives from another plan of the same property that has its own prices',
@@ -84,7 +88,6 @@ const assertPlan = async (tx: Tx, plan: Derivation) => {
 const FILTER: FilterFields = {
   'subject.name': { expr: ratePlans.name, type: 'text' },
   'subject.code': { expr: ratePlans.code, type: 'text' },
-  'subject.propertyId': { expr: ratePlans.propertyId, type: 'select' },
   'subject.status': { expr: ratePlans.status, type: 'select' },
   'subject.mealPlan': { expr: ratePlans.mealPlan, type: 'select' },
   'subject.minStay': { expr: ratePlans.minStay, type: 'number' },
@@ -92,11 +95,11 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
-    summary:
-      'List rate plans with their price count and property name; filter by property or search',
+    summary: "List a property's rate plans with their price count and property name; search",
   })
-  .input(Narrow.extend({ propertyId: Id.optional() }).extend(OptionalPage.shape).default({}))
+  .input(Narrow.extend({ propertyId: Id }).extend(OptionalPage.shape))
   .output(
     pageOutput(RatePlan.extend({ rates: z.int(), propertyName: z.string() })).partial({
       nextCursor: true,
@@ -115,7 +118,7 @@ const list = reads(PERMISSIONS.view)
       .innerJoin(properties, eq(properties.id, ratePlans.propertyId))
       .where(
         and(
-          input.propertyId ? eq(ratePlans.propertyId, input.propertyId) : undefined,
+          eq(ratePlans.propertyId, input.propertyId),
           input.cursor
             ? sql`(${ratePlans.createdAt}, ${ratePlans.id}) < (select r.created_at, r.id from pms_rate_plans r where r.id = ${input.cursor})`
             : undefined,
@@ -140,12 +143,14 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .use(ofRecord('ratePlan'))
   .route({ summary: 'Get one rate plan by id' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx } }) => loadRatePlan(tx, input.id));
 
 const create = writes(PERMISSIONS.rateManage)
+  .use(inProperty())
   .route({
     summary:
       'Create a rate plan for a property: stay limits in nights, deposit %, or derived from a parent by a %',
@@ -174,13 +179,19 @@ const create = writes(PERMISSIONS.rateManage)
   });
 
 const update = writes(PERMISSIONS.rateManage)
+  .use(ofRecord('ratePlan'))
   .route({
     summary:
       "Edit a rate plan's code, name, meal plan, stay limits in nights, deposit %, cancellation or parent",
   })
-  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
+  .input(
+    Fields.partial()
+      .extend(Within.shape)
+      .extend({ id: Id })
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
+  )
   .output(RatePlan)
-  .handler(async ({ input: { id, ...fields }, context: { tx, member } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx, member } }) => {
     const before = await loadRatePlan(tx, id);
 
     await assertPlan(tx, { ...before, ...fields });
@@ -213,8 +224,9 @@ const update = writes(PERMISSIONS.rateManage)
   });
 
 const setStatus = writes(PERMISSIONS.ratePublish)
+  .use(ofRecord('ratePlan'))
   .route({ summary: 'Set a rate plan to draft, active or inactive' })
-  .input(z.object({ id: Id, status: z.enum(RATE_PLAN_STATUSES) }))
+  .input(Within.extend({ id: Id, status: z.enum(RATE_PLAN_STATUSES) }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx, member } }) => {
     const before = await loadRatePlan(tx, input.id);

@@ -43,44 +43,52 @@ export interface CancellationTier {
   penaltyPercent: number;
 }
 
+/** The columns of a property's settings, and of the retired workspace row they came from. */
+const settingColumns = () => ({
+  reservationPrefix: text().notNull().default('RS'),
+  folioPrefix: text().notNull().default('FO'),
+  maintenancePrefix: text().notNull().default('MO'),
+  checkPrefix: text().notNull().default('CH'),
+  reservationNumberFormat: text().notNull().default('{prefix}-{year}{month}{day}-{number}'),
+  reservationNumberDigits: integer().notNull().default(4),
+  nextReservationNumber: integer().notNull().default(1),
+  nextFolioNumber: integer().notNull().default(1),
+  nextMaintenanceNumber: integer().notNull().default(1),
+  nextCheckNumber: integer().notNull().default(1),
+  holdMinutes: integer().notNull().default(30),
+  checkInTime: text().notNull().default('14:00'),
+  checkOutTime: text().notNull().default('12:00'),
+  taxPercent: percent().notNull().default(0),
+  taxIncluded: boolean().notNull().default(true),
+  requireInspection: boolean().notNull().default(false),
+  settleAtCheckOut: boolean().notNull().default(true),
+  noShowCharge: text({ enum: NO_SHOW_CHARGES }).notNull().default('first_night'),
+  occupancyBase: text({ enum: OCCUPANCY_BASES }).notNull().default('sellable'),
+  /** The hour, in each property's time, at which the day before is closed and locked. */
+  dayClosesAt: text().notNull().default('04:00'),
+  /** Whether closing a day marks the confirmed guests who never came as no-shows. */
+  autoNoShow: boolean().notNull().default(false),
+  cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
+  paymentMethods: text({ enum: PAYMENT_METHODS })
+    .array()
+    .notNull()
+    .default([...PAYMENT_METHODS]),
+  requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
+  notifications: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
+  guestMessages: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
+});
+
+/**
+ * Retired: each property has its own settings (`propertySettings`). Only its folio, work order and
+ * check counters still number documents, which are unique across the organisation.
+ */
 export const settings = table(
   'settings',
   {
     ...base(),
     propertyMode: text({ enum: PROPERTY_MODES }),
-    reservationPrefix: text().notNull().default('RS'),
-    folioPrefix: text().notNull().default('FO'),
-    maintenancePrefix: text().notNull().default('MO'),
-    checkPrefix: text().notNull().default('CH'),
-    reservationNumberFormat: text().notNull().default('{prefix}-{year}{month}{day}-{number}'),
-    reservationNumberDigits: integer().notNull().default(4),
-    nextReservationNumber: integer().notNull().default(1),
-    nextFolioNumber: integer().notNull().default(1),
-    nextMaintenanceNumber: integer().notNull().default(1),
-    nextCheckNumber: integer().notNull().default(1),
-    holdMinutes: integer().notNull().default(30),
-    checkInTime: text().notNull().default('14:00'),
-    checkOutTime: text().notNull().default('12:00'),
-    taxPercent: percent().notNull().default(0),
-    taxIncluded: boolean().notNull().default(true),
-    requireInspection: boolean().notNull().default(false),
-    settleAtCheckOut: boolean().notNull().default(true),
-    noShowCharge: text({ enum: NO_SHOW_CHARGES }).notNull().default('first_night'),
-    occupancyBase: text({ enum: OCCUPANCY_BASES }).notNull().default('sellable'),
-    /** The hour, in each property's time, at which the day before is closed and locked. */
-    dayClosesAt: text().notNull().default('04:00'),
-    /** Whether closing a day marks the confirmed guests who never came as no-shows. */
-    autoNoShow: boolean().notNull().default(false),
-    cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
-    paymentMethods: text({ enum: PAYMENT_METHODS })
-      .array()
-      .notNull()
-      .default([...PAYMENT_METHODS]),
-    /** Retired: each property picks its gateways now. Nothing reads or writes it. */
+    ...settingColumns(),
     paymentGatewayIds: text().array().notNull().default([]),
-    requiredGuestDetails: text({ enum: GUEST_DETAILS }).array().notNull().default([]),
-    notifications: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
-    guestMessages: jsonb().$type<Record<string, unknown>[]>().notNull().default([]),
   },
   (t) => [
     uniqueIndex('pms_settings_org_key').on(t.orgId),
@@ -149,6 +157,25 @@ export const properties = table(
 );
 
 /** A new room type's occupancy when none is given: two people, both adults. */
+/** A property's own settings: numbering, times, tax, payment methods and notices. */
+export const propertySettings = table(
+  'property_settings',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    ...settingColumns(),
+  },
+  (t) => [
+    uniqueIndex('pms_property_settings_org_property_key').on(t.orgId, t.propertyId),
+    check('pms_property_settings_payment_methods_check', sql`cardinality(${t.paymentMethods}) > 0`),
+    foreignKey({
+      name: 'pms_property_settings_property_fk',
+      columns: [t.orgId, t.propertyId],
+      foreignColumns: [properties.orgId, properties.id],
+    }).onDelete('cascade'),
+  ],
+);
+
 export const ROOM_TYPE_OCCUPANCY = { baseOccupancy: 2, maxAdults: 2, maxOccupancy: 2 } as const;
 
 export const roomTypes = table(

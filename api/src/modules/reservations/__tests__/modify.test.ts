@@ -92,7 +92,7 @@ describe('changing a reservation', () => {
     const place = await hotel(client, 1);
     const reservation = await client.reservation.create({ ...stayOf(place, 0, 2), confirm: true });
 
-    await client.settings.update({ noShowCharge: 'full' });
+    await client.settings.update({ propertyId: place.property.id, noShowCharge: 'full' });
     await withOrg(org, (tx) =>
       tx.execute(
         sql`update pms_reservations set check_in = ${daysFromNow(-1)}, check_out = ${daysFromNow(1)} where id = ${reservation.id}`,

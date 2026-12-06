@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { EbarimtReceipt, TaxBuyer } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
+import { ebarimtConfigsOf } from './fake-ebarimt-configs.ts';
 
 // Core's payment invoices and eBarimt receipts, in memory for fake-core.ts.
 
@@ -265,48 +266,33 @@ export const payInvoice = (org: string, id: string) => {
   invoiceOf(dataOf(org), id).paid = true;
 };
 
-/** Core's eBarimt configs: the default one on, a branch's off. */
-const FAKE_EBARIMT_CONFIGS = [
-  { id: 'ebarimt-1', name: 'Hotel LLC', isDefault: true, status: 'active' },
-  { id: 'ebarimt-2', name: 'Branch', isDefault: false, status: 'disabled' },
-].map((config) => ({
-  ...config,
-  posApiUrl: 'http://posapi.test',
-  companyName: config.name,
-  merchantTin: '1234567',
-  posNo: '1',
-  districtCode: '01',
-  branchNo: '001',
-  vatPercent: 10,
-  cityTaxPercent: 1,
-  classificationCode: '',
-  rules: [],
-  createdAt: '2026-01-01',
-  updatedAt: '2026-01-01',
-}));
-
-const configs = new Map<string, typeof FAKE_EBARIMT_CONFIGS>();
-
-/** Replaces the organisation's eBarimt configs in core; none given puts the usual ones back. */
-export const setEbarimtConfigs = (org: string, ids?: string[]) => {
-  if (ids)
-    configs.set(
-      org,
-      FAKE_EBARIMT_CONFIGS.filter((config) => ids.includes(config.id)),
-    );
-  else configs.delete(org);
-};
-
-export const ebarimtConfigsOf = (org: string) => configs.get(org) ?? FAKE_EBARIMT_CONFIGS;
-
 export const fakeEbarimt = (org: string) => {
   const data = dataOf(org);
 
   return {
     configs: async () => ({ data: ebarimtConfigsOf(org) }),
-    receipts: async ({ referenceId }: { referenceId?: string }) => ({
-      data: data.receipts.filter((receipt) => receipt.referenceId === referenceId).toReversed(),
-    }),
+    receipts: async ({
+      referenceId,
+      limit = 20,
+      cursor,
+    }: {
+      referenceId?: string;
+      limit?: number;
+      cursor?: string;
+    }) => {
+      const all = data.receipts
+        .filter((receipt) => receipt.referenceId === referenceId)
+        .toReversed();
+
+      const start = cursor ? all.findIndex((receipt) => receipt.id === cursor) + 1 : 0;
+      const page = all.slice(start, start + limit);
+      const hasNextPage = start + limit < all.length;
+
+      return {
+        data: page,
+        pageInfo: { hasNextPage, endCursor: hasNextPage ? (page.at(-1)?.id ?? null) : null },
+      };
+    },
     setBuyer: async ({
       invoiceId,
       ...change

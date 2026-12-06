@@ -59,16 +59,24 @@ describe('room timeline', () => {
         .filter((event) => event.entity_type === 'pms.property')
         .map((event) => [event.entity_id, event.type, event.link]),
     ).toEqual([
-      [place.property.id, 'pms.property.changed', `/pms/properties/${place.property.id}`],
-      [place.property.id, 'pms.property.changed', `/pms/properties/${place.property.id}`],
+      [
+        place.property.id,
+        'pms.property.changed',
+        `/pms/properties/${place.property.id}?property=${place.property.id}`,
+      ],
+      [
+        place.property.id,
+        'pms.property.changed',
+        `/pms/properties/${place.property.id}?property=${place.property.id}`,
+      ],
     ]);
     expect(events.find((event) => event.type === 'pms.room_type.changed')).toMatchObject({
       entity_type: 'pms.room_type',
-      link: `/pms/room-types/${place.roomType.id}`,
+      link: `/pms/room-types/${place.roomType.id}?property=${place.property.id}`,
     });
     expect(events.find((event) => event.type === 'pms.rate_plan.changed')).toMatchObject({
       entity_type: 'pms.rate_plan',
-      link: `/pms/rates/${place.plan.id}`,
+      link: `/pms/rates/${place.plan.id}?property=${place.property.id}`,
     });
   });
 });

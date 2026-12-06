@@ -302,6 +302,34 @@
       "when": 1796555422445,
       "tag": "0042_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1796585789541,
+      "tag": "0043_member_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796585867967,
+      "tag": "0044_property_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1796585888768,
+      "tag": "0045_property_numbers",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1796585903130,
+      "tag": "0046_property_idempotency_keys",
+      "breakpoints": true
     }
   ]
 }

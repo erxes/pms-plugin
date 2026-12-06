@@ -30,6 +30,7 @@ import {
   stateOn,
 } from '../services/status.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { addRooms, RoomNumber, RoomNumbers } from '../services/addRooms.ts';
 
 const FOREVER = '9999-12-31';
@@ -74,7 +75,6 @@ const TODAY = sql<string>`(now() at time zone ${properties.timezone})::date`;
 
 const FILTER: FilterFields = {
   'subject.number': { expr: rooms.number, type: 'text' },
-  'subject.propertyId': { expr: rooms.propertyId, type: 'select' },
   'subject.roomTypeId': { expr: rooms.roomTypeId, type: 'select' },
   'subject.state': { expr: stateOn(TODAY), type: 'select' },
   'subject.building': { expr: rooms.building, type: 'text' },
@@ -88,15 +88,12 @@ const Listed = Room.extend({ propertyName: z.string(), roomTypeName: z.string() 
 const MOST_ROOMS = 2000;
 
 const list = reads(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
-      "List rooms with today's state; filter by property, room type or search; archived ones only by the archived filter; up to 2000 unless paged",
+      "List a property's rooms with today's state; filter by room type or search; archived ones only by the archived filter; up to 2000 unless paged",
   })
-  .input(
-    Narrow.extend({ propertyId: Id.optional(), roomTypeId: Id.optional() })
-      .extend(OptionalPage.shape)
-      .default({}),
-  )
+  .input(Narrow.extend({ propertyId: Id, roomTypeId: Id.optional() }).extend(OptionalPage.shape))
   .output(pageOutput(Listed).partial({ nextCursor: true }).extend({ capped: z.boolean() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const paged = input.limit !== undefined || input.cursor !== undefined;
@@ -113,7 +110,7 @@ const list = reads(PERMISSIONS.view)
       .innerJoin(roomTypes, eq(roomTypes.id, rooms.roomTypeId))
       .where(
         and(
-          input.propertyId ? eq(rooms.propertyId, input.propertyId) : undefined,
+          eq(rooms.propertyId, input.propertyId),
           input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
           unlessArchived(input, rooms.archivedAt),
           input.cursor
@@ -146,8 +143,9 @@ const list = reads(PERMISSIONS.view)
   });
 
 const get = reads(PERMISSIONS.view)
+  .use(ofRecord('room'))
   .route({ summary: "Get one room by id with its state today in the property's time zone" })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Room)
   .handler(async ({ input, context: { tx } }) => {
     const room = await loadRoom(tx, input.id);
@@ -157,6 +155,7 @@ const get = reads(PERMISSIONS.view)
   });
 
 const create = writes(PERMISSIONS.roomManage)
+  .use(inProperty())
   .route({
     summary:
       'Add a room to a property under one of its room types; the number must be unique in the property',
@@ -182,6 +181,7 @@ const create = writes(PERMISSIONS.roomManage)
   });
 
 const createMany = writes(PERMISSIONS.roomManage)
+  .use(inProperty())
   .route({
     summary:
       'Add up to 200 rooms of one room type at once by number; fails whole if any number is taken',
@@ -202,13 +202,19 @@ const createMany = writes(PERMISSIONS.roomManage)
   });
 
 const update = writes(PERMISSIONS.roomManage)
+  .use(ofRecord('room'))
   .route({
     summary:
       'Edit a room; changing its type or making it unsellable fails if it holds or would oversell bookings',
   })
-  .input(Fields.partial().extend({ id: Id }).refine(changesSomething('id'), NOTHING_TO_CHANGE))
+  .input(
+    Fields.partial()
+      .extend(Within.shape)
+      .extend({ id: Id })
+      .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
+  )
   .output(Room)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx } }) => {
     const room = await loadRoom(tx, id);
 
     if (room.archivedAt) throw fail('ROOM_ARCHIVED', `Room ${room.number} is archived`);
@@ -244,11 +250,12 @@ const update = writes(PERMISSIONS.roomManage)
   });
 
 const setStatus = writes(PERMISSIONS.roomStatus)
+  .use(ofRecord('room'))
   .route({
     summary: 'Set a vacant room to clean, dirty or inspected by hand; an occupied room is refused',
   })
   .input(
-    z.object({
+    Within.extend({
       id: Id,
       status: z.enum(['vacant_clean', 'vacant_dirty', 'inspected']),
       reason: Short.default(''),

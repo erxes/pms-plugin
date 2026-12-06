@@ -32,6 +32,7 @@ describe('notes of a deleted record', () => {
     const customerId = (await client.reservation.get({ id })).customerId ?? '';
 
     const note = await client.note.add({
+      propertyId: place.property.id,
       subject: { type: 'guest', id: customerId },
       body: 'Passport E1234567',
     });
@@ -49,8 +50,13 @@ describe('notes of a deleted record', () => {
     const client = clientAs(org);
     const kept = addCustomer(org, { firstName: 'Bat', lastName: 'Bold' });
     const twin = await client.guest.create({ firstName: 'Bat', lastName: 'B.' });
+    const place = await hotel(client);
 
-    await client.note.add({ subject: { type: 'guest', id: twin.customerId }, body: 'Vegan' });
+    await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'guest', id: twin.customerId },
+      body: 'Vegan',
+    });
     mergeInCore(org, kept.id, [twin.customerId]);
 
     await expect(
@@ -60,7 +66,10 @@ describe('notes of a deleted record', () => {
       }),
     ).resolves.toBe(204);
 
-    const { groups } = await client.note.forRecord({ subject: { type: 'guest', id: kept.id } });
+    const { groups } = await client.note.forRecord({
+      propertyId: place.property.id,
+      subject: { type: 'guest', id: kept.id },
+    });
 
     expect(groups.map((group) => group.notes.map((note) => note.body))).toEqual([['Vegan']]);
   });
@@ -70,7 +79,12 @@ describe('notes of a deleted record', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
     const id = place.rooms[1]?.id ?? '';
-    const note = await client.note.add({ subject: { type: 'room', id }, body: 'Window sticks' });
+
+    const note = await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'room', id },
+      body: 'Window sticks',
+    });
 
     await expect(client.room.remove({ id })).resolves.toEqual({ id, deleted: true });
     await expect(client.note.remove({ id: note.id })).rejects.toMatchObject(gone);
@@ -81,7 +95,12 @@ describe('notes of a deleted record', () => {
     const client = clientAs(org);
     const place = await hotel(client, 2);
     const id = place.rooms[1]?.id ?? '';
-    const note = await client.note.add({ subject: { type: 'room', id }, body: 'Window sticks' });
+
+    const note = await client.note.add({
+      propertyId: place.property.id,
+      subject: { type: 'room', id },
+      body: 'Window sticks',
+    });
 
     await withOrg(org, (tx) => tx.delete(rooms).where(eq(rooms.id, id)));
 

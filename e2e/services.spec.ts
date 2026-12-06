@@ -165,7 +165,11 @@ test('the desk orders a service for a guest in the house, staff deliver it and t
     form.getByRole('button', { name: 'Үйлчилгээ захиалах' }),
   );
 
-  const { items } = await pms.serviceOrder.list({ reservationId: reservation.id });
+  const { items } = await pms.serviceOrder.list({
+    propertyId: hotel.property.id,
+    reservationId: reservation.id,
+  });
+
   const order = items[0];
 
   expect(order).toMatchObject({

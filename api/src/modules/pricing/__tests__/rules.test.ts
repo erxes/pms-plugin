@@ -25,7 +25,10 @@ describe('property pricing rules', () => {
     expect(await manager.pricingRule.list({ propertyId })).toMatchObject({
       items: [{ id: rule.id }],
     });
-    expect(await other.pricingRule.list({ propertyId })).toMatchObject({ items: [] });
+    await expect(other.pricingRule.list({ propertyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
     await expect(other.pricingRule.get({ id: rule.id })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });

@@ -14,7 +14,7 @@ export const hallPath = (id: string) => `/pms/halls/${encodeURIComponent(id)}`;
 const HallsOf = ({ outlet }: { outlet: Outlet }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const halls = useHalls(outlet.id);
+  const halls = useHalls(outlet);
 
   return (
     <DetailSection title={t('Halls')}>

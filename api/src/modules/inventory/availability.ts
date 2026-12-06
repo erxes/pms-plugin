@@ -1,4 +1,4 @@
-import { asc, getTableColumns, inArray } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, inArray } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
@@ -16,7 +16,12 @@ export type RoomTypeRow = Omit<typeof roomTypes.$inferSelect, 'orgId' | 'syncedA
 
 export const roomTypeColumns = typeColumns;
 
-export const lockRoomTypes = async (tx: Tx, ids: (string | null | undefined)[]) => {
+/** Locks room types in id order; given a property, only that property's. */
+export const lockRoomTypes = async (
+  tx: Tx,
+  ids: (string | null | undefined)[],
+  propertyId?: string,
+) => {
   const wanted = [...new Set(ids.filter((id): id is string => Boolean(id)))];
 
   if (!wanted.length) return [];
@@ -24,7 +29,12 @@ export const lockRoomTypes = async (tx: Tx, ids: (string | null | undefined)[]) 
   return tx
     .select(typeColumns)
     .from(roomTypes)
-    .where(inArray(roomTypes.id, wanted))
+    .where(
+      and(
+        inArray(roomTypes.id, wanted),
+        propertyId === undefined ? undefined : eq(roomTypes.propertyId, propertyId),
+      ),
+    )
     .orderBy(asc(roomTypes.id))
     .for('update');
 };

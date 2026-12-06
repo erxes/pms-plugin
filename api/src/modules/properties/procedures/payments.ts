@@ -7,6 +7,7 @@ import { properties } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { callsCore, readsCore } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import {
   activeGateways,
   EbarimtConfig,
@@ -28,6 +29,7 @@ const Choice = z.object({
  * property picked of them. A pick core no longer has is left out.
  */
 const payments = readsCore(PERMISSIONS.view)
+  .use(inProperty())
   .route({
     summary:
       "Get core's active payment gateways and eBarimt configs, and which ones a property picked",
@@ -56,6 +58,7 @@ const payments = readsCore(PERMISSIONS.view)
  * transaction.
  */
 const setPayments = callsCore(PERMISSIONS.settingsManage)
+  .use(inProperty())
   .route({
     summary:
       "Set a property's payment gateways, in display order, and its eBarimt config; each is checked in core",

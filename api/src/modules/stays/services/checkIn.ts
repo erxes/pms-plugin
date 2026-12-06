@@ -9,6 +9,7 @@ import { reservationGuests, reservations, stayRooms, stays } from '#/db/schema/r
 import { fail, found } from '#/lib/errors.ts';
 import { timeIn } from '#/lib/dates.ts';
 import { writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { postItems, roomCharges } from '#/modules/folios/models/model.ts';
 import { roomFolioOf } from '#/modules/folios/services/groups.ts';
@@ -53,7 +54,7 @@ const primaryGuestOf = async (tx: Tx, reservation: ReservationRow) => {
   return guest.customerId;
 };
 
-export const Arriving = z.object({
+export const Arriving = Within.extend({
   reservationId: Id,
   roomId: Id.optional(),
   idVerified: z.boolean().default(false),
@@ -72,7 +73,7 @@ export const checkInReservation = async (
   assertBefore(reservation, ['confirmed']);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   if (rules.today < reservation.checkIn) {
     throw fail(
@@ -122,6 +123,7 @@ export const checkInReservation = async (
 };
 
 export const checkIn = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({
     summary:
       'Check in a confirmed reservation to a ready room, mark it occupied and post room charges to the folio',
@@ -201,6 +203,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   });
   await publishEvent(tx, {
     orgId: member.orgId,
+    propertyId: reservation.propertyId,
     type: 'pms.stay.checked_in',
     entityType: 'reservation',
     entityId: reservation.id,

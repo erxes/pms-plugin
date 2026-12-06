@@ -25,7 +25,7 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
   const { t } = useTranslation('pms');
   // Saved, the form gives way to the payment and its eBarimt; Done closes it.
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave()));
-  const { recorded } = usePaymentMethods();
+  const { recorded } = usePaymentMethods(folio.propertyId);
   const first = recorded[0];
   const money = useMoney();
   const amount = depositOwed === 0 ? '' : dueOf(folio, amountDue ?? depositOwed);
