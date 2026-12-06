@@ -172,7 +172,12 @@ export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
   const { deposit, masterFolio } = data;
 
   const actions = groupDepositActions(
-    { required: deposit.required, master: masterFolio, rooms: data.rooms },
+    {
+      required: deposit.required,
+      master: masterFolio,
+      rooms: data.rooms,
+      requireBlocked: deposit.requireBlocked,
+    },
     {
       manage: can('pms.reservation.manage'),
       pay: can('pms.payment.manage') && can('pms.folio.view') && recorded.length > 0,
@@ -205,6 +210,19 @@ export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
           {t(
             'group-deposit-folio-closed',
             'The master folio is closed, so no deposit can be recorded on it.',
+          )}
+        </Hint>
+      )}
+      {actions.blocked === 'checked_in' && (
+        <Hint>
+          {t('error-GROUP_CHECKED_IN', 'Rooms of this group have checked in on their own folios')}
+        </Hint>
+      )}
+      {actions.blocked === 'room_folio_paid' && (
+        <Hint>
+          {t(
+            'error-ROOM_FOLIO_PAID',
+            'Rooms of this group already hold payments on their own folios',
           )}
         </Hint>
       )}

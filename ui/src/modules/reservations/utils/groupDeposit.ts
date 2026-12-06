@@ -31,26 +31,31 @@ const LIVE = new Set(['pending', 'confirmed', 'checked_in']);
 /**
  * What the group panel offers for the deposit: Require when there is none and Edit when there is
  * one, both only while a room is still booked or staying; Remove whenever there is one; Record
- * deposit only while the master folio is open (`closed` says why it is not).
+ * deposit only while the master folio is open (`closed` says why it is not). Require is left out
+ * while the API would refuse to open the master folio, and `blocked` says why.
  */
 export const groupDepositActions = (
   {
     required,
     master,
     rooms,
+    requireBlocked,
   }: {
     required: number | null;
     master: { status: string } | null;
     rooms: { status: string }[];
+    requireBlocked: 'checked_in' | 'room_folio_paid' | null;
   },
   may: { manage: boolean; pay: boolean },
 ) => {
   const set = required !== null;
   const pays = set && may.pay;
   const live = rooms.some((room) => LIVE.has(room.status));
+  const offered = !set && may.manage && live;
 
   return {
-    require: !set && may.manage && live,
+    require: offered && requireBlocked === null,
+    blocked: offered ? requireBlocked : null,
     edit: set && may.manage && live,
     remove: set && may.manage,
     record: pays && master?.status === 'open',

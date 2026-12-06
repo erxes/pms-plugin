@@ -47,11 +47,13 @@ const actions = (
   master: { status: string } | null,
   may = all,
   rooms = booked,
-) => groupDepositActions({ required, master, rooms }, may);
+  requireBlocked: 'checked_in' | 'room_folio_paid' | null = null,
+) => groupDepositActions({ required, master, rooms, requireBlocked }, may);
 
 test('a group without a deposit offers only Require group deposit', () => {
   expect(actions(null, open)).toEqual({
     require: true,
+    blocked: null,
     edit: false,
     remove: false,
     record: false,
@@ -63,6 +65,7 @@ test('a group without a deposit offers only Require group deposit', () => {
 test('a required deposit is recorded on an open master folio and edited by a manager', () => {
   expect(actions(200_000, open)).toEqual({
     require: false,
+    blocked: null,
     edit: true,
     remove: true,
     record: true,
@@ -94,4 +97,19 @@ test('a group with no room booked or staying offers no amount, only Remove', () 
   expect(actions(200_000, open, all, gone)).toMatchObject({ edit: false, remove: true });
   expect(actions(200_000, open, all, [{ status: 'checked_in' }]).edit).toBe(true);
   expect(actions(null, null, all, [{ status: 'pending' }]).require).toBe(true);
+});
+
+test('Require group deposit gives way to the reason the master folio cannot be opened', () => {
+  expect(actions(null, null, all, booked, 'checked_in')).toMatchObject({
+    require: false,
+    blocked: 'checked_in',
+  });
+  expect(actions(null, null, all, booked, 'room_folio_paid')).toMatchObject({
+    require: false,
+    blocked: 'room_folio_paid',
+  });
+  expect(actions(null, null, { manage: false, pay: true }, booked, 'checked_in').blocked).toBe(
+    null,
+  );
+  expect(actions(null, null, all, [{ status: 'cancelled' }], 'room_folio_paid').blocked).toBe(null);
 });

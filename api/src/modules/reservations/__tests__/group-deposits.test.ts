@@ -251,7 +251,7 @@ describe('group deposits', () => {
 
     await expect(
       client.reservation.setGroupDeposit({ ...group, required: NIGHT }),
-    ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'cancelled' } });
+    ).rejects.toMatchObject({ code: 'GROUP_NOT_BOOKED' });
     await expect(depositOf(client, group)).resolves.toMatchObject({
       required: null,
       folioId: null,
