@@ -150,8 +150,10 @@ export const RecordNotes = ({ subject }: { subject: NoteSubject }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <DetailSection title={t('Notes')} icon={FIELD_ICONS.note}>
-      <NotesOf subject={subject} />
-    </DetailSection>
+    <section aria-label={t('Notes')}>
+      <DetailSection title={t('Notes')} icon={FIELD_ICONS.note}>
+        <NotesOf subject={subject} />
+      </DetailSection>
+    </section>
   );
 };

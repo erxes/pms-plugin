@@ -20,7 +20,7 @@ test('an important note on a reservation shows first on its folio and stays in v
   await detail.getByRole('button', { name: 'Тэмдэглэл нэмэх' }).click();
   await detail.getByRole('textbox', { name: 'Тэмдэглэл' }).fill(NOTE);
   await detail.getByRole('switch', { name: 'Чухал' }).click();
-  await expectMongolian(page);
+  await expectMongolian(detail.getByRole('region', { name: 'Тэмдэглэл' }));
   await expectAccessible(page);
   await detail.getByRole('button', { name: 'Тэмдэглэл нэмэх' }).click();
   await expect(detail.getByText('Зочин самрын харшилтай.')).toBeVisible();

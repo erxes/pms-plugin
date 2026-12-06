@@ -92,6 +92,9 @@ export const RuleActions = ({ contentId }: TRecordSlotProps) => {
         const removed = [
           orpc.pricingRule.get.key({ input: { id: contentId } }),
           orpc.pricingRule.preview.key({ input: { id: contentId } }),
+          orpc.note.forRecord.key({
+            input: { subject: { type: 'pricing_rule', id: contentId } },
+          }),
         ];
 
         void cache.invalidateQueries({

@@ -53,11 +53,11 @@ export const expectAccessible = async (page: Page) => {
 
 /**
  * What a Mongolian page keeps in Latin letters: codes in capitals (MNT, STD, RS-000001),
- * time zones, web and email addresses (Trip.com, app.channex.io), the website key's ends and a
- * few names.
+ * time zones, web and email addresses (Trip.com, app.channex.io), the website key's ends, a
+ * few names and the key chords printed on keyboards (Ctrl+Enter, ⌘Enter).
  */
 const KEPT =
-  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io)\b|\bsk_\S+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b(RevPAR|eBarimt|QPay|erxes|Channex|Airbnb|Expedia)\b/g;
+  /\b[A-Z][A-Z0-9-]*\b|\b[A-Z][a-z]+\/[A-Za-z_]+\b|https?:\/\/\S+|\S+@\S+\.\w+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|io)\b|\bsk_\S+|\b[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\b|\b(RevPAR|eBarimt|QPay|erxes|Channex|Airbnb|Expedia)\b|\bCtrl\+Enter\b|⌘Enter\b/g;
 
 // Core appends this key chord to its translated record panel label.
 const PANEL_SHORTCUT = / \(Ctrl\/⌘ \+ Shift \+ Enter\)$/u;
