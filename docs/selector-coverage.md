@@ -23,13 +23,16 @@ what it offers, whether one value may be picked more than once, and what proves 
   `ui/src/modules/reservations/utils/groupLines.ts`). Changing or removing a row gives its room
   back to the others.
 - **Editing keeps its own.** The edited reservation is left out of the busy count, so its own room
-  and type stay on offer when they still fit.
+  stays on offer when it still fits. Its own room type, and the type a group line shows, always
+  stay on offer.
 - **Lost to another desk.** `ROOM_TAKEN` and `ROOM_BLOCKED` carry `roomId` and `room`. The form
   says which room went (`error-ROOM_TAKEN`), refreshes the room choices (`useLostRoom`) and drops
-  only that pick (`withoutRoom`); every other field and row stays as typed.
+  only that pick (`withoutRoom`); every other field and row stays as typed. A picker that stops
+  offering its room clears it through `onChange` and names it (`room-lost`).
 - **Empty pickers say why**: no room of the type (`no-rooms-of-type`), all booked or blocked for
   the dates (`no-rooms-booked`), taken by other rows (`no-rooms-picked`), none ready now
-  (`no-rooms-ready`), no type with rooms left (`no-room-type-left`).
+  (`no-rooms-ready`), no type with rooms left (`no-room-type-left`), dates out of order
+  (`rooms-need-dates`), or the room query's error.
 
 ## Unique resources
 

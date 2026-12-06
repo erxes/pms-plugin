@@ -55,6 +55,8 @@ interface GroupRateProps {
   onQuote: (id: string, quote?: GroupQuote) => void;
   /** Rooms of each type the draft's other lines take: a type with none left is not offered. */
   taken?: Record<string, number>;
+  /** The type the line shows now, picked or defaulted: it stays on offer while the line keeps it. */
+  shownTypeId?: string;
 }
 
 interface Offered {
@@ -108,20 +110,22 @@ type Searched = Outputs['availability']['search'];
 const useTypesLeft = (
   data: Searched | undefined,
   taken: Record<string, number>,
-  selected: string,
+  own: string | undefined,
 ) => {
   const { t } = useTranslation('pms');
 
   const items = typesLeftOf(
     (data?.items ?? []).filter((item) => item.offers.some((offer) => bookable(item, offer))),
     taken,
-    selected,
+    own,
   );
 
   const names = Object.fromEntries(
     items.map(({ roomType, left }) => [
       roomType.id,
-      t('room-type-left', '{{name}} · {{count}} left', { name: roomType.name, count: left }),
+      left > 0
+        ? t('room-type-left', '{{name}} · {{count}} left', { name: roomType.name, count: left })
+        : roomType.name,
     ]),
   );
 
@@ -136,6 +140,7 @@ export const GroupRate = ({
   onOccupancy,
   onQuote,
   taken = {},
+  shownTypeId,
 }: GroupRateProps) => {
   const { t } = useTranslation('pms');
   const money = useMoney();
@@ -145,13 +150,14 @@ export const GroupRate = ({
 
   const availability = useAvailableRoom(propertyId, dates, adults, children);
 
-  const { items, names } = useTypesLeft(availability.data, taken, selected);
+  const own = selected || shownTypeId;
+  const { items, names } = useTypesLeft(availability.data, taken, own);
 
   const first = firstOffer(availability.data);
   const roomTypeIds = items.map((available) => available.roomType.id);
 
   const item =
-    items.find((available) => available.roomType.id === selected) ??
+    items.find((available) => available.roomType.id === own) ??
     items.find((available) => available.roomType.id === first?.roomTypeId) ??
     items[0];
 

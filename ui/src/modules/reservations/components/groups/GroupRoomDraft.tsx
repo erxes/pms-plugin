@@ -157,6 +157,7 @@ export const GroupRoomDraft = ({
           dates={dates}
           room={line}
           taken={taken}
+          shownTypeId={quote?.roomTypeId}
           onQuote={onQuote}
           onOccupancy={(adults, children) => onChange(line.id, { adults, children })}
         />
