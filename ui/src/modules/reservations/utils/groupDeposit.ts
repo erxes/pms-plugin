@@ -25,21 +25,34 @@ export const depositSuggestion = (
   return { total: shares.reduce((sum, share) => sum + share.deposit, 0), shares };
 };
 
+/** The statuses of a room the group still has booked or staying: the API takes a deposit only then. */
+const LIVE = new Set(['pending', 'confirmed', 'checked_in']);
+
 /**
- * What the group panel offers for the deposit: Require when there is none, Edit when there is
- * one, and Record deposit only while the master folio is open (`closed` says why it is not).
+ * What the group panel offers for the deposit: Require when there is none and Edit when there is
+ * one, both only while a room is still booked or staying; Remove whenever there is one; Record
+ * deposit only while the master folio is open (`closed` says why it is not).
  */
 export const groupDepositActions = (
-  required: number | null,
-  master: { status: string } | null,
+  {
+    required,
+    master,
+    rooms,
+  }: {
+    required: number | null;
+    master: { status: string } | null;
+    rooms: { status: string }[];
+  },
   may: { manage: boolean; pay: boolean },
 ) => {
   const set = required !== null;
   const pays = set && may.pay;
+  const live = rooms.some((room) => LIVE.has(room.status));
 
   return {
-    require: !set && may.manage,
-    edit: set && may.manage,
+    require: !set && may.manage && live,
+    edit: set && may.manage && live,
+    remove: set && may.manage,
     record: pays && master?.status === 'open',
     closed: pays && master?.status === 'closed',
   };

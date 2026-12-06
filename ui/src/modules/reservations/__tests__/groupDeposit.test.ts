@@ -40,41 +40,58 @@ test('a plan without a deposit adds nothing, and a share rounds like a booking',
 
 const open = { status: 'open' };
 const all = { manage: true, pay: true };
+const booked = [{ status: 'confirmed' }, { status: 'cancelled' }];
+
+const actions = (
+  required: number | null,
+  master: { status: string } | null,
+  may = all,
+  rooms = booked,
+) => groupDepositActions({ required, master, rooms }, may);
 
 test('a group without a deposit offers only Require group deposit', () => {
-  expect(groupDepositActions(null, open, all)).toEqual({
+  expect(actions(null, open)).toEqual({
     require: true,
     edit: false,
+    remove: false,
     record: false,
     closed: false,
   });
-  expect(groupDepositActions(null, null, { manage: false, pay: true }).require).toBe(false);
+  expect(actions(null, null, { manage: false, pay: true }).require).toBe(false);
 });
 
 test('a required deposit is recorded on an open master folio and edited by a manager', () => {
-  expect(groupDepositActions(200_000, open, all)).toEqual({
+  expect(actions(200_000, open)).toEqual({
     require: false,
     edit: true,
+    remove: true,
     record: true,
     closed: false,
   });
-  expect(groupDepositActions(200_000, open, { manage: false, pay: true })).toMatchObject({
+  expect(actions(200_000, open, { manage: false, pay: true })).toMatchObject({
     edit: false,
+    remove: false,
     record: true,
   });
 });
 
 test('a closed master folio takes no deposit and says so', () => {
-  expect(groupDepositActions(200_000, { status: 'closed' }, all)).toMatchObject({
-    record: false,
-    closed: true,
-  });
+  expect(actions(200_000, { status: 'closed' })).toMatchObject({ record: false, closed: true });
 });
 
 test('a member who cannot take payments, or cannot see the master folio, records nothing', () => {
-  expect(groupDepositActions(200_000, open, { manage: true, pay: false })).toMatchObject({
+  expect(actions(200_000, open, { manage: true, pay: false })).toMatchObject({
     record: false,
     closed: false,
   });
-  expect(groupDepositActions(200_000, null, all)).toMatchObject({ record: false, closed: false });
+  expect(actions(200_000, null)).toMatchObject({ record: false, closed: false });
+});
+
+test('a group with no room booked or staying offers no amount, only Remove', () => {
+  const gone = [{ status: 'checked_out' }, { status: 'cancelled' }, { status: 'no_show' }];
+
+  expect(actions(null, open, all, gone).require).toBe(false);
+  expect(actions(200_000, open, all, gone)).toMatchObject({ edit: false, remove: true });
+  expect(actions(200_000, open, all, [{ status: 'checked_in' }]).edit).toBe(true);
+  expect(actions(null, null, all, [{ status: 'pending' }]).require).toBe(true);
 });

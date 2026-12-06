@@ -4,8 +4,11 @@ export interface FormProps {
   folio: Pick<FolioDetail, 'id' | 'propertyId' | 'currency' | 'totals'>;
   /** The amount to take, and the most the form takes. */
   amountDue?: number;
-  /** The amount filled in when none is due, which staff may raise: a deposit still owed. */
-  suggested?: number;
+  /**
+   * A deposit still owed, paid ahead of its charges: filled in (empty when nothing is owed), and
+   * no hint that the payment is more than the balance.
+   */
+  depositOwed?: number;
   done: () => void;
 }
 

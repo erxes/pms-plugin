@@ -9,7 +9,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm } from '@/folios/components/PaymentForms.tsx';
@@ -146,6 +146,23 @@ const RequirementForm = ({
   );
 };
 
+/** Clears the requirement of a group with no room left to take a deposit; a refusal is a toast. */
+const RemoveRequirement = ({ group }: { group: Group }) => {
+  const { t } = useTranslation('pms');
+  const remove = useMutation(orpc.reservation.setGroupDeposit.mutationOptions(useAfterChange()));
+
+  return (
+    <Button
+      size="sm"
+      variant="secondary"
+      disabled={remove.isPending}
+      onClick={() => remove.mutate({ ...group, required: null })}
+    >
+      {t('Remove requirement')}
+    </Button>
+  );
+};
+
 /** The group's deposit: required · received · remaining, and recording a payment against it. */
 export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
   const { t } = useTranslation('pms');
@@ -154,10 +171,13 @@ export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
   const [form, setForm] = useState<'record' | 'requirement' | null>(null);
   const { deposit, masterFolio } = data;
 
-  const actions = groupDepositActions(deposit.required, masterFolio, {
-    manage: can('pms.reservation.manage'),
-    pay: can('pms.payment.manage') && can('pms.folio.view') && recorded.length > 0,
-  });
+  const actions = groupDepositActions(
+    { required: deposit.required, master: masterFolio, rooms: data.rooms },
+    {
+      manage: can('pms.reservation.manage'),
+      pay: can('pms.payment.manage') && can('pms.folio.view') && recorded.length > 0,
+    },
+  );
 
   const done = () => setForm(null);
 
@@ -168,7 +188,7 @@ export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
     return (
       <RecordPaymentForm
         folio={{ ...masterFolio, propertyId: group.propertyId }}
-        suggested={deposit.remaining}
+        depositOwed={deposit.remaining}
         done={done}
       />
     );
@@ -199,6 +219,7 @@ export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
             {actions.edit ? t('Edit requirement') : t('Require group deposit')}
           </Button>
         )}
+        {actions.remove && !actions.edit && <RemoveRequirement group={group} />}
       </div>
     </>
   );

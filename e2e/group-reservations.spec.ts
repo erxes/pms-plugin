@@ -101,6 +101,7 @@ test('the desk books two room types, fills the rooming list and checks the group
   if (!standard?.groupId) throw new Error('The group was not saved');
   const group = { propertyId: hotel.property.id, groupId: standard.groupId };
   const detail = await openReservation(page, standard);
+  await expect(detail).toContainText('Бүлгээс урьдчилгаа авахгүй');
   await detail.getByRole('button', { name: 'Өрөөний хуваарилалт засах' }).click();
   const rooming = detail.locator('form');
   // Match the order in the rooming list, independent of the hotel's numbering template.
@@ -266,6 +267,10 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
   await expect(detail.getByRole('button', { name: /Стандарт · /u })).toHaveCount(2);
   await expect(detail.getByRole('button', { name: /Бүлгийн нэгдсэн данс/u })).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Өрөөний хуваарилалт засах' })).toHaveCount(0);
+  await expect(detail).toContainText('Бүлгээс урьдчилгаа авахгүй');
+  await expect(
+    detail.getByRole('button', { name: 'Бүлгээс урьдчилгаа авах', exact: true }),
+  ).toHaveCount(0);
   await expect(detail.getByRole('button', { name: 'Бүлгийн зочдыг буулгах' })).toHaveCount(0);
   const reader = await pluginClient(page.request, baseURL, pluginURL);
   const group = { propertyId, groupId: result.groupId };
