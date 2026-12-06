@@ -135,16 +135,14 @@ export const createReservation = async (
     const [same] = await tx
       .select(reservationColumns)
       .from(reservations)
-      .where(eq(reservations.idempotencyKey, input.idempotencyKey));
+      .where(
+        and(
+          eq(reservations.propertyId, input.propertyId),
+          eq(reservations.idempotencyKey, input.idempotencyKey),
+        ),
+      );
 
-    // The key is the organisation's; a reservation it names in another property is not this
-    // caller's.
-    if (same && same.propertyId !== input.propertyId) {
-      throw fail('TAKEN', 'That idempotencyKey was used for another reservation', {
-        field: 'idempotencyKey',
-      });
-    }
-
+    // Keys are per property: the same key at another property books its own reservation.
     if (same) return same;
   }
 

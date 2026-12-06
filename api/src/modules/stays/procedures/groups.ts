@@ -33,7 +33,7 @@ const checkInGroup = writes(PERMISSIONS.stayManage)
       (room) => room.status === 'pending' || room.status === 'confirmed',
     );
 
-    await lockGroupInventory(tx, arriving);
+    await lockGroupInventory(tx, input.propertyId, arriving);
     await inOrder(arriving, (room) => {
       assertBefore(room, ['confirmed']);
 
@@ -66,7 +66,7 @@ const checkOutGroup = writes(PERMISSIONS.stayManage)
 
     const rooms = await lockGroup(tx, input);
     const inHouse = rooms.filter((room) => room.status === 'checked_in');
-    await lockGroupInventory(tx, inHouse);
+    await lockGroupInventory(tx, input.propertyId, inHouse);
     const bills = await lockDepartureFolios(tx, inHouse);
     const prepared: Awaited<ReturnType<typeof prepareDeparture>>[] = [];
     // A transferred night or discount can change another member's bill. Reprice all stays

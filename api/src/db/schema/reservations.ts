@@ -158,8 +158,8 @@ export const reservations = table(
   },
   (t) => [
     uniqueIndex('pms_reservations_org_property_number_key').on(t.orgId, t.propertyId, t.number),
-    uniqueIndex('pms_reservations_org_idempotency_key')
-      .on(t.orgId, t.idempotencyKey)
+    uniqueIndex('pms_reservations_org_property_idempotency_key')
+      .on(t.orgId, t.propertyId, t.idempotencyKey)
       .where(sql`${t.idempotencyKey} is not null`),
     index('pms_reservations_org_created_idx').on(t.orgId, t.createdAt.desc(), t.id.desc()),
     index('pms_reservations_org_property_dates_idx').on(

@@ -65,25 +65,32 @@ const dueNotices = (orgId: string, event: NoticeEvent, notices: NoticeKey[]) =>
     return due;
   });
 
-interface Member {
-  id: string;
-  role: string;
-}
-
-const activeMembers = async (
+/**
+ * The active members core lists for the query who may work in the property, page by page, until
+ * `MAX_RECIPIENTS` of them are found. Filtering each page first keeps members of this property
+ * that core lists late.
+ */
+const membersIn = async (
   orgId: string,
+  propertyId: string,
   query: { ids?: string; role?: string },
   cursor?: string,
-  found: Member[] = [],
-): Promise<Member[]> => {
+  found: string[] = [],
+): Promise<string[]> => {
   const page = await core
     .forOrg(orgId)
     .users.list({ ...query, isActive: true, limit: PAGE, cursor });
 
-  const all = [...found, ...page.data.map(({ id, role }) => ({ id, role }))];
+  const here = await colleaguesIn(
+    orgId,
+    page.data.map(({ id, role }) => ({ id, role })),
+    propertyId,
+  );
+
+  const all = [...found, ...here];
   const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
 
-  return next && all.length < MAX_RECIPIENTS ? activeMembers(orgId, query, next, all) : all;
+  return next && all.length < MAX_RECIPIENTS ? membersIn(orgId, propertyId, query, next, all) : all;
 };
 
 const chunks = <Item>(ids: Item[]) =>
@@ -99,17 +106,11 @@ const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) =>
   const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
 
   const groups = await Promise.all([
-    ...chunks(named).map((ids) => activeMembers(orgId, { ids: ids.join(',') })),
-    ...roles.map((role) => activeMembers(orgId, { role })),
+    ...chunks(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
+    ...roles.map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 
-  const listed = [...new Map(groups.flat().map((member) => [member.id, member])).values()];
-
-  const allowed = await Promise.all(
-    chunks(listed).map((page) => colleaguesIn(orgId, page, propertyId)),
-  );
-
-  return allowed.flat().slice(0, MAX_RECIPIENTS);
+  return [...new Set(groups.flat())].slice(0, MAX_RECIPIENTS);
 };
 
 const send = async (orgId: string, due: Due, actorUserId: string | null) => {

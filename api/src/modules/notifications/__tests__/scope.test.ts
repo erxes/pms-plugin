@@ -56,6 +56,18 @@ describe('notifications of a property', () => {
     ]);
   });
 
+  it('reaches A staff that core lists after 500 members of other properties', async () => {
+    const { org, owner, a } = await estate();
+
+    for (let index = 0; index < 600; index += 1) addMember(org, `elsewhere-${index}`);
+    addMember(org, a.staffId);
+    await ruleFor(owner, a.property.id);
+    await owner.reservation.create(stayOf(a, 3, 5));
+    await runQueuedJobs(org);
+
+    expect(sent(org).flatMap(({ userIds }) => userIds)).toEqual([a.staffId]);
+  });
+
   it('a custom role with every-property access still gets notifications', async () => {
     const { org, owner, a } = await estate();
 

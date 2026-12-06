@@ -2,8 +2,8 @@ import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { type Client, router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
-import { inHouse } from '#/test/folio.ts';
-import { type Hotel, memberAs } from '#/test/helpers.ts';
+import { inHouse, missing } from '#/test/folio.ts';
+import { guest, type Hotel, memberAs, stayOf } from '#/test/helpers.ts';
 
 const refused = (propertyId: string) => ({
   defined: true,
@@ -38,15 +38,24 @@ describe('restaurant scoped to a property', () => {
     const here = await restaurant(owner, a);
     const folio = await inHouse(owner, b);
 
-    await expect(
-      owner.check.chargeToRoom({ id: here.check.id, reservationId: folio?.reservationId ?? '' }),
-    ).rejects.toMatchObject(wrong('reservationId'));
+    const booked = await owner.reservation.create({
+      ...stayOf(b, 0, 1),
+      guests: [guest],
+      confirm: true,
+    });
+
+    for (const reservationId of [folio?.reservationId ?? '', booked.id]) {
+      await expect(
+        owner.check.chargeToRoom({ id: here.check.id, reservationId }),
+      ).rejects.toMatchObject(missing('reservation'));
+      await expect(
+        a.staff.check.chargeToRoom({ id: here.check.id, reservationId }),
+      ).rejects.toMatchObject(missing('reservation'));
+    }
+
     await expect(owner.check.get({ id: here.check.id })).resolves.toMatchObject({
       status: 'open',
     });
-    await expect(
-      a.staff.check.chargeToRoom({ id: here.check.id, reservationId: folio?.reservationId ?? '' }),
-    ).rejects.toMatchObject(wrong('reservationId'));
   });
 
   it('outlet.setActive with a B outlet id is refused', async () => {

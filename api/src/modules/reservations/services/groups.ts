@@ -28,33 +28,39 @@ export const lockGroup = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
 };
 
 /** The room type each assigned room belongs to, by room id. */
-export const typesOfRooms = async (tx: Tx, roomIds: (string | null)[]) => {
+export const typesOfRooms = async (tx: Tx, propertyId: string, roomIds: (string | null)[]) => {
   const named = roomIds.flatMap((roomId) => (roomId ? [roomId] : []));
 
   const assigned = named.length
     ? await tx
         .select({ id: rooms.id, roomTypeId: rooms.roomTypeId })
         .from(rooms)
-        .where(inArray(rooms.id, named))
+        .where(and(eq(rooms.propertyId, propertyId), inArray(rooms.id, named)))
     : [];
 
   return new Map(assigned.map((room) => [room.id, room.roomTypeId]));
 };
 
-/** Lock all booked and assigned room types together before checking the first allocation. */
+/**
+ * Lock all booked and assigned room types of the property together before checking the first
+ * allocation. Another property's room or room type is left unlocked for the checks to refuse.
+ */
 export const lockGroupInventory = async (
   tx: Tx,
+  propertyId: string,
   allocations: { roomTypeId: string; roomId: string | null }[],
 ) => {
   const assigned = await typesOfRooms(
     tx,
+    propertyId,
     allocations.map(({ roomId }) => roomId),
   );
 
-  await lockRoomTypes(tx, [
-    ...allocations.map(({ roomTypeId }) => roomTypeId),
-    ...assigned.values(),
-  ]);
+  await lockRoomTypes(
+    tx,
+    [...allocations.map(({ roomTypeId }) => roomTypeId), ...assigned.values()],
+    propertyId,
+  );
 };
 
 /**

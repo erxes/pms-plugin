@@ -56,7 +56,7 @@ An organisation can run several properties. Every record a property owns carries
 - **Links between records stay in one property.** A reservation, stay, folio, check, service
   order or channel mapping that names a room, room type, folio or reservation of another property
   is refused with `WRONG_PROPERTY` or `NOT_FOUND`. Idempotency keys and external references are
-  looked up within the property, so a key used in B answers nothing of B to A.
+  the property's: the same key in A books A its own record and answers nothing of B.
 - **Settings per property.** Each property has its own settings row (`pms_property_settings`):
   holds, arrivals and departures, tax, inspections, day close, guest details, payment methods,
   prefixes and counters. Settings › General edits the selected property only. A property with

@@ -16,9 +16,10 @@ export interface GroupNeed {
 }
 
 /** How many rooms each room type needs on each night; an assigned room counts under its own type. */
-const neededByNight = async (tx: Tx, rows: Row[]) => {
+const neededByNight = async (tx: Tx, propertyId: string, rows: Row[]) => {
   const assigned = await typesOfRooms(
     tx,
+    propertyId,
     rows.map(({ roomId }) => roomId),
   );
 
@@ -68,7 +69,7 @@ const latest = (days: string[]) => days.reduce((max, day) => (day > max ? day : 
 export const assertGroupFits = async (tx: Tx, group: GroupNeed) => {
   if (!group.rooms.length) return;
 
-  const needed = await neededByNight(tx, group.rooms);
+  const needed = await neededByNight(tx, group.propertyId, group.rooms);
   const roomTypeIds = [...needed.keys()];
 
   const nights = await nightsOfProperty(tx, {

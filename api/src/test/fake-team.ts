@@ -64,11 +64,23 @@ export const setNotificationsDown = (orgId: string, down: boolean) => {
   teamOf(orgId).down = down;
 };
 
-const page = <T>(data: T[]) => ({
-  data,
-  pageInfo: { hasNextPage: false, hasPreviousPage: false, startCursor: null, endCursor: null },
-  totalCount: data.length,
-});
+/** One page of what core lists, `limit` at a time from `cursor` (the offset), as core pages. */
+const page = <T>(all: T[], { limit, cursor }: { limit?: number; cursor?: string }) => {
+  const start = cursor ? Number(cursor) : 0;
+  const end = limit === undefined ? all.length : start + limit;
+  const hasNextPage = end < all.length;
+
+  return {
+    data: all.slice(start, end),
+    pageInfo: {
+      hasNextPage,
+      hasPreviousPage: start > 0,
+      startCursor: null,
+      endCursor: hasNextPage ? String(end) : null,
+    },
+    totalCount: all.length,
+  };
+};
 
 export const teamFor = (orgId: string) => {
   const team = teamOf(orgId);
@@ -80,6 +92,8 @@ export const teamFor = (orgId: string) => {
         role?: string;
         permission?: string;
         isActive?: boolean;
+        limit?: number;
+        cursor?: string;
       }) => {
         const ids = query.ids?.split(',');
 
@@ -93,6 +107,7 @@ export const teamFor = (orgId: string) => {
                 (query.isActive === undefined || member.isActive === query.isActive),
             )
             .map(({ id, role }) => ({ id, role })),
+          query,
         );
       },
     },

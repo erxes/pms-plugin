@@ -1,5 +1,8 @@
 import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
+import { eq } from 'drizzle-orm';
+import { withOrg } from '#/db/client.ts';
+import { roomTypes } from '#/db/schema/property.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import { guest, memberAs, stayOf } from '#/test/helpers.ts';
@@ -116,18 +119,33 @@ describe('reservations scoped to a property', () => {
     await expect(listed(b.property.id)).resolves.toEqual([inB.id]);
   });
 
-  it('a key used in Property B returns nothing of B to Property A staff', async () => {
+  it('a key used in Property B books Property A its own reservation', async () => {
     const { owner, a, b } = await estate();
     const idempotencyKey = 'booking-retry-0001';
 
-    await owner.reservation.create({ ...stayOf(b, 1, 2), guests: [guest], idempotencyKey });
+    const inB = await owner.reservation.create({
+      ...stayOf(b, 1, 2),
+      guests: [guest],
+      idempotencyKey,
+    });
 
+    const inA = await a.staff.reservation.create({
+      ...stayOf(a, 1, 2),
+      guests: [guest],
+      idempotencyKey,
+    });
+
+    expect(inA).toMatchObject({ propertyId: a.property.id });
+    expect(inA.id).not.toBe(inB.id);
     await expect(
       a.staff.reservation.create({ ...stayOf(a, 1, 2), guests: [guest], idempotencyKey }),
-    ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'idempotencyKey' } });
+    ).resolves.toMatchObject({ id: inA.id });
+    await expect(
+      owner.reservation.create({ ...stayOf(b, 1, 2), guests: [guest], idempotencyKey }),
+    ).resolves.toMatchObject({ id: inB.id });
   });
 
-  it('an external reference imported in B returns nothing of B to A', async () => {
+  it('an external reference imported in B imports A its own reservation', async () => {
     const { owner, a, b } = await estate();
 
     const imported = (place: typeof a) => ({
@@ -139,12 +157,12 @@ describe('reservations scoped to a property', () => {
       guests: [guest],
     });
 
-    await owner.reservation.import(imported(b));
+    const inB = await owner.reservation.import(imported(b));
+    const inA = await a.staff.reservation.import(imported(a));
 
-    await expect(a.staff.reservation.import(imported(a))).rejects.toMatchObject({
-      code: 'TAKEN',
-      data: { field: 'externalReference' },
-    });
+    expect(inA).toMatchObject({ propertyId: a.property.id });
+    expect(inA.id).not.toBe(inB.id);
+    await expect(a.staff.reservation.import(imported(a))).resolves.toMatchObject({ id: inA.id });
   });
 
   it('a group of B is named within B only', async () => {
@@ -168,7 +186,7 @@ describe('reservations scoped to a property', () => {
     ).resolves.toMatchObject({ rooms: [{ status: 'pending' }, { status: 'pending' }] });
   });
 
-  it('a group key used in Property B returns nothing of B to Property A staff', async () => {
+  it('a group key used in Property B books Property A its own group', async () => {
     const { owner, a, b } = await estate();
     const idempotencyKey = '6f1c2a4e-8b3d-4c5f-9a7e-1d2b3c4d5e6f';
 
@@ -180,12 +198,15 @@ describe('reservations scoped to a property', () => {
       idempotencyKey,
     });
 
-    await owner.reservation.createGroup(groupOf(b));
+    const inB = await owner.reservation.createGroup(groupOf(b));
+    const inA = await a.staff.reservation.createGroup(groupOf(a));
 
-    await expect(a.staff.reservation.createGroup(groupOf(a))).rejects.toMatchObject({
-      code: 'TAKEN',
-      data: { field: 'idempotencyKey' },
-    });
+    expect(inA.groupId).not.toBe(inB.groupId);
+    await expect(
+      a.staff.reservation.getGroup({ propertyId: a.property.id, groupId: inA.groupId }),
+    ).resolves.toMatchObject({ rooms: [{ status: 'pending' }, { status: 'pending' }] });
+    await expect(a.staff.reservation.createGroup(groupOf(a))).resolves.toEqual(inA);
+    await expect(owner.reservation.createGroup(groupOf(b))).resolves.toEqual(inB);
   });
 
   it('a group of A books no Property B room type', async () => {
@@ -199,5 +220,42 @@ describe('reservations scoped to a property', () => {
         rooms: [{ roomTypeId: b.roomType.id, ratePlanId: b.plan.id, quantity: 2 }],
       }),
     ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'roomTypeId' } });
+  });
+
+  it('a group of A naming a Property B room waits on no lock of B', async () => {
+    const { org, owner, a, b } = await estate();
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const { promise: locked, resolve: lockTaken } = Promise.withResolvers<void>();
+
+    // Another desk at B holds B's room type while A books.
+    const holder = withOrg(org, async (tx) => {
+      await tx.select().from(roomTypes).where(eq(roomTypes.id, b.roomType.id)).for('update');
+      lockTaken();
+      await released;
+    });
+
+    await locked;
+
+    const booked = owner.reservation.createGroup({
+      ...stayOf(a, 5, 6),
+      groupName: 'Choir',
+      stage: 'confirm',
+      rooms: [
+        { roomTypeId: a.roomType.id, ratePlanId: a.plan.id, quantity: 1 },
+        { roomTypeId: a.roomType.id, ratePlanId: a.plan.id, quantity: 1, roomId: b.rooms[0]?.id },
+      ],
+    });
+
+    const waited = new Promise((resolve) => setTimeout(() => resolve('waited on B'), 3000));
+
+    try {
+      await expect(Promise.race([booked, waited])).rejects.toMatchObject({
+        code: 'WRONG_PROPERTY',
+      });
+    } finally {
+      release();
+      await holder;
+      await booked.catch(() => undefined);
+    }
   });
 });

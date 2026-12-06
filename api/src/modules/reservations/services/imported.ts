@@ -13,7 +13,7 @@ import { Day, Id, Money, Short, Text } from '#/lib/validation.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { NoteText } from '#/modules/notes/models/model.ts';
 import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { reservationColumns } from '../models/model.ts';
 import { People } from './party.ts';
 import { setPrice, spread } from './setPrice.ts';
@@ -119,8 +119,8 @@ export const IMPORTED_KEY = 'import:';
 export const keyOf = (externalReference: string) => `${IMPORTED_KEY}${externalReference}`;
 
 /**
- * The reservation an earlier run imported from this record. The key is the organisation's, so one
- * imported into another property is `TAKEN`, never returned.
+ * The reservation an earlier run imported from this record into this property. Keys are per
+ * property, so a reference another property imported is not seen here.
  */
 export const existing = async (
   tx: Tx,
@@ -129,13 +129,12 @@ export const existing = async (
   const [same] = await tx
     .select(reservationColumns)
     .from(reservations)
-    .where(eq(reservations.idempotencyKey, keyOf(input.externalReference)));
-
-  if (same && same.propertyId !== input.propertyId) {
-    throw fail('TAKEN', 'That externalReference was imported into another property', {
-      field: 'externalReference',
-    });
-  }
+    .where(
+      and(
+        eq(reservations.propertyId, input.propertyId),
+        eq(reservations.idempotencyKey, keyOf(input.externalReference)),
+      ),
+    );
 
   return same;
 };

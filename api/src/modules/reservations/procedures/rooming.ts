@@ -53,10 +53,11 @@ const changePrimary = async (tx: Tx, member: PluginMember, id: string, guest: Li
 
 type Change = { before: ReservationRow; roomId: string | null; guest: Linked | null | undefined };
 
-const updateRooms = async (tx: Tx, member: PluginMember, changes: Change[]) => {
+const updateRooms = async (tx: Tx, member: PluginMember, propertyId: string, changes: Change[]) => {
   const moved = changes.filter(({ before, roomId }) => roomId !== before.roomId);
   await lockGroupInventory(
     tx,
+    propertyId,
     moved.flatMap(({ before, roomId }) => [before, { ...before, roomId }]),
   );
 
@@ -141,7 +142,7 @@ export const setRoomingList = callsCore(PERMISSIONS.reservationManage)
         };
       });
 
-      await updateRooms(tx, member, changes);
+      await updateRooms(tx, member, input.propertyId, changes);
 
       return { count: changes.length };
     });

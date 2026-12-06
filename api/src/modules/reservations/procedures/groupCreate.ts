@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
@@ -71,11 +71,15 @@ const roomsOf = (lines: GroupBooking['rooms']) => {
   return lines.flatMap(({ quantity, ...room }) => Array.from({ length: quantity }, () => room));
 };
 
-const bookedBefore = async (tx: Tx, groupId: string, requestKey: string) => {
+const bookedBefore = async (
+  tx: Tx,
+  { propertyId, groupId }: { propertyId: string; groupId: string },
+  requestKey: string,
+) => {
   const rooms = await tx
     .select({ id: reservations.id, key: reservations.idempotencyKey })
     .from(reservations)
-    .where(eq(reservations.groupId, groupId));
+    .where(and(eq(reservations.propertyId, propertyId), eq(reservations.groupId, groupId)));
 
   if (!rooms.length) return null;
   const original = rooms.find((room) => room.key === requestKey);
@@ -116,7 +120,12 @@ export const createGroup = callsCore(PERMISSIONS.reservationManage)
       needs(member, PERMISSIONS.reservationConfirm, 'confirm a group reservation');
 
     const lines = roomsOf(input.rooms);
-    const groupId = input.idempotencyKey ? `desk-${input.idempotencyKey}` : randomUUID();
+
+    // Keys are per property, so the group a key names is too.
+    const groupId = input.idempotencyKey
+      ? `desk-${input.propertyId}-${input.idempotencyKey}`
+      : randomUUID();
+
     const group = { propertyId: input.propertyId, groupId };
 
     const requestKey = input.idempotencyKey
@@ -124,7 +133,7 @@ export const createGroup = callsCore(PERMISSIONS.reservationManage)
       : undefined;
 
     if (requestKey) {
-      const same = await withOrg(member.orgId, (tx) => bookedBefore(tx, groupId, requestKey));
+      const same = await withOrg(member.orgId, (tx) => bookedBefore(tx, group, requestKey));
 
       if (same) return same;
     }
@@ -141,7 +150,7 @@ export const createGroup = callsCore(PERMISSIONS.reservationManage)
     return withOrg(member.orgId, async (tx) => {
       if (requestKey) {
         await lockKey(tx, member.orgId, groupId);
-        const same = await bookedBefore(tx, groupId, requestKey);
+        const same = await bookedBefore(tx, group, requestKey);
 
         if (same) return same;
       }
@@ -151,7 +160,7 @@ export const createGroup = callsCore(PERMISSIONS.reservationManage)
 
       // An inquiry keeps no room, so it neither locks nor checks the room types.
       if (input.stage !== 'inquiry') {
-        await lockGroupInventory(tx, lines);
+        await lockGroupInventory(tx, input.propertyId, lines);
         await assertGroupFits(tx, {
           propertyId: input.propertyId,
           rooms: lines.map((line) => ({

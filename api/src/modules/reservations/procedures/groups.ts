@@ -92,7 +92,7 @@ const setGroupDeposit = writes(PERMISSIONS.reservationManage)
 const lockPending = async (tx: Tx, group: z.infer<typeof GroupRef>) => {
   const pending = (await lockGroup(tx, group)).filter((room) => room.status === 'pending');
 
-  await lockGroupInventory(tx, pending);
+  await lockGroupInventory(tx, group.propertyId, pending);
 
   return pending;
 };
@@ -133,7 +133,7 @@ const holdGroup = writes(PERMISSIONS.reservationManage)
     const leaving = (pending.length ? pending : rooms).map((room) => room.checkOut).toSorted();
     const deadline = holdDeadline(heldUntil, found(leaving[0], 'reservation'), property.timezone);
 
-    await lockGroupInventory(tx, pending);
+    await lockGroupInventory(tx, group.propertyId, pending);
     await assertPendingFit(tx, group, pending);
     await inOrder(pending, async (reservation) =>
       holdReservation(tx, member, {

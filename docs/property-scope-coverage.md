@@ -94,6 +94,25 @@ property sent with the new property's id is `NOT_FOUND`. In the browser this is
 closes the open reservation panel", "an assigned member has no switcher", "a record link opens
 in its own property"): typechecked only.
 
+## Portal and webhook routes
+
+The router walk covers member procedures only. Routes without a member session take their
+property from the token or a stored record, tested per family:
+
+- `/portal/v1` (and the old `/public/v1`, `/customer`): the portal token names the portal, so
+  the property. `website/__tests__/portal-scope.test.ts` reads `/api/openapi/portal.json` and
+  fails on an operation that is not in a family, then checks the portal of A against B for
+  each family: catalog and availability, booking (holds, lookup, cancel, pay), restaurant
+  (tables, orders) and the signed-in guest (`/me/*`).
+- `/channels/v1` (Channex webhook): the connection comes from the URL id and its secret;
+  channels scope "a Channex revision for A's connection books only into A" and
+  `channels/__tests__/intake-take.test.ts` (a revision for another property is dropped).
+- `/api/timelines/access`: kind and property come from the record core names;
+  `api/src/__tests__/timelines-access.test.ts`.
+- Payment events (`/api/events`): the folio comes from the invoice's server-set `referenceId`.
+- Exempt: `/public/images` serves room photos the website shows to anyone, and the MTO inbound
+  route belongs to the organisation's MTO connection, which spans every property by design.
+
 ## Known limits
 
 - Folio numbers are counted per property, so two properties can send the same folio number to
