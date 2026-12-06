@@ -6,14 +6,15 @@ import { rooms } from '#/db/schema/property.ts';
 import { stayRooms, stays } from '#/db/schema/reservations.ts';
 import { found } from '#/lib/errors.ts';
 
-const { orgId, ...columns } = getTableColumns(stays);
+// `notes` is the old free text, now a reservation note in `pms_notes`: nothing reads it.
+const { orgId, notes, ...columns } = getTableColumns(stays);
 const { orgId: _moveOrg, ...moveColumns } = getTableColumns(stayRooms);
 
 export const stayColumns = columns;
 
-export type StayRow = Omit<typeof stays.$inferSelect, 'orgId'>;
+export type StayRow = Omit<typeof stays.$inferSelect, 'orgId' | 'notes'>;
 
-export const Stay = createSelectSchema(stays).omit({ orgId: true });
+export const Stay = createSelectSchema(stays).omit({ orgId: true, notes: true });
 
 export const StayRoom = createSelectSchema(stayRooms)
   .omit({ orgId: true })

@@ -82,6 +82,26 @@ export const addNote = async (
   return note;
 };
 
+/** Adds the note a form typed when it created `subject`; an empty one adds nothing. */
+export const addFirstNote = async (
+  tx: Tx,
+  member: PluginMember | null,
+  subject: NoteSubject,
+  body: string | undefined,
+) => {
+  if (body?.trim()) await addNote(tx, member, { subject, body });
+};
+
+/** Adds the notes a form typed with a new record as its first note; empty text adds none. */
+export const addTypedNote = async (
+  tx: Tx,
+  member: PluginMember,
+  subject: NoteSubject,
+  body: string | undefined,
+) => {
+  if (body) await addNote(tx, member, { subject, body });
+};
+
 /**
  * A note to change or remove, locked, with its subject's record. A subject that is gone leaves
  * its audit entry on its property, or on the note itself for a guest, so the note can still go.

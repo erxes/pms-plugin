@@ -55,7 +55,6 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
   depositAmount: 0,
   cancellationPolicy: [],
   specialRequests: '',
-  notes: '',
   externalReference: null,
   channelBookingId: null,
   confirmedAt: bookedAt,

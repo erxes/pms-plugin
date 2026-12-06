@@ -14,7 +14,7 @@ import { loadRatePlan, quote } from '#/modules/rates/services/quote.ts';
 import { lockReservation, reservationColumns } from '#/modules/reservations/models/model.ts';
 import { assertPlaceFree, payloadOf, placeOf } from '#/modules/reservations/services/place.ts';
 import { changeRoomStatus, loadRoom } from '#/modules/rooms/services/status.ts';
-import { changesSomething, Day, Id, NOTHING_TO_CHANGE, Short, Text } from '#/lib/validation.ts';
+import { changesSomething, Day, Id, NOTHING_TO_CHANGE, Short } from '#/lib/validation.ts';
 import { assertReady } from '../services/checkIn.ts';
 import {
   lockStay,
@@ -201,10 +201,10 @@ const extend = writes(PERMISSIONS.stayManage)
   });
 
 const update = writes(PERMISSIONS.stayManage)
-  .route({ summary: 'Set the ID-verified flag or notes of a stay' })
+  .route({ summary: 'Set the ID-verified flag of a stay' })
   .input(
     z
-      .object({ id: Id, idVerified: z.boolean().optional(), notes: Text.optional() })
+      .object({ id: Id, idVerified: z.boolean().optional() })
       .refine(changesSomething('id'), NOTHING_TO_CHANGE),
   )
   .output(Stay)

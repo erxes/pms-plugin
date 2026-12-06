@@ -15,7 +15,6 @@ interface Place {
   building?: string;
   floor?: string;
   sellable?: boolean;
-  notes?: string;
 }
 
 /** Adds rooms of one room type by number; refuses the whole batch on a repeated or taken number. */

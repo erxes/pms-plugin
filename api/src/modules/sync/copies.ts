@@ -43,7 +43,6 @@ const absorb = async (tx: Tx, keepId: string, merged: Profile) => {
       documentType: sql`coalesce(nullif(${customers.documentType}, ''), ${merged.documentType})`,
       documentNumber: sql`coalesce(nullif(${customers.documentNumber}, ''), ${merged.documentNumber})`,
       preferences: sql`coalesce(nullif(${customers.preferences}, ''), ${merged.preferences})`,
-      notes: sql`coalesce(nullif(${customers.notes}, ''), ${merged.notes})`,
     })
     .where(eq(customers.customerId, keepId));
 

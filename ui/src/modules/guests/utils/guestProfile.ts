@@ -5,7 +5,6 @@ import { ORPCError } from '@orpc/client';
 export const ownOf = (form: FormData) => ({
   nationality: text(form, 'nationality'),
   preferences: text(form, 'preferences'),
-  notes: text(form, 'notes'),
 });
 
 export const personalOf = (form: FormData) => ({

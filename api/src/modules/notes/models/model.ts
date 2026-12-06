@@ -11,6 +11,12 @@ export type SubjectType = NoteSubject['type'];
 
 export const Body = z.string().trim().min(1).max(2000);
 
+/** A form's optional notes field, written as the record's first note when it is not empty. */
+export const NoteText = z.string().trim().max(2000);
+
+/** The Notes field of a form that creates a record: empty adds no note. */
+export const FirstNote = z.string().trim().max(2000);
+
 export const Note = z.object({
   id: z.string(),
   subject: NoteSubject,

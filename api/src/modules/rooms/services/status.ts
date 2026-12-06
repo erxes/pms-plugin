@@ -7,18 +7,19 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { ROOM_STATES, type ROOM_STATUSES, rooms } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 
-const { orgId, ...columns } = getTableColumns(rooms);
+// `notes` is the old free text, now a room note in `pms_notes`: nothing reads it.
+const { orgId, notes, ...columns } = getTableColumns(rooms);
 
 export const roomColumns = columns;
 
-export type RoomRow = Omit<typeof rooms.$inferSelect, 'orgId'>;
+export type RoomRow = Omit<typeof rooms.$inferSelect, 'orgId' | 'notes'>;
 
 export type RoomStatus = (typeof ROOM_STATUSES)[number];
 
 export type RoomState = (typeof ROOM_STATES)[number];
 
 export const Room = createSelectSchema(rooms)
-  .omit({ orgId: true })
+  .omit({ orgId: true, notes: true })
   .extend({ state: z.enum(ROOM_STATES) });
 
 export const stateOn = (today: string | SQL) => sql<RoomState>`coalesce((

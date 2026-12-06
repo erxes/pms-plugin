@@ -71,13 +71,6 @@ const GuestForm = ({ guest }: { guest: Guest }) => {
         rows={2}
         defaultValue={guest.preferences}
       />
-      <RowTextarea
-        label={t('Notes')}
-        icon={FIELD_ICONS.note}
-        name="notes"
-        rows={2}
-        defaultValue={guest.notes}
-      />
     </PanelForm>
   );
 };

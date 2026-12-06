@@ -183,8 +183,8 @@ describe('guests', () => {
       data: { permission: PERMISSIONS.guestPersonal },
     });
     await expect(
-      withoutPersonal.guest.update({ customerId: saved.customerId, notes: 'Late arrival' }),
-    ).resolves.toMatchObject({ notes: 'Late arrival', personalHidden: true });
+      withoutPersonal.guest.update({ customerId: saved.customerId, preferences: 'Late arrival' }),
+    ).resolves.toMatchObject({ preferences: 'Late arrival', personalHidden: true });
     await expect(clientAs(org).guest.get({ customerId: saved.customerId })).resolves.toMatchObject({
       documentNumber: 'E1234567',
     });

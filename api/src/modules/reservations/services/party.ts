@@ -2,7 +2,13 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { reservationGuests } from '#/db/schema/reservations.ts';
-import { GuestRef, type Linked, resolveGuests, saveLinks } from '#/modules/guests/link.ts';
+import {
+  addGuestNotes,
+  GuestRef,
+  type Linked,
+  resolveGuests,
+  saveLinks,
+} from '#/modules/guests/link.ts';
 import { Id } from '#/lib/validation.ts';
 
 export const People = z.object({
@@ -36,6 +42,7 @@ export const linkGuests = async (
   if (!party.guests.length) return;
 
   await saveLinks(tx, member.orgId, party.guests);
+  await addGuestNotes(tx, member, party.guests);
   await tx
     .insert(reservationGuests)
     .values(

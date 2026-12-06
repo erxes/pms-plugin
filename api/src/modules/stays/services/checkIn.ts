@@ -21,7 +21,9 @@ import {
 } from '#/modules/reservations/models/model.ts';
 import { assertPlaceFree, placeOf } from '#/modules/reservations/services/place.ts';
 import { changeRoomStatus, type RoomRow, roomWithState } from '#/modules/rooms/services/status.ts';
-import { Id, Text } from '#/lib/validation.ts';
+import { Id } from '#/lib/validation.ts';
+import { NoteText } from '#/modules/notes/models/model.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { Stay, stayColumns } from '../models/model.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
@@ -54,7 +56,8 @@ export const Arriving = z.object({
   reservationId: Id,
   roomId: Id.optional(),
   idVerified: z.boolean().default(false),
-  notes: Text.default(''),
+  /** Added to the reservation as a note that starts with "Check-in:". */
+  notes: NoteText.optional(),
 });
 
 /** Check in one confirmed reservation; a group checks in its rooms one by one in one transaction. */
@@ -132,7 +135,7 @@ interface Arrival {
   productId: string | null;
   guestId: string;
   idVerified: boolean;
-  notes: string;
+  notes: string | undefined;
   early: boolean;
 }
 
@@ -153,11 +156,17 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
       roomId: room.id,
       checkedInBy: member.userId,
       idVerified: arrival.idVerified,
-      notes: arrival.notes,
     })
     .returning(stayColumns);
 
   const stay = found(saved, 'stay');
+
+  await addTypedNote(
+    tx,
+    member,
+    { type: 'reservation', id: reservation.id },
+    arrival.notes && `Check-in: ${arrival.notes}`,
+  );
 
   await tx.insert(stayRooms).values({
     orgId: member.orgId,

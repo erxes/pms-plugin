@@ -21,6 +21,7 @@ import {
   Profile,
   shownTo,
 } from '../link.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { found } from '#/lib/errors.ts';
 import { filterGuests } from '../filters.ts';
 
@@ -92,7 +93,13 @@ const addGuest = async (member: PluginMember, input: z.infer<typeof GuestInput>)
 
   const customer = await customerOf(member.orgId, input);
 
-  return withOrg(member.orgId, (tx) => linkCustomer(tx, member.orgId, customer, input));
+  return withOrg(member.orgId, async (tx) => {
+    const guest = await linkCustomer(tx, member.orgId, customer, input);
+
+    await addTypedNote(tx, member, { type: 'guest', id: guest.customerId }, input.notes);
+
+    return guest;
+  });
 };
 
 const create = callsCore(PERMISSIONS.guestManage)
@@ -130,7 +137,7 @@ const importGuest = callsCore(PERMISSIONS.reservationImport)
 const update = writes(PERMISSIONS.guestManage)
   .route({
     summary:
-      "Change a guest's nationality, ID document, preferences or notes; the document needs personal-data access",
+      "Change a guest's nationality, ID document or preferences; the document needs personal-data access",
   })
   .input(
     Profile.partial()

@@ -48,7 +48,7 @@ describe('an update changes only what it is sent', () => {
       id: room?.id ?? '',
       floor: '2',
       sellable: false,
-      notes: 'Quiet side',
+      building: 'East',
     });
 
     expect(kept(await client.room.update({ id: room?.id ?? '', number: '201' }))).toEqual({
@@ -95,12 +95,12 @@ describe('an update changes only what it is sent', () => {
     });
 
     await expect(
-      client.guest.update({ customerId: created.customerId, notes: 'Late arrival' }),
+      client.guest.update({ customerId: created.customerId, preferences: 'Late arrival' }),
     ).resolves.toMatchObject({
       nationality: 'MN',
       documentType: 'passport',
       documentNumber: 'E1234567',
-      notes: 'Late arrival',
+      preferences: 'Late arrival',
     });
   });
 

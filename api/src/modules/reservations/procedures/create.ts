@@ -8,6 +8,8 @@ import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
+import { NoteText } from '#/modules/notes/models/model.ts';
+import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { convertHold, holdToUse, loadHold } from '#/modules/inventory/procedures/holds.ts';
 import { openProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import {
@@ -46,7 +48,8 @@ export const Booking = z.object({
   /** The core company the booking is for; null when an individual books. */
   companyId: Id.nullable().default(null),
   specialRequests: Text.default(''),
-  notes: Text.default(''),
+  /** The first staff note on the reservation; later ones go through `note.add`. */
+  notes: NoteText.default(''),
   externalReference: Short.nullable().default(null),
   holdId: Id.optional(),
   hold: z.boolean().default(true),
@@ -139,10 +142,12 @@ export const createReservation = async (
 
   if (party.booker) await saveLinks(tx, member.orgId, [party.booker]);
 
+  const { notes, ...booking } = input;
+
   const [saved] = await tx
     .insert(reservations)
     .values({
-      ...input,
+      ...booking,
       customerId: party.booker?.customerId ?? null,
       orgId: member.orgId,
       number: await nextReservationNumber(tx, member.orgId, input),
@@ -168,6 +173,7 @@ export const createReservation = async (
     hasPrimary: false,
   });
   await openFolio(tx, member, reservation, reservation.id);
+  await addTypedNote(tx, member, { type: 'reservation', id: reservation.id }, notes);
 
   if (hold) {
     await convertHold(tx, member, {
