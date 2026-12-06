@@ -1,5 +1,5 @@
 import { expect, test } from 'vite-plus/test';
-import { depositSuggestion } from '@/reservations/utils/groupDeposit.ts';
+import { depositSuggestion, groupDepositActions } from '@/reservations/utils/groupDeposit.ts';
 
 const room = (id: string) => ({ id, adults: 2, children: 0 });
 
@@ -36,4 +36,45 @@ test('a plan without a deposit adds nothing, and a share rounds like a booking',
 
   expect(shares.map((share) => share.deposit)).toEqual([0, 33_000]);
   expect(total).toBe(33_000);
+});
+
+const open = { status: 'open' };
+const all = { manage: true, pay: true };
+
+test('a group without a deposit offers only Require group deposit', () => {
+  expect(groupDepositActions(null, open, all)).toEqual({
+    require: true,
+    edit: false,
+    record: false,
+    closed: false,
+  });
+  expect(groupDepositActions(null, null, { manage: false, pay: true }).require).toBe(false);
+});
+
+test('a required deposit is recorded on an open master folio and edited by a manager', () => {
+  expect(groupDepositActions(200_000, open, all)).toEqual({
+    require: false,
+    edit: true,
+    record: true,
+    closed: false,
+  });
+  expect(groupDepositActions(200_000, open, { manage: false, pay: true })).toMatchObject({
+    edit: false,
+    record: true,
+  });
+});
+
+test('a closed master folio takes no deposit and says so', () => {
+  expect(groupDepositActions(200_000, { status: 'closed' }, all)).toMatchObject({
+    record: false,
+    closed: true,
+  });
+});
+
+test('a member who cannot take payments, or cannot see the master folio, records nothing', () => {
+  expect(groupDepositActions(200_000, open, { manage: true, pay: false })).toMatchObject({
+    record: false,
+    closed: false,
+  });
+  expect(groupDepositActions(200_000, null, all)).toMatchObject({ record: false, closed: false });
 });

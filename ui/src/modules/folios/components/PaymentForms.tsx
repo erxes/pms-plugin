@@ -20,13 +20,13 @@ import type { Payment } from '@/folios/types/folio.ts';
 import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
 import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
 
-export const RecordPaymentForm = ({ folio, amountDue, done }: FormProps) => {
+export const RecordPaymentForm = ({ folio, amountDue, suggested, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave(done)));
   const { recorded } = usePaymentMethods();
   const first = recorded[0];
   const money = useMoney();
-  const amount = dueOf(folio, amountDue);
+  const amount = dueOf(folio, amountDue ?? suggested);
   // One key for this form: a double press records the payment once.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
   // A deposit before check-in is paid ahead of its charges, so more than the balance is taken

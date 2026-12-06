@@ -24,3 +24,23 @@ export const depositSuggestion = (
 
   return { total: shares.reduce((sum, share) => sum + share.deposit, 0), shares };
 };
+
+/**
+ * What the group panel offers for the deposit: Require when there is none, Edit when there is
+ * one, and Record deposit only while the master folio is open (`closed` says why it is not).
+ */
+export const groupDepositActions = (
+  required: number | null,
+  master: { status: string } | null,
+  may: { manage: boolean; pay: boolean },
+) => {
+  const set = required !== null;
+  const pays = set && may.pay;
+
+  return {
+    require: !set && may.manage,
+    edit: set && may.manage,
+    record: pays && master?.status === 'open',
+    closed: pays && master?.status === 'closed',
+  };
+};
