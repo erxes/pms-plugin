@@ -203,6 +203,7 @@ export const ERRORS = {
   NOT_BOOKED_ONLINE: { status: 409 },
   CONTACT_HOTEL: { status: 409 },
   EBARIMT_NOT_SET_UP: { status: 409 },
+  EBARIMT_CONFIG_OFF: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
 
   // Restrictions and channel managers.

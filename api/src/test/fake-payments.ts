@@ -188,6 +188,17 @@ export const fakePayments = (org: string) => {
         throw new ORPCError('GATEWAY_REFUSED', { status: 400, message: refusal, defined: true });
       }
 
+      // Core refuses a receipt on a config that is turned off, so none goes missing unseen.
+      const config = ebarimtConfigsOf(org).find(({ id }) => id === input.ebarimtId);
+
+      if (config?.status === 'disabled' && input.taxReceipt !== false) {
+        throw new ORPCError('EBARIMT_CONFIG_OFF', {
+          status: 400,
+          message: `${config.name} is turned off`,
+          defined: true,
+        });
+      }
+
       // Core stores the first invoice of a dedupe key and answers every later call with it.
       const known = input.dedupeKey ? data.keyed.get(input.dedupeKey) : undefined;
 

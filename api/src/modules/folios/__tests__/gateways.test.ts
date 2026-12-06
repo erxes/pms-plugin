@@ -159,6 +159,35 @@ describe('a folio’s online payment', () => {
     ).rejects.toMatchObject({ code: 'GATEWAY_OFF', data: { gatewayId: 'qpay-2' } });
   });
 
+  it('says the property’s eBarimt config is off, and goes through without a receipt when asked', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const folioId = await stayingFolio(client, place);
+
+    await client.property.setPayments({
+      propertyId: place.property.id,
+      gatewayIds: [],
+      ebarimtId: 'ebarimt-2',
+    });
+
+    await expect(client.payment.request({ folioId, amount: 1000 })).rejects.toMatchObject({
+      code: 'EBARIMT_CONFIG_OFF',
+      status: 409,
+    });
+
+    const withoutReceipt = await client.payment.request({
+      folioId,
+      amount: 1000,
+      taxReceipt: false,
+    });
+
+    expect(invoiceOf(org, withoutReceipt.invoiceId)).toMatchObject({
+      ebarimtId: 'ebarimt-2',
+      taxReceipt: false,
+    });
+  });
+
   it('skips a gateway deleted in core', async () => {
     const org = newOrg();
     const client = clientAs(org);
