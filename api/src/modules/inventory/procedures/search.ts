@@ -16,8 +16,8 @@ import type { RatePlanRow } from '#/modules/rates/services/quote.ts';
 import { loadRoomPricing, type RoomPricing } from '#/modules/rates/services/roomPricing.ts';
 import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, Money } from '#/lib/validation.ts';
-import type { Night } from '#/modules/inventory/types/availability.ts';
-import { nextHoldChange, nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { BusyRoom, type Night } from '#/modules/inventory/types/availability.ts';
+import { busyRooms, nextHoldChange, nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import type { RoomTypeRow } from '../availability.ts';
 import { fail, found, isConflict } from '#/lib/errors.ts';
@@ -93,7 +93,11 @@ const offersFor = async (
   return offers;
 };
 
-export const SearchStay = Stay.extend({ roomTypeId: Id.optional() });
+export const SearchStay = Stay.extend({
+  roomTypeId: Id.optional(),
+  /** The reservation being edited: its own room is free for it. */
+  exceptReservationId: Id.optional(),
+});
 
 export const searchStay = async (
   tx: Tx,
@@ -133,6 +137,7 @@ export const searchStay = async (
     from: input.checkIn,
     to: input.checkOut,
     roomTypeIds: types.map((type) => type.id),
+    exceptReservationId: input.exceptReservationId,
   });
 
   const items: {
@@ -242,6 +247,27 @@ const quoteStay = reads(PERMISSIONS.view)
     };
   });
 
-export const availabilityProcedures = { search };
+// It names the reservations in each room, so it needs the reservation view.
+const freeRooms = reads(PERMISSIONS.reservationView)
+  .use(inProperty())
+  .route({
+    summary:
+      'List the sellable rooms of a property with the YYYY-MM-DD nights each is booked or blocked in a range, leaving out the reservations being edited',
+  })
+  .input(
+    z
+      .object({
+        propertyId: Id,
+        from: Day,
+        to: Day,
+        roomTypeId: Id.optional(),
+        except: z.array(Id).max(500).default([]),
+      })
+      .refine((range) => range.from < range.to, { message: 'to must be after from', path: ['to'] }),
+  )
+  .output(z.array(BusyRoom))
+  .handler(({ input, context: { tx } }) => busyRooms(tx, input));
+
+export const availabilityProcedures = { search, rooms: freeRooms };
 
 export const accommodationProcedures = { quote: quoteStay };

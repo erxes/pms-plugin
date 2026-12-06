@@ -134,8 +134,17 @@ export const ERRORS = {
   PARENT_PRICES: { status: 409 },
   NO_RATE: { status: 409, data: z.object({ date: z.iso.date() }) },
   NO_AVAILABILITY: { status: 409, data: z.object({ nights: z.array(z.iso.date()) }) },
-  ROOM_TAKEN: { status: 409, data: z.object({ reservationId: z.string(), number: z.string() }) },
-  ROOM_BLOCKED: { status: 409 },
+  // `roomId` and `room` (its number) let a form mark the one choice that became unavailable.
+  ROOM_TAKEN: {
+    status: 409,
+    data: z.object({
+      roomId: z.string(),
+      room: z.string(),
+      reservationId: z.string(),
+      number: z.string(),
+    }),
+  },
+  ROOM_BLOCKED: { status: 409, data: z.object({ roomId: z.string(), room: z.string() }) },
   ROOM_OCCUPIED: { status: 409 },
   GROUP_NOT_BOOKED: { status: 409 },
   GROUP_CHECKED_IN: { status: 409 },

@@ -118,6 +118,8 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
 
   if (taken) {
     throw fail('ROOM_TAKEN', `Move ${taken.number} out of room ${room.number} first`, {
+      roomId: room.id,
+      room: room.number,
       reservationId: taken.id,
       number: taken.number,
     });

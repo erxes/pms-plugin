@@ -97,12 +97,15 @@ export const assertNotOversold = async (tx: Tx, left: RoomsLeft) => {
 export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
   const { room } = wanted;
 
-  if (!room.sellable) throw fail('ROOM_BLOCKED', `Room ${room.number} is not sold`);
+  const which = { roomId: room.id, room: room.number };
+
+  if (!room.sellable) throw fail('ROOM_BLOCKED', `Room ${room.number} is not sold`, which);
 
   const [taken] = await reservationsInRoom(tx, wanted);
 
   if (taken) {
     throw fail('ROOM_TAKEN', `Room ${room.number} is taken by ${taken.number} on those nights`, {
+      ...which,
       reservationId: taken.id,
       number: taken.number,
     });
@@ -111,6 +114,6 @@ export const assertRoomFree = async (tx: Tx, wanted: RoomWanted) => {
   const [block] = await blocksInRoom(tx, wanted);
 
   if (block) {
-    throw fail('ROOM_BLOCKED', `Room ${room.number} is out of order from ${block.fromDate}`);
+    throw fail('ROOM_BLOCKED', `Room ${room.number} is out of order from ${block.fromDate}`, which);
   }
 };
