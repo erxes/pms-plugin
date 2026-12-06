@@ -1,4 +1,5 @@
 import type { Client } from '@pms/api';
+import type { Locator, Page } from '@playwright/test';
 import {
   ISSUING,
   JOB,
@@ -25,6 +26,22 @@ const LIST_UNREAD = 'eBarimt баримтуудыг уншиж чадсангү�
 /** The row's own button; the list's alert has a Retry of its own. */
 const READ_AGAIN = 'eBarimt-ийг дахин унших';
 const RECEIPT_LIST = /\/rpc\/receipt\/list/;
+
+/**
+ * Cuts the receipt list until the returned press presses its button. A failed read is read again on its own a while
+ * later, which would take the button away before the spec presses it.
+ */
+const cutUntilPressed = async (page: Page) => {
+  let pressed = false;
+
+  await page.route(RECEIPT_LIST, (route) => (pressed ? route.fallback() : route.abort('failed')));
+
+  return async (button: Locator) => {
+    await button.click({ trial: true });
+    pressed = true;
+    await button.click();
+  };
+};
 
 /** What the folio holds in money: an eBarimt, issued or refused, changes none of it. */
 const moneyOf = async (pms: Client, folioId: string) => {
@@ -107,7 +124,7 @@ test('a confirmation whose eBarimt could not be read keeps the payment shown and
     const prints = await catchPrints(page);
     const detail = await openFolio(page, reservation.id);
 
-    await page.route(RECEIPT_LIST, (route) => route.abort('failed'));
+    const press = await cutUntilPressed(page);
     await recordInForm(page, detail, 'Бэлэн мөнгө');
 
     // The payment's result stays; its receipt says it could not be read, with no spinner left.
@@ -117,9 +134,8 @@ test('a confirmation whose eBarimt could not be read keeps the payment shown and
     await expectMongolian(detail);
     await expectAccessible(page);
 
-    await page.unroute(RECEIPT_LIST);
+    await press(detail.getByRole('button', { name: READ_AGAIN }));
     expectCutOff(errors, RECEIPT_LIST);
-    await detail.getByRole('button', { name: READ_AGAIN }).click();
     await printsInOneClick(detail, prints, posApi.issued);
   } finally {
     await posApi.close();
@@ -142,7 +158,7 @@ test('the Payments tab whose eBarimt receipts could not be read keeps its rows a
 
     await pms.payment.record({ folioId: folio.id, method: 'cash', amount: 20_000_00 });
     await expect.poll(() => posApi.issued.length, JOB).toBe(1);
-    await page.route(RECEIPT_LIST, (route) => route.abort('failed'));
+    const press = await cutUntilPressed(page);
 
     const payments = await openPayments(page, reservation.id);
     const row = paymentRow(payments, 'Бэлэн мөнгө');
@@ -157,9 +173,8 @@ test('the Payments tab whose eBarimt receipts could not be read keeps its rows a
     await expectMongolian(payments);
     await expectAccessible(page);
 
-    await page.unroute(RECEIPT_LIST);
+    await press(row.getByRole('button', { name: READ_AGAIN }));
     expectCutOff(errors, RECEIPT_LIST);
-    await row.getByRole('button', { name: READ_AGAIN }).click();
     await expect(row.getByRole('button', { name: PRINT })).toBeVisible(JOB);
     await expect(payments.getByRole('alert')).toHaveCount(0);
   } finally {
