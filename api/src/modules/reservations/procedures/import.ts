@@ -7,6 +7,7 @@ import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { callsCore } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { queueFolio } from '#/modules/accounting/queue.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
@@ -229,6 +230,7 @@ export const importReservation = async (
 };
 
 const importOne = callsCore(PERMISSIONS.reservationImport)
+  .use(inProperty())
   .route({
     summary:
       'Import one reservation from an old system with any status and dates, its stay, folio charges and payments; idempotent by externalReference',

@@ -61,7 +61,9 @@ describe('making a reservation', () => {
     await expect(
       client.reservation.create({ ...dates, hold: false, confirm: true, discount: 1_000_000 }),
     ).rejects.toMatchObject({ code: 'NO_AVAILABILITY', data: { nights: [dates.checkIn] } });
-    expect((await client.reservation.list({})).items).toHaveLength(1);
+    expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
+      1,
+    );
   });
 
   it('asks to make reservations before turning a hold into one', async () => {

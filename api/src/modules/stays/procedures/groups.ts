@@ -11,6 +11,7 @@ import {
   lockGroupInventory,
 } from '#/modules/reservations/services/groups.ts';
 import { writes } from '#/orpc.ts';
+import { ofRecord } from '#/modules/access/scope.ts';
 import { checkInReservation } from '../services/checkIn.ts';
 import { lockDepartureFolios } from '../services/departureFolios.ts';
 import { Departing, prepareDeparture, finishDeparture } from '../services/checkOut.ts';
@@ -18,6 +19,7 @@ import { Departing, prepareDeparture, finishDeparture } from '../services/checkO
 const Count = z.object({ count: z.int() });
 
 const checkInGroup = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Check all confirmed group rooms in together using their assigned rooms and primary guests',
@@ -45,6 +47,7 @@ const checkInGroup = writes(PERMISSIONS.stayManage)
   });
 
 const checkOutGroup = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Check out every in-house room in a group together, settling personal bills and the master folio',

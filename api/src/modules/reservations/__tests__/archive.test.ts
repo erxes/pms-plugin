@@ -127,6 +127,9 @@ describe('archiving reservations', () => {
 
     await client.reservation.archive({ id });
 
-    expect(await listed(clientAs(newOrg()), place.property.id, ARCHIVED)).toEqual([]);
+    await expect(listed(clientAs(newOrg()), place.property.id, ARCHIVED)).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
   });
 });

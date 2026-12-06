@@ -5,6 +5,7 @@ import { publishEvent } from '#/db/outbox.ts';
 import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { addDays } from '#/lib/dates.ts';
 import { reads, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { postItems, roomCharges } from '#/modules/folios/models/model.ts';
 import { roomFolioOf } from '#/modules/folios/services/groups.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
@@ -34,11 +35,12 @@ const inHouse = (stay: StayRow) => {
 };
 
 const move = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('stay'))
   .route({
     summary:
       'Move an in-house guest to another ready room; the old room turns dirty with a housekeeping task',
   })
-  .input(z.object({ id: Id, roomId: Id, reason: Short.default('') }))
+  .input(Within.extend({ id: Id, roomId: Id, reason: Short.default('') }))
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
     const stay = await lockStay(tx, input.id);
@@ -119,11 +121,12 @@ const move = writes(PERMISSIONS.stayManage)
   });
 
 const extend = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('stay'))
   .route({
     summary:
       'Extend an in-house stay to a later YYYY-MM-DD check-out and post the added nights to the folio',
   })
-  .input(z.object({ id: Id, checkOut: Day }))
+  .input(Within.extend({ id: Id, checkOut: Day }))
   .output(Stay)
   .handler(async ({ input, context: { tx, member } }) => {
     const stay = await lockStay(tx, input.id);
@@ -201,14 +204,16 @@ const extend = writes(PERMISSIONS.stayManage)
   });
 
 const update = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('stay'))
   .route({ summary: 'Set the ID-verified flag of a stay' })
   .input(
-    z
-      .object({ id: Id, idVerified: z.boolean().optional() })
-      .refine(changesSomething('id'), NOTHING_TO_CHANGE),
+    Within.extend({ id: Id, idVerified: z.boolean().optional() }).refine(
+      changesSomething('id', 'propertyId'),
+      NOTHING_TO_CHANGE,
+    ),
   )
   .output(Stay)
-  .handler(async ({ input: { id, ...fields }, context: { tx } }) => {
+  .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { tx } }) => {
     const [saved] = await tx
       .update(stays)
       .set(fields)
@@ -219,8 +224,9 @@ const update = writes(PERMISSIONS.stayManage)
   });
 
 const get = reads(PERMISSIONS.reservationView)
+  .use(ofRecord('stay'))
   .route({ summary: 'Get one stay with the rooms it has used' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Stay.extend({ rooms: z.array(StayRoom) }))
   .handler(async ({ input, context: { tx } }) => {
     const [stay] = await tx.select(stayColumns).from(stays).where(eq(stays.id, input.id));

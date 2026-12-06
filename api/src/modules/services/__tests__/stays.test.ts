@@ -52,7 +52,9 @@ describe('guests in the house, for an order', () => {
     await expect(
       staff.serviceOrder.create({ reservationId: reservation.id, serviceId: massage.id }),
     ).resolves.toMatchObject({ status: 'requested' });
-    await expect(staff.reservation.list({})).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(staff.reservation.list({ propertyId: place.property.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
     await expect(
       clientAs(org, ['pms.view', 'pms.service.view']).serviceOrder.inHouse({}),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.service.work' } });

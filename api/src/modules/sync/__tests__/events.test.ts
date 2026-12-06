@@ -100,13 +100,18 @@ describe('events from core', () => {
       }),
     ).resolves.toBe(204);
 
-    const mine = await client.reservation.list({ customerId: kept.id });
+    const mine = await client.reservation.list({
+      propertyId: place.property.id,
+      customerId: kept.id,
+    });
 
     expect(mine.items.map((item) => item.id).toSorted()).toEqual(
       [alone.id, together.id].toSorted(),
     );
     expect(mine.items.map((item) => item.customerId)).toEqual([kept.id, kept.id]);
-    await expect(client.reservation.list({ customerId: twin.customerId })).resolves.toMatchObject({
+    await expect(
+      client.reservation.list({ propertyId: place.property.id, customerId: twin.customerId }),
+    ).resolves.toMatchObject({
       items: [],
     });
     await expect(client.reservation.get({ id: together.id })).resolves.toMatchObject({
@@ -296,7 +301,10 @@ describe('events from core', () => {
       items: [{ customerId: kept.id }],
     });
 
-    const { groups } = await client.note.forRecord({ subject: { type: 'guest', id: kept.id } });
+    const { groups } = await client.note.forRecord({
+      subject: { type: 'guest', id: kept.id },
+      propertyId: place.property.id,
+    });
 
     expect(groups.flatMap((group) => group.notes.map((note) => note.body))).toEqual(['Vegan']);
   });

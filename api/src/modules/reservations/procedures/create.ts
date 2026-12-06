@@ -6,7 +6,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { callsCore, needs, writes } from '#/orpc.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { openFolio } from '#/modules/folios/models/model.ts';
 import { saveLinks } from '#/modules/guests/link.ts';
 import { NoteText } from '#/modules/notes/models/model.ts';
@@ -137,6 +137,14 @@ export const createReservation = async (
       .from(reservations)
       .where(eq(reservations.idempotencyKey, input.idempotencyKey));
 
+    // The key is the organisation's; a reservation it names in another property is not this
+    // caller's.
+    if (same && same.propertyId !== input.propertyId) {
+      throw fail('TAKEN', 'That idempotencyKey was used for another reservation', {
+        field: 'idempotencyKey',
+      });
+    }
+
     if (same) return same;
   }
 
@@ -213,6 +221,7 @@ export const createReservation = async (
 };
 
 const create = callsCore(PERMISSIONS.reservationManage)
+  .use(inProperty())
   .route({
     summary:
       'Book a room type and rate plan for YYYY-MM-DD dates, held or confirmed; creates new guests in core',
@@ -226,11 +235,12 @@ const create = callsCore(PERMISSIONS.reservationManage)
   });
 
 const duplicate = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Copy a reservation into a new held one with the same room type, plan, dates and party, in one group',
   })
-  .input(z.object({ id: Id, groupName: Short.optional() }))
+  .input(Within.extend({ id: Id, groupName: Short.optional() }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const original = await lockReservation(tx, input.id);

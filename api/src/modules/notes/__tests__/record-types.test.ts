@@ -198,8 +198,8 @@ const CASES: Case[] = [
   },
 ];
 
-const bodiesOf = async (as: Client, subject: Subject) =>
-  (await as.note.forRecord({ subject })).groups.map((group) => ({
+const bodiesOf = async (as: Client, subject: Subject, propertyId: string) =>
+  (await as.note.forRecord({ subject, propertyId })).groups.map((group) => ({
     relation: group.relation,
     bodies: group.notes.map((note) => note.body),
   }));
@@ -211,13 +211,13 @@ describe.each(CASES)('notes on a $type', ({ type, write, parent, seed }) => {
 
     const related = parent ? [parent(at)] : [];
 
-    await at.client.note.add({ subject, body: 'Check twice' });
+    await at.client.note.add({ subject, propertyId: at.propertyId, body: 'Check twice' });
 
     for (const of of related) {
-      await at.client.note.add({ subject: of, body: 'Parent note' });
+      await at.client.note.add({ propertyId: at.propertyId, subject: of, body: 'Parent note' });
     }
 
-    expect(await bodiesOf(at.client, subject)).toEqual([
+    expect(await bodiesOf(at.client, subject, at.propertyId)).toEqual([
       { relation: 'own', bodies: ['Check twice'] },
       ...related.map((of) => ({ relation: of.type, bodies: ['Parent note'] })),
     ]);
@@ -233,7 +233,9 @@ describe.each(CASES)('notes on a $type', ({ type, write, parent, seed }) => {
       `limited-${at.org}`,
     );
 
-    await expect(limited.note.add({ subject, body: 'Mine' })).rejects.toMatchObject({
+    await expect(
+      limited.note.add({ subject, propertyId: at.propertyId, body: 'Mine' }),
+    ).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
       data: { permission: write[0] },
     });
@@ -249,7 +251,9 @@ describe.each(CASES)('notes on a $type', ({ type, write, parent, seed }) => {
       `editor-${at.org}`,
     );
 
-    await expect(editor.note.add({ subject, body: 'Mine' })).resolves.toMatchObject({
+    await expect(
+      editor.note.add({ subject, propertyId: at.propertyId, body: 'Mine' }),
+    ).resolves.toMatchObject({
       body: 'Mine',
     });
   });
@@ -259,11 +263,17 @@ describe.each(CASES)('notes on a $type', ({ type, write, parent, seed }) => {
     const subject = { type, id: await seed(at) };
     const other = clientAs(newOrg());
 
-    await expect(other.note.add({ subject, body: 'Theirs' })).rejects.toMatchObject({
+    await expect(
+      other.note.add({ subject, propertyId: at.propertyId, body: 'Theirs' }),
+    ).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
     await expect(
-      at.client.note.add({ subject: { type, id: 'missing' }, body: 'Lost' }),
+      at.client.note.add({
+        propertyId: at.propertyId,
+        subject: { type, id: 'missing' },
+        body: 'Lost',
+      }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });

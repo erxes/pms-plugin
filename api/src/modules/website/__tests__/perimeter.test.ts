@@ -135,7 +135,7 @@ describe('the website API at its edges', () => {
     const { org, key, client, place, plan } = await site(30);
     const booked = Booked.parse((await book(key, place, plan.id, 'refund')).body);
     const lookup = { code: booked.code, email: guest.email };
-    const { items } = await client.reservation.list({});
+    const { items } = await client.reservation.list({ propertyId: place.property.id });
     const { folio } = await client.reservation.get({ id: items[0]?.id ?? '' });
 
     const due = z.object({ amount: z.number() });

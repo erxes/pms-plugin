@@ -88,7 +88,9 @@ describe('website booking', () => {
 
     expect(new Set(numbers).size).toBe(1);
     expect(new Set(codes).size).toBe(1);
-    expect((await client.reservation.list({})).items).toHaveLength(1);
+    expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
+      1,
+    );
   });
 
   it('confirms at once when the rate plan asks no deposit', async () => {
@@ -190,7 +192,7 @@ describe('website booking', () => {
 
     expect((await book(key, place, place.plan.id, 'copy0001')).status).toBe(200);
 
-    const [original] = (await client.reservation.list({})).items;
+    const [original] = (await client.reservation.list({ propertyId: place.property.id })).items;
 
     expect(original?.channel).toBe('website');
     await expect(client.reservation.duplicate({ id: original?.id ?? '' })).resolves.toMatchObject({

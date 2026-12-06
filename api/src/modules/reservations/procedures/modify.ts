@@ -5,6 +5,7 @@ import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { CHANNELS, reservations } from '#/db/schema/reservations.ts';
 import { needs, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertRoomFree } from '#/modules/inventory/availability.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan, quote } from '#/modules/rates/services/quote.ts';
@@ -154,56 +155,63 @@ const restay = async (
 };
 
 const modify = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Change a pending or confirmed reservation; new dates, room or plan reprice it, a shorter stay may charge a fee',
   })
   .input(
-    ModifyInput.refine(
-      ({ waiveFee: _waiveFee, ...input }) => changesSomething('id')(input),
+    ModifyInput.extend(Within.shape).refine(
+      ({ waiveFee: _waiveFee, ...input }) => changesSomething('id', 'propertyId')(input),
       NOTHING_TO_CHANGE,
     ),
   )
   .output(Reservation)
-  .handler(async ({ input: { id, waiveFee, ...changes }, context: { tx, member } }) => {
-    const before = await lockReservation(tx, id);
+  .handler(
+    async ({
+      input: { id, propertyId: _property, waiveFee, ...changes },
+      context: { tx, member },
+    }) => {
+      const before = await lockReservation(tx, id);
 
-    assertBefore(before, ['pending', 'confirmed']);
+      assertBefore(before, ['pending', 'confirmed']);
 
-    const restayed =
-      STAY_FIELDS.some(
-        (field) => changes[field] !== undefined && changes[field] !== before[field],
-      ) ||
-      (changes.discount !== undefined && changes.discount !== before.price.discount);
+      const restayed =
+        STAY_FIELDS.some(
+          (field) => changes[field] !== undefined && changes[field] !== before[field],
+        ) ||
+        (changes.discount !== undefined && changes.discount !== before.price.discount);
 
-    if (restayed) {
-      const { after, fee } = await restay(tx, member, before, { ...changes, waiveFee });
+      if (restayed) {
+        const { after, fee } = await restay(tx, member, before, { ...changes, waiveFee });
 
-      await announceUpdated(tx, member, { before, after, what: 'stay changed', fee });
+        await announceUpdated(tx, member, { before, after, what: 'stay changed', fee });
+
+        return after;
+      }
+
+      const { discount: _discount, ...fields } = changes;
+
+      const [saved] = await tx
+        .update(reservations)
+        .set(fields)
+        .where(eq(reservations.id, id))
+        .returning(reservationColumns);
+
+      const after = found(saved, 'reservation');
+
+      await announceUpdated(tx, member, { before, after, what: 'details changed' });
 
       return after;
-    }
-
-    const { discount: _discount, ...fields } = changes;
-
-    const [saved] = await tx
-      .update(reservations)
-      .set(fields)
-      .where(eq(reservations.id, id))
-      .returning(reservationColumns);
-
-    const after = found(saved, 'reservation');
-
-    await announceUpdated(tx, member, { before, after, what: 'details changed' });
-
-    return after;
-  });
+    },
+  );
 
 const assignRoom = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({
     summary: 'Assign a room to a pending or confirmed reservation, or unassign it with roomId null',
   })
-  .input(z.object({ id: Id, roomId: Id.nullable() }))
+  .input(Within.extend({ id: Id, roomId: Id.nullable() }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const before = await lockReservation(tx, input.id);

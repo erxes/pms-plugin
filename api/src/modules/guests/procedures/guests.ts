@@ -24,6 +24,7 @@ import {
 import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { found } from '#/lib/errors.ts';
 import { filterGuests } from '../filters.ts';
+import { accessOf } from '#/modules/access/services/access.ts';
 
 export const loadGuest = async (tx: Tx, customerId: string) =>
   found(
@@ -45,7 +46,7 @@ const list = reads(PERMISSIONS.guestView)
       .where(
         and(
           searchList(input.search, [customers.name, customers.email, customers.phone]),
-          filterGuests(input.filter, member),
+          filterGuests(input.filter, member, await accessOf(tx, member)),
           input.cursor
             ? sql`(${customers.createdAt}, ${customers.customerId}) < (select c.created_at, c.customer_id from pms_customers c where c.customer_id = ${input.cursor})`
             : undefined,

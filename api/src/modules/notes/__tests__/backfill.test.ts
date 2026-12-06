@@ -112,7 +112,12 @@ describe('moving the old notes into pms_notes', () => {
 
     expect(stamps?.createdAt).toEqual(stamps?.source);
     expect(stamps?.updatedAt).toEqual(stamps?.source);
-    expect(await client.note.forRecord({ subject: { type: 'reservation', id } })).toMatchObject({
+    expect(
+      await client.note.forRecord({
+        propertyId: place.property.id,
+        subject: { type: 'reservation', id },
+      }),
+    ).toMatchObject({
       groups: [
         { relation: 'own', notes: [{}, {}] },
         { relation: 'room', notes: [{ body: 'Window sticks' }] },
@@ -145,8 +150,12 @@ describe('moving the old notes into pms_notes', () => {
     });
 
     const [note] =
-      (await client.note.forRecord({ subject: { type: 'reservation', id } })).groups[0]?.notes ??
-      [];
+      (
+        await client.note.forRecord({
+          propertyId: place.property.id,
+          subject: { type: 'reservation', id },
+        })
+      ).groups[0]?.notes ?? [];
 
     expect(note?.body).toBe('x'.repeat(NOTE_MAX));
     await expect(

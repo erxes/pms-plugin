@@ -21,7 +21,7 @@ describe('reservation tags', () => {
       rules: [{ path: 'subject.tagIds', op: 'in', value: [tag.id] }],
     });
 
-    const matches = await client.reservation.list({ filter });
+    const matches = await client.reservation.list({ propertyId: place.property.id, filter });
 
     expect(tag.name).toBe('VIP');
     expect(matches.items.map((row) => ({ id: row.id, tags: row.tags }))).toEqual([

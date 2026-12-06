@@ -31,7 +31,7 @@ const setUp = async () => {
   const client = clientAs(org);
   const place = await hotel(client, 20);
 
-  return { org, client, place };
+  return { org, client, place, propertyId: place.property.id };
 };
 
 const refOf = (place: Hotel, result: { groupId: string }) => ({
@@ -127,7 +127,7 @@ describe('group booking by room quantity', () => {
   });
 
   it('refuses a partial group at booking', async () => {
-    const { client, place } = await setUp();
+    const { client, place, propertyId } = await setUp();
     await bookOneTwin(client, place);
 
     await expect(
@@ -138,7 +138,7 @@ describe('group booking by room quantity', () => {
         'Not enough free rooms, so nothing was booked: ' +
         `Standard on ${stayOf(place, 1, 3).checkIn}: 19 free, 20 needed.`,
     });
-    expect((await client.reservation.list({})).items).toHaveLength(1);
+    expect((await client.reservation.list({ propertyId })).items).toHaveLength(1);
   });
 
   it('confirms an expired hold only when the rooms are still free', async () => {

@@ -204,7 +204,7 @@ describe('pending gateway invoices', () => {
     await call('/reservations/pay', key, { code: made.code, email: onlineGuest.email });
     expect(payableInvoices(org)).toHaveLength(1);
 
-    const { items } = await client.reservation.list({});
+    const { items } = await client.reservation.list({ propertyId: place.property.id });
 
     await client.reservation.cancel({ id: items[0]?.id ?? '', reason: 'Plans changed' });
     await runQueuedJobs(org);

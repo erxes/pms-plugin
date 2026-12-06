@@ -118,11 +118,24 @@ export const IMPORTED_KEY = 'import:';
 /** Imports are keyed on the unique idempotency key, so a desk or OTA reference never matches. */
 export const keyOf = (externalReference: string) => `${IMPORTED_KEY}${externalReference}`;
 
-export const existing = async (tx: Tx, input: Pick<Imported, 'externalReference'>) => {
+/**
+ * The reservation an earlier run imported from this record. The key is the organisation's, so one
+ * imported into another property is `TAKEN`, never returned.
+ */
+export const existing = async (
+  tx: Tx,
+  input: Pick<Imported, 'externalReference' | 'propertyId'>,
+) => {
   const [same] = await tx
     .select(reservationColumns)
     .from(reservations)
     .where(eq(reservations.idempotencyKey, keyOf(input.externalReference)));
+
+  if (same && same.propertyId !== input.propertyId) {
+    throw fail('TAKEN', 'That externalReference was imported into another property', {
+      field: 'externalReference',
+    });
+  }
 
   return same;
 };

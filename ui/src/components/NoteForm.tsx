@@ -15,35 +15,31 @@ const saveOnModEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
   event.currentTarget.form?.requestSubmit();
 };
 
-/** A note's text and whether it is important: a new note on `subject`, or `note` changed. */
-export const NoteForm = ({
-  subject,
-  note,
-  done,
-}: {
-  subject: NoteSubject;
-  note?: Note;
-  done: () => void;
-}) => {
+/** What a note form saves: a new note on `subject` in `propertyId`, or `note` changed. */
+type Saving = { subject: NoteSubject; propertyId: string; note?: never } | { note: Note };
+
+/** A note's text and whether it is important. */
+export const NoteForm = ({ done, ...saving }: Saving & { done: () => void }) => {
+  const { note } = saving;
   const { t } = useTranslation('pms');
   const add = useAddNote(done);
   const update = useUpdateNote(done);
-  const saving = note ? update : add;
+  const pending = note ? update : add;
 
   return (
     <PanelForm
       save={(form) => {
         // A second Ctrl+Enter while the first is saving would add the note twice.
-        if (saving.isPending) return;
+        if (pending.isPending) return;
 
         const change = { body: text(form, 'body'), important: checked(form, 'important') };
 
-        if (note) update.mutate({ id: note.id, ...change });
-        else add.mutate({ subject, ...change });
+        if (saving.note) update.mutate({ id: saving.note.id, ...change });
+        else add.mutate({ subject: saving.subject, propertyId: saving.propertyId, ...change });
       }}
       onCancel={done}
-      pending={saving.isPending}
-      error={saving.error}
+      pending={pending.isPending}
+      error={pending.error}
       submit={note ? t('Save') : t('Add note')}
     >
       <RowTextarea

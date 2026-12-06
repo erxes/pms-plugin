@@ -45,7 +45,11 @@ describe('who a guest is', () => {
 
     expect(status).toBe(200);
 
-    const { items } = await client.reservation.list({ search: Booked.parse(body).number });
+    const { items } = await client.reservation.list({
+      propertyId: place.property.id,
+      search: Booked.parse(body).number,
+    });
+
     const booked = coreCustomers(org).find((customer) => customer.id !== other.id);
 
     expect(items.map((item) => item.customerId)).toEqual([booked?.id]);
@@ -205,7 +209,9 @@ describe('finding a guest', () => {
 
     for (const [search, name] of contacts) {
       await expect(client.guest.list({ search })).resolves.toMatchObject({ items: [{ name }] });
-      await expect(client.reservation.list({ search })).resolves.toMatchObject({
+      await expect(
+        client.reservation.list({ propertyId: place.property.id, search }),
+      ).resolves.toMatchObject({
         items: [{ id: reservation.id }],
       });
     }
@@ -220,7 +226,9 @@ describe('finding a guest', () => {
 
     const search = 'nobody@example';
 
-    await expect(client.reservation.list({ search })).resolves.toMatchObject({ items: [] });
+    await expect(
+      client.reservation.list({ propertyId: place.property.id, search }),
+    ).resolves.toMatchObject({ items: [] });
     await expect(staff.serviceOrder.inHouse({ search })).resolves.toEqual([]);
   });
 });

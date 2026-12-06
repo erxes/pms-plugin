@@ -6,6 +6,8 @@ import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/help
 const filter = (...rules: { path: string; op: string; value?: unknown }[]) =>
   JSON.stringify({ match: 'all', rules });
 
+type Paged = { limit: number; cursor?: string };
+
 const by = (field: string, op: string, value: unknown) => ({
   filter: filter({ path: `subject.${field}`, op, value }),
 });
@@ -29,18 +31,19 @@ describe('every list takes the filter bar', () => {
     });
 
     const lists = [
-      { list: client.reservation.list, input: { search: 'bold' } },
-      { list: client.folio.list, input: by('customerName', 'contains', 'bold') },
-      { list: client.guest.list, input: { search: 'bold' } },
+      (page: Paged) =>
+        client.reservation.list({ ...page, search: 'bold', propertyId: place.property.id }),
+      (page: Paged) => client.folio.list({ ...page, ...by('customerName', 'contains', 'bold') }),
+      (page: Paged) => client.guest.list({ ...page, search: 'bold' }),
     ];
 
-    for (const { list, input } of lists) {
-      const first = await list({ ...input, limit: 2 });
+    for (const list of lists) {
+      const first = await list({ limit: 2 });
 
       expect(first.items).toHaveLength(2);
       expect(first.totalCount).toBe(3);
 
-      const rest = await list({ ...input, limit: 2, cursor: first.nextCursor ?? '' });
+      const rest = await list({ limit: 2, cursor: first.nextCursor ?? '' });
 
       expect(rest.items).toHaveLength(1);
       expect(rest).not.toHaveProperty('totalCount');
@@ -63,8 +66,12 @@ describe('every list takes the filter bar', () => {
       guests: [{ firstName: 'Saraa', lastName: 'Dorj', phone: '99112233' }],
     });
 
-    const numbers = async (input: Parameters<typeof client.reservation.list>[0]) =>
-      (await client.reservation.list(input)).items.map((reservation) => reservation.number);
+    const numbers = async (
+      input: Omit<Parameters<typeof client.reservation.list>[0], 'propertyId'>,
+    ) =>
+      (await client.reservation.list({ ...input, propertyId: place.property.id })).items.map(
+        (reservation) => reservation.number,
+      );
 
     await expect(
       numbers({ filter: filter({ path: 'subject.status', op: 'in', value: ['confirmed'] }) }),

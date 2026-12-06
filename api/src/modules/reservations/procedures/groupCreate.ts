@@ -11,6 +11,7 @@ import { openFolio } from '#/modules/folios/models/model.ts';
 import { GuestRef, resolveGuests } from '#/modules/guests/link.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { callsCore, needs } from '#/orpc.ts';
+import { inProperty } from '#/modules/access/scope.ts';
 import type { ReservationRow } from '../models/model.ts';
 import { setDeposit } from '../services/groupDeposits.ts';
 import { assertGroupFits } from '../services/groupFit.ts';
@@ -103,6 +104,7 @@ const deadlineOf = async (tx: Tx, input: GroupBooking) => {
 };
 
 export const createGroup = callsCore(PERMISSIONS.reservationManage)
+  .use(inProperty())
   .route({
     summary:
       'Book a group by room-type lines with a quantity, as an inquiry, a hold until a deadline or a confirmed booking; all rooms or none',

@@ -10,6 +10,7 @@ import { changesSomething, Id, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { GuestRef, type Linked, resolveGuests } from '#/modules/guests/link.ts';
 import { assertRoomFree } from '#/modules/inventory/availability.ts';
 import { callsCore } from '#/orpc.ts';
+import { ofRecord } from '#/modules/access/scope.ts';
 import { assertBefore, keepsItsRoom, type ReservationRow } from '../models/model.ts';
 import { GroupRef, inGroup, lockGroup, lockGroupInventory } from '../services/groups.ts';
 import { linkGuests } from '../services/party.ts';
@@ -90,6 +91,7 @@ const updateRooms = async (tx: Tx, member: PluginMember, changes: Change[]) => {
 };
 
 export const setRoomingList = callsCore(PERMISSIONS.reservationManage)
+  .use(ofRecord('group', 'groupId'))
   .route({
     summary:
       'Assign rooms and primary guests to pending or confirmed group reservations in one transaction',

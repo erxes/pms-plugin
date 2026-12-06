@@ -123,7 +123,7 @@ const RECORDS: Record<SubjectType, RecordKind> = {
  * when it is in a property other than `propertyId` (a guest is in none, so in every one).
  */
 export const subjectOf = async (tx: Tx, subject: NoteSubject, propertyId?: string) => {
-  const record = await recordOf(tx, subject);
+  const record = await recordOf(tx, subject, propertyId);
   const elsewhere = Boolean(propertyId && record?.propertyId && record.propertyId !== propertyId);
 
   if (!record || elsewhere) {

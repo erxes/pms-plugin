@@ -181,9 +181,11 @@ describe('inventory races', () => {
       expect(second.id).toBe(first.id);
     }
 
-    await expect(client.reservation.list({})).resolves.toMatchObject({
-      items: { length: ROUNDS },
-    });
+    await expect(client.reservation.list({ propertyId: place.property.id })).resolves.toMatchObject(
+      {
+        items: { length: ROUNDS },
+      },
+    );
   });
 
   it('answers one hold when one idempotency key is sent at once for two room types', async () => {

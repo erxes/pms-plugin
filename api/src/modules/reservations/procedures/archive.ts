@@ -1,6 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
-import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
@@ -9,6 +8,7 @@ import { todayIn } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
   lockReservation,
@@ -49,11 +49,12 @@ const setArchived = async (
 };
 
 const archive = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Archive a finished reservation, or a pending or confirmed one whose check-out has passed, to hide it from lists',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const reservation = await lockReservation(tx, input.id);
@@ -73,8 +74,9 @@ const archive = writes(PERMISSIONS.reservationManage)
   });
 
 const restore = writes(PERMISSIONS.reservationManage)
+  .use(ofRecord('reservation'))
   .route({ summary: 'Bring an archived reservation back to the lists' })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const reservation = await lockReservation(tx, input.id);

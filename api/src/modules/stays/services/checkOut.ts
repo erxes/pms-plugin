@@ -8,6 +8,7 @@ import { reservations, stayRooms, stays } from '#/db/schema/reservations.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { timeIn } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { closeIfSettled, totalOf } from '#/modules/folios/services/balances.ts';
 import { voidPendingInvoices } from '#/modules/folios/services/invoices.ts';
 import { folioOfReservation, type FolioRow, lockFolio } from '#/modules/folios/models/model.ts';
@@ -28,7 +29,7 @@ export const Departing = z.object({
   waiveFee: z.boolean().default(false),
 });
 
-const CheckOut = Departing.extend({ id: Id });
+const CheckOut = Departing.extend(Within.shape).extend({ id: Id });
 
 const departureBalance = async (
   tx: Tx,
@@ -130,6 +131,7 @@ export const finishDeparture = async (
 };
 
 export const checkOut = writes(PERMISSIONS.stayManage)
+  .use(ofRecord('stay'))
   .route({ summary: 'Check out an in-house stay, free the room and settle its folios' })
   .input(CheckOut)
   .output(Stay)

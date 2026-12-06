@@ -84,6 +84,7 @@ const bookings = async (client: Client, place: Hotel) => {
 
   const note = await client.note.add({
     subject: { type: 'reservation', id: booked.id },
+    propertyId: place.property.id,
     body: 'Late arrival',
   });
 

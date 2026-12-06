@@ -3,13 +3,19 @@ import { isProcedure, ORPCError, os, ValidationError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { notes } from '#/db/schema/notes.ts';
 import { properties } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { NoteSubject } from '#/modules/notes/models/model.ts';
 import { subjectOf } from '#/modules/notes/services/subjects.ts';
 import { IN_PROPERTY, MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
-import { accessOf, assertPropertyAccess, assertSeesAllProperties } from './services/access.ts';
+import {
+  accessOf,
+  assertPropertyAccess,
+  assertSeesAllProperties,
+  assertWorksSomewhere,
+} from './services/access.ts';
 
 /**
  * Which property a procedure works in: the one its input names (`property`), the one its record
@@ -177,6 +183,49 @@ export const ofSubject = registered(
     return next({ context: { property: { id: propertyId }, access } });
   }),
   { scope: 'subject' },
+);
+
+const noteOf = async (tx: Tx, id: string) => {
+  const [row] = await tx
+    .select({ propertyId: notes.propertyId })
+    .from(notes)
+    .where(eq(notes.id, id));
+
+  return row;
+};
+
+/**
+ * `ofRecord('note')`, except for a note on a guest: a guest belongs to the whole organisation, so
+ * its notes are kept at no property, and any member who works in a property works on them. A
+ * given `propertyId` must still be one the member works in, and the one a property's note is in.
+ */
+export const ofNote = registered(
+  guard.middleware(async ({ context, next }, input: unknown) => {
+    const given = field(input, 'propertyId', Id.optional());
+
+    const scoped = await checked(context, async (tx) => {
+      const access = await accessOf(tx, context.member);
+
+      if (given !== undefined) assertPropertyAccess(access, given);
+
+      const note = found(await noteOf(tx, field(input, 'id', Id)), 'note');
+
+      if (note.propertyId === null) {
+        assertWorksSomewhere(access);
+
+        return { access, property: given === undefined ? null : { id: given } };
+      }
+
+      if (given !== undefined && given !== note.propertyId) found(undefined, MISSING.note);
+
+      assertPropertyAccess(access, note.propertyId);
+
+      return { access, property: { id: note.propertyId } };
+    });
+
+    return next({ context: scoped });
+  }),
+  { scope: 'record', kind: 'note', key: 'id' },
 );
 
 /** For what spans every property: only a member who works in every one (`PROPERTY_ACCESS`). */

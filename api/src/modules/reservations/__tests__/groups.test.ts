@@ -139,7 +139,9 @@ describe('group reservations', () => {
       code: 'GROUP_SHORT',
       data: { shortages: [expect.objectContaining({ roomTypeName: 'Suite', needed: 2 })] },
     });
-    expect((await client.reservation.list({})).items).toHaveLength(0);
+    expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
+      0,
+    );
     expect((await client.folio.list({})).items).toHaveLength(0);
     expect((await eventsOf(org)).filter((e) => e.type === 'pms.reservation.created')).toHaveLength(
       0,
@@ -153,7 +155,9 @@ describe('group reservations', () => {
     expect(attempts.filter((a) => a.status === 'fulfilled')).toHaveLength(1);
     const refused = attempts.find((result) => result.status === 'rejected');
     expect(refused?.reason).toMatchObject({ code: 'GROUP_SHORT' });
-    expect((await client.reservation.list({})).items).toHaveLength(2);
+    expect((await client.reservation.list({ propertyId: place.property.id })).items).toHaveLength(
+      2,
+    );
   });
 
   it('saves a rooming list together after a group hold, including room swaps and later confirmation', async () => {

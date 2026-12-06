@@ -184,7 +184,10 @@ describe('reservations', () => {
     const reservation = await ours.reservation.create({ ...stayOf(place, 3, 5), confirm: true });
 
     await expect(theirs.property.list()).resolves.toEqual({ items: [] });
-    await expect(theirs.reservation.list({})).resolves.toMatchObject({ items: [] });
+    await expect(theirs.reservation.list({ propertyId: place.property.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+      data: { record: 'property' },
+    });
     await expect(theirs.reservation.get({ id: reservation.id })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
@@ -275,7 +278,9 @@ describe('reservations', () => {
     });
 
     const { guests } = await client.reservation.get({ id: reservation.id });
-    const of = (customerId: string) => client.reservation.list({ customerId });
+
+    const of = (customerId: string) =>
+      client.reservation.list({ propertyId: place.property.id, customerId });
 
     await expect(of(agent.id)).resolves.toMatchObject({ items: [{ id: reservation.id }] });
     await expect(of(guests[0]?.customerId ?? '')).resolves.toMatchObject({

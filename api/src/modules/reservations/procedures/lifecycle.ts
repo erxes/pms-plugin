@@ -8,6 +8,7 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { balanceChanged, closeIfSettled } from '#/modules/folios/services/balances.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
@@ -113,11 +114,12 @@ export const confirmHeld = async (tx: Tx, member: PluginMember, reservation: Res
 };
 
 const confirm = writes(PERMISSIONS.reservationConfirm)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Confirm a pending reservation so it keeps its room; refused once its check-out date has passed',
   })
-  .input(z.object({ id: Id }))
+  .input(Within.extend({ id: Id }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const reservation = await lockReservation(tx, input.id);
@@ -233,20 +235,24 @@ export const cancelWithFee = async (
 };
 
 const cancel = writes(PERMISSIONS.reservationCancel)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Cancel a pending or confirmed reservation for good; posts its cancellation fee to the folio unless waived',
   })
-  .input(Cancelling)
+  .input(Cancelling.extend(Within.shape))
   .output(Reservation)
-  .handler(({ input, context: { tx, member } }) => cancelReservation(tx, member, input));
+  .handler(({ input: { propertyId: _property, ...input }, context: { tx, member } }) =>
+    cancelReservation(tx, member, input),
+  );
 
 const noShow = writes(PERMISSIONS.reservationCancel)
+  .use(ofRecord('reservation'))
   .route({
     summary:
       'Mark a confirmed reservation a no-show from its arrival day and post the no-show fee unless waived',
   })
-  .input(z.object({ id: Id, waiveFee: z.boolean().default(false) }))
+  .input(Within.extend({ id: Id, waiveFee: z.boolean().default(false) }))
   .output(Reservation)
   .handler(async ({ input, context: { tx, member } }) => {
     const reservation = await lockReservation(tx, input.id);

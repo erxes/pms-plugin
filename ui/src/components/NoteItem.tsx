@@ -91,7 +91,6 @@ export const NoteItem = ({
   if (editing) {
     return (
       <NoteForm
-        subject={note.subject}
         note={note}
         done={() => {
           refocus.current = true;

@@ -74,6 +74,7 @@ export const ERRORS = {
       'name',
       'propertyId',
       'externalId',
+      'externalReference',
     ),
   },
   BATCH_TAKEN: { status: 409, data: z.object({ value: z.string() }) },

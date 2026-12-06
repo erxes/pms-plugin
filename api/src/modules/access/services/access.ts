@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { eq, type SQL, sql } from 'drizzle-orm';
+import { type Column, eq, type SQL, sql } from 'drizzle-orm';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
@@ -57,6 +57,13 @@ export const assertPropertyAccess = (access: PropertyAccess, propertyId: string)
   }
 };
 
+/** Refuses a member who works in no property: one who sees all, or one with a workplace, may. */
+export const assertWorksSomewhere = (access: PropertyAccess) => {
+  if (!access.all && access.propertyId === null) {
+    throw fail('PROPERTY_ACCESS', 'You are not assigned to a property', { propertyId: null });
+  }
+};
+
 /** Refuses a member who works in one property only: what they ask for spans every property. */
 export const assertSeesAllProperties = (member: Pick<PluginMember, 'role' | 'can'>) => {
   if (!seesAllProperties(member)) {
@@ -64,11 +71,17 @@ export const assertSeesAllProperties = (member: Pick<PluginMember, 'role' | 'can
   }
 };
 
-/** The `where` on `pms_properties.id` that keeps the properties a member may work in. */
-export const accessibleProperties = (access: PropertyAccess): SQL | undefined => {
+/**
+ * The `where` that keeps the rows of the properties a member may work in, on `column`
+ * (`pms_properties.id`, or a record's property).
+ */
+export const accessibleProperties = (
+  access: PropertyAccess,
+  column: Column = properties.id,
+): SQL | undefined => {
   if (access.all) return undefined;
 
-  return access.propertyId === null ? sql`false` : eq(properties.id, access.propertyId);
+  return access.propertyId === null ? sql`false` : eq(column, access.propertyId);
 };
 
 /**

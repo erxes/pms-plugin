@@ -15,12 +15,14 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { assertBefore, reservationColumns } from '#/modules/reservations/models/model.ts';
 import { Room, stateOn } from '#/modules/rooms/services/status.ts';
 import { reads } from '#/orpc.ts';
+import { ofRecord, Within } from '#/modules/access/scope.ts';
 
 export const checkInRooms = reads(PERMISSIONS.stayManage)
+  .use(ofRecord('reservation', 'reservationId'))
   .route({
     summary: 'List the ready, free rooms a confirmed reservation can be checked in to today',
   })
-  .input(z.object({ reservationId: Id }))
+  .input(Within.extend({ reservationId: Id }))
   .output(z.object({ items: z.array(Room.pick({ id: true, number: true, state: true })) }))
   .handler(async ({ input, context: { tx } }) => {
     const [row] = await tx

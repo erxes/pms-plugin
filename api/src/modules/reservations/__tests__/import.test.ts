@@ -212,7 +212,9 @@ describe('importing reservations', () => {
 
     await client.reservation.import(pastStay(place));
 
-    await expect(clientAs(newOrg()).reservation.list({})).resolves.toMatchObject({ items: [] });
+    await expect(
+      clientAs(newOrg()).reservation.list({ propertyId: place.property.id }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
   });
 
   it('needs the import permission', async () => {

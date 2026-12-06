@@ -3,9 +3,12 @@ import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import type { NoteSubject } from '~/lib/notes.ts';
 import { orpc } from '~/orpc.ts';
 
-/** A record's notes, then its related records' notes that the member may see. */
-export const useNotes = (subject: NoteSubject) =>
-  useQuery(orpc.note.forRecord.queryOptions({ input: { subject } }));
+/**
+ * A record's notes kept in `propertyId` (a guest's in any), then its related records' notes that
+ * the member may see.
+ */
+export const useNotes = (subject: NoteSubject, propertyId: string) =>
+  useQuery(orpc.note.forRecord.queryOptions({ input: { subject, propertyId } }));
 
 /**
  * Adds a note; the form shows the refusal itself. Like the other note changes it refetches every

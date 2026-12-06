@@ -155,7 +155,9 @@ describe('guests', () => {
 
     setCoreDown(org, false);
 
-    await expect(client.reservation.list({})).resolves.toMatchObject({ items: [] });
+    await expect(client.reservation.list({ propertyId: place.property.id })).resolves.toMatchObject(
+      { items: [] },
+    );
   });
 
   it('will not let a member who cannot see passport details clear them', async () => {
