@@ -70,6 +70,7 @@ const booking = (fields: Partial<Booking> = {}): Booking => ({
 const calendar = (
   reservations: Booking[],
   access: Pick<CalendarView, 'canAssign' | 'canMove'>,
+  noteMarks: CalendarView['grid']['noteMarks'] = {},
 ): CalendarView => ({
   from: firstDay,
   timezone: 'Asia/Ulaanbaatar',
@@ -83,6 +84,7 @@ const calendar = (
     holds: [],
     nights: [],
     stays: [{ id: 'stay-1', reservationId: 'in-house' }],
+    noteMarks,
   },
   ...access,
 });
@@ -221,6 +223,24 @@ describe('calendar reservation bars', () => {
     expect(named?.title).toBe('RS-000001 · Bold · Choir');
     expect(single?.label).toBe('Saraa');
     expect(single?.title).toBe('RS-000001 · Saraa');
+  });
+
+  it("flags a booking's notes on its bar, and only on its bar", () => {
+    const view = calendar(
+      [
+        booking({ id: 'group-202', roomId: '202', groupId: 'choir' }),
+        booking({ id: 'group-203', roomId: '203', groupId: 'choir' }),
+        booking({ id: 'plain', roomId: '204' }),
+      ],
+      { canAssign: false, canMove: false },
+      { 'group-202': 'important', 'group-203': 'note' },
+    );
+
+    const noteOf = (roomId: string) => reservationBars(view, roomId, 'standard')[0]?.note;
+
+    expect(noteOf('202')).toBe('important');
+    expect(noteOf('203')).toBe('note');
+    expect(noteOf('204')).toBeUndefined();
   });
 
   const drags: {

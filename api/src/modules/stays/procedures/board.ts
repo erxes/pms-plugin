@@ -15,11 +15,14 @@ import {
 } from '#/modules/reservations/models/model.ts';
 import { Room, stateOn } from '#/modules/rooms/services/status.ts';
 import { reservationsWithOpenOrders } from '#/modules/services/models/model.ts';
+import { NoteMark, noteMarksOf } from '#/modules/notes/services/marks.ts';
 import { reads } from '#/orpc.ts';
 
 const BoardReservation = ReservationListed.extend({
   roomState: Room.shape.state.nullable(),
   balance: Totals.shape.balance.nullable(),
+  /** Whether the booking or its group has notes, and whether one is important. */
+  note: NoteMark.nullable(),
 });
 
 const Staying = BoardReservation.extend({
@@ -128,10 +131,16 @@ export const board = reads(PERMISSIONS.reservationView)
         )
       : new Map<string, number>();
 
+    const marks = await noteMarksOf(
+      tx,
+      rows.map(({ id }) => id),
+    );
+
     const withDetails = <Row extends Pick<ReservationRow, 'id' | 'roomId'>>(row: Row) => ({
       ...row,
       roomState: row.roomId ? (states.get(row.roomId) ?? null) : null,
       balance: balances.get(row.id) ?? null,
+      note: marks.get(row.id) ?? null,
     });
 
     const openOrders = await reservationsWithOpenOrders(

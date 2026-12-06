@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Outputs } from '~/lib/api.ts';
+import type { NoteMark } from '~/lib/notes.ts';
 import type { CalendarDrag, DragSource } from './drag.ts';
 
 export interface Bar extends Span {
@@ -11,6 +12,8 @@ export interface Bar extends Span {
   roomAction?: 'Assign room' | 'Change room' | 'Move room';
   /** What dragging the bar changes, when the member may change it. */
   drag?: DragSource;
+  /** Whether the booking or its group has notes, and whether one is important. */
+  note?: NoteMark;
 }
 
 export interface Placed extends Bar {
@@ -34,6 +37,9 @@ type GridRoomType = Grid['roomTypes'][number];
 export type GridRoom = Grid['rooms'][number];
 
 export type GridReservation = Grid['reservations'][number];
+
+/** What a list of bookings reads from the chart: room numbers and which bookings have notes. */
+export type ListedGrid = { rooms: Grid['rooms']; noteMarks: Grid['noteMarks'] };
 
 /** What every row of the chart reads: the data, the nights shown and what a free night opens. */
 export interface CalendarView {

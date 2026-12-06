@@ -101,7 +101,7 @@ export const CalendarGrid = ({ grid, from, timezone, days, type, onNew }: Calend
     <>
       <CalendarUnassigned
         reservations={waiting}
-        rooms={grid.rooms}
+        grid={grid}
         shown={shown}
         onToggle={() => setShown(!shown)}
         editable={canAssign}
@@ -113,7 +113,7 @@ export const CalendarGrid = ({ grid, from, timezone, days, type, onNew }: Calend
         error={rooms.error}
         assign={assign}
       />
-      <MobileCalendar days={days} today={grid.today} reservations={visible} rooms={grid.rooms} />
+      <MobileCalendar days={days} today={grid.today} reservations={visible} grid={grid} />
       <CalendarTable view={view} types={types} />
     </>
   );

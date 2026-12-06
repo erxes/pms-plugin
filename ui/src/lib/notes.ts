@@ -7,6 +7,9 @@ export type Note = NoteGroup['notes'][number];
 
 export type NoteSubject = NoteGroup['subject'];
 
+/** Whether a booking or its group has notes, and whether one of them is important. */
+export type NoteMark = Outputs['calendar']['grid']['noteMarks'][string];
+
 type Relation = NoteGroup['relation'];
 
 type Dated = Pick<Note, 'important' | 'createdAt'>;

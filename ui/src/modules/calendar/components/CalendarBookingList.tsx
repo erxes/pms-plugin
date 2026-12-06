@@ -3,23 +3,23 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { StatusCell } from '~/components/RecordList.tsx';
 import { RECORDS } from '~/lib/records.ts';
-import type { GridReservation, GridRoom } from '@/calendar/types/grid.ts';
+import type { GridReservation, ListedGrid } from '@/calendar/types/grid.ts';
 import { CalendarBarLink } from './CalendarBarLink.tsx';
 
 export const CalendarBookingList = ({
   reservations,
-  rooms,
+  grid,
   empty,
   renderAction,
 }: {
   reservations: GridReservation[];
-  rooms: GridRoom[];
+  grid: ListedGrid;
   empty: string;
   renderAction?: (reservation: GridReservation) => ReactNode;
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const roomNumbers = new Map(rooms.map((room) => [room.id, room.number]));
+  const roomNumbers = new Map(grid.rooms.map((room) => [room.id, room.number]));
   const date = (day: string) => format.date(`${day}T00:00:00`, 'MMM d');
 
   if (!reservations.length) return <p className="p-3 text-sm text-muted-foreground">{empty}</p>;
@@ -40,6 +40,7 @@ export const CalendarBookingList = ({
                 to={RECORDS.reservation.path(booking.id)}
                 title={booking.number}
                 label={booking.guestName ?? booking.number}
+                note={grid.noteMarks[booking.id]}
                 wrap
               />
               <div className="pl-1 text-xs text-muted-foreground">
@@ -58,12 +59,12 @@ export const MobileCalendar = ({
   days,
   today,
   reservations,
-  rooms,
+  grid,
 }: {
   days: string[];
   today: string;
   reservations: GridReservation[];
-  rooms: GridRoom[];
+  grid: ListedGrid;
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
@@ -96,7 +97,7 @@ export const MobileCalendar = ({
         reservations={reservations.filter(
           (booking) => booking.checkIn <= day && booking.checkOut > day,
         )}
-        rooms={rooms}
+        grid={grid}
         empty={t('calendar-no-bookings-on-day', 'No reservations on this day.')}
       />
     </section>
