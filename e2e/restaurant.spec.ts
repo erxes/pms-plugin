@@ -79,7 +79,7 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
     'check/chargeToRoom',
     detail.getByRole('button', { name: 'Өрөөнд бичих', exact: true }),
   );
-  await expect(detail.getByRole('button', { name: /201/ })).toContainText(reservation.number);
+  await expect(detail.getByRole('button', { name: /^201\b/ })).toContainText(reservation.number);
 
   // The guest's folio has a line per dish, which they pay at check-out.
   const [check] = (await pms.check.list({ outletId: outlet.id })).items;
