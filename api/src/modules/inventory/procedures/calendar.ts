@@ -80,14 +80,14 @@ const grid = reads(PERMISSIONS.reservationView)
       noteMarks: z.record(z.string(), NoteMark),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const days = daysBetween(input.from, input.to);
 
     if (days < 1 || days > 62)
       throw fail('TOO_MANY_DAYS', 'The calendar shows 1 to 62 days', { max: 62 });
 
     const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
 
     const booked = await bookedIn(tx, { propertyId: property.id, from: input.from, to: input.to });
 
@@ -166,7 +166,7 @@ const assignableRooms = reads(PERMISSIONS.reservationManage)
   .route({ summary: 'List rooms of the booked type free for the whole reservation' })
   .input(Within.extend({ reservationId: Id }))
   .output(z.array(z.object({ id: Id, number: z.string(), state: Room.shape.state })))
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const [booking] = await tx
       .select()
       .from(reservations)
@@ -190,7 +190,7 @@ const assignableRooms = reads(PERMISSIONS.reservationManage)
     }
 
     const property = await loadProperty(tx, propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
     const wanted = { room: { id: rooms.id }, checkIn, checkOut, exceptReservationId };
 
     return tx

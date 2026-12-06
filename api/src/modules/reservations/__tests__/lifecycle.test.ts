@@ -213,7 +213,7 @@ describe('a no-show', () => {
       status: 'no_show',
     });
 
-    await client.settings.update({ noShowCharge: 'none' });
+    await client.settings.update({ propertyId: place.property.id, noShowCharge: 'none' });
 
     const free = await client.reservation.create({ ...stayOf(place, 0, 2), confirm: true });
 

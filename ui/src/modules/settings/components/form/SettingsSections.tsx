@@ -35,7 +35,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
   );
 };
 
-export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
+export const Arrivals = () => {
   const { t } = useTranslation('pms');
 
   return (
@@ -44,13 +44,8 @@ export const Arrivals = ({ usage }: { usage: Usage | undefined }) => {
       title={t('Arrivals and departures')}
       description={t(
         'arrivals-hint',
-        'Used by every property that doesn’t set its own on the property page.',
+        'When guests arrive and leave, and how long an unconfirmed booking keeps its room.',
       )}
-      own={[
-        { label: t('check-in time'), places: usage?.overrides.checkInTime },
-        { label: t('check-out time'), places: usage?.overrides.checkOutTime },
-        { label: t('hold time'), places: usage?.overrides.holdMinutes },
-      ]}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <TimeRow
@@ -101,7 +96,7 @@ const useTaxExample = () => {
       });
 };
 
-export const Tax = ({ usage }: { usage: Usage | undefined }) => {
+export const Tax = () => {
   const { t } = useTranslation('pms');
 
   return (
@@ -112,10 +107,6 @@ export const Tax = ({ usage }: { usage: Usage | undefined }) => {
         'tax-section-hint',
         'Charged on room nights and on charges posted to the folio.',
       )}
-      own={[
-        { label: t('tax rate'), places: usage?.overrides.taxPercent },
-        { label: t('tax pricing'), places: usage?.overrides.taxIncluded },
-      ]}
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <NumberRow name="taxPercent" label={t('Tax rate')} unit="%" step="0.01" />
@@ -193,7 +184,7 @@ export const Cancellations = ({ version }: { version: number }) => {
   );
 };
 
-export const Housekeeping = ({ usage }: { usage: Usage | undefined }) => {
+export const Housekeeping = () => {
   const { t } = useTranslation('pms');
 
   return (
@@ -201,7 +192,6 @@ export const Housekeeping = ({ usage }: { usage: Usage | undefined }) => {
       id="housekeeping"
       title={t('Housekeeping')}
       description={t('housekeeping-hint', 'How a room gets ready after cleaning.')}
-      own={[{ label: t('inspection rule'), places: usage?.overrides.requireInspection }]}
     >
       <SwitchRow
         name="requireInspection"

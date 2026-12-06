@@ -103,7 +103,7 @@ const overview = reads(PERMISSIONS.view)
   )
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today, occupancyBase } = await rulesFor(tx, member, property);
+    const { today, occupancyBase } = await rulesFor(tx, property);
 
     const states = await tx
       .select({ state: stateOn(today) })
@@ -288,10 +288,10 @@ const summary = reads(PERMISSIONS.reportView)
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const end = periodEnd(input.from, input.to);
     const property = await loadProperty(tx, input.propertyId);
-    const { occupancyBase } = await rulesFor(tx, member, property);
+    const { occupancyBase } = await rulesFor(tx, property);
     const period = { propertyId: property.id, from: input.from, to: end, booker: input.booker };
     const days = await dailyOf(tx, { ...period, base: occupancyBase });
 

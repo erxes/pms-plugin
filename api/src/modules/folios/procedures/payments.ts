@@ -62,7 +62,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
       const locked = await lockFolio(tx, input.folioId);
 
       assertOpen(locked);
-      await assertMethodOn(tx, member.orgId, 'invoice');
+      await assertMethodOn(tx, locked.propertyId, 'invoice');
 
       const due = (await totalOf(tx, locked.id)).balance;
       const asked = input.amount ?? due;

@@ -324,8 +324,9 @@ describe('service orders', () => {
 
   it('shows what the folio was charged where tax comes on top of the price', async () => {
     const { client, place, massage, reservation } = await inHouse();
+    const tax = { taxPercent: 10, taxIncluded: false };
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({ propertyId: place.property.id, ...tax });
 
     const order = await client.serviceOrder.create({
       reservationId: reservation.id,

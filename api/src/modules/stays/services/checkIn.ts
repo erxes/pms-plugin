@@ -73,7 +73,7 @@ export const checkInReservation = async (
   assertBefore(reservation, ['confirmed']);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   if (rules.today < reservation.checkIn) {
     throw fail(

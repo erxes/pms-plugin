@@ -67,7 +67,7 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
     assertTaskIn(task, ['open', 'in_progress']);
 
     const property = await loadProperty(tx, task.propertyId);
-    const { requireInspection } = await rulesFor(tx, member, property);
+    const { requireInspection } = await rulesFor(tx, property);
 
     const done = await saveTask(tx, id, {
       ...result,

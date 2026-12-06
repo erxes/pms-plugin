@@ -26,10 +26,10 @@ export const sales = reads(PERMISSIONS.reportView)
       stays: Stays,
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const end = periodEnd(input.from, input.to);
     const property = await loadProperty(tx, input.propertyId);
-    const { occupancyBase } = await rulesFor(tx, member, property);
+    const { occupancyBase } = await rulesFor(tx, property);
     const window = { propertyId: property.id, from: input.from, to: end };
 
     return {

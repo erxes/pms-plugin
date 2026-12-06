@@ -11,7 +11,7 @@ import { inOrder } from '#/lib/sequence.ts';
 import { dailyOf } from '#/modules/reports/queries/daily.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { markNoShow, noShowFee } from '#/modules/reservations/procedures/lifecycle.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { type PropertySettingsRow, settingsFor } from '#/modules/settings/services/settings.ts';
 
 /** A property that missed closes catches up on this many days at most, the latest ones. */
 const MOST_DAYS = 7;
@@ -21,7 +21,7 @@ const MOST_NO_SHOWS = 200;
 
 type Property = Pick<typeof properties.$inferSelect, 'id' | 'timezone'>;
 
-type Rules = Awaited<ReturnType<typeof settingsOf>>;
+type Rules = Pick<PropertySettingsRow, 'noShowCharge' | 'occupancyBase' | 'autoNoShow'>;
 
 /** The last day whose closing hour has passed: yesterday after it, the day before until then. */
 export const lastClosable = (timezone: string, closesAt: string, now: Date) =>
@@ -148,26 +148,15 @@ const closeDay = async (tx: Tx, orgId: string, property: Property, day: string, 
  */
 export const closeDays = (orgId: string, now = new Date()) =>
   withOrg(orgId, async (tx) => {
-    const defaults = await settingsOf(tx, orgId);
-
     const open = await tx
-      .select({
-        id: properties.id,
-        timezone: properties.timezone,
-        dayClosesAt: properties.dayClosesAt,
-        autoNoShow: properties.autoNoShow,
-      })
+      .select({ id: properties.id, timezone: properties.timezone })
       .from(properties)
       .where(isNull(properties.archivedAt));
 
     let closed = 0;
 
     await inOrder(open, async (property) => {
-      const rules = {
-        ...defaults,
-        dayClosesAt: property.dayClosesAt ?? defaults.dayClosesAt,
-        autoNoShow: property.autoNoShow ?? defaults.autoNoShow,
-      };
+      const rules = await settingsFor(tx, property.id);
 
       const days = await daysToClose(
         tx,

@@ -29,9 +29,9 @@ export const forecast = reads(PERMISSIONS.reportView)
       roomTypes: z.array(RoomTypeFigures),
     }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today, occupancyBase } = await rulesFor(tx, member, property);
+    const { today, occupancyBase } = await rulesFor(tx, property);
     const from = addDays(today, 1);
     const period = { propertyId: property.id, from, to: addDays(from, input.days) };
     const nights = await dailyOf(tx, { ...period, base: occupancyBase });

@@ -187,8 +187,11 @@ describe('the listing pack', () => {
     const photos = await photographed(org, place.roomType.productId, 2);
     const strict = [{ withinDays: 365, penaltyPercent: 100 }];
 
-    await client.settings.update({ cancellationPolicy: [{ withinDays: 1, penaltyPercent: 50 }] });
-    await client.property.update({ id: propertyId, checkInTime: '15:00' });
+    await client.settings.update({
+      propertyId,
+      cancellationPolicy: [{ withinDays: 1, penaltyPercent: 50 }],
+      checkInTime: '15:00',
+    });
     await client.room.update({ id: place.rooms[2]?.id ?? '', sellable: false });
 
     const own = await client.ratePlan.create({

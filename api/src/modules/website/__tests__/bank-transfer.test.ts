@@ -46,10 +46,16 @@ describe('bank transfer on the website', () => {
       },
     });
 
-    await client.settings.update({ paymentMethods: ['cash', 'card', 'invoice'] });
+    await client.settings.update({
+      propertyId: place.property.id,
+      paymentMethods: ['cash', 'card', 'invoice'],
+    });
     expect(await details()).toMatchObject({ bankTransfer: null });
 
-    await client.settings.update({ paymentMethods: ['cash', 'bank_transfer'] });
+    await client.settings.update({
+      propertyId: place.property.id,
+      paymentMethods: ['cash', 'bank_transfer'],
+    });
     await client.property.setBankTransfer({ propertyId: place.property.id, on: false, ...account });
     expect(await details()).toMatchObject({ bankTransfer: null });
   });

@@ -135,7 +135,10 @@ describe('website catalog', () => {
     await client.property.update({ id: propertyId, policies: 'No pets' });
     const roomId = place.rooms[0]?.id ?? '';
     await client.note.add({ subject: { type: 'room', id: roomId }, propertyId, body: 'Leaky tap' });
-    await client.settings.update({ cancellationPolicy: [{ withinDays: 2, penaltyPercent: 50 }] });
+    await client.settings.update({
+      propertyId,
+      cancellationPolicy: [{ withinDays: 2, penaltyPercent: 50 }],
+    });
     await client.roomType.create({ propertyId, code: 'OLD', name: 'Old wing', status: 'inactive' });
 
     const key = await website(client, propertyId);

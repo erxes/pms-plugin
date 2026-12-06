@@ -94,7 +94,7 @@ const CheckOutBalance = ({
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const panel = useRecordPanel();
-  const methods = usePaymentMethods();
+  const methods = usePaymentMethods(folio.propertyId);
   const payable = due !== null && due > 0 && folio.status === 'open' && can('pms.payment.manage');
   const balance = due ?? folio.totals.balance;
 
@@ -179,7 +179,7 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
     orpc.stay.checkOut.mutationOptions({ onSuccess, onError: () => current.refetch() }),
   );
 
-  const settle = useSettings().data?.settleAtCheckOut ?? true;
+  const settle = useSettings(reservation.propertyId).data?.settleAtCheckOut ?? true;
   const today = todayIn(reservation.propertyTimezone);
   const early = earlyDepartureDay(reservation, today) !== null;
 

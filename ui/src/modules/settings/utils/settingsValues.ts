@@ -26,4 +26,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   guestMessages: settings.guestMessages,
 });
 
-export const inputOf = (values: SettingsValues): Inputs['settings']['update'] => values;
+export const inputOf = (
+  propertyId: string,
+  values: SettingsValues,
+): Inputs['settings']['update'] => ({ propertyId, ...values });

@@ -12,9 +12,8 @@ describe('a property in use', () => {
     const add = (code: string) =>
       client.property.create({ code, name: code, timezone: 'UTC', currency: 'MNT' });
 
-    await client.settings.get();
     await withOrg(org, async (tx) => {
-      await tx.update(settings).set({ propertyMode: 'single' });
+      await tx.insert(settings).values({ orgId: org, propertyMode: 'single' });
     });
 
     const [first] = await Promise.all([add('ONE'), add('TWO')]);

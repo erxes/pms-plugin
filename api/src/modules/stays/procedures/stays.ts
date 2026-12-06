@@ -52,7 +52,7 @@ const move = writes(PERMISSIONS.stayManage)
 
     const reservation = await lockReservation(tx, stay.reservationId);
     const property = await loadProperty(tx, stay.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
     const place = await placeOf(tx, { ...reservation, roomId: input.roomId });
     const from = today > reservation.checkIn ? today : reservation.checkIn;
     const until = reservation.checkOut > from ? reservation.checkOut : addDays(from, 1);

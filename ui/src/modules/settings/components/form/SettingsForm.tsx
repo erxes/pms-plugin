@@ -34,12 +34,12 @@ export const SettingsForm = ({
       >
         <SettingsLeaveGuard />
         <Numbering usage={usage} />
-        <Arrivals usage={usage} />
+        <Arrivals />
         <Guests />
-        <Tax usage={usage} />
+        <Tax />
         <Payments />
         <Cancellations version={version} />
-        <Housekeeping usage={usage} />
+        <Housekeeping />
         <Reports />
         <Notifications />
         <SettingsSaveBar saving={saving} onDiscard={() => restart()} />

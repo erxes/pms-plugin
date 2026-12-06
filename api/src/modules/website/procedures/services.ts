@@ -30,11 +30,9 @@ type Pricing = z.infer<typeof Pricing>;
 const pricingOf = async (
   tx: Tx,
   reservation: { propertyId: string; currency: string },
-  orgId: string,
 ): Promise<Pricing> => {
   const { taxPercent, taxIncluded } = await rulesFor(
     tx,
-    { orgId },
     await loadProperty(tx, reservation.propertyId),
   );
 
@@ -93,7 +91,7 @@ const menu = guest()
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
 
-    const pricing = await pricingOf(tx, reservation, customer.orgId);
+    const pricing = await pricingOf(tx, reservation);
 
     const lines = await selectServices(tx)
       .where(and(eq(services.propertyId, reservation.propertyId), eq(services.active, true)))
@@ -127,7 +125,7 @@ const orders = guest()
   .output(z.array(GuestOrder))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
     const reservation = await ownReservation(tx, customer, propertyId, input.number, false);
-    const pricing = await pricingOf(tx, reservation, customer.orgId);
+    const pricing = await pricingOf(tx, reservation);
 
     const rows = await tx
       .select(orderColumns)
@@ -174,7 +172,7 @@ const order = guest(undefined, true)
         channel: 'guest',
       });
 
-      return shown(placed, await pricingOf(tx, reservation, customer.orgId));
+      return shown(placed, await pricingOf(tx, reservation));
     },
   );
 
@@ -196,7 +194,7 @@ const cancelOne = guest(undefined, true)
 
     return shown(
       await cancelOrder(tx, member, mine, input.reason, 'guest'),
-      await pricingOf(tx, reservation, customer.orgId),
+      await pricingOf(tx, reservation),
     );
   });
 

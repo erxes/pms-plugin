@@ -9,7 +9,7 @@ import { type Message, NoticeEvent } from '../types/model.ts';
 import { MANAGERS } from '#/modules/access/rules/roles.ts';
 import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
-import { savedRules } from './queue.ts';
+import { propertyOfEvent, savedRules } from './queue.ts';
 import { refusedIsDone } from '../utils/refused.ts';
 
 const MAX_RECIPIENTS = 500;
@@ -40,7 +40,7 @@ export interface Due {
 
 const dueNotices = (orgId: string, event: NoticeEvent, notices: NoticeKey[]) =>
   withOrg(orgId, async (tx) => {
-    const rules = await savedRules(tx);
+    const rules = await savedRules(tx, await propertyOfEvent(tx, event.payload));
     const due: Due[] = [];
 
     await inOrder(notices, async (notice) => {

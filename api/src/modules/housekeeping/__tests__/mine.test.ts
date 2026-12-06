@@ -57,7 +57,7 @@ describe('my rooms', () => {
     const place = await hotel(manager, 1);
     const task = await manager.housekeeping.create({ roomId: place.rooms[0]?.id ?? '' });
 
-    await manager.settings.update({ requireInspection: true });
+    await manager.settings.update({ propertyId: place.property.id, requireInspection: true });
     await manager.housekeeping.complete({ id: task.id });
 
     const inspector = clientAs(org, [PERMISSIONS.housekeepingInspect], `inspector-${org}`);

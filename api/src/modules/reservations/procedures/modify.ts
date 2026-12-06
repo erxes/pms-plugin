@@ -71,7 +71,7 @@ const restay = async (
 ) => {
   const next = { ...before, ...changes };
   const property = await loadProperty(tx, before.propertyId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
   const sameType = next.roomTypeId === before.roomTypeId;
   const keptRoom = sameType ? before.roomId : null;
 

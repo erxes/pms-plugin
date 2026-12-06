@@ -99,7 +99,7 @@ type Sold = { property: Awaited<ReturnType<typeof openProperty>>; place: Place }
 /** The rate plan and the hotel's rules for a booking that is on sale and in dates. */
 const termsOf = async (tx: Tx, member: PluginMember, input: Booking, { property, place }: Sold) => {
   const plan = await loadRatePlan(tx, input.ratePlanId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   assertOnSale(property.id, place, plan);
   assertDates(input, rules.today);

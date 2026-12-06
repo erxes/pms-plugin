@@ -121,11 +121,7 @@ const Guest = z.object({
  * the desk refuses a method that is off.
  */
 const transferAccount = async (tx: Tx, current: Site, propertyId: string) => {
-  const account = await offeredTransfer(
-    tx,
-    current.orgId,
-    await propertyFor(tx, current, propertyId),
-  );
+  const account = await offeredTransfer(tx, await propertyFor(tx, current, propertyId));
 
   if (!account) {
     throw fail('METHOD_OFF', 'This property takes no bank transfers', { method: 'bank_transfer' });
@@ -227,11 +223,7 @@ const reserve = siteCallsCore('booking')
       // Null only if the property stopped offering it since the booking was made.
       const account =
         payBy === 'bank_transfer'
-          ? await offeredTransfer(
-              tx,
-              current.orgId,
-              await propertyFor(tx, current, reservation.propertyId),
-            )
+          ? await offeredTransfer(tx, await propertyFor(tx, current, reservation.propertyId))
           : null;
 
       const bankTransfer = account && {

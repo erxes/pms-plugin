@@ -15,7 +15,11 @@ describe('automatic room pricing', () => {
     const stay = stayOf(place, 10, 12);
     const price = { roomTotal: 160_000, total: 176_000, tax: 16_000 };
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({
+      propertyId: place.property.id,
+      taxPercent: 10,
+      taxIncluded: false,
+    });
 
     const rule = await client.pricingRule.create({
       propertyId: place.property.id,

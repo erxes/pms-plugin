@@ -42,7 +42,7 @@ describe('properties scoped to the member’s property', () => {
     const { owner, a, b } = await estate();
     const before = await owner.property.get({ id: b.property.id });
 
-    await a.staff.property.update({ id: a.property.id, name: 'Saruul House', holdMinutes: 45 });
+    await a.staff.property.update({ id: a.property.id, name: 'Saruul House' });
 
     await expect(owner.property.get({ id: b.property.id })).resolves.toEqual(before);
     await expect(

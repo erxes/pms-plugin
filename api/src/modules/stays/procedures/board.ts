@@ -104,7 +104,7 @@ export const board = reads(PERMISSIONS.reservationView)
   )
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
 
     const expected = (when: ReturnType<typeof eq>) =>
       selectListed(tx)

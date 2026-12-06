@@ -31,7 +31,7 @@ export const reconcileBankTransfers = writes(PERMISSIONS.paymentManage)
     needs(member, PERMISSIONS.folioView, 'reconcile a folio');
 
     const property = await loadProperty(tx, input.propertyId, 'share');
-    const account = await offeredTransfer(tx, member.orgId, property);
+    const account = await offeredTransfer(tx, property);
 
     if (
       property.status === 'archived' ||

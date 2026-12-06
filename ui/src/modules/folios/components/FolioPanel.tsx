@@ -150,7 +150,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const { can } = useAccess();
   const editable = folio.status === 'open';
   const takePayments = editable && can('pms.payment.manage');
-  const methods = usePaymentMethods();
+  const methods = usePaymentMethods(folio.propertyId);
 
   return [
     {

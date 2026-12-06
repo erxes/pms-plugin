@@ -55,13 +55,13 @@ describe('reservation numbers', () => {
     const today = compact(todayIn('UTC'));
     const before = await book(client, first);
 
-    await client.property.update({
-      id: first.property.id,
+    await client.settings.update({
+      propertyId: first.property.id,
       reservationPrefix: 'NORTH',
       folioPrefix: 'NF',
     });
-    await client.property.update({
-      id: second.property.id,
+    await client.settings.update({
+      propertyId: second.property.id,
       reservationPrefix: 'SOUTH',
       folioPrefix: 'SF',
     });
@@ -88,11 +88,31 @@ describe('reservation numbers', () => {
     const first = await hotel(client);
     const second = await hotel(client);
 
-    await client.settings.update({ reservationNumberFormat: '{property}-{number}' });
-    await client.property.update({ id: second.property.id, reservationPrefix: 'SOUTH' });
+    for (const place of [first, second]) {
+      await client.settings.update({
+        propertyId: place.property.id,
+        reservationNumberFormat: '{property}-{number}',
+      });
+    }
 
     expect((await book(client, first)).number).toBe(`${first.property.code}-0001`);
-    expect((await book(client, second)).number).toBe(`SOUTH-${second.property.code}-0002`);
+    expect((await book(client, second)).number).toBe(`${second.property.code}-0002`);
+  });
+
+  it("numbers a property's bookings by its own prefix and format only", async () => {
+    const client = clientAs(newOrg());
+    const first = await hotel(client);
+    const second = await hotel(client);
+    const today = compact(todayIn('UTC'));
+
+    await client.settings.update({
+      propertyId: second.property.id,
+      reservationPrefix: 'SOUTH',
+      reservationNumberFormat: '{prefix}{number}',
+    });
+
+    expect((await book(client, first)).number).toBe(`RS-${today}-0001`);
+    expect((await book(client, second)).number).toBe('SOUTH0001');
   });
 
   it('counts each booking day from 1, and an import goes on its own day', async () => {
@@ -117,6 +137,7 @@ describe('reservation numbers', () => {
     const place = await hotel(client, 2);
 
     await client.settings.update({
+      propertyId: place.property.id,
       reservationPrefix: 'BK',
       reservationNumberFormat: '{prefix}{yy}-{number}',
       reservationNumberDigits: 3,
@@ -127,10 +148,10 @@ describe('reservation numbers', () => {
 
     expect(first.number).toBe(`BK${year}-001`);
 
-    await client.settings.update({ reservationNumberDigits: 5 });
+    await client.settings.update({ propertyId: place.property.id, reservationNumberDigits: 5 });
 
     expect((await book(client, place)).number).toBe(`BK${year}-00002`);
-    await expect(client.settings.get()).resolves.toMatchObject({
+    await expect(client.settings.get({ propertyId: place.property.id })).resolves.toMatchObject({
       reservationNumberFormat: '{prefix}{yy}-{number}',
       reservationNumberDigits: 5,
     });
@@ -138,9 +159,13 @@ describe('reservation numbers', () => {
 
   it('refuses a format without exactly one counter', async () => {
     const client = clientAs(newOrg());
+    const place = await hotel(client);
 
     await expect(
-      client.settings.update({ reservationNumberFormat: '{prefix}-{year}' }),
+      client.settings.update({
+        propertyId: place.property.id,
+        reservationNumberFormat: '{prefix}-{year}',
+      }),
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
@@ -156,6 +181,7 @@ describe('reservation numbers', () => {
 
   it('lets only a settings manager change the format', async () => {
     const org = newOrg();
+    const place = await hotel(clientAs(org));
 
     const desk = clientAs(
       org,
@@ -163,7 +189,10 @@ describe('reservation numbers', () => {
     );
 
     await expect(
-      desk.settings.update({ reservationNumberFormat: '{prefix}-{number}' }),
+      desk.settings.update({
+        propertyId: place.property.id,
+        reservationNumberFormat: '{prefix}-{number}',
+      }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 });

@@ -86,9 +86,9 @@ const oversold = reads(PERMISSIONS.reservationView)
   })
   .input(z.object({ propertyId: Id, from: Day.optional(), to: Day.optional() }))
   .output(z.object({ nights: z.array(Short), reservations: z.array(ReservationListed) }))
-  .handler(async ({ input, context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const { today } = await rulesFor(tx, member, property);
+    const { today } = await rulesFor(tx, property);
     const from = input.from ?? today;
     const to = input.to ?? addDays(from, HORIZON_DAYS);
     const days = daysBetween(from, to);

@@ -309,6 +309,13 @@
       "when": 1796585789541,
       "tag": "0043_member_properties",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1796585867967,
+      "tag": "0044_property_settings",
+      "breakpoints": true
     }
   ]
 }

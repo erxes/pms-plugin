@@ -104,7 +104,7 @@ const list = site('catalog')
 /** The property's details from PMS's own tables; photos come from erxes after. */
 const detailsOf = async (tx: Tx, current: Site, id: string, language: Language | undefined) => {
   const property = inLanguage(await propertyFor(tx, current, id), language);
-  const rules = await rulesFor(tx, current, property);
+  const rules = await rulesFor(tx, property);
 
   const types = await tx
     .select(roomTypeColumns)
@@ -138,7 +138,7 @@ const detailsOf = async (tx: Tx, current: Site, id: string, language: Language |
         ? plan.cancellationPolicy
         : rules.cancellationPolicy,
     })),
-    bankTransfer: await offeredTransfer(tx, current.orgId, property),
+    bankTransfer: await offeredTransfer(tx, property),
   };
 };
 

@@ -30,7 +30,7 @@ describe('what waits for staff', () => {
       });
 
     // Cleaning: open, started and waiting for inspection count; done and cancelled do not.
-    await client.settings.update({ requireInspection: true });
+    await client.settings.update({ propertyId: place.property.id, requireInspection: true });
     await client.housekeeping.create({ roomId: room(0) });
 
     const started = await client.housekeeping.create({ roomId: room(1) });

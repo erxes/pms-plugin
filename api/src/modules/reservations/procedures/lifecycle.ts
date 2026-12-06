@@ -102,7 +102,7 @@ export const confirmHeld = async (tx: Tx, member: PluginMember, reservation: Res
   const place = await placeOf(tx, reservation);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const { today } = await rulesFor(tx, member, property);
+  const { today } = await rulesFor(tx, property);
 
   if (reservation.checkOut <= today) {
     throw fail('TOO_LATE', `${reservation.number} ended on ${reservation.checkOut}`, {
@@ -187,7 +187,7 @@ export const cancelReservation = async (
   assertBefore(reservation, ['pending', 'confirmed']);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const { today, noShowCharge } = await rulesFor(tx, member, property);
+  const { today, noShowCharge } = await rulesFor(tx, property);
 
   const penalty =
     reservation.status === 'confirmed'
@@ -229,7 +229,7 @@ export const cancelWithFee = async (
   assertBefore(reservation, ['pending', 'confirmed']);
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const { today } = await rulesFor(tx, member, property);
+  const { today } = await rulesFor(tx, property);
 
   return cancelled(tx, member, reservation, { reason: input.reason, fee: input.fee, today });
 };
@@ -260,7 +260,7 @@ const noShow = writes(PERMISSIONS.reservationCancel)
     assertBefore(reservation, ['confirmed']);
 
     const property = await loadProperty(tx, reservation.propertyId);
-    const rules = await rulesFor(tx, member, property);
+    const rules = await rulesFor(tx, property);
 
     if (rules.today < reservation.checkIn) {
       throw fail(

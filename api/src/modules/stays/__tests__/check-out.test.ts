@@ -16,7 +16,11 @@ import {
 const checkedIn = async (client: Client, checkOut: { time?: string; settle?: boolean }) => {
   const place = await hotel(client, 1);
 
-  await client.settings.update({ checkOutTime: checkOut.time, settleAtCheckOut: checkOut.settle });
+  await client.settings.update({
+    propertyId: place.property.id,
+    checkOutTime: checkOut.time,
+    settleAtCheckOut: checkOut.settle,
+  });
 
   const reservation = await client.reservation.create({
     ...stayOf(place, 0, 1),

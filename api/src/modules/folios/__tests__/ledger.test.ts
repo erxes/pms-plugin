@@ -29,7 +29,11 @@ describe('charges', () => {
     const client = clientAs(newOrg());
     const place = await hotel(client);
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({
+      propertyId: place.property.id,
+      taxPercent: 10,
+      taxIncluded: false,
+    });
 
     const discounted = await client.reservation.create({
       ...stayOf(place, 0, 1),

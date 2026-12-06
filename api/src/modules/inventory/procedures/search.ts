@@ -102,7 +102,7 @@ export const searchStay = async (
   language?: Language,
 ) => {
   const property = await loadProperty(tx, input.propertyId);
-  const rules = await rulesFor(tx, owner, property);
+  const rules = await rulesFor(tx, property);
 
   assertDates(input, rules.today);
 
@@ -197,7 +197,7 @@ const quoteStay = reads(PERMISSIONS.view)
   .output(z.object({ currency: z.string(), available: z.int(), price: PriceSnapshot }))
   .handler(async ({ input, context: { tx, member } }) => {
     const property = await loadProperty(tx, input.propertyId);
-    const rules = await rulesFor(tx, member, property);
+    const rules = await rulesFor(tx, property);
 
     assertDates(input, rules.today);
 

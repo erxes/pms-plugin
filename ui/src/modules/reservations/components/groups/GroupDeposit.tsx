@@ -167,7 +167,7 @@ const RemoveRequirement = ({ group }: { group: Group }) => {
 export const GroupDeposit = ({ group, data }: { group: Group; data: Data }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { recorded } = usePaymentMethods();
+  const { recorded } = usePaymentMethods(group.propertyId);
   const [form, setForm] = useState<'record' | 'requirement' | null>(null);
   const { deposit, masterFolio } = data;
 

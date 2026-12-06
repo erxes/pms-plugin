@@ -1,10 +1,10 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { properties, settings } from '#/db/schema/property.ts';
+import { properties } from '#/db/schema/property.ts';
 import { reservationNumberSequences, reservations } from '#/db/schema/reservations.ts';
 import { found } from '#/lib/errors.ts';
 import { dayIn } from '#/lib/dates.ts';
-import { settingsOf } from '#/modules/settings/procedures/settings.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { numberAround, spellNumber } from '../rules/number.ts';
 
 const lastNumber = async (tx: Tx, { head, tail }: ReturnType<typeof numberAround>) => {
@@ -37,53 +37,36 @@ const lastNumber = async (tx: Tx, { head, tail }: ReturnType<typeof numberAround
 
 /**
  * The next reservation number for a booking made at `at` (now, or an imported booking's
- * original time). Holds the settings row until the transaction ends, so two bookings never
- * take the same number. The counter starts above matching legacy numbers and stays shared
- * when a property uses its own prefix.
+ * original time), by the property's own prefix and format. Holds the property's settings row
+ * until the transaction ends, so two of its bookings never take the same number. The counter
+ * starts above matching legacy numbers and stays shared across prefixes.
  */
 export const nextReservationNumber = async (
   tx: Tx,
   org: string,
   booking: { propertyId: string; at?: Date },
 ) => {
-  await settingsOf(tx, org);
-
-  const [rules] = await tx
-    .select({
-      prefix: settings.reservationPrefix,
-      format: settings.reservationNumberFormat,
-      digits: settings.reservationNumberDigits,
-    })
-    .from(settings)
-    .for('update');
+  const {
+    reservationPrefix: prefix,
+    reservationNumberFormat: format,
+    reservationNumberDigits: digits,
+  } = await settingsFor(tx, booking.propertyId, true);
 
   const [place] = await tx
-    .select({
-      code: properties.code,
-      timezone: properties.timezone,
-      ownPrefix: properties.reservationPrefix,
-    })
+    .select({ code: properties.code, timezone: properties.timezone })
     .from(properties)
     .where(eq(properties.id, booking.propertyId));
 
-  const { prefix, format, digits } = found(rules, 'settings');
-  const { code, timezone, ownPrefix } = found(place, 'property');
+  const { code, timezone } = found(place, 'property');
+  const parts = { prefix, property: code, day: dayIn(timezone, booking.at ?? new Date()) };
+  const anyProperty = { ...parts, property: '{property}' };
+  // The counter stays the organisation's, shared by every prefix, while numbers are unique across it.
+  const scope = JSON.stringify(numberAround(format, { ...anyProperty, prefix: '{prefix}' }));
+  const legacy = await lastNumber(tx, numberAround(format, anyProperty));
 
-  const parts = {
-    prefix: ownPrefix ?? prefix,
-    property: code,
-    day: dayIn(timezone, booking.at ?? new Date()),
-  };
-
-  const rendered = ownPrefix && !format.includes('{prefix}') ? `{prefix}-${format}` : format;
-  const workspaceParts = { ...parts, prefix, property: '{property}' };
-  const scope = JSON.stringify(numberAround(format, { ...workspaceParts, prefix: '{prefix}' }));
-  const legacy = await lastNumber(tx, numberAround(format, workspaceParts));
-
-  const existing =
-    ownPrefix || format.includes('{property}')
-      ? await lastNumber(tx, numberAround(rendered, parts))
-      : legacy;
+  const existing = format.includes('{property}')
+    ? await lastNumber(tx, numberAround(format, parts))
+    : legacy;
 
   const [sequence] = await tx
     .insert(reservationNumberSequences)
@@ -98,5 +81,5 @@ export const nextReservationNumber = async (
 
   if (!sequence) throw new Error('Reservation number sequence was not saved');
 
-  return spellNumber(rendered, digits, { ...parts, counter: sequence.counter });
+  return spellNumber(format, digits, { ...parts, counter: sequence.counter });
 };

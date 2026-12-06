@@ -1,12 +1,15 @@
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { orpc } from '~/orpc.ts';
 
-export const useSettings = () => useQuery(orpc.settings.get.queryOptions());
+/** A property's settings; waits while the property is not known yet. */
+export const useSettings = (propertyId: string | undefined) =>
+  useQuery(orpc.settings.get.queryOptions({ input: propertyId ? { propertyId } : skipToken }));
 
 const RECORDED_METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
 
-export const usePaymentMethods = () => {
-  const on = useSettings().data?.paymentMethods;
+/** The payment methods a property takes; all of them until its settings arrive. */
+export const usePaymentMethods = (propertyId: string | undefined) => {
+  const on = useSettings(propertyId).data?.paymentMethods;
 
   const isOn = (method: (typeof RECORDED_METHODS)[number] | 'invoice') =>
     on === undefined || on.includes(method);

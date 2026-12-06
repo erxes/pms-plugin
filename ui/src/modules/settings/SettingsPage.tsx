@@ -1,10 +1,11 @@
 import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button, cn, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
+import { useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { sectionOf } from '@/settings/utils/sections.ts';
@@ -22,7 +23,13 @@ const Loading = () => (
   </div>
 );
 
-const Failed = ({ settings }: { settings: ReturnType<typeof useSettings> }) => {
+const Failed = ({
+  error,
+  retry,
+}: {
+  error: unknown;
+  retry?: { run: () => void; busy: boolean };
+}) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -33,22 +40,30 @@ const Failed = ({ settings }: { settings: ReturnType<typeof useSettings> }) => {
         </Empty.Media>
         <Empty.Title>{t('settings-failed', 'Couldn’t load settings')}</Empty.Title>
         <Empty.Description>
-          <ErrorMessage error={settings.error} />
+          <ErrorMessage error={error} />
         </Empty.Description>
       </Empty.Header>
-      <Empty.Content>
-        <Button onClick={() => void settings.refetch()} disabled={settings.isFetching}>
-          {t('Retry')}
-        </Button>
-      </Empty.Content>
+      {retry && (
+        <Empty.Content>
+          <Button onClick={retry.run} disabled={retry.busy}>
+            {t('Retry')}
+          </Button>
+        </Empty.Content>
+      )}
     </Empty>
   );
 };
 
 export const SettingsPage = () => {
   const { t } = useTranslation('pms');
-  const settings = useSettings();
-  const usage = useQuery(orpc.settings.usage.queryOptions());
+  const workplace = useWorkplace();
+  const { propertyId } = workplace;
+  const settings = useSettings(propertyId);
+
+  const usage = useQuery(
+    orpc.settings.usage.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
+  );
+
   const { section: id } = useParams();
   const section = sectionOf(id);
 
@@ -56,10 +71,21 @@ export const SettingsPage = () => {
 
   const crumbs = [{ label: t('Settings'), to: '/pms/settings' }, { label: t(section.name) }];
 
+  if (workplace.error) {
+    return (
+      <Page icon={IconSettings} crumbs={crumbs}>
+        <Failed error={workplace.error} />
+      </Page>
+    );
+  }
+
   if (settings.error && !settings.data) {
     return (
       <Page icon={IconSettings} crumbs={crumbs}>
-        <Failed settings={settings} />
+        <Failed
+          error={settings.error}
+          retry={{ run: () => void settings.refetch(), busy: settings.isFetching }}
+        />
       </Page>
     );
   }
@@ -79,7 +105,11 @@ export const SettingsPage = () => {
           {section.id === 'payments' && <BankTransferCard />}
           {/* Kept on every page: what another page changed stays in the form until saved. */}
           {settings.data ? (
-            <SettingsForm settings={settings.data} usage={usage.data} />
+            <SettingsForm
+              key={settings.data.propertyId}
+              settings={settings.data}
+              usage={usage.data}
+            />
           ) : (
             section.saves === 'form' && <Loading />
           )}

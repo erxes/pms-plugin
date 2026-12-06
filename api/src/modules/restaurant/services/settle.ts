@@ -44,7 +44,7 @@ export const closeOn = async (
     );
   }
 
-  const charges = chargesOf(await rulesFor(tx, member, property), check, lines);
+  const charges = chargesOf(await rulesFor(tx, property), check, lines);
   confirmDue(dueOf(charges).due, expectedDue);
   await postItems(tx, member, folio, charges);
 

@@ -137,7 +137,7 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
     if (posted) return posted;
   }
 
-  const rules = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
+  const rules = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
 
   const serviceDate = charge.serviceDate ?? rules.today;
 
@@ -191,7 +191,7 @@ const adjust = writes(PERMISSIONS.folioAdjust)
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, input.folioId);
-    const { today } = await rulesFor(tx, member, await loadProperty(tx, folio.propertyId));
+    const { today } = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
     const amount = input.kind === 'discount' ? -Math.abs(input.amount) : input.amount;
 
     const [item] = await postItems(tx, member, folio, [

@@ -87,7 +87,7 @@ export const placeHold = async (
   if (roomType.propertyId !== property.id)
     throw fail('WRONG_PROPERTY', 'That room type is in another property', { field: 'roomTypeId' });
 
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
 
   assertDates(request, rules.today);
   await assertAvailable(tx, { ...request, roomType });

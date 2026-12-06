@@ -60,7 +60,7 @@ const feeIfCancelledNow = async (tx: Tx, orgId: string, reservation: Reservation
   if (reservation.status !== 'confirmed') return null;
 
   const property = await loadProperty(tx, reservation.propertyId);
-  const { today } = await rulesFor(tx, { orgId }, property);
+  const { today } = await rulesFor(tx, property);
 
   return penaltyOf(
     reservation.cancellationPolicy,
@@ -216,7 +216,7 @@ const dueOnline = async (tx: Tx, member: PluginMember, reservation: ReservationR
     });
   }
 
-  await assertMethodOn(tx, member.orgId, 'invoice');
+  await assertMethodOn(tx, reservation.propertyId, 'invoice');
 
   const expiresInMinutes = minutesToPay(reservation);
   const folio = await folioOfReservation(tx, reservation.id);

@@ -186,9 +186,13 @@ describe('folios', () => {
   it('adds tax on top when prices are quoted without it', async () => {
     const client = clientAs(newOrg());
 
-    await client.settings.update({ taxPercent: 10, taxIncluded: false });
-
     const place = await hotel(client);
+
+    await client.settings.update({
+      propertyId: place.property.id,
+      taxPercent: 10,
+      taxIncluded: false,
+    });
     const { reservation, folioId } = await inHouse(client, place);
 
     expect(reservation.price).toMatchObject({ roomTotal: NIGHT, tax: 10_000, total: 110_000 });
@@ -224,9 +228,9 @@ describe('housekeeping and maintenance', () => {
   it('waits for an inspection when the property asks for one', async () => {
     const client = clientAs(newOrg());
 
-    await client.settings.update({ requireInspection: true });
-
     const place = await hotel(client);
+
+    await client.settings.update({ propertyId: place.property.id, requireInspection: true });
     const roomId = place.rooms[0]?.id ?? '';
 
     await client.room.setStatus({ id: roomId, status: 'vacant_dirty' });

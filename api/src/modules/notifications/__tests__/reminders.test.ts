@@ -106,9 +106,10 @@ describe('reminders', () => {
     const people = managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
-    const { guestMessages } = await client.settings.get();
+    const { guestMessages } = await client.settings.get({ propertyId: place.property.id });
 
     await client.settings.update({
+      propertyId: place.property.id,
       guestMessages: guestMessages.map((rule) =>
         rule.message === 'pms.guest.arriving' ? { ...rule, on: true } : rule,
       ),

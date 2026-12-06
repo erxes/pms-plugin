@@ -54,7 +54,10 @@ export const useSettingsForm = (settings: Settings) => {
       });
     });
 
-  const submit = form.handleSubmit((values) => update.mutate(inputOf(values)), showInvalid);
+  const submit = form.handleSubmit(
+    (values) => update.mutate(inputOf(settings.propertyId, values)),
+    showInvalid,
+  );
 
   return { form, version, submit, restart, saving: update.isPending };
 };

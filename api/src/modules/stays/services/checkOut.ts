@@ -71,7 +71,7 @@ export const prepareDeparture = async (
   await assertNoOpenOrders(tx, reservation);
 
   const property = await loadProperty(tx, stay.propertyId);
-  const rules = await rulesFor(tx, member, property);
+  const rules = await rulesFor(tx, property);
   const bills = lockedFolios ?? (await lockDepartureFolios(tx, [reservation]));
 
   const folio = found(

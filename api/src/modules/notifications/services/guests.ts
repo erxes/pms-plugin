@@ -13,7 +13,7 @@ import {
   stayLine,
 } from '../queries/facts.ts';
 import { type GuestKey, type GuestRule, guestMessagesFor } from '../rules/guestRules.ts';
-import { savedGuestRules } from './queue.ts';
+import { propertyOfEvent, savedGuestRules } from './queue.ts';
 import type { NoticeEvent } from '../types/model.ts';
 import { refusedIsDone } from '../utils/refused.ts';
 
@@ -88,7 +88,7 @@ const wordsOf = (key: GuestKey, reservation: ReservationFacts, event: NoticeEven
 
 const dueNotes = (orgId: string, event: NoticeEvent, keys: GuestKey[]) =>
   withOrg(orgId, async (tx) => {
-    const rules = await savedGuestRules(tx);
+    const rules = await savedGuestRules(tx, await propertyOfEvent(tx, event.payload));
     const due: GuestNote[] = [];
 
     await inOrder(keys, async (key) => {

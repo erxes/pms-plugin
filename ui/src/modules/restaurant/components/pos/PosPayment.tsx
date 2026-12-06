@@ -128,7 +128,7 @@ const Tenders = ({
  */
 const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) => {
   const { t } = useTranslation('pms');
-  const { recorded, online } = usePaymentMethods();
+  const { recorded, online } = usePaymentMethods(check.propertyId);
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
 

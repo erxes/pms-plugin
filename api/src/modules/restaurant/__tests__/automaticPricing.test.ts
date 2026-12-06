@@ -24,7 +24,7 @@ const restaurant = async () => {
   const org = newOrg();
   const client = clientAs(org);
   const { property } = await hotel(client);
-  await client.property.update({ id: property.id, taxPercent: 10, taxIncluded: false });
+  await client.settings.update({ propertyId: property.id, taxPercent: 10, taxIncluded: false });
   const outlet = await client.outlet.create({ propertyId: property.id, name: 'Dining' });
   const dish = await client.outlet.addItem({ outletId: outlet.id, name: 'Soup', price: 1_000 });
 
@@ -214,7 +214,7 @@ describe('automatic restaurant pricing', () => {
 
     expect(order.body).toMatchObject({ total: 2_640, payment: { amount: 2_640 } });
     await client.pricingRule.update({ id: rule.id, status: 'archived' });
-    await client.property.update({ id: outlet.propertyId, taxPercent: 5 });
+    await client.settings.update({ propertyId: outlet.propertyId, taxPercent: 5 });
     await paidInCore(org, payableInvoices(org)[0]?.id ?? '');
     const { items } = await client.check.list({ propertyId: outlet.propertyId });
     await expect(client.check.get({ id: items[0]?.id ?? '' })).resolves.toMatchObject({
@@ -275,7 +275,7 @@ describe('automatic restaurant pricing', () => {
       status: 409,
       body: { code: 'TAKEN' },
     });
-    await client.settings.update({ paymentMethods: ['cash'] });
+    await client.settings.update({ propertyId: outlet.propertyId, paymentMethods: ['cash'] });
     const freeRequest = { lines, idempotencyKey: 'restaurant-free' };
 
     await client.pricingRule.update({ id: rule.id, status: 'archived' });

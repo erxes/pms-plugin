@@ -3,7 +3,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { PortalChoice } from '~/lib/portalChoice.ts';
 import type { PropertyFormProps } from '@/properties/types/form.ts';
-import { aboutOf, contactOf, identityOf, rulesOf } from '@/properties/utils/propertyValues.ts';
+import { aboutOf, contactOf, identityOf } from '@/properties/utils/propertyValues.ts';
 import { listingOf } from '@/properties/utils/listingValues.ts';
 
 export const usePropertyForm = (
@@ -28,7 +28,6 @@ export const usePropertyForm = (
       ...identityOf(form),
       ...contactOf(form),
       ...listingOf(form),
-      ...rulesOf(form),
       ...aboutOf(form),
     });
   };

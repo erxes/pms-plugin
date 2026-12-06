@@ -212,7 +212,11 @@ describe('guest service orders', () => {
   it('tells the guest when tax comes on top of the price', async () => {
     const { client, place, key, token, massage, path } = await inHouse(tokenFor);
 
-    await client.property.update({ id: place.property.id, taxPercent: 10, taxIncluded: false });
+    await client.settings.update({
+      propertyId: place.property.id,
+      taxPercent: 10,
+      taxIncluded: false,
+    });
 
     const tax = { taxPercent: 10, taxIncluded: false };
 

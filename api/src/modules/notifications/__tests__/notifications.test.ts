@@ -78,10 +78,11 @@ describe('team notifications', () => {
     const ids = team(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
-    const { notifications } = await client.settings.get();
+    const { notifications } = await client.settings.get({ propertyId: place.property.id });
 
     const pick = (change: Partial<(typeof notifications)[number]>) =>
       client.settings.update({
+        propertyId: place.property.id,
         notifications: notifications.map((rule) =>
           rule.notice === 'pms.reservation.created' ? { ...rule, ...change } : rule,
         ),

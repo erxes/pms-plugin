@@ -129,11 +129,7 @@ const detail = async (tx: Tx, member: PluginMember, id: string, review: boolean)
           lines.map((line) => line.id),
         )
       : dueOf(
-          chargesOf(
-            await rulesFor(tx, member, await loadProperty(tx, check.propertyId)),
-            priced,
-            lines,
-          ),
+          chargesOf(await rulesFor(tx, await loadProperty(tx, check.propertyId)), priced, lines),
         );
 
   const folio = check.folioId && !check.reservationId ? await totalOf(tx, check.folioId) : null;
