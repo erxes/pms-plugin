@@ -330,6 +330,13 @@
       "when": 1796585903130,
       "tag": "0046_property_idempotency_keys",
       "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1796608687570,
+      "tag": "0047_tag_colors",
+      "breakpoints": true
     }
   ]
 }

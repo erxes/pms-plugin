@@ -84,7 +84,7 @@ export const StaffAssignments = () => {
 
   return (
     <Section
-      id="staff"
+      id="permissions"
       title={t('Staff')}
       description={t(
         'staff-description',

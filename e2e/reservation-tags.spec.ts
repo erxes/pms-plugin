@@ -34,3 +34,62 @@ test('the desk adds a tag, finds the reservation by it and removes the assignmen
   await detail.getByRole('button', { name: `«${name}» шошгыг хасах` }).click();
   await expect(detail.getByText(name, { exact: true })).toHaveCount(0);
 });
+
+test('settings lists tags with their reservations and adds, renames and deletes them', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const code = hotel.property.code.slice(1);
+  const reservation = await book(pms, hotel);
+  const used = await pms.reservation.addTag({ reservationId: reservation.id, name: `VIP ${code}` });
+  const spare = [`Хүүхэдтэй ${code}`, `Тэрэгтэй ${code}`] as const;
+  const added = `Орой ирэх ${code}`;
+  const renamed = `Шөнө ирэх ${code}`;
+
+  for (const name of spare) await pms.reservation.createTag({ name });
+
+  await page.goto('/pms/settings/tags');
+  const main = page.getByRole('main');
+  const rowOf = (name: string) => main.getByRole('row').filter({ hasText: name });
+
+  await expect(rowOf(used.name)).toContainText('1');
+
+  await main.getByRole('button', { name: 'Шошго нэмэх' }).click();
+  const field = main.getByLabel('Шошгын нэр');
+
+  await expect(field).toBeFocused();
+  await field.fill(used.name.toLowerCase());
+  await field.press('Enter');
+  await expect(main).toContainText('Ийм нэр аль хэдийн бүртгэлтэй байна');
+  await field.fill(added);
+  await field.press('Enter');
+  await expect(rowOf(added)).toContainText('0');
+  await expect(field).toHaveValue('');
+  await expectAccessible(page);
+  await expectMongolian(main);
+  await field.press('Escape');
+  await expect(field).toBeHidden();
+
+  await main.getByRole('button', { name: added, exact: true }).click();
+  await page.getByRole('textbox').fill(renamed);
+  await page.getByRole('textbox').press('Enter');
+  await expect(main.getByRole('button', { name: renamed, exact: true })).toBeVisible();
+
+  await main.getByRole('button', { name: `«${used.name}» шошгын үйлдлүүд` }).click();
+  await page.getByRole('option', { name: 'Устгах' }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Устгах' }).click();
+  await expect(rowOf(used.name)).toHaveCount(0);
+  await expect(pms.reservation.get({ id: reservation.id })).resolves.toMatchObject({ tags: [] });
+
+  for (const name of spare) await rowOf(name).getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Устгах', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Устгах' }).click();
+  await expect(rowOf(spare[0])).toHaveCount(0);
+  await expect(rowOf(spare[1])).toHaveCount(0);
+
+  const left = (await pms.reservation.listTags({})).data;
+
+  expect(left.map((tag) => tag.name)).toContain(renamed);
+  expect(left.find((tag) => tag.name === renamed)?.color).toMatch(/^#[0-9a-f]{6}$/);
+});

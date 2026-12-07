@@ -3,7 +3,8 @@ import { foreignKey, text, unique, uniqueIndex } from 'drizzle-orm/pg-core';
 import { base, table } from '../table.ts';
 import { reservations } from './reservations.ts';
 
-export const tags = table('tags', { ...base(), name: text().notNull() }, (t) => [
+// `color` is a `#rrggbb` swatch; a tag without one shows in the muted colour.
+export const tags = table('tags', { ...base(), name: text().notNull(), color: text() }, (t) => [
   unique('pms_tags_org_id_key').on(t.orgId, t.id),
   uniqueIndex('pms_tags_org_name_key').on(t.orgId, sql`lower(${t.name})`),
 ]);

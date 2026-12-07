@@ -42,8 +42,8 @@ describe('staff assignments', () => {
     expect(rowOf('desk-2')).toMatchObject({ access: 'none', propertyId: null });
   });
 
-  it('the staff section is hidden from an assigned member', () => {
-    expect(sectionsFor(can, false).map((section) => section.id)).not.toContain('staff');
-    expect(sectionsFor(can, true).map((section) => section.id)).toContain('staff');
+  it('the permissions section is hidden from an assigned member', () => {
+    expect(sectionsFor(can, false).map((section) => section.id)).not.toContain('permissions');
+    expect(sectionsFor(can, true).map((section) => section.id)).toContain('permissions');
   });
 });
