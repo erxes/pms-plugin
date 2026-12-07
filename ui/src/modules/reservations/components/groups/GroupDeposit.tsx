@@ -105,8 +105,9 @@ const RequirementForm = ({
   return (
     <PanelForm
       save={(form) =>
-        save.mutate({ ...group, required: fromAmountInput(text(form, 'required'), currency) })
+        save.mutateAsync({ ...group, required: fromAmountInput(text(form, 'required'), currency) })
       }
+      changed={deposit.required === null && shown > 0}
       onCancel={done}
       pending={save.isPending}
       error={save.error}

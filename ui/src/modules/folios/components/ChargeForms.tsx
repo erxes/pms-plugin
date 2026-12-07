@@ -116,7 +116,7 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
 
     if (amount === 0) return;
 
-    adjust.mutate({
+    return adjust.mutateAsync({
       folioId: folio.id,
       kind: pick(ADJUST_KINDS, text(form, 'kind'), 'adjustment'),
       description: text(form, 'description'),

@@ -72,7 +72,7 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
   return (
     <PanelForm
       save={(form) =>
-        update.mutate({
+        update.mutateAsync({
           id: outlet.id,
           name: text(form, 'name'),
           active: checked(form, 'active'),
@@ -221,8 +221,7 @@ export const OutletTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={NamedTranslations}
           save={
             can('pms.outlet.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

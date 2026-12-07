@@ -62,8 +62,7 @@ export const ServiceTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={DescribedTranslations}
           save={
             can('pms.service.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

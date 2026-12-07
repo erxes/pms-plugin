@@ -25,12 +25,10 @@ export const DiscountForm = ({ check, done }: { check: CheckRecord; done: () => 
 
   const save = (form: FormData) => {
     if (kind === 'none') {
-      discount.mutate({ id: check.id, kind: null });
-
-      return;
+      return discount.mutateAsync({ id: check.id, kind: null });
     }
 
-    discount.mutate({
+    return discount.mutateAsync({
       id: check.id,
       kind,
       value:
@@ -42,13 +40,7 @@ export const DiscountForm = ({ check, done }: { check: CheckRecord; done: () => 
   };
 
   return (
-    <PanelForm
-      save={save}
-      onCancel={done}
-      pending={discount.isPending}
-      error={discount.error}
-      submit={t('Save')}
-    >
+    <PanelForm save={save} onCancel={done} pending={discount.isPending} error={discount.error}>
       <RowSelect
         label={t('Discount')}
         icon={FIELD_ICONS.amount}

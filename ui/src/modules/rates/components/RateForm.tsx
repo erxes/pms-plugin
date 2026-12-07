@@ -33,8 +33,9 @@ export const RateForm = ({
   const major = (amount = 0) => toAmountInput(amount, currency);
 
   const save = (form: FormData) => {
-    if (rate) update.mutate({ id: rate.id, ...fieldsOf(form, currency) });
-    else create.mutate({ ratePlanId, ...fieldsOf(form, currency) });
+    if (rate) return update.mutateAsync({ id: rate.id, ...fieldsOf(form, currency) });
+
+    return create.mutateAsync({ ratePlanId, ...fieldsOf(form, currency) });
   };
 
   return (

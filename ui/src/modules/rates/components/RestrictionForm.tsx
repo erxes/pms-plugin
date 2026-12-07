@@ -151,8 +151,9 @@ export const RestrictionForm = ({
 
     if (!refuses) return;
 
-    if (restriction) update.mutate({ id: restriction.id, ...fields });
-    else create.mutate({ propertyId, ...fields });
+    if (restriction) return update.mutateAsync({ id: restriction.id, ...fields });
+
+    return create.mutateAsync({ propertyId, ...fields });
   };
 
   return (

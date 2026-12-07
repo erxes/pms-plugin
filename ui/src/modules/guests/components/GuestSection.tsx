@@ -45,7 +45,7 @@ const GuestForm = ({ guest }: { guest: Guest }) => {
   const personal = can('pms.guest.personal') && !guest.personalHidden;
 
   const save = (form: FormData) =>
-    update.mutate({
+    update.mutateAsync({
       customerId: guest.customerId,
       ...ownOf(form),
       ...(personal ? personalOf(form) : {}),

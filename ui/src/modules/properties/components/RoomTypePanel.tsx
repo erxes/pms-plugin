@@ -49,15 +49,18 @@ const RoomTypeForm = ({
 
   const save = (form: FormData) => {
     if (roomType) {
-      update.mutate({ id: roomType.id, ...fieldsOf(form) });
-
-      return;
+      return update.mutateAsync({ id: roomType.id, ...fieldsOf(form) });
     }
 
     const opening = start.read(form);
 
-    if (opening)
-      create.mutate({ propertyId: text(form, 'propertyId'), ...fieldsOf(form), ...opening });
+    if (!opening) return;
+
+    return create.mutateAsync({
+      propertyId: text(form, 'propertyId'),
+      ...fieldsOf(form),
+      ...opening,
+    });
   };
 
   return (
@@ -193,7 +196,7 @@ export const RoomTypeDescription = ({ contentId }: TRecordSlotProps) => {
           save={
             can('pms.property.manage')
               ? (description, onSuccess) =>
-                  update.mutate({ id: contentId, description }, { onSuccess })
+                  update.mutateAsync({ id: contentId, description }, { onSuccess })
               : undefined
           }
           reset={update.reset}
@@ -221,8 +224,7 @@ export const RoomTypeTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={RoomTypeTranslations}
           save={
             can('pms.property.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}
@@ -241,7 +243,7 @@ const ChecklistEditor = ({ id, lines }: { id: string; lines: string[] }) => {
 
   return (
     <PanelForm
-      save={() => update.mutate({ id, cleaningChecklist: value })}
+      save={() => update.mutateAsync({ id, cleaningChecklist: value })}
       onCancel={() => setValue(lines)}
       pending={update.isPending}
       error={update.error}
@@ -259,6 +261,7 @@ const ChecklistEditor = ({ id, lines }: { id: string; lines: string[] }) => {
         onValueChange={setValue}
         placeholder={t('Add a step and press Enter')}
       />
+      <input type="hidden" name="cleaningChecklist" value={JSON.stringify(value)} />
     </PanelForm>
   );
 };

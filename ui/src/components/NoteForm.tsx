@@ -29,18 +29,20 @@ export const NoteForm = ({ done, ...saving }: Saving & { done: () => void }) => 
   return (
     <PanelForm
       save={(form) => {
-        // A second Ctrl+Enter while the first is saving would add the note twice.
-        if (pending.isPending) return;
-
         const change = { body: text(form, 'body'), important: checked(form, 'important') };
 
-        if (saving.note) update.mutate({ id: saving.note.id, ...change });
-        else add.mutate({ subject: saving.subject, propertyId: saving.propertyId, ...change });
+        if (saving.note) return update.mutateAsync({ id: saving.note.id, ...change });
+
+        return add.mutateAsync({
+          subject: saving.subject,
+          propertyId: saving.propertyId,
+          ...change,
+        });
       }}
       onCancel={done}
       pending={pending.isPending}
       error={pending.error}
-      submit={note ? t('Save') : t('Add note')}
+      submit={note ? undefined : t('Add note')}
     >
       <RowTextarea
         label={t('Note')}

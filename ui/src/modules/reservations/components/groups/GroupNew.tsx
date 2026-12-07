@@ -202,7 +202,7 @@ export const GroupNew = ({
       return;
     }
 
-    create.mutate({
+    return create.mutateAsync({
       propertyId,
       organizer: roomingGuestOf(form, ORGANIZER) ?? undefined,
       groupName: text(form, 'groupName'),
@@ -226,7 +226,8 @@ export const GroupNew = ({
       pending={create.isPending}
       error={create.error ?? (attempted && missing ? { message: missing } : null)}
       onCancel={onCancel}
-      submit={submit}
+      submit={stage.stage === 'inquiry' ? undefined : submit}
+      saveLabel={submit}
     >
       <GroupBooker
         companyId={given(defaults.companyId) ?? null}

@@ -243,8 +243,8 @@ export const BookingForm = ({
   except?: string;
   pending: boolean;
   error: unknown;
-  submit: string;
-  onSave: (input: BookingInput) => void;
+  submit?: string;
+  onSave: (input: BookingInput) => Promise<unknown>;
   onCancel: () => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -254,9 +254,14 @@ export const BookingForm = ({
 
   return (
     <PanelForm
-      save={(form) => {
-        if (!unplaced) onSave(inputOf(place, form, outlet.timezone));
-      }}
+      save={(form) => onSave(inputOf(place, form, outlet.timezone))}
+      changed={
+        place.time !== initial.time ||
+        place.hallId !== initial.hallId ||
+        place.wholeHall !== initial.wholeHall ||
+        place.tableIds.length !== initial.tableIds.length ||
+        place.tableIds.some((id) => !initial.tableIds.includes(id))
+      }
       onCancel={onCancel}
       pending={pending || unplaced}
       error={error}

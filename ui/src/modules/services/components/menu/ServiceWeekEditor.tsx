@@ -11,11 +11,11 @@ import { ServiceWindowFields } from './ServiceWindowFields.tsx';
 export const ServiceWeekEditor = ({ service, date, done }: ServiceWeekEditorProps) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const { week, setDay, save, pending, error } = useServiceWeekEditor(service, done);
+  const { week, changed, setDay, save, pending, error } = useServiceWeekEditor(service, done);
   const sunday = addDays(date, -weekdayOf(date));
 
   return (
-    <PanelForm save={save} pending={pending} error={error} onCancel={done}>
+    <PanelForm changed={changed} save={save} pending={pending} error={error} onCancel={done}>
       <h3 className="pb-2 text-sm font-semibold">{t('Edit service hours')}</h3>
       <div className="@container divide-y pb-2">
         {WEEKDAYS.map((day) => {

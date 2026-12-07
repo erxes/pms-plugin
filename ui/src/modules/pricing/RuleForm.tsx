@@ -183,12 +183,13 @@ export const RuleForm = ({ rule, propertyId, currency, done, onCancel, readOnly 
       pending={mutation.isPending}
       error={mutation.error}
       onCancel={onCancel}
-      submit={rule ? undefined : t('Save draft')}
+      saveLabel={rule ? undefined : t('Save draft')}
       save={(form) => {
         const fields = ruleFields(form, currency);
 
-        if (rule) update.mutate({ id: rule.id, ...fields });
-        else create.mutate({ propertyId, ...fields });
+        if (rule) return update.mutateAsync({ id: rule.id, ...fields });
+
+        return create.mutateAsync({ propertyId, ...fields });
       }}
     >
       <RuleRows rule={rule} currency={currency} />
