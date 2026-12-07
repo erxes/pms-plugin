@@ -32,6 +32,7 @@ const StatusMenu = ({
 }) => {
   const { t } = useTranslation('pms');
   const name = useLabel();
+
   const setStatus = useMutation(
     orpc.room.setStatusMany.mutationOptions(
       useAfterChange(({ skipped }) => {
@@ -91,7 +92,10 @@ const DeleteRooms = ({
       disabled={remove.isPending}
       onClick={() => {
         void confirm({
-          message: t('rooms-delete-many', { defaultValue: 'Delete {{count}} rooms?', count: ids.length }),
+          message: t('rooms-delete-many', {
+            defaultValue: 'Delete {{count}} rooms?',
+            count: ids.length,
+          }),
           options: {
             ...labels,
             description: t(

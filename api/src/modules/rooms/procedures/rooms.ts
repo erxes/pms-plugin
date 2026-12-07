@@ -325,6 +325,7 @@ const setStatusMany = writes(PERMISSIONS.roomStatus)
 
       if (room.status === 'occupied') {
         skipped.push({ id, number: room.number, reason: 'ROOM_OCCUPIED' });
+
         return;
       }
 
