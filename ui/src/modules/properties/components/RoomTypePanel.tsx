@@ -8,6 +8,8 @@ import { useTranslation } from 'react-i18next';
 import { Loaded, PanelForm, PanelTitle } from '~/components/Panel.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { ActionsMenu } from '~/components/Actions.tsx';
+import type { PanelAction } from '~/components/Actions.tsx';
+import { RowActionItems } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { stringOf, text } from '~/lib/form.ts';
@@ -99,7 +101,8 @@ export const RoomTypeTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 /** Deletes a never-used room type, or makes one with bookings inactive. */
-export const RoomTypeActions = ({ contentId }: TRecordSlotProps) => {
+/** What the member may do to it, for its panel's menu and its row's menu. */
+const useRoomTypeActions = (contentId: string): PanelAction[] => {
   const { t } = useTranslation();
   const { can } = useAccess();
   const { confirm } = useConfirm();
@@ -111,29 +114,34 @@ export const RoomTypeActions = ({ contentId }: TRecordSlotProps) => {
     orpc.roomType.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
   );
 
-  return (
-    <ActionsMenu
-      label={t('Room type actions')}
-      actions={[
-        {
-          label: t('Delete'),
-          icon: IconTrash,
-          hidden: !can('pms.property.manage'),
-          destructive: true,
-          onClick: () =>
-            void confirm({
-              message: t(
-                'delete-room-type',
-                'Delete {{name}}? A room type with bookings is made inactive instead: it stops selling and its bookings stay.',
-                { name: roomType.data?.name ?? '' },
-              ),
-              options: confirmLabels,
-            }).then(() => remove.mutate({ id: contentId })),
-        },
-      ]}
-    />
-  );
+  return [
+    {
+      label: t('Delete'),
+      icon: IconTrash,
+      hidden: !can('pms.property.manage'),
+      destructive: true,
+      onClick: () =>
+        void confirm({
+          message: t(
+            'delete-room-type',
+            'Delete {{name}}? A room type with bookings is made inactive instead: it stops selling and its bookings stay.',
+            { name: roomType.data?.name ?? '' },
+          ),
+          options: confirmLabels,
+        }).then(() => remove.mutate({ id: contentId })),
+    },
+  ];
 };
+
+export const RoomTypeActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation();
+
+  return <ActionsMenu label={t('Room type actions')} actions={useRoomTypeActions(contentId)} />;
+};
+
+export const RoomTypeRowActions = ({ id }: { id: string }) => (
+  <RowActionItems actions={useRoomTypeActions(id)} />
+);
 
 export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();

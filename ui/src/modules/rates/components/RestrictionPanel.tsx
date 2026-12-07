@@ -8,6 +8,8 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
+import type { PanelAction } from '~/components/Actions.tsx';
+import { RowActionItems } from '~/components/RecordList.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -71,7 +73,8 @@ export const RestrictionNew = ({ onCreated, onCancel, defaults }: TRecordDraftPr
   );
 };
 
-export const RestrictionActions = ({ contentId }: TRecordSlotProps) => {
+/** What the member may do to it, for its panel's menu and its row's menu. */
+const useRestrictionActions = (contentId: string): PanelAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const panel = useRecordPanel();
@@ -83,24 +86,29 @@ export const RestrictionActions = ({ contentId }: TRecordSlotProps) => {
     orpc.restriction.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
   );
 
-  if (!restriction || !can('pms.rate.manage')) return null;
+  if (!restriction || !can('pms.rate.manage')) return [];
 
-  return (
-    <ActionsMenu
-      label={t('Restriction actions')}
-      actions={[
-        {
-          label: t('Remove'),
-          icon: IconTrash,
-          destructive: true,
-          onClick: () => {
-            void confirm({
-              message: t('remove-restriction', 'Remove this restriction?'),
-              options: labels,
-            }).then(() => remove.mutate({ id: contentId }));
-          },
-        },
-      ]}
-    />
-  );
+  return [
+    {
+      label: t('Remove'),
+      icon: IconTrash,
+      destructive: true,
+      onClick: () => {
+        void confirm({
+          message: t('remove-restriction', 'Remove this restriction?'),
+          options: labels,
+        }).then(() => remove.mutate({ id: contentId }));
+      },
+    },
+  ];
 };
+
+export const RestrictionActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+
+  return <ActionsMenu label={t('Restriction actions')} actions={useRestrictionActions(contentId)} />;
+};
+
+export const RestrictionRowActions = ({ id }: { id: string }) => (
+  <RowActionItems actions={useRestrictionActions(id)} />
+);

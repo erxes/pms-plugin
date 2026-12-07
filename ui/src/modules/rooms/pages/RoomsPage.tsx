@@ -21,6 +21,7 @@ import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ROOM_STATES } from '@/rooms/constants/roomOptions.ts';
+import { RoomRowActions } from '@/rooms/components/RoomPanel.tsx';
 
 type Listed = Outputs['room']['list']['items'][number];
 
@@ -61,7 +62,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
   const { t } = useTranslation('pms');
 
   return [
-    moreColumn<Listed>(onOpen),
+    moreColumn<Listed>(onOpen, RoomRowActions),
     column<Listed>('name', t('Room'), FIELD_ICONS.number, 140, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),

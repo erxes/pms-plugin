@@ -10,8 +10,9 @@ import {
   type RecordTableColumnDef,
   RecordTableInlineCell,
 } from 'erxes-ui';
-import { type ComponentType, createContext, type ReactNode, use } from 'react';
+import { type ComponentType, createContext, type ReactNode, use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { PanelAction } from './Actions.tsx';
 import { ErrorText } from './Page.tsx';
 import { StatusBadge } from './StatusBadge.tsx';
 
@@ -152,18 +153,62 @@ export const StatusCell = ({ status }: { status: string }) => (
   </RecordTableInlineCell>
 );
 
-const MoreCell = ({ onOpen }: { onOpen: () => void }) => {
+/** Closes the row menu: an action that opens a confirm takes the menu out of its way. */
+const RowMenuClose = createContext<() => void>(() => undefined);
+
+/** A record's actions as row menu items, after Open; the same list the record's panel offers. */
+export const RowActionItems = ({ actions }: { actions: PanelAction[] }) => {
+  const close = use(RowMenuClose);
+
+  return actions
+    .filter((action) => !action.hidden)
+    .map(({ label, icon: ActionIcon, onClick, destructive }) => (
+      <Command.Item
+        key={label}
+        value={label}
+        variant={destructive ? 'destructive' : undefined}
+        onSelect={() => {
+          close();
+          onClick();
+        }}
+      >
+        <ActionIcon /> {label}
+      </Command.Item>
+    ));
+};
+
+const MoreCell = ({
+  id,
+  onOpen,
+  actions: Actions,
+}: {
+  id: string;
+  onOpen: () => void;
+  actions?: ComponentType<{ id: string }>;
+}) => {
   const { t } = useTranslation('pms');
+  const [open, setOpen] = useState(false);
 
   return (
-    <Popover>
+    <Popover open={open} onOpenChange={setOpen}>
       <Popover.Trigger render={<RecordTable.MoreButton className="h-full w-full" />} />
       <Combobox.Content>
         <Command shouldFilter={false}>
           <Command.List>
-            <Command.Item value="open" onSelect={onOpen}>
+            <Command.Item
+              value="open"
+              onSelect={() => {
+                setOpen(false);
+                onOpen();
+              }}
+            >
               <IconExternalLink /> {t('Open')}
             </Command.Item>
+            {Actions && open && (
+              <RowMenuClose value={() => setOpen(false)}>
+                <Actions id={id} />
+              </RowMenuClose>
+            )}
           </Command.List>
         </Command>
       </Combobox.Content>
@@ -171,12 +216,19 @@ const MoreCell = ({ onOpen }: { onOpen: () => void }) => {
   );
 };
 
+/**
+ * The row menu: Open, then `actions`, a component rendering `RowActionItems` for the row's
+ * record. It mounts only while the menu is open, so a list does not load every row's actions.
+ */
 export const moreColumn = <T extends { id: string }>(
   onOpen: (id: string) => void,
+  actions?: ComponentType<{ id: string }>,
 ): RecordTableColumnDef<T> => ({
   id: 'more',
   header: () => <RecordTable.ColumnSelector />,
-  cell: ({ row }) => <MoreCell onOpen={() => onOpen(row.original.id)} />,
+  cell: ({ row }) => (
+    <MoreCell id={row.original.id} onOpen={() => onOpen(row.original.id)} actions={actions} />
+  ),
   size: 33,
 });
 

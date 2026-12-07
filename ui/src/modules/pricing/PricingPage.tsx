@@ -18,6 +18,7 @@ import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { KINDS, type Rule } from './fields.ts';
+import { RuleRowActions } from './RulePanel.tsx';
 
 const type = RECORDS.pricingRule.type;
 
@@ -28,7 +29,7 @@ const useColumns = () => {
   const show = (id: string) => open({ contentType: type, contentId: id });
 
   return [
-    moreColumn<Rule>(show),
+    moreColumn<Rule>(show, RuleRowActions),
     column<Rule>('name', t('Name'), FIELD_ICONS.name, 240, (r) => (
       <NameCell onOpen={() => show(r.id)}>{r.name}</NameCell>
     )),

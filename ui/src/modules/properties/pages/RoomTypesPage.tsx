@@ -19,6 +19,7 @@ import { useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { RoomTypeRowActions } from '@/properties/components/RoomTypePanel.tsx';
 import { ROOM_TYPE_STATUSES } from '@/properties/constants/roomTypes.ts';
 
 const TYPE = RECORDS.roomType.type;
@@ -51,7 +52,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
   const { t } = useTranslation('pms');
 
   return [
-    moreColumn<RoomType>(onOpen),
+    moreColumn<RoomType>(onOpen, RoomTypeRowActions),
     column<RoomType>('name', t('Room type'), FIELD_ICONS.name, 200, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
     )),

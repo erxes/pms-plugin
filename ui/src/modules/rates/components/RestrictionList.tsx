@@ -20,6 +20,7 @@ import { useScopedProperty } from '~/lib/scopedProperty.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { RateSections } from '@/rates/components/RateSections.tsx';
+import { RestrictionRowActions } from '@/rates/components/RestrictionPanel.tsx';
 import { RestrictionDates } from '@/rates/components/RestrictionDates.tsx';
 import { useRestrictionChoices } from '@/rates/hooks/useRestrictionChoices.ts';
 import { useRestrictionText } from '@/rates/hooks/useRestrictionText.ts';
@@ -50,7 +51,7 @@ const useColumns = (
   const planNames = new Map(ratePlans.map((plan) => [plan.id, plan.name]));
 
   return [
-    moreColumn<Restriction>(onOpen),
+    moreColumn<Restriction>(onOpen, RestrictionRowActions),
     column<Restriction>('dates', t('Dates'), FIELD_ICONS.date, 180, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>
         <RestrictionDates restriction={row} />

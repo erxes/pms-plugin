@@ -4,6 +4,8 @@ import { useMutation } from '@tanstack/react-query';
 import { type TRecordDraftProps, type TRecordSlotProps, usePanelExpanded } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
+import type { PanelAction } from '~/components/Actions.tsx';
+import { RowActionItems } from '~/components/RecordList.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -25,31 +27,37 @@ export const RatePlanTitle = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-export const RatePlanActions = ({ contentId }: TRecordSlotProps) => {
+/** What the member may do to it, for its panel's menu and its row's menu. */
+const useRatePlanActions = (contentId: string): PanelAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const plan = useRatePlan(contentId);
   const setStatus = useMutation(orpc.ratePlan.setStatus.mutationOptions(useAfterChange()));
   const status = plan.data?.status;
 
-  if (!plan.data || !can('pms.rate.publish')) return null;
+  if (!plan.data || !can('pms.rate.publish')) return [];
 
   const to = (next: 'draft' | 'active' | 'inactive') => ({
     hidden: status === next || setStatus.isPending,
     onClick: () => setStatus.mutate({ id: contentId, status: next }),
   });
 
-  return (
-    <ActionsMenu
-      label={t('Rate plan actions')}
-      actions={[
-        { label: t('Activate'), icon: IconCircleCheck, ...to('active') },
-        { label: t('Deactivate'), icon: IconCircleOff, ...to('inactive') },
-        { label: t('Move to draft'), icon: IconPencilMinus, ...to('draft') },
-      ]}
-    />
-  );
+  return [
+    { label: t('Activate'), icon: IconCircleCheck, ...to('active') },
+    { label: t('Deactivate'), icon: IconCircleOff, ...to('inactive') },
+    { label: t('Move to draft'), icon: IconPencilMinus, ...to('draft') },
+  ];
 };
+
+export const RatePlanActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+
+  return <ActionsMenu label={t('Rate plan actions')} actions={useRatePlanActions(contentId)} />;
+};
+
+export const RatePlanRowActions = ({ id }: { id: string }) => (
+  <RowActionItems actions={useRatePlanActions(id)} />
+);
 
 export const RatePlanDetail = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();
