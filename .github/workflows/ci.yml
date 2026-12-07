@@ -38,12 +38,7 @@ jobs:
           docker compose -f deploy/docker-compose.yml config --no-interpolate --format json |
             jq -e '[.services[] | select(.image | startswith("postgres")) | select(.ports or .network_mode == "host")] == []' > /dev/null ||
             { echo "::error file=deploy/docker-compose.yml::a postgres service publishes a port to the host"; exit 1; }
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       # Also compares the migrations with the schema (pnpm check:generated).
       - name: Format, lint, types and migrations
         run: pnpm exec vp run check
@@ -70,12 +65,7 @@ jobs:
       - name: Address of the job's Postgres
         run: echo "DATA_TEST_URL=postgres://ci:ci-only-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       # What lets queries rely on withOrg() instead of org filters (tools/check-rls.sql).
       - name: Every table has org_id with forced row level security, or is listed
         run: pnpm check:rls
@@ -83,17 +73,12 @@ jobs:
         run: pnpm exec vp run test
 
   images:
-    name: Image, scan and smoke test in core's stack
+    name: Image
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Remove CI images older than three days
         if: runner.environment == 'self-hosted'
         run: docker image prune --all --force --filter label=pms-ci=true --filter until=72h
@@ -101,6 +86,36 @@ jobs:
         run: |
           pnpm image:context
           docker build --build-arg VERSION=${{ github.sha }} --label pms-ci=true -t "$PMS_IMAGE" .
+      # A self-hosted runner keeps it in its own Docker.
+      - name: Keep the image for the jobs after this one
+        if: runner.environment == 'github-hosted'
+        run: docker save "$PMS_IMAGE" | gzip > pms-plugin.tar.gz
+      - if: runner.environment == 'github-hosted'
+        uses: actions/upload-artifact@v7
+        with:
+          name: pms-image
+          path: pms-plugin.tar.gz
+          retention-days: 3
+
+  smoke:
+    # Beside the e2e job, on a stack of its own: the smoke test runs core's first-run setup,
+    # which the e2e setup does on its own fresh database.
+    name: Scan and smoke test in core's stack
+    needs: images
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    env:
+      # Apart from the e2e job's stack, which runs at the same time.
+      COMPOSE_PROJECT_NAME: pms-ci-${{ github.run_id }}-smoke
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.environment == 'github-hosted'
+        uses: actions/download-artifact@v8
+        with:
+          name: pms-image
+      - name: Load the image
+        if: runner.environment == 'github-hosted'
+        run: gunzip -c pms-plugin.tar.gz | docker load
       - name: No HIGH or CRITICAL vulnerabilities that have a fix
         env:
           TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
@@ -134,16 +149,6 @@ jobs:
             echo "$problems"
             exit 1
           fi
-      # A self-hosted runner keeps the image in its own Docker for the jobs after this one.
-      - name: Keep the tested image for the push
-        if: runner.environment == 'github-hosted'
-        run: docker save "$PMS_IMAGE" | gzip > pms-plugin.tar.gz
-      - if: runner.environment == 'github-hosted'
-        uses: actions/upload-artifact@v7
-        with:
-          name: pms-image
-          path: pms-plugin.tar.gz
-          retention-days: 3
       - name: Stack logs
         if: always()
         run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color --tail 300 || true
@@ -153,8 +158,9 @@ jobs:
 
   e2e:
     # The daily flows (e2e/*.spec.ts) in Chromium with an axe check on every page they visit,
-    # in core's web with the plugin installed, on the image the images job tested.
-    name: Daily flows in Chromium, light and dark, with axe
+    # in core's web with the plugin installed, on the image the images job built. Every page
+    # also opens in the dark theme (e2e/pages.spec.ts), so axe checks its contrast.
+    name: Daily flows in Chromium with axe
     needs: images
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -180,12 +186,7 @@ jobs:
           [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
           deploy/make-secrets.sh
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/setup
       - name: Chromium (headless shell) and its system libraries
         # A self-hosted runner has the libraries and no passwordless sudo for apt.
         run: pnpm exec playwright install ${{ runner.environment == 'github-hosted' && '--with-deps' || '' }} --only-shell chromium
@@ -214,7 +215,7 @@ jobs:
   check:
     # The job to require. It fails when any job above failed, was cancelled or was skipped.
     name: Check
-    needs: [static, integration, images, e2e]
+    needs: [static, integration, images, smoke, e2e]
     if: always()
     runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
@@ -226,7 +227,7 @@ jobs:
           echo "$RESULTS" | jq -e 'all(.[]; .result == "success")' > /dev/null
 
   push:
-    # The image the images job scanned and smoke tested.
+    # The image the smoke job scanned and smoke tested.
     name: Push the image to Docker Hub
     needs: check
     if: github.repository == 'erxes/pms-plugin' && github.event_name == 'push' && github.ref == 'refs/heads/main'

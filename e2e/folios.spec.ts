@@ -118,8 +118,8 @@ test('a property picks payment accounts in place and the desk asks for an online
   api,
   hotel,
 }) => {
-  // Core's test gateways: nothing is charged. Light and dark each connect two, and each picks
-  // its own for its own hotel.
+  // Core's test gateways: nothing is charged. Each run connects two and picks its own for its
+  // own hotel.
   const name = `PMS ${String(Date.now()).slice(-6)}`;
   const first = `${name} A`;
   const second = `${name} B`;
