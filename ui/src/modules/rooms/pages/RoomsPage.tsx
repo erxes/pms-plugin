@@ -1,7 +1,7 @@
 import { IconBed } from '@tabler/icons-react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useOpenRecord } from 'erxes-ui';
+import { RecordTable, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { YesNo } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
@@ -21,6 +21,8 @@ import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ROOM_STATES } from '@/rooms/constants/roomOptions.ts';
+import { RoomRowActions } from '@/rooms/components/RoomPanel.tsx';
+import { RoomsCommandBar } from '@/rooms/components/RoomsCommandBar.tsx';
 
 type Listed = Outputs['room']['list']['items'][number];
 
@@ -61,7 +63,8 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
   const { t } = useTranslation('pms');
 
   return [
-    moreColumn<Listed>(onOpen),
+    RecordTable.checkboxColumnOf<Listed>(),
+    moreColumn<Listed>(onOpen, RoomRowActions),
     column<Listed>('name', t('Room'), FIELD_ICONS.number, 140, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
@@ -140,7 +143,9 @@ export const RoomsPage = () => {
           title: t('no-rooms', 'No rooms yet'),
           hint: t('no-rooms-hint', 'Add the rooms guests stay in, each under its room type.'),
         }}
-      />
+      >
+        <RoomsCommandBar rows={rows} propertyId={filters.propertyId} />
+      </CursorTable>
     </ListPage>
   );
 };

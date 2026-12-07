@@ -2,6 +2,7 @@ import { IconSparkles } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import {
   DisplayMenu,
+  RecordTable,
   type RecordTableColumnDef,
   RecordTableInlineCell,
   type TListFilterField,
@@ -29,6 +30,7 @@ import { orpc } from '~/orpc.ts';
 import { PRIORITIES, TASK_STATUSES, TASK_TYPES } from '@/housekeeping/constants/tasks.ts';
 import { TaskBoard } from '@/housekeeping/components/TaskBoard.tsx';
 import { TaskDeadline } from '@/housekeeping/components/TaskDeadline.tsx';
+import { TasksCommandBar } from '@/housekeeping/components/TasksCommandBar.tsx';
 
 const TYPE = RECORDS.housekeepingTask.type;
 
@@ -75,11 +77,15 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Task>[] => {
+const useColumns = (
+  onOpen: (id: string) => void,
+  selectable: boolean,
+): RecordTableColumnDef<Task>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
 
   return [
+    ...(selectable ? [RecordTable.checkboxColumnOf<Task>()] : []),
     moreColumn<Task>(onOpen),
     column<Task>('name', t('Room'), FIELD_ICONS.room, 100, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>
@@ -135,7 +141,8 @@ export const HousekeepingPage = () => {
   );
 
   const rows = tasks.data?.pages.flatMap((page) => page.items) ?? [];
-  const columns = useColumns(onOpen);
+  const manage = can('pms.housekeeping.manage');
+  const columns = useColumns(onOpen, manage);
 
   return (
     <ListPage
@@ -167,7 +174,9 @@ export const HousekeepingPage = () => {
             title: t('no-housekeeping', 'No housekeeping tasks yet'),
             hint: t('no-housekeeping-hint', 'Each check-out adds a cleaning task for its room.'),
           }}
-        />
+        >
+          {manage && <TasksCommandBar rows={rows} propertyId={filters.propertyId} />}
+        </CursorTable>
       )}
     </ListPage>
   );

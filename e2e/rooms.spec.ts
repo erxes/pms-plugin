@@ -56,3 +56,44 @@ test('housekeeping marks a room dirty, and maintenance takes it out and back', a
   await dialog.getByRole('button', { name: 'Батлах' }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Сул, бохир');
 });
+
+test('the room list sets the status of ticked rooms and deletes them together', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const [first, second, third] = hotel.rooms;
+
+  await page.goto(`/pms/settings/rooms?property=${hotel.property.id}`);
+  const main = page.getByRole('main');
+  const rowOf = (number: string) => main.getByRole('row').filter({ hasText: number });
+
+  await expect(page.getByRole('button', { name: 'Шинэ өрөө' })).toBeVisible();
+  await page.keyboard.press('c');
+  await expect(page.locator('form').filter({ hasText: 'Өрөө үүсгэх' })).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await rowOf('201').getByRole('checkbox').check();
+  await rowOf('202').getByRole('checkbox').check();
+  await expect(page.getByText('2 сонгосон')).toBeVisible();
+  await page.getByRole('button', { name: 'Төлөв солих' }).click();
+  await page.getByRole('menuitem', { name: 'Сул, бохир' }).click();
+  await expect(pms.room.get({ id: first?.id ?? '' })).resolves.toMatchObject({
+    status: 'vacant_dirty',
+  });
+  await expect(pms.room.get({ id: second?.id ?? '' })).resolves.toMatchObject({
+    status: 'vacant_dirty',
+  });
+  await expect(pms.room.get({ id: third?.id ?? '' })).resolves.toMatchObject({
+    status: 'vacant_clean',
+  });
+
+  await rowOf('202').getByRole('checkbox').check();
+  await rowOf('203').getByRole('checkbox').check();
+  await page.getByRole('button', { name: 'Устгах', exact: true }).click();
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Устгах' }).click();
+  await expect(rowOf('202')).toHaveCount(0);
+  await expect(rowOf('203')).toHaveCount(0);
+  await expect(rowOf('201')).toBeVisible();
+  await expectAccessible(page);
+});

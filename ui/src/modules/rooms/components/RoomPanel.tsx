@@ -5,7 +5,8 @@ import { useConfirm, useRecordPanel } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu, WithActions } from '~/components/Actions.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
-import type { DetailAction } from '~/components/Actions.tsx';
+import type { DetailAction, PanelAction } from '~/components/Actions.tsx';
+import { RowActionItems } from '~/components/RecordList.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Room } from '~/lib/api.ts';
@@ -32,12 +33,13 @@ export const RoomTitle = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-export const RoomActions = ({ contentId }: TRecordSlotProps) => {
+/** What the member may do to the room, for its panel's menu and its row's menu. */
+const useRoomActions = (id: string): PanelAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
-  const room = useOne(contentId);
+  const room = useOne(id);
   const blocks = useRoomBlocks(room.data, true);
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
   const panel = useRecordPanel();
@@ -50,49 +52,54 @@ export const RoomActions = ({ contentId }: TRecordSlotProps) => {
   const statusable = can('pms.room.status');
   const manages = can('pms.room.manage');
 
-  if (!room.data || (!statusable && !manages)) return null;
+  if (!room.data || (!statusable && !manages)) return [];
 
   const number = room.data.number;
 
-  return (
-    <ActionsMenu
-      label={t('Room actions')}
-      actions={[
-        {
-          label: t('Put back in service'),
-          icon: IconPlayerPlay,
-          hidden: !statusable || !block || !isBlockState(room.data.state),
-          onClick: () =>
-            void confirm({
-              message: t(
-                'back-in-service',
-                'Put room {{number}} back in service? It is marked dirty.',
-                {
-                  number,
-                },
-              ),
-              options: confirmLabels,
-            }).then(() => block && release.mutate({ id: block.id })),
-        },
-        {
-          label: t('Delete'),
-          icon: IconTrash,
-          hidden: !manages || Boolean(room.data.archivedAt),
-          destructive: true,
-          onClick: () =>
-            void confirm({
-              message: t(
-                'delete-room',
-                'Delete room {{number}}? A room with bookings or stays is archived instead: it stops selling and its bookings are kept.',
-                { number },
-              ),
-              options: confirmLabels,
-            }).then(() => remove.mutate({ id: contentId })),
-        },
-      ]}
-    />
-  );
+  return [
+    {
+      label: t('Put back in service'),
+      icon: IconPlayerPlay,
+      hidden: !statusable || !block || !isBlockState(room.data.state),
+      onClick: () =>
+        void confirm({
+          message: t(
+            'back-in-service',
+            'Put room {{number}} back in service? It is marked dirty.',
+            {
+              number,
+            },
+          ),
+          options: confirmLabels,
+        }).then(() => block && release.mutate({ id: block.id })),
+    },
+    {
+      label: t('Delete'),
+      icon: IconTrash,
+      hidden: !manages || Boolean(room.data.archivedAt),
+      destructive: true,
+      onClick: () =>
+        void confirm({
+          message: t(
+            'delete-room',
+            'Delete room {{number}}? A room with bookings or stays is archived instead: it stops selling and its bookings are kept.',
+            { number },
+          ),
+          options: confirmLabels,
+        }).then(() => remove.mutate({ id })),
+    },
+  ];
 };
+
+export const RoomActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+
+  return <ActionsMenu label={t('Room actions')} actions={useRoomActions(contentId)} />;
+};
+
+export const RoomRowActions = ({ id }: { id: string }) => (
+  <RowActionItems actions={useRoomActions(id)} />
+);
 
 const useDetailActions = (room: Room): DetailAction[] => {
   const { t } = useTranslation('pms');

@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
@@ -23,6 +23,7 @@ import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/paginati
 import {
   changeRoomStatus,
   loadRoom,
+  lockRoom,
   Room,
   roomColumns,
   type RoomRow,
@@ -32,6 +33,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { addRooms, RoomNumber, RoomNumbers } from '../services/addRooms.ts';
+import { inOrder } from '#/lib/sequence.ts';
 
 const FOREVER = '9999-12-31';
 
@@ -283,4 +285,55 @@ const setStatus = writes(PERMISSIONS.roomStatus)
     return roomWithState(tx, room.id, todayIn(property.timezone));
   });
 
-export const roomProcedures = { list, get, create, createMany, update, setStatus };
+/**
+ * Sets many of a property's rooms to clean, dirty or inspected at once. A room it does not have is
+ * NOT_FOUND, and none changes; an occupied room is skipped and named, and the rest change.
+ */
+const setStatusMany = writes(PERMISSIONS.roomStatus)
+  .use(inProperty())
+  .route({ summary: "Set many of a property's vacant rooms to clean, dirty or inspected at once" })
+  .input(
+    z.object({
+      propertyId: Id,
+      ids: z.array(Id).min(1).max(100),
+      status: z.enum(['vacant_clean', 'vacant_dirty', 'inspected']),
+    }),
+  )
+  .output(
+    z.object({
+      updated: z.array(z.string()),
+      skipped: z.array(
+        z.object({ id: z.string(), number: z.string(), reason: z.literal('ROOM_OCCUPIED') }),
+      ),
+    }),
+  )
+  .handler(async ({ input, context: { tx, member } }) => {
+    const ids = [...new Set(input.ids)].toSorted();
+
+    const owned = await tx
+      .select({ id: rooms.id })
+      .from(rooms)
+      .where(and(inArray(rooms.id, ids), eq(rooms.propertyId, input.propertyId)));
+
+    if (owned.length !== ids.length) found(undefined, 'room');
+
+    const updated: string[] = [];
+    const skipped: { id: string; number: string; reason: 'ROOM_OCCUPIED' }[] = [];
+
+    await inOrder(ids, async (id) => {
+      const room = await lockRoom(tx, id);
+
+      if (room.status === 'occupied') {
+        skipped.push({ id, number: room.number, reason: 'ROOM_OCCUPIED' });
+
+        return;
+      }
+
+      await changeRoomStatus(tx, member, room, { status: input.status, reason: 'Set by hand' });
+      updated.push(id);
+    });
+
+    return { updated, skipped };
+  });
+
+export const roomProcedures = { list, get, create, createMany, update, setStatus, setStatusMany };

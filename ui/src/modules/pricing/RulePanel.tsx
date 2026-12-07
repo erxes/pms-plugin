@@ -8,6 +8,8 @@ import {
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ActionsMenu } from '~/components/Actions.tsx';
+import type { PanelAction } from '~/components/Actions.tsx';
+import { RowActionItems } from '~/components/RecordList.tsx';
 import { Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -74,7 +76,7 @@ export const RuleNew = ({ onCreated, onCancel, defaults }: TRecordDraftProps) =>
   );
 };
 
-export const RuleActions = ({ contentId }: TRecordSlotProps) => {
+const useRuleActions = (contentId: string): PanelAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const panel = useRecordPanel();
@@ -108,38 +110,43 @@ export const RuleActions = ({ contentId }: TRecordSlotProps) => {
     }),
   );
 
-  if (!rule || !can('pms.rate.manage')) return null;
+  if (!rule || !can('pms.rate.manage')) return [];
   const publish = can('pms.rate.publish');
 
-  return (
-    <ActionsMenu
-      label={t('Pricing rule actions')}
-      actions={[
-        {
-          label: t('Activate'),
-          icon: IconCircleCheck,
-          hidden: !publish || rule.status === 'active',
-          onClick: () => change.mutate({ id: contentId, status: 'active' }),
-        },
-        {
-          label: t('Archive'),
-          icon: IconArchive,
-          hidden: !publish || rule.status === 'archived',
-          onClick: () => change.mutate({ id: contentId, status: 'archived' }),
-        },
-        {
-          label: t('Remove'),
-          icon: IconTrash,
-          destructive: true,
-          hidden: rule.status === 'active' && !publish,
-          onClick: () => {
-            void confirm({
-              message: t('remove-pricing-rule', 'Remove {{name}}?', { name: rule.name }),
-              options: labels,
-            }).then(() => remove.mutate({ id: contentId }));
-          },
-        },
-      ]}
-    />
-  );
+  return [
+    {
+      label: t('Activate'),
+      icon: IconCircleCheck,
+      hidden: !publish || rule.status === 'active',
+      onClick: () => change.mutate({ id: contentId, status: 'active' }),
+    },
+    {
+      label: t('Archive'),
+      icon: IconArchive,
+      hidden: !publish || rule.status === 'archived',
+      onClick: () => change.mutate({ id: contentId, status: 'archived' }),
+    },
+    {
+      label: t('Remove'),
+      icon: IconTrash,
+      destructive: true,
+      hidden: rule.status === 'active' && !publish,
+      onClick: () => {
+        void confirm({
+          message: t('remove-pricing-rule', 'Remove {{name}}?', { name: rule.name }),
+          options: labels,
+        }).then(() => remove.mutate({ id: contentId }));
+      },
+    },
+  ];
 };
+
+export const RuleActions = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+
+  return <ActionsMenu label={t('Pricing rule actions')} actions={useRuleActions(contentId)} />;
+};
+
+export const RuleRowActions = ({ id }: { id: string }) => (
+  <RowActionItems actions={useRuleActions(id)} />
+);

@@ -1,6 +1,6 @@
 import { IconBroadcast, IconCalendarOff, IconTag } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { type RecordTableColumnDef, useOpenRecord } from 'erxes-ui';
+import { RecordTable, type RecordTableColumnDef, useOpenRecord } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AddButton } from '~/components/ListPage.tsx';
@@ -20,6 +20,8 @@ import { useScopedProperty } from '~/lib/scopedProperty.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { RateSections } from '@/rates/components/RateSections.tsx';
+import { RestrictionRowActions } from '@/rates/components/RestrictionPanel.tsx';
+import { RestrictionsCommandBar } from '@/rates/components/RestrictionsCommandBar.tsx';
 import { RestrictionDates } from '@/rates/components/RestrictionDates.tsx';
 import { useRestrictionChoices } from '@/rates/hooks/useRestrictionChoices.ts';
 import { useRestrictionText } from '@/rates/hooks/useRestrictionText.ts';
@@ -42,15 +44,19 @@ const useCurrent = (propertyId: string | undefined) => {
 const useColumns = (
   propertyId: string,
   onOpen: (id: string) => void,
+  selectable: boolean,
 ): RecordTableColumnDef<Restriction>[] => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const text = useRestrictionText();
   const { roomTypes, ratePlans } = useRestrictionChoices(propertyId);
   const typeNames = new Map(roomTypes.map((type) => [type.id, type.name]));
   const planNames = new Map(ratePlans.map((plan) => [plan.id, plan.name]));
 
   return [
-    moreColumn<Restriction>(onOpen),
+    ...(can('pms.rate.manage') ? [RecordTable.checkboxColumnOf<Restriction>()] : []),
+    ...(selectable ? [RecordTable.checkboxColumnOf<Restriction>()] : []),
+    moreColumn<Restriction>(onOpen, RestrictionRowActions),
     column<Restriction>('dates', t('Dates'), FIELD_ICONS.date, 180, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>
         <RestrictionDates restriction={row} />
@@ -84,13 +90,15 @@ const RestrictionTable = ({
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
   const { id: propertyId } = useScopedProperty();
+  const manage = useAccess().can('pms.rate.manage');
+  const rows = list.data?.items ?? [];
 
   return (
     <ListPageContext value={{ icon: IconCalendarOff, action }}>
       <CursorTable
         tableId="pms_rate_restrictions"
-        columns={useColumns(propertyId, (id) => open({ contentType: TYPE, contentId: id }))}
-        rows={list.data?.items ?? []}
+        columns={useColumns(propertyId, (id) => open({ contentType: TYPE, contentId: id }), manage)}
+        rows={rows}
         loading={list.isPending}
         error={list.error}
         empty={{
@@ -100,7 +108,9 @@ const RestrictionTable = ({
             'Stop selling a date, close it to arrivals or departures, or set a stay length for busy days.',
           ),
         }}
-      />
+      >
+        <RestrictionsCommandBar rows={list.data?.items ?? []} propertyId={propertyId} />
+      </CursorTable>
     </ListPageContext>
   );
 };

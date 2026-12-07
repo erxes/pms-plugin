@@ -2123,5 +2123,13 @@
   "permissions-empty": "Буудлын удирдлагад ажилладаг эрхийн дүр алга",
   "permissions-empty-hint": "Тохиргоо › Эрхийн дүрүүд хэсэгт эрхийн дүрд буудлын удирдлагын эрх өгнө үү.",
   "permissions-granted": "{{total}}-аас {{count}}",
-  "permissions-members": "{{count}} гишүүн"
+  "permissions-members": "{{count}} гишүүн",
+  "Set status": "Төлөв солих",
+  "rooms-skipped-occupied": "Зочинтой өрөөг алгассан: {{rooms}}",
+  "rooms-delete-many": "{{count}} өрөө устгах уу?",
+  "rooms-delete-many-hint": "Өмнө нь байрлалт хийгдсэн өрөөг устгахгүй, түүхийг нь хадгалж архивлана.",
+  "Assign to": "Хариуцуулах",
+  "tasks-cancel-many": "{{count}} даалгавар цуцлах уу?",
+  "Cancel tasks": "Даалгавар цуцлах",
+  "restrictions-delete-many": "{{count}} хязгаарлалт устгах уу?"
 }

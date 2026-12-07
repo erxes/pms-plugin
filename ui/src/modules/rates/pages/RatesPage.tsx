@@ -20,6 +20,7 @@ import { useLabel, useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { RatePlanRowActions } from '@/rates/components/RatePlanPanel.tsx';
 import { RateSections } from '@/rates/components/RateSections.tsx';
 import { RestrictionList } from '@/rates/components/RestrictionList.tsx';
 import { MEAL_PLANS, RATE_PLAN_STATUSES } from '@/rates/constants/rateOptions.ts';
@@ -83,7 +84,7 @@ const useColumns = (
   const valueName = useLabel();
 
   return [
-    moreColumn<RatePlan>(onOpen),
+    moreColumn<RatePlan>(onOpen, RatePlanRowActions),
     column<RatePlan>('name', t('Rate plan'), FIELD_ICONS.name, 220, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.name}</NameCell>
     )),
