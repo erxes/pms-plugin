@@ -68,6 +68,7 @@ test('the room list sets the status of ticked rooms and deletes them together', 
   const main = page.getByRole('main');
   const rowOf = (number: string) => main.getByRole('row').filter({ hasText: number });
 
+  await expect(page.getByRole('button', { name: 'Шинэ өрөө' })).toBeVisible();
   await page.keyboard.press('c');
   await expect(page.locator('form').filter({ hasText: 'Өрөө үүсгэх' })).toBeVisible();
   await page.keyboard.press('Escape');
