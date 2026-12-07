@@ -65,7 +65,7 @@ It removes the imported timeline lines, then the property with its rooms, reserv
 - With `menuCategoryIds`, each category becomes an outlet named after it: its subcategories become core product categories and its products become its dishes, at their 3.x price, each with its 3.x picture copied into core files (needs `fileUrl`).
 - Each room type's photos go onto its core product, which the booking website shows (`roomTypes[].images` on the portal): first the pictures of the 3.x website posts that name its rooms (cover first), then its room products' own pictures, up to 20, copied into core files (needs `fileUrl`).
 - Customer, company and product tags become core tags of the same name and colour; a tag core has already is reused. A room's 3.x product tags become its floor (`Урд эгнээ`).
-- With `goodsCategoryIds`, those categories and their active products become core goods products, with their tags and image.
+- With `goodsCategoryIds`, those categories, the ones under them and their active products become core goods products, with their tags and image.
 - Imported stays retain their charges. A paid `sales:deal` or `sales:deals` invoice that identifies one eligible deal is credited once. When the deal has several rooms, the payment is split across their reservations by each room's amount, so every folio settles. The import records historical payments without charging the guest again.
 
 ## Website and inbox
