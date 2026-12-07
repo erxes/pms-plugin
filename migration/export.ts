@@ -214,17 +214,19 @@ try {
     counts.menu_products = items.length;
   }
 
-  // Goods sold on their own (a cup, say) become core products, in their categories.
+  // Goods sold on their own (a cup, say) become core products, in their categories and those under them.
   if (workspace.goodsCategoryIds?.length) {
+    const goodsCategoryIds = withChildren(workspace.goodsCategoryIds);
+
     await dump(
       'goods_categories',
-      { _id: { $in: workspace.goodsCategoryIds } },
+      { _id: { $in: goodsCategoryIds } },
       { name: 1 },
       'product_categories',
     );
     await dump(
       'goods',
-      { categoryId: { $in: workspace.goodsCategoryIds }, status: { $ne: 'deleted' } },
+      { categoryId: { $in: goodsCategoryIds }, status: { $ne: 'deleted' } },
       { name: 1, code: 1, categoryId: 1, unitPrice: 1, attachment: 1, tagIds: 1 },
       'products',
     );
