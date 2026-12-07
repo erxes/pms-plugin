@@ -1,5 +1,5 @@
-import type { Icon } from '@tabler/icons-react';
-import { Card, cn } from 'erxes-ui';
+import { IconArrowRight, IconChevronRight, type Icon } from '@tabler/icons-react';
+import { buttonVariants, Card, cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -28,23 +28,46 @@ export const Figure = ({
   wide?: boolean;
   to?: string;
   children?: ReactNode;
-}) => (
-  <div className={cn('flex min-w-0 flex-col gap-1', wide && 'col-span-full')}>
-    {to ? (
-      <Link
-        to={to}
-        className="text-xs wrap-break-word text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+}) => {
+  const body = (
+    <>
+      <span
+        className={cn(
+          'flex items-center gap-0.5 text-xs wrap-break-word',
+          to ? 'font-medium text-primary-text' : 'text-muted-foreground',
+        )}
       >
         {label}
-      </Link>
-    ) : (
-      <span className="text-xs wrap-break-word text-muted-foreground">{label}</span>
-    )}
-    <span className={VALUE_TONES[tone]}>{value}</span>
-    {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
-    {children}
-  </div>
-);
+        {to && (
+          <IconChevronRight
+            aria-hidden
+            className="size-3.5 shrink-0 transition-transform group-hover/figure:translate-x-0.5"
+          />
+        )}
+      </span>
+      <span className={VALUE_TONES[tone]}>{value}</span>
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      {children}
+    </>
+  );
+
+  if (!to)
+    return <div className={cn('flex min-w-0 flex-col gap-1', wide && 'col-span-full')}>{body}</div>;
+
+  // The whole tile is the link, with a frame and hover so it reads as something to press.
+  return (
+    <Link
+      to={to}
+      className={cn(
+        'group/figure -m-2 flex min-w-0 flex-col gap-1 rounded-md border border-transparent p-2 transition-colors',
+        'hover:border-primary/30 hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
+        wide && 'col-span-full',
+      )}
+    >
+      {body}
+    </Link>
+  );
+};
 
 /** A headline figure in its own card, after an icon. */
 export const Metric = ({ icon: Icon, children }: { icon: Icon; children: ReactNode }) => (
@@ -74,21 +97,40 @@ export const Meter = ({ percent, className }: { percent: number; className?: str
   );
 };
 
-/** A titled card that groups figures or a list. `count` follows the title: "Arrivals (2)". */
+/**
+ * A titled card that groups figures or a list. `count` follows the title: "Arrivals (2)".
+ * `icon` marks the card; `to` adds a button to the page it summarises, named `linkLabel`.
+ */
 export const Group = ({
   title,
   count,
   actions,
+  icon: TitleIcon,
+  to,
+  linkLabel,
   children,
 }: {
   title: string;
   count?: number;
   actions?: ReactNode;
+  icon?: Icon;
+  to?: string;
+  linkLabel?: string;
   children: ReactNode;
 }) => (
   <Card className="min-w-0 overflow-hidden">
-    <header className="flex items-center justify-between gap-2 border-b px-4 py-2">
-      <h2 className="min-w-0 text-sm font-semibold wrap-break-word">
+    <header
+      className={cn(
+        'flex items-center justify-between gap-2 border-b px-4 py-2',
+        TitleIcon && 'bg-muted/40',
+      )}
+    >
+      <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold wrap-break-word">
+        {TitleIcon && (
+          <span className="rounded-md bg-primary/10 p-1 text-primary-text">
+            <TitleIcon className="size-4" aria-hidden />
+          </span>
+        )}
         {title}
         {count !== undefined && (
           <>
@@ -97,7 +139,16 @@ export const Group = ({
           </>
         )}
       </h2>
-      {actions}
+      {(actions || to) && (
+        <div className="flex shrink-0 items-center gap-2">
+          {actions}
+          {to && (
+            <Link to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+              {linkLabel ?? title} <IconArrowRight />
+            </Link>
+          )}
+        </div>
+      )}
     </header>
     {children}
   </Card>
