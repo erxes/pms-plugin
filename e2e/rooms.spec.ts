@@ -180,6 +180,7 @@ test('the room list sets the status of ticked rooms and deletes them together', 
   await expect(page.getByText('2 сонгосон')).toBeVisible();
   await page.getByRole('button', { name: 'Төлөв солих' }).click();
   await page.getByRole('menuitem', { name: 'Сул, бохир' }).click();
+  await expect(rowOf('201').getByRole('checkbox')).not.toBeChecked();
   await expect(pms.room.get({ id: first?.id ?? '' })).resolves.toMatchObject({
     status: 'vacant_dirty',
   });
