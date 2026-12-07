@@ -8,6 +8,7 @@ import {
   type TCheckedListType,
   useListFilterParams,
   useOpenRecord,
+  usePageHotkey,
   ViewBar,
 } from 'erxes-ui';
 import { type ComponentProps, type ComponentType, type ReactNode, useMemo } from 'react';
@@ -99,9 +100,13 @@ export const AddButton = ({
   children: string;
 }) => {
   const { openNew } = useOpenRecord();
+  const add = () => openNew(recordType, defaults);
+
+  // `C` adds through the page's main button, not a quieter one beside it.
+  usePageHotkey('c', add, { when: () => !variant });
 
   return (
-    <Button variant={variant} onClick={() => openNew(recordType, defaults)}>
+    <Button variant={variant} onClick={add}>
       <IconPlus />
       {children}
     </Button>
