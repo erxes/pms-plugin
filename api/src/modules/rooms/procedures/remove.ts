@@ -53,6 +53,7 @@ const removeLocked = async (
   tx: Tx,
   member: PluginMember,
   room: Awaited<ReturnType<typeof lockRoom>>,
+  action: 'archive' | 'remove',
 ) => {
   if (room.archivedAt) return false;
 
@@ -66,7 +67,7 @@ const removeLocked = async (
   await lockRoomTypes(tx, [room.roomTypeId]);
   await assertNotReserved(tx, room, today);
 
-  const deleted = !(await hasHistory(tx, room.id));
+  const deleted = action === 'remove' && !(await hasHistory(tx, room.id));
 
   if (deleted) {
     await tx.delete(rooms).where(eq(rooms.id, room.id));
@@ -99,24 +100,27 @@ const removeLocked = async (
   return deleted;
 };
 
-/**
- * Deletes a room nothing ever referred to. One with bookings, stays, housekeeping, maintenance
- * or blocks is archived instead: it stops selling and leaves the lists, and its number is free
- * again, while its history keeps pointing at it. Archiving an archived room does nothing.
- */
-export const remove = writes(PERMISSIONS.roomManage)
-  .use(ofRecord('room'))
-  .route({
-    summary:
-      'Delete a never-used room, or archive one with history; fails while it is booked from today on or occupied',
-  })
-  .input(Within.extend({ id: Id }))
-  .output(z.object({ id: z.string(), deleted: z.boolean() }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const room = await lockRoom(tx, input.id);
+const removeOne = (action: 'archive' | 'remove', summary: string) =>
+  writes(PERMISSIONS.roomManage)
+    .use(ofRecord('room'))
+    .route({ summary })
+    .input(Within.extend({ id: Id }))
+    .output(z.object({ id: z.string(), deleted: z.boolean() }))
+    .handler(async ({ input, context: { tx, member } }) => {
+      const room = await lockRoom(tx, input.id);
 
-    return { id: room.id, deleted: await removeLocked(tx, member, room) };
-  });
+      return { id: room.id, deleted: await removeLocked(tx, member, room, action) };
+    });
+
+export const archive = removeOne(
+  'archive',
+  'Archive a room and stop selling it, even if it has never been used',
+);
+
+export const remove = removeOne(
+  'remove',
+  'Delete a never-used room, or archive one with history; fails while it is booked from today on or occupied',
+);
 
 /**
  * Deletes or archives many of a property's rooms at once, as one change: a room it does not have
@@ -140,7 +144,7 @@ export const removeMany = writes(PERMISSIONS.roomManage)
     let deleted = 0;
 
     await inOrder(ids, async (id) => {
-      if (await removeLocked(tx, member, await lockRoom(tx, id))) deleted += 1;
+      if (await removeLocked(tx, member, await lockRoom(tx, id), 'remove')) deleted += 1;
     });
 
     return { deleted, archived: ids.length - deleted };

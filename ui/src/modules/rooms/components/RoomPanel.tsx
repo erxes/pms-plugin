@@ -1,4 +1,10 @@
-import { IconBarrierBlock, IconCircleDot, IconPlayerPlay, IconTrash } from '@tabler/icons-react';
+import {
+  IconArchive,
+  IconBarrierBlock,
+  IconCircleDot,
+  IconPlayerPlay,
+  IconTrash,
+} from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useConfirm, useRecordPanel } from 'erxes-ui';
@@ -27,7 +33,11 @@ export const RoomTitle = ({ contentId }: TRecordSlotProps) => {
   const room = useOne(contentId);
 
   return (
-    <PanelTitle loading={room.isPending} error={room.error} status={room.data?.state}>
+    <PanelTitle
+      loading={room.isPending}
+      error={room.error}
+      status={room.data?.archivedAt ? 'archived' : room.data?.state}
+    >
       {room.data && t('Room {{number}}', { number: room.data.number })}
     </PanelTitle>
   );
@@ -44,9 +54,9 @@ const useRoomActions = (id: string): PanelAction[] => {
   const release = useMutation(orpc.room.unblock.mutationOptions(useAfterChange()));
   const panel = useRecordPanel();
 
-  const remove = useMutation(
-    orpc.room.remove.mutationOptions(useAfterChange(() => panel?.dismiss())),
-  );
+  const afterRemoval = useAfterChange(() => panel?.dismiss());
+  const archive = useMutation(orpc.room.archive.mutationOptions(afterRemoval));
+  const remove = useMutation(orpc.room.remove.mutationOptions(afterRemoval));
 
   const block = blocks.current;
   const statusable = can('pms.room.status');
@@ -55,6 +65,7 @@ const useRoomActions = (id: string): PanelAction[] => {
   if (!room.data || (!statusable && !manages)) return [];
 
   const number = room.data.number;
+  const canRemove = manages && !room.data.archivedAt;
 
   return [
     {
@@ -74,9 +85,21 @@ const useRoomActions = (id: string): PanelAction[] => {
         }).then(() => block && release.mutate({ id: block.id })),
     },
     {
+      label: t('Archive'),
+      icon: IconArchive,
+      hidden: !canRemove,
+      onClick: () =>
+        void confirm({
+          message: t('archive-room', 'Archive room {{number}}? It will stop accepting bookings.', {
+            number,
+          }),
+          options: confirmLabels,
+        }).then(() => archive.mutate({ id })),
+    },
+    {
       label: t('Delete'),
       icon: IconTrash,
-      hidden: !manages || Boolean(room.data.archivedAt),
+      hidden: !canRemove,
       destructive: true,
       onClick: () =>
         void confirm({

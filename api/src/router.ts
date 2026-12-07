@@ -55,6 +55,7 @@ import { outletProcedures } from '#/modules/restaurant/procedures/outlets.ts';
 import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
 import { remove as removeRoomType } from '#/modules/properties/procedures/removeRoomType.ts';
 import {
+  archive as archiveRoom,
   remove as removeRoom,
   removeMany as removeRooms,
 } from '#/modules/rooms/procedures/remove.ts';
@@ -80,7 +81,13 @@ export const router = {
     removeImported,
   },
   roomType: { ...roomTypeProcedures, remove: removeRoomType },
-  room: { ...roomProcedures, ...blockProcedures, remove: removeRoom, removeMany: removeRooms },
+  room: {
+    ...roomProcedures,
+    ...blockProcedures,
+    archive: archiveRoom,
+    remove: removeRoom,
+    removeMany: removeRooms,
+  },
   ratePlan: ratePlanProcedures,
   rate: rateProcedures,
   restriction: restrictionProcedures,

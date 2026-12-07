@@ -60,6 +60,27 @@ describe('removing a room', () => {
     ]);
   });
 
+  it('keeps a never-used room when explicitly archived', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const id = firstRoom(place);
+
+    await client.room.archive({ id });
+    const archived = await client.room.get({ id });
+
+    expect(archived.archivedAt).toBeInstanceOf(Date);
+    expect(archived.sellable).toBe(false);
+    expect(await numbers(client, place.property.id)).toEqual(['102']);
+    expect(await numbers(client, place.property.id, ARCHIVED)).toEqual(['101']);
+
+    await client.room.archive({ id });
+    expect((await client.room.get({ id })).archivedAt).toEqual(archived.archivedAt);
+    expect((await auditOf(org)).filter(({ target_id }) => target_id === id)).toMatchObject([
+      { action: 'pms.room.archived' },
+    ]);
+  });
+
   it('archives a room with history: it stops selling and leaves the lists, its bookings keep it', async () => {
     const org = newOrg();
     const client = clientAs(org);
@@ -99,40 +120,62 @@ describe('removing a room', () => {
     ]);
   });
 
-  it('refuses a room booked from today on, or with a guest in it', async () => {
+  it.each(['remove', 'archive'] as const)(
+    '%s refuses a booked or occupied room',
+    async (action) => {
+      const client = clientAs(newOrg());
+      const place = await hotel(client);
+      const id = firstRoom(place);
+
+      const booked = await client.reservation.create({
+        ...stayOf(place, 3, 5),
+        roomId: id,
+        confirm: true,
+      });
+
+      await expect(client.room[action]({ id })).rejects.toMatchObject({
+        code: 'ROOM_RESERVED',
+        data: { reservationId: booked.id },
+      });
+
+      await client.reservation.cancel({ id: booked.id, reason: 'Plans changed' });
+      await client.reservation.import(oldStay(place, true));
+
+      await expect(client.room[action]({ id })).rejects.toMatchObject({ code: 'ROOM_OCCUPIED' });
+      await expect(client.room.get({ id })).resolves.toMatchObject({ archivedAt: null });
+    },
+  );
+
+  it('keeps the room sellable if archiving it would overbook its type', async () => {
     const client = clientAs(newOrg());
-    const place = await hotel(client);
+    const place = await hotel(client, 1);
     const id = firstRoom(place);
 
-    const booked = await client.reservation.create({
-      ...stayOf(place, 3, 5),
-      roomId: id,
-      confirm: true,
+    await client.reservation.create({ ...stayOf(place, 3, 5), confirm: true });
+
+    await expect(client.room.archive({ id })).rejects.toMatchObject({ code: 'NO_AVAILABILITY' });
+    await expect(client.room.get({ id })).resolves.toMatchObject({
+      archivedAt: null,
+      sellable: true,
     });
-
-    await expect(client.room.remove({ id })).rejects.toMatchObject({
-      code: 'ROOM_RESERVED',
-      data: { reservationId: booked.id },
-    });
-
-    await client.reservation.cancel({ id: booked.id, reason: 'Plans changed' });
-    await client.reservation.import(oldStay(place, true));
-
-    await expect(client.room.remove({ id })).rejects.toMatchObject({ code: 'ROOM_OCCUPIED' });
-    await expect(client.room.get({ id })).resolves.toMatchObject({ archivedAt: null });
   });
 
-  it('keeps it to its organisation and to members who manage rooms', async () => {
-    const org = newOrg();
-    const place = await hotel(clientAs(org));
-    const id = firstRoom(place);
+  it.each(['remove', 'archive'] as const)(
+    '%s requires room management in the organisation',
+    async (action) => {
+      const org = newOrg();
+      const place = await hotel(clientAs(org));
+      const id = firstRoom(place);
 
-    await expect(clientAs(org, ['pms.property.view']).room.remove({ id })).rejects.toMatchObject({
-      code: 'NOT_ALLOWED',
-    });
-    await expect(clientAs(newOrg()).room.remove({ id })).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    await expect(clientAs(org).room.get({ id })).resolves.toMatchObject({ id });
-  });
+      await expect(clientAs(org, ['pms.property.view']).room[action]({ id })).rejects.toMatchObject(
+        {
+          code: 'NOT_ALLOWED',
+        },
+      );
+      await expect(clientAs(newOrg()).room[action]({ id })).rejects.toMatchObject({
+        code: 'NOT_FOUND',
+      });
+      await expect(clientAs(org).room.get({ id })).resolves.toMatchObject({ id });
+    },
+  );
 });
