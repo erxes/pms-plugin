@@ -1456,7 +1456,7 @@
   "error-REASON_REQUIRED": "Гал тогоо руу илгээсэн тул шалтгаанаа бичнэ үү.",
   "error-QUANTITY_TOO_BIG": "Чекэнд ердөө {{max}} байна. Түүнээс ихийг хувааж болохгүй.",
   "error-TABLE_IN_USE": "Энэ ширээнд {{check}} чек нээлттэй байна. Эхлээд хаана уу.",
-  "error-TAKEN_name": "Ийм нэртэй ширээ аль хэдийн байна.",
+  "error-TAKEN_name": "Ийм нэр аль хэдийн бүртгэлтэй байна. Өөр нэр оруулна уу.",
   "Outlet table": "Ширээ",
   "{{hours}} h {{minutes}} min": "{{hours}} ц {{minutes}} мин",
   "Add tables": "Ширээ нэмэх",
@@ -2102,5 +2102,12 @@
   "staff-property-of": "{{name}}-ийн буудал",
   "staff-description": "Гишүүн бүрийн ажиллах нэг буудлыг сонгоно уу. Буудалгүй гишүүн ямар ч буудлын бүртгэл харахгүй.",
   "staff-empty": "Багийн гишүүн алга",
-  "staff-empty-hint": "Гишүүдийг core-ийн Тохиргоо › Багийн гишүүд хэсгээс урина уу."
+  "staff-empty-hint": "Гишүүдийг core-ийн Тохиргоо › Багийн гишүүд хэсгээс урина уу.",
+  "Delete the tag {{name}}": "«{{name}}» шошгыг устгах",
+  "Delete the tag “{{name}}”?": "«{{name}}» шошгыг устгах уу?",
+  "It is taken off every reservation that has it.": "Энэ шошготой бүх захиалгаас хасагдана.",
+  "Staff pick it on a reservation in every property.": "Ажилтнууд бүх буудлын захиалгад үүнийг сонгож болно.",
+  "Such as VIP or Late arrival": "Жишээ нь VIP эсвэл Орой ирэх",
+  "No tags yet": "Шошго алга",
+  "Tags mark reservations, such as VIP or a late arrival, to find them later.": "Шошгоор захиалгыг VIP, орой ирэх гэх мэтээр тэмдэглээд дараа нь хайж олно."
 }

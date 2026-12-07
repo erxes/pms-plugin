@@ -46,10 +46,11 @@ An organisation can run several properties. Every record a property owns carries
   before input validation: `inProperty()` for the input's `propertyId`, `ofRecord(kind, key)` for
   the property of the record the input names (`ofNote` for notes, `ofSubject` for a note's
   subject), and `acrossProperties` for what spans every property (creating a property, assigning
-  staff, the Channex key, MTO). A member outside the property gets `PROPERTY_ACCESS`; a record of
+  staff, the reservation tag list, the Channex key, MTO). A member outside the property gets `PROPERTY_ACCESS`; a record of
   another property is `NOT_FOUND`, also when its id is sent with this property's `propertyId`.
   What every property shares is listed in `SHARED` (`api/src/modules/access/shared.ts`): the
-  member's own access, the property list (limited to the member's properties), reservation tags,
+  member's own access, the property list (limited to the member's properties), the reservation tag list (each
+  tag's count limited to the member's properties),
   guests (core customers; their stays are filtered per property), the Channex account, core
   portals and the MTO form. `api/src/__tests__/propertyScope.test.ts` walks the router and fails
   on a procedure with neither a guard nor a `SHARED` entry.

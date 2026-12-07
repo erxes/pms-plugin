@@ -20,6 +20,7 @@ export const SETTINGS_PAGES: Record<string, ComponentType> = {
   'room-types': page(() => import('@/properties/pages/RoomTypesPage.tsx'), 'RoomTypesPage'),
   rooms: page(() => import('@/rooms/pages/RoomsPage.tsx'), 'RoomsPage'),
   rates: page(() => import('@/rates/pages/RatesPage.tsx'), 'RatesPage'),
+  tags: page(() => import('@/reservations/pages/TagsPage.tsx'), 'TagsPage'),
   pricing: page(() => import('@/pricing/PricingPage.tsx'), 'PricingPage'),
   services: page(() => import('@/services/pages/ServicesPage.tsx'), 'ServicesPage'),
   outlets: page(() => import('@/restaurant/pages/OutletsPage.tsx'), 'OutletsPage'),

@@ -169,6 +169,14 @@ export const SETTINGS_SECTIONS = [
     action: SETTINGS,
   },
   {
+    id: 'tags',
+    group: 'Bookings',
+    name: 'Tags',
+    icon: IconTags,
+    saves: 'page',
+    action: 'pms.reservation.view',
+  },
+  {
     id: 'tax',
     group: 'Money',
     name: 'Tax and receipts',
