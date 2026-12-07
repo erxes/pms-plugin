@@ -32,6 +32,7 @@ const SETTINGS_GROUPS = [
   'Money',
   'Operations',
   'Connections',
+  'Staff',
 ] as const;
 
 interface SettingsSection {
@@ -62,15 +63,6 @@ export const SETTINGS_SECTIONS = [
     name: 'Room types',
     icon: IconBedFlat,
     saves: 'page',
-    action: 'pms.property.manage',
-  },
-  {
-    id: 'permissions',
-    group: 'Property',
-    name: 'Permissions',
-    icon: IconShieldLock,
-    saves: 'instant',
-    wide: true,
     action: 'pms.property.manage',
   },
   {
@@ -224,6 +216,15 @@ export const SETTINGS_SECTIONS = [
     icon: IconWorld,
     saves: 'instant',
     action: SETTINGS,
+  },
+  {
+    id: 'permissions',
+    group: 'Staff',
+    name: 'Permissions',
+    icon: IconShieldLock,
+    saves: 'instant',
+    wide: true,
+    action: 'pms.property.manage',
   },
 ] as const satisfies SettingsSection[];
 
