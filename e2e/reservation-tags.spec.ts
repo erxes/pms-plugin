@@ -73,11 +73,14 @@ test('settings lists tags with their reservations and adds, renames and deletes 
   await field.press('Escape');
   await expect(field).toBeHidden();
 
-  // The name cell is labelled by its column head and the name.
-  await rowOf(added).getByRole('button', { name: added }).click();
+  // The name cell is labelled by its column head and then the name; the row menu names it too.
+  const nameCell = (name: string) =>
+    rowOf(name).getByRole('button', { name: new RegExp(` ${name}$`) });
+
+  await nameCell(added).click();
   await page.getByRole('textbox').fill(renamed);
   await page.getByRole('textbox').press('Enter');
-  await expect(rowOf(renamed).getByRole('button', { name: renamed })).toBeVisible();
+  await expect(nameCell(renamed)).toBeVisible();
 
   await main.getByRole('button', { name: `«${used.name}» шошгын үйлдлүүд` }).click();
   await page.getByRole('option', { name: 'Устгах' }).click();
