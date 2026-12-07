@@ -13,7 +13,7 @@ import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { useAccess } from '~/lib/access.tsx';
 import type { Inputs, Outputs, ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
 import { useHotelToday } from '~/lib/property.tsx';
 import { useNow } from '~/lib/useNow.ts';
 import { RECORDS } from '~/lib/records.ts';
@@ -66,7 +66,7 @@ const GroupBody = ({
   const { can } = useAccess();
   const today = useHotelToday(group.propertyId);
   const [action, setAction] = useState<'rooming' | 'hold' | 'in' | 'out' | null>(null);
-  const confirm = useMutation(orpc.reservation.confirmGroup.mutationOptions(useAfterSave()));
+  const confirm = useMutation(orpc.reservation.confirmGroup.mutationOptions(useAfterChange()));
 
   const arriving = data.rooms.filter(
     (room) => room.status === 'pending' || room.status === 'confirmed',

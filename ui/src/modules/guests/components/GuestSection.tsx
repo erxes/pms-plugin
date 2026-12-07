@@ -10,7 +10,7 @@ import { PanelForm, RowInput, RowTextarea } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Guest } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { ownOf, personalOf, notFound } from '@/guests/utils/guestProfile.ts';
@@ -79,7 +79,7 @@ const GuestForm = ({ guest }: { guest: Guest }) => {
 const AddAsGuest = ({ customerId }: { customerId: string }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const create = useMutation(orpc.guest.create.mutationOptions(useAfterSave()));
+  const create = useMutation(orpc.guest.create.mutationOptions(useAfterChange()));
 
   const manage = can('pms.guest.manage');
 

@@ -1,6 +1,6 @@
 import { book, openReservation } from './desk.ts';
 import { expect, test } from './fixtures.ts';
-import { expectAccessible, expectMongolian } from './screenChecks.ts';
+import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
 test('the desk adds a tag, finds the reservation by it and removes the assignment', async ({
   page,
@@ -39,6 +39,7 @@ test('settings lists tags with their reservations and adds, renames and deletes 
   page,
   pms,
   hotel,
+  errors,
 }) => {
   const code = hotel.property.code.slice(1);
   const reservation = await book(pms, hotel);
@@ -62,6 +63,7 @@ test('settings lists tags with their reservations and adds, renames and deletes 
   await field.fill(used.name.toLowerCase());
   await field.press('Enter');
   await expect(main).toContainText('Ийм нэр аль хэдийн бүртгэлтэй байна');
+  expectRefused(errors, 409);
   await field.fill(added);
   await field.press('Enter');
   await expect(rowOf(added)).toContainText('0');
@@ -71,10 +73,10 @@ test('settings lists tags with their reservations and adds, renames and deletes 
   await field.press('Escape');
   await expect(field).toBeHidden();
 
-  await main.getByRole('button', { name: added, exact: true }).click();
+  await main.getByRole('button', { name: `Нэр ${added}`, exact: true }).click();
   await page.getByRole('textbox').fill(renamed);
   await page.getByRole('textbox').press('Enter');
-  await expect(main.getByRole('button', { name: renamed, exact: true })).toBeVisible();
+  await expect(main.getByRole('button', { name: `Нэр ${renamed}`, exact: true })).toBeVisible();
 
   await main.getByRole('button', { name: `«${used.name}» шошгын үйлдлүүд` }).click();
   await page.getByRole('option', { name: 'Устгах' }).click();

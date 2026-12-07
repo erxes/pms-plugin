@@ -10,7 +10,7 @@ import { DetailRow, DetailSection, RowInput, RowSelect } from '~/components/Pane
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { TextRow } from '~/components/TextRow.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import {
@@ -146,7 +146,7 @@ const AddElsewhere = ({ item, sold }: { item: OutletItem; sold: Set<string> }) =
     orpc.outlet.list.queryOptions({ input: { propertyId: item.propertyId, active: true } }),
   );
 
-  const add = useMutation(orpc.outlet.addItem.mutationOptions(useAfterSave()));
+  const add = useMutation(orpc.outlet.addItem.mutationOptions(useAfterChange()));
   const others = (outlets.data ?? []).filter((outlet) => !sold.has(outlet.id));
 
   if (!others.length) return null;

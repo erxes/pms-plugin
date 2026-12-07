@@ -13,7 +13,7 @@ import {
   Textarea,
 } from 'erxes-ui';
 import { type ComponentProps, Fragment, type ReactNode, useId, useState } from 'react';
-import { ErrorMessage } from '~/lib/errors.ts';
+import { ErrorMessage, useInvalidField } from '~/lib/errors.ts';
 import { useLabel } from '~/lib/format.ts';
 import { useUnsavedForm } from '~/lib/unsaved.ts';
 import { ErrorText } from './Page.tsx';
@@ -109,6 +109,9 @@ export const PanelForm = ({
   // Cancel starts the rows again: a date, a picker or a switch keeps its value in state,
   // which the form's own reset does not reach.
   const [round, setRound] = useState(0);
+  // Each Save press says its failure again, even one that reads as before.
+  const [tries, setTries] = useState(0);
+  const showInvalid = useInvalidField();
 
   if (readOnly) {
     return (
@@ -122,9 +125,11 @@ export const PanelForm = ({
     <form
       {...unsaved.props}
       className="flex min-h-0 flex-1 flex-col"
+      onInvalidCapture={showInvalid}
       onSubmit={(event) => {
         event.preventDefault();
         unsaved.settle();
+        setTries(tries + 1);
         save(new FormData(event.currentTarget));
       }}
     >
@@ -142,7 +147,7 @@ export const PanelForm = ({
       >
         <Fragment key={round}>{children}</Fragment>
         {next && <p className="pt-2 text-xs text-muted-foreground">{next}</p>}
-        <ErrorText error={error} />
+        <ErrorText error={error} tries={tries} />
       </PanelFormLayout>
     </form>
   );

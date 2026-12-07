@@ -1,5 +1,6 @@
 import { ORPCError } from '@orpc/client';
-import { useFormat } from 'erxes-ui';
+import { toast, useFormat } from 'erxes-ui';
+import { type SyntheticEvent, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useLabel } from './format.ts';
@@ -124,3 +125,87 @@ export const useErrorText = () => {
 
 /** `useErrorText` as a component, for where a failure is shown in place of content. */
 export const ErrorMessage = ({ error }: { error: unknown }) => useErrorText()(error);
+
+let lastToast = { text: '', at: 0 };
+
+/**
+ * A failure as a toast. The same text in the same moment is one failure reported twice (a
+ * mutation's `onError` and the form that prints it), so it shows once; a second press says it again.
+ */
+export const toastError = (text: string) => {
+  const now = Date.now();
+
+  if (text === lastToast.text && now - lastToast.at < 250) return;
+
+  lastToast = { text, at: now };
+  toast({ variant: 'destructive', title: text });
+};
+
+/**
+ * Scrolls a field to the middle of its panel and focuses it, or the control it stands for. A field
+ * on a page or in a section that is still opening has no box yet, so it waits a few frames for one.
+ */
+export const showField = (field: HTMLElement, frames = 30) => {
+  if (field.getClientRects().length === 0 && frames > 0) {
+    requestAnimationFrame(() => showField(field, frames - 1));
+
+    return;
+  }
+
+  field.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  field.focus({ preventScroll: true });
+};
+
+/** A field's label, read from its `<label>`, `aria-label` or the control beside it. */
+const labelOf = (field: HTMLElement) => {
+  const control = field.parentElement?.querySelector('[aria-labelledby]');
+  const labelId = control?.getAttribute('aria-labelledby');
+
+  const text =
+    field.getAttribute('aria-label') ??
+    (field instanceof HTMLInputElement ? field.labels?.[0]?.textContent : null) ??
+    (labelId ? document.getElementById(labelId)?.textContent : null);
+
+  // A required row's label ends in its asterisk.
+  return text?.replace(/\s*\*\s*$/, '').trim();
+};
+
+const isField = (target: EventTarget) =>
+  target instanceof HTMLInputElement ||
+  target instanceof HTMLSelectElement ||
+  target instanceof HTMLTextAreaElement;
+
+/**
+ * `onInvalidCapture` for a native form: the first field the browser refuses is scrolled into
+ * view and named in a toast. The browser marks only a field it can show, and a picked day, a
+ * select or a closed section keeps its value out of sight, so Save would otherwise do nothing.
+ */
+export const useInvalidField = () => {
+  const { t } = useTranslation('pms');
+  const said = useRef(false);
+
+  return (event: SyntheticEvent<HTMLFormElement>) => {
+    const field = event.target;
+
+    // Every refused field fires its own event; the first one is the one to show.
+    if (said.current || !isField(field)) return;
+
+    said.current = true;
+    // A frame later: a closed section opens on the same event, and then the field can show.
+    requestAnimationFrame(() => {
+      said.current = false;
+      showField(field);
+
+      const label = labelOf(field);
+
+      toastError(
+        label
+          ? t('field-invalid', '{{label}}: {{problem}}', {
+              label,
+              problem: field.validationMessage,
+            })
+          : field.validationMessage,
+      );
+    });
+  };
+};

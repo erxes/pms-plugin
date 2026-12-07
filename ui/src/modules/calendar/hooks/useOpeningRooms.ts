@@ -4,7 +4,7 @@ import { atom, useAtom } from 'jotai';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { ActiveProperty } from '~/components/Page.tsx';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
 import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import {
@@ -25,7 +25,7 @@ export const useOpeningRooms = (property: ActiveProperty, canPrice: boolean) => 
   const setRows = (next: OpeningTypeDraft[]) => setDraft({ propertyId: property.id, rows: next });
   const inventory = openingInventory(rows);
 
-  const after = useAfterSave(() =>
+  const after = useAfterChange(() =>
     setDraft((current) => (current?.propertyId === property.id ? null : current)),
   );
 
