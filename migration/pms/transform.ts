@@ -60,6 +60,8 @@ const dayOf = (at: string | Date | null | undefined) => {
 
 const today = arg('--today') ?? new Date(Date.now() + 8 * 3_600_000).toISOString().slice(0, 10);
 
+const cutoverAt = `${today}T00:00:00.000Z`;
+
 const addDays = (day: string, count: number) => {
   const date = new Date(`${day}T00:00:00Z`);
 
@@ -70,11 +72,6 @@ const addDays = (day: string, count: number) => {
 
 const iso = (at: string | null | undefined) => new Date(at ?? Date.now()).toISOString();
 
-/**
- * Old stage → 4.0 status, kept as the hotel left it in 3.0 whatever the dates: an unconfirmed
- * booking stays pending, a guest still marked in house stays checked in. Archiving is noted, not
- * read as cancelling.
- */
 type Phase = 'unconfirmed' | 'confirmed' | 'in_house' | 'stayed' | 'cancelled' | 'waiting';
 
 const STAGES: Record<string, Phase> = {
@@ -101,9 +98,7 @@ const STAGES: Record<string, Phase> = {
   'ebarimt буцаалт': 'cancelled',
 };
 
-const STATUS: Record<Phase, string> = {
-  unconfirmed: 'pending',
-  waiting: 'pending',
+const STATUS = {
   confirmed: 'confirmed',
   in_house: 'checked_in',
   stayed: 'checked_out',
@@ -178,8 +173,17 @@ const imageOf = (
 const conformities = source.conformities;
 const customers = new Map(source.customers.map((row) => [row.id, row]));
 
-const paidSalesInvoices = source.invoices.filter(
+const paidSales = source.invoices.filter(
   (invoice) => invoice.status === 'paid' && salesInvoiceTypes.includes(invoice.contentType ?? ''),
+);
+
+const { creditable: paidSalesInvoices = [], invalid: invalidInvoices = [] } = Object.groupBy(
+  paidSales,
+  (invoice) => {
+    const amount = money(invoice.amount);
+
+    return Number.isSafeInteger(amount) && amount > 0 ? 'creditable' : 'invalid';
+  },
 );
 
 const transactions = source.transactions;
@@ -363,19 +367,12 @@ const paymentsOf = (deal: Deal) =>
       };
     });
 
-/**
- * Whether the booking holds its room in 4.0, so can't sit in the unsellable LEGACY room: a pending
- * one only until its check-in day.
- */
-const holdsRoom = (status: string, checkIn: string) =>
-  status === 'pending' ? checkIn > today : status === 'confirmed' || status === 'checked_in';
-
 /** reservation.archive takes only an ended booking; an archived deal still in house stays listed. */
 const archivable = (status: string, checkOut: string) =>
   status === 'checked_out' ||
   status === 'cancelled' ||
   status === 'no_show' ||
-  ((status === 'pending' || status === 'confirmed') && checkOut < today);
+  (status === 'confirmed' && checkOut < today);
 
 type Payment = ReturnType<typeof paymentsOf>[number];
 
@@ -528,6 +525,24 @@ for (const deal of deals) {
   const guest = guestOf(customerId);
   const payments = paymentsOf(deal);
   const createdAt = iso(deal.createdAt);
+  const unresolved = phase === 'unconfirmed' || phase === 'waiting';
+  const firstPaymentAt = payments.map((payment) => payment.paidAt).toSorted()[0];
+  const resolvedStatus = unresolved ? (firstPaymentAt ? 'confirmed' : 'cancelled') : STATUS[phase];
+  const confirmedAt = unresolved ? (firstPaymentAt ?? null) : createdAt;
+
+  const cancelReason = unresolved
+    ? `Хуучин үе шат: ${stage?.name}. Төлөгдсөн нэхэмжлэх холбогдоогүй тул шилжүүлэхэд цуцлав.`
+    : `Хуучин системд: ${stage?.name}`;
+
+  let cancelledAt = null;
+
+  if (resolvedStatus === 'cancelled') {
+    cancelledAt = unresolved
+      ? createdAt > cutoverAt
+        ? createdAt
+        : cutoverAt
+      : iso(deal.stageChangedDate ?? deal.updatedAt ?? deal.createdAt);
+  }
 
   const kept = roomLines.flatMap((line, index) => {
     const place = placeOf(line);
@@ -539,10 +554,11 @@ for (const deal of deals) {
     const amount = money(line.amount ?? Number(line.unitPrice ?? 0) * Number(line.quantity ?? 1));
 
     // A stay on a room 3.x deleted since is over once its check-out day passed: it ended there.
-    const over = !place?.sold && checkOut < today;
-    const status = over ? (ENDED[STATUS[phase]] ?? STATUS[phase]) : STATUS[phase];
+    // A deposit establishes confirmation, but says nothing about whether the guest showed up.
+    const over = !unresolved && !place?.sold && checkOut < today;
+    const status = over ? (ENDED[resolvedStatus] ?? resolvedStatus) : resolvedStatus;
 
-    if (!place?.sold && holdsRoom(status, checkIn)) {
+    if (!place?.sold && (status === 'confirmed' || status === 'checked_in')) {
       skipped.push({
         deal: deal.id,
         number: deal.number,
@@ -553,7 +569,7 @@ for (const deal of deals) {
     }
 
     return [
-      { line, index, place, checkIn, checkOut, status, amount, ended: status !== STATUS[phase] },
+      { line, index, place, checkIn, checkOut, status, amount, ended: status !== resolvedStatus },
     ];
   });
 
@@ -634,13 +650,10 @@ for (const deal of deals) {
           .filter(Boolean)
           .join('\n')
           .slice(0, 5000),
-        cancelReason: status === 'cancelled' ? `Хуучин системд: ${stage?.name}` : '',
+        cancelReason: status === 'cancelled' ? cancelReason : '',
         createdAt,
-        confirmedAt: status === 'pending' || phase === 'unconfirmed' ? null : createdAt,
-        cancelledAt:
-          status === 'cancelled'
-            ? iso(deal.stageChangedDate ?? deal.updatedAt ?? deal.createdAt)
-            : null,
+        confirmedAt,
+        cancelledAt,
         checkedInAt: stayed ? `${checkIn}T06:00:00.000Z` : null,
         checkedOutAt: status === 'checked_out' ? `${checkOut}T04:00:00.000Z` : null,
         guests: guest ? [guest] : [],
@@ -825,6 +838,7 @@ const plan = {
   menus,
   goods,
   skipped,
+  invalidPaidSalesInvoiceIds: invalidInvoices.map((invoice) => invoice.id),
   unmatchedPaidSalesInvoices,
 };
 
@@ -857,5 +871,6 @@ console.table({
   roomsWithFloor: rooms.filter((room) => room.floor).length,
   goods: goods?.items.length ?? 0,
   skipped: skipped.length,
+  invalidPaidSalesInvoices: invalidInvoices.length,
   unmatchedPaidSalesInvoices,
 });

@@ -52,6 +52,7 @@ export default defineConfig({
   test: {
     reporters: [...configDefaults.reporters, noSkips()],
     projects: [
+      { root: 'migration', test: { name: 'migration', include: ['tests/**/*.test.ts'] } },
       {
         root: 'ui',
         resolve: {

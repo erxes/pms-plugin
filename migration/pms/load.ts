@@ -27,6 +27,12 @@ if (plan.workspace !== workspace.name) {
   throw new Error(`This plan does not belong to the selected PMS workspace (${workspace.name}).`);
 }
 
+if (plan.reservations.some((row) => row.input.status === 'pending')) {
+  throw new Error(
+    `Legacy pending reservations need a new plan. Run pms:transform ${workspace.name} before loading.`,
+  );
+}
+
 const statePath = stateFileOf(folder).path;
 
 const state: z.infer<typeof State> = existsSync(statePath)
@@ -367,6 +373,17 @@ const sameCategory = (name: string, parentId: string | null) => (row: z.infer<ty
 let dishes = 0;
 let dishImages = 0;
 
+// Core product codes are unique across outlets, ignoring case. Reserve the codes of
+// completed imports first so a retry works even if the new snapshot orders dishes differently.
+const dishCodes = new Set<string>();
+
+for (const { items } of plan.menus) {
+  for (const { ref, input } of items) {
+    if (state.ids[`dish:${ref}`] && typeof input.code === 'string')
+      dishCodes.add(input.code.toLowerCase());
+  }
+}
+
 for (const { outlet, categories, items } of plan.menus) {
   const outletId = await once(`outlet:${outlet.ref}`, 'outlet.create', {
     propertyId,
@@ -411,15 +428,20 @@ for (const { outlet, categories, items } of plan.menus) {
 
     if (state.ids[key]) continue;
 
+    const code = typeof item.input.code === 'string' ? item.input.code : undefined;
+    const uniqueCode = code && !dishCodes.has(code.toLowerCase()) ? code : undefined;
+
     if (
       await attempt(key, () =>
         once(key, 'outlet.addItem', {
           outletId,
           ...item.input,
+          code: uniqueCode,
           ...(item.categoryRef ? { categoryId: idOf(`category:${item.categoryRef}`) } : {}),
         }),
       )
     ) {
+      if (uniqueCode) dishCodes.add(uniqueCode.toLowerCase());
       dishes++;
     }
   }
