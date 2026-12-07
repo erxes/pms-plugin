@@ -77,6 +77,46 @@ const TodayBreakdown = ({
   );
 };
 
+const ReportsHeader = ({ to }: { to: string }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <header className="mt-2 flex items-center justify-between gap-2 border-t pt-4">
+      <h2 className="flex items-center gap-2 text-base font-semibold">
+        <IconReportAnalytics className="size-5 text-primary-text" aria-hidden />
+        {t('Reports')}
+      </h2>
+      <Link to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+        {t('All reports')} <IconArrowRight />
+      </Link>
+    </header>
+  );
+};
+
+const NextNights = ({ ahead, to }: { ahead: Outputs['report']['forecast']; to: string }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  return (
+    <Group
+      title={t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count: 7 })}
+      icon={IconCalendarStats}
+      to={to}
+      linkLabel={t('Open report')}
+    >
+      <FigureGrid className="grid-cols-2 @3xl:grid-cols-3">
+        <Figure label={t('Room nights sold')} to={to} value={format.number(ahead.total.sold)} />
+        <Figure label={t('Occupancy')} to={to} value={<Percent value={ahead.total.occupancy} />} />
+        <Figure
+          label={t('Room revenue')}
+          to={to}
+          value={<Money amount={ahead.total.roomRevenue} currency={ahead.currency} />}
+        />
+      </FigureGrid>
+    </Group>
+  );
+};
+
 /** Uses the report figures for the property's day and the following seven nights. */
 export const Performance = ({ propertyId, today }: { propertyId: string; today: string }) => {
   const { t } = useTranslation('pms');
@@ -90,25 +130,12 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
     (a, b) => b.sold - a.sold || a.name.localeCompare(b.name),
   );
 
-  const ahead = forecast.data;
-
   const section = (id: string) =>
     `/pms/reports?${new URLSearchParams({ property: propertyId, section: id, from: today, to: today, days: '7' })}`;
 
   return (
     <section className="flex flex-col gap-4">
-      <header className="mt-2 flex items-center justify-between gap-2 border-t pt-4">
-        <h2 className="flex items-center gap-2 text-base font-semibold">
-          <IconReportAnalytics className="size-5 text-primary-text" aria-hidden />
-          {t('Reports')}
-        </h2>
-        <Link
-          to={section('overview')}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          {t('All reports')} <IconArrowRight />
-        </Link>
-      </header>
+      <ReportsHeader to={section('overview')} />
       <ErrorText error={summary.error ?? sales.error ?? forecast.error} />
       {(summary.isPending || sales.isPending || forecast.isPending) && (
         <Skeleton className="h-24" />
@@ -155,32 +182,7 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
         </Group>
       )}
       <TodayBreakdown types={types} summary={summary.data} section={section} />
-      {ahead && (
-        <Group
-          title={t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count: 7 })}
-          icon={IconCalendarStats}
-          to={section('forecast')}
-          linkLabel={t('Open report')}
-        >
-          <FigureGrid className="grid-cols-2 @3xl:grid-cols-3">
-            <Figure
-              label={t('Room nights sold')}
-              to={section('forecast')}
-              value={format.number(ahead.total.sold)}
-            />
-            <Figure
-              label={t('Occupancy')}
-              to={section('forecast')}
-              value={<Percent value={ahead.total.occupancy} />}
-            />
-            <Figure
-              label={t('Room revenue')}
-              to={section('forecast')}
-              value={<Money amount={ahead.total.roomRevenue} currency={ahead.currency} />}
-            />
-          </FigureGrid>
-        </Group>
-      )}
+      {forecast.data && <NextNights ahead={forecast.data} to={section('forecast')} />}
     </section>
   );
 };

@@ -102,7 +102,7 @@ export const BookingList = <T extends ReservationListed>({
         rowLabel={(row) => row.number}
         grouped={false}
         selectable={false}
-        className="@container [&_[data-record-row]]:h-auto [&_[data-record-row]]:hover:bg-muted/50"
+        className="@container [&_[data-record-row]]:h-auto"
         renderRow={(row) => (
           <Row
             row={row}
