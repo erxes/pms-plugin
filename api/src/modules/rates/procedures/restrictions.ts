@@ -16,6 +16,7 @@ import { restrictionColumns } from '#/modules/rates/services/restrictions.ts';
 import { reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { removeNotesOf } from '#/modules/notes/services/notes.ts';
+import { inOrder } from '#/lib/sequence.ts';
 
 const Restriction = createSelectSchema(rateRestrictions).omit({ orgId: true });
 
@@ -189,7 +190,9 @@ const remove = writes(PERMISSIONS.rateManage)
 /** Deletes many of a property's restrictions at once; one it does not have is NOT_FOUND. */
 const removeMany = writes(PERMISSIONS.rateManage)
   .use(inProperty())
-  .route({ summary: "Delete many of a property's restrictions at once, opening their nights again" })
+  .route({
+    summary: "Delete many of a property's restrictions at once, opening their nights again",
+  })
   .input(z.object({ propertyId: Id, ids: z.array(Id).min(1).max(100) }))
   .output(z.object({ deleted: z.int() }))
   .handler(async ({ input, context: { tx, member } }) => {
@@ -211,7 +214,7 @@ const removeMany = writes(PERMISSIONS.rateManage)
       removed.map((row) => row.id),
     );
 
-    for (const before of removed) await audit(tx, member, before.propertyId, { removed: before });
+    await inOrder(removed, (before) => audit(tx, member, before.propertyId, { removed: before }));
 
     return { deleted: removed.length };
   });

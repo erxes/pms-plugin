@@ -57,38 +57,38 @@ const useRoomActions = (id: string): PanelAction[] => {
   const number = room.data.number;
 
   return [
-        {
-          label: t('Put back in service'),
-          icon: IconPlayerPlay,
-          hidden: !statusable || !block || !isBlockState(room.data.state),
-          onClick: () =>
-            void confirm({
-              message: t(
-                'back-in-service',
-                'Put room {{number}} back in service? It is marked dirty.',
-                {
-                  number,
-                },
-              ),
-              options: confirmLabels,
-            }).then(() => block && release.mutate({ id: block.id })),
-        },
-        {
-          label: t('Delete'),
-          icon: IconTrash,
-          hidden: !manages || Boolean(room.data.archivedAt),
-          destructive: true,
-          onClick: () =>
-            void confirm({
-              message: t(
-                'delete-room',
-                'Delete room {{number}}? A room with bookings or stays is archived instead: it stops selling and its bookings are kept.',
-                { number },
-              ),
-              options: confirmLabels,
-            }).then(() => remove.mutate({ id })),
-        },
-      ];
+    {
+      label: t('Put back in service'),
+      icon: IconPlayerPlay,
+      hidden: !statusable || !block || !isBlockState(room.data.state),
+      onClick: () =>
+        void confirm({
+          message: t(
+            'back-in-service',
+            'Put room {{number}} back in service? It is marked dirty.',
+            {
+              number,
+            },
+          ),
+          options: confirmLabels,
+        }).then(() => block && release.mutate({ id: block.id })),
+    },
+    {
+      label: t('Delete'),
+      icon: IconTrash,
+      hidden: !manages || Boolean(room.data.archivedAt),
+      destructive: true,
+      onClick: () =>
+        void confirm({
+          message: t(
+            'delete-room',
+            'Delete room {{number}}? A room with bookings or stays is archived instead: it stops selling and its bookings are kept.',
+            { number },
+          ),
+          options: confirmLabels,
+        }).then(() => remove.mutate({ id })),
+    },
+  ];
 };
 
 export const RoomActions = ({ contentId }: TRecordSlotProps) => {

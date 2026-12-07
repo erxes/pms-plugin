@@ -26,7 +26,9 @@ export const RestrictionsCommandBar = ({
   return (
     <CommandBar open={ids.length > 0}>
       <CommandBar.Bar>
-        <CommandBar.Value onClose={clear}>{t('{{count}} picked', { count: ids.length })}</CommandBar.Value>
+        <CommandBar.Value onClose={clear}>
+          {t('{{count}} picked', { count: ids.length })}
+        </CommandBar.Value>
         <Separator.Inline />
         <Button
           variant="secondary"

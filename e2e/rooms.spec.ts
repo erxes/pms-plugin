@@ -66,7 +66,7 @@ test('the room list sets the status of ticked rooms and deletes them together', 
 
   await page.goto(`/pms/settings/rooms?property=${hotel.property.id}`);
   const main = page.getByRole('main');
-  const rowOf = (number: string) => main.getByRole('row').filter({ hasText: `${number}` });
+  const rowOf = (number: string) => main.getByRole('row').filter({ hasText: number });
 
   await page.keyboard.press('c');
   await expect(page.locator('form').filter({ hasText: 'Өрөө үүсгэх' })).toBeVisible();

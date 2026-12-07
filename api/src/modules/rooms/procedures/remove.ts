@@ -19,6 +19,7 @@ import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { lockRoom } from '../services/status.ts';
 import { assertNotReserved } from './rooms.ts';
 import { removeNotesOf } from '#/modules/notes/services/notes.ts';
+import { inOrder } from '#/lib/sequence.ts';
 
 /** Whether any row points at the room: what its foreign keys would refuse a delete over. */
 const hasHistory = async (tx: Tx, id: string) => {
@@ -48,7 +49,11 @@ const hasHistory = async (tx: Tx, id: string) => {
 };
 
 /** Deletes or archives one locked room, refusing it while occupied or booked from today on. */
-const removeLocked = async (tx: Tx, member: PluginMember, room: Awaited<ReturnType<typeof lockRoom>>) => {
+const removeLocked = async (
+  tx: Tx,
+  member: PluginMember,
+  room: Awaited<ReturnType<typeof lockRoom>>,
+) => {
   if (room.archivedAt) return false;
 
   if (room.status === 'occupied') {
@@ -124,6 +129,7 @@ export const removeMany = writes(PERMISSIONS.roomManage)
   .output(z.object({ deleted: z.int(), archived: z.int() }))
   .handler(async ({ input, context: { tx, member } }) => {
     const ids = [...new Set(input.ids)].toSorted();
+
     const owned = await tx
       .select({ id: rooms.id })
       .from(rooms)
@@ -133,9 +139,9 @@ export const removeMany = writes(PERMISSIONS.roomManage)
 
     let deleted = 0;
 
-    for (const id of ids) {
+    await inOrder(ids, async (id) => {
       if (await removeLocked(tx, member, await lockRoom(tx, id))) deleted += 1;
-    }
+    });
 
     return { deleted, archived: ids.length - deleted };
   });

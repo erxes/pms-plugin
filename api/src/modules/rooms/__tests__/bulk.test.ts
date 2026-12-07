@@ -36,7 +36,7 @@ describe('acting on many rooms at once', () => {
         status: 'vacant_dirty',
       }),
     ).resolves.toEqual({
-      updated: [second, third].toSorted(),
+      updated: [second ?? '', third ?? ''].toSorted((a, b) => a.localeCompare(b)),
       skipped: [{ id: first, number: '101', reason: 'ROOM_OCCUPIED' }],
     });
     await expect(client.room.get({ id: second ?? '' })).resolves.toMatchObject({
@@ -60,7 +60,7 @@ describe('acting on many rooms at once', () => {
     expect((await client.room.list({ propertyId: place.property.id })).items).toEqual([]);
   });
 
-  it("refuses a room of another property and changes none", async () => {
+  it('refuses a room of another property and changes none', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const here = await hotel(client);
@@ -86,6 +86,7 @@ describe('acting on many rooms at once', () => {
     const client = clientAs(newOrg());
     const here = await hotel(client);
     const there = await hotel(client);
+
     const restrict = (propertyId: string, from: number) =>
       client.restriction.create({
         propertyId,
@@ -93,6 +94,7 @@ describe('acting on many rooms at once', () => {
         dateTo: addDays(today, from + 1),
         stopSell: true,
       });
+
     const a = await restrict(here.property.id, 10);
     const b = await restrict(here.property.id, 20);
     const other = await restrict(there.property.id, 10);
@@ -112,9 +114,11 @@ describe('acting on many rooms at once', () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
+
     const tasks = await Promise.all(
       ids(place).map((roomId) => client.housekeeping.create({ roomId, type: 'deep_clean' })),
     );
+
     const taskIds = tasks.map((task) => task.id);
 
     await expect(

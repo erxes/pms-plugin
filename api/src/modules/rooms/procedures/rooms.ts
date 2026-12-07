@@ -33,6 +33,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { addRooms, RoomNumber, RoomNumbers } from '../services/addRooms.ts';
+import { inOrder } from '#/lib/sequence.ts';
 
 const FOREVER = '9999-12-31';
 
@@ -301,11 +302,14 @@ const setStatusMany = writes(PERMISSIONS.roomStatus)
   .output(
     z.object({
       updated: z.array(z.string()),
-      skipped: z.array(z.object({ id: z.string(), number: z.string(), reason: z.literal('ROOM_OCCUPIED') })),
+      skipped: z.array(
+        z.object({ id: z.string(), number: z.string(), reason: z.literal('ROOM_OCCUPIED') }),
+      ),
     }),
   )
   .handler(async ({ input, context: { tx, member } }) => {
     const ids = [...new Set(input.ids)].toSorted();
+
     const owned = await tx
       .select({ id: rooms.id })
       .from(rooms)
@@ -316,17 +320,17 @@ const setStatusMany = writes(PERMISSIONS.roomStatus)
     const updated: string[] = [];
     const skipped: { id: string; number: string; reason: 'ROOM_OCCUPIED' }[] = [];
 
-    for (const id of ids) {
+    await inOrder(ids, async (id) => {
       const room = await lockRoom(tx, id);
 
       if (room.status === 'occupied') {
         skipped.push({ id, number: room.number, reason: 'ROOM_OCCUPIED' });
-        continue;
+        return;
       }
 
       await changeRoomStatus(tx, member, room, { status: input.status, reason: 'Set by hand' });
       updated.push(id);
-    }
+    });
 
     return { updated, skipped };
   });

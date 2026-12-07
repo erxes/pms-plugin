@@ -54,7 +54,10 @@ import { tableBookingProcedures } from '#/modules/restaurant/procedures/bookings
 import { outletProcedures } from '#/modules/restaurant/procedures/outlets.ts';
 import { blockProcedures } from '#/modules/rooms/procedures/blocks.ts';
 import { remove as removeRoomType } from '#/modules/properties/procedures/removeRoomType.ts';
-import { remove as removeRoom, removeMany as removeRooms } from '#/modules/rooms/procedures/remove.ts';
+import {
+  remove as removeRoom,
+  removeMany as removeRooms,
+} from '#/modules/rooms/procedures/remove.ts';
 import { roomProcedures } from '#/modules/rooms/procedures/rooms.ts';
 import { settingsProcedures } from '#/modules/settings/procedures/settings.ts';
 import { serviceProcedures } from '#/modules/services/procedures/menu.ts';

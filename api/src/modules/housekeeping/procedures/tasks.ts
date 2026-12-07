@@ -24,6 +24,7 @@ import {
   Task,
 } from '../models/model.ts';
 import { complete, inspect, reopen } from '../services/cleaning.ts';
+import { inOrder } from '#/lib/sequence.ts';
 
 const create = callsCore(PERMISSIONS.housekeepingManage)
   .use(ofRecord('room', 'roomId'))
@@ -59,7 +60,11 @@ const create = callsCore(PERMISSIONS.housekeepingManage)
     });
   });
 
-type Assignment = { assigneeId: string | null; priority?: (typeof PRIORITIES)[number]; dueAt?: Date | null };
+type Assignment = {
+  assigneeId: string | null;
+  priority?: (typeof PRIORITIES)[number];
+  dueAt?: Date | null;
+};
 
 /** Assigns one open or in-progress task, notifying a new assignee. */
 const assignLocked = async (
@@ -113,10 +118,13 @@ const cancelLocked = async (tx: Tx, member: PluginMember, id: string) => {
 /** The ids, each once and in order, after checking the property has every one: else NOT_FOUND. */
 const tasksIn = async (tx: Tx, propertyId: string, ids: string[]) => {
   const unique = [...new Set(ids)].toSorted();
+
   const owned = await tx
     .select({ id: housekeepingTasks.id })
     .from(housekeepingTasks)
-    .where(and(inArray(housekeepingTasks.id, unique), eq(housekeepingTasks.propertyId, propertyId)));
+    .where(
+      and(inArray(housekeepingTasks.id, unique), eq(housekeepingTasks.propertyId, propertyId)),
+    );
 
   if (owned.length !== unique.length) found(undefined, 'task');
 
@@ -194,9 +202,9 @@ const assignMany = callsCore(PERMISSIONS.housekeepingManage)
 
       await assertAssignable(tx, assignee, input.propertyId);
 
-      for (const id of ids) {
-        await assignLocked(tx, member, id, { assigneeId: input.assigneeId }, assignee);
-      }
+      await inOrder(ids, (id) =>
+        assignLocked(tx, member, id, { assigneeId: input.assigneeId }, assignee),
+      );
 
       return { ids };
     });
@@ -211,7 +219,7 @@ const cancelMany = writes(PERMISSIONS.housekeepingManage)
   .handler(async ({ input, context: { tx, member } }) => {
     const ids = await tasksIn(tx, input.propertyId, input.ids);
 
-    for (const id of ids) await cancelLocked(tx, member, id);
+    await inOrder(ids, (id) => cancelLocked(tx, member, id));
 
     return { ids };
   });

@@ -97,11 +97,7 @@ const RestrictionTable = ({
     <ListPageContext value={{ icon: IconCalendarOff, action }}>
       <CursorTable
         tableId="pms_rate_restrictions"
-        columns={useColumns(
-          propertyId,
-          (id) => open({ contentType: TYPE, contentId: id }),
-          manage,
-        )}
+        columns={useColumns(propertyId, (id) => open({ contentType: TYPE, contentId: id }), manage)}
         rows={rows}
         loading={list.isPending}
         error={list.error}

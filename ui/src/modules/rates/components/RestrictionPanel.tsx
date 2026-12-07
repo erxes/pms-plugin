@@ -106,7 +106,9 @@ const useRestrictionActions = (contentId: string): PanelAction[] => {
 export const RestrictionActions = ({ contentId }: TRecordSlotProps) => {
   const { t } = useTranslation('pms');
 
-  return <ActionsMenu label={t('Restriction actions')} actions={useRestrictionActions(contentId)} />;
+  return (
+    <ActionsMenu label={t('Restriction actions')} actions={useRestrictionActions(contentId)} />
+  );
 };
 
 export const RestrictionRowActions = ({ id }: { id: string }) => (
