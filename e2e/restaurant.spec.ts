@@ -167,7 +167,14 @@ test('a member who only views checks cannot open one', async ({
   const email = `checks-${hotel.property.code.toLowerCase()}@e2e.test`;
   const password = 'Check-view-test-1';
 
-  await api.users.invite({ email, role: role.key, password, fullName: 'Ресторан харагч' });
+  const member = await api.users.invite({
+    email,
+    role: role.key,
+    password,
+    fullName: 'Ресторан харагч',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

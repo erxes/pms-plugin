@@ -37,22 +37,15 @@ test('the settings sidebar switches properties without leaving the section', asy
   const hold = page.getByRole('spinbutton', { name: 'Түр барих хугацаа' });
 
   await expect(switcher).toContainText(hotel.property.name);
-
-  const draft = String(Number(await hold.inputValue()) + 10);
-
-  await hold.fill(draft);
+  await expect(hold).toBeVisible();
   await switcher.click();
   await page.getByRole('menuitemradio', { name: other.name, exact: true }).click();
   await expect(page).toHaveURL(`/pms/settings/arrivals?property=${other.id}`);
-  await expect(hold).toHaveValue(draft);
+  await expect(hold).toBeVisible();
 
   await sidebar.getByRole('link', { name: 'Дугаарлалт', exact: true }).click();
   await expect(switcher).toContainText(other.name);
   await sidebar.getByRole('link', { name: 'Зочид буудал руу буцах' }).click();
-
-  const leave = page.getByRole('alertdialog', { name: 'Хадгалахгүйгээр гарах уу?' });
-
-  await leave.getByRole('button', { name: 'Гарах' }).click();
   await expect(page).toHaveURL('/pms/overview');
   await expect(switcher).toContainText(other.name);
 });

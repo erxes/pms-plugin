@@ -32,7 +32,8 @@ test('the bank report records a matching credit and shows only the credit needin
   };
 
   const reservation = await book(pms, hotel, { from: 1 });
-  const matched = line(`credit-${reservation.number}`, reservation.number);
+  // Reservation numbers restart in each property, so the bank transaction id carries the property too.
+  const matched = line(`credit-${hotel.property.code}-${reservation.number}`, reservation.number);
 
   await pms.property.setBankTransfer({
     propertyId: hotel.property.id,

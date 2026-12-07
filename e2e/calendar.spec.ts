@@ -265,6 +265,12 @@ test('the open calendar shows a reservation hold as expired, and its room as fre
         roomId: hotel.rooms[0]?.id,
         guest: { firstName: 'Сараа', lastName: 'Дорж' },
       },
+      {
+        roomTypeId: hotel.roomType.id,
+        ratePlanId: hotel.plan.id,
+        roomId: hotel.rooms[1]?.id,
+        guest: { firstName: 'Болд', lastName: 'Бат' },
+      },
     ],
   });
 
@@ -282,7 +288,7 @@ test('the open calendar shows a reservation hold as expired, and its room as fre
   await expect(bar).toBeVisible();
   await expect(bar).not.toHaveAttribute('title', /Барилтын хугацаа дууссан/u);
   await expect(bar).toHaveAttribute('title', /Барилтын хугацаа дууссан/u, { timeout: 75_000 });
-  await expect.poll(free).toBe((before ?? 0) + 1);
+  await expect.poll(free).toBe((before ?? 0) + 2);
 });
 
 test('a click opens a booking from the calendar, and a drag moves it to another room', async ({

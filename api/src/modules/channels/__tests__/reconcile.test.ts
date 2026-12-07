@@ -62,6 +62,9 @@ describe('a connection whose pushes keep failing', () => {
     const connected = await connectedHotel(client, org);
     const { place, key, connection } = connected;
 
+    // Read before the clock moves: 31 minutes later can be tomorrow.
+    const nights = [10, 11, 12].map((day) => daysFromNow(day));
+
     failChannex(key, 'POST /availability', 503);
     await client.reservation.create({ ...stayOf(place, 10, 12), confirm: true });
     await runQueuedJobs(org);
@@ -106,9 +109,7 @@ describe('a connection whose pushes keep failing', () => {
       errorSince: null,
       lastError: null,
     });
-    expect([10, 11, 12].map((day) => availabilityOn(connected, daysFromNow(day)))).toEqual([
-      1, 1, 2,
-    ]);
+    expect(nights.map((night) => availabilityOn(connected, night))).toEqual([1, 1, 2]);
   });
 });
 

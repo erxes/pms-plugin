@@ -116,11 +116,12 @@ export const assigneeOf = (orgId: string, assigneeId: string | null | undefined)
   assigneeId ? colleagueOf(orgId, assigneeId) : Promise.resolve(null);
 
 /** Where another member may work, by the rule the guard applies to a signed-in one. */
+/** Whether a colleague works in every property: owners, admins and `pms.property.all`. */
+export const colleagueWorksEverywhere = (colleague: Colleague) =>
+  isManager(colleague.role) || colleague.allProperties;
+
 export const colleagueMayWorkIn = async (tx: Tx, colleague: Colleague, propertyId: string) =>
-  mayWorkIn(
-    await accessFor(tx, colleague.userId, isManager(colleague.role) || colleague.allProperties),
-    propertyId,
-  );
+  mayWorkIn(await accessFor(tx, colleague.userId, colleagueWorksEverywhere(colleague)), propertyId);
 
 /** Refuses giving a property's work to a member who may not open that property. */
 export const assertAssignable = async (tx: Tx, assignee: Colleague | null, propertyId: string) => {

@@ -38,7 +38,7 @@ const bookChoir = async (page: Page, deposit?: string) => {
   if (!deposit) await form.getByRole('switch', { name: /^Бүлгийн нэгдсэн данс/u }).click();
   // The plan books both rooms as one Standard line; move one of them to a family room.
   const types = form.getByRole('combobox', { name: /^Өрөөний төрөл/u });
-  await expect(types.first()).toHaveText('Стандарт');
+  await expect(types.first()).toHaveText(/^Стандарт/u);
   await form.getByRole('spinbutton', { name: /^Өрөө(?:\s|$)/u }).fill('1');
   await form.getByRole('button', { name: 'Өрөөний төрөл нэмэх' }).click();
   await form.locator('details summary').nth(1).click();
@@ -250,7 +250,15 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
 
   const email = `group-reader-${code.toLowerCase()}@e2e.test`;
   const password = 'Role-scoped-test-1';
-  await api.users.invite({ email, password, role: role.key, fullName: 'Захиалга хянагч' });
+
+  const member = await api.users.invite({
+    email,
+    password,
+    role: role.key,
+    fullName: 'Захиалга хянагч',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await page.context().clearCookies();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

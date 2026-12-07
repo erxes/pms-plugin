@@ -5,14 +5,23 @@ import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 const asMember = async (
   api: ReturnType<typeof coreClient>,
-  code: string,
+  pms: Awaited<ReturnType<typeof pluginClient>>,
+  property: { id: string; code: string },
   permissions: string[],
 ) => {
+  const { code } = property;
   const role = await api.roles.create({ name: `Pricing ${code}`, permissions });
   const email = `pricing-${code.toLowerCase()}@e2e.test`;
   const password = 'Room-price-test-1';
 
-  await api.users.invite({ email, role: role.key, password, fullName: 'Үнийн ажилтан' });
+  const member = await api.users.invite({
+    email,
+    role: role.key,
+    password,
+    fullName: 'Үнийн ажилтан',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });
@@ -93,7 +102,7 @@ test('a rate editor can inspect a draft but cannot publish it', async ({
     settings: { method: 'percent', value: 15 },
   });
 
-  await asMember(api, hotel.property.code, ['pms.property.view', 'pms.rate.manage']);
+  await asMember(api, pms, hotel.property, ['pms.property.view', 'pms.rate.manage']);
   await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByRole('table').getByText(rule.name, { exact: true })).toBeVisible();
   const sidebar = page.getByRole('complementary');
@@ -121,8 +130,9 @@ test('a property viewer cannot administer pricing rules', async ({
   hotel,
   page,
   pluginURL,
+  pms,
 }) => {
-  await asMember(api, hotel.property.code, ['pms.property.view']);
+  await asMember(api, pms, hotel.property, ['pms.property.view']);
 
   await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByText(/Та .* нээх эрхгүй/u)).toBeVisible();

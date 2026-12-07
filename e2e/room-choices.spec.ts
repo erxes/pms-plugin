@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { daysFromNow, saves } from './desk.ts';
 import { expect, test } from './fixtures.ts';
+import { expectRefused } from './screenChecks.ts';
 
 /** Opens a group draft of two Standard rooms, one line each, for tonight. */
 const twoRoomDraft = async (page: Page) => {
@@ -25,7 +26,11 @@ const twoRoomDraft = async (page: Page) => {
 
 test('a room one line of the group draft took leaves the other line, and comes back when changed', async ({
   page,
+  hotel,
 }) => {
+  // The draft books this spec's own property, whose rooms are 201–203.
+  expect(hotel.rooms).toHaveLength(3);
+
   const form = await twoRoomDraft(page);
   const rooms = form.getByRole('combobox', { name: /^Өрөө(?:\s|$)/u });
 
@@ -50,6 +55,7 @@ test('the desk that lost a room to another desk sees which one and picks another
   page,
   pms,
   hotel,
+  errors,
 }) => {
   const form = await twoRoomDraft(page);
   const rooms = form.getByRole('combobox', { name: /^Өрөө(?:\s|$)/u });
@@ -70,6 +76,7 @@ test('the desk that lost a room to another desk sees which one and picks another
 
   await form.getByRole('button', { name: 'Захиалга баталгаажуулах' }).click();
   await expect(form).toContainText(/202 өрөөг .* захиалга эзэлсэн байна/u);
+  expectRefused(errors, 409);
   await expect(form.getByRole('textbox', { name: /^Бүлгийн нэр/u })).toHaveValue(
     'Найрал дууны баг',
   );

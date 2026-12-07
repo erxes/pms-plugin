@@ -26,7 +26,14 @@ test('a menu manager reads hall translations but cannot change them', async ({
   const email = `hall-${hotel.property.code}@e2e.test`;
   const password = 'Hall-view-test-1';
 
-  await api.users.invite({ email, role: role.key, password, fullName: 'Рестораны менежер' });
+  const member = await api.users.invite({
+    email,
+    role: role.key,
+    password,
+    fullName: 'Рестораны менежер',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });
