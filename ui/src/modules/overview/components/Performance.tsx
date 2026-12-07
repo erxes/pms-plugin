@@ -1,19 +1,31 @@
+import {
+  IconArrowRight,
+  IconBed,
+  IconCalendarStats,
+  IconChartBar,
+  IconReportAnalytics,
+  IconRoute,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton, useFormat } from 'erxes-ui';
+import { buttonVariants, Skeleton, useFormat } from 'erxes-ui';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Money, Percent } from '~/components/Cells.tsx';
 import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
+import { propertySearch } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
 const TodayBreakdown = ({
   types,
   summary,
+  section,
 }: {
   types: Outputs['report']['sales']['roomTypes'] | undefined;
   summary: Outputs['report']['summary'] | undefined;
+  section: (id: string) => string;
 }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
@@ -22,7 +34,12 @@ const TodayBreakdown = ({
   return (
     <div className="grid gap-4 @3xl:grid-cols-2">
       {types?.length ? (
-        <Group title={t('Occupancy by room type')}>
+        <Group
+          title={t('Occupancy by room type')}
+          icon={IconBed}
+          to={section('sales')}
+          linkLabel={t('Open report')}
+        >
           <dl className="divide-y px-4">
             {types.map((type) => (
               <div key={type.roomTypeId} className="flex items-center justify-between gap-3 py-2">
@@ -36,7 +53,12 @@ const TodayBreakdown = ({
         </Group>
       ) : null}
       {summary && (
-        <Group title={t('Today’s arrivals by channel')}>
+        <Group
+          title={t('Today’s arrivals by channel')}
+          icon={IconRoute}
+          to={section('channels')}
+          linkLabel={t('Open report')}
+        >
           {summary.channels.length ? (
             <dl className="divide-y px-4">
               {summary.channels.map((channel) => (
@@ -74,13 +96,30 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
     `/pms/reports?${new URLSearchParams({ property: propertyId, section: id, from: today, to: today, days: '7' })}`;
 
   return (
-    <>
+    <section className="flex flex-col gap-4">
+      <header className="mt-2 flex items-center justify-between gap-2 border-t pt-4">
+        <h2 className="flex items-center gap-2 text-base font-semibold">
+          <IconReportAnalytics className="size-5 text-primary-text" aria-hidden />
+          {t('Reports')}
+        </h2>
+        <Link
+          to={section('overview')}
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          {t('All reports')} <IconArrowRight />
+        </Link>
+      </header>
       <ErrorText error={summary.error ?? sales.error ?? forecast.error} />
       {(summary.isPending || sales.isPending || forecast.isPending) && (
         <Skeleton className="h-24" />
       )}
       {summary.data && sales.data && (
-        <Group title={t('Today’s performance')}>
+        <Group
+          title={t('Today’s performance')}
+          icon={IconChartBar}
+          to={section('overview')}
+          linkLabel={t('Open report')}
+        >
           <FigureGrid className="grid-cols-2 @3xl:grid-cols-4">
             <Figure
               label={t('Posted revenue')}
@@ -104,6 +143,7 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
             />
             <Figure
               label={t('Rooms cleaned')}
+              to={`/pms/housekeeping${propertySearch(propertyId)}`}
               value={format.number(summary.data.housekeeping.done)}
             />
             <Figure
@@ -114,10 +154,13 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
           </FigureGrid>
         </Group>
       )}
-      <TodayBreakdown types={types} summary={summary.data} />
+      <TodayBreakdown types={types} summary={summary.data} section={section} />
       {ahead && (
         <Group
           title={t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count: 7 })}
+          icon={IconCalendarStats}
+          to={section('forecast')}
+          linkLabel={t('Open report')}
         >
           <FigureGrid className="grid-cols-2 @3xl:grid-cols-3">
             <Figure
@@ -125,14 +168,19 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
               to={section('forecast')}
               value={format.number(ahead.total.sold)}
             />
-            <Figure label={t('Occupancy')} value={<Percent value={ahead.total.occupancy} />} />
+            <Figure
+              label={t('Occupancy')}
+              to={section('forecast')}
+              value={<Percent value={ahead.total.occupancy} />}
+            />
             <Figure
               label={t('Room revenue')}
+              to={section('forecast')}
               value={<Money amount={ahead.total.roomRevenue} currency={ahead.currency} />}
             />
           </FigureGrid>
         </Group>
       )}
-    </>
+    </section>
   );
 };

@@ -86,7 +86,14 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
         (hasRooms ? (
           <>
             <Headline overview={overview.data} propertyName={property.name} />
-            <RoomTypeSales roomTypes={overview.data.roomTypes} />
+            <RoomTypeSales
+              roomTypes={overview.data.roomTypes}
+              to={
+                can('pms.report.view')
+                  ? `/pms/reports?${new URLSearchParams({ property: property.id, section: 'sales', from: overview.data.today, to: overview.data.today })}`
+                  : undefined
+              }
+            />
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />
