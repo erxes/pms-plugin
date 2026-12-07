@@ -1,7 +1,6 @@
-import { and, asc, eq, gt, inArray, isNull, lt, notExists, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lt, notExists, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
 import { roomBlocks, rooms, roomTypes } from '#/db/schema/property.ts';
 import { holds, reservations, stays } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
@@ -23,25 +22,11 @@ import {
   nightsOfProperty,
   reservationsInRoom,
 } from '#/modules/inventory/queries/availability.ts';
+import { calendarFilters } from '#/modules/inventory/queries/calendar.ts';
 import { Night } from '#/modules/inventory/types/availability.ts';
 import { roomTypeColumns } from '../availability.ts';
 import { fail } from '#/lib/errors.ts';
 import { NoteMark, noteMarksOf } from '#/modules/notes/services/marks.ts';
-
-/** The reservations on the chart's nights, from the first check-in. */
-const bookedIn = (tx: Tx, range: { propertyId: string; from: string; to: string }) =>
-  selectListed(tx)
-    .where(
-      and(
-        eq(reservations.propertyId, range.propertyId),
-        isNull(reservations.archivedAt),
-        lt(reservations.checkIn, range.to),
-        gt(reservations.checkOut, range.from),
-        inArray(reservations.status, ['pending', 'confirmed', 'checked_in', 'checked_out']),
-      ),
-    )
-    .orderBy(asc(reservations.checkIn), asc(reservations.id))
-    .limit(5000);
 
 const grid = reads(PERMISSIONS.reservationView)
   .use(inProperty())
@@ -93,7 +78,18 @@ const grid = reads(PERMISSIONS.reservationView)
     const property = await loadProperty(tx, input.propertyId);
     const { today } = await rulesFor(tx, property);
 
-    const booked = await bookedIn(tx, { propertyId: property.id, from: input.from, to: input.to });
+    const visible = calendarFilters(tx, input);
+
+    const types = await tx
+      .select(roomTypeColumns)
+      .from(roomTypes)
+      .where(visible.roomType)
+      .orderBy(asc(roomTypes.name));
+
+    const booked = await selectListed(tx)
+      .where(visible.booking)
+      .orderBy(asc(reservations.checkIn), asc(reservations.id))
+      .limit(5000);
 
     const marks = await noteMarksOf(
       tx,
@@ -102,15 +98,11 @@ const grid = reads(PERMISSIONS.reservationView)
 
     return {
       today,
-      roomTypes: await tx
-        .select(roomTypeColumns)
-        .from(roomTypes)
-        .where(eq(roomTypes.propertyId, property.id))
-        .orderBy(asc(roomTypes.name)),
+      roomTypes: types,
       rooms: await tx
         .select({ ...roomColumns, state: stateOn(today) })
         .from(rooms)
-        .where(and(eq(rooms.propertyId, property.id), isNull(rooms.archivedAt)))
+        .where(visible.room)
         .orderBy(asc(rooms.building), asc(rooms.floor), asc(rooms.number))
         .limit(2000),
       reservations: booked,
@@ -143,20 +135,10 @@ const grid = reads(PERMISSIONS.reservationView)
           expiresAt: holds.expiresAt,
         })
         .from(holds)
-        .where(
-          and(
-            eq(holds.propertyId, property.id),
-            eq(holds.status, 'active'),
-            gt(holds.expiresAt, sql`now()`),
-            lt(holds.checkIn, input.to),
-            gt(holds.checkOut, input.from),
-          ),
-        ),
-      nights: await nightsOfProperty(tx, {
-        propertyId: property.id,
-        from: input.from,
-        to: input.to,
-      }),
+        .where(visible.hold),
+      nights: types.length
+        ? await nightsOfProperty(tx, { ...input, roomTypeIds: types.map(({ id }) => id) })
+        : [],
       stays: await tx
         .select({ id: stays.id, reservationId: stays.reservationId })
         .from(stays)
