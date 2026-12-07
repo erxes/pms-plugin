@@ -680,6 +680,29 @@ const depthOf = (id: string): number => {
   return parent && !menuRoots.has(parent) ? depthOf(parent) + 1 : 0;
 };
 
+/** Dishes by code, across every outlet: core keeps one product per code, ignoring case. */
+const dishByCode = new Map<string, string>();
+
+/**
+ * 3.x lists some dishes twice, under two categories of one restaurant: the first one stays.
+ * A code another dish already has is dropped, so both dishes move.
+ */
+const oneDishPerCode = <Item extends { input: { name: string; code?: string } }>(item: Item) => {
+  const code = item.input.code?.toLowerCase();
+
+  if (!code) return [item];
+
+  const name = dishByCode.get(code);
+
+  if (name === undefined) {
+    dishByCode.set(code, item.input.name);
+
+    return [item];
+  }
+
+  return name === item.input.name ? [] : [{ ...item, input: { ...item.input, code: undefined } }];
+};
+
 // Each restaurant category is an outlet; its subcategories group its dishes.
 const menus = source.menuCategories
   .filter((root) => menuRoots.has(root.id))
@@ -697,7 +720,8 @@ const menus = source.menuCategories
         },
         image: imageOf(product.attachment),
       }))
-      .filter((item) => item.input.name && item.input.price > 0);
+      .filter((item) => item.input.name && item.input.price > 0)
+      .flatMap(oneDishPerCode);
 
     // Only the categories that lead to a dish, parents first.
     const used = new Set<string>();
