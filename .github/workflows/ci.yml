@@ -21,12 +21,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  # deploy/docker-compose.yml runs this tag; the images job builds it.
-  PMS_IMAGE: pms-plugin:ci
-  # Off the usual ports, so the stack starts on a self-hosted runner that runs other stacks.
-  UI_PORT: 18080
-  PMS_PORT: 13399
-  APP_URL: http://localhost:18080
+  # deploy/docker-compose.yml runs this tag; the images job builds it. Self-hosted runners
+  # share one Docker host, so each run has its own tag and its own compose project.
+  PMS_IMAGE: pms-plugin:ci-${{ github.run_id }}
+  COMPOSE_PROJECT_NAME: pms-ci-${{ github.run_id }}
 
 jobs:
   static:
@@ -63,13 +61,14 @@ jobs:
           POSTGRES_USER: ci
           POSTGRES_PASSWORD: ci-only-password
           POSTGRES_DB: postgres
-        ports: ['5432:5432']
+        # Any free host port: other jobs on a self-hosted runner's host run their own Postgres.
+        ports: ['5432']
         options: >-
           --health-cmd "pg_isready -U ci"
           --health-interval 5s --health-timeout 3s --health-retries 20
-    env:
-      DATA_TEST_URL: postgres://ci:ci-only-password@127.0.0.1:5432/postgres
     steps:
+      - name: Address of the job's Postgres
+        run: echo "DATA_TEST_URL=postgres://ci:ci-only-password@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/postgres" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@v7
@@ -95,10 +94,13 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Remove CI images older than three days
+        if: runner.environment == 'self-hosted'
+        run: docker image prune --all --force --filter label=pms-ci=true --filter until=72h
       - name: Build the image
         run: |
           pnpm image:context
-          docker build --build-arg VERSION=${{ github.sha }} -t "$PMS_IMAGE" .
+          docker build --build-arg VERSION=${{ github.sha }} --label pms-ci=true -t "$PMS_IMAGE" .
       - name: No HIGH or CRITICAL vulnerabilities that have a fix
         env:
           TRIVY_IMAGE: aquasec/trivy:0.76.2@sha256:8f6bb947dbc528902e11f2f5be52f7b519f6a39d5d148f41166f2040499768fb
@@ -107,6 +109,17 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache/trivy \
             "$TRIVY_IMAGE" \
             image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 --no-progress "$PMS_IMAGE"
+      - name: Ports of this runner
+        # Off the usual ports and apart per runner (vps-1, vps-2, ...), as self-hosted runners
+        # share one Docker host.
+        run: |
+          slot=$(printf '%s' "$RUNNER_NAME" | tr -cd 0-9 | tail -c 3)
+          slot=$((10#${slot:-0}))
+          {
+            echo "UI_PORT=$((18080 + slot * 10))"
+            echo "PMS_PORT=$((13399 + slot * 10))"
+            echo "APP_URL=http://localhost:$((18080 + slot * 10))"
+          } >> "$GITHUB_ENV"
       - name: Start core's stack with the plugin
         run: |
           deploy/make-secrets.sh
@@ -151,6 +164,17 @@ jobs:
         uses: actions/download-artifact@v8
         with:
           name: pms-image
+      - name: Ports of this runner
+        # Off the usual ports and apart per runner (vps-1, vps-2, ...), as self-hosted runners
+        # share one Docker host.
+        run: |
+          slot=$(printf '%s' "$RUNNER_NAME" | tr -cd 0-9 | tail -c 3)
+          slot=$((10#${slot:-0}))
+          {
+            echo "UI_PORT=$((18080 + slot * 10))"
+            echo "PMS_PORT=$((13399 + slot * 10))"
+            echo "APP_URL=http://localhost:$((18080 + slot * 10))"
+          } >> "$GITHUB_ENV"
       - name: Start core's stack with the plugin
         run: |
           [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
