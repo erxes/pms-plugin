@@ -1,81 +1,124 @@
-import { IconCalendarEvent, IconLabel, IconTrash } from '@tabler/icons-react';
+import { IconCalendarEvent, IconCalendarPlus, IconLabel, IconTrash } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, type RecordTableColumnDef, TextField, useConfirm } from 'erxes-ui';
+import {
+  Combobox,
+  Command,
+  Popover,
+  RecordTable,
+  RecordTableInlineCell,
+  type RecordTableColumnDef,
+  TextField,
+  useFormat,
+} from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { column, TextCell } from '~/components/RecordList.tsx';
-import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { TagColorPicker, TagDot } from '@/reservations/components/tags/TagSwatch.tsx';
+import { useDeleteTags } from '@/reservations/components/tags/useDeleteTags.ts';
 import type { ReservationTag } from '@/reservations/types/tags.ts';
 
-const DeleteCell = ({ tag }: { tag: ReservationTag }) => {
+const MoreCell = ({ tag }: { tag: ReservationTag }) => {
   const { t } = useTranslation('pms');
-  const { confirm } = useConfirm();
-  const labels = useConfirmLabels();
-  const remove = useMutation(orpc.reservation.deleteTag.mutationOptions(useAfterChange()));
+  const remove = useDeleteTags();
 
   return (
-    <Button
-      variant="cell"
-      size="icon"
-      tone="muted"
-      className="h-full w-full"
-      aria-label={t('Delete the tag {{name}}', { name: tag.name })}
-      disabled={remove.isPending}
-      onClick={() => {
-        void confirm({
-          message: t('Delete the tag “{{name}}”?', { name: tag.name }),
-          options: {
-            ...labels,
-            description: t('It is taken off every reservation that has it.'),
-            okLabel: t('Delete'),
-          },
-        }).then(() => remove.mutate({ id: tag.id }));
-      }}
-    >
-      <IconTrash className="size-4" />
-    </Button>
+    <Popover>
+      <Popover.Trigger
+        render={
+          <RecordTable.MoreButton
+            className="h-full w-full"
+            aria-label={t('Actions for the tag {{name}}', { name: tag.name })}
+          />
+        }
+      />
+      <Combobox.Content>
+        <Command shouldFilter={false}>
+          <Command.List>
+            <Command.Item
+              value="delete"
+              variant="destructive"
+              disabled={remove.isPending}
+              onSelect={() => remove.confirm([tag])}
+            >
+              <IconTrash /> {t('Delete')}
+            </Command.Item>
+          </Command.List>
+        </Command>
+      </Combobox.Content>
+    </Popover>
   );
 };
 
-const NameField = ({ tag }: { tag: ReservationTag }) => {
+const NameCell = ({ tag }: { tag: ReservationTag }) => {
   const { t } = useTranslation('pms');
-  const rename = useMutation(orpc.reservation.renameTag.mutationOptions(useAfterChange()));
+  const update = useMutation(orpc.reservation.updateTag.mutationOptions(useAfterChange()));
 
   return (
-    <TextField
-      scope={`pms-tags.${tag.id}.name`}
-      value={tag.name}
-      placeholder={t('Tag name')}
-      onSave={(next) => {
-        const name = next.trim();
+    <div className="flex h-full items-center gap-1 pl-1.5">
+      <TagColorPicker
+        color={tag.color}
+        disabled={update.isPending}
+        onChange={(color) => update.mutate({ id: tag.id, color })}
+      />
+      <div className="min-w-0 flex-1">
+        <TextField
+          scope={`pms-tags.${tag.id}.name`}
+          value={tag.name}
+          placeholder={t('Tag name')}
+          onSave={(next) => {
+            const name = next.trim();
 
-        if (name && name !== tag.name) rename.mutate({ id: tag.id, name });
-      }}
-    />
+            if (name && name !== tag.name) update.mutate({ id: tag.id, name });
+          }}
+        />
+      </div>
+    </div>
   );
 };
 
-/** The tags table: names edited in place and a delete button for who may change the list. */
+const CreatedCell = ({ tag }: { tag: ReservationTag }) => {
+  const format = useFormat();
+
+  return <TextCell>{format.date(tag.createdAt)}</TextCell>;
+};
+
+/**
+ * The tags table. Who may change the list ticks tags to delete them together, recolours and
+ * renames them in place, and deletes one from its row menu.
+ */
 export const useTagColumns = (manages: boolean): RecordTableColumnDef<ReservationTag>[] => {
   const { t } = useTranslation('pms');
 
   return [
     ...(manages
       ? [
+          RecordTable.checkboxColumnOf<ReservationTag>(),
           {
             id: 'more',
             header: () => null,
-            cell: ({ row }) => <DeleteCell tag={row.original} />,
+            cell: ({ row }) => <MoreCell tag={row.original} />,
             size: 33,
           } satisfies RecordTableColumnDef<ReservationTag>,
         ]
       : []),
     column<ReservationTag>('name', t('Name'), IconLabel, 280, (tag) =>
-      manages ? <NameField tag={tag} /> : <TextCell>{tag.name}</TextCell>,
+      manages ? (
+        <NameCell tag={tag} />
+      ) : (
+        <RecordTableInlineCell>
+          <span className="flex min-w-0 items-center gap-2">
+            <TagDot color={tag.color} />
+            <span className="truncate">{tag.name}</span>
+          </span>
+        </RecordTableInlineCell>
+      ),
     ),
     column<ReservationTag>('reservations', t('Reservations'), IconCalendarEvent, 140, (tag) => (
       <TextCell align="end">{tag.reservations}</TextCell>
+    )),
+    column<ReservationTag>('createdAt', t('Created'), IconCalendarPlus, 160, (tag) => (
+      <CreatedCell tag={tag} />
     )),
   ];
 };

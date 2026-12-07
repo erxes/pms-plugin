@@ -28,7 +28,7 @@ describe('reservation tags', () => {
       { id: second.id, tags: [tag] },
     ]);
     await expect(client.reservation.get({ id: first.id })).resolves.toMatchObject({ tags: [] });
-    await expect(client.reservation.listTags({})).resolves.toEqual({
+    await expect(client.reservation.listTags({})).resolves.toMatchObject({
       data: [{ ...tag, reservations: 1 }],
     });
   });
@@ -64,33 +64,48 @@ describe('reservation tags', () => {
     const place = await hotel(client);
     const reservation = await client.reservation.create(stayOf(place, 0, 1));
     const vip = await client.reservation.createTag({ name: ' VIP ' });
-    const late = await client.reservation.createTag({ name: 'Late arrival' });
+    const late = await client.reservation.createTag({ name: 'Late arrival', color: '#F59E0B' });
+    const spare = await client.reservation.createTag({ name: 'Spare' });
+
+    expect(late.color).toBe('#f59e0b');
+    expect(spare.color).toBeNull();
+    await expect(client.reservation.createTag({ name: 'Red', color: 'red' })).rejects.toMatchObject(
+      {
+        code: 'BAD_REQUEST',
+      },
+    );
 
     await client.reservation.addTag({ reservationId: reservation.id, tagId: vip.id });
     await expect(client.reservation.createTag({ name: 'vip' })).rejects.toMatchObject({
       code: 'TAKEN',
       data: { field: 'name' },
     });
-    await expect(client.reservation.renameTag({ id: late.id, name: 'VIP' })).rejects.toMatchObject({
+    await expect(client.reservation.updateTag({ id: late.id, name: 'VIP' })).rejects.toMatchObject({
       code: 'TAKEN',
     });
 
-    const renamed = await client.reservation.renameTag({ id: vip.id, name: 'Guest of honour' });
+    const renamed = await client.reservation.updateTag({ id: vip.id, name: 'Guest of honour' });
 
-    expect(renamed).toEqual({ id: vip.id, name: 'Guest of honour' });
+    expect(renamed).toEqual({ id: vip.id, name: 'Guest of honour', color: null });
+    await expect(client.reservation.updateTag({ id: late.id, color: '#10b981' })).resolves.toEqual({
+      ...late,
+      color: '#10b981',
+    });
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       tags: [renamed],
     });
 
-    await client.reservation.deleteTag({ id: vip.id });
+    await expect(client.reservation.deleteTags({ ids: [vip.id, spare.id] })).resolves.toEqual({
+      deleted: 2,
+    });
 
     await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
       tags: [],
     });
-    await expect(client.reservation.listTags({})).resolves.toEqual({
-      data: [{ ...late, reservations: 0 }],
+    await expect(client.reservation.listTags({})).resolves.toMatchObject({
+      data: [{ ...late, color: '#10b981', reservations: 0 }],
     });
-    await expect(client.reservation.deleteTag({ id: vip.id })).rejects.toMatchObject({
+    await expect(client.reservation.deleteTags({ ids: [vip.id] })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });
   });
@@ -110,17 +125,17 @@ describe('reservation tags', () => {
 
     const staff = await staffIn(org, first.property.id);
 
-    await expect(owner.reservation.listTags({})).resolves.toEqual({
+    await expect(owner.reservation.listTags({})).resolves.toMatchObject({
       data: [{ ...tag, reservations: 2 }],
     });
-    await expect(staff.reservation.listTags({})).resolves.toEqual({
+    await expect(staff.reservation.listTags({})).resolves.toMatchObject({
       data: [{ ...tag, reservations: 1 }],
     });
 
     for (const change of [
       () => staff.reservation.createTag({ name: 'Late' }),
-      () => staff.reservation.renameTag({ id: tag.id, name: 'Late' }),
-      () => staff.reservation.deleteTag({ id: tag.id }),
+      () => staff.reservation.updateTag({ id: tag.id, name: 'Late' }),
+      () => staff.reservation.deleteTags({ ids: [tag.id] }),
     ]) {
       await expect(change()).rejects.toMatchObject({ code: 'PROPERTY_ACCESS' });
     }

@@ -1,75 +1,95 @@
-import { IconPlus } from '@tabler/icons-react';
+import { IconCheck, IconPlus, IconX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Dialog, Input, Label } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { Button, Input, Kbd, Spinner } from 'erxes-ui';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { nextTagColor, TagColorPicker } from '@/reservations/components/tags/TagSwatch.tsx';
 
-/** A button that asks for a new tag's name and adds it to the list. */
-export const AddTag = () => {
+/** Opens the new-tag row; `C` does the same anywhere on the page. */
+export const AddTagButton = ({ onClick }: { onClick: () => void }) => {
   const { t } = useTranslation('pms');
-  const nameId = useId();
-  const [open, setOpen] = useState(false);
+
+  return (
+    <Button onClick={onClick}>
+      <IconPlus />
+      {t('Add tag')}
+      <Kbd className="hidden lg:block" aria-hidden>
+        C
+      </Kbd>
+    </Button>
+  );
+};
+
+/**
+ * A row above the list for a new tag's colour and name. Enter adds it and leaves the row open
+ * for the next one; Escape closes it.
+ */
+export const NewTagRow = ({ count, onClose }: { count: number; onClose: () => void }) => {
+  const { t } = useTranslation('pms');
   const [name, setName] = useState('');
+  const [color, setColor] = useState(nextTagColor(count));
+  const field = useRef<HTMLInputElement>(null);
+
+  useEffect(() => field.current?.focus(), []);
 
   const create = useMutation(
     orpc.reservation.createTag.mutationOptions(
       useAfterSave(() => {
-        setOpen(false);
         setName('');
+        setColor(nextTagColor(count + 1));
       }),
     ),
   );
 
   return (
-    <>
-      <Button onClick={() => setOpen(true)}>
-        <IconPlus />
-        {t('Add tag')}
-      </Button>
-      <Dialog
-        open={open}
-        onOpenChange={(next) => {
-          setOpen(next);
-          create.reset();
-        }}
-      >
-        <Dialog.Content className="sm:max-w-sm">
-          <form
-            className="flex flex-col gap-4"
-            onSubmit={(event) => {
-              event.preventDefault();
+    <form
+      className="mx-3 mt-3 flex flex-col gap-1 rounded-lg border bg-background p-1.5 shadow-xs"
+      onSubmit={(event) => {
+        event.preventDefault();
 
-              if (name.trim()) create.mutate({ name });
-            }}
-          >
-            <Dialog.Header>
-              <Dialog.Title>{t('Add tag')}</Dialog.Title>
-              <Dialog.Description>
-                {t('Staff pick it on a reservation in every property.')}
-              </Dialog.Description>
-            </Dialog.Header>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={nameId}>{t('Tag name')}</Label>
-              <Input
-                id={nameId}
-                value={name}
-                maxLength={80}
-                placeholder={t('Such as VIP or Late arrival')}
-                onChange={(event) => setName(event.target.value)}
-              />
-              {create.error && <ErrorText error={create.error} />}
-            </div>
-            <Dialog.Footer>
-              <Button type="submit" disabled={!name.trim() || create.isPending}>
-                {t('Add')}
-              </Button>
-            </Dialog.Footer>
-          </form>
-        </Dialog.Content>
-      </Dialog>
-    </>
+        if (name.trim() && !create.isPending) create.mutate({ name, color });
+      }}
+    >
+      <div className="flex items-center gap-1.5">
+        <TagColorPicker color={color} onChange={setColor} />
+        <Input
+          ref={field}
+          aria-label={t('Tag name')}
+          variant="flush"
+          className="min-w-0 flex-1"
+          value={name}
+          maxLength={80}
+          placeholder={t('Such as VIP or Late arrival')}
+          onChange={(event) => {
+            setName(event.target.value);
+            create.reset();
+          }}
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') onClose();
+          }}
+        />
+        <Button type="submit" size="sm" disabled={!name.trim() || create.isPending}>
+          {create.isPending ? <Spinner size="sm" /> : <IconCheck />}
+          {t('Add')}
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('dismiss', 'Never mind')}
+          onClick={onClose}
+        >
+          <IconX />
+        </Button>
+      </div>
+      {create.error && (
+        <div className="px-1.5">
+          <ErrorText error={create.error} />
+        </div>
+      )}
+    </form>
   );
 };

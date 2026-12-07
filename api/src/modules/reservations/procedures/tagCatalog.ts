@@ -1,4 +1,4 @@
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { uniqueViolation } from '#/db/client.ts';
@@ -9,7 +9,7 @@ import { Id } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '#/modules/access/scope.ts';
 import { accessibleProperties, accessOf } from '#/modules/access/services/access.ts';
-import { Tag, TagName, tagColumns } from '../models/tags.ts';
+import { Tag, TagColor, TagName, tagColumns } from '../models/tags.ts';
 
 const nameTaken = (error: unknown): never => {
   if (uniqueViolation(error) === 'pms_tags_org_name_key') {
@@ -24,13 +24,17 @@ const listTags = reads(PERMISSIONS.reservationView)
     summary: 'List labels available for reservations, by name, with how many of yours carry each',
   })
   .input(z.object({}).default({}))
-  .output(z.object({ data: z.array(Tag.extend({ reservations: z.number().int() })) }))
+  .output(
+    z.object({
+      data: z.array(Tag.extend({ createdAt: z.date(), reservations: z.number().int() })),
+    }),
+  )
   .handler(async ({ context: { tx, member } }) => {
     const mine = accessibleProperties(await accessOf(tx, member), reservations.propertyId);
 
     return {
       data: await tx
-        .select({ ...tagColumns, reservations: count(reservations.id) })
+        .select({ ...tagColumns, createdAt: tags.createdAt, reservations: count(reservations.id) })
         .from(tags)
         .leftJoin(reservationTags, eq(reservationTags.tagId, tags.id))
         .leftJoin(reservations, and(eq(reservations.id, reservationTags.reservationId), mine))
@@ -43,46 +47,48 @@ const listTags = reads(PERMISSIONS.reservationView)
 const createTag = writes(PERMISSIONS.reservationManage)
   .use(acrossProperties)
   .route({ summary: 'Add a label reservations can carry' })
-  .input(z.object({ name: TagName }))
+  .input(z.object({ name: TagName, color: TagColor.optional() }))
   .output(Tag)
   .handler(async ({ input, context: { tx, member } }) => {
     const [tag] = await tx
       .insert(tags)
-      .values({ orgId: member.orgId, name: input.name })
+      .values({ orgId: member.orgId, name: input.name, color: input.color })
       .returning(tagColumns)
       .catch(nameTaken);
 
     return found(tag, 'tag');
   });
 
-const renameTag = writes(PERMISSIONS.reservationManage)
+const updateTag = writes(PERMISSIONS.reservationManage)
   .use(acrossProperties)
-  .route({ summary: 'Rename a label on every reservation that carries it' })
-  .input(z.object({ id: Id, name: TagName }))
+  .route({ summary: 'Rename or recolour a label on every reservation that carries it' })
+  .input(z.object({ id: Id, name: TagName.optional(), color: TagColor.optional() }))
   .output(Tag)
-  .handler(async ({ input, context: { tx } }) => {
+  .handler(async ({ input: { id, name, color }, context: { tx } }) => {
     const [tag] = await tx
       .update(tags)
-      .set({ name: input.name, updatedAt: new Date() })
-      .where(eq(tags.id, input.id))
+      .set({ name, color, updatedAt: new Date() })
+      .where(eq(tags.id, id))
       .returning(tagColumns)
       .catch(nameTaken);
 
     return found(tag, 'tag');
   });
 
-const deleteTag = writes(PERMISSIONS.reservationManage)
+const deleteTags = writes(PERMISSIONS.reservationManage)
   .use(acrossProperties)
-  .route({ summary: 'Delete a label and take it off every reservation' })
-  .input(z.object({ id: Id }))
-  .output(z.object({ ok: z.literal(true) }))
+  .route({ summary: 'Delete labels and take them off every reservation' })
+  .input(z.object({ ids: z.array(Id).min(1).max(100) }))
+  .output(z.object({ deleted: z.number().int() }))
   .handler(async ({ input, context: { tx } }) => {
-    found(
-      (await tx.delete(tags).where(eq(tags.id, input.id)).returning({ id: tags.id }))[0],
-      'tag',
-    );
+    const deleted = await tx
+      .delete(tags)
+      .where(inArray(tags.id, input.ids))
+      .returning({ id: tags.id });
 
-    return { ok: true };
+    found(deleted[0], 'tag');
+
+    return { deleted: deleted.length };
   });
 
-export const tagCatalogProcedures = { listTags, createTag, renameTag, deleteTag };
+export const tagCatalogProcedures = { listTags, createTag, updateTag, deleteTags };

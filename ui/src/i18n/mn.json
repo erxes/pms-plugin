@@ -2103,11 +2103,13 @@
   "staff-description": "Гишүүн бүрийн ажиллах нэг буудлыг сонгоно уу. Буудалгүй гишүүн ямар ч буудлын бүртгэл харахгүй.",
   "staff-empty": "Багийн гишүүн алга",
   "staff-empty-hint": "Гишүүдийг core-ийн Тохиргоо › Багийн гишүүд хэсгээс урина уу.",
-  "Delete the tag {{name}}": "«{{name}}» шошгыг устгах",
   "Delete the tag “{{name}}”?": "«{{name}}» шошгыг устгах уу?",
-  "It is taken off every reservation that has it.": "Энэ шошготой бүх захиалгаас хасагдана.",
-  "Staff pick it on a reservation in every property.": "Ажилтнууд бүх буудлын захиалгад үүнийг сонгож болно.",
   "Such as VIP or Late arrival": "Жишээ нь VIP эсвэл Орой ирэх",
   "No tags yet": "Шошго алга",
-  "Tags mark reservations, such as VIP or a late arrival, to find them later.": "Шошгоор захиалгыг VIP, орой ирэх гэх мэтээр тэмдэглээд дараа нь хайж олно."
+  "Tags mark reservations, such as VIP or a late arrival, to find them later.": "Шошгоор захиалгыг VIP, орой ирэх гэх мэтээр тэмдэглээд дараа нь хайж олно.",
+  "Tag colour": "Шошгын өнгө",
+  "Actions for the tag {{name}}": "«{{name}}» шошгын үйлдлүүд",
+  "tags-delete-many": "{{count}} шошго устгах уу?",
+  "tags-delete-carried": "Таны {{count}} захиалгаас хасагдана.",
+  "No reservation of yours carries them.": "Таны захиалгуудад эдгээр шошго байхгүй."
 }
