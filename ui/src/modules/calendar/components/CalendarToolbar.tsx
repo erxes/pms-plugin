@@ -27,16 +27,16 @@ export const CalendarLegend = () => {
 const RoomTypeFilter = ({ types, type, onType }: Pick<Filters, 'types' | 'type' | 'onType'>) => {
   const { t } = useTranslation('pms');
 
-  const all = t('All room types');
+  const selected = types.find(({ id }) => id === type);
 
   return (
     types.length > 1 && (
-      <Select value={type} onValueChange={(value) => onType(value ?? 'all')}>
+      <Select value={selected?.id ?? 'all'} onValueChange={(value) => onType(value ?? 'all')}>
         <Select.Trigger aria-label={t('Room type')} className="w-fit max-w-full">
-          <Select.Value>{types.find(({ id }) => id === type)?.name ?? all}</Select.Value>
+          <Select.Value>{selected?.name ?? t('All room types')}</Select.Value>
         </Select.Trigger>
         <Select.Content>
-          <Select.Item value="all">{all}</Select.Item>
+          <Select.Item value="all">{t('All room types')}</Select.Item>
           {types.map(({ id, name }) => (
             <Select.Item key={id} value={id}>
               {name}
