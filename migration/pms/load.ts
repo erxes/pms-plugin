@@ -359,6 +359,10 @@ for (const type of plan.roomTypes) {
 
 const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
 
+/** Core keeps one category per name under a parent, ignoring case. */
+const sameCategory = (name: string, parentId: string | null) => (row: z.infer<typeof Category>) =>
+  row.name.trim().toLowerCase() === name.trim().toLowerCase() && row.parentId === parentId;
+
 // The menus: core holds their categories, each PMS outlet sells its dishes.
 let dishes = 0;
 let dishImages = 0;
@@ -382,7 +386,7 @@ for (const { outlet, categories, items } of plan.menus) {
     const parentId = category.parentRef ? idOf(`category:${category.parentRef}`) : null;
 
     // A category of that name under that parent is the same one: core refuses a twin.
-    const found = existing.find((row) => row.name === category.name && row.parentId === parentId);
+    const found = existing.find(sameCategory(category.name, parentId));
 
     const id =
       found?.id ??
@@ -392,6 +396,9 @@ for (const { outlet, categories, items } of plan.menus) {
           ...(parentId ? { parentId } : {}),
         }),
       ).id;
+
+    // A later category in this outlet may differ from this one only by case.
+    if (!found) existing.push({ id, name: category.name, parentId });
 
     if (apply) {
       state.ids[key] = id;
@@ -452,7 +459,7 @@ if (plan.goods) {
     if (state.ids[key]) continue;
 
     await attempt(key, async () => {
-      const found = existing.find((row) => row.name === category.name && row.parentId === null);
+      const found = existing.find(sameCategory(category.name, null));
 
       const id =
         found?.id ??
