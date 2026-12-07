@@ -71,6 +71,8 @@ const Held = ({
       value={value}
       required
       onChange={() => undefined}
+      // The browser focuses a refused field; the picker beside it is what the member can use.
+      onFocus={(event) => event.currentTarget.parentElement?.querySelector('button')?.focus()}
     />
   ) : (
     <input type="hidden" name={name} value={value} />

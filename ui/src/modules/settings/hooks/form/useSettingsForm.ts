@@ -49,8 +49,7 @@ export const useSettingsForm = (settings: Settings) => {
 
       if (page) void navigate(`/pms/settings/${page}`);
 
-      // The page shows on the next frame; a hidden field cannot scroll or take focus.
-      if (field) requestAnimationFrame(() => showField(field));
+      if (field) showField(field);
 
       // Said always: a value that is wrong may have no mark to scroll to.
       toastError(t('settings-invalid', 'Some values are not valid. Check them and save again.'));

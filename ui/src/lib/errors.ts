@@ -129,20 +129,29 @@ export const ErrorMessage = ({ error }: { error: unknown }) => useErrorText()(er
 let lastToast = { text: '', at: 0 };
 
 /**
- * A failure as a toast. The same text again within a second is the same failure reported twice
- * (a mutation's `onError` and the form that prints it), so it shows once.
+ * A failure as a toast. The same text in the same moment is one failure reported twice (a
+ * mutation's `onError` and the form that prints it), so it shows once; a second press says it again.
  */
 export const toastError = (text: string) => {
   const now = Date.now();
 
-  if (text === lastToast.text && now - lastToast.at < 1000) return;
+  if (text === lastToast.text && now - lastToast.at < 250) return;
 
   lastToast = { text, at: now };
   toast({ variant: 'destructive', title: text });
 };
 
-/** Scrolls a field to the middle of its panel and focuses it, or the control it stands for. */
-export const showField = (field: HTMLElement) => {
+/**
+ * Scrolls a field to the middle of its panel and focuses it, or the control it stands for. A field
+ * on a page or in a section that is still opening has no box yet, so it waits a few frames for one.
+ */
+export const showField = (field: HTMLElement, frames = 30) => {
+  if (field.getClientRects().length === 0 && frames > 0) {
+    requestAnimationFrame(() => showField(field, frames - 1));
+
+    return;
+  }
+
   field.scrollIntoView({ block: 'center', behavior: 'smooth' });
   field.focus({ preventScroll: true });
 };
