@@ -2104,7 +2104,7 @@
   "staff-empty": "Багийн гишүүн алга",
   "staff-empty-hint": "Гишүүдийг core-ийн Тохиргоо › Багийн гишүүд хэсгээс урина уу.",
   "Open report": "Тайлан нээх",
-  "All reports": "Бүх тайлан"
+  "All reports": "Бүх тайлан",
   "Delete the tag “{{name}}”?": "«{{name}}» шошгыг устгах уу?",
   "Such as VIP or Late arrival": "Жишээ нь VIP эсвэл Орой ирэх",
   "No tags yet": "Шошго алга",
