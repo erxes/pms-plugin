@@ -11,11 +11,11 @@ import {
   ScrollArea,
   Separator,
 } from 'erxes-ui';
-import type { ComponentType, ReactNode } from 'react';
+import { type ComponentType, type ReactNode, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { ReadOnlyNotice } from '~/lib/access.tsx';
-import { ErrorMessage } from '~/lib/errors.ts';
+import { toastError, useErrorText } from '~/lib/errors.ts';
 import { type useProperty, useScopeProblem } from '~/lib/property.tsx';
 import { type ActiveProperty, ScopedPropertyContext } from '~/lib/scopedProperty.ts';
 
@@ -146,27 +146,45 @@ export const ScopedPage = ({
   );
 };
 
-/** Why a read failed; with `onRetry`, a button to read again beside it. */
+/**
+ * Why a read or a save failed, scrolled into view when it appears. With `tries`, a form's count
+ * of Save presses, it is also a toast, again after each press it answers; with `onRetry`, a
+ * button to read again beside it.
+ */
 export const ErrorText = ({
   error,
   lead,
+  tries,
   onRetry,
   retrying = false,
 }: {
   error: unknown;
   /** What failed, said before the error itself. */
   lead?: string;
+  tries?: number;
   onRetry?: () => void;
   retrying?: boolean;
 }) => {
   const { t } = useTranslation('pms');
+  const errorText = useErrorText();
+  const message = error ? errorText(error) : '';
+  const ref = useRef<HTMLParagraphElement>(null);
 
-  if (!error) return null;
+  // A failure below the fold of a long form would otherwise go unseen.
+  useEffect(() => {
+    if (!message) return;
+
+    ref.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+
+    if (tries !== undefined) toastError(message);
+  }, [message, tries]);
+
+  if (!message) return null;
 
   const text = (
-    <p role="alert" className={cn('text-sm text-destructive-text', !onRetry && 'p-4')}>
+    <p ref={ref} role="alert" className={cn('text-sm text-destructive-text', !onRetry && 'p-4')}>
       {lead && `${lead} `}
-      <ErrorMessage error={error} />
+      {message}
     </p>
   );
 

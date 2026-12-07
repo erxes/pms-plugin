@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import { useAfterSave } from '~/lib/mutate.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { CheckLine } from '@/restaurant/types.ts';
 
@@ -101,7 +101,7 @@ const NewLine = ({
   const { t } = useTranslation('pms');
   const [quantity, setQuantity] = useState(line.quantity);
   const [note, setNote] = useState(line.note);
-  const after = useAfterSave(onClose);
+  const after = useAfterChange(onClose);
   const update = useMutation(orpc.check.updateLine.mutationOptions(after));
   const remove = useMutation(orpc.check.removeLine.mutationOptions(after));
   const busy = update.isPending || remove.isPending;
@@ -142,7 +142,7 @@ const NewLine = ({
 const SentLine = ({ line, onClose }: { line: CheckLine; onClose: () => void }) => {
   const { t } = useTranslation('pms');
   const [reason, setReason] = useState('');
-  const remove = useMutation(orpc.check.removeLine.mutationOptions(useAfterSave(onClose)));
+  const remove = useMutation(orpc.check.removeLine.mutationOptions(useAfterChange(onClose)));
 
   return (
     <>
