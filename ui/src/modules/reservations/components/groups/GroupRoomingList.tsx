@@ -57,8 +57,13 @@ export const GroupRoomingList = ({
         : [];
     });
 
-    if (changes.length) saveList.mutate({ ...group, rooms: changes });
-    else done();
+    if (!changes.length) {
+      done();
+
+      return;
+    }
+
+    return saveList.mutateAsync({ ...group, rooms: changes });
   };
 
   return (

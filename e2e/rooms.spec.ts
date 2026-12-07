@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.ts';
-import { expectAccessible, expectMongolian } from './screenChecks.ts';
+import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
 test('the desk adds a room and it opens as vacant and clean', async ({ page, hotel }) => {
   await page.goto(`/pms/settings/rooms?property=${hotel.property.id}`);
@@ -44,6 +44,80 @@ test('the desk archives an unused room and finds it in the archive after reload'
   await page.reload();
   await room.getByText('201').click();
   await expect(page.getByRole('heading', { name: /201 өрөө.*Архивласан/ })).toBeVisible();
+});
+
+test('the room panel saves only after an edit and confirms a successful retry', async ({
+  page,
+  hotel,
+  errors,
+}, info) => {
+  await page.goto(`/pms/settings/rooms?property=${hotel.property.id}`);
+  await page.getByRole('table').getByText('201', { exact: true }).click();
+  const form = page.locator('form').filter({ has: page.getByRole('textbox', { name: /^Дугаар/ }) });
+  const number = form.getByRole('textbox', { name: /^Дугаар/ });
+  const sellable = form.getByRole('switch', { name: 'Зарах боломжтой' });
+  const save = form.getByRole('button', { name: 'Хадгалах' });
+  const saved = page.getByText('Өөрчлөлтийг хадгаллаа', { exact: true });
+
+  await expect(save).toBeDisabled();
+  await expect(form.getByRole('button', { name: 'Цуцлах' })).toBeEnabled();
+  await page.screenshot({
+    path: info.outputPath('room-save-disabled.png'),
+    animations: 'disabled',
+  });
+  await number.fill('201 ');
+  await expect(save).toBeDisabled();
+  await number.fill('201');
+  await sellable.click();
+  await expect(save).toBeEnabled();
+  await sellable.click();
+  await expect(save).toBeDisabled();
+
+  await number.fill('202');
+  await save.click();
+  await expect(form.getByRole('alert')).toContainText('Энэ дугаартай өрөө бүртгэлтэй');
+  await expect(saved).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  expectRefused(errors, 409);
+  await number.fill('201');
+  await expect(save).toBeDisabled();
+
+  await number.fill('205');
+  await number.press('Enter');
+  await expect(saved).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(page.getByRole('table').getByText('205', { exact: true })).toBeVisible();
+  await page.screenshot({ path: info.outputPath('room-saved.png'), animations: 'disabled' });
+  await page.reload();
+  await expect(number).toHaveValue('205');
+  await expect(save).toBeDisabled();
+});
+
+test('the room type cleaning checklist saves only changes to its steps', async ({
+  page,
+  hotel,
+  pms,
+}) => {
+  await page.goto(`/pms/room-types/${hotel.roomType.id}`);
+  await page.getByRole('tab', { name: 'Цэвэрлэгээний жагсаалт' }).click();
+  const tab = page.getByRole('tabpanel', { name: 'Цэвэрлэгээний жагсаалт' });
+  const step = tab.getByPlaceholder('Алхам бичээд Enter дарна уу');
+  const save = tab.getByRole('button', { name: 'Хадгалах' });
+
+  await expect(save).toBeDisabled();
+  await step.fill('Алчуур солих');
+  await step.press('Enter');
+  await expect(save).toBeEnabled();
+  await step.press('Backspace');
+  await expect(save).toBeDisabled();
+  await step.fill('Алчуур солих');
+  await step.press('Enter');
+  await save.click();
+  await expect(page.getByText('Өөрчлөлтийг хадгаллаа', { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  expect((await pms.roomType.get({ id: hotel.roomType.id })).cleaningChecklist).toEqual([
+    'Алчуур солих',
+  ]);
 });
 
 test('housekeeping marks a room dirty, and maintenance takes it out and back', async ({

@@ -272,3 +272,39 @@ test('a manager adds a bar with its tables and notes and a drink from the menu l
   await saves(page, 'outlet/setActive', page.getByRole('button', { name: 'Борлуулалтаас хасах' }));
   await expect(row.getByRole('switch')).not.toBeChecked();
 });
+
+test('a menu category saves a change of parent only when the selection differs', async ({
+  page,
+  api,
+  hotel,
+}) => {
+  const parent = await api.productCategories.create({
+    name: `Шөл ${hotel.property.code.slice(1)}`,
+  });
+
+  const child = await api.productCategories.create({
+    name: `Цэс ${hotel.property.code.slice(1)}`,
+    parentId: parent.id,
+  });
+
+  await page.goto(`/pms/menu-categories/${child.id}`);
+  const under = page.getByRole('combobox', { name: 'Харьяалах' });
+  const save = page.getByRole('button', { name: 'Хадгалах', exact: true });
+  const top = page.getByRole('option', { name: 'Дээд түвшинд' });
+
+  await expect(save).toBeDisabled();
+  await under.click();
+  await top.click();
+  await expect(save).toBeEnabled();
+  await under.click();
+  await page.getByRole('option', { name: parent.name, exact: true }).click();
+  await expect(save).toBeDisabled();
+  await under.click();
+  await top.click();
+  await save.click();
+  await expect(page.getByText('Өөрчлөлтийг хадгаллаа', { exact: true })).toBeVisible();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(under).toHaveText('Дээд түвшинд');
+  await expect(save).toBeDisabled();
+});

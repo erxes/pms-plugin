@@ -17,11 +17,18 @@ export const useServiceWeekEditor = (
     setWeek((previous) => previous.map((window, index) => (index === day ? hours : window)));
 
   const save = (form: FormData) =>
-    update.mutate({
+    update.mutateAsync({
       id: service.id,
       weeklyHours: week,
       durationMinutes: optionalNumber(form, 'durationMinutes'),
     });
 
-  return { week, setDay, save, pending: update.isPending, error: update.error };
+  const saved = weekOf(service);
+
+  const changed = week.some(
+    (day, index) =>
+      day?.opensAt !== saved[index]?.opensAt || day?.closesAt !== saved[index]?.closesAt,
+  );
+
+  return { week, changed, setDay, save, pending: update.isPending, error: update.error };
 };

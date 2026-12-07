@@ -100,7 +100,10 @@ export const readSnapshot = (folder: string) => {
         checkouttime: text,
       }),
     ),
-    categories: rows('product_categories', Row.extend({ code: text, name: z.string() })),
+    categories: rows(
+      'product_categories',
+      Row.extend({ code: text, name: z.string(), parentId: text }),
+    ),
     products: rows('products', Product),
     stages: rows('sales_stages', Row.extend({ name: text, pipelineId: z.string() })),
     deals: rows('deals', Deal),
@@ -160,19 +163,23 @@ export const readSnapshot = (folder: string) => {
           .array(
             z.union([
               z.string(),
-              z.object({ email: z.string() }).transform((entry) => entry.email),
+              // 3.x keeps a email entry's type and status after its value is cleared.
+              z.object({ email: z.string().nullish() }).transform((entry) => entry.email ?? ''),
             ]),
           )
-          .nullish(),
+          .nullish()
+          .transform((list) => list?.filter((value) => value !== '')),
         primaryPhone: text,
         phones: z
           .array(
             z.union([
               z.string(),
-              z.object({ phone: z.string() }).transform((entry) => entry.phone),
+              // 3.x keeps a phone entry's type and status after its value is cleared.
+              z.object({ phone: z.string().nullish() }).transform((entry) => entry.phone ?? ''),
             ]),
           )
-          .nullish(),
+          .nullish()
+          .transform((list) => list?.filter((value) => value !== '')),
         createdAt: text,
       }),
     ),

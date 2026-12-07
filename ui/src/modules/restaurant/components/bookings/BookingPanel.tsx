@@ -101,10 +101,9 @@ const Shown = ({ booking, outlet }: { booking: TableBooking; outlet: Outlet }) =
         except={booking.id}
         pending={update.isPending}
         error={update.error}
-        submit={t('Save')}
         onCancel={() => setEditing(false)}
         onSave={(input) =>
-          update.mutate({ id: booking.id, ...input }, { onSuccess: () => setEditing(false) })
+          update.mutateAsync({ id: booking.id, ...input }, { onSuccess: () => setEditing(false) })
         }
       />
     );
@@ -188,7 +187,7 @@ const NewAt = ({
       error={create.error}
       submit={t('Book')}
       onCancel={onCancel}
-      onSave={(input) => create.mutate(input)}
+      onSave={(input) => create.mutateAsync(input)}
     />
   );
 };

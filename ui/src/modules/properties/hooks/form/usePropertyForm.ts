@@ -18,12 +18,10 @@ export const usePropertyForm = (
   /** `portal` is where a new property's website signs guests in; none makes no portal yet. */
   const save = (form: FormData, portal?: PortalChoice) => {
     if (propertyId === undefined) {
-      create.mutate({ ...identityOf(form), portal });
-
-      return;
+      return create.mutateAsync({ ...identityOf(form), portal });
     }
 
-    update.mutate({
+    return update.mutateAsync({
       id: propertyId,
       ...identityOf(form),
       ...contactOf(form),

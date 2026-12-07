@@ -102,7 +102,7 @@ export const RatePlanDescription = ({ contentId }: TRecordSlotProps) => {
           save={
             can('pms.rate.manage')
               ? (description, onSuccess) =>
-                  update.mutate({ id: contentId, description }, { onSuccess })
+                  update.mutateAsync({ id: contentId, description }, { onSuccess })
               : undefined
           }
           reset={update.reset}
@@ -130,8 +130,7 @@ export const RatePlanTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={DescribedTranslations}
           save={
             can('pms.rate.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

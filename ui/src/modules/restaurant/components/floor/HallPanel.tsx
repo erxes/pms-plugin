@@ -121,7 +121,7 @@ const HallFields = ({ floor }: { floor: Floor }) => {
   return (
     <PanelForm
       save={(form) =>
-        update.mutate({
+        update.mutateAsync({
           id: floor.id,
           name: text(form, 'name'),
           bookable: checked(form, 'bookable'),
@@ -310,8 +310,7 @@ export const HallTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={NamedTranslations}
           save={
             can('pms.hall.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

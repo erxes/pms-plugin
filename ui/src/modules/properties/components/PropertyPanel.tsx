@@ -203,7 +203,7 @@ export const PropertyDescription = ({ contentId }: TRecordSlotProps) => {
           save={
             can('pms.property.manage')
               ? (description, onSuccess) =>
-                  update.mutate({ id: contentId, description }, { onSuccess })
+                  update.mutateAsync({ id: contentId, description }, { onSuccess })
               : undefined
           }
           reset={update.reset}
@@ -231,8 +231,7 @@ export const PropertyTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={PropertyTranslations}
           save={
             can('pms.property.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

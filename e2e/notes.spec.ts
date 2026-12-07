@@ -25,6 +25,18 @@ test('an important note on a reservation shows first on its folio and stays in v
   await detail.getByRole('button', { name: 'Тэмдэглэл нэмэх' }).click();
   await expect(detail.getByText('Зочин самрын харшилтай.')).toBeVisible();
 
+  await detail.getByRole('button', { name: 'Тэмдэглэл засах' }).click();
+  const body = detail.getByRole('textbox', { name: 'Тэмдэглэл' });
+  const save = detail.getByRole('button', { name: 'Хадгалах', exact: true });
+  await expect(save).toBeDisabled();
+  await body.press('Control+Enter');
+  await expect(body).toBeVisible();
+  await expect(page.getByText('Өөрчлөлтийг хадгаллаа')).toHaveCount(0);
+  await body.fill(`${NOTE} Шаардлагатай бол зочинтой холбогдоно.`);
+  await body.press('Control+Enter');
+  await expect(page.getByText('Өөрчлөлтийг хадгаллаа', { exact: true })).toBeVisible();
+  await expect(body).toBeHidden();
+
   // Checking out swaps the facts for its form; the notes stay above it.
   await action(detail, 'Гаргах').click();
   await expect(detail.getByText('Зочин самрын харшилтай.')).toBeVisible();

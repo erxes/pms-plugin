@@ -48,7 +48,6 @@ export const ReceiptRows = ({ buyer }: { buyer?: string }) => {
 };
 
 export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: () => void }) => {
-  const { t } = useTranslation('pms');
   const setBuyer = useMutation(orpc.receipt.setBuyer.mutationOptions(useAfterSave(done)));
 
   // The buyer the receipt in force names, so saving unchanged keeps a company's receipt.
@@ -63,13 +62,13 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
 
   return (
     <PanelForm
-      save={(form) => setBuyer.mutate({ paymentId: payment.id, ...receiptOf(form) })}
+      save={(form) => setBuyer.mutateAsync({ paymentId: payment.id, ...receiptOf(form) })}
       onCancel={done}
+      changed={receipts.isSuccess && !current}
       pending={setBuyer.isPending}
-      error={setBuyer.error}
-      submit={t('Save')}
+      error={setBuyer.error ?? receipts.error}
     >
-      {!receipts.isLoading && (
+      {receipts.isSuccess && (
         <ReceiptRows buyer={current?.customerTin ?? current?.consumerNo ?? undefined} />
       )}
     </PanelForm>

@@ -45,7 +45,11 @@ export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefau
         required
         options={shown.map((type) => type.id)}
         names={Object.fromEntries(shown.map((type) => [type.id, type.name]))}
-        defaultValue={shown.find((type) => type.id === preferred)?.id ?? shown[0]?.id}
+        defaultValue={
+          roomTypes.isPending
+            ? preferred
+            : (shown.find((type) => type.id === preferred)?.id ?? shown[0]?.id)
+        }
         loading={roomTypes.isPending}
         hint={
           roomTypes.data && !shown.length
@@ -105,8 +109,9 @@ export const RoomForm = ({
   const { error, isPending } = room ? update : create;
 
   const save = (form: FormData) => {
-    if (room) update.mutate({ id: room.id, ...fieldsOf(form) });
-    else create.mutate({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
+    if (room) return update.mutateAsync({ id: room.id, ...fieldsOf(form) });
+
+    return create.mutateAsync({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
   };
 
   return (

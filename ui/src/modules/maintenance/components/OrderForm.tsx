@@ -71,16 +71,14 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
 };
 
 export const ChangeForm = ({ order, done }: { order: OrderRecord; done: () => void }) => {
-  const { t } = useTranslation('pms');
   const update = useMutation(orpc.maintenance.update.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
-      save={(form) => update.mutate({ id: order.id, ...fieldsOf(form) })}
+      save={(form) => update.mutateAsync({ id: order.id, ...fieldsOf(form) })}
       onCancel={done}
       pending={update.isPending}
       error={update.error}
-      submit={t('Save')}
     >
       <Fields order={order} />
     </PanelForm>

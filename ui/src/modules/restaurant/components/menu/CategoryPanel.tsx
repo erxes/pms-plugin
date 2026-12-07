@@ -1,7 +1,7 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import type { ProductCategory } from '@erxes/core-contract';
 import { IconCategory, IconTrash } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, useConfirm } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +95,14 @@ const RemoveCategory = ({ category }: { category: ProductCategory }) => {
 const Edit = ({ category, all }: { category: ProductCategory; all: ProductCategory[] }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const update = useMutation(core.productCategories.update.mutationOptions(useAfterChange()));
+  const client = useQueryClient();
+
+  const update = useMutation(
+    core.productCategories.update.mutationOptions(
+      useAfterSave(() => void client.invalidateQueries({ queryKey: core.productCategories.key() })),
+    ),
+  );
+
   const editable = can('pms.outlet.manage');
 
   return (
@@ -104,10 +111,10 @@ const Edit = ({ category, all }: { category: ProductCategory; all: ProductCatego
         save={(form) => {
           const parentId = text(form, 'parentId');
 
-          update.mutate({
+          return update.mutateAsync({
             id: category.id,
             name: text(form, 'name'),
-            ...(parentId === TOP ? {} : { parentId }),
+            parentId: parentId === TOP ? null : parentId,
           });
         }}
         pending={update.isPending}
