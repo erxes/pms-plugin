@@ -16,6 +16,7 @@ import { BankTransferCard } from '@/settings/components/payments/BankTransferCar
 import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
 import { StaffAssignments } from '@/settings/components/staff/StaffAssignments.tsx';
+import { PermissionMatrix } from '@/settings/components/staff/PermissionMatrix.tsx';
 
 const Loading = () => (
   <div className="flex flex-col gap-4">
@@ -108,7 +109,8 @@ export const SettingsPage = () => {
       >
         <div className="flex min-w-0 flex-col gap-4">
           {/* The pages that save at once, each drawn only while it is open. */}
-          {section.id === 'staff' && <StaffAssignments />}
+          {section.id === 'permissions' && <PermissionMatrix />}
+          {section.id === 'permissions' && <StaffAssignments />}
           {section.id === 'website' && <WebsiteApi />}
           {section.id === 'payments' && <PaymentsCard />}
           {section.id === 'payments' && <BankTransferCard />}

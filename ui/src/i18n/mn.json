@@ -2111,5 +2111,14 @@
   "Actions for the tag {{name}}": "«{{name}}» шошгын үйлдлүүд",
   "tags-delete-many": "{{count}} шошго устгах уу?",
   "tags-delete-carried": "Таны {{count}} захиалгаас хасагдана.",
-  "No reservation of yours carries them.": "Таны захиалгуудад эдгээр шошго байхгүй."
+  "No reservation of yours carries them.": "Таны захиалгуудад эдгээр шошго байхгүй.",
+  "Allowed": "Зөвшөөрсөн",
+  "Not allowed": "Зөвшөөрөөгүй",
+  "MTO": "MTO",
+  "permissions-description": "Эрхийн дүр бүр буудлын удирдлагад юу хийж болохыг харуулна. Эрхийн дүрүүд erxes даяар нэг тул Тохиргоо › Эрхийн дүрүүд хэсэгт засна.",
+  "permissions-edit-roles": "Тохиргоо › Эрхийн дүрүүд хэсэгт засах",
+  "permissions-empty": "Буудлын удирдлагад ажилладаг эрхийн дүр алга",
+  "permissions-empty-hint": "Тохиргоо › Эрхийн дүрүүд хэсэгт эрхийн дүрд буудлын удирдлагын эрх өгнө үү.",
+  "permissions-granted": "{{total}}-аас {{count}}",
+  "permissions-members": "{{count}} гишүүн"
 }
