@@ -21,6 +21,7 @@ import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
 import { CHANNELS, STATUSES } from '@/reservations/constants/options.ts';
+import { TagDot } from '@/reservations/components/tags/TagSwatch.tsx';
 
 const TYPE = RECORDS.reservation.type;
 
@@ -109,9 +110,14 @@ const BookingGuest = ({ row }: { row: ReservationTagged }) => {
           {row.tags.map((tag) => (
             <span
               key={tag.id}
-              className={badgeVariants({ size: 'sm', className: 'max-w-full' })}
+              className={badgeVariants({
+                variant: 'secondary',
+                size: 'sm',
+                className: 'max-w-full',
+              })}
               title={tag.name}
             >
+              <TagDot color={tag.color} className="size-1.5" />
               <span className="truncate">{tag.name}</span>
             </span>
           ))}

@@ -17,7 +17,7 @@ import {
   IconTag,
   IconTags,
   IconUserCheck,
-  IconUsers,
+  IconShieldLock,
   IconWorld,
   type Icon,
 } from '@tabler/icons-react';
@@ -65,11 +65,12 @@ export const SETTINGS_SECTIONS = [
     action: 'pms.property.manage',
   },
   {
-    id: 'staff',
+    id: 'permissions',
     group: 'Property',
-    name: 'Staff',
-    icon: IconUsers,
+    name: 'Permissions',
+    icon: IconShieldLock,
     saves: 'instant',
+    wide: true,
     action: 'pms.property.manage',
   },
   {
@@ -169,6 +170,14 @@ export const SETTINGS_SECTIONS = [
     action: SETTINGS,
   },
   {
+    id: 'tags',
+    group: 'Bookings',
+    name: 'Tags',
+    icon: IconTags,
+    saves: 'page',
+    action: 'pms.reservation.view',
+  },
+  {
     id: 'tax',
     group: 'Money',
     name: 'Tax and receipts',
@@ -226,7 +235,7 @@ export const sectionOf = (id: string | undefined): SettingsSection | undefined =
 type Can = (need: Need) => boolean;
 
 /** Pages only a member who works in every property may open: who works where. */
-const EVERY_PROPERTY_ONLY: readonly string[] = ['staff'];
+const EVERY_PROPERTY_ONLY: readonly string[] = ['permissions'];
 
 /** The settings pages a member may open, in the sidebar's order. */
 export const sectionsFor = (can: Can, seesAll: boolean): SettingsSection[] =>

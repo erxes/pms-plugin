@@ -8,6 +8,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { TagDot } from '@/reservations/components/tags/TagSwatch.tsx';
 
 const AddTag = ({ reservation }: { reservation: ReservationDetail }) => {
   const { t } = useTranslation('pms');
@@ -66,6 +67,7 @@ const AddTag = ({ reservation }: { reservation: ReservationDetail }) => {
                 disabled={add.isPending}
                 onSelect={() => add.mutate({ reservationId: reservation.id, tagId: tag.id })}
               >
+                <TagDot color={tag.color} />
                 {tag.name}
               </Command.Item>
             ))}
@@ -95,7 +97,8 @@ export const ReservationTags = ({ reservation }: { reservation: ReservationDetai
   return (
     <DetailRow label={t('Tags')} icon={IconTags}>
       {reservation.tags.map((tag) => (
-        <Badge key={tag.id} className="max-w-full">
+        <Badge key={tag.id} variant="secondary" className="max-w-full">
+          <TagDot color={tag.color} />
           <span className="truncate">{tag.name}</span>
           {canEdit && (
             <Button

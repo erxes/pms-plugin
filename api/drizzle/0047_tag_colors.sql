@@ -1,0 +1,1 @@
+ALTER TABLE "pms_tags" ADD COLUMN "color" text;
