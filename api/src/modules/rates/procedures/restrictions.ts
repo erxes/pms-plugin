@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, eq, gte, lte } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, lte } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -186,4 +186,34 @@ const remove = writes(PERMISSIONS.rateManage)
     return { id: before.id };
   });
 
-export const restrictionProcedures = { list, get, create, update, remove };
+/** Deletes many of a property's restrictions at once; one it does not have is NOT_FOUND. */
+const removeMany = writes(PERMISSIONS.rateManage)
+  .use(inProperty())
+  .route({ summary: "Delete many of a property's restrictions at once, opening their nights again" })
+  .input(z.object({ propertyId: Id, ids: z.array(Id).min(1).max(100) }))
+  .output(z.object({ deleted: z.int() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const removed = await tx
+      .delete(rateRestrictions)
+      .where(
+        and(
+          inArray(rateRestrictions.id, input.ids),
+          eq(rateRestrictions.propertyId, input.propertyId),
+        ),
+      )
+      .returning();
+
+    if (removed.length !== new Set(input.ids).size) found(undefined, 'restriction');
+
+    await removeNotesOf(
+      tx,
+      'rate_restriction',
+      removed.map((row) => row.id),
+    );
+
+    for (const before of removed) await audit(tx, member, before.propertyId, { removed: before });
+
+    return { deleted: removed.length };
+  });
+
+export const restrictionProcedures = { list, get, create, update, remove, removeMany };

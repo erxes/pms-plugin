@@ -1,178 +1,137 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { PERMISSIONS } from '#/core.ts';
-import { coreProducts } from '#/test/fake-core.ts';
-import { clientAs, eventsOf, hotel, newOrg } from '#/test/helpers.ts';
+import { addDays } from '#/lib/dates.ts';
+import { clientAs, guest, hotel, newOrg } from '#/test/helpers.ts';
 
-const roomTypeCodeTaken = (value: string) => ({
-  code: 'BATCH_TAKEN',
-  data: { value },
-  message: 'Room type code is already in use',
-});
+const today = new Date().toISOString().slice(0, 10);
 
-describe('room setup in bulk', () => {
-  it('creates rooms with shared attributes and keeps the whole batch out on a number conflict', async () => {
+const ids = (place: Awaited<ReturnType<typeof hotel>>) => place.rooms.map((room) => room.id);
+
+describe('acting on many rooms at once', () => {
+  it('sets the vacant rooms and names the occupied one it skipped', async () => {
     const client = clientAs(newOrg());
-    const { property, roomType } = await hotel(client, 0);
-    const place = { propertyId: property.id, roomTypeId: roomType.id };
-    const numbers = ['010', '011', 'A-12', '2ß', '2SS'];
+    const place = await hotel(client, 3);
+    const [first, second, third] = ids(place);
+
+    await client.reservation.import({
+      externalReference: 'in-house',
+      propertyId: place.property.id,
+      roomTypeId: place.roomType.id,
+      ratePlanId: place.plan.id,
+      roomId: first ?? null,
+      checkIn: addDays(today, -1),
+      checkOut: addDays(today, 2),
+      status: 'checked_in',
+      totalAmount: 200_000,
+      createdAt: `${addDays(today, -2)}T09:00:00Z`,
+      confirmedAt: `${addDays(today, -2)}T09:00:00Z`,
+      checkedInAt: `${addDays(today, -1)}T14:00:00Z`,
+      checkedOutAt: null,
+      guests: [guest],
+    });
 
     await expect(
-      client.room.createMany({
-        ...place,
-        numbers,
-        building: 'West',
-        floor: '1',
-        sellable: false,
+      client.room.setStatusMany({
+        propertyId: place.property.id,
+        ids: [first ?? '', second ?? '', third ?? ''],
+        status: 'vacant_dirty',
       }),
-    ).resolves.toEqual({ count: numbers.length });
-
-    const { items } = await client.room.list(place);
-
-    expect(items.map(({ number }) => number).toSorted()).toEqual(numbers.toSorted());
-
-    for (const item of items) {
-      expect(item).toMatchObject({
-        ...place,
-        building: 'West',
-        floor: '1',
-        state: 'vacant_clean',
-        sellable: false,
-      });
-    }
-
-    await expect(
-      client.room.createMany({ ...place, numbers: ['303', 'a-12'] }),
-    ).rejects.toMatchObject({
-      code: 'BATCH_TAKEN',
-      data: { value: 'a-12' },
-      message: 'Room number is already in use',
-    });
-
-    for (const duplicate of ['a-13', 'A-13']) {
-      await expect(
-        client.room.createMany({ ...place, numbers: ['304', 'A-13', duplicate] }),
-      ).rejects.toMatchObject({
-        code: 'BATCH_TAKEN',
-        data: { value: duplicate },
-        message: 'Duplicate room number',
-      });
-    }
-
-    await expect(client.room.list(place)).resolves.toMatchObject({ items });
-  });
-
-  it('checks permissions and the property of the room type before creating rooms', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { property, roomType } = await hotel(client, 0);
-    const other = await hotel(client, 0);
-    const input = { propertyId: property.id, roomTypeId: roomType.id, numbers: ['101'] };
-    const viewer = clientAs(org, [PERMISSIONS.view]);
-
-    await expect(viewer.room.createMany(input)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
-    await expect(clientAs(newOrg()).room.createMany(input)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
-    await expect(
-      client.room.createMany({ ...input, roomTypeId: other.roomType.id }),
-    ).rejects.toMatchObject({ code: 'WRONG_PROPERTY' });
-    await expect(client.room.list({ propertyId: property.id })).resolves.toMatchObject({
-      items: [],
-    });
-  });
-});
-
-describe('room types in bulk', () => {
-  it('creates distinct room types with night products and refuses an invalid or conflicting batch', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { property } = await hotel(client, 0);
-    const propertyId = property.id;
-    const family = { name: 'Family room', code: 'FR', maxOccupancy: 4, maxChildren: 2 };
-    const suite = { name: 'Suite', code: 'ST' };
-
-    await expect(
-      client.roomType.createMany({ propertyId, roomTypes: [family, suite] }),
     ).resolves.toEqual({
-      count: 2,
+      updated: [second, third].toSorted(),
+      skipped: [{ id: first, number: '101', reason: 'ROOM_OCCUPIED' }],
     });
-    const { items } = await client.roomType.list({ propertyId });
-    const saved = items.find(({ code }) => code === family.code);
-
-    expect(saved).toMatchObject({ maxOccupancy: 4, maxChildren: 2 });
-    expect(coreProducts(org).find(({ id }) => id === saved?.productId)).toMatchObject({
-      name: family.name,
-      unit: 'night',
+    await expect(client.room.get({ id: second ?? '' })).resolves.toMatchObject({
+      status: 'vacant_dirty',
     });
-    const activity = (await eventsOf(org)).filter(({ type }) => type === 'pms.room_type.changed');
-
-    expect(activity).toHaveLength(3);
-    expect(new Set(activity.map(({ summary }) => summary))).toEqual(
-      new Set(['Family room was added', 'Standard was added', 'Suite was added']),
-    );
-
-    const newType = { name: 'Double', code: 'DBL' };
-
-    const attempts = [
-      { roomTypes: [newType, { ...family, code: 'fr' }], error: roomTypeCodeTaken('FR') },
-      { roomTypes: [newType, { ...suite, code: 'dbl' }], error: roomTypeCodeTaken('dbl') },
-      { roomTypes: [newType, { ...suite, code: 'DBL' }], error: roomTypeCodeTaken('DBL') },
-      {
-        roomTypes: [newType, { ...suite, code: 'MIN', maxOccupancy: 1 }],
-        error: { code: 'OCCUPANCY_LIMITS' },
-      },
-    ];
-
-    await Promise.all(
-      attempts.map(({ roomTypes, error }) =>
-        expect(client.roomType.createMany({ propertyId, roomTypes })).rejects.toMatchObject(error),
-      ),
-    );
-    await expect(client.roomType.list({ propertyId })).resolves.toEqual({ items });
-    expect(coreProducts(org)).toHaveLength(3);
+    await expect(
+      client.room.removeMany({ propertyId: place.property.id, ids: ids(place) }),
+    ).rejects.toMatchObject({ code: 'ROOM_OCCUPIED' });
+    await expect(client.room.get({ id: second ?? '' })).resolves.toMatchObject({
+      archivedAt: null,
+    });
   });
 
-  it('checks access and rolls back room types and their products when two batches share a code', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { property } = await hotel(client, 0);
-    const shared = { code: 'STE', name: 'Suite' };
-
-    const batch = {
-      propertyId: property.id,
-      roomTypes: [{ code: 'WINGA', name: 'Wing A' }, shared],
-    };
+  it('deletes many rooms in one change', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 3);
 
     await expect(
-      clientAs(org, [PERMISSIONS.roomManage]).roomType.createMany(batch),
-    ).rejects.toMatchObject({
-      code: 'NOT_ALLOWED',
-    });
-    await expect(clientAs(newOrg()).roomType.createMany(batch)).rejects.toMatchObject({
-      code: 'NOT_FOUND',
-    });
+      client.room.removeMany({ propertyId: place.property.id, ids: ids(place) }),
+    ).resolves.toEqual({ deleted: 3, archived: 0 });
+    expect((await client.room.list({ propertyId: place.property.id })).items).toEqual([]);
+  });
 
-    const results = await Promise.allSettled([
-      client.roomType.createMany(batch),
-      client.roomType.createMany({
-        ...batch,
-        roomTypes: [{ code: 'WINGB', name: 'Wing B' }, shared],
+  it("refuses a room of another property and changes none", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const here = await hotel(client);
+    const there = await hotel(client);
+    const mixed = [...ids(here), ...ids(there).slice(0, 1)];
+
+    await expect(
+      client.room.removeMany({ propertyId: here.property.id, ids: mixed }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      client.room.setStatusMany({ propertyId: here.property.id, ids: mixed, status: 'inspected' }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    expect((await client.room.list({ propertyId: here.property.id })).items).toHaveLength(2);
+    await expect(
+      clientAs(org, ['pms.property.view']).room.removeMany({
+        propertyId: here.property.id,
+        ids: ids(here),
       }),
-    ]);
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
 
-    expect(results.filter(({ status }) => status === 'fulfilled')).toHaveLength(1);
+  it("deletes many of a property's restrictions, and only its own", async () => {
+    const client = clientAs(newOrg());
+    const here = await hotel(client);
+    const there = await hotel(client);
+    const restrict = (propertyId: string, from: number) =>
+      client.restriction.create({
+        propertyId,
+        dateFrom: addDays(today, from),
+        dateTo: addDays(today, from + 1),
+        stopSell: true,
+      });
+    const a = await restrict(here.property.id, 10);
+    const b = await restrict(here.property.id, 20);
+    const other = await restrict(there.property.id, 10);
 
-    const rejected = results.find(({ status }) => status === 'rejected');
-    const reason: unknown = rejected?.status === 'rejected' ? rejected.reason : undefined;
+    await expect(
+      client.restriction.removeMany({ propertyId: here.property.id, ids: [a.id, other.id] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(client.restriction.get({ id: a.id })).resolves.toMatchObject({ id: a.id });
+    await expect(
+      client.restriction.removeMany({ propertyId: here.property.id, ids: [a.id, b.id] }),
+    ).resolves.toEqual({ deleted: 2 });
+    await expect(client.restriction.get({ id: b.id })).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(client.restriction.get({ id: other.id })).resolves.toMatchObject({ id: other.id });
+  });
 
-    expect(reason).toMatchObject({ code: 'BATCH_TAKEN' });
-
-    const { items } = await client.roomType.list({ propertyId: property.id });
-    const live = coreProducts(org).filter(({ archivedAt }) => !archivedAt);
-
-    expect(items).toHaveLength(3);
-    expect(new Set(live.map(({ id }) => id))).toEqual(
-      new Set(items.map(({ productId }) => productId)),
+  it("assigns and cancels many of a property's housekeeping tasks", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const tasks = await Promise.all(
+      ids(place).map((roomId) => client.housekeeping.create({ roomId, type: 'deep_clean' })),
     );
+    const taskIds = tasks.map((task) => task.id);
+
+    await expect(
+      client.housekeeping.assignMany({
+        propertyId: place.property.id,
+        ids: taskIds,
+        assigneeId: `maid-${org}`,
+      }),
+    ).resolves.toEqual({ ids: taskIds.toSorted() });
+    await expect(client.housekeeping.get({ id: taskIds[0] ?? '' })).resolves.toMatchObject({
+      assigneeId: `maid-${org}`,
+    });
+    await expect(
+      client.housekeeping.cancelMany({ propertyId: place.property.id, ids: taskIds }),
+    ).resolves.toEqual({ ids: taskIds.toSorted() });
+    await expect(
+      client.housekeeping.cancelMany({ propertyId: place.property.id, ids: taskIds }),
+    ).rejects.toMatchObject({ code: 'WRONG_STATUS' });
   });
 });

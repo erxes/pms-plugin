@@ -1,15 +1,18 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { publishEvent } from '#/db/outbox.ts';
-import { PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
-import { withOrg } from '#/db/client.ts';
+import { housekeepingTasks, PRIORITIES, TASK_TYPES } from '#/db/schema/operations.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { get, list } from '../queries/list.ts';
 import { mine } from '../queries/mine.ts';
 import { reportIssue } from '../services/issues.ts';
 import { loadRoom } from '#/modules/rooms/services/status.ts';
+import { found } from '#/lib/errors.ts';
 import { Id, Text } from '#/lib/validation.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertAssignable, assigneeOf } from '#/modules/access/services/access.ts';
 import {
   assertTaskIn,
@@ -56,6 +59,72 @@ const create = callsCore(PERMISSIONS.housekeepingManage)
     });
   });
 
+type Assignment = { assigneeId: string | null; priority?: (typeof PRIORITIES)[number]; dueAt?: Date | null };
+
+/** Assigns one open or in-progress task, notifying a new assignee. */
+const assignLocked = async (
+  tx: Tx,
+  member: PluginMember,
+  id: string,
+  fields: Assignment,
+  assignee: Awaited<ReturnType<typeof assigneeOf>>,
+) => {
+  const before = await lockTask(tx, id);
+
+  assertTaskIn(before, ['open', 'in_progress']);
+  await assertAssignable(tx, assignee, before.propertyId);
+
+  const task = await saveTask(tx, id, fields);
+
+  if (task.assigneeId && task.assigneeId !== before.assigneeId) {
+    await publishEvent(tx, {
+      orgId: member.orgId,
+      propertyId: task.propertyId,
+      type: 'pms.housekeeping.task_assigned',
+      entityType: 'housekeeping_task',
+      entityId: task.id,
+      payload: {
+        taskId: task.id,
+        propertyId: task.propertyId,
+        roomId: task.roomId,
+        type: task.type,
+        priority: task.priority,
+        assigneeId: task.assigneeId,
+      },
+      summary: 'Housekeeping task assigned',
+      actorUserId: member.userId,
+    });
+  }
+
+  return task;
+};
+
+/** Cancels one open or in-progress task. */
+const cancelLocked = async (tx: Tx, member: PluginMember, id: string) => {
+  assertTaskIn(await lockTask(tx, id), ['open', 'in_progress']);
+
+  const cancelled = await saveTask(tx, id, { status: 'cancelled' });
+
+  await noteTask(tx, member, cancelled, 'cancelled');
+
+  return cancelled;
+};
+
+/** The ids, each once and in order, after checking the property has every one: else NOT_FOUND. */
+const tasksIn = async (tx: Tx, propertyId: string, ids: string[]) => {
+  const unique = [...new Set(ids)].toSorted();
+  const owned = await tx
+    .select({ id: housekeepingTasks.id })
+    .from(housekeepingTasks)
+    .where(and(inArray(housekeepingTasks.id, unique), eq(housekeepingTasks.propertyId, propertyId)));
+
+  if (owned.length !== unique.length) found(undefined, 'task');
+
+  return unique;
+};
+
+const Many = z.object({ propertyId: Id, ids: z.array(Id).min(1).max(100) });
+
 const assign = callsCore(PERMISSIONS.housekeepingManage)
   .use(ofRecord('housekeepingTask'))
   .route({
@@ -75,34 +144,7 @@ const assign = callsCore(PERMISSIONS.housekeepingManage)
     const assignee = await assigneeOf(member.orgId, fields.assigneeId);
 
     return withOrg(member.orgId, async (tx) => {
-      const before = await lockTask(tx, id);
-
-      assertTaskIn(before, ['open', 'in_progress']);
-      await assertAssignable(tx, assignee, before.propertyId);
-
-      const task = await saveTask(tx, id, fields);
-
-      if (task.assigneeId && task.assigneeId !== before.assigneeId) {
-        await publishEvent(tx, {
-          orgId: member.orgId,
-          propertyId: task.propertyId,
-          type: 'pms.housekeeping.task_assigned',
-          entityType: 'housekeeping_task',
-          entityId: task.id,
-          payload: {
-            taskId: task.id,
-            propertyId: task.propertyId,
-            roomId: task.roomId,
-            type: task.type,
-            priority: task.priority,
-            assigneeId: task.assigneeId,
-          },
-          summary: 'Housekeeping task assigned',
-          actorUserId: member.userId,
-        });
-      }
-
-      return task;
+      return assignLocked(tx, member, id, fields, assignee);
     });
   });
 
@@ -133,14 +175,45 @@ const cancel = writes(PERMISSIONS.housekeepingManage)
   .route({ summary: 'Cancel an open or in-progress housekeeping task' })
   .input(Within.extend({ id: Id }))
   .output(Task)
+  .handler(({ input, context: { tx, member } }) => cancelLocked(tx, member, input.id));
+
+/**
+ * Gives many of a property's open or in-progress tasks to one housekeeper, as one change: a task
+ * it does not have is NOT_FOUND, and one that is done or cancelled refuses the whole batch.
+ */
+const assignMany = callsCore(PERMISSIONS.housekeepingManage)
+  .use(inProperty())
+  .route({ summary: "Assign many of a property's open or in-progress tasks at once; all or none" })
+  .input(Many.extend({ assigneeId: Id.nullable() }))
+  .output(z.object({ ids: z.array(z.string()) }))
+  .handler(async ({ input, context: { member } }) => {
+    const assignee = await assigneeOf(member.orgId, input.assigneeId);
+
+    return withOrg(member.orgId, async (tx) => {
+      const ids = await tasksIn(tx, input.propertyId, input.ids);
+
+      await assertAssignable(tx, assignee, input.propertyId);
+
+      for (const id of ids) {
+        await assignLocked(tx, member, id, { assigneeId: input.assigneeId }, assignee);
+      }
+
+      return { ids };
+    });
+  });
+
+/** Cancels many of a property's open or in-progress tasks at once; all or none. */
+const cancelMany = writes(PERMISSIONS.housekeepingManage)
+  .use(inProperty())
+  .route({ summary: "Cancel many of a property's open or in-progress tasks at once; all or none" })
+  .input(Many)
+  .output(z.object({ ids: z.array(z.string()) }))
   .handler(async ({ input, context: { tx, member } }) => {
-    assertTaskIn(await lockTask(tx, input.id), ['open', 'in_progress']);
+    const ids = await tasksIn(tx, input.propertyId, input.ids);
 
-    const cancelled = await saveTask(tx, input.id, { status: 'cancelled' });
+    for (const id of ids) await cancelLocked(tx, member, id);
 
-    await noteTask(tx, member, cancelled, 'cancelled');
-
-    return cancelled;
+    return { ids };
   });
 
 export const housekeepingProcedures = {
@@ -154,5 +227,7 @@ export const housekeepingProcedures = {
   inspect,
   reopen,
   cancel,
+  assignMany,
+  cancelMany,
   reportIssue,
 };
