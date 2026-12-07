@@ -18,6 +18,34 @@ test('the desk adds a room and it opens as vacant and clean', async ({ page, hot
   await expect(page.getByRole('main')).toContainText('Сул, цэвэр');
 });
 
+test('the desk archives an unused room and finds it in the archive after reload', async ({
+  page,
+  hotel,
+}) => {
+  const url = `/pms/settings/rooms?property=${hotel.property.id}`;
+  const room = page.getByRole('cell', { name: '201', exact: true });
+
+  await page.goto(url);
+  await room.getByText('201').click();
+  await page.getByRole('button', { name: 'Өрөөний үйлдэл' }).click();
+  await page.getByRole('menuitem', { name: 'Архивлах' }).click();
+
+  const dialog = page.getByRole('alertdialog');
+
+  await expect(dialog).toContainText('201 тоот өрөөг архивлах уу?');
+  await dialog.getByRole('button', { name: 'Батлах' }).click();
+  await expect(page.getByRole('cell', { name: '202', exact: true })).toBeVisible();
+  await expect(room).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Шүүлтүүр', exact: true }).click();
+  await page.getByRole('option', { name: 'Архивласан' }).click();
+  await page.getByRole('option', { name: 'Тийм' }).click();
+  await expect(room).toBeVisible();
+  await page.reload();
+  await room.getByText('201').click();
+  await expect(page.getByRole('heading', { name: /201 өрөө.*Архивласан/ })).toBeVisible();
+});
+
 test('the room panel saves only after an edit and confirms a successful retry', async ({
   page,
   hotel,
