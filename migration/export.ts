@@ -54,7 +54,7 @@ try {
 
   const branches = await dump<Branch>(
     'pms_branches',
-    {},
+    workspace.branchId ? { _id: workspace.branchId } : {},
     {
       name: 1,
       'pipelineConfig.pipelineId': 1,
@@ -96,13 +96,42 @@ try {
   );
 
   const dealIds = deals.map(({ _id: id }) => id);
-  const categoryIds = branches.flatMap((branch) => branch.roomCategories ?? []);
+
+  const allCategories = await db
+    .collection<LegacyRow & { name: string; parentId?: string }>('product_categories')
+    .find({}, { projection: { name: 1, parentId: 1 } })
+    .toArray();
+
+  /** The categories and everything under them. */
+  const withChildren = (ids: string[]) => {
+    const found = new Set(ids);
+
+    for (let grew = true; grew;) {
+      grew = false;
+
+      for (const { _id: id, parentId } of allCategories) {
+        if (parentId && found.has(parentId) && !found.has(id)) {
+          found.add(id);
+          grew = true;
+        }
+      }
+    }
+
+    return [...found];
+  };
+
+  // A room category with subcategories holds its room types there.
+  const categoryIds = withChildren(branches.flatMap((branch) => branch.roomCategories ?? []));
 
   const productIds = deals.flatMap(
     (deal) => deal.productsData?.flatMap((line) => line.productId ?? []) ?? [],
   );
 
-  await dump('product_categories', { _id: { $in: categoryIds } }, { code: 1, name: 1 });
+  await dump(
+    'product_categories',
+    { _id: { $in: categoryIds } },
+    { code: 1, name: 1, parentId: 1 },
+  );
 
   const rooms = await dump(
     'products',
@@ -156,29 +185,10 @@ try {
     },
   );
 
-  if (workspace.menuCategoryId) {
-    const all = await db
-      .collection<LegacyRow & { name: string; parentId?: string }>('product_categories')
-      .find({}, { projection: { name: 1, parentId: 1 } })
-      .toArray();
-
-    const rows = all.map(({ _id: id, ...row }) => ({ id, ...row }));
-
-    // The menu root and everything under it.
-    const menu = new Set([workspace.menuCategoryId]);
-
-    for (let grew = true; grew;) {
-      grew = false;
-
-      for (const row of rows) {
-        if (row.parentId && menu.has(row.parentId) && !menu.has(row.id)) {
-          menu.add(row.id);
-          grew = true;
-        }
-      }
-    }
-
-    const categories = all.filter(({ _id: id }) => menu.has(id));
+  if (workspace.menuCategoryIds?.length) {
+    // Each restaurant's category and everything under it.
+    const menu = new Set(withChildren(workspace.menuCategoryIds));
+    const categories = allCategories.filter(({ _id: id }) => menu.has(id));
 
     writeJson(join(folder, 'menu_categories.json'), categories);
     counts.menu_categories = categories.length;
