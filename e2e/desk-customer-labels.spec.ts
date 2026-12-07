@@ -27,7 +27,14 @@ test('the desk sees the booking guest without access to the core contact record'
   const email = `desk-${code}@e2e.test`;
   const password = 'Desk-contact-test-1';
 
-  await api.users.invite({ email, role: role.key, password, fullName: 'Хүлээн авагч' });
+  const member = await api.users.invite({
+    email,
+    role: role.key,
+    password,
+    fullName: 'Хүлээн авагч',
+  });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

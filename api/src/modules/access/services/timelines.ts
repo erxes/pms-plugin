@@ -5,7 +5,7 @@ import type { TimelineType } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { type OwnedKind, propertyOfRecord } from '../records.ts';
-import { colleagueMayWorkIn, colleagueOf } from './access.ts';
+import { colleagueMayWorkIn, colleagueOf, colleagueWorksEverywhere } from './access.ts';
 
 /** The record each timeline belongs to; a property's own timeline is the property. */
 const RECORDS: Record<Exclude<TimelineType, 'property'>, OwnedKind> = {
@@ -34,7 +34,11 @@ const propertyOfTimeline = async (tx: Tx, type: TimelineType, id: string) => {
   return property?.id;
 };
 
-/** Whether a member may read a record's timeline: they may work in the record's property. */
+/**
+ * Whether a member may read a record's timeline: they may work in the record's property.
+ * A record that is gone belongs to no property, so only members of every property may read
+ * what is left of its history (and core then answers the record's page as not found).
+ */
 export const recordAccess = async ({ orgId, userId, type, id }: RecordAccessCheck) => {
   const timeline = type.startsWith(`${PLUGIN}.`) ? type.slice(PLUGIN.length + 1) : '';
 
@@ -45,6 +49,8 @@ export const recordAccess = async ({ orgId, userId, type, id }: RecordAccessChec
   return withOrg(orgId, async (tx) => {
     const propertyId = await propertyOfTimeline(tx, timeline, id);
 
-    return propertyId !== undefined && colleagueMayWorkIn(tx, colleague, propertyId);
+    if (propertyId === undefined) return colleagueWorksEverywhere(colleague);
+
+    return colleagueMayWorkIn(tx, colleague, propertyId);
   });
 };

@@ -28,7 +28,7 @@ const mayRead = async (check: { orgId: string; userId: string; type: string; id:
 };
 
 describe('timeline access', () => {
-  it('refuses a member assigned to B for an A reservation; the owner is allowed', async () => {
+  it('refuses a member assigned to B for an A reservation, or a gone one; the owner is allowed', async () => {
     const { org, owner, a, b } = await estate();
     const reservation = await owner.reservation.create(stayOf(a, 3, 5));
     const check = { orgId: org, type: 'pms.reservation', id: reservation.id };
@@ -48,6 +48,10 @@ describe('timeline access', () => {
     expect(await mayRead({ ...check, userId: b.staffId, id: 'missing' })).toEqual({
       status: 200,
       body: { allowed: false },
+    });
+    expect(await mayRead({ ...check, userId: `owner-${org}`, id: 'missing' })).toEqual({
+      status: 200,
+      body: { allowed: true },
     });
   });
 

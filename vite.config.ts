@@ -68,6 +68,10 @@ export default defineConfig({
           name: 'api',
           include: ['src/**/*.test.ts'],
           environment: 'node',
+          // Each file migrates its own database; on a CI host shared with browser runs a test
+          // that takes 1 s alone can take more than vitest's 5 s default.
+          testTimeout: 20_000,
+          hookTimeout: 30_000,
           setupFiles: [resolve(import.meta.dirname, 'api/src/test/setup.ts')],
           // config.ts needs these; tests never reach core.
           env: {

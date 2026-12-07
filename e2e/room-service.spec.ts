@@ -94,7 +94,9 @@ test('a cook prepares room service and cannot charge its folio', async ({
 
   const email = `cook-${hotel.property.code}@e2e.test`;
   const password = 'Kitchen-test-123';
-  await api.users.invite({ email, role: role.key, password, fullName: 'Тогооч' });
+  const member = await api.users.invite({ email, role: role.key, password, fullName: 'Тогооч' });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });

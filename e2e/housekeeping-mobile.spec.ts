@@ -20,7 +20,9 @@ test('a cleaner completes a room checklist from a phone and cannot open reports'
 
   const email = `cleaner-${code}@e2e.test`;
   const password = 'Role-scoped-test-1';
-  await api.users.invite({ email, password, role: role.key, fullName: 'Үйлчлэгч' });
+  const member = await api.users.invite({ email, password, role: role.key, fullName: 'Үйлчлэгч' });
+
+  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
   await api.auth.signOut();
   await api.auth.signIn({ email, password });
   await api.auth.onboarded({ language: 'mn' });
