@@ -16,7 +16,7 @@ export const RecordDescription = ({
   required,
 }: {
   value: string;
-  save?: (description: string, onSaved: () => void) => void;
+  save?: (description: string, onSaved: () => void) => Promise<unknown>;
   pending?: boolean;
   error?: unknown;
   reset: () => void;
@@ -34,13 +34,11 @@ export const RecordDescription = ({
 
           if (typeof description !== 'string') return;
 
-          if (description === value) stopEditing();
-          else save(description, stopEditing);
+          return save(description, stopEditing);
         }}
         onCancel={stopEditing}
         pending={Boolean(pending)}
         error={error}
-        submit={t('Save')}
       >
         <Textarea
           name="description"

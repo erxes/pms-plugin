@@ -255,7 +255,7 @@ export const OrderDescription = ({ contentId }: TRecordSlotProps) => {
           save={
             can('pms.maintenance.manage') && isActive(record)
               ? (description, onSuccess) =>
-                  update.mutate({ id: contentId, description }, { onSuccess })
+                  update.mutateAsync({ id: contentId, description }, { onSuccess })
               : undefined
           }
           reset={update.reset}

@@ -128,18 +128,20 @@ export const CheckNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
 };
 
 export const CheckEditForm = ({ check, done }: { check: CheckRecord; done: () => void }) => {
-  const { t } = useTranslation('pms');
   const update = useMutation(orpc.check.update.mutationOptions(useAfterSave(done)));
 
   return (
     <PanelForm
       save={(form) =>
-        update.mutate({ id: check.id, tableId: tableOf(form), covers: optionalInt(form, 'covers') })
+        update.mutateAsync({
+          id: check.id,
+          tableId: tableOf(form),
+          covers: optionalInt(form, 'covers'),
+        })
       }
       onCancel={done}
       pending={update.isPending}
       error={update.error}
-      submit={t('Save')}
     >
       <TableRows outletId={check.outletId} check={check} />
     </PanelForm>

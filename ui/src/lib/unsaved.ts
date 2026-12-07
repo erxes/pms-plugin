@@ -19,7 +19,7 @@ export const hasUnsaved = (): boolean => [...openForms.values()].some((unsaved) 
 
 const valuesOf = (data: FormData) =>
   JSON.stringify(
-    [...data].map(([name, value]) => [name, typeof value === 'string' ? value : value.name]),
+    [...data].map(([name, value]) => [name, typeof value === 'string' ? value.trim() : value.name]),
   );
 
 /**
@@ -28,16 +28,30 @@ const valuesOf = (data: FormData) =>
  * a picker that fills itself in before the member touches the form does not.
  */
 export const watchedForm = (read: () => FormData) => {
-  let start: string | null = null;
+  let saved = '';
+  let touched = false;
 
   return {
     touch: () => {
-      start ??= valuesOf(read());
+      if (!touched) saved = valuesOf(read());
+      touched = true;
     },
-    settle: () => {
-      start = null;
+    // Autofill and assistive input can change a field without a key or pointer event.
+    input: () => {
+      touched = true;
     },
-    unsaved: () => start !== null && valuesOf(read()) !== start,
+    settle: (submitted?: FormData) => {
+      saved = valuesOf(submitted ?? read());
+      touched = submitted !== undefined;
+    },
+    unsaved: () => {
+      const current = valuesOf(read());
+
+      // Pickers can finish loading before the first edit, including an autofill.
+      if (!touched) saved = current;
+
+      return current !== saved;
+    },
   };
 };
 
@@ -49,29 +63,38 @@ export const useUnsaved = (dirty: boolean) => {
 };
 
 /**
- * Registers a native `<form>`: spread `props` on it, call `settle` once it is sent or cancelled
- * and `reset` to put its fields back.
+ * Registers a native form. A confirmed save accepts the submitted fields as the new baseline,
+ * so a later edit is still unsaved if it arrived while the request was in flight.
  */
-export const useUnsavedForm = () => {
+export const useUnsavedForm = (changed = false) => {
   const id = useId();
 
   const [form] = useState(() => {
-    // The form is the element the member first touches, so no ref is read during render.
-    let element: HTMLFormElement | undefined;
-    const watched = watchedForm(() => new FormData(element));
+    let element: HTMLFormElement | null = null;
+    const watched = watchedForm(() => new FormData(element ?? undefined));
 
-    const touch = (event: { currentTarget: HTMLFormElement }) => {
-      element = event.currentTarget;
-      watched.touch();
+    const attach = (node: HTMLFormElement | null) => {
+      element = node;
+
+      if (node) watched.settle();
     };
 
-    return { ...watched, touch, reset: () => element?.reset() };
+    return { ...watched, attach, element: () => element, reset: () => element?.reset() };
   });
 
-  useEffect(() => registerUnsaved(id, form.unsaved), [id, form]);
+  useEffect(() => registerUnsaved(id, () => changed || form.unsaved()), [id, form, changed]);
 
   return {
-    props: { onPointerDownCapture: form.touch, onKeyDownCapture: form.touch },
+    props: {
+      ref: form.attach,
+      onPointerDownCapture: form.touch,
+      onKeyDownCapture: form.touch,
+      onBeforeInputCapture: form.touch,
+      onInputCapture: form.input,
+      onChangeCapture: form.input,
+    },
+    element: form.element,
+    unsaved: form.unsaved,
     settle: form.settle,
     reset: form.reset,
   };

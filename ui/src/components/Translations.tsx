@@ -37,7 +37,7 @@ export const Translations = <T extends Stored>({
   value: Stored;
   fields: TranslatedField[];
   schema: z.ZodType<T>;
-  save?: (translations: T, onSuccess: () => void) => void;
+  save?: (translations: T) => Promise<unknown>;
   pending: boolean;
   error: unknown;
 }) => {
@@ -84,7 +84,7 @@ export const Translations = <T extends Stored>({
 
         setInvalid(parsed.error ?? null);
 
-        if (parsed.success) save?.(parsed.data, () => setInvalid(null));
+        return parsed.success ? save?.(parsed.data) : undefined;
       }}
     >
       {LANGUAGES.map((language) => (

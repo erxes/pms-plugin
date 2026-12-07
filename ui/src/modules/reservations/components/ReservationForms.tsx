@@ -121,7 +121,7 @@ export const StayForm = ({ reservation, done }: FormProps) => {
   const change = (next: Partial<StayDraft>) => setStay((current) => ({ ...current, ...next }));
 
   const save = (form: FormData) =>
-    modify.mutate({
+    modify.mutateAsync({
       id: reservation.id,
       checkIn: text(form, 'checkIn'),
       checkOut: text(form, 'checkOut'),
@@ -160,7 +160,7 @@ export const DetailsForm = ({ reservation, done }: FormProps) => {
   const modify = useMutation(orpc.reservation.modify.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
-    modify.mutate({
+    modify.mutateAsync({
       id: reservation.id,
       channel: channelOf(form),
       groupName: text(form, 'groupName'),

@@ -156,7 +156,7 @@ export const MappingForm = ({
 
     setTwice(!once);
 
-    if (once) map.mutate({ id: channelId, ...maps });
+    return once ? map.mutateAsync({ id: channelId, ...maps }) : undefined;
   };
 
   return (

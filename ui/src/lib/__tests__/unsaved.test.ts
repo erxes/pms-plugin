@@ -38,6 +38,20 @@ describe('unsaved edits', () => {
     leave();
   });
 
+  it('accepts the submitted fields without discarding an edit made while saving', () => {
+    let day = '2026-12-01';
+    const form = watchedForm(() => fields(day));
+
+    form.touch();
+    day = '2026-12-05';
+    const submitted = fields(day);
+    day = '2026-12-06';
+    form.settle(submitted);
+    expect(form.unsaved()).toBe(true);
+    day = '2026-12-05';
+    expect(form.unsaved()).toBe(false);
+  });
+
   it('a picker that fills itself in before the member touches the form is not an edit', () => {
     let from = '';
     const form = watchedForm(() => fields(from));

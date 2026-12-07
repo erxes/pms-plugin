@@ -209,8 +209,7 @@ export const MenuItemTranslationsTab = ({ contentId }: TRecordSlotProps) => {
           schema={DescribedTranslations}
           save={
             can('pms.outlet.manage')
-              ? (translations, onSuccess) =>
-                  update.mutate({ id: contentId, translations }, { onSuccess })
+              ? (translations) => update.mutateAsync({ id: contentId, translations })
               : undefined
           }
           pending={update.isPending}

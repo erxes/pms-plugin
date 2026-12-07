@@ -151,8 +151,9 @@ export const RatePlanForm = ({
   const scope = plan?.propertyId ?? propertyId ?? property?.id;
 
   const save = (form: FormData) => {
-    if (plan) update.mutate({ id: plan.id, ...fieldsOf(form) });
-    else create.mutate({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
+    if (plan) return update.mutateAsync({ id: plan.id, ...fieldsOf(form) });
+
+    return create.mutateAsync({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
   };
 
   return (

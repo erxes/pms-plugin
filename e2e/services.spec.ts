@@ -58,9 +58,17 @@ test('the desk sets weekly service hours after reopening the service', async ({
   await expectMongolian(hours);
   await hours.getByRole('button', { name: 'Үйлчилгээний цаг засах' }).click();
   const edit = page.locator('form').filter({ hasText: 'Үргэлжлэх хугацаа' });
-  await edit.getByRole('group').first().getByRole('checkbox').uncheck();
+  const day = edit.getByRole('group').first().getByRole('checkbox');
+  const save = edit.getByRole('button', { name: 'Хадгалах' });
+  await expect(save).toBeDisabled();
+  await day.uncheck();
+  await expect(save).toBeEnabled();
+  await day.check();
+  await expect(save).toBeDisabled();
+  await day.uncheck();
   await edit.getByRole('spinbutton', { name: 'Үргэлжлэх хугацаа' }).fill('45');
-  await saves(page, 'service/update', edit.getByRole('button', { name: 'Хадгалах' }));
+  await saves(page, 'service/update', save);
+  await expect(page.getByText('Өөрчлөлтийг хадгаллаа', { exact: true })).toBeVisible();
   await page.reload();
   await expect(
     (await openHours(page)).getByText('Долоо хоногийн хуваарь · 45 минут', { exact: true }),
