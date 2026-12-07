@@ -1,6 +1,6 @@
 /**
  * Sends out/<workspace>/pms-plan.json to the 4.0 PMS: the property, rooms, rates, the guest list,
- * reservations linked to those guests, then the restaurant menu; last it archives what 3.x had archived and removes
+ * reservations linked to those guests, then the restaurant menus; last it archives what 3.x had archived and removes
  * its deleted rooms. Without --apply it only prints what it would send. It keeps old → new ids in out/<workspace>/pms-state.<host>.json, so a run that stopped
  * picks up where it left off; reservations are idempotent by externalReference as well.
  *
@@ -357,20 +357,19 @@ for (const type of plan.roomTypes) {
     roomTypeImages += type.images.length;
 }
 
-// The menu: core holds its categories, the PMS outlet sells the dishes.
+const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
+
+// The menus: core holds their categories, each PMS outlet sells its dishes.
 let dishes = 0;
 let dishImages = 0;
 
-if (plan.menu) {
-  const { outlet, categories, items } = plan.menu;
-
+for (const { outlet, categories, items } of plan.menus) {
   const outletId = await once(`outlet:${outlet.ref}`, 'outlet.create', {
     propertyId,
     ...outlet.input,
   });
 
-  const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
-
+  // Read again for each outlet: an earlier one may have made a category of the same name.
   const existing = z
     .object({ data: z.array(Category) })
     .parse(await api.core('GET', '/product-categories')).data;
@@ -443,8 +442,6 @@ if (plan.menu) {
 let goods = 0;
 
 if (plan.goods) {
-  const Category = z.object({ id: z.string(), name: z.string(), parentId: z.string().nullable() });
-
   const existing = apply
     ? z.object({ data: z.array(Category) }).parse(await api.core('GET', '/product-categories')).data
     : [];

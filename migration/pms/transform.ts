@@ -84,6 +84,7 @@ const STAGES: Record<string, Phase> = {
   confirmed: 'confirmed',
   'хүн ирнэ': 'confirmed',
   'хүлээж авсан': 'confirmed',
+  'ирээдүйн захиалга': 'confirmed',
   'checked in': 'in_house',
   inhouse: 'in_house',
   'одоо байгаа': 'in_house',
@@ -112,12 +113,16 @@ const STATUS: Record<Phase, string> = {
 /** How a stay 3.x never closed ended, once its room is gone and its days passed. */
 const ENDED: Record<string, string> = { checked_in: 'checked_out', confirmed: 'no_show' };
 
-const { branches } = source;
+const branches = workspace.branchId
+  ? source.branches.filter((row) => row.id === workspace.branchId)
+  : source.branches;
+
 const [branch] = branches;
 
 if (branches.length !== 1 || !branch) {
-  // Flower Hotel has two branches and no rooms set up in either (B8): wait for the answer.
-  throw new Error(`${branches.length} PMS branches: this script maps one branch to one property`);
+  throw new Error(
+    `${branches.length} PMS branches: set branchId in workspaces.json to the one to move`,
+  );
 }
 
 const pipelineIds = new Set(
@@ -178,7 +183,15 @@ const paidSalesInvoices = source.invoices.filter(
 );
 
 const transactions = source.transactions;
-const roomCategoryIds = new Set<string>(branch.roomCategories ?? []);
+
+// A room category with subcategories stands for them: the hotel sorted its room types there.
+const leavesOf = (id: string): string[] => {
+  const children = source.categories.filter((row) => row.parentId === id);
+
+  return children.length ? children.flatMap((row) => leavesOf(row.id)) : [id];
+};
+
+const roomCategoryIds = new Set((branch.roomCategories ?? []).flatMap(leavesOf));
 const productOf = new Map(products.map((row) => [row.id, row]));
 
 const codeSafe = (value: unknown): value is string =>
@@ -649,52 +662,65 @@ const guests = source.customers.flatMap((customer) => {
     : [];
 });
 
-const menuRoot = source.menuCategories.find((row) => row.id === workspace.menuCategoryId);
-
-const menuItems = source.menuProducts
-  .map((product) => ({
-    ref: product.id,
-    categoryRef: product.categoryId === menuRoot?.id ? null : product.categoryId,
-    input: {
-      name: tidy(product.name).slice(0, 200),
-      price: money(product.unitPrice),
-      code: tidy(product.code) || undefined,
-      description: tidy(product.shortName).slice(0, 1000) || undefined,
-    },
-    image: imageOf(product.attachment),
-  }))
-  .filter((item) => item.input.name && item.input.price > 0);
-
-// Only the categories that lead to a dish, parents first; the root is the outlet itself.
 const parentOf = new Map(source.menuCategories.map((row) => [row.id, row.parentId ?? null]));
-const usedCategories = new Set<string>();
+const menuRoots = new Set(workspace.menuCategoryIds ?? []);
 
-for (const item of menuItems) {
-  for (let at = item.categoryRef; at && at !== menuRoot?.id; at = parentOf.get(at) ?? null) {
-    usedCategories.add(at);
+/** The restaurant a menu category belongs to. */
+const rootOf = (id: string): string | null => {
+  for (let at: string | null = id; at; at = parentOf.get(at) ?? null) {
+    if (menuRoots.has(at)) return at;
   }
-}
+
+  return null;
+};
 
 const depthOf = (id: string): number => {
   const parent = parentOf.get(id);
 
-  return parent && parent !== menuRoot?.id ? depthOf(parent) + 1 : 0;
+  return parent && !menuRoots.has(parent) ? depthOf(parent) + 1 : 0;
 };
 
-const menu = menuRoot
-  ? {
-      outlet: { ref: menuRoot.id, input: { name: tidy(menuRoot.name) } },
+// Each restaurant category is an outlet; its subcategories group its dishes.
+const menus = source.menuCategories
+  .filter((root) => menuRoots.has(root.id))
+  .map((root) => {
+    const items = source.menuProducts
+      .filter((product) => rootOf(product.categoryId) === root.id)
+      .map((product) => ({
+        ref: product.id,
+        categoryRef: product.categoryId === root.id ? null : product.categoryId,
+        input: {
+          name: tidy(product.name).slice(0, 200),
+          price: money(product.unitPrice),
+          code: tidy(product.code) || undefined,
+          description: tidy(product.shortName).slice(0, 1000) || undefined,
+        },
+        image: imageOf(product.attachment),
+      }))
+      .filter((item) => item.input.name && item.input.price > 0);
+
+    // Only the categories that lead to a dish, parents first.
+    const used = new Set<string>();
+
+    for (const item of items) {
+      for (let at = item.categoryRef; at && at !== root.id; at = parentOf.get(at) ?? null) {
+        used.add(at);
+      }
+    }
+
+    return {
+      outlet: { ref: root.id, input: { name: tidy(root.name) } },
       categories: source.menuCategories
-        .filter((row) => usedCategories.has(row.id))
+        .filter((row) => used.has(row.id))
         .toSorted((a, b) => depthOf(a.id) - depthOf(b.id))
         .map((row) => ({
           ref: row.id,
-          parentRef: row.parentId && row.parentId !== menuRoot.id ? row.parentId : null,
+          parentRef: row.parentId && row.parentId !== root.id ? row.parentId : null,
           name: tidy(row.name).slice(0, 100),
         })),
-      items: menuItems,
-    }
-  : null;
+      items,
+    };
+  });
 
 // Customer, company and product tags are core's; a 3.x type `core:<type>` names it.
 const TAG_TYPES = {
@@ -796,7 +822,7 @@ const plan = {
   reservations,
   guests,
   tags,
-  menu,
+  menus,
   goods,
   skipped,
   unmatchedPaidSalesInvoices,
@@ -822,10 +848,11 @@ console.table({
   historyLines: reservations.reduce((sum, row) => sum + row.history.length, 0),
   roomsRemoved: plan.rooms.filter((room) => room.remove).length,
   guests: guests.length,
-  menuCategories: menu?.categories.length ?? 0,
-  menuItems: menu?.items.length ?? 0,
+  outlets: menus.length,
+  menuCategories: menus.reduce((sum, menu) => sum + menu.categories.length, 0),
+  menuItems: menus.reduce((sum, menu) => sum + menu.items.length, 0),
   roomTypeImages: roomTypes.reduce((sum, type) => sum + type.images.length, 0),
-  menuImages: menu?.items.filter((item) => item.image).length ?? 0,
+  menuImages: menus.reduce((sum, menu) => sum + menu.items.filter((item) => item.image).length, 0),
   coreTags: tags.length,
   roomsWithFloor: rooms.filter((room) => room.floor).length,
   goods: goods?.items.length ?? 0,

@@ -15,7 +15,8 @@ Install dependencies with `pnpm install --frozen-lockfile` from the plugin root.
     "timezone": "Asia/Ulaanbaatar",
     "propertyCode": "HOTEL",
     "extraPipelineIds": [],
-    "menuCategoryId": "<3.x product category that holds the restaurant menu, optional>",
+    "menuCategoryIds": ["<3.x product category of one restaurant, optional>"],
+    "branchId": "<3.x PMS branch to move, when there are several>",
     "goodsCategoryIds": ["<3.x product categories sold as goods, optional>"],
     "fileUrl": "<3.x file address ending in read-file?key=, optional, for images>"
   }
@@ -57,11 +58,11 @@ It removes the imported timeline lines, then the property with its rooms, reserv
 
 ## What moves
 
-- The hotel's branch becomes a property. Its room categories and room products become room types and rooms. The lowest positive room price in each type sets its base rate.
+- The hotel's branch becomes a property (`branchId` picks it when 3.x has several). Its room categories and room products become room types and rooms; a room category with subcategories gives one room type per subcategory. The lowest positive room price in each type sets its base rate.
 - Deals come from the hotel's reservation pipeline and any `extraPipelineIds` in `workspaces.json`. Each room line becomes a reservation. Multiple rooms from one deal share a group name. Each reservation keeps the stage the hotel left it in, whatever its dates: an unconfirmed one stays pending, a guest marked in house stays checked in. An archived deal stays in its stage and is archived in 4.0 after the import once it has ended; one still in house, or ahead of its check-out, stays listed with `(архивласан)` in its notes. A finished or cancelled stay on a deleted room keeps that room, closed to sale, or the closed `LEGACY` room when the room is gone; those rooms are removed last, which archives a room with history. A booking that still holds a deleted room after its check-out ends: checked in becomes checked out, confirmed becomes no-show, and it is archived with a note. One still ahead on a deleted room is skipped until someone chooses its room. A deal's tags go into its notes (`Таг: Full payment`), since PMS reservations have no tags.
 - A deal's 3.x activity log (created, stage moves, archived) goes onto each of its reservations' timelines at the original time, by the member who did it when a 4.0 member has their email; otherwise their name starts the line (`Web: Баталгаажаагүй → Цуцлагдсан`), and a line with no 3.x user has no author. Core writes these lines straight to the timeline, so no automation, webhook or notification fires, and a rerun adds none twice.
 - Every 3.x customer becomes a guest; core matches one it knows by email or phone. A booking's guest comes from the deal or its customer links and is linked to that same guest, so a customer with no email or phone is not created twice. Each guest keeps the day 3.x first added them; a guest loaded before is moved back to that day on a rerun. The export includes room products and products used on those deals.
-- With `menuCategoryId`, that category's subcategories become core product categories and its products become dishes on one outlet named after it, at their 3.x price, each with its 3.x picture copied into core files (needs `fileUrl`).
+- With `menuCategoryIds`, each category becomes an outlet named after it: its subcategories become core product categories and its products become its dishes, at their 3.x price, each with its 3.x picture copied into core files (needs `fileUrl`).
 - Each room type's photos go onto its core product, which the booking website shows (`roomTypes[].images` on the portal): first the pictures of the 3.x website posts that name its rooms (cover first), then its room products' own pictures, up to 20, copied into core files (needs `fileUrl`).
 - Customer, company and product tags become core tags of the same name and colour; a tag core has already is reused. A room's 3.x product tags become its floor (`Урд эгнээ`).
 - With `goodsCategoryIds`, those categories and their active products become core goods products, with their tags and image.

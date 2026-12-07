@@ -66,19 +66,21 @@ export const Plan = z.object({
       }),
     )
     .default([]),
-  menu: z
-    .object({
-      outlet: Item,
-      categories: z.array(Ref.extend({ parentRef: z.string().nullable(), name: z.string() })),
-      items: z.array(
-        Item.extend({
-          categoryRef: z.string().nullable(),
-          image: Image.nullable().default(null),
-        }),
-      ),
-    })
-    .nullable()
-    .default(null),
+  /** One per restaurant: the outlet, its menu categories and its dishes. */
+  menus: z
+    .array(
+      z.object({
+        outlet: Item,
+        categories: z.array(Ref.extend({ parentRef: z.string().nullable(), name: z.string() })),
+        items: z.array(
+          Item.extend({
+            categoryRef: z.string().nullable(),
+            image: Image.nullable().default(null),
+          }),
+        ),
+      }),
+    )
+    .default([]),
   /** Goods sold on their own: core products in core categories. */
   goods: z
     .object({
