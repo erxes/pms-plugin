@@ -1,0 +1,16 @@
+name: Node and dependencies
+description: >-
+  pnpm, Node from .node-version and the locked dependencies. A GitHub-hosted runner restores
+  pnpm's store from GitHub's cache; a self-hosted runner keeps its store on its own disk, so it
+  skips the 250 MB download.
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: ${{ runner.environment == 'github-hosted' && 'pnpm' || '' }}
+        package-manager-cache: ${{ runner.environment == 'github-hosted' }}
+    - shell: bash
+      run: pnpm install --frozen-lockfile

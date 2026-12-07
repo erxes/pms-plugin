@@ -42,7 +42,7 @@ without line-by-line review.
 - Other gates: `vp run test` on real Postgres via `DATA_TEST_URL`,
   `pnpm check:rls`, `pnpm build`. `vp run fix` formats and fixes lint.
   CI adds the image, its smoke test and `pnpm e2e` (Playwright with axe, in
-  Mongolian, light and dark) in core's stack from `deploy/docker-compose.yml`. A
+  Mongolian, every page in light and dark) in core's stack from `deploy/docker-compose.yml`. A
   local stack on other ports sets `UI_PORT` and `PMS_PORT` in `deploy/.env`, and
   `pnpm e2e` then needs `E2E_BASE_URL` and `E2E_PLUGIN_URL`.
 - Core finds the plugin by these names, so they stay fixed: plugin `pms`,

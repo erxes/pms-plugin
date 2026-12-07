@@ -10,8 +10,8 @@ const pluginURL = E2E_PLUGIN_URL ?? 'http://localhost:3399';
 /**
  * Daily flows in Chromium against core's web with this plugin installed, on a fresh
  * database. The setup project creates the organisation and a hotel through the APIs; every
- * spec reuses its owner session. Each flow runs in the light and the dark theme, so axe
- * checks contrast in both.
+ * spec reuses its owner session. The flows run in the light theme; every page opens in the
+ * dark theme too (pages.spec.ts), so axe checks contrast in both.
  */
 export default defineConfig<object, PluginOptions>({
   testDir: '.',
@@ -35,8 +35,14 @@ export default defineConfig<object, PluginOptions>({
   },
   projects: [
     { name: 'setup', testMatch: 'owner.setup.ts' },
-    ...(['light', 'dark'] as const).map((colorScheme) => ({
+    ...(
+      [
+        { colorScheme: 'light', testMatch: '*.spec.ts' },
+        { colorScheme: 'dark', testMatch: 'pages.spec.ts' },
+      ] as const
+    ).map(({ colorScheme, testMatch }) => ({
       name: colorScheme,
+      testMatch,
       dependencies: ['setup'],
       use: {
         ...devices['Desktop Chrome'],

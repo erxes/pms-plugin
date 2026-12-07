@@ -6,6 +6,7 @@ import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import type { Settings } from '~/lib/api.ts';
+import { showField, toastError } from '~/lib/errors.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { settingsSchema } from '@/settings/forms/settingsSchema.ts';
@@ -37,21 +38,21 @@ export const useSettingsForm = (settings: Settings) => {
 
   const navigate = useNavigate();
 
-  // A value that is not valid may be on another page: Save opens the page it is on.
+  // A value that is not valid may be on another page: Save opens the page it is on and shows it.
   const showInvalid = () =>
     requestAnimationFrame(() => {
-      const page = document
-        .querySelector('[data-settings-section] [aria-invalid="true"]')
-        ?.closest('[data-settings-section]')
-        ?.getAttribute('data-settings-section');
+      const field = document.querySelector<HTMLElement>(
+        '[data-settings-section] [aria-invalid="true"]',
+      );
+
+      const page = field?.closest('[data-settings-section]')?.getAttribute('data-settings-section');
 
       if (page) void navigate(`/pms/settings/${page}`);
 
+      if (field) showField(field);
+
       // Said always: a value that is wrong may have no mark to scroll to.
-      toast({
-        variant: 'destructive',
-        title: t('settings-invalid', 'Some values are not valid. Check them and save again.'),
-      });
+      toastError(t('settings-invalid', 'Some values are not valid. Check them and save again.'));
     });
 
   const submit = form.handleSubmit(
