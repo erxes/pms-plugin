@@ -237,3 +237,27 @@ export const Reports = () => {
     </Section>
   );
 };
+
+export const CashShifts = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Section
+      id="shifts"
+      title={t('Cash shifts')}
+      description={t(
+        'cash-shifts-hint',
+        'Staff open a shift on a cash drawer, count it, and close it with a count. The desk and the restaurant take payments only on an open shift.',
+      )}
+    >
+      <SwitchRow
+        name="cashShifts"
+        label={t('Use cash shifts')}
+        hint={t(
+          'cash-shifts-switch-hint',
+          'Off: payments are taken without a shift, as before. On: add the drawers and shift times below once saved.',
+        )}
+      />
+    </Section>
+  );
+};

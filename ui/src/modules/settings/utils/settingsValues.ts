@@ -15,6 +15,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   taxIncluded: settings.taxIncluded,
   requireInspection: settings.requireInspection,
   settleAtCheckOut: settings.settleAtCheckOut,
+  cashShifts: settings.cashShifts,
   noShowCharge: settings.noShowCharge,
   dayClosesAt: settings.dayClosesAt,
   autoNoShow: settings.autoNoShow,

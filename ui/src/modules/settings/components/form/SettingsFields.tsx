@@ -127,7 +127,7 @@ export const SwitchRow = ({
   label,
   hint,
 }: {
-  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow';
+  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow' | 'cashShifts';
   label: string;
   hint: ReactNode;
 }) => {
