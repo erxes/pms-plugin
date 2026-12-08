@@ -16,6 +16,8 @@ export const MY_ROOMS_ACCESS: Need = {
   anyOf: ['pms.housekeeping.work', 'pms.housekeeping.inspect'],
 };
 
+export const SHIFTS_ACCESS: Need = { anyOf: ['pms.shift.work', 'pms.shift.manage'] };
+
 export const useAccess = () => {
   const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
   const granted = new Set(me.data?.permissions ?? []);

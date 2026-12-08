@@ -7,6 +7,7 @@ import {
   IconCalendarEvent,
   IconChecklist,
   IconCalendarTime,
+  IconCash,
   IconChartBar,
   IconDoor,
   IconFileCertificate,
@@ -20,7 +21,7 @@ import {
   IconUsers,
   type Icon,
 } from '@tabler/icons-react';
-import { MY_ROOMS_ACCESS, type Need } from '~/lib/access.tsx';
+import { MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Count = keyof Outputs['waiting']['counts'];
@@ -33,6 +34,8 @@ export interface NavLink {
   action: Need;
   /** The number of things waiting on this page, from `waiting.counts`. */
   count?: Count;
+  /** The property setting that turns the page on; hidden while it is off. */
+  setting?: 'cashShifts';
 }
 
 /** A row that folds open to related pages, as core's Contacts › Leads does. */
@@ -53,6 +56,13 @@ const DESK: Need = ['pms.reservation.view', 'pms.property.view'];
 export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: DESK },
   { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: DESK, count: 'frontDesk' },
+  {
+    name: 'Cash shifts',
+    path: 'shifts',
+    icon: IconCash,
+    action: SHIFTS_ACCESS,
+    setting: 'cashShifts',
+  },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },

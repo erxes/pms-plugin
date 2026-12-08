@@ -25,6 +25,7 @@ export const RECORDS = {
   rateRestriction: record('rate_restriction', 'rate-restrictions'),
   channel: record('channel', 'channels'),
   channelBooking: record('channel_booking', 'channel-bookings'),
+  shift: record('cash_shift', 'shifts'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),
 };

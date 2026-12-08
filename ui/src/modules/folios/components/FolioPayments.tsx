@@ -27,7 +27,7 @@ import { usePaymentReceipts } from '@/folios/hooks/usePaymentReceipt.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import type { ReceiptState } from '@/folios/utils/receiptStates.ts';
 import { PaymentReceiptAction } from './PaymentReceipt.tsx';
-import { RefundForm, RemovePaymentForm } from './PaymentForms.tsx';
+import { RefundForm, RemovePaymentForm } from './PaymentReturns.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import { TabBody } from '~/components/TabBody.tsx';
 
@@ -147,7 +147,7 @@ const ActiveForm = ({
   if (active.kind === 'remove') {
     return (
       <DetailSection title={t('Remove payment')} icon={IconTrash}>
-        <RemovePaymentForm payment={active.payment} currency={folio.currency} done={done} />
+        <RemovePaymentForm payment={active.payment} folio={folio} done={done} />
       </DetailSection>
     );
   }
