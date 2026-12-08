@@ -165,6 +165,8 @@ export const addMovement = async (
   movement: {
     kind: (typeof MOVEMENT_KINDS)[number];
     method: Method;
+    /** Foreign cash; the property's currency when left out. */
+    currency?: string | null;
     amount: number;
     paymentId?: string;
     note?: string;
@@ -178,7 +180,7 @@ export const addMovement = async (
   });
 };
 
-/** What each shift took, per method, net of what went back out. */
+/** What each shift took, per method and currency (null: the property's), net of what went out. */
 export const shiftTotals = async (tx: Tx, shiftIds: string[]) => {
   const rows =
     shiftIds.length === 0
@@ -187,23 +189,31 @@ export const shiftTotals = async (tx: Tx, shiftIds: string[]) => {
           .select({
             shiftId: drawerMovements.shiftId,
             method: drawerMovements.method,
+            currency: drawerMovements.currency,
             amount: sql<number>`sum(${drawerMovements.amount})::bigint`.mapWith(Number),
           })
           .from(drawerMovements)
           .where(inArray(drawerMovements.shiftId, shiftIds))
-          .groupBy(drawerMovements.shiftId, drawerMovements.method)
-          .orderBy(asc(drawerMovements.method));
+          .groupBy(drawerMovements.shiftId, drawerMovements.method, drawerMovements.currency)
+          .orderBy(asc(drawerMovements.method), asc(drawerMovements.currency));
 
   return (shiftId: string) =>
-    rows.filter((row) => row.shiftId === shiftId).map(({ method, amount }) => ({ method, amount }));
+    rows
+      .filter((row) => row.shiftId === shiftId)
+      .map(({ method, currency, amount }) => ({ method, currency, amount }));
 };
 
-type Totals = { method: Method; amount: number }[];
+type Totals = { method: Method; currency: string | null; amount: number }[];
 
-/** The cash the drawer should hold: what the holder counted at the start, and the cash since. */
+/**
+ * The property-currency cash the drawer should hold: what the holder counted at the start, and
+ * the cash since. Foreign cash is counted apart.
+ */
 export const expectedCash = (shift: Pick<DrawerShiftRow, 'openingCounted'>, totals: Totals) =>
   shift.openingCounted +
-  totals.filter((total) => total.method === 'cash').reduce((sum, total) => sum + total.amount, 0);
+  totals
+    .filter((total) => total.method === 'cash' && total.currency === null)
+    .reduce((sum, total) => sum + total.amount, 0);
 
 /** Shifts as members read them: the drawer's name, the takings and whether it ran over. */
 export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new Date()) => {

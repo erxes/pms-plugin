@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { drawerMovements, drawerShifts } from '#/db/schema/shifts.ts';
 
-const Totals = z.array(z.object({ method: z.enum(FOLIO_PAYMENT_METHODS), amount: z.int() }));
+const Totals = z.array(
+  z.object({
+    method: z.enum(FOLIO_PAYMENT_METHODS),
+    currency: z.string().nullable(),
+    amount: z.int(),
+  }),
+);
 
 /** A shift with its drawer's name, what it took per method, and the cash the drawer should hold. */
 export const Shift = createSelectSchema(drawerShifts)

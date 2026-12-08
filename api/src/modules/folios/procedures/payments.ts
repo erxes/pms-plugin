@@ -8,7 +8,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
-import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
+import { Currency, Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import {
   assertOpen,
   FolioPayment,
@@ -24,6 +24,7 @@ import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
+import { recordForeignCash } from '../services/foreign.ts';
 import { foreignCashProcedures } from './foreignCash.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
@@ -119,19 +120,36 @@ const record = writes(PERMISSIONS.paymentManage)
     Within.extend({
       folioId: Id,
       method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
+      // Cash in another currency the property takes; `amount` is then in that currency.
+      currency: Currency.optional(),
       amount: Money.min(1),
+      // Folio-currency change handed back for foreign cash.
+      change: Money.default(0),
       reference: Short.default(''),
       // The same for a double press of one payment: it is recorded once.
       idempotencyKey: IdempotencyKey.optional(),
     }),
   )
   .output(FolioPayment)
-  .handler(async ({ input: { folioId, ...payment }, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, folioId);
-    const shift = await requireShift(tx, member, folio.propertyId);
+  .handler(
+    async ({ input: { folioId, currency, change, ...payment }, context: { tx, member } }) => {
+      const folio = await lockFolio(tx, folioId);
+      const shift = await requireShift(tx, member, folio.propertyId);
 
-    return recordPayment(tx, member, folio, payment, { shift });
-  });
+      if (currency === undefined) {
+        // Change is only counted for foreign cash; in our currency the net amount is recorded.
+        if (change > 0) throw fail('CHANGE_TOO_MUCH', 'Record the net amount instead', { max: 0 });
+
+        return recordPayment(tx, member, folio, payment, { shift });
+      }
+
+      if (payment.method !== 'cash') {
+        throw fail('FOREIGN_CASH_ONLY', 'Only cash is taken in another currency');
+      }
+
+      return recordForeignCash(tx, member, folio, { ...payment, currency, change }, { shift });
+    },
+  );
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('payment', 'paymentId'))

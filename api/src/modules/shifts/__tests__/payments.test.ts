@@ -58,8 +58,8 @@ describe('desk money on the shift', () => {
     expect(await owner.shift.current({ propertyId })).toMatchObject({
       expectedCash: 100_000_00,
       totals: [
-        { method: 'card', amount: 50_000_00 },
-        { method: 'cash', amount: 100_000_00 },
+        { method: 'card', currency: null, amount: 50_000_00 },
+        { method: 'cash', currency: null, amount: 100_000_00 },
       ],
     });
   });
@@ -80,8 +80,8 @@ describe('desk money on the shift', () => {
     expect(await owner.shift.current({ propertyId })).toMatchObject({
       expectedCash: 20_000_00,
       totals: [
-        { method: 'card', amount: 100_000_00 },
-        { method: 'cash', amount: -30_000_00 },
+        { method: 'card', currency: null, amount: 100_000_00 },
+        { method: 'cash', currency: null, amount: -30_000_00 },
       ],
     });
   });
@@ -99,7 +99,7 @@ describe('desk money on the shift', () => {
     expect((await owner.shift.current({ propertyId }))?.expectedCash).toBe(100_000_00);
     expect(await bold.shift.current({ propertyId })).toMatchObject({
       expectedCash: -20_000_00,
-      totals: [{ method: 'cash', amount: -20_000_00 }],
+      totals: [{ method: 'cash', currency: null, amount: -20_000_00 }],
     });
   });
 
@@ -126,7 +126,7 @@ describe('desk money on the shift', () => {
     await owner.payment.cancelRecorded({ paymentId: cash.id, reason: 'Wrong folio' });
 
     expect((await owner.shift.get({ id: first.id })).totals).toEqual([
-      { method: 'cash', amount: 40_000_00 },
+      { method: 'cash', currency: null, amount: 40_000_00 },
     ]);
     expect(await owner.shift.get({ id: second.id })).toMatchObject({
       expectedCash: -40_000_00,
@@ -165,8 +165,8 @@ describe('desk money on the shift', () => {
     await owner.check.pay(pay);
 
     expect((await owner.shift.current({ propertyId }))?.totals).toEqual([
-      { method: 'card', amount: 4_000_00 },
-      { method: 'cash', amount: 6_000_00 },
+      { method: 'card', currency: null, amount: 4_000_00 },
+      { method: 'cash', currency: null, amount: 6_000_00 },
     ]);
   });
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { setRate } from '#/test/fake-rates.ts';
-import { type Client, clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { type Client, clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
 const stayingFolio = async (client: Client, cashCurrencies: string[] = ['USD']) => {
   const place = await hotel(client);
@@ -18,6 +18,161 @@ const stayingFolio = async (client: Client, cashCurrencies: string[] = ['USD']) 
 
   return (await client.reservation.get({ id: reservation.id })).folio.id;
 };
+
+/** A tugrik folio of two nights (₮2,000) at a hotel that takes dollars at 3,450. */
+const dollarFolio = async () => {
+  const org = newOrg();
+  const client = clientAs(org);
+  const folioId = await stayingFolio(client);
+
+  setRate(org, 'USD', 3450);
+
+  return { org, client, folioId };
+};
+
+describe('foreign cash payments', () => {
+  it('records dollars on a tugrik folio', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 50,
+    });
+
+    expect(payment).toMatchObject({
+      amount: 172_500,
+      paidAmount: 172_500,
+      currency: 'USD',
+      foreignAmount: 50,
+      rate: 3450,
+      changeGiven: 0,
+    });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { paid: 172_500, balance: 2 * NIGHT - 172_500 },
+    });
+  });
+
+  it('gives change in tugrik and counts both currencies on the shift', async () => {
+    const { client, folioId } = await dollarFolio();
+    const { propertyId } = await client.folio.get({ id: folioId });
+
+    await client.settings.update({ propertyId, cashShifts: true });
+    const drawer = await client.drawer.add({ propertyId, name: 'Front desk' });
+    await client.shift.open({
+      propertyId,
+      drawerId: drawer.id,
+      counted: 200_000,
+      reason: 'Change float',
+    });
+
+    // $1 is ₮3,450 on a ₮2,000 bill: ₮1,450 goes back.
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 100,
+      change: 145_000,
+    });
+
+    expect(payment).toMatchObject({ amount: 2 * NIGHT, foreignAmount: 100, changeGiven: 145_000 });
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { balance: 0 },
+    });
+
+    const shift = await client.shift.current({ propertyId });
+
+    expect(shift?.totals).toEqual(
+      expect.arrayContaining([
+        { method: 'cash', currency: 'USD', amount: 100 },
+        { method: 'cash', currency: null, amount: -145_000 },
+      ]),
+    );
+    expect(shift?.expectedCash).toBe(55_000);
+  });
+
+  it('splits a bill between dollars and a card', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    const dollars = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 50,
+    });
+
+    await client.payment.record({ folioId, method: 'card', amount: 2 * NIGHT - dollars.amount });
+
+    await expect(client.folio.get({ id: folioId })).resolves.toMatchObject({
+      totals: { balance: 0 },
+    });
+  });
+
+  it('records a payment in the folio currency as before', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    await expect(
+      client.payment.record({ folioId, method: 'cash', amount: NIGHT }),
+    ).resolves.toMatchObject({ amount: NIGHT, currency: null, foreignAmount: null, rate: null });
+  });
+
+  it('refuses a foreign currency on anything but cash', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    await expect(
+      client.payment.record({ folioId, method: 'card', currency: 'USD', amount: 50 }),
+    ).rejects.toMatchObject({ code: 'FOREIGN_CASH_ONLY' });
+  });
+
+  it('refuses change worth the whole payment', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    await expect(
+      client.payment.record({
+        folioId,
+        method: 'cash',
+        currency: 'USD',
+        amount: 50,
+        change: 172_500,
+      }),
+    ).rejects.toMatchObject({ code: 'CHANGE_TOO_MUCH', data: { max: 172_499 } });
+  });
+
+  it('refuses dollars when core has no rate for today, and records nothing', async () => {
+    const { org, client, folioId } = await dollarFolio();
+
+    setRate(org, 'USD', null);
+
+    await expect(
+      client.payment.record({ folioId, method: 'cash', currency: 'USD', amount: 50 }),
+    ).rejects.toMatchObject({ code: 'NO_EXCHANGE_RATE' });
+    expect((await client.folio.get({ id: folioId })).payments).toHaveLength(0);
+  });
+
+  it('keeps the first rate when the same payment is pressed twice', async () => {
+    const { org, client, folioId } = await dollarFolio();
+
+    const press = {
+      folioId,
+      method: 'cash' as const,
+      currency: 'USD',
+      amount: 50,
+      idempotencyKey: 'press-0001',
+    };
+
+    const first = await client.payment.record(press);
+
+    setRate(org, 'USD', 3500);
+
+    await expect(client.payment.record(press)).resolves.toMatchObject({
+      id: first.id,
+      rate: 3450,
+      amount: 172_500,
+    });
+    expect((await client.folio.get({ id: folioId })).payments).toHaveLength(1);
+  });
+});
 
 describe('foreign cash quote', () => {
   it("converts dollars at core's rate for the day", async () => {

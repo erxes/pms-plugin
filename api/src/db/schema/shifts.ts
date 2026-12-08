@@ -128,6 +128,8 @@ export const drawerMovements = table(
     shiftId: text().notNull(),
     kind: text({ enum: MOVEMENT_KINDS }).notNull(),
     method: text({ enum: FOLIO_PAYMENT_METHODS }).notNull(),
+    // Null: the property's currency; otherwise foreign cash, counted apart.
+    currency: text(),
     amount: money().notNull(),
     paymentId: text(),
     note: text().notNull().default(''),
