@@ -10,12 +10,32 @@ import {
   IconWorld,
 } from '@tabler/icons-react';
 import { useTranslation } from 'react-i18next';
+import { foreignChoices } from '@/folios/utils/foreignCash.ts';
 import type { Choice } from '@/settings/types/formFields.ts';
 import { ToggleList } from './SettingsFields.tsx';
 import { Section } from './Section.tsx';
 import type { GuestDetail, PaymentMethod } from '@/settings/types/settings.ts';
 
-export const Payments = () => {
+/** The foreign currencies the desk can take in cash, each by its code and its name. */
+const ForeignCash = ({ currency, taken }: { currency: string; taken: readonly string[] }) => {
+  const { t, i18n } = useTranslation('pms');
+  const names = new Intl.DisplayNames([i18n.language], { type: 'currency' });
+
+  return (
+    <ToggleList
+      name="cashCurrencies"
+      label={t('Foreign cash', 'Foreign cash')}
+      options={Object.fromEntries(
+        foreignChoices(currency, taken).map((code): [string, Choice] => [
+          code,
+          { name: code, hint: names.of(code) ?? code, icon: IconWorld },
+        ]),
+      )}
+    />
+  );
+};
+
+export const Payments = ({ currency, taken }: { currency: string; taken: readonly string[] }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -64,6 +84,14 @@ export const Payments = () => {
           } satisfies Record<PaymentMethod, Choice>
         }
       />
+      <ForeignCash currency={currency} taken={taken} />
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'foreign-cash-hint',
+          'Cash in these currencies is converted at the rate for the day in Settings › Exchange rates. Change goes back in {{currency}}.',
+          { currency },
+        )}
+      </p>
     </Section>
   );
 };

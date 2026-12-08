@@ -81,10 +81,14 @@ const OneEach = <const T extends readonly [string, ...string[]]>(options: T) =>
 const DayCloseTime = TimeOfDay.refine((time) => time <= '12:00', 'Close the day by noon');
 const RequiredGuestDetails = OneEach(GUEST_DETAILS);
 
-const Shown = Settings.extend({ propertyId: z.string(), propertyName: z.string() });
+const Shown = Settings.extend({
+  propertyId: z.string(),
+  propertyName: z.string(),
+  propertyCurrency: z.string(),
+});
 
 const shown = async (tx: Tx, propertyId: string) => {
-  const { name } = await loadProperty(tx, propertyId);
+  const { name, currency } = await loadProperty(tx, propertyId);
   const row = await settingsFor(tx, propertyId);
 
   return {
@@ -95,6 +99,7 @@ const shown = async (tx: Tx, propertyId: string) => {
     }),
     propertyId,
     propertyName: name,
+    propertyCurrency: currency,
   };
 };
 

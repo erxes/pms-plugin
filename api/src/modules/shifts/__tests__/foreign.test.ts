@@ -151,9 +151,10 @@ describe('foreign cash on shifts', () => {
     await expect(
       anna.shift.cash({ ...out, currency: 'USD', amount: 10_001 }),
     ).rejects.toMatchObject({ code: 'NOT_ENOUGH_CASH', data: { cash: 10_000 } });
-    await expect(
-      anna.shift.cash({ ...out, currency: 'EUR', amount: 100 }),
-    ).rejects.toMatchObject({ code: 'CURRENCY_OFF', data: { currency: 'EUR' } });
+    await expect(anna.shift.cash({ ...out, currency: 'EUR', amount: 100 })).rejects.toMatchObject({
+      code: 'CURRENCY_OFF',
+      data: { currency: 'EUR' },
+    });
     await expect(
       anna.shift.cash({ ...out, currency: 'USD', amount: 10_000 }),
     ).resolves.toMatchObject({ expectedForeign: [{ currency: 'USD', amount: 0 }] });

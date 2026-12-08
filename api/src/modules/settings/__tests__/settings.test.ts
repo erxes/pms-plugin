@@ -85,6 +85,7 @@ describe('per-property settings', () => {
     expect(await owner.settings.get({ propertyId: a.property.id })).toMatchObject({
       ...CHANGED,
       propertyName: a.property.name,
+      propertyCurrency: 'MNT',
     });
     expect(await owner.settings.get({ propertyId: b.property.id })).toEqual(before);
   });

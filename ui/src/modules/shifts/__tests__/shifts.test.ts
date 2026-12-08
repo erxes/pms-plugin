@@ -49,11 +49,13 @@ const shift = (overrides: Partial<Shift> = {}): Shift => ({
   closingReason: '',
   leftInDrawer: null,
   totals: [
-    { method: 'cash', amount: 120_000 },
-    { method: 'card', amount: 300_000 },
+    { method: 'cash', currency: null, amount: 120_000 },
+    { method: 'card', currency: null, amount: 300_000 },
   ],
   expectedCash: 170_000,
   overdue: false,
+  foreignCounts: [],
+  expectedForeign: [],
   ...overrides,
 });
 

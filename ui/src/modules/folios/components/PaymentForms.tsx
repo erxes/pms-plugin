@@ -9,14 +9,62 @@ import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { optionalInt, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { usePaymentMethods } from '~/lib/settings.ts';
+import { usePaymentMethods, useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { ReceiptRows } from './FolioReceipts.tsx';
+import { CashCurrencyRow, ForeignCashRows } from './ForeignCashRows.tsx';
 import { PaymentRecorded, RequestedReceipt } from './PaymentDone.tsx';
 import { receiptOf } from '@/folios/utils/receiptValues.ts';
 import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
 import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
+
+/** The amount in the folio's currency, and how much over the balance it is. */
+const FolioAmountRow = ({
+  folio,
+  amount,
+  capped,
+  deposit,
+}: {
+  folio: FormProps['folio'];
+  amount: string;
+  /** Asked for a set amount: no more can be taken. */
+  capped: boolean;
+  deposit: boolean;
+}) => {
+  const { t } = useTranslation('pms');
+  const money = useMoney();
+  // A deposit before check-in is paid ahead of its charges, so more than the balance is taken
+  // and the row only says how much the folio will owe the guest.
+  const [typed, setTyped] = useState(amount);
+
+  const over =
+    typed && !deposit
+      ? fromAmountInput(typed, folio.currency) - Math.max(folio.totals.balance, 0)
+      : 0;
+
+  return (
+    <RowAmount
+      label={t('Amount')}
+      currency={folio.currency}
+      range="positive"
+      name="amount"
+      required
+      defaultValue={amount}
+      max={capped ? amount : undefined}
+      onChange={(event) => setTyped(event.target.value)}
+      hint={
+        over > 0
+          ? t(
+              'overpay-hint',
+              'This is {{over}} more than the balance: the folio will owe the guest {{over}}',
+              { over: money(over, folio.currency) },
+            )
+          : undefined
+      }
+    />
+  );
+};
 
 export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormProps) => {
   const { t } = useTranslation('pms');
@@ -24,28 +72,26 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave()));
   const { recorded } = usePaymentMethods(folio.propertyId);
   const first = recorded[0];
-  const money = useMoney();
+  const [method, setMethod] = useState(first);
+  const [currency, setCurrency] = useState(folio.currency);
+  const foreignOn = useSettings(folio.propertyId).data?.cashCurrencies ?? [];
+  // Only cash comes in another currency; any other method is taken in the folio's.
+  const foreign = method === 'cash' && currency !== folio.currency ? currency : undefined;
   const amount = depositOwed === 0 ? '' : dueOf(folio, amountDue ?? depositOwed);
   // One key for this form: a double press records the payment once.
   const [idempotencyKey] = useState(() => crypto.randomUUID());
-  // A deposit before check-in is paid ahead of its charges, so more than the balance is taken
-  // and the row only says how much the folio will owe the guest.
-  const [typed, setTyped] = useState(amount);
-
-  const over =
-    typed && depositOwed === undefined
-      ? fromAmountInput(typed, folio.currency) - Math.max(folio.totals.balance, 0)
-      : 0;
 
   const save = (form: FormData) => {
-    const method = recorded.find((on) => on === text(form, 'method'));
+    const chosen = recorded.find((on) => on === text(form, 'method'));
 
-    if (!method) return;
+    if (!chosen) return;
 
     record.mutate({
       folioId: folio.id,
-      method,
-      amount: fromAmountInput(text(form, 'amount'), folio.currency),
+      method: chosen,
+      currency: foreign,
+      amount: fromAmountInput(text(form, 'amount'), foreign ?? folio.currency),
+      change: foreign ? fromAmountInput(text(form, 'change') || '0', folio.currency) : 0,
       reference: text(form, 'reference'),
       idempotencyKey,
     });
@@ -69,28 +115,30 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
         name="method"
         options={recorded}
         defaultValue={first}
+        onChange={(value) => {
+          setMethod(recorded.find((on) => on === value));
+          setCurrency(folio.currency);
+        }}
       />
-      <RowAmount
-        label={t('Amount')}
-        currency={folio.currency}
-        range="positive"
-        name="amount"
-        required
-        defaultValue={amount}
-        max={amountDue === undefined ? undefined : amount}
-        onChange={(event) => setTyped(event.target.value)}
-        hint={
-          over > 0
-            ? t(
-                'overpay-hint',
-                'This is {{over}} more than the balance: the folio will owe the guest {{over}}',
-                {
-                  over: money(over, folio.currency),
-                },
-              )
-            : undefined
-        }
-      />
+      {method === 'cash' && (
+        <CashCurrencyRow currency={folio.currency} foreign={foreignOn} onChange={setCurrency} />
+      )}
+      {foreign ? (
+        <ForeignCashRows
+          key={foreign}
+          folioId={folio.id}
+          folioCurrency={folio.currency}
+          currency={foreign}
+          due={amountDue ?? depositOwed ?? Math.max(folio.totals.balance, 0)}
+        />
+      ) : (
+        <FolioAmountRow
+          folio={folio}
+          amount={amount}
+          capped={amountDue !== undefined}
+          deposit={depositOwed !== undefined}
+        />
+      )}
       <RowInput label={t('Reference')} icon={FIELD_ICONS.code} name="reference" />
       <ShiftNeeded error={record.error} propertyId={folio.propertyId} />
     </PanelForm>

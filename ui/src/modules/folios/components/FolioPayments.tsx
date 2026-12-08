@@ -41,6 +41,18 @@ const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: stri
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <StatusBadge status={payment.status} />
+      {payment.currency && payment.foreignAmount !== null && (
+        <span className="shrink-0">
+          <Money amount={payment.foreignAmount} currency={payment.currency} />
+          {` · ${payment.rate ?? ''}`}
+        </span>
+      )}
+      {payment.changeGiven > 0 && (
+        <>
+          <span>{t('Change given')}</span>
+          <Money amount={payment.changeGiven} currency={currency} />
+        </>
+      )}
       {payment.paidAmount !== payment.amount && (
         <>
           <span>{t('Paid')}</span>
@@ -50,7 +62,11 @@ const PaymentDetail = ({ payment, currency }: { payment: Payment; currency: stri
       {payment.refundedAmount > 0 && (
         <>
           <span>{t('Refunded')}</span>
-          <Money amount={payment.refundedAmount} currency={currency} />
+          {payment.currency ? (
+            <Money amount={payment.foreignRefunded} currency={payment.currency} />
+          ) : (
+            <Money amount={payment.refundedAmount} currency={currency} />
+          )}
         </>
       )}
       {payment.reference && <span className="truncate">{payment.reference}</span>}

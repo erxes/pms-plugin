@@ -57,11 +57,13 @@ const closed: Shift = {
   closingReason: '',
   leftInDrawer: 5_000_000,
   totals: [
-    { method: 'cash', amount: 10_000_000 },
-    { method: 'card', amount: 2_500_000 },
+    { method: 'cash', currency: null, amount: 10_000_000 },
+    { method: 'card', currency: null, amount: 2_500_000 },
   ],
   expectedCash: 14_900_000,
   overdue: false,
+  foreignCounts: [],
+  expectedForeign: [],
 };
 
 // The report table does not render on the server, so each of its cells renders here as it shows.
