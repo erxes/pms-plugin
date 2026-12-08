@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, desc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
@@ -18,6 +18,7 @@ import {
   periodAt,
   shiftTotals,
   expectedCash,
+  leftInDrawers,
 } from '../services/shifts.ts';
 
 const Reason = Short.optional();
@@ -94,14 +95,7 @@ const openShift = writes(PERMISSIONS.shiftWork)
       throw fail('DRAWER_OFF', 'This drawer is turned off');
     }
 
-    const [last] = await tx
-      .select({ left: drawerShifts.leftInDrawer })
-      .from(drawerShifts)
-      .where(and(eq(drawerShifts.drawerId, input.drawerId), isNotNull(drawerShifts.closedAt)))
-      .orderBy(desc(drawerShifts.closedAt))
-      .limit(1);
-
-    const expected = last?.left ?? 0;
+    const expected = (await leftInDrawers(tx, [input.drawerId]))(input.drawerId);
     const reason = input.reason ?? '';
 
     if (input.counted !== expected && reason === '') {

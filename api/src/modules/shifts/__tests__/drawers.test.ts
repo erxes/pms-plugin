@@ -24,6 +24,27 @@ describe('cash drawers', () => {
     ]);
   });
 
+  it('shows what each drawer should hold: the cash the last shift left in it', async () => {
+    const client = clientAs(newOrg());
+    const { property } = await hotel(client);
+    const propertyId = property.id;
+
+    await client.settings.update({ propertyId, cashShifts: true });
+    const desk = await client.drawer.add({ propertyId, name: 'Front desk' });
+    await client.drawer.add({ propertyId, name: 'Bar' });
+    const first = await client.shift.open({ propertyId, drawerId: desk.id, counted: 0 });
+
+    await client.shift.cash({ shiftId: first.id, direction: 'in', amount: 80_000, note: 'Float' });
+    await client.shift.close({ shiftId: first.id, counted: 80_000, leftInDrawer: 50_000 });
+
+    const { items } = await client.drawer.list({ propertyId });
+
+    expect(items.map((drawer) => [drawer.name, drawer.expected])).toEqual([
+      ['Bar', 0],
+      ['Front desk', 50_000],
+    ]);
+  });
+
   it('refuses a second drawer by the same name in a property', async () => {
     const client = clientAs(newOrg());
     const { property } = await hotel(client);

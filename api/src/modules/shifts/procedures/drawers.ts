@@ -7,6 +7,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord } from '#/modules/access/scope.ts';
+import { leftInDrawers } from '#/modules/shifts/services/shifts.ts';
 
 const Drawer = z.object({ id: z.string(), name: z.string(), active: z.boolean() });
 
@@ -22,12 +23,16 @@ const nameTaken = (error: unknown): never => {
 
 const listDrawers = reads(PERMISSIONS.shiftWork)
   .use(inProperty())
-  .route({ summary: 'List a property’s cash drawers, by name, with the shift open on each' })
+  .route({
+    summary:
+      'List a property’s cash drawers, by name, with the shift open on each and the cash in minor units the last shift left in it',
+  })
   .input(z.object({ propertyId: Id }))
   .output(
     z.object({
       items: z.array(
         Drawer.extend({
+          expected: z.int(),
           openShift: z
             .object({ id: z.string(), holderId: z.string(), openedAt: z.date() })
             .nullable(),
@@ -51,9 +56,15 @@ const listDrawers = reads(PERMISSIONS.shiftWork)
       .where(eq(cashDrawers.propertyId, input.propertyId))
       .orderBy(asc(cashDrawers.name));
 
+    const leftIn = await leftInDrawers(
+      tx,
+      rows.map((row) => row.id),
+    );
+
     return {
       items: rows.map(({ shiftId, holderId, openedAt, ...drawer }) => ({
         ...drawer,
+        expected: leftIn(drawer.id),
         openShift:
           shiftId === null || holderId === null || openedAt === null
             ? null

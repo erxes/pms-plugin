@@ -2,6 +2,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { CloseShiftFields } from '@/shifts/components/CloseShiftPanel.tsx';
+import { OpenShiftFields } from '@/shifts/components/OpenShiftPanel.tsx';
 import { ShiftBarView } from '@/shifts/components/ShiftBar.tsx';
 import type * as Ui from 'erxes-ui';
 import type { Shift } from '@/shifts/types.ts';
@@ -66,6 +67,18 @@ const closePanel = (counted: string) =>
     }),
   );
 
+const openPanel = (counted: string) =>
+  renderToStaticMarkup(
+    createElement(OpenShiftFields, {
+      drawers: [{ id: 'drawer-1', name: 'Front desk', expected: 50_000 }],
+      currency: 'USD',
+      drawerId: undefined,
+      onDrawer: () => undefined,
+      counted,
+      onCounted: () => undefined,
+    }),
+  );
+
 const bar = (overdue: boolean) =>
   renderToStaticMarkup(
     createElement(ShiftBarView, {
@@ -91,6 +104,18 @@ describe('cash shifts', () => {
     const even = closePanel('1700');
 
     expect(even).not.toContain('Say why the count differs');
+  });
+
+  it('the open panel shows what the last shift left and asks for a reason when the count differs', () => {
+    // The last shift left $500.00 in the drawer: $480 counted is $20.00 short.
+    const short = openPanel('480');
+
+    expect(short).toContain('Expected cash');
+    expect(short).toContain('$500.00');
+    expect(short).toContain('$20.00');
+    expect(short).toContain('Say why the count differs from what the last shift left');
+
+    expect(openPanel('500')).not.toContain('Say why the count differs');
   });
 
   it('an overdue shift shows the overdue badge', () => {

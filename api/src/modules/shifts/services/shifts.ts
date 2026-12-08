@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import type { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import type { MOVEMENT_KINDS } from '#/db/schema/shifts.ts';
@@ -53,6 +53,23 @@ const heldBy = async (tx: Tx, member: PluginMember) => {
     .for('share');
 
   return shift;
+};
+
+/** What each drawer should hold now its shift is closed: the cash the last shift left in it. */
+export const leftInDrawers = async (tx: Tx, drawerIds: string[]) => {
+  const rows =
+    drawerIds.length === 0
+      ? []
+      : await tx
+          .selectDistinctOn([drawerShifts.drawerId], {
+            drawerId: drawerShifts.drawerId,
+            left: drawerShifts.leftInDrawer,
+          })
+          .from(drawerShifts)
+          .where(and(inArray(drawerShifts.drawerId, drawerIds), isNotNull(drawerShifts.closedAt)))
+          .orderBy(drawerShifts.drawerId, desc(drawerShifts.closedAt));
+
+  return (drawerId: string) => rows.find((row) => row.drawerId === drawerId)?.left ?? 0;
 };
 
 /** The open shift `holderId` holds at the property, if any. */
