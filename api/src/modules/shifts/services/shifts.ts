@@ -5,7 +5,7 @@ import type { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import type { MOVEMENT_KINDS } from '#/db/schema/shifts.ts';
 import { cashDrawers, drawerMovements, drawerShifts } from '#/db/schema/shifts.ts';
 import { addDays, instantIn, partsIn } from '#/lib/dates.ts';
-import { fail } from '#/lib/errors.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 
 export type DrawerShiftRow = typeof drawerShifts.$inferSelect;
@@ -55,7 +55,10 @@ const heldBy = async (tx: Tx, member: PluginMember) => {
   return shift;
 };
 
-/** What each drawer should hold now its shift is closed: the cash the last shift left in it. */
+/**
+ * What each drawer should hold now its shift is closed: the cash the last shift left in it, and
+ * the foreign cash beside it.
+ */
 export const leftInDrawers = async (tx: Tx, drawerIds: string[]) => {
   const rows =
     drawerIds.length === 0
@@ -64,12 +67,22 @@ export const leftInDrawers = async (tx: Tx, drawerIds: string[]) => {
           .selectDistinctOn([drawerShifts.drawerId], {
             drawerId: drawerShifts.drawerId,
             left: drawerShifts.leftInDrawer,
+            foreign: drawerShifts.foreignCounts,
           })
           .from(drawerShifts)
           .where(and(inArray(drawerShifts.drawerId, drawerIds), isNotNull(drawerShifts.closedAt)))
           .orderBy(drawerShifts.drawerId, desc(drawerShifts.closedAt));
 
-  return (drawerId: string) => rows.find((row) => row.drawerId === drawerId)?.left ?? 0;
+  return (drawerId: string) => {
+    const row = rows.find((candidate) => candidate.drawerId === drawerId);
+
+    return {
+      cash: row?.left ?? 0,
+      foreign: (row?.foreign ?? [])
+        .map((count) => ({ currency: count.currency, amount: count.leftInDrawer ?? 0 }))
+        .filter((left) => left.amount > 0),
+    };
+  };
 };
 
 /** The open shift `holderId` holds at the property, if any. */
@@ -203,7 +216,7 @@ export const shiftTotals = async (tx: Tx, shiftIds: string[]) => {
       .map(({ method, currency, amount }) => ({ method, currency, amount }));
 };
 
-type Totals = { method: Method; currency: string | null; amount: number }[];
+export type Totals = { method: Method; currency: string | null; amount: number }[];
 
 /**
  * The property-currency cash the drawer should hold: what the holder counted at the start, and
@@ -214,6 +227,28 @@ export const expectedCash = (shift: Pick<DrawerShiftRow, 'openingCounted'>, tota
   totals
     .filter((total) => total.method === 'cash' && total.currency === null)
     .reduce((sum, total) => sum + total.amount, 0);
+
+/**
+ * The foreign cash the drawer should hold, per currency: what the holder counted at the start,
+ * and the cash since. A currency the shift took without counting it at the start starts at none.
+ */
+export const expectedForeign = (shift: Pick<DrawerShiftRow, 'foreignCounts'>, totals: Totals) => {
+  const cash = totals.filter((total) => total.method === 'cash' && total.currency !== null);
+
+  const currencies = new Set([
+    ...shift.foreignCounts.map((count) => count.currency),
+    ...cash.map((total) => total.currency ?? ''),
+  ]);
+
+  return [...currencies].toSorted().map((currency) => ({
+    currency,
+    amount:
+      (shift.foreignCounts.find((count) => count.currency === currency)?.openingCounted ?? 0) +
+      cash
+        .filter((total) => total.currency === currency)
+        .reduce((sum, total) => sum + total.amount, 0),
+  }));
+};
 
 /** Shifts as members read them: the drawer's name, the takings and whether it ran over. */
 export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new Date()) => {
@@ -243,9 +278,22 @@ export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new
       drawerName: drawers.find((drawer) => drawer.id === shift.drawerId)?.name ?? '',
       totals,
       expectedCash: shift.closingExpected ?? expectedCash(shift, totals),
+      expectedForeign: shift.closedAt
+        ? shift.foreignCounts.map((count) => ({
+            currency: count.currency,
+            amount: count.closingExpected ?? 0,
+          }))
+        : expectedForeign(shift, totals),
       overdue: shift.closedAt === null && shift.periodEndsAt !== null && now > shift.periodEndsAt,
     };
   });
+};
+
+/** One shift as members read it. */
+export const describeShift = async (tx: Tx, shift: DrawerShiftRow) => {
+  const [described] = await describeShifts(tx, [shift]);
+
+  return found(described, 'shift');
 };
 
 /**

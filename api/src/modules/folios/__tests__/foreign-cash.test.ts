@@ -64,6 +64,7 @@ describe('foreign cash payments', () => {
       propertyId,
       drawerId: drawer.id,
       counted: 200_000,
+      foreign: [{ currency: 'USD', counted: 0 }],
       reason: 'Change float',
     });
 
@@ -194,7 +195,12 @@ describe('foreign cash refunds', () => {
     await client.settings.update({ propertyId, cashShifts: true });
     const drawer = await client.drawer.add({ propertyId, name: 'Front desk' });
 
-    await client.shift.open({ propertyId, drawerId: drawer.id, counted: 0 });
+    await client.shift.open({
+      propertyId,
+      drawerId: drawer.id,
+      counted: 0,
+      foreign: [{ currency: 'USD', counted: 0 }],
+    });
 
     const payment = await client.payment.record({
       folioId,

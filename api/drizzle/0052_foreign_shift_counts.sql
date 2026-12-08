@@ -1,0 +1,1 @@
+ALTER TABLE "pms_drawer_shifts" ADD COLUMN "foreign_counts" jsonb DEFAULT '[]'::jsonb NOT NULL;

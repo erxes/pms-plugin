@@ -11,13 +11,29 @@ const Totals = z.array(
   }),
 );
 
-/** A shift with its drawer's name, what it took per method, and the cash the drawer should hold. */
-export const Shift = createSelectSchema(drawerShifts)
+/** Foreign cash in a currency's minor units. */
+export const ForeignAmount = z.object({ currency: z.string(), amount: z.int() });
+
+const ForeignCount = z.object({
+  currency: z.string(),
+  openingExpected: z.int(),
+  openingCounted: z.int(),
+  closingExpected: z.int().nullable(),
+  closingCounted: z.int().nullable(),
+  leftInDrawer: z.int().nullable(),
+});
+
+/**
+ * A shift with its drawer's name, what it took per method and currency, and the cash the drawer
+ * should hold in each.
+ */
+export const Shift = createSelectSchema(drawerShifts, { foreignCounts: z.array(ForeignCount) })
   .omit({ orgId: true, createdAt: true, updatedAt: true })
   .extend({
     drawerName: z.string(),
     totals: Totals,
     expectedCash: z.int(),
+    expectedForeign: z.array(ForeignAmount),
     overdue: z.boolean(),
   });
 
