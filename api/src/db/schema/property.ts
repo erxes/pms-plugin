@@ -166,6 +166,8 @@ export const propertySettings = table(
     ...base(),
     propertyId: text().notNull(),
     ...settingColumns(),
+    /** Whether desk and restaurant payments are taken on counted cash drawer shifts. */
+    cashShifts: boolean().notNull().default(false),
   },
   (t) => [
     uniqueIndex('pms_property_settings_org_property_key').on(t.orgId, t.propertyId),

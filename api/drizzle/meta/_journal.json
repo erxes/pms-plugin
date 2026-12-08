@@ -344,6 +344,13 @@
       "when": 1796703394651,
       "tag": "0048_no_receipt_gateways",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1796715141481,
+      "tag": "0049_cash_shifts",
+      "breakpoints": true
     }
   ]
 }

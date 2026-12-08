@@ -143,6 +143,7 @@ const update = writes(PERMISSIONS.settingsManage)
         occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
         dayClosesAt: DayCloseTime.optional(),
         autoNoShow: z.boolean().optional(),
+        cashShifts: z.boolean().optional(),
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')
