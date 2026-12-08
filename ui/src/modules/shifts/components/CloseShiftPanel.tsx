@@ -23,7 +23,7 @@ export const Difference = ({ amount, currency }: { amount: number; currency: str
   if (amount === 0) return t('None');
 
   return (
-    <span className={amount < 0 ? 'text-destructive' : undefined}>
+    <span className={amount < 0 ? 'text-destructive-text' : undefined}>
       <Money amount={Math.abs(amount)} currency={currency} />{' '}
       {amount < 0 ? t('cash-short', 'short') : t('cash-over', 'over')}
     </span>

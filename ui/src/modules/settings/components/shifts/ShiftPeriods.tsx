@@ -33,7 +33,7 @@ const PeriodSpan = ({ row }: { row: Period }) => {
 
   if (row.startsAt === row.endsAt) {
     return (
-      <p role="alert" className="text-sm text-destructive">
+      <p role="alert" className="text-sm text-destructive-text">
         {t('shift-same-times', 'A shift ends at another time than it starts')}
       </p>
     );
