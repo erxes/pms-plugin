@@ -79,13 +79,15 @@ const request = callsCore(PERMISSIONS.paymentManage)
       };
     });
 
-    const route = await routeInvoice(member.orgId, choice, input.gatewayId);
+    const route = await routeInvoice(member.orgId, choice, input);
 
     const invoice = await createFolioInvoice(member.orgId, folio, {
       ...input,
       ...route,
       amount,
-      dedupeKey,
+      // Concurrent requests with different receipt choices can go to different accounts.
+      dedupeKey:
+        input.taxReceipt === false ? `${dedupeKey}:no-receipt:${route.gatewayId ?? ''}` : dedupeKey,
     }).catch(configOffFailed);
 
     const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));

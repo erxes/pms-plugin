@@ -1,16 +1,8 @@
-import type { Locator, Page } from '@playwright/test';
+import type { Locator } from '@playwright/test';
 import { book, moreAction } from './desk.ts';
+import { openFolio, stayingFolio } from './ebarimt.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
-
-/** Opens the reservation's folio in the side panel, from the reservation's Folio tab. */
-const openFolio = async (page: Page, reservationId: string) => {
-  await page.goto(`/pms/reservations/${reservationId}`);
-  await page.getByRole('tab', { name: 'Фолио' }).click();
-  await page.getByRole('button', { name: /FO-\d+/ }).click();
-
-  return page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
-};
 
 /** The folio's balance row, in the Totals section of its detail. Intl puts a no-break space in. */
 const balanceIs = (detail: Locator, amount: string) =>
@@ -112,6 +104,17 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await balanceIs(detail, 'MNT 0.00');
 });
 
+const requestTestInvoice = async (detail: Locator, withoutReceipt: boolean) => {
+  await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
+  await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
+
+  if (withoutReceipt) await detail.getByRole('switch', { name: /eBarimt баримтгүй/ }).click();
+  await expectMongolian(detail.page());
+  await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
+  await expect(detail).toContainText('Төлбөрийн хүсэлт илгээгдлээ');
+  await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();
+};
+
 test('a property picks payment accounts in place and the desk asks for an online payment through one', async ({
   page,
   pms,
@@ -124,25 +127,26 @@ test('a property picks payment accounts in place and the desk asks for an online
   const first = `${name} A`;
   const second = `${name} B`;
 
-  await api.integrations.connect({ key: 'test', name: first, keys: {} });
-  await api.integrations.connect({ key: 'test', name: second, keys: {} });
+  const regularAccount = await api.integrations.connect({ key: 'test', name: first, keys: {} });
+  const noReceiptAccount = await api.integrations.connect({ key: 'test', name: second, keys: {} });
 
   await page.goto(`/pms/settings/payments?property=${hotel.property.id}`);
 
   const list = page.getByRole('list', { name: 'Төлбөрийн данс' });
   const row = (gateway: string) => list.getByRole('listitem').filter({ hasText: gateway });
-  const box = (gateway: string) => page.getByRole('checkbox', { name: new RegExp(gateway) });
+  const box = (gateway: string) => list.getByRole('checkbox', { name: new RegExp(gateway) });
+  const alternates = page.getByRole('list', { name: 'eBarimt-гүй төлбөр' });
+
+  const alternate = (gateway: string) =>
+    alternates.getByRole('checkbox', { name: new RegExp(gateway) });
 
   const rowOrder = () =>
     list
       .getByRole('listitem')
       .evaluateAll((items) => items.map((item) => item.querySelector('label')?.textContent ?? ''));
 
-  const saved = async () => {
-    const { gateways, gatewayIds } = await pms.property.payments({ propertyId: hotel.property.id });
-
-    return gatewayIds.map((id) => gateways.find((gateway) => gateway.id === id)?.name);
-  };
+  const choice = () => pms.property.payments({ propertyId: hotel.property.id });
+  const saved = async () => (await choice()).gatewayIds;
 
   // The list loads after the page: read its order once both new gateways are in it.
   await expect(row(first)).toBeVisible();
@@ -165,42 +169,47 @@ test('a property picks payment accounts in place and the desk asks for an online
   await expectMongolian(page);
   await expectAccessible(page);
   // Saved at once, with no Save: the order is the order of the ticks.
-  await expect.poll(saved).toEqual([second, first]);
+  await expect.poll(saved).toEqual([noReceiptAccount.id, regularAccount.id]);
 
   // Only the arrows change the order, and the rows stay where they are.
   await page.getByRole('button', { name: `«${first}»-г дээш зөөх` }).click();
   await expect(row(first)).toContainText('Дараалал 1/2');
-  await expect.poll(saved).toEqual([first, second]);
+  await expect.poll(saved).toEqual([regularAccount.id, noReceiptAccount.id]);
   expect(await rowOrder()).toEqual(before);
 
   await box(second).click();
   await expect(box(second)).not.toBeChecked();
   expect(await rowOrder()).toEqual(before);
-  await expect.poll(saved).toEqual([first]);
+  await expect.poll(saved).toEqual([regularAccount.id]);
+  await alternate(first).click();
+  await alternate(second).click();
+  await expect(alternate(first)).not.toBeChecked();
+  await expect
+    .poll(async () => (await choice()).noReceiptGatewayIds)
+    .toEqual([noReceiptAccount.id]);
   await page.reload();
   await expect(box(first)).toBeChecked();
   await expect(box(second)).not.toBeChecked();
+  await expect(alternate(second)).toBeChecked();
 
-  const reservation = await book(pms, hotel);
-
-  await pms.stay.checkIn({ reservationId: reservation.id, idVerified: true });
-
+  const { reservation, folio } = await stayingFolio(pms, hotel);
   const detail = await openFolio(page, reservation.id);
 
-  await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
-  await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
-  await expectMongolian(page);
-  await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
-  await expect(detail).toContainText('Төлбөрийн хүсэлт илгээгдлээ');
+  await requestTestInvoice(detail, false);
 
-  const { payments } = await pms.folio.get({
-    id: (await pms.reservation.get({ id: reservation.id })).folio.id,
-  });
+  const { payments } = await pms.folio.get({ id: folio.id });
 
   const invoice = await api.payments.getInvoice({ id: payments[0]?.invoiceId ?? '' });
 
-  const { gateways } = await pms.property.payments({ propertyId: hotel.property.id });
-
   expect(invoice.gatewayKind).toBe('test');
-  expect(invoice.gatewayId).toBe(gateways.find((gateway) => gateway.name === first)?.id);
+  expect(invoice.gatewayId).toBe(regularAccount.id);
+  expect(invoice.taxReceipt).toBe(true);
+
+  await requestTestInvoice(detail, true);
+  const after = await pms.folio.get({ id: folio.id });
+  const other = after.payments.find((payment) => payment.invoiceId !== invoice.id);
+  await expect(api.payments.getInvoice({ id: other?.invoiceId ?? '' })).resolves.toMatchObject({
+    gatewayId: noReceiptAccount.id,
+    taxReceipt: false,
+  });
 });

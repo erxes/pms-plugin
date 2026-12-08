@@ -14,12 +14,15 @@ import {
   ebarimtConfigs,
   Gateway,
   offeredOf,
+  paymentChoiceColumns,
   paymentChoiceOf,
 } from '#/modules/folios/services/gateways.ts';
 
 const Choice = z.object({
   /** The gateways the property offers, the first shown first; none: core's default. */
   gatewayIds: z.array(z.string()),
+  /** Alternate accounts by gateway kind for invoices requested without a receipt. */
+  noReceiptGatewayIds: z.array(z.string()),
   /** The eBarimt config that issues its receipts; null: the organisation's default. */
   ebarimtId: z.string().nullable(),
 });
@@ -47,10 +50,16 @@ const payments = readsCore(PERMISSIONS.view)
     return {
       gateways,
       ebarimtConfigs: configs,
-      gatewayIds: offeredOf(choice, gateways),
+      gatewayIds: offeredOf(choice.paymentGatewayIds, gateways),
+      noReceiptGatewayIds: offeredOf(choice.noReceiptGatewayIds, gateways),
       ebarimtId: configs.find((config) => config.id === choice.ebarimtId)?.id ?? null,
     };
   });
+
+const GatewayIds = z
+  .array(Id)
+  .max(20)
+  .refine((ids) => new Set(ids).size === ids.length, 'Each gateway once');
 
 /**
  * The property's gateways and eBarimt config. Each must be in core now: an active gateway, a
@@ -61,29 +70,38 @@ const setPayments = callsCore(PERMISSIONS.settingsManage)
   .use(inProperty())
   .route({
     summary:
-      "Set a property's payment gateways, in display order, and its eBarimt config; each is checked in core",
+      "Set a property's payment gateways, eBarimt config and optional accounts for payments without a receipt",
   })
   .input(
     z.object({
       propertyId: Id,
-      gatewayIds: z
-        .array(Id)
-        .max(20)
-        .refine((ids) => new Set(ids).size === ids.length, 'Each gateway once'),
+      gatewayIds: GatewayIds,
+      noReceiptGatewayIds: GatewayIds.optional(),
       ebarimtId: Id.nullable(),
     }),
   )
   .output(Choice)
   .handler(async ({ input, context: { member } }) => {
+    const alternates = input.noReceiptGatewayIds ?? [];
+    const requested = [...input.gatewayIds, ...alternates];
+
     const [gateways, configs] = await Promise.all([
-      input.gatewayIds.length ? activeGateways(member.orgId) : [],
+      requested.length ? activeGateways(member.orgId) : [],
       input.ebarimtId ? ebarimtConfigs(member.orgId) : [],
     ]);
 
-    const gone = input.gatewayIds.find((id) => !gateways.some((gateway) => gateway.id === id));
+    const gone = requested.find((id) => !gateways.some((gateway) => gateway.id === id));
 
     if (gone) {
       throw fail('NO_GATEWAY', 'erxes has no such gateway turned on', { gatewayId: gone });
+    }
+
+    const kinds = gateways
+      .filter((gateway) => alternates.includes(gateway.id))
+      .map((gateway) => gateway.key);
+
+    if (new Set(kinds).size !== alternates.length) {
+      throw fail('DUPLICATE_GATEWAY_KIND', 'Pick one no-receipt account per gateway kind');
     }
 
     if (input.ebarimtId && !configs.some((config) => config.id === input.ebarimtId)) {
@@ -91,20 +109,21 @@ const setPayments = callsCore(PERMISSIONS.settingsManage)
     }
 
     return withOrg(member.orgId, async (tx) => {
-      const before = await paymentChoiceOf(tx, input.propertyId);
-      const changes = { paymentGatewayIds: input.gatewayIds, ebarimtId: input.ebarimtId };
+      const before = await paymentChoiceOf(tx, input.propertyId, 'update');
+
+      const changes = {
+        paymentGatewayIds: input.gatewayIds,
+        ebarimtId: input.ebarimtId,
+        ...(input.noReceiptGatewayIds && { noReceiptGatewayIds: input.noReceiptGatewayIds }),
+      };
 
       const [saved] = await tx
         .update(properties)
         .set(changes)
         .where(eq(properties.id, input.propertyId))
-        .returning({
-          name: properties.name,
-          gatewayIds: properties.paymentGatewayIds,
-          ebarimtId: properties.ebarimtId,
-        });
+        .returning({ name: properties.name, ...paymentChoiceColumns });
 
-      const property = found(saved, 'property');
+      const { name, ...after } = found(saved, 'property');
 
       await recordAudit(tx, {
         orgId: member.orgId,
@@ -112,18 +131,22 @@ const setPayments = callsCore(PERMISSIONS.settingsManage)
         action: 'pms.property.payments_changed',
         targetType: 'property',
         targetId: input.propertyId,
-        targetLabel: property.name,
-        changes: { before, after: changes },
+        targetLabel: name,
+        changes: { before, after },
       });
 
       await publishChange(tx, member, {
         entityType: 'property',
         entityId: input.propertyId,
-        summary: `${property.name}'s payments were changed`,
+        summary: `${name}'s payments were changed`,
         changes,
       });
 
-      return { gatewayIds: property.gatewayIds, ebarimtId: property.ebarimtId };
+      return {
+        gatewayIds: after.paymentGatewayIds,
+        noReceiptGatewayIds: after.noReceiptGatewayIds,
+        ebarimtId: after.ebarimtId,
+      };
     });
   });
 
