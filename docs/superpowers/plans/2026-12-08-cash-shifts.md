@@ -35,6 +35,7 @@
 ### Task 1: Schema, settings flag and permissions
 
 **Files:**
+
 - Create: `api/src/db/schema/shifts.ts`
 - Modify: `api/src/db/schema/property.ts` (`settingColumns`: add `cashShifts: boolean().notNull().default(false)`)
 - Modify: `api/src/core.ts` (`PERMISSIONS.shiftWork = 'pms.shift.work'`, `shiftManage = 'pms.shift.manage'`, two `permission(...)` lines)
@@ -44,6 +45,7 @@
 - Test: `api/src/modules/shifts/__tests__/settings.test.ts`
 
 **Interfaces:**
+
 - Produces tables (Drizzle names → SQL `pms_…`):
   - `cashDrawers` (`cash_drawers`): `propertyId`, `name`, `active` (default true), `createdBy`. Unique `(orgId, propertyId, lower(name))`.
   - `shiftPeriods` (`shift_periods`): `propertyId`, `name`, `startsAt` text `HH:MM`, `endsAt` text `HH:MM`, `sort` int.
@@ -60,11 +62,13 @@
 ### Task 2: Drawers and shift periods in settings
 
 **Files:**
+
 - Create: `api/src/modules/shifts/procedures/drawers.ts`, `api/src/modules/shifts/procedures/periods.ts`
 - Modify: `api/src/router.ts` (`drawer: drawerProcedures`, `shiftPeriod: periodProcedures`)
 - Test: `api/src/modules/shifts/__tests__/drawers.test.ts`
 
 **Interfaces:**
+
 - `drawer.list({ propertyId })` (reads `pms.shift.work`) → `{ items: { id, name, active, openShift: { id, holderId, openedAt } | null }[] }`
 - `drawer.add({ propertyId, name })`, `drawer.edit({ id, name?, active? })` (writes `pms.shift.manage`, `ofRecord('drawer', 'id')`)
 - `shiftPeriod.list({ propertyId })` → `{ items: { id, name, startsAt, endsAt, sort }[] }` sorted by `sort`
@@ -79,12 +83,14 @@
 ### Task 3: Open, count and close a shift
 
 **Files:**
+
 - Create: `api/src/modules/shifts/services/shifts.ts` (open, close, totals, period match)
 - Create: `api/src/modules/shifts/procedures/shifts.ts`
 - Modify: `api/src/router.ts` (`shift: shiftProcedures`)
 - Test: `api/src/modules/shifts/__tests__/shifts.test.ts`
 
 **Interfaces:**
+
 - `openShiftOf(tx: Tx, member: PluginMember, propertyId: string): Promise<DrawerShiftRow | null>` — the member's open shift if `cashShifts` is on and it is on this property.
 - `requireShift(tx, member, propertyId): Promise<DrawerShiftRow | null>` — null when `cashShifts` is off; throws `fail('NO_SHIFT', 'Open a shift first')` when on and none; throws `fail('SHIFT_ELSEWHERE', …)` when the open shift is on another property.
 - `addMovement(tx, member, shift: DrawerShiftRow, m: { kind, method, amount, paymentId?, note? })`
@@ -107,6 +113,7 @@
 ### Task 4: Desk payments, refunds and removals land on the shift
 
 **Files:**
+
 - Modify: `api/src/modules/folios/services/record.ts` — `ReceiptOptions` gains `shift?: DrawerShiftRow | null`; `recordPayment` and `refundPayment` write a movement when given one. `refundPayment` input gains `method?: Exclude<Method,'invoice'>` (default: the payment's method), stored on the refund movement.
 - Modify: `api/src/modules/folios/procedures/payments.ts` — `record`, `refundRecorded`, removal call `requireShift` with the folio's property and pass it. `refundRecorded` input gains optional `method` (REST keeps working without it).
 - Modify: `api/src/modules/restaurant/procedures/settle.ts` — `requireShift` before billing; pass the shift to each `recordPayment`.
@@ -115,6 +122,7 @@
 - Test: `api/src/modules/shifts/__tests__/payments.test.ts`
 
 **Interfaces:**
+
 - Consumes: `requireShift`, `addMovement`, `expectedCash` (Task 3).
 
 - [ ] **Step 1:** Tests: `with shifts off a payment needs no shift and writes no movement`; `with shifts on a desk payment without a shift is refused with NO_SHIFT`; `a cash payment raises expected cash, a card payment only the card total`; `a card payment refunded in cash lowers expected cash` (record card 100_000, refund 30_000 `method: 'cash'` → expected cash −30_000, card total unchanged); `a refund by another member lands on the refunder's shift`; `removing a payment reverses it on its still-open shift`; `removing it after that shift closed reverses it on the remover's shift and the closed shift's totals stay`; `restaurant settlement without a shift is refused and the check stays open`; `restaurant settlement lands every split payment on the shift`; `bank reconciliation and OTA prepaid payments write no movement with shifts on`.
@@ -126,10 +134,12 @@
 ### Task 5: Gateway payments
 
 **Files:**
+
 - Modify: `api/src/modules/folios/services/invoices.ts` (`syncInvoice`)
 - Test: `api/src/modules/shifts/__tests__/gateway.test.ts` (use `api/src/test/fake-payments.ts` like `folios/__tests__/gateway.test.ts`)
 
 **Interfaces:**
+
 - In `syncInvoice`, after the update: `delta = (saved.paidAmount − saved.refundedAmount) − (before.paidAmount − before.refundedAmount)`; if `delta !== 0` and `before.createdBy` holds an open shift on the folio's property (`openShiftOf` by holder id), add a `payment` (delta > 0) or `refund` (delta < 0) movement with method `invoice`. No shift: nothing written.
 
 - [ ] **Step 1:** Tests: `a QPay invoice paid while its creator's shift is open adds to the invoice total`; `paid after the shift closed changes no shift`; `a gateway refund while open lowers the invoice total`; `a website invoice (no member) writes nothing`.
@@ -139,10 +149,12 @@
 ### Task 6: Shifts of a closed day
 
 **Files:**
+
 - Modify: `api/src/modules/days/procedures/days.ts` — add `shifts`.
 - Test: `api/src/modules/shifts/__tests__/days.test.ts`
 
 **Interfaces:**
+
 - `day.shifts({ propertyId, day })` (reads `pms.report.view`, `inProperty()`) → `{ currency, shifts: { id, drawerName, holderId, closedBy, periodName, openedAt, closedAt, openingExpected, openingCounted, openingReason, closingExpected, closingCounted, closingReason, leftInDrawer, totals: { method, amount }[] }[] }` — shifts whose `openedAt` local date (property timezone) is `day`, ordered by `openedAt`. Open ones are included with null closing fields.
 
 - [ ] **Step 1:** Tests: `a closed day lists its shifts with totals and differences`; `a night shift opened 20:00 local is listed on the day it opened, not the next`; `reportView is needed` (member without it → 403).
@@ -152,6 +164,7 @@
 ### Task 7: Settings UI
 
 **Files:**
+
 - Modify: `ui/src/modules/settings/components/form/SettingsSections.tsx` (a `Cash shifts` section: the on/off switch)
 - Create: `ui/src/modules/settings/components/shifts/DrawersList.tsx`, `ui/src/modules/settings/components/shifts/ShiftPeriods.tsx` (inside the section, shown when on and the member has `pms.shift.manage`)
 - Modify: `ui/src/i18n/mn.json`
@@ -163,6 +176,7 @@
 ### Task 8: Shift panel, refund method and Shifts page
 
 **Files:**
+
 - Create: `ui/src/modules/shifts/` — `components/ShiftBar.tsx` (in the page header: drawer, holder, expected cash, overdue badge, Open / Cash in-out / Close actions opening side panels), `components/OpenShiftPanel.tsx`, `components/CloseShiftPanel.tsx` (per-method totals, count field, difference shown live, reason required when non-zero, left-in-drawer), `components/CashPanel.tsx`, `pages/ShiftsPage.tsx` (list with drawer/member/date filters; row opens the shift's movements), `hooks/useShift.ts` (`orpc.shift.current`).
 - Modify: `ui/src/modules/frontdesk/pages/FrontDeskPage.tsx` and the restaurant page header: render `ShiftBar` when `cashShifts` is on.
 - Modify: `ui/src/modules/folios/components/PaymentForms.tsx` — refund form gains "Paid back by" (default the payment's method).
@@ -176,6 +190,7 @@
 ### Task 9: Day close report, docs and end-to-end
 
 **Files:**
+
 - Modify: `ui/src/modules/reports/components/ClosedDays.tsx` — a row expands to `day.shifts`: drawer, member, period, times, totals per method, differences with reasons.
 - Modify: `docs/architecture.md` (`### Cash shifts` after `### Closing the day`: the rules from the spec, short).
 - Create: `e2e/shifts.spec.ts` — owner turns shifts on, adds `Reception` drawer and `Day`/`Night` periods; receptionist A opens with ₮0, takes ₮100,000 cash, closes leaving ₮50,000; receptionist B (second browser context) opens expecting ₮50,000, counts ₮49,000 with a reason; Reports › Day close row shows both shifts and the ₮1,000 difference. Light and dark, axe.

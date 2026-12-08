@@ -1,0 +1,156 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
+import type { Tx } from '#/db/client.ts';
+import type { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
+import type { MOVEMENT_KINDS } from '#/db/schema/shifts.ts';
+import { cashDrawers, drawerMovements, drawerShifts } from '#/db/schema/shifts.ts';
+import { addDays, instantIn, partsIn } from '#/lib/dates.ts';
+import { fail } from '#/lib/errors.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
+
+export type DrawerShiftRow = typeof drawerShifts.$inferSelect;
+
+type Method = (typeof FOLIO_PAYMENT_METHODS)[number];
+
+type Period = { name: string; startsAt: string; endsAt: string };
+
+/**
+ * The shift time whose local window holds `now`, and the instant it ends. A night shift that
+ * ends the next morning holds both the evening and the early hours.
+ */
+export const periodAt = (periods: Period[], timezone: string, now: Date) => {
+  const { day, time } = partsIn(timezone, now);
+
+  const endOf = (period: Period) => {
+    if (period.startsAt < period.endsAt) {
+      return period.startsAt <= time && time < period.endsAt ? day : null;
+    }
+
+    if (time >= period.startsAt) return addDays(day, 1);
+
+    return time < period.endsAt ? day : null;
+  };
+
+  for (const period of periods) {
+    const endDay = endOf(period);
+
+    if (endDay !== null) {
+      return { name: period.name, endsAt: instantIn(timezone, endDay, period.endsAt) };
+    }
+  }
+
+  return null;
+};
+
+/** The shift the member holds, on any property, locked so a close waits for this work. */
+const heldBy = async (tx: Tx, member: PluginMember) => {
+  const [shift] = await tx
+    .select()
+    .from(drawerShifts)
+    .where(and(eq(drawerShifts.holderId, member.userId), isNull(drawerShifts.closedAt)))
+    .for('share');
+
+  return shift;
+};
+
+/**
+ * The shift money taken by `member` at the property lands on. None when the property does not
+ * use shifts; refused when the member holds no shift, or holds one at another property.
+ */
+export const requireShift = async (tx: Tx, member: PluginMember, propertyId: string) => {
+  const { cashShifts } = await settingsFor(tx, propertyId);
+
+  if (!cashShifts) return null;
+
+  const shift = await heldBy(tx, member);
+
+  if (!shift) throw fail('NO_SHIFT', 'Open a shift on a cash drawer first');
+
+  if (shift.propertyId !== propertyId) {
+    throw fail('SHIFT_ELSEWHERE', 'Your open shift is at another property', {
+      propertyId: shift.propertyId,
+    });
+  }
+
+  return shift;
+};
+
+export const addMovement = async (
+  tx: Tx,
+  member: PluginMember,
+  shift: Pick<DrawerShiftRow, 'id'>,
+  movement: {
+    kind: (typeof MOVEMENT_KINDS)[number];
+    method: Method;
+    amount: number;
+    paymentId?: string;
+    note?: string;
+  },
+) => {
+  await tx.insert(drawerMovements).values({
+    orgId: member.orgId,
+    shiftId: shift.id,
+    createdBy: member.userId,
+    ...movement,
+  });
+};
+
+/** What each shift took, per method, net of what went back out. */
+export const shiftTotals = async (tx: Tx, shiftIds: string[]) => {
+  const rows =
+    shiftIds.length === 0
+      ? []
+      : await tx
+          .select({
+            shiftId: drawerMovements.shiftId,
+            method: drawerMovements.method,
+            amount: sql<number>`sum(${drawerMovements.amount})::bigint`.mapWith(Number),
+          })
+          .from(drawerMovements)
+          .where(inArray(drawerMovements.shiftId, shiftIds))
+          .groupBy(drawerMovements.shiftId, drawerMovements.method)
+          .orderBy(asc(drawerMovements.method));
+
+  return (shiftId: string) =>
+    rows.filter((row) => row.shiftId === shiftId).map(({ method, amount }) => ({ method, amount }));
+};
+
+type Totals = { method: Method; amount: number }[];
+
+/** The cash the drawer should hold: what the holder counted at the start, and the cash since. */
+export const expectedCash = (shift: Pick<DrawerShiftRow, 'openingCounted'>, totals: Totals) =>
+  shift.openingCounted +
+  totals.filter((total) => total.method === 'cash').reduce((sum, total) => sum + total.amount, 0);
+
+/** Shifts as members read them: the drawer's name, the takings and whether it ran over. */
+export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new Date()) => {
+  const totalsOf = await shiftTotals(
+    tx,
+    shifts.map((shift) => shift.id),
+  );
+
+  const drawers =
+    shifts.length === 0
+      ? []
+      : await tx
+          .select({ id: cashDrawers.id, name: cashDrawers.name })
+          .from(cashDrawers)
+          .where(
+            inArray(
+              cashDrawers.id,
+              shifts.map((shift) => shift.drawerId),
+            ),
+          );
+
+  return shifts.map((shift) => {
+    const totals = totalsOf(shift.id);
+
+    return {
+      ...shift,
+      drawerName: drawers.find((drawer) => drawer.id === shift.drawerId)?.name ?? '',
+      totals,
+      expectedCash: shift.closingExpected ?? expectedCash(shift, totals),
+      overdue: shift.closedAt === null && shift.periodEndsAt !== null && now > shift.periodEndsAt,
+    };
+  });
+};

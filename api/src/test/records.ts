@@ -191,9 +191,16 @@ const channels = async (org: string, client: Client, place: Hotel) => {
 };
 
 const shifts = async (client: Client, place: Hotel) => {
-  const drawer = await client.drawer.add({ propertyId: place.property.id, name: 'Front desk' });
+  const propertyId = place.property.id;
+  const drawer = await client.drawer.add({ propertyId, name: 'Front desk' });
 
-  return { drawer: drawer.id };
+  await client.settings.update({ propertyId, cashShifts: true });
+  const shift = await client.shift.open({ propertyId, drawerId: drawer.id, counted: 0 });
+
+  // One member holds one open shift, and the same member fills every property.
+  await client.shift.close({ shiftId: shift.id, counted: 0, leftInDrawer: 0 });
+
+  return { drawer: drawer.id, shift: shift.id };
 };
 
 /** The id of one record of each kind in `place`, made by `client`, who works there. */
