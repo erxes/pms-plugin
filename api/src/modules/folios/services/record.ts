@@ -19,6 +19,7 @@ import { announcePayment } from './announce.ts';
 import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { queuePaymentReceipt } from './paymentReceipts.ts';
+import { refundShare } from './refundShare.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
@@ -235,17 +236,16 @@ export const refundPayment = async (
     throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
   }
 
-  const left = payment.paidAmount - payment.refundedAmount;
-
-  if (input.amount > left) {
-    throw fail('REFUND_TOO_MUCH', 'That is more than this payment holds', { left });
-  }
-
-  const refundedAmount = payment.refundedAmount + input.amount;
+  const share = refundShare(folio, payment, input);
+  const refundedAmount = payment.refundedAmount + share.amount;
 
   const [saved] = await tx
     .update(folioPayments)
-    .set({ refundedAmount, status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid' })
+    .set({
+      refundedAmount,
+      foreignRefunded: share.foreignRefunded,
+      status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid',
+    })
     .where(eq(folioPayments.id, payment.id))
     .returning(paymentColumns);
 
@@ -255,7 +255,7 @@ export const refundPayment = async (
     await addMovement(tx, member, shift, {
       kind: 'refund',
       method: input.method ?? payment.method,
-      amount: -input.amount,
+      ...share.drawer,
       paymentId: payment.id,
     });
   }
@@ -286,7 +286,8 @@ export const refundPayment = async (
     changes: {
       paymentId: payment.id,
       method: payment.method,
-      amount: input.amount,
+      amount: share.amount,
+      ...(payment.currency && { currency: payment.currency, foreignAmount: input.amount }),
       reason: input.reason,
       ...(input.method && { refundedIn: input.method }),
     },

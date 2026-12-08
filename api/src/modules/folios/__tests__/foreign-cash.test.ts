@@ -174,6 +174,116 @@ describe('foreign cash payments', () => {
   });
 });
 
+describe('foreign cash refunds', () => {
+  it("refunds dollars at the payment's rate and takes them off the shift", async () => {
+    const { client, folioId } = await dollarFolio();
+    const { propertyId } = await client.folio.get({ id: folioId });
+
+    await client.settings.update({ propertyId, cashShifts: true });
+    const drawer = await client.drawer.add({ propertyId, name: 'Front desk' });
+
+    await client.shift.open({ propertyId, drawerId: drawer.id, counted: 0 });
+
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 10_000,
+    });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 4000, reason: 'Overpaid' }),
+    ).resolves.toMatchObject({
+      foreignRefunded: 4000,
+      refundedAmount: 13_800_000,
+      status: 'paid',
+    });
+
+    const shift = await client.shift.current({ propertyId });
+
+    expect(shift?.totals).toEqual([{ method: 'cash', currency: 'USD', amount: 6000 }]);
+  });
+
+  it('refunds the rest exactly', async () => {
+    const { org, client, folioId } = await dollarFolio();
+
+    setRate(org, 'USD', 3450.123);
+
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 10_000,
+    });
+
+    await client.payment.refundRecorded({ paymentId: payment.id, amount: 3333, reason: 'Part' });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 6667, reason: 'Rest' }),
+    ).resolves.toMatchObject({
+      foreignRefunded: 10_000,
+      refundedAmount: payment.paidAmount,
+      status: 'refunded',
+    });
+  });
+
+  it('refuses more dollars than the payment holds, in dollars', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 10_000,
+    });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 10_001, reason: 'Too much' }),
+    ).rejects.toMatchObject({ code: 'REFUND_TOO_MUCH', data: { left: 10_000, currency: 'USD' } });
+  });
+
+  it('hands dollars back only in cash', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 10_000,
+    });
+
+    await expect(
+      client.payment.refundRecorded({
+        paymentId: payment.id,
+        amount: 1000,
+        reason: 'Card',
+        method: 'card',
+      }),
+    ).rejects.toMatchObject({ code: 'FOREIGN_CASH_ONLY' });
+  });
+
+  it('refunds no more than the folio kept of a payment with change', async () => {
+    const { client, folioId } = await dollarFolio();
+
+    // $1 (₮3,450) on a ₮2,000 bill, ₮1,450 back: the folio kept ₮2,000.
+    const payment = await client.payment.record({
+      folioId,
+      method: 'cash',
+      currency: 'USD',
+      amount: 100,
+      change: 145_000,
+    });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 100, reason: 'Left early' }),
+    ).resolves.toMatchObject({
+      foreignRefunded: 100,
+      refundedAmount: 2 * NIGHT,
+      status: 'refunded',
+    });
+  });
+});
+
 describe('foreign cash quote', () => {
   it("converts dollars at core's rate for the day", async () => {
     const org = newOrg();
