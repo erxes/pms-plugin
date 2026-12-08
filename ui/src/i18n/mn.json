@@ -1919,6 +1919,7 @@
   "message-duration": "{{ms}} мс",
   "message-in": "Хүлээн авсан",
   "message-out": "Илгээсэн",
+  "message-task": "Task ID",
   "no-channel-bookings": "OTA одоогоор захиалга илгээгээгүй байна",
   "no-channel-bookings-hint": "Холболт идэвхжсэний дараа захиалга энд ирнэ.",
   "no-channel-key": "Эхлээд Channex түлхүүрээ нэмнэ үү",

@@ -14,7 +14,7 @@ import { CHANNEL_ACTOR } from '#/lib/actors.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { logger } from '#/runtime/logger.ts';
-import { type Account, ChannelError, type Refusal } from '../adapter.ts';
+import { type Account, ChannelError, type PushAnswer, type Refusal } from '../adapter.ts';
 import { ADAPTERS } from '../adapters.ts';
 import { type AccountRow, accountOf, reportState } from './accounts.ts';
 import { type Ari, type Cell, changedAri, desiredAri, forgetAri, runsOf, saveAri } from './ari.ts';
@@ -35,6 +35,7 @@ interface Sent {
   status: number | null;
   error: string | null;
   retryAfter: number | null;
+  taskId: string | null;
   refusals: Refusal[];
 }
 
@@ -43,15 +44,16 @@ const sentOf = (error: ChannelError): Sent => ({
   status: error.status,
   error: error.message,
   retryAfter: error.retryAfter,
+  taskId: null,
   refusals: [],
 });
 
-const attempt = async (call: () => Promise<Refusal[]>): Promise<Sent> => {
+const attempt = async (call: () => Promise<PushAnswer>): Promise<Sent> => {
   try {
-    const refusals = await call();
+    const { taskId, refusals } = await call();
     const result = refusals.length ? 'warning' : 'ok';
 
-    return { result, status: 200, error: null, retryAfter: null, refusals };
+    return { result, status: 200, error: null, retryAfter: null, taskId, refusals };
   } catch (error) {
     if (error instanceof ChannelError) return sentOf(error);
 
@@ -75,7 +77,7 @@ const send = async <Value extends AriValue>(
   { tx, orgId, connection }: Push,
   kind: (typeof ARI_KINDS)[number],
   cells: Cell<Value>[],
-  call: (runs: Run<Value>[]) => Promise<Refusal[]>,
+  call: (runs: Run<Value>[]) => Promise<PushAnswer>,
 ) => {
   if (cells.length === 0) return null;
 
@@ -89,6 +91,7 @@ const send = async <Value extends AriValue>(
     httpStatus: sent.status,
     summary: `${cells.length} nights in ${runs.length} runs`,
     error: sent.error,
+    externalId: sent.taskId,
     cells: cells.length,
     durationMs: Date.now() - started,
     payload: { runs, refusals: sent.refusals },

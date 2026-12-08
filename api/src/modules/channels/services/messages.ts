@@ -14,6 +14,7 @@ export interface Message {
   httpStatus?: number | null;
   summary: string;
   error?: string | null;
+  externalId?: string | null;
   cells?: number;
   durationMs?: number;
   payload?: unknown;
@@ -30,6 +31,7 @@ export const logMessage = (tx: Tx, orgId: string, connectionId: string, message:
     httpStatus: message.httpStatus ?? null,
     summary: message.summary,
     error: message.error ?? null,
+    externalId: message.externalId ?? null,
     cells: message.cells ?? 0,
     durationMs: message.durationMs ?? 0,
     payload: message.payload ?? null,
