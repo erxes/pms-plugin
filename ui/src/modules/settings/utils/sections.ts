@@ -189,7 +189,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'shifts',
     group: 'Money',
-    name: 'Cash shifts',
+    name: 'Day close and shifts',
     icon: IconCashRegister,
     saves: 'form',
     action: SETTINGS,

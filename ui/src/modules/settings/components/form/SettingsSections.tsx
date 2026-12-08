@@ -164,22 +164,6 @@ export const Cancellations = ({ version }: { version: number }) => {
           },
         }}
       />
-      <TimeRow
-        name="dayClosesAt"
-        label={t('Day closes at')}
-        hint={t(
-          'day-closes-hint',
-          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
-        )}
-      />
-      <SwitchRow
-        name="autoNoShow"
-        label={t('Mark no-shows when the day closes')}
-        hint={t(
-          'auto-no-show-hint',
-          'A confirmed guest who has not checked in by then becomes a no-show and pays the fee above.',
-        )}
-      />
     </Section>
   );
 };
@@ -244,12 +228,29 @@ export const CashShifts = () => {
   return (
     <Section
       id="shifts"
-      title={t('Cash shifts')}
+      title={t('Day close and shifts')}
+      propertyDefaults
       description={t(
-        'cash-shifts-hint',
-        'Staff open a shift on a cash drawer, count it, and close it with a count. The desk and the restaurant take payments only on an open shift.',
+        'day-close-shifts-hint',
+        'When the day closes, and whether staff count cash on shifts. Closing records the day’s figures; a shift is one member’s time on a cash drawer.',
       )}
     >
+      <TimeRow
+        name="dayClosesAt"
+        label={t('Day closes at')}
+        hint={t(
+          'day-closes-hint',
+          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
+        )}
+      />
+      <SwitchRow
+        name="autoNoShow"
+        label={t('Mark no-shows when the day closes')}
+        hint={t(
+          'auto-no-show-close-hint',
+          'A confirmed guest who has not checked in by then becomes a no-show and pays the no-show fee set under Cancellations.',
+        )}
+      />
       <SwitchRow
         name="cashShifts"
         label={t('Use cash shifts')}
