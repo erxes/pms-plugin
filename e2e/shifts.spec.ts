@@ -69,7 +69,7 @@ test('the desk opens a shift, takes cash on it and closes it short with a reason
       closingExpected: 50_000_00,
       closingCounted: 45_000_00,
       closingReason: 'Хариулт буруу өгсөн',
-      totals: [{ method: 'cash', amount: 50_000_00 }],
+      totals: [{ method: 'cash', currency: null, amount: 50_000_00 }],
     }),
   ]);
 });
