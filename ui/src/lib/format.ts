@@ -36,3 +36,19 @@ export const useOptions = () => {
 /** The date `days` from today at a hotel, in its time zone; the browser's until it is known. */
 export const hotelDay = (timezone: string | undefined, days = 0) =>
   addDays(timezone ? todayIn(timezone) : toIsoDay(new Date()), days);
+
+export const useDurationText = () => {
+  const { t } = useTranslation('pms');
+
+  return (durationMinutes: number | null) => {
+    const hours = Math.floor((durationMinutes ?? 0) / 60);
+    const minutes = (durationMinutes ?? 0) % 60;
+
+    return [
+      hours && t('service-hours-count', '{{count}} hr', { count: hours }),
+      minutes && t('service-minutes-count', '{{count}} min', { count: minutes }),
+    ]
+      .filter(Boolean)
+      .join(' ');
+  };
+};

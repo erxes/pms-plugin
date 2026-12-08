@@ -5,28 +5,33 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, fromAmountInput, toAmountInput, useMoney } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Money } from '~/components/Cells.tsx';
-import { DetailRow, PanelForm, RowInput, RowSelect, RowSwitch } from '~/components/Panel.tsx';
+import { PanelForm, RowInput, RowSelect, RowSwitch } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, optionalInt, text } from '~/lib/form.ts';
-import { useLabel } from '~/lib/format.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
 import { ReceiptRows } from './FolioReceipts.tsx';
 import { PaymentRecorded, RequestedReceipt } from './PaymentDone.tsx';
+import { PaymentMethodRows, PaymentRows } from './PaymentRows.tsx';
+import { useFolioCashPoint } from '@/folios/hooks/useFolioCashPoint.ts';
 import { receiptOf } from '@/folios/utils/receiptValues.ts';
 import type { Payment } from '@/folios/types/folio.ts';
-import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
-import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
+import type { CashPoint, FormProps, Requested } from '@/folios/types/paymentForm.ts';
+import { cashPointOf, dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
 
-export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormProps) => {
+export const RecordPaymentForm = ({
+  folio,
+  amountDue,
+  depositOwed,
+  done,
+  cashAt = 'reception',
+}: FormProps & { cashAt?: CashPoint }) => {
   const { t } = useTranslation('pms');
   // Saved, the form gives way to the payment and its eBarimt; Done closes it.
   const record = useMutation(orpc.payment.record.mutationOptions(useAfterSave()));
   const { recorded } = usePaymentMethods(folio.propertyId);
-  const first = recorded[0];
   const money = useMoney();
   const amount = depositOwed === 0 ? '' : dueOf(folio, amountDue ?? depositOwed);
   // One key for this form: a double press records the payment once.
@@ -50,6 +55,7 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
       method,
       amount: fromAmountInput(text(form, 'amount'), folio.currency),
       reference: text(form, 'reference'),
+      cashAt: cashPointOf(form),
       idempotencyKey,
     });
   };
@@ -66,13 +72,7 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
       error={record.error}
       submit={t('Record')}
     >
-      <RowSelect
-        label={t('Method')}
-        icon={FIELD_ICONS.paymentMethod}
-        name="method"
-        options={recorded}
-        defaultValue={first}
-      />
+      <PaymentMethodRows methods={recorded} cashAt={cashAt} />
       <RowAmount
         label={t('Amount')}
         currency={folio.currency}
@@ -211,18 +211,6 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   );
 };
 
-const PaymentRow = ({ payment, currency }: { payment: Payment; currency: string }) => {
-  const { t } = useTranslation('pms');
-  const valueName = useLabel();
-
-  return (
-    <DetailRow label={t('Payment')} icon={FIELD_ICONS.amount}>
-      <Money amount={payment.amount} currency={currency} />
-      {` · ${valueName(payment.method)}`}
-    </DetailRow>
-  );
-};
-
 export const RemovePaymentForm = ({
   payment,
   currency,
@@ -243,7 +231,7 @@ export const RemovePaymentForm = ({
       error={remove.error}
       submit={t('Remove')}
     >
-      <PaymentRow payment={payment} currency={currency} />
+      <PaymentRows payment={payment} currency={currency} />
       <ReasonRow />
     </PanelForm>
   );
@@ -262,8 +250,10 @@ export const RefundForm = ({
   const afterSave = useAfterSave(done);
   const refund = useMutation(orpc.payment.refund.mutationOptions(afterSave));
   const refundRecorded = useMutation(orpc.payment.refundRecorded.mutationOptions(afterSave));
+  const refundAt = useFolioCashPoint(folio.id);
+  const [idempotencyKey] = useState(() => crypto.randomUUID());
   const { currency } = folio;
-  // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
+  // Staff identify the till that handed cash back on a recorded payment.
   const recorded = payment.method !== 'invoice';
   const saving = recorded ? refundRecorded : refund;
   const left = payment.paidAmount - payment.refundedAmount;
@@ -289,6 +279,8 @@ export const RefundForm = ({
       paymentId: payment.id,
       amount: fromAmountInput(text(form, 'amount'), currency),
       reason,
+      cashAt: cashPointOf(form),
+      idempotencyKey,
     });
   };
 
@@ -300,7 +292,7 @@ export const RefundForm = ({
       error={saving.error}
       submit={t('Refund')}
     >
-      <PaymentRow payment={payment} currency={currency} />
+      <PaymentRows payment={payment} currency={currency} refundAt={refundAt} />
       <RowAmount
         label={t('Amount')}
         currency={currency}

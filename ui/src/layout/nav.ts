@@ -20,7 +20,7 @@ import {
   IconUsers,
   type Icon,
 } from '@tabler/icons-react';
-import { MY_ROOMS_ACCESS, type Need } from '~/lib/access.tsx';
+import { FRONT_DESK_ACCESS, MY_ROOMS_ACCESS, type Need } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Count = keyof Outputs['waiting']['counts'];
@@ -52,7 +52,13 @@ const DESK: Need = ['pms.reservation.view', 'pms.property.view'];
  */
 export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   { name: 'Overview', path: 'overview', icon: IconLayoutDashboard, action: DESK },
-  { name: 'Front desk', path: 'front-desk', icon: IconDoor, action: DESK, count: 'frontDesk' },
+  {
+    name: 'Front desk',
+    path: 'front-desk',
+    icon: IconDoor,
+    action: FRONT_DESK_ACCESS,
+    count: 'frontDesk',
+  },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },

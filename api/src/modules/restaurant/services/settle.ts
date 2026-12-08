@@ -99,7 +99,7 @@ export const chargeCheckToRoom = async (
  */
 export const billCheck = async (tx: Tx, member: PluginMember, id: string, expectedDue?: number) => {
   const check = await lockOpenCheck(tx, id);
-  const property = await loadProperty(tx, check.propertyId);
+  const property = await loadProperty(tx, check.propertyId, 'share');
 
   const folio = await openFolio(
     tx,

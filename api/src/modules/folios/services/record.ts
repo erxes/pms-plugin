@@ -3,8 +3,9 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { type FOLIO_PAYMENT_METHODS, folioPayments } from '#/db/schema/folios.ts';
+import { type CASH_POINTS, type FOLIO_PAYMENT_METHODS, folioPayments } from '#/db/schema/folios.ts';
 import type { PAYMENT_METHODS } from '#/db/schema/property.ts';
+import { postCash } from '#/modules/drawer/services/ledger.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
@@ -55,18 +56,20 @@ export interface Saved extends Omit<Recorded, 'method'> {
  * How a payment gets its eBarimt receipt: payments taken together share the first one's id as
  * their group, and whoever takes them asks for the group's receipt once, after the last.
  */
-export interface ReceiptOptions {
+interface PaymentOptions {
   receiptGroupId?: string | undefined;
   queueReceipt?: boolean;
+  /** Set by the point that took the money. Reception already holds its property drawer lock. */
+  cashAt?: (typeof CASH_POINTS)[number];
 }
 
-/** Records money taken at the desk, by a method the hotel has turned on. */
+/** Records money where staff took it, by a method the hotel has turned on. */
 export const recordPayment = async (
   tx: Tx,
   member: PluginMember,
   folio: FolioRow,
   input: Recorded,
-  options: ReceiptOptions = {},
+  options: PaymentOptions = {},
 ) => {
   assertOpen(folio);
   await assertMethodOn(tx, folio.propertyId, input.method);
@@ -83,7 +86,7 @@ export const savePayment = async (
   member: PluginMember,
   folio: FolioRow,
   input: Saved,
-  { receiptGroupId, queueReceipt = true }: ReceiptOptions = {},
+  { receiptGroupId, queueReceipt = true, cashAt }: PaymentOptions = {},
 ) => {
   assertOpen(folio);
 
@@ -118,6 +121,14 @@ export const savePayment = async (
     .returning(paymentColumns);
 
   const payment = found(saved, 'payment');
+
+  if (cashAt === 'reception' && payment.method === 'cash') {
+    await postCash(tx, member, folio, {
+      kind: 'receipt',
+      paymentId: payment.id,
+      amount: payment.paidAmount,
+    });
+  }
 
   if (queueReceipt) {
     await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);

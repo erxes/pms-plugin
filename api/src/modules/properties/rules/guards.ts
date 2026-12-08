@@ -5,6 +5,7 @@ import { ratePlans } from '#/db/schema/rates.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { reservations, stays } from '#/db/schema/reservations.ts';
 import { checks } from '#/db/schema/checks.ts';
+import { drawerShifts } from '#/db/schema/drawer.ts';
 import { tableBookings } from '#/db/schema/tableBookings.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { fail } from '#/lib/errors.ts';
@@ -18,6 +19,18 @@ interface Place {
 }
 
 const some = async (rows: PromiseLike<{ id: string }[]>) => (await rows).length > 0;
+
+const hasFolio = (tx: Tx, propertyId: string) =>
+  some(tx.select({ id: folios.id }).from(folios).where(eq(folios.propertyId, propertyId)).limit(1));
+
+export const hasDrawerHistory = (tx: Tx, propertyId: string) =>
+  some(
+    tx
+      .select({ id: drawerShifts.id })
+      .from(drawerShifts)
+      .where(eq(drawerShifts.propertyId, propertyId))
+      .limit(1),
+  );
 
 /**
  * Prices are kept as plain amounts and read in the property's currency, so a new currency would
@@ -55,12 +68,14 @@ export const assertCurrencyFree = async (tx: Tx, property: Place, currency: stri
         .from(services)
         .where(eq(services.propertyId, property.id))
         .limit(1),
-    ));
+    )) ||
+    (await hasFolio(tx, property.id)) ||
+    (await hasDrawerHistory(tx, property.id));
 
   if (used) {
     throw fail(
       'CURRENCY_IN_USE',
-      `${property.name} has prices or reservations in ${property.currency}`,
+      `${property.name} has prices, bookings, folios or drawer counts in ${property.currency}`,
       { currency: property.currency },
     );
   }
@@ -108,9 +123,7 @@ export const assertNoHistory = async (tx: Tx, property: Place) => {
     (await some(
       tx.select({ id: stays.id }).from(stays).where(eq(stays.propertyId, property.id)).limit(1),
     )) ||
-    (await some(
-      tx.select({ id: folios.id }).from(folios).where(eq(folios.propertyId, property.id)).limit(1),
-    )) ||
+    (await hasFolio(tx, property.id)) ||
     (await some(
       tx
         .select({ id: serviceOrders.id })
@@ -127,12 +140,13 @@ export const assertNoHistory = async (tx: Tx, property: Place) => {
         .from(tableBookings)
         .where(eq(tableBookings.propertyId, property.id))
         .limit(1),
-    ));
+    )) ||
+    (await hasDrawerHistory(tx, property.id));
 
   if (used) {
     throw fail(
       'PROPERTY_HAS_HISTORY',
-      `${property.name} has reservations, stays or charges: archive it instead`,
+      `${property.name} has guest or financial records: archive it instead`,
       { reservations: reservationCount },
     );
   }

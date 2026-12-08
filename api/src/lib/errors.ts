@@ -18,6 +18,7 @@ export const RECORDS = [
   'folio',
   'charge',
   'payment',
+  'drawer_shift',
   'guest',
   'customer',
   'product',
@@ -69,6 +70,7 @@ export const ERRORS = {
       'code',
       'number',
       'idempotencyKey',
+      'requestId',
       'productId',
       'sourceId',
       'name',
@@ -240,6 +242,17 @@ export const ERRORS = {
   EBARIMT_NOT_SET_UP: { status: 409 },
   EBARIMT_CONFIG_OFF: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
+
+  // Front desk cash counts and handovers.
+  DRAWER_CHANGED: { status: 409 },
+  DRAWER_CURRENCY: {
+    status: 409,
+    data: z.object({ currency: z.string(), folioCurrency: z.string() }),
+  },
+  DRAWER_STATE: { status: 409 },
+  DRAWER_RECEIVER_REQUIRED: { status: 409 },
+  DRAWER_VARIANCE_REASON: { status: 400 },
+  DRAWER_OVERRIDE_REASON: { status: 400 },
 
   // Restrictions and channel managers.
   CLOSED: {

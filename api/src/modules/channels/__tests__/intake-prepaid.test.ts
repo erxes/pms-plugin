@@ -31,6 +31,8 @@ describe('a booking the OTA collected for, changed again and again', () => {
     const org = newOrg();
     const client = clientAs(org);
     const connected = await connectedHotel(client, org);
+    const propertyId = connected.place.property.id;
+    await client.drawer.open({ propertyId, amount: 100, requestId: crypto.randomUUID() });
     const first = revisionFor(connected, { rooms: [{ from: 10, to: 12 }], prepaid: true });
     const roomId = first.rooms[0]?.booking_room_id;
 
@@ -80,6 +82,10 @@ describe('a booking the OTA collected for, changed again and again', () => {
     });
     await expect(revise(4, 14, 0)).resolves.toMatchObject({
       totals: { charges: 0, paid: 500_000, refunded: 500_000, balance: 0 },
+    });
+    expect((await client.drawer.current({ propertyId })).shift).toMatchObject({
+      balance: 100,
+      revision: 0,
     });
   });
 });

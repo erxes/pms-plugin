@@ -2,7 +2,7 @@ import { and, count, eq, inArray, isNull, notInArray, notLike, or, sql } from 'd
 import type { Tx } from '#/db/client.ts';
 import { accountingPostings } from '#/db/schema/accounting.ts';
 import { checks } from '#/db/schema/checks.ts';
-import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
+import { folioItems, folioPayments, folioRefunds, folios } from '#/db/schema/folios.ts';
 import { guestOrders } from '#/db/schema/guestOrders.ts';
 import { outletItems, outlets } from '#/db/schema/restaurant.ts';
 import { roomTypes } from '#/db/schema/property.ts';
@@ -13,6 +13,7 @@ import { websiteBookings } from '#/db/schema/website.ts';
 import { fail } from '#/lib/errors.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { IMPORTED_KEY } from '#/modules/reservations/services/imported.ts';
+import { hasDrawerHistory } from './guards.ts';
 
 // What `reservation.import` writes: its reservations and payments carry `import:` keys, its
 // charges are `import` lines or the room nights the system posts for them.
@@ -44,6 +45,8 @@ export const assertOnlyImported = async (tx: Tx, property: { id: string; name: s
       ),
   );
 
+  const refunded = tx.select({ id: folioRefunds.paymentId }).from(folioRefunds);
+
   const payments = await total(
     tx
       .select({ value: count() })
@@ -51,7 +54,11 @@ export const assertOnlyImported = async (tx: Tx, property: { id: string; name: s
       .where(
         and(
           inArray(folioPayments.folioId, ofProperty),
-          or(isNull(folioPayments.idempotencyKey), notLike(folioPayments.idempotencyKey, IMPORTED)),
+          or(
+            isNull(folioPayments.idempotencyKey),
+            notLike(folioPayments.idempotencyKey, IMPORTED),
+            inArray(folioPayments.id, refunded),
+          ),
         ),
       ),
   );
@@ -97,7 +104,7 @@ export const assertOnlyImported = async (tx: Tx, property: { id: string; name: s
         .where(eq(guestOrders.propertyId, property.id)),
     ));
 
-  if (made || payments || charges || orders) {
+  if (made || payments || charges || orders || (await hasDrawerHistory(tx, property.id))) {
     throw fail(
       'PROPERTY_NOT_IMPORTED',
       `${property.name} has records made here, not imported: archive it instead`,

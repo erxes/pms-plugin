@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { core } from '#/core.ts';
+import { memberIdBatches } from '#/lib/actors.ts';
 import { withOrg } from '#/db/client.ts';
 import { inProperty, linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
 import { hashed } from '../queries/facts.ts';
@@ -93,11 +94,6 @@ const membersIn = async (
   return next && all.length < MAX_RECIPIENTS ? membersIn(orgId, propertyId, query, next, all) : all;
 };
 
-const chunks = <Item>(ids: Item[]) =>
-  Array.from({ length: Math.ceil(ids.length / PAGE) }, (_, index) =>
-    ids.slice(index * PAGE, (index + 1) * PAGE),
-  );
-
 const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) => {
   const named = [...new Set([...rule.userIds, ...people])];
 
@@ -106,7 +102,7 @@ const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) =>
   const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
 
   const groups = await Promise.all([
-    ...chunks(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
+    ...memberIdBatches(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
     ...roles.map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 

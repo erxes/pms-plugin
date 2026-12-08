@@ -7,6 +7,7 @@ const AREAS: Record<string, string> = {
   rate: 'Rates',
   reservation: 'Reservations',
   stay: 'Front desk',
+  drawer: 'Front desk',
   guest: 'Guests',
   housekeeping: 'Housekeeping',
   maintenance: 'Maintenance',

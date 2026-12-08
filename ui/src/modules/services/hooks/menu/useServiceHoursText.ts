@@ -1,21 +1,6 @@
 import { useTranslation } from 'react-i18next';
+import { useDurationText } from '~/lib/format.ts';
 import type { MenuLine, Hours } from '@/services/types/menu.ts';
-
-export const useDurationText = () => {
-  const { t } = useTranslation('pms');
-
-  return (durationMinutes: number | null) => {
-    const hours = Math.floor((durationMinutes ?? 0) / 60);
-    const minutes = (durationMinutes ?? 0) % 60;
-
-    return [
-      hours && t('service-hours-count', '{{count}} hr', { count: hours }),
-      minutes && t('service-minutes-count', '{{count}} min', { count: minutes }),
-    ]
-      .filter(Boolean)
-      .join(' ');
-  };
-};
 
 export const useServiceHoursText = () => {
   const { t } = useTranslation('pms');

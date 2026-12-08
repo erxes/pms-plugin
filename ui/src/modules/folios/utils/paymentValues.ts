@@ -2,6 +2,9 @@ import { toAmountInput, fromAmountInput } from 'erxes-ui';
 import { text } from '~/lib/form.ts';
 import type { FormProps } from '@/folios/types/paymentForm.ts';
 
+export const cashPointOf = (form: FormData) =>
+  text(form, 'cashAt') === 'restaurant' ? 'restaurant' : 'reception';
+
 export const dueOf = (folio: FormProps['folio'], amountDue?: number) =>
   toAmountInput(amountDue ?? Math.max(folio.totals.balance, 0), folio.currency);
 

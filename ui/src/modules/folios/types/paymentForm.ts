@@ -1,4 +1,6 @@
-import type { FolioDetail, Outputs } from '~/lib/api.ts';
+import type { FolioDetail, Inputs, Outputs } from '~/lib/api.ts';
+
+export type CashPoint = NonNullable<Inputs['payment']['record']['cashAt']>;
 
 export interface FormProps {
   folio: Pick<FolioDetail, 'id' | 'propertyId' | 'currency' | 'totals'>;

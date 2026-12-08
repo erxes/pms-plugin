@@ -34,7 +34,7 @@ const deleteProperty = async <T>(
   prepare: (tx: Tx, property: Awaited<ReturnType<typeof loadProperty>>) => Promise<T>,
 ) => {
   const { website, prepared } = await withOrg(member.orgId, async (tx) => {
-    const property = await loadProperty(tx, id);
+    const property = await loadProperty(tx, id, 'update');
     const before = await prepare(tx, property);
 
     const [row] = await tx

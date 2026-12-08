@@ -16,12 +16,11 @@ import {
 } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useOptions } from '~/lib/format.ts';
+import { useOptions, useDurationText } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { ServiceOrderBoard } from '@/services/components/orders/ServiceOrderBoard.tsx';
-import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
 import {
   ORDER_CHANNELS,
   ORDER_REFRESH_MS,

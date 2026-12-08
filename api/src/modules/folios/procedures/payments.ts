@@ -5,19 +5,15 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { folioPayments } from '#/db/schema/folios.ts';
+import { CASH_POINTS, folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
-import {
-  assertOpen,
-  FolioPayment,
-  loadPayment,
-  lockFolio,
-  paymentColumns,
-} from '../models/model.ts';
+import { assertOpen, FolioPayment, lockFolio, paymentColumns } from '../models/model.ts';
+import { correctCashReceipt, lockDrawer } from '#/modules/drawer/services/ledger.ts';
 import { balanceChanged, totalOf } from '../services/balances.ts';
-import { assertMethodOn, recordPayment, refundPayment } from '../services/record.ts';
+import { assertMethodOn, recordPayment } from '../services/record.ts';
+import { lockRecordedPayment, refundAt } from '../services/deskRefunds.ts';
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
@@ -109,7 +105,7 @@ const record = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
-      'Record a cash, card, bank transfer or other payment on an open folio; amount in minor units',
+      'Record a payment on an open folio in minor units. For cash, cashAt names the receiving till and defaults to reception.',
   })
   .input(
     Within.extend({
@@ -117,13 +113,19 @@ const record = writes(PERMISSIONS.paymentManage)
       method: z.enum(PAYMENT_METHODS).exclude(['invoice']),
       amount: Money.min(1),
       reference: Short.default(''),
+      cashAt: z.enum(CASH_POINTS).default('reception'),
       // The same for a double press of one payment: it is recorded once.
       idempotencyKey: IdempotencyKey.optional(),
     }),
   )
   .output(FolioPayment)
-  .handler(async ({ input: { folioId, ...payment }, context: { tx, member } }) =>
-    recordPayment(tx, member, await lockFolio(tx, folioId), payment),
+  .handler(
+    async ({ input: { folioId, cashAt, ...payment }, context: { tx, member, property } }) => {
+      if (payment.method === 'cash' && cashAt === 'reception')
+        await lockDrawer(tx, member.orgId, property.id);
+
+      return recordPayment(tx, member, await lockFolio(tx, folioId), payment, { cashAt });
+    },
   );
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
@@ -133,9 +135,14 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
   })
   .input(Within.extend({ paymentId: Id, reason: Short.min(1) }))
   .output(FolioPayment)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
-    const payment = await loadPayment(tx, input.paymentId);
+  .handler(async ({ input, context: { tx, member, property } }) => {
+    const { folio, payment } = await lockRecordedPayment(
+      tx,
+      member,
+      property.id,
+      input.paymentId,
+      'reception',
+    );
 
     assertOpen(folio);
 
@@ -157,6 +164,8 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       .set({ status: 'cancelled', paidAmount: 0 })
       .where(eq(folioPayments.id, payment.id))
       .returning(paymentColumns);
+
+    if (payment.method === 'cash') await correctCashReceipt(tx, member, payment.id, input.reason);
 
     // Its receipt, if it was asked for, is returned in core.
     if (payment.receiptRequestedAt) {
@@ -181,21 +190,33 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     return found(saved, 'payment');
   });
 
-// Money taken at the desk and handed back at the desk, most often a guest's overpaid balance in
-// cash. The refund is recorded, never removed, and is at most what the payment still holds.
+// Hand back part or all of a payment in its original tender. For cash, the cashier names the till paying out.
 const refundRecorded = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
-      'Record a desk refund of part or all of a hand-recorded payment; amount in minor units',
+      'Record a refund in the original tender and minor units. For cash, cashAt names the paying till. Retry with the same idempotencyKey.',
   })
-  .input(Within.extend({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
+  .input(
+    Within.extend({
+      paymentId: Id,
+      amount: Money.min(1),
+      reason: Short.min(1),
+      cashAt: z.enum(CASH_POINTS).default('reception'),
+      idempotencyKey: IdempotencyKey.optional(),
+    }),
+  )
   .output(FolioPayment)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
+  .handler(async ({ input, context: { tx, member, property } }) => {
+    const { folio, payment } = await lockRecordedPayment(
+      tx,
+      member,
+      property.id,
+      input.paymentId,
+      input.cashAt,
+    );
 
-    // Read again under the folio's lock, so two refunds cannot both spend what is left.
-    return refundPayment(tx, member, folio, await loadPayment(tx, input.paymentId), input);
+    return refundAt(tx, member, folio, payment, input);
   });
 
 export const paymentProcedures = {

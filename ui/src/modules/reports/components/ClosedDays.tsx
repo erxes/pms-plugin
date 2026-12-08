@@ -1,5 +1,7 @@
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton, useFormat } from 'erxes-ui';
+import { Button, Skeleton, useFormat } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -7,6 +9,7 @@ import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 import { DataList } from '@/reports/components/DataList.tsx';
+import { DrawerDay } from '@/reports/components/DrawerDay.tsx';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 
@@ -14,9 +17,40 @@ type Row = Outputs['day']['list']['days'][number];
 
 const Count = ({ value }: { value: number }) => useFormat().number(value);
 
-const Day = ({ day }: { day: string }) => useFormat().date(`${day}T00:00:00`, 'EEE, MMM d');
+const Day = ({
+  day,
+  expanded,
+  toggle,
+}: {
+  day: string;
+  expanded: boolean;
+  toggle: (day: string) => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const date = useFormat().date(`${day}T00:00:00`, 'EEE, MMM d');
+  const Chevron = expanded ? IconChevronDown : IconChevronRight;
 
-const columnsOf = (currency: string): Column<Row>[] => {
+  return (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      aria-expanded={expanded}
+      aria-controls={expanded ? `drawer-day-${day}` : undefined}
+      aria-label={t('drawer-shifts-for-day', 'Shifts for {{day}}', { day: date })}
+      onClick={() => toggle(day)}
+    >
+      <Chevron aria-hidden />
+      {date}
+    </Button>
+  );
+};
+
+const columnsOf = (
+  currency: string,
+  expanded: string | null,
+  toggle: (day: string) => void,
+): Column<Row>[] => {
   const money = (pick: (row: Row) => number) => (row: Row) => (
     <Money amount={pick(row)} currency={currency} />
   );
@@ -24,7 +58,12 @@ const columnsOf = (currency: string): Column<Row>[] => {
   const count = (pick: (row: Row) => number) => (row: Row) => <Count value={pick(row)} />;
 
   return [
-    { header: 'Day', csv: (row) => row.day, size: 140, cell: (row) => <Day day={row.day} /> },
+    {
+      header: 'Day',
+      csv: (row) => row.day,
+      size: 200,
+      cell: (row) => <Day day={row.day} expanded={row.day === expanded} toggle={toggle} />,
+    },
     { header: 'Sold', align: 'end', csv: (row) => row.sold, cell: count((row) => row.sold) },
     {
       header: 'Sellable rooms',
@@ -82,6 +121,7 @@ export const ClosedDays = ({
   input: { propertyId: string; from: string; to: string };
 }) => {
   const { t } = useTranslation('pms');
+  const [expanded, setExpanded] = useState<string | null>(null);
   const report = useQuery(orpc.day.list.queryOptions({ input }));
 
   if (!report.data) {
@@ -95,7 +135,16 @@ export const ClosedDays = ({
   return (
     <DataList
       rows={report.data.days}
-      columns={columnsOf(report.data.currency)}
+      columns={columnsOf(report.data.currency, expanded, (day) =>
+        setExpanded(expanded === day ? null : day),
+      )}
+      renderDetail={(row) =>
+        row.day === expanded && (
+          <div id={`drawer-day-${row.day}`}>
+            <DrawerDay day={row.day} />
+          </div>
+        )
+      }
       exportName="closed-days"
       exportPeriod={input}
       currency={report.data.currency}

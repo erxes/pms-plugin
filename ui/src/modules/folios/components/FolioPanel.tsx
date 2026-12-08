@@ -24,11 +24,13 @@ import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
+import { useFolioCashPoint, useFolioVisit } from '@/folios/hooks/useFolioCashPoint.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from './PaymentForms.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const FolioTitle = ({ contentId }: TRecordSlotProps) => {
+  useFolioVisit(contentId);
   const folio = useFolio(contentId);
 
   return (
@@ -151,6 +153,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const editable = folio.status === 'open';
   const takePayments = editable && can('pms.payment.manage');
   const methods = usePaymentMethods(folio.propertyId);
+  const cashAt = useFolioCashPoint(folio.id);
 
   return [
     {
@@ -165,7 +168,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       label: t('Record payment'),
       icon: IconCash,
       hidden: !takePayments || !methods.recorded.length,
-      form: (done) => <RecordPaymentForm folio={folio} done={done} />,
+      form: (done) => <RecordPaymentForm folio={folio} cashAt={cashAt} done={done} />,
     },
     {
       key: 'adjust',
@@ -195,5 +198,7 @@ const FolioBody = ({ folio }: { folio: Folio }) => (
 );
 
 export const FolioDetail = ({ contentId }: TRecordSlotProps) => (
-  <Loaded query={useFolio(contentId)}>{(folio) => <FolioBody folio={folio} />}</Loaded>
+  <Loaded query={useFolio(contentId)}>
+    {(folio) => <FolioBody key={folio.id} folio={folio} />}
+  </Loaded>
 );

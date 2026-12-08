@@ -19,6 +19,7 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
     P.folioView,
     P.folioCharge,
     P.paymentManage,
+    P.drawerWork,
   ];
 
   return [

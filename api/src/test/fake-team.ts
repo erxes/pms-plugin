@@ -8,6 +8,7 @@ import { ORPCError } from '@orpc/server';
 interface Member {
   id: string;
   role: string;
+  fullName: string;
   isActive: boolean;
   permissions: string[];
 }
@@ -49,8 +50,9 @@ export const addMember = (
   role = 'member',
   isActive = true,
   permissions: string[] = [],
+  fullName = id,
 ) => {
-  teamOf(orgId).members.push({ id, role, isActive, permissions });
+  teamOf(orgId).members.push({ id, role, fullName, isActive, permissions });
 };
 
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
@@ -106,7 +108,7 @@ export const teamFor = (orgId: string) => {
                 (!query.permission || member.permissions.includes(query.permission)) &&
                 (query.isActive === undefined || member.isActive === query.isActive),
             )
-            .map(({ id, role }) => ({ id, role })),
+            .map(({ id, role, fullName }) => ({ id, role, fullName })),
           query,
         );
       },

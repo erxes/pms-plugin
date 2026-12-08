@@ -21,6 +21,7 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 | Operations   | `pms_housekeeping_tasks`, `pms_maintenance_orders`                 | `housekeeping`, `maintenance`                                             |
 | Services     | `pms_services`, `pms_service_orders`                               | `service`, `serviceOrder`, `/portal/v1/me` for guests' orders             |
 | Folios       | `pms_folios`, `pms_folio_items`, `pms_folio_payments`              | `folio`, `payment`                                                        |
+| Reception    | `pms_drawer_shifts`, `pms_drawer_movements`                        | `drawer`                                                                  |
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests            |
 | Channels     | `pms_channel_*`                                                    | `channel`, `channelBooking`, `channelListing`, `/channels/v1` for Channex |
 | MTO          | `pms_mto_links`                                                    | `mto`, `/api/mto-in/v1/provision` for MTO                                 |
@@ -330,6 +331,24 @@ it first marks each confirmed guest who has not checked in by then as a no-show 
 no-show fee on that day. A closed day is locked: its charges cannot be voided and nothing new is
 posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
 missed closes catches up on its latest 7 days.
+
+### Reception cash handover
+
+A receptionist opens the property's shared drawer on **Front desk** with the cash on hand.
+Reception cash receipts, refunds, change added and cash removed update its expected balance.
+A cash payment or refund records which till handled it. Refunds use the payment’s original method.
+Staff count the cash and explain a difference when handing over. An authorized supervisor may
+submit for an absent holder and records the reason. A different member accepts in their own
+session. Their actual count opens the next shift. Cash transactions can continue between those
+two actions. The receiver sees the intervening movements and confirms against the latest count.
+
+The Front desk role includes `pms.drawer.work`. Give `pms.drawer.supervise` to a manager who
+may count for another holder at their assigned property. Reading the daily breakdown requires
+`pms.report.view`.
+
+**Reports › Day close** shows the shifts and pending handovers that overlap a selected local
+date. Each shift retains its full times and counts across midnight. A later correction to a
+signed count appears on its original shift. Day close continues on the property's own schedule.
 
 ## Events
 

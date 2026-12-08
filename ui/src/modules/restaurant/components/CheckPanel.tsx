@@ -24,6 +24,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { useOpenCheckFolio } from '@/folios/hooks/useFolioCashPoint.ts';
 import { useCheck, useRefreshChangedPrice } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
@@ -132,7 +133,7 @@ export const useCheckActions = (
 ): DetailAction[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { open } = useOpenRecord();
+  const openCheckFolio = useOpenCheckFolio();
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
   const send = useSendToKitchen();
@@ -141,7 +142,7 @@ export const useCheckActions = (
     orpc.check.bill.mutationOptions({
       ...useRefreshChangedPrice(),
       ...useAfterChange((billed) => {
-        if (billed.folioId) open({ contentType: RECORDS.folio.type, contentId: billed.folioId });
+        if (billed.folioId) openCheckFolio(billed.folioId);
       }),
     }),
   );
@@ -185,6 +186,7 @@ export const useCheckActions = (
 const Facts = ({ check }: { check: CheckRecord }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const openCheckFolio = useOpenCheckFolio();
   const { reservationId, folioId } = check;
 
   return (
@@ -218,9 +220,7 @@ const Facts = ({ check }: { check: CheckRecord }) => {
       )}
       {folioId && (
         <DetailRow label={t('Folio')} icon={FIELD_ICONS.folio}>
-          <RowButton onClick={() => open({ contentType: RECORDS.folio.type, contentId: folioId })}>
-            {check.folioNumber ?? ''}
-          </RowButton>
+          <RowButton onClick={() => openCheckFolio(folioId)}>{check.folioNumber ?? ''}</RowButton>
         </DetailRow>
       )}
       {check.closedAt && (

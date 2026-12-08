@@ -9,8 +9,17 @@ import { orpc } from '~/orpc.ts';
 
 type Action = `pms.${string}`;
 
-/** What a page needs: one permission, every permission in a list, or any of the alternatives. */
-export type Need = Action | readonly Action[] | { anyOf: readonly Action[] };
+type Requirement = Action | { anyOf: readonly Action[] };
+
+/** A page needs every listed requirement. Each accepts a single permission or a choice of them. */
+export type Need = Requirement | readonly Requirement[];
+
+export const DRAWER_ACCESS = { anyOf: ['pms.drawer.work', 'pms.drawer.supervise'] } as const;
+
+export const FRONT_DESK_ACCESS: Need = [
+  'pms.property.view',
+  { anyOf: ['pms.reservation.view', ...DRAWER_ACCESS.anyOf] },
+];
 
 export const MY_ROOMS_ACCESS: Need = {
   anyOf: ['pms.housekeeping.work', 'pms.housekeeping.inspect'],
@@ -19,6 +28,11 @@ export const MY_ROOMS_ACCESS: Need = {
 export const useAccess = () => {
   const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
   const granted = new Set(me.data?.permissions ?? []);
+
+  const allows = (requirement: Requirement) =>
+    typeof requirement === 'string'
+      ? granted.has(requirement)
+      : requirement.anyOf.some((action) => granted.has(action));
 
   return {
     loading: me.isPending,
@@ -32,11 +46,9 @@ export const useAccess = () => {
     /** Whether the member works in every property: owners, admins and `pms.property.all`. */
     allProperties: me.data?.properties.all ?? false,
     can: (need: Need) => {
-      if (typeof need === 'string') return granted.has(need);
+      if (typeof need === 'string' || 'anyOf' in need) return allows(need);
 
-      if ('anyOf' in need) return need.anyOf.some((action) => granted.has(action));
-
-      return need.every((action) => granted.has(action));
+      return need.every(allows);
     },
   };
 };

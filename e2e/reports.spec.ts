@@ -54,6 +54,19 @@ test('the closed-day report keeps translated headers inside their columns', asyn
   );
 
   expect(headersFit).toBe(true);
+  const toggle = table.getByRole('button', { name: /өдрийн ээлжүүд/u });
+  await toggle.click();
+  await expect(
+    table.getByText('Энэ өдөр кассын ээлжийн бүртгэл хараахан эхлээгүй байсан.'),
+  ).toBeVisible();
+  const shifts = table.getByRole('heading', { name: 'Ээлжийн нийт дүн' });
+  await expect(shifts).toBeInViewport({ ratio: 0.99 });
+  await toggle.click();
+  await expect(shifts).toHaveCount(0);
+  await page.setViewportSize({ width: 768, height: 900 });
+  await page.reload();
+  await toggle.click();
+  await expect(shifts).toBeInViewport({ ratio: 0.99 });
 });
 
 test('the report counts a night sold in its period and none outside it', async ({

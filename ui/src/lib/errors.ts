@@ -33,6 +33,7 @@ const Facts = z
     value: z.string(),
     reason: z.string(),
     currency: z.string(),
+    folioCurrency: z.string(),
     date: z.string(),
     today: z.string(),
     checkIn: z.string(),

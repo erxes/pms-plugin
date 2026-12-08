@@ -35,7 +35,13 @@ export const ReportsPage = () => {
       actions={
         <>
           <RefreshButton
-            queryKeys={[orpc.report.key(), orpc.day.list.key(), orpc.folio.list.key()]}
+            queryKeys={[
+              orpc.report.key(),
+              orpc.day.list.key(),
+              orpc.drawer.day.key(),
+              orpc.drawer.movements.key(),
+              orpc.folio.list.key(),
+            ]}
           />
           {filtersBooker(params.section) && (
             <BookerFilter
@@ -75,7 +81,7 @@ export const ReportsPage = () => {
               </AccessGuard>
             )}
             {params.section === 'staff' && <StaffReport input={input} />}
-            {params.section === 'closed' && <ClosedDays input={input} />}
+            {params.section === 'closed' && <ClosedDays key={property.id} input={input} />}
             {params.section === 'bank' && <BankReport property={property} range={range} />}
             {readsSummary(params.section) && (
               <>

@@ -259,6 +259,64 @@ describe('closing the day', () => {
     ]);
   });
 
+  it('closes the property day during a night shift and preserves both actual handover times', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    const night = clientAs(org, ['pms.drawer.work'], 'night');
+    const morning = clientAs(org, ['pms.drawer.work'], 'morning');
+    const { property } = await hotel(owner);
+    const propertyId = property.id;
+    const firstDay = '2026-01-14';
+    const secondDay = '2026-01-15';
+
+    await owner.property.update({ id: propertyId, timezone: 'Asia/Ulaanbaatar' });
+    at(firstDay, '15:00'); // 23:00 at reception
+
+    const start = await night.drawer.open({
+      propertyId,
+      amount: 90,
+      requestId: crypto.randomUUID(),
+    });
+
+    at(firstDay, '20:10'); // 04:10 the next day
+    expect(await runJob(org, DAY_CLOSE_JOB)).toBe(204);
+    const daily = { propertyId, from: firstDay, to: firstDay };
+    const closed = await owner.day.list(daily);
+    expect(closed.days).toMatchObject([{ day: firstDay }]);
+    const request = { propertyId, shiftId: start.id, amount: 90 };
+    const { shift } = await night.drawer.current({ propertyId });
+    expect(shift).toMatchObject({ id: start.id, submittedAt: null });
+
+    at(firstDay, '22:00'); // 06:00
+    await night.drawer.submit({ ...request, revision: shift?.revision ?? -1 });
+    at(firstDay, '22:15'); // the next receptionist arrives 15 minutes later
+    const pending = await morning.drawer.current({ propertyId });
+
+    const next = await morning.drawer.accept({
+      ...request,
+      revision: pending.shift?.revision ?? -1,
+    });
+
+    const prior = await owner.drawer.day({ propertyId, day: '2026-01-13' });
+    expect(prior.shifts).toEqual([]);
+    expect(prior.trackingStartedAt).toEqual(new Date('2026-01-14T15:00:00Z'));
+    const report = await owner.drawer.day({ propertyId, day: firstDay });
+    expect(report.shifts).toMatchObject([
+      {
+        id: start.id,
+        holderId: 'night',
+        submittedAt: new Date('2026-01-14T22:00:00Z'),
+        acceptedAt: new Date('2026-01-14T22:15:00Z'),
+        acceptedBy: 'morning',
+        expectedCash: 90,
+      },
+    ]);
+    expect(
+      (await owner.drawer.day({ propertyId, day: secondDay })).shifts.map(({ id }) => id),
+    ).toEqual([start.id, next.id]);
+    expect(await owner.day.list(daily)).toEqual(closed);
+  });
+
   it('refuses a closing hour after noon and a report over a year', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

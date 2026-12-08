@@ -7,6 +7,8 @@ import { reservations } from './reservations.ts';
 /** How a folio was paid: the desk's methods, and `ota` for money an OTA took and pays on. */
 export const FOLIO_PAYMENT_METHODS = [...PAYMENT_METHODS, 'ota'] as const;
 
+export const CASH_POINTS = ['reception', 'restaurant'] as const;
+
 export const FOLIO_STATUSES = ['open', 'closed'] as const;
 export const ITEM_KINDS = ['room', 'service', 'fee', 'adjustment', 'discount'] as const;
 
@@ -120,11 +122,38 @@ export const folioPayments = table(
       .on(t.orgId, t.invoiceId)
       .where(sql`${t.invoiceId} is not null`),
     index('pms_folio_payments_org_folio_idx').on(t.orgId, t.folioId),
+    unique('pms_folio_payments_org_id_key').on(t.orgId, t.id),
     index('pms_folio_payments_receipt_group_idx').on(t.orgId, t.receiptGroupId),
     foreignKey({
       name: 'pms_folio_payments_folio_fk',
       columns: [t.orgId, t.folioId],
       foreignColumns: [folios.orgId, folios.id],
+    }),
+  ],
+);
+
+/** A hand-recorded refund, including one paid out before the property opened its first shift. */
+export const folioRefunds = table(
+  'folio_refunds',
+  {
+    ...base(),
+    paymentId: text().notNull(),
+    idempotencyKey: text(),
+    amount: money().notNull(),
+    reason: text().notNull(),
+    actorId: text().notNull(),
+    cashAt: text({ enum: CASH_POINTS }),
+  },
+  (t) => [
+    uniqueIndex('pms_folio_refunds_org_payment_request_key').on(
+      t.orgId,
+      t.paymentId,
+      t.idempotencyKey,
+    ),
+    foreignKey({
+      name: 'pms_folio_refunds_payment_fk',
+      columns: [t.orgId, t.paymentId],
+      foreignColumns: [folioPayments.orgId, folioPayments.id],
     }),
   ],
 );

@@ -147,7 +147,7 @@ const pay = writes(PERMISSIONS.paymentManage)
         member,
         folio,
         { ...payment, idempotencyKey: `${input.idempotencyKey}:${earlier.length}` },
-        { receiptGroupId: earlier[0]?.id, queueReceipt: false },
+        { receiptGroupId: earlier[0]?.id, queueReceipt: false, cashAt: 'restaurant' },
       ),
     );
 

@@ -16,3 +16,9 @@ export const CORE_ACTOR = 'core';
 
 /** Who acts when a booking arrives from an OTA through a channel manager. */
 export const CHANNEL_ACTOR = 'channel';
+
+/** Core accepts at most 100 member IDs in one directory request. */
+export const memberIdBatches = (ids: string[]) =>
+  Array.from({ length: Math.ceil(ids.length / 100) }, (_, index) =>
+    ids.slice(index * 100, (index + 1) * 100),
+  );

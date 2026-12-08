@@ -5,7 +5,7 @@ import { DetailSection } from '~/components/Panel.tsx';
 import { RecordRow, RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { RECORDS } from '~/lib/records.ts';
-import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
+import { useDurationText } from '~/lib/format.ts';
 import { useServiceDayOrders } from '@/services/hooks/menu/useServiceDayOrders.ts';
 import type { MenuLine } from '@/services/types/menu.ts';
 

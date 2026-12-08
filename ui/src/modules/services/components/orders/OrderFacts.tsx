@@ -4,9 +4,8 @@ import { DateTimeText, GuestName, Money, RowButton } from '~/components/Cells.ts
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useLabel } from '~/lib/format.ts';
+import { useLabel, useDurationText } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
-import { useDurationText } from '@/services/hooks/menu/useServiceHoursText.ts';
 import type { OrderDetailsProps } from '@/services/types/orders.ts';
 
 export const OrderFacts = ({ order }: OrderDetailsProps) => {

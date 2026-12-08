@@ -77,6 +77,9 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   const amount = detail.getByRole('spinbutton', { name: 'Дүн' });
 
+  await expect(detail.getByRole('combobox', { name: 'Бэлэн мөнгө авсан касс' })).toHaveText(
+    'Хүлээн авах',
+  );
   await expect(amount).toHaveValue('140000.00');
 
   // More than the balance is taken, as a deposit is, but the form says what the guest is owed.
@@ -100,6 +103,9 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await expect(payments).toContainText('MNT 150,000.00');
   await payments.getByRole('button', { name: 'Төлбөрийн үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Буцаан олголт' }).click();
+  await expect(payments.getByRole('combobox', { name: 'Буцаан олголт хийсэн касс' })).toHaveText(
+    'Хүлээн авах',
+  );
   await expect(payments.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('10000.00');
   await payments.getByRole('textbox', { name: 'Шалтгаан' }).fill('Хариулт бэлнээр өгсөн');
   await expectMongolian(page);

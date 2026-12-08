@@ -109,6 +109,9 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
 }) => {
   const { outlet, tea } = await restaurant(pms, hotel);
   const check = await pms.check.open({ outletId: outlet.id });
+  const propertyId = hotel.property.id;
+
+  await pms.drawer.open({ propertyId, amount: 100_000, requestId: crypto.randomUUID() });
 
   await pms.check.addLine({ checkId: check.id, itemId: tea.id, quantity: 2 });
   await page.goto(`/pms/checks/${check.id}`);
@@ -125,8 +128,33 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
 
   await expect(folio).toContainText('Байхгүй: шууд ирсэн зочны тооцоо');
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
+  await expect(folio.getByRole('combobox', { name: 'Бэлэн мөнгө авсан касс' })).toHaveText(
+    'Ресторан',
+  );
   await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('6000.00');
   await expectMongolian(page);
+  await folio.getByRole('spinbutton', { name: 'Дүн' }).fill('2000');
+  await folio.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
+  await folio.getByRole('button', { name: 'Дууссан', exact: true }).click();
+
+  await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();
+  const payments = page.getByRole('tabpanel', { name: 'Төлбөр', exact: true });
+  await payments.getByRole('button', { name: 'Төлбөрийн үйлдэл' }).click();
+  await page.getByRole('menuitem', { name: 'Буцаан олголт' }).click();
+  await expect(payments.getByRole('combobox', { name: 'Буцаан олголт хийсэн касс' })).toHaveText(
+    'Ресторан',
+  );
+  await payments.getByRole('spinbutton', { name: 'Дүн' }).fill('500');
+  await payments.getByRole('textbox', { name: 'Шалтгаан' }).fill('Илүү өгсөн мөнгийг буцаав');
+  await payments.getByRole('button', { name: 'Буцаан олголт' }).click();
+  await expect(payments).toContainText(/Буцаан олгосон\s*MNT\s500\.00/);
+
+  await page.getByRole('tab', { name: 'Дэлгэрэнгүй', exact: true }).last().click();
+  await folio.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
+  await expect(folio.getByRole('combobox', { name: 'Бэлэн мөнгө авсан касс' })).toHaveText(
+    'Ресторан',
+  );
+  await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('4500.00');
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
   // Paid in full, the folio closes; its confirmation stays until Done, then nothing more is offered.
   await expect(folio).toContainText('Төлбөр бүртгэгдлээ');
@@ -139,6 +167,10 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
     .poll(async () => (await pms.folio.get({ id: billed.folioId ?? '' })).status)
     .toBe('closed');
   expect(billed).toMatchObject({ status: 'closed', reservationId: null });
+  expect((await pms.drawer.current({ propertyId })).shift).toMatchObject({
+    balance: 100_000,
+    revision: 0,
+  });
 });
 
 test('a member who only views checks cannot open one', async ({
