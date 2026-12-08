@@ -55,6 +55,49 @@ const heldBy = async (tx: Tx, member: PluginMember) => {
   return shift;
 };
 
+/** The open shift `holderId` holds at the property, if any. */
+const openShiftAt = async (tx: Tx, holderId: string, propertyId: string) => {
+  const [shift] = await tx
+    .select({ id: drawerShifts.id })
+    .from(drawerShifts)
+    .where(
+      and(
+        eq(drawerShifts.holderId, holderId),
+        eq(drawerShifts.propertyId, propertyId),
+        isNull(drawerShifts.closedAt),
+      ),
+    )
+    .for('share');
+
+  return shift;
+};
+
+/**
+ * A gateway payment counts when its money moves: what core newly took lands on the open shift
+ * of the member who asked for it, what it handed back on the shift of the member who refunded.
+ * With no such shift open, no shift counts it.
+ */
+export const countGatewayChange = async (
+  tx: Tx,
+  orgId: string,
+  propertyId: string,
+  change: { paymentId: string; askedBy: string; refundedBy: string | null; amount: number },
+) => {
+  if (change.amount === 0) return;
+
+  const holderId = change.amount < 0 ? (change.refundedBy ?? change.askedBy) : change.askedBy;
+  const shift = await openShiftAt(tx, holderId, propertyId);
+
+  if (!shift) return;
+
+  await addMovement(tx, { orgId, userId: holderId }, shift, {
+    kind: change.amount > 0 ? 'payment' : 'refund',
+    method: 'invoice',
+    amount: change.amount,
+    paymentId: change.paymentId,
+  });
+};
+
 /**
  * The shift money taken by `member` at the property lands on. None when the property does not
  * use shifts; refused when the member holds no shift, or holds one at another property.
@@ -77,9 +120,11 @@ export const requireShift = async (tx: Tx, member: PluginMember, propertyId: str
   return shift;
 };
 
+type Actor = Pick<PluginMember, 'orgId' | 'userId'>;
+
 export const addMovement = async (
   tx: Tx,
-  member: PluginMember,
+  member: Actor,
   shift: ShiftRef,
   movement: {
     kind: (typeof MOVEMENT_KINDS)[number];
