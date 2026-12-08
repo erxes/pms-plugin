@@ -15,6 +15,7 @@ import { fail } from '#/lib/errors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
+import { requireShift } from '#/modules/shifts/services/shifts.ts';
 import { billCheck, chargeCheckToRoom } from '../services/settle.ts';
 
 const Checkout = Within.extend({ id: Id, expectedDue: z.int().nonnegative().optional() });
@@ -124,6 +125,9 @@ const pay = writes(PERMISSIONS.paymentManage)
       });
     }
 
+    // Cash and card handed over at the till land on the member's shift, refused before billing.
+    const shift = await requireShift(tx, member, paid.propertyId);
+
     const folio = await lockFolio(
       tx,
       billedOn ?? (await billCheck(tx, member, input.id, input.expectedDue)),
@@ -147,7 +151,7 @@ const pay = writes(PERMISSIONS.paymentManage)
         member,
         folio,
         { ...payment, idempotencyKey: `${input.idempotencyKey}:${earlier.length}` },
-        { receiptGroupId: earlier[0]?.id, queueReceipt: false },
+        { receiptGroupId: earlier[0]?.id, queueReceipt: false, shift },
       ),
     );
 

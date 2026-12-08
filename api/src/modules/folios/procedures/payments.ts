@@ -21,6 +21,7 @@ import { assertMethodOn, recordPayment, refundPayment } from '../services/record
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
 import { gatewayProcedures } from './gateways.ts';
@@ -124,9 +125,12 @@ const record = writes(PERMISSIONS.paymentManage)
     }),
   )
   .output(FolioPayment)
-  .handler(async ({ input: { folioId, ...payment }, context: { tx, member } }) =>
-    recordPayment(tx, member, await lockFolio(tx, folioId), payment),
-  );
+  .handler(async ({ input: { folioId, ...payment }, context: { tx, member } }) => {
+    const folio = await lockFolio(tx, folioId);
+    const shift = await requireShift(tx, member, folio.propertyId);
+
+    return recordPayment(tx, member, folio, payment, { shift });
+  });
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('payment', 'paymentId'))
@@ -153,6 +157,8 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     if (payment.refundedAmount > 0) {
       throw fail('HAS_REFUNDS', 'Part of this payment was refunded, so it is kept');
     }
+
+    await reverseRemoval(tx, member, payment, await requireShift(tx, member, folio.propertyId));
 
     const [saved] = await tx
       .update(folioPayments)
@@ -191,13 +197,23 @@ const refundRecorded = writes(PERMISSIONS.paymentManage)
     summary:
       'Record a desk refund of part or all of a hand-recorded payment; amount in minor units',
   })
-  .input(Within.extend({ paymentId: Id, amount: Money.min(1), reason: Short.min(1) }))
+  .input(
+    Within.extend({
+      paymentId: Id,
+      amount: Money.min(1),
+      reason: Short.min(1),
+      method: z.enum(PAYMENT_METHODS).exclude(['invoice']).optional(),
+    }),
+  )
   .output(FolioPayment)
   .handler(async ({ input, context: { tx, member } }) => {
     const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
+    const shift = await requireShift(tx, member, folio.propertyId);
 
     // Read again under the folio's lock, so two refunds cannot both spend what is left.
-    return refundPayment(tx, member, folio, await loadPayment(tx, input.paymentId), input);
+    return refundPayment(tx, member, folio, await loadPayment(tx, input.paymentId), input, {
+      shift,
+    });
   });
 
 export const paymentProcedures = {

@@ -10,6 +10,8 @@ import { settingsFor } from '#/modules/settings/services/settings.ts';
 
 export type DrawerShiftRow = typeof drawerShifts.$inferSelect;
 
+export type ShiftRef = Pick<DrawerShiftRow, 'id'>;
+
 type Method = (typeof FOLIO_PAYMENT_METHODS)[number];
 
 type Period = { name: string; startsAt: string; endsAt: string };
@@ -78,7 +80,7 @@ export const requireShift = async (tx: Tx, member: PluginMember, propertyId: str
 export const addMovement = async (
   tx: Tx,
   member: PluginMember,
-  shift: Pick<DrawerShiftRow, 'id'>,
+  shift: ShiftRef,
   movement: {
     kind: (typeof MOVEMENT_KINDS)[number];
     method: Method;
@@ -152,5 +154,36 @@ export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new
       expectedCash: shift.closingExpected ?? expectedCash(shift, totals),
       overdue: shift.closedAt === null && shift.periodEndsAt !== null && now > shift.periodEndsAt,
     };
+  });
+};
+
+/**
+ * Takes a removed payment back off the shift it landed on, or, when that shift has closed, off
+ * the shift of the member removing it: a closed count never changes. Money that never landed on
+ * a shift, like a matched bank transfer, has nothing to take back.
+ */
+export const reverseRemoval = async (
+  tx: Tx,
+  member: PluginMember,
+  payment: { id: string; method: Method; paidAmount: number },
+  fallback: ShiftRef | null,
+) => {
+  const [landed] = await tx
+    .select({ id: drawerShifts.id, closedAt: drawerShifts.closedAt })
+    .from(drawerMovements)
+    .innerJoin(drawerShifts, eq(drawerShifts.id, drawerMovements.shiftId))
+    .where(and(eq(drawerMovements.paymentId, payment.id), eq(drawerMovements.kind, 'payment')));
+
+  if (!landed) return;
+
+  const shift = landed.closedAt ? fallback : landed;
+
+  if (!shift) return;
+
+  await addMovement(tx, member, shift, {
+    kind: 'removal',
+    method: payment.method,
+    amount: -payment.paidAmount,
+    paymentId: payment.id,
   });
 };
