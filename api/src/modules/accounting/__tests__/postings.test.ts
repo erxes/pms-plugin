@@ -253,6 +253,17 @@ describe('PMS folios sent to Accounting', () => {
         }),
       ]),
     );
+
+    // A later payment on the folio sends only itself, not the dollars and change again.
+    const before = sent().length;
+    const card = await client.payment.record({ folioId: folio.id, method: 'card', amount: 1000 });
+    await deliver(org);
+
+    expect(
+      sent()
+        .slice(before)
+        .map((doc) => doc.docId),
+    ).toEqual([card.id]);
   });
 
   it('backfills the folios that predate Accounting, once', async () => {

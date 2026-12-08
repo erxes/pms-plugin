@@ -8,7 +8,11 @@ describe('foreign cash at the desk', () => {
 
   it('gives no change when the cash covers less than is due', () => {
     expect(changeOf(20_000_000, 30_000_000)).toBe(0);
-    expect(changeOf(20_000_000, -5_000)).toBe(20_000_000);
+  });
+
+  it('keeps all the cash as a deposit when nothing is due', () => {
+    expect(changeOf(20_000_000, 0)).toBe(0);
+    expect(changeOf(20_000_000, -5_000)).toBe(0);
   });
 
   it('offers the common currencies, never the property’s own', () => {
