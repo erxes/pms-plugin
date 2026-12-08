@@ -12,6 +12,7 @@ import {
   reservationsInRoom,
 } from '#/modules/inventory/queries/availability.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { byRoomNumber } from '#/modules/rooms/services/order.ts';
 import { assertBefore, reservationColumns } from '#/modules/reservations/models/model.ts';
 import { Room, stateOn } from '#/modules/rooms/services/status.ts';
 import { reads } from '#/orpc.ts';
@@ -66,7 +67,7 @@ export const checkInRooms = reads(PERMISSIONS.stayManage)
           notExists(blocksInRoom(tx, wanted)),
         ),
       )
-      .orderBy(asc(rooms.number), asc(rooms.id));
+      .orderBy(...byRoomNumber(), asc(rooms.id));
 
     if (!ready.length) return { items: [] };
 

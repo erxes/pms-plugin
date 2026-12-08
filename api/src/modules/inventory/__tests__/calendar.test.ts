@@ -44,4 +44,27 @@ describe('calendar', () => {
       stays: [{ id: stay.id, reservationId: staying.id }],
     });
   });
+
+  it('lists rooms by their number, so room 9 comes before room 10', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 0);
+
+    await Promise.all(
+      ['10', '9', 'D2', '11', 'D1', '2'].map((number) =>
+        client.room.create({
+          propertyId: place.property.id,
+          roomTypeId: place.roomType.id,
+          number,
+        }),
+      ),
+    );
+
+    const grid = await client.calendar.grid({
+      propertyId: place.property.id,
+      from: daysFromNow(0),
+      to: daysFromNow(7),
+    });
+
+    expect(grid.rooms.map((room) => room.number)).toEqual(['2', '9', '10', '11', 'D1', 'D2']);
+  });
 });
