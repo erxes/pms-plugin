@@ -90,6 +90,18 @@ describe('foreign cash payments', () => {
       ]),
     );
     expect(shift?.expectedCash).toBe(55_000);
+
+    await client.payment.cancelRecorded({ paymentId: payment.id, reason: 'Wrong guest' });
+
+    const removed = await client.shift.current({ propertyId });
+
+    expect(removed?.totals).toEqual(
+      expect.arrayContaining([
+        { method: 'cash', currency: 'USD', amount: 0 },
+        { method: 'cash', currency: null, amount: 0 },
+      ]),
+    );
+    expect(removed?.expectedCash).toBe(200_000);
   });
 
   it('splits a bill between dollars and a card', async () => {

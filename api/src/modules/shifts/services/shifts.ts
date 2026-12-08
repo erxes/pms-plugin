@@ -250,19 +250,28 @@ export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new
 
 /**
  * Takes a removed payment back off the shift it landed on, or, when that shift has closed, off
- * the shift of the member removing it: a closed count never changes. Money that never landed on
- * a shift, like a matched bank transfer, has nothing to take back.
+ * the shift of the member removing it: a closed count never changes. Each movement it made is
+ * reversed in its own currency, so foreign cash goes back in dollars and its change comes back
+ * in ours. Money that never landed on a shift, like a matched bank transfer, has nothing to take
+ * back.
  */
 export const reverseRemoval = async (
   tx: Tx,
   member: PluginMember,
-  payment: { id: string; method: Method; paidAmount: number },
+  paymentId: string,
   fallback: ShiftRef | null,
 ) => {
-  const [movement] = await tx
-    .select({ shiftId: drawerMovements.shiftId })
+  const movements = await tx
+    .select({
+      shiftId: drawerMovements.shiftId,
+      method: drawerMovements.method,
+      currency: drawerMovements.currency,
+      amount: drawerMovements.amount,
+    })
     .from(drawerMovements)
-    .where(and(eq(drawerMovements.paymentId, payment.id), eq(drawerMovements.kind, 'payment')));
+    .where(and(eq(drawerMovements.paymentId, paymentId), eq(drawerMovements.kind, 'payment')));
+
+  const [movement] = movements;
 
   if (!movement) return;
 
@@ -278,10 +287,16 @@ export const reverseRemoval = async (
 
   if (!shift) return;
 
-  await addMovement(tx, member, shift, {
-    kind: 'removal',
-    method: payment.method,
-    amount: -payment.paidAmount,
-    paymentId: payment.id,
-  });
+  await tx.insert(drawerMovements).values(
+    movements.map(({ method, currency, amount }) => ({
+      orgId: member.orgId,
+      shiftId: shift.id,
+      createdBy: member.userId,
+      kind: 'removal' as const,
+      method,
+      currency,
+      amount: -amount,
+      paymentId,
+    })),
+  );
 };

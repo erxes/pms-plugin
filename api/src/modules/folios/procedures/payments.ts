@@ -177,7 +177,7 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
       throw fail('HAS_REFUNDS', 'Part of this payment was refunded, so it is kept');
     }
 
-    await reverseRemoval(tx, member, payment, await requireShift(tx, member, folio.propertyId));
+    await reverseRemoval(tx, member, payment.id, await requireShift(tx, member, folio.propertyId));
 
     const [saved] = await tx
       .update(folioPayments)
