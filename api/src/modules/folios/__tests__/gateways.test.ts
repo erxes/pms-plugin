@@ -182,16 +182,30 @@ describe('a folio’s online payment', () => {
       return invoiceOf(org, payment.invoiceId);
     };
 
-    holdInvoices(org, 2);
-    const [withReceipt, withoutReceipt] = await Promise.all([ask(true), ask(false)]);
-    expect(withReceipt).toMatchObject({ gatewayId: 'qpay-1', taxReceipt: true });
-    expect(withoutReceipt).toMatchObject({ gatewayId: 'qpay-2', taxReceipt: false });
-    await expect(ask(false, 'qpay-1')).resolves.toMatchObject({ gatewayId: 'qpay-2' });
-    await expect(ask(false, 'stripe-1')).resolves.toMatchObject({ gatewayId: 'stripe-1' });
+    await expect(ask(true)).resolves.toMatchObject({ gatewayId: 'qpay-1', taxReceipt: true });
+    holdInvoices(org, 4);
+
+    const [qpay, qpayRetry, stripe, stripeWithReceipt] = await Promise.all([
+      ask(false),
+      ask(false, 'qpay-1'),
+      ask(false, 'stripe-1'),
+      ask(true, 'stripe-1'),
+    ]);
+
+    expect(qpay).toMatchObject({ gatewayId: 'qpay-2', taxReceipt: false });
+    expect(qpayRetry).toEqual(qpay);
+    expect(stripe).toMatchObject({ gatewayId: 'stripe-1', taxReceipt: false });
+    expect(stripeWithReceipt).toMatchObject({ gatewayId: 'stripe-1', taxReceipt: true });
     await expect(ask(false, 'qpay-2')).rejects.toMatchObject({ code: 'GATEWAY_OFF' });
 
-    await client.property.setPayments({ ...settings, gatewayIds: [] });
+    const noDefault = { ...settings, gatewayIds: [] };
+    await client.property.setPayments(noDefault);
     await expect(ask(false)).resolves.toMatchObject({ gatewayId: 'qpay-2' });
+    await client.property.setPayments({
+      ...noDefault,
+      noReceiptGatewayIds: ['qpay-2', 'stripe-1'],
+    });
+    await expect(ask(false)).resolves.toMatchObject({ gatewayId: null, taxReceipt: false });
     await client.property.setPayments(settings);
     dropGateway(org, 'qpay-2');
     await expect(ask(false)).resolves.toMatchObject({ gatewayId: 'qpay-1' });
