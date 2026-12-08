@@ -99,8 +99,8 @@ The user picked 1: one model serves both sizes; a larger hotel only adds drawers
 ### Day close and reports
 
 - Day close is unchanged: same hour, same figures.
-- Reports › Day close: a closed day expands to its shifts (those whose open time falls in the
-  business day): drawer, member, period, opened/closed times, totals per method, opening and
+- Reports › Day close: a closed day expands to its shifts (those opened on that local date, the
+  same rule day close uses for payments): drawer, member, period, opened/closed times, totals per method, opening and
   closing difference with reasons.
 - A Shifts page under the front desk lists open and recent shifts with filters for drawer,
   member and date, and opens one to show its movements.
