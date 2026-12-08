@@ -139,6 +139,25 @@ export const requireShift = async (tx: Tx, member: PluginMember, propertyId: str
 
 type Actor = Pick<PluginMember, 'orgId' | 'userId'>;
 
+/**
+ * Refuses to turn cash shifts off while a shift is open at the property: its holder could no
+ * longer close it, so the cash in that drawer would never be counted.
+ */
+export const refuseOpenShifts = async (tx: Tx, propertyId: string) => {
+  const open = await tx
+    .select({ drawer: cashDrawers.name })
+    .from(drawerShifts)
+    .innerJoin(cashDrawers, eq(cashDrawers.id, drawerShifts.drawerId))
+    .where(and(eq(drawerShifts.propertyId, propertyId), isNull(drawerShifts.closedAt)))
+    .orderBy(asc(cashDrawers.name));
+
+  if (open.length > 0) {
+    throw fail('SHIFTS_IN_USE', 'Close the shifts open at this property first', {
+      drawers: open.map((row) => row.drawer),
+    });
+  }
+};
+
 export const addMovement = async (
   tx: Tx,
   member: Actor,
@@ -230,15 +249,22 @@ export const reverseRemoval = async (
   payment: { id: string; method: Method; paidAmount: number },
   fallback: ShiftRef | null,
 ) => {
-  const [landed] = await tx
-    .select({ id: drawerShifts.id, closedAt: drawerShifts.closedAt })
+  const [movement] = await tx
+    .select({ shiftId: drawerMovements.shiftId })
     .from(drawerMovements)
-    .innerJoin(drawerShifts, eq(drawerShifts.id, drawerMovements.shiftId))
     .where(and(eq(drawerMovements.paymentId, payment.id), eq(drawerMovements.kind, 'payment')));
 
-  if (!landed) return;
+  if (!movement) return;
 
-  const shift = landed.closedAt ? fallback : landed;
+  // Shares the lock a close takes, so the reversal lands before the close counts or after it,
+  // never on a shift that has already been counted.
+  const [landed] = await tx
+    .select({ id: drawerShifts.id })
+    .from(drawerShifts)
+    .where(and(eq(drawerShifts.id, movement.shiftId), isNull(drawerShifts.closedAt)))
+    .for('share');
+
+  const shift = landed ?? fallback;
 
   if (!shift) return;
 

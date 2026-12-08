@@ -53,10 +53,7 @@ const Movements = ({ movements, currency }: { movements: Movement[]; currency: s
         empty={movements.length === 0 && t('No money moved in this shift')}
       >
         {movements.map((movement) => (
-          <li
-            key={`${movement.createdAt.toString()}-${movement.kind}-${movement.amount}`}
-            className="flex items-center gap-3 px-3 py-2 text-sm"
-          >
+          <li key={movement.id} className="flex items-center gap-3 px-3 py-2 text-sm">
             <span className="min-w-0 flex-1">
               <span className="block truncate">
                 {name(movement.kind)} · {name(movement.method)}

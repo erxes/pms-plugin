@@ -167,6 +167,21 @@ describe('cash drawer shifts', () => {
     ).rejects.toMatchObject({ code: 'SHIFTS_OFF' });
   });
 
+  it('keeps cash shifts on while a shift is open, so its cash is still counted', async () => {
+    const { org, owner, propertyId, drawer } = await desk();
+    const anna = clientAs(org, DESK, 'anna');
+    const shift = await anna.shift.open({ propertyId, drawerId: drawer.id, counted: 0 });
+
+    await expect(owner.settings.update({ propertyId, cashShifts: false })).rejects.toMatchObject({
+      code: 'SHIFTS_IN_USE',
+    });
+
+    await anna.shift.close({ shiftId: shift.id, counted: 0, leftInDrawer: 0 });
+    await expect(owner.settings.update({ propertyId, cashShifts: false })).resolves.toMatchObject({
+      cashShifts: false,
+    });
+  });
+
   it('moves the expected cash with cash put in and taken out', async () => {
     const { org, propertyId, drawer } = await desk();
     const anna = clientAs(org, DESK, 'anna');

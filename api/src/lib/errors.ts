@@ -272,6 +272,7 @@ export const ERRORS = {
   SHIFTS_OFF: { status: 409 },
   DRAWER_OFF: { status: 409 },
   DRAWER_IN_USE: { status: 409 },
+  SHIFTS_IN_USE: { status: 409, data: z.object({ drawers: z.array(z.string()) }) },
   DRAWER_TAKEN: { status: 409 },
   SHIFT_OPEN: { status: 409 },
   SHIFT_CLOSED: { status: 409 },
