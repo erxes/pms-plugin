@@ -23,6 +23,7 @@ export const ENTITY_TYPES = [
   'guest',
   'settings',
   'channel',
+  'cash_shift',
 ] as const;
 
 export type EntityType = (typeof ENTITY_TYPES)[number];
@@ -59,6 +60,7 @@ const PAGES: Partial<Record<EntityType, string>> = {
   property: 'properties',
   room_type: 'room-types',
   channel: 'channels',
+  cash_shift: 'shifts',
 };
 
 /** Opens a link in its property, so a member who works in several lands in the right one. */

@@ -15,8 +15,7 @@ export const Shift = createSelectSchema(drawerShifts)
     overdue: z.boolean(),
   });
 
-export const Movement = createSelectSchema(drawerMovements).omit({
-  orgId: true,
-  shiftId: true,
-  updatedAt: true,
-});
+/** A payment, refund or cash move on a shift; a payment's carries the folio it was taken on. */
+export const Movement = createSelectSchema(drawerMovements)
+  .omit({ orgId: true, shiftId: true, updatedAt: true })
+  .extend({ folioId: z.string().nullable() });

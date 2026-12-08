@@ -14,3 +14,6 @@ export const useCurrentShift = (propertyId: string | undefined) => {
     orpc.shift.current.queryOptions({ input: on && propertyId ? { propertyId } : skipToken }),
   );
 };
+
+/** A shift with every payment, refund and cash move on it. */
+export const useShift = (id: string) => useQuery(orpc.shift.get.queryOptions({ input: { id } }));

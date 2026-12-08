@@ -170,6 +170,18 @@ describe('desk money on the shift', () => {
     ]);
   });
 
+  it('links each payment on the shift to its folio', async () => {
+    const { owner, folioId, takeShift } = await inHouse();
+    const shift = await takeShift();
+    const paid = await owner.payment.record({ folioId, method: 'cash', amount: 20_000_00 });
+
+    const { movements } = await owner.shift.get({ id: shift.id });
+
+    expect(movements).toEqual([
+      expect.objectContaining({ kind: 'payment', paymentId: paid.id, folioId }),
+    ]);
+  });
+
   it('matches bank transfers without a shift', async () => {
     const { owner, folioId, propertyId, reservation } = await inHouse();
     const account = { bankCode: '050000', accountNumber: '5012345678' };

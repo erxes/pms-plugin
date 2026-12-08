@@ -1,4 +1,33 @@
 import type { DataField } from '@erxes/core-contract';
+import {
+  field,
+  PROPERTY,
+  ROOM_TYPE,
+  ROOM,
+  RESERVATION,
+  NUMBER,
+  REASON,
+  ROOM_NUMBER,
+  TASK,
+  ORDER,
+  ASSIGNEE,
+  PRIORITY,
+  CATEGORY,
+  OUT_OF_ORDER,
+  CURRENCY,
+  CHANGED,
+  CONNECTION,
+  OTA,
+  RESERVATION_FIELDS,
+  CONFIRMED_FIELDS,
+  ENDED_FIELDS,
+  HOLD_FIELDS,
+  STAY_FIELDS,
+  SERVICE_ORDER_FIELDS,
+  SHIFT_FIELDS,
+  COUNT_FIELDS,
+  PAYMENT_FIELDS,
+} from './fields.ts';
 
 const BLUE = '#2563eb';
 const GREEN = '#16a34a';
@@ -39,105 +68,12 @@ export const EVENTS = [
   ['pms.channel.failing', 'Channel connection failing', 'IconPlugConnectedX', RED],
   ['pms.channel_booking.needs_attention', 'OTA booking needs attention', 'IconWorld', YELLOW],
   ['pms.inventory.oversold', 'Rooms oversold', 'IconAlertTriangle', RED],
+  ['pms.cash_shift.opened', 'Cash shift opened', 'IconCashRegister', GREEN],
+  ['pms.cash_shift.cash_moved', 'Cash put in or taken out', 'IconCashRegister', BLUE],
+  ['pms.cash_shift.closed', 'Cash shift closed', 'IconCashRegister', GREY],
 ] as const;
 
 export type EventType = (typeof EVENTS)[number][0];
-
-const field = <Key extends string>(key: Key, label: string, type: DataField['type'] = 'text') => ({
-  key,
-  label,
-  type,
-});
-
-const PROPERTY = field('propertyId', 'Property');
-const ROOM_TYPE = field('roomTypeId', 'Room type');
-const ROOM = field('roomId', 'Room');
-const RESERVATION = field('reservationId', 'Reservation');
-const NUMBER = field('number', 'Reservation number');
-const CHECK_IN = field('checkIn', 'Check-in', 'date');
-const CHECK_OUT = field('checkOut', 'Check-out', 'date');
-const REFERENCE = field('externalReference', 'Outside reference');
-const REASON = field('reason', 'Reason');
-const STAY = field('stayId', 'Stay');
-const ROOM_NUMBER = field('roomNumber', 'Room number');
-const TASK = field('taskId', 'Housekeeping task');
-const ORDER = field('orderId', 'Maintenance order');
-const ASSIGNEE = field('assigneeId', 'Assignee', 'member');
-const PRIORITY = field('priority', 'Priority');
-const CATEGORY = field('category', 'Category');
-const OUT_OF_ORDER = field('outOfOrder', 'Room out of order', 'boolean');
-const CURRENCY = field('currency', 'Currency');
-const CHANGED = field('changed', 'Changed fields', 'list');
-const CONNECTION = field('connectionId', 'Channel connection');
-const OTA = field('ota', 'OTA');
-
-const RESERVATION_FIELDS = [
-  RESERVATION,
-  NUMBER,
-  PROPERTY,
-  ROOM_TYPE,
-  ROOM,
-  field('ratePlanId', 'Rate plan'),
-  field('groupId', 'Group'),
-  field('channel', 'Channel'),
-  CHECK_IN,
-  CHECK_OUT,
-  field('adults', 'Adults', 'number'),
-  field('children', 'Children', 'number'),
-  field('status', 'Status'),
-  field('total', 'Total', 'number'),
-  CURRENCY,
-  REFERENCE,
-];
-
-// What a confirmation letter needs beyond the ids.
-const CONFIRMED_FIELDS = [
-  ...RESERVATION_FIELDS,
-  field('roomTypeName', 'Room type name'),
-  field('nightCount', 'Nights', 'number'),
-];
-
-const ENDED_FIELDS = [
-  ...RESERVATION_FIELDS,
-  REASON,
-  field('fee', 'Fee', 'number'),
-  field('refundDue', 'Refund due', 'number'),
-];
-
-const HOLD_FIELDS = [
-  field('holdId', 'Hold'),
-  PROPERTY,
-  ROOM_TYPE,
-  CHECK_IN,
-  CHECK_OUT,
-  field('expiresAt', 'Expires', 'date'),
-  REFERENCE,
-];
-
-const STAY_FIELDS = [STAY, RESERVATION, NUMBER, PROPERTY];
-
-const SERVICE_ORDER_FIELDS = [
-  field('serviceOrderId', 'Service order'),
-  field('serviceId', 'Service'),
-  field('name', 'Service name'),
-  field('quantity', 'Quantity', 'number'),
-  field('unitPrice', 'Unit price', 'number'),
-  CURRENCY,
-  PROPERTY,
-  RESERVATION,
-  NUMBER,
-  ROOM_NUMBER,
-  field('channel', 'Channel'),
-];
-
-const PAYMENT_FIELDS = [
-  field('paymentId', 'Payment'),
-  field('folioId', 'Folio'),
-  RESERVATION,
-  field('method', 'Method'),
-  field('amount', 'Amount', 'number'),
-  CURRENCY,
-];
 
 const EVENT_FIELDS = {
   'pms.reservation.created': [...RESERVATION_FIELDS, field('heldUntil', 'Held until', 'date')],
@@ -289,6 +225,19 @@ const EVENT_FIELDS = {
     OTA,
     field('nights', 'Oversold nights', 'list'),
     field('short', 'Rooms short', 'number'),
+  ],
+  'pms.cash_shift.opened': [...SHIFT_FIELDS, ...COUNT_FIELDS],
+  'pms.cash_shift.cash_moved': [
+    ...SHIFT_FIELDS,
+    field('direction', 'Direction'),
+    field('amount', 'Amount', 'number'),
+    field('note', 'Note'),
+  ],
+  'pms.cash_shift.closed': [
+    ...SHIFT_FIELDS,
+    ...COUNT_FIELDS,
+    field('leftInDrawer', 'Left in drawer', 'number'),
+    field('holderId', 'Shift holder'),
   ],
 } satisfies Record<EventType, DataField[]>;
 

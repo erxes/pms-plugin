@@ -1,4 +1,4 @@
-import { IconCashRegister } from '@tabler/icons-react';
+import { IconArrowsExchange, IconCashRegister } from '@tabler/icons-react';
 import type { IUIConfig } from 'erxes-ui';
 import { RECORDS } from '~/lib/records.ts';
 import { slot } from '~/lib/slot.ts';
@@ -16,5 +16,17 @@ export const SHIFT_RECORDS: NonNullable<IUIConfig['recordTypes']> = [
     Title: slot(shift, (loaded) => loaded.ShiftTitle),
     Detail: slot(shift, (loaded) => loaded.ShiftDetail),
     New: slot(opening, (loaded) => loaded.ShiftNew),
+    tabs: [
+      {
+        value: 'movements',
+        label: 'Movements',
+        icon: IconArrowsExchange,
+        component: slot(
+          () => import('@/shifts/components/ShiftMovements.tsx'),
+          (loaded) => loaded.ShiftMovements,
+        ),
+      },
+    ],
+    activity: RECORDS.shift.timeline,
   },
 ];

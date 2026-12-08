@@ -1,5 +1,4 @@
 import { IconArrowsExchange, IconLock } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
 import type { TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { WithActions } from '~/components/Actions.tsx';
@@ -7,18 +6,14 @@ import type { DetailAction } from '~/components/Actions.tsx';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
-import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useLabel } from '~/lib/format.ts';
 import { usePropertyCurrency } from '~/lib/property.tsx';
-import { orpc } from '~/orpc.ts';
 import { CashForm } from '@/shifts/components/CashPanel.tsx';
 import { CloseShiftForm, Difference, ShiftTotals } from '@/shifts/components/CloseShiftPanel.tsx';
+import { useShift } from '@/shifts/hooks/useShift.ts';
 import { useRequestedShiftAction } from '@/shifts/hooks/useShiftAction.ts';
-import type { Movement, ShiftDetail as ShiftRecord } from '@/shifts/types.ts';
-
-const useShift = (id: string) => useQuery(orpc.shift.get.queryOptions({ input: { id } }));
+import type { ShiftDetail as ShiftRecord } from '@/shifts/types.ts';
 
 const statusOf = (shift: ShiftRecord) => {
   if (shift.closedAt) return 'closed';
@@ -41,38 +36,6 @@ export const ShiftTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 /** What happened to the drawer's money during the shift, newest last. */
-const Movements = ({ movements, currency }: { movements: Movement[]; currency: string }) => {
-  const { t } = useTranslation('pms');
-  const name = useLabel();
-
-  return (
-    <DetailSection title={t('Movements')}>
-      <RecordRows
-        loading={false}
-        error={null}
-        empty={movements.length === 0 && t('No money moved in this shift')}
-      >
-        {movements.map((movement) => (
-          <li key={movement.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-            <span className="min-w-0 flex-1">
-              <span className="block truncate">
-                {name(movement.kind)} · {name(movement.method)}
-              </span>
-              {movement.note && (
-                <span className="block truncate text-muted-foreground">{movement.note}</span>
-              )}
-            </span>
-            <span className="text-muted-foreground">
-              <DateTimeText value={movement.createdAt} />
-            </span>
-            <Money amount={movement.amount} currency={currency} />
-          </li>
-        ))}
-      </RecordRows>
-    </DetailSection>
-  );
-};
-
 /** The opening and closing counts, each with its difference and the reason given for it. */
 const Counts = ({ shift, currency }: { shift: ShiftRecord; currency: string }) => {
   const { t } = useTranslation('pms');
@@ -142,7 +105,6 @@ const ShiftFacts = ({ shift, currency }: { shift: ShiftRecord; currency: string 
           <ShiftTotals shift={shift} currency={currency} />
         )}
       </DetailSection>
-      <Movements movements={shift.movements} currency={currency} />
     </>
   );
 };

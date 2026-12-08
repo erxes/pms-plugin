@@ -118,6 +118,7 @@ const TIMELINES = [
   ['property', 'Property', P.view],
   ['room_type', 'Room type', P.view],
   ['channel', 'Channel connection', P.channelView],
+  ['cash_shift', 'Cash shift', P.shiftWork],
 ] as const;
 
 export type TimelineType = (typeof TIMELINES)[number][0];

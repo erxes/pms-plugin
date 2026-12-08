@@ -1,8 +1,9 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
+import { folioPayments } from '#/db/schema/folios.ts';
 import { properties } from '#/db/schema/property.ts';
 import { cashDrawers, drawerMovements, drawerShifts, shiftPeriods } from '#/db/schema/shifts.ts';
 import { fail, found } from '#/lib/errors.ts';
@@ -11,6 +12,7 @@ import { needs, reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord } from '#/modules/access/scope.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { Movement, Shift } from '../models/model.ts';
+import { announceCashMoved, announceClosed, announceOpened } from '../services/announce.ts';
 import {
   addMovement,
   describeShifts,
@@ -133,7 +135,10 @@ const openShift = writes(PERMISSIONS.shiftWork)
       .returning()
       .catch(heldShift);
 
-    return describeOne(tx, found(shift, 'shift'));
+    const opened = await describeOne(tx, found(shift, 'shift'));
+    await announceOpened(tx, member, opened);
+
+    return opened;
   });
 
 const moveCash = writes(PERMISSIONS.shiftWork)
@@ -179,7 +184,14 @@ const moveCash = writes(PERMISSIONS.shiftWork)
       note: input.note,
     });
 
-    return describeOne(tx, row);
+    const moved = await describeOne(tx, row);
+    await announceCashMoved(tx, member, moved, {
+      direction: input.direction,
+      amount: input.amount,
+      note: input.note,
+    });
+
+    return moved;
   });
 
 const closeShift = writes(PERMISSIONS.shiftWork)
@@ -226,7 +238,10 @@ const closeShift = writes(PERMISSIONS.shiftWork)
       .where(eq(drawerShifts.id, shift.id))
       .returning();
 
-    return describeOne(tx, found(closed, 'shift'));
+    const described = await describeOne(tx, found(closed, 'shift'));
+    await announceClosed(tx, member, described);
+
+    return described;
   });
 
 const listShifts = reads(PERMISSIONS.shiftWork)
@@ -285,8 +300,9 @@ const getShift = reads(PERMISSIONS.shiftWork)
     }
 
     const movements = await tx
-      .select()
+      .select({ ...getTableColumns(drawerMovements), folioId: folioPayments.folioId })
       .from(drawerMovements)
+      .leftJoin(folioPayments, eq(folioPayments.id, drawerMovements.paymentId))
       .where(eq(drawerMovements.shiftId, row.id))
       .orderBy(asc(drawerMovements.createdAt));
 
