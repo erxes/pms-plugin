@@ -98,8 +98,22 @@ export const paymentsOf = (
   const docs: Posting[] = [];
 
   for (const payment of payments) {
-    const money = (minor: number) => [
-      { type: payment.method, amount: majorAmount(minor, header.currency) },
+    // Foreign cash is booked in the currency the guest paid, with the change back in ours.
+    const paid =
+      payment.currency && payment.foreignAmount !== null
+        ? {
+            currency: payment.currency,
+            amount: payment.foreignAmount,
+            refunded: payment.foreignRefunded,
+          }
+        : {
+            currency: header.currency,
+            amount: payment.paidAmount,
+            refunded: payment.refundedAmount,
+          };
+
+    const money = (minor: number, currency: string) => [
+      { type: payment.method, amount: majorAmount(minor, currency) },
     ];
 
     if (payment.paidAmount > 0) {
@@ -111,18 +125,37 @@ export const paymentsOf = (
         docType: 'folio_payment',
         docId: payment.id,
         operation: 'advanceIn',
-        document: { ...header, date, payments: money(payment.paidAmount) },
+        document: {
+          ...header,
+          currency: paid.currency,
+          date,
+          payments: money(paid.amount, paid.currency),
+        },
       });
+
+      if (payment.changeGiven > 0) {
+        docs.push({
+          docType: 'folio_payment',
+          docId: payment.id,
+          operation: 'advanceOut',
+          document: { ...header, date, payments: money(payment.changeGiven, header.currency) },
+        });
+      }
     }
 
-    const refunded = payment.refundedAmount - (refunds.get(payment.id) ?? 0);
+    const refunded = paid.refunded - (refunds.get(payment.id) ?? 0);
 
     if (refunded > 0) {
       docs.push({
         docType: 'folio_refund',
-        docId: `${payment.id}:${payment.refundedAmount}`,
+        docId: `${payment.id}:${paid.refunded}`,
         operation: 'advanceOut',
-        document: { ...header, date: payment.updatedAt.toISOString(), payments: money(refunded) },
+        document: {
+          ...header,
+          currency: paid.currency,
+          date: payment.updatedAt.toISOString(),
+          payments: money(refunded, paid.currency),
+        },
       });
     }
   }

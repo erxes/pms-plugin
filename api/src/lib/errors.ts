@@ -233,7 +233,10 @@ export const ERRORS = {
   DUPLICATE_GATEWAY_KIND: { status: 400 },
   NO_EBARIMT: { status: 409, data: z.object({ ebarimtId: z.string() }) },
   USE_REFUND: { status: 409 },
-  REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int(), currency: z.string().optional() }) },
+  REFUND_TOO_MUCH: {
+    status: 409,
+    data: z.object({ left: z.int(), currency: z.string().optional() }),
+  },
   HAS_REFUNDS: { status: 409 },
   NOT_AN_INVOICE: { status: 409 },
   NOT_RECEIPTABLE: { status: 400 },

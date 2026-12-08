@@ -36,7 +36,8 @@ export const refundShare = (
   }
 
   return {
-    amount: amount === left ? rest : Math.min(convert(amount, currency, rate, folio.currency), rest),
+    amount:
+      amount === left ? rest : Math.min(convert(amount, currency, rate, folio.currency), rest),
     foreignRefunded: payment.foreignRefunded + amount,
     drawer: { currency, amount: -amount },
   };
