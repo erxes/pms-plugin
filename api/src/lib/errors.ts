@@ -244,6 +244,11 @@ export const ERRORS = {
   EBARIMT_NOT_SET_UP: { status: 409 },
   EBARIMT_CONFIG_OFF: { status: 409 },
   RECEIPT_NOT_PRINTABLE: { status: 409 },
+  SAME_CURRENCY: { status: 400 },
+  CURRENCY_OFF: { status: 409, data: z.object({ currency: z.string() }) },
+  NO_EXCHANGE_RATE: { status: 409, data: z.object({ currency: z.string() }) },
+  FOREIGN_CASH_ONLY: { status: 400 },
+  CHANGE_TOO_MUCH: { status: 400, data: z.object({ max: z.int() }) },
 
   // Restrictions and channel managers.
   CLOSED: {
@@ -280,6 +285,7 @@ export const ERRORS = {
   NO_SHIFT: { status: 409 },
   SHIFT_ELSEWHERE: { status: 409, data: z.object({ propertyId: z.string() }) },
   NOT_ENOUGH_CASH: { status: 409, data: z.object({ cash: z.int() }) },
+  COUNT_REQUIRED: { status: 400, data: z.object({ currency: z.string() }) },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

@@ -199,3 +199,34 @@ describe('per-property settings', () => {
     });
   });
 });
+
+describe('foreign cash currencies', () => {
+  it('turns on foreign cash currencies', async () => {
+    const { owner, a } = await estate();
+    const propertyId = a.property.id;
+
+    expect(await owner.settings.get({ propertyId })).toMatchObject({ cashCurrencies: [] });
+
+    await owner.settings.update({ propertyId, cashCurrencies: ['USD', 'EUR', 'USD'] });
+
+    expect(await owner.settings.get({ propertyId })).toMatchObject({
+      cashCurrencies: ['USD', 'EUR'],
+    });
+  });
+
+  it('refuses the property currency as a foreign one', async () => {
+    const { owner, a } = await estate();
+
+    await expect(
+      owner.settings.update({ propertyId: a.property.id, cashCurrencies: ['MNT'] }),
+    ).rejects.toMatchObject({ code: 'SAME_CURRENCY' });
+  });
+
+  it('refuses a code that is not three capital letters', async () => {
+    const { owner, a } = await estate();
+
+    await expect(
+      owner.settings.update({ propertyId: a.property.id, cashCurrencies: ['usd'] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+});

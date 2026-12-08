@@ -1,0 +1,1 @@
+ALTER TABLE "pms_property_settings" ADD COLUMN "cash_currencies" text[] DEFAULT '{}' NOT NULL;

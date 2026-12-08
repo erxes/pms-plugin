@@ -25,7 +25,7 @@ import {
   Percent,
   TimeOfDay,
 } from '#/lib/validation.ts';
-import { found } from '#/lib/errors.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { isNumberFormat } from '#/modules/reservations/rules/number.ts';
 import { Settings, settingsFor } from '../services/settings.ts';
 
@@ -145,6 +145,11 @@ const update = writes(PERMISSIONS.settingsManage)
         dayClosesAt: DayCloseTime.optional(),
         autoNoShow: z.boolean().optional(),
         cashShifts: z.boolean().optional(),
+        cashCurrencies: z
+          .array(z.string().regex(/^[A-Z]{3}$/, 'an ISO 4217 code such as USD'))
+          .max(10)
+          .transform((codes) => [...new Set(codes)])
+          .optional(),
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')
@@ -160,6 +165,14 @@ const update = writes(PERMISSIONS.settingsManage)
     const before = await shown(tx, propertyId);
 
     if (changes.cashShifts === false) await refuseOpenShifts(tx, propertyId);
+
+    if (changes.cashCurrencies) {
+      const { currency } = await loadProperty(tx, propertyId);
+
+      if (changes.cashCurrencies.includes(currency)) {
+        throw fail('SAME_CURRENCY', `${currency} is the property's own currency`);
+      }
+    }
 
     await tx
       .update(propertySettings)
