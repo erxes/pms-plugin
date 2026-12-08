@@ -1,0 +1,1 @@
+ALTER TABLE "pms_channel_messages" ADD COLUMN "external_id" text;

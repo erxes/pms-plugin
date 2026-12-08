@@ -1,6 +1,6 @@
 import { decimalAmount } from '@erxes/plugin-sdk/integrations';
 import { z } from 'zod';
-import type { Account, AvailabilityRun, RateRun, Refusal } from '../adapter.ts';
+import type { Account, AvailabilityRun, PushAnswer, RateRun, Refusal } from '../adapter.ts';
 import { send } from './http.ts';
 
 const Warning = z.object({
@@ -12,27 +12,35 @@ const Warning = z.object({
   warning: z.unknown(),
 });
 
-const Pushed = z.object({
+const Answer = z.object({
+  data: z.array(z.object({ id: z.string() })).nullish(),
   meta: z.object({ warnings: z.array(Warning).nullish() }).nullish(),
 });
 
-/** Channex answers 200 and lists each value it would not store in `meta.warnings`. */
-const refusalsOf = (answer: z.infer<typeof Pushed>): Refusal[] =>
-  (answer.meta?.warnings ?? []).map((warning) => ({
+const NOTHING: PushAnswer = { taskId: null, refusals: [] };
+
+/**
+ * Channex names the call's task in `data`, and lists each value it would not store in
+ * `meta.warnings` while still answering 200.
+ */
+const pushedOf = (answer: z.infer<typeof Answer>): PushAnswer => ({
+  taskId: answer.data?.[0]?.id ?? null,
+  refusals: (answer.meta?.warnings ?? []).map((warning): Refusal => ({
     externalId: warning.rate_plan_id ?? warning.room_type_id ?? '',
     from: warning.date_from ?? warning.date ?? '',
     to: warning.date_to ?? warning.date ?? '',
     reason: JSON.stringify(warning.warning ?? 'refused').slice(0, 300),
-  }));
+  })),
+});
 
 export const pushAvailability = async (
   account: Account,
   externalPropertyId: string,
   runs: AvailabilityRun[],
 ) => {
-  if (runs.length === 0) return [];
+  if (runs.length === 0) return NOTHING;
 
-  const answer = await send(account, '/availability', Pushed, {
+  const answer = await send(account, '/availability', Answer, {
     method: 'POST',
     body: {
       values: runs.map((run) => ({
@@ -45,7 +53,7 @@ export const pushAvailability = async (
     },
   });
 
-  return refusalsOf(answer);
+  return pushedOf(answer);
 };
 
 export const pushRates = async (
@@ -54,9 +62,9 @@ export const pushRates = async (
   currency: string,
   runs: RateRun[],
 ) => {
-  if (runs.length === 0) return [];
+  if (runs.length === 0) return NOTHING;
 
-  const answer = await send(account, '/restrictions', Pushed, {
+  const answer = await send(account, '/restrictions', Answer, {
     method: 'POST',
     body: {
       values: runs.map((run) => ({
@@ -74,5 +82,5 @@ export const pushRates = async (
     },
   });
 
-  return refusalsOf(answer);
+  return pushedOf(answer);
 };

@@ -129,12 +129,12 @@ const ROUTES: Record<string, (call: Call) => Answer> = {
   'POST /availability': ({ account, body }) => {
     account.availability.push(z.object({ values: z.array(Availability) }).parse(body).values);
 
-    return ok({ data: [], meta: { message: 'Success' } });
+    return ok({ data: [{ id: randomUUID(), type: 'task' }], meta: { message: 'Success' } });
   },
   'POST /restrictions': ({ account, body }) => {
     account.restrictions.push(z.object({ values: z.array(Restriction) }).parse(body).values);
 
-    return ok({ data: [], meta: { message: 'Success' } });
+    return ok({ data: [{ id: randomUUID(), type: 'task' }], meta: { message: 'Success' } });
   },
   'GET /booking_revisions/feed': ({ account }) =>
     ok({

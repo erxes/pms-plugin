@@ -48,6 +48,12 @@ const MessageLine = ({ message, propertyId }: { message: ChannelMessage; propert
         </span>
       </span>
       <span className="text-muted-foreground">{facts.join(' · ')}</span>
+      {message.externalId && (
+        <span className="text-muted-foreground">
+          {t('message-task', 'Task ID')}{' '}
+          <span className="font-mono select-all wrap-anywhere">{message.externalId}</span>
+        </span>
+      )}
       {message.error && <span className="wrap-anywhere text-destructive">{message.error}</span>}
     </li>
   );

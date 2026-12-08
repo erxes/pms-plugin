@@ -262,6 +262,8 @@ export const channelMessages = table(
     /** How many nights of rooms or rates it carried. */
     cells: integer().notNull().default(0),
     durationMs: integer().notNull().default(0),
+    /** The channel manager's id for the call, such as a Channex task id. */
+    externalId: text(),
     /** The request or answer without keys or guest contact. */
     payload: jsonb(),
   },

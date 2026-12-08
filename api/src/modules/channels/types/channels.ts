@@ -60,6 +60,7 @@ export const Message = createSelectSchema(channelMessages).pick({
   httpStatus: true,
   summary: true,
   error: true,
+  externalId: true,
   cells: true,
   durationMs: true,
   payload: true,

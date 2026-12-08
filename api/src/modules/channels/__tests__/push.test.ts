@@ -97,6 +97,7 @@ describe('pushing availability and rates', () => {
       { result: 'ok', summary: '2 nights in 1 runs' },
       { result: 'ok', summary: '500 nights in 1 runs' },
     ]);
+    expect(items.every(({ externalId }) => typeof externalId === 'string')).toBe(true);
   });
 
   it('closes every night while paused and opens them again on activation', async () => {
@@ -175,6 +176,7 @@ describe('a push that fails', () => {
       { result: 'retry', httpStatus: 429 },
       { result: 'ok', httpStatus: 200 },
     ]);
+    expect(items[1]?.externalId).toBeNull();
   });
 
   it('turns the connection failing and tells staff when Channex refuses the key', async () => {

@@ -109,6 +109,12 @@ export interface Refusal {
   reason: string;
 }
 
+/** What the channel manager answered a push: its id for the call, and the values it refused. */
+export interface PushAnswer {
+  taskId: string | null;
+  refusals: Refusal[];
+}
+
 /** A booking as the channel manager sent it, read and raw. */
 export interface Revision {
   booking: ChannelBooking;
@@ -152,13 +158,13 @@ export interface ChannelAdapter {
     account: Account,
     externalPropertyId: string,
     runs: AvailabilityRun[],
-  ): Promise<Refusal[]>;
+  ): Promise<PushAnswer>;
   pushRates(
     account: Account,
     externalPropertyId: string,
     currency: string,
     runs: RateRun[],
-  ): Promise<Refusal[]>;
+  ): Promise<PushAnswer>;
   /** Revisions not acknowledged yet, oldest first. */
   feed(account: Account): Promise<Revision[]>;
   revision(account: Account, revisionId: string): Promise<Revision>;

@@ -113,6 +113,7 @@ const messages = reads(PERMISSIONS.channelView)
         httpStatus: channelMessages.httpStatus,
         summary: channelMessages.summary,
         error: channelMessages.error,
+        externalId: channelMessages.externalId,
         cells: channelMessages.cells,
         durationMs: channelMessages.durationMs,
         payload: channelMessages.payload,

@@ -196,8 +196,14 @@ describe('pushing to Channex', () => {
 
   it('sends nothing for no runs', async () => {
     const calls = answer();
-    expect(await channex.pushAvailability(account, 'p1', [])).toEqual([]);
-    expect(await channex.pushRates(account, 'p1', 'MNT', [])).toEqual([]);
+    expect(await channex.pushAvailability(account, 'p1', [])).toEqual({
+      taskId: null,
+      refusals: [],
+    });
+    expect(await channex.pushRates(account, 'p1', 'MNT', [])).toEqual({
+      taskId: null,
+      refusals: [],
+    });
     expect(calls).toEqual([]);
   });
 
@@ -249,7 +255,7 @@ describe('pushing to Channex', () => {
       },
     });
 
-    const refusals = await channex.pushAvailability(account, 'p1', [
+    const { refusals } = await channex.pushAvailability(account, 'p1', [
       { externalId: 'rt-1', from: '2026-12-01', to: '2026-12-09', available: 2 },
     ]);
 
@@ -261,11 +267,26 @@ describe('pushing to Channex', () => {
     expect(refusals[3]?.reason).toBe(`"${'w'.repeat(299)}`);
   });
 
+  it('returns the task Channex made for the call', async () => {
+    answer({ data: [{ id: 'task-1', type: 'task' }], meta: { message: 'Success' } });
+
+    await expect(channex.pushRates(account, 'p1', 'USD', [rate])).resolves.toEqual({
+      taskId: 'task-1',
+      refusals: [],
+    });
+  });
+
   it('returns no refusals when Channex warns of none', async () => {
     const calls = answer({ meta: null }, { meta: { warnings: null } });
     const run = { externalId: 'rt-1', from: '2026-12-01', to: '2026-12-02', available: 0 };
-    expect(await channex.pushAvailability(account, 'p1', [run])).toEqual([]);
-    expect(await channex.pushRates(account, 'p1', 'USD', [rate])).toEqual([]);
+    expect(await channex.pushAvailability(account, 'p1', [run])).toEqual({
+      taskId: null,
+      refusals: [],
+    });
+    expect(await channex.pushRates(account, 'p1', 'USD', [rate])).toEqual({
+      taskId: null,
+      refusals: [],
+    });
     expect(calls[0]?.body).toEqual({
       values: [
         {
