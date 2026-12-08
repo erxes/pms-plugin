@@ -1,3 +1,4 @@
+import { cashDrawers } from '#/db/schema/shifts.ts';
 import { and, eq, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Tx } from '#/db/client.ts';
@@ -45,6 +46,7 @@ export const OWNED_KINDS = [
   'tableBooking',
   'connection',
   'channelBooking',
+  'drawer',
 ] as const;
 
 export type OwnedKind = (typeof OWNED_KINDS)[number];
@@ -79,6 +81,7 @@ export const MISSING: Record<OwnedKind, RecordKind> = {
   tableBooking: 'table_booking',
   connection: 'channel_connection',
   channelBooking: 'channel_booking',
+  drawer: 'cash_drawer',
 };
 
 /**
@@ -161,6 +164,7 @@ const LOOKUPS: Record<OwnedKind, Lookup> = {
     channelConnections,
     channelConnections.propertyId,
   ),
+  drawer: own(cashDrawers, cashDrawers.propertyId),
 };
 
 /**

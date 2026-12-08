@@ -190,6 +190,12 @@ const channels = async (org: string, client: Client, place: Hotel) => {
   return { connection: id, channelBooking: booking?.id ?? '' };
 };
 
+const shifts = async (client: Client, place: Hotel) => {
+  const drawer = await client.drawer.add({ propertyId: place.property.id, name: 'Front desk' });
+
+  return { drawer: drawer.id };
+};
+
 /** The id of one record of each kind in `place`, made by `client`, who works there. */
 export const recordsIn = async (
   org: string,
@@ -204,5 +210,6 @@ export const recordsIn = async (
     ...(await operations(org, client, place, booked.reservation)),
     ...(await restaurant(client, place)),
     ...(await channels(org, client, place)),
+    ...(await shifts(client, place)),
   };
 };

@@ -40,6 +40,8 @@ export const RECORDS = [
   'channel_account',
   'channel_connection',
   'channel_booking',
+  'cash_drawer',
+  'shift',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -225,6 +227,9 @@ export const ERRORS = {
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
+
+  // Cash drawer shifts.
+  DRAWER_IN_USE: { status: 409 },
   GATEWAY_OFF: { status: 409, data: z.object({ gatewayId: z.string() }) },
   NO_GATEWAY: { status: 409, data: z.object({ gatewayId: z.string() }) },
   DUPLICATE_GATEWAY_KIND: { status: 400 },

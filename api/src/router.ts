@@ -36,6 +36,8 @@ import { restrictionProcedures } from '#/modules/rates/procedures/restrictions.t
 import { rateProcedures } from '#/modules/rates/procedures/rules.ts';
 import { reportProcedures } from '#/modules/reports/procedures/reports.ts';
 import { dayProcedures } from '#/modules/days/procedures/days.ts';
+import { drawerProcedures } from '#/modules/shifts/procedures/drawers.ts';
+import { periodProcedures } from '#/modules/shifts/procedures/periods.ts';
 import {
   createProcedures,
   holdConfirmProcedures,
@@ -123,6 +125,8 @@ export const router = {
   receipt: receiptProcedures,
   report: reportProcedures,
   day: dayProcedures,
+  drawer: drawerProcedures,
+  shiftPeriod: periodProcedures,
   waiting: waitingProcedures,
   channel: {
     ...accountProcedures,
