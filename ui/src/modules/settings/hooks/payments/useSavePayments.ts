@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
+import type { Outputs } from '~/lib/api.ts';
 import { useErrorText } from '~/lib/errors.ts';
 import { orpc } from '~/orpc.ts';
 
-type Choice = { gatewayIds: string[]; ebarimtId: string | null };
+type Choice = Outputs['property']['setPayments'];
 
 /**
  * Saves a change to the property's payments at once. The page shows it in the same click, and

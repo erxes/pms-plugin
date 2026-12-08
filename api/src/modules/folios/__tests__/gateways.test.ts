@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { coreInvoice, dropGateway } from '#/test/fake-payments.ts';
+import { coreInvoice, dropGateway, holdInvoices } from '#/test/fake-payments.ts';
 import { type Client, clientAs, guest, type Hotel, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const stayingFolio = async (client: Client, place: Hotel) => {
@@ -29,6 +29,7 @@ describe('a property’s payments', () => {
         { id: 'ebarimt-2', status: 'disabled' },
       ],
       gatewayIds: [],
+      noReceiptGatewayIds: [],
       ebarimtId: null,
     });
 
@@ -38,7 +39,11 @@ describe('a property’s payments', () => {
         gatewayIds: ['stripe-1', 'qpay-1'],
         ebarimtId: 'ebarimt-2',
       }),
-    ).resolves.toEqual({ gatewayIds: ['stripe-1', 'qpay-1'], ebarimtId: 'ebarimt-2' });
+    ).resolves.toEqual({
+      gatewayIds: ['stripe-1', 'qpay-1'],
+      noReceiptGatewayIds: [],
+      ebarimtId: 'ebarimt-2',
+    });
     await expect(client.property.payments({ propertyId: property.id })).resolves.toMatchObject({
       gatewayIds: ['stripe-1', 'qpay-1'],
       ebarimtId: 'ebarimt-2',
@@ -64,12 +69,13 @@ describe('a property’s payments', () => {
     await client.property.setPayments({
       propertyId: first.property.id,
       gatewayIds: ['qpay-1'],
+      noReceiptGatewayIds: ['qpay-2'],
       ebarimtId: 'ebarimt-1',
     });
 
     await expect(
       client.property.payments({ propertyId: second.property.id }),
-    ).resolves.toMatchObject({ gatewayIds: [], ebarimtId: null });
+    ).resolves.toMatchObject({ gatewayIds: [], noReceiptGatewayIds: [], ebarimtId: null });
     await expect(
       clientAs(newOrg()).property.payments({ propertyId: first.property.id }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'property' } });
@@ -115,13 +121,82 @@ describe('a property’s payments', () => {
       clientAs(org, ['pms.property.view']).property.setPayments({
         propertyId: property.id,
         gatewayIds: ['qpay-1'],
+        noReceiptGatewayIds: ['qpay-2'],
         ebarimtId: null,
       }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.settings.manage' } });
   });
+
+  it('keeps one active no-receipt account per kind and preserves it when omitted', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { property } = await hotel(client);
+    const settings = { propertyId: property.id, gatewayIds: ['qpay-1'], ebarimtId: null };
+
+    const save = (ids: string[]) =>
+      client.property.setPayments({ ...settings, noReceiptGatewayIds: ids });
+
+    await save(['qpay-2', 'stripe-1']);
+    await expect(save(['qpay-1', 'qpay-2'])).rejects.toMatchObject({
+      code: 'DUPLICATE_GATEWAY_KIND',
+    });
+    await expect(save(['storepay-1'])).rejects.toMatchObject({
+      code: 'NO_GATEWAY',
+      data: { gatewayId: 'storepay-1' },
+    });
+    await expect(client.property.setPayments(settings)).resolves.toMatchObject({
+      noReceiptGatewayIds: ['qpay-2', 'stripe-1'],
+    });
+    dropGateway(org, 'stripe-1');
+    await expect(client.property.payments({ propertyId: property.id })).resolves.toMatchObject({
+      noReceiptGatewayIds: ['qpay-2'],
+    });
+    await expect(save([])).resolves.toMatchObject({ noReceiptGatewayIds: [] });
+  });
 });
 
 describe('a folio’s online payment', () => {
+  it('routes a no-receipt invoice to the alternate account of the chosen kind', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const folioId = await stayingFolio(client, place);
+
+    const settings = {
+      propertyId: place.property.id,
+      gatewayIds: ['qpay-1', 'stripe-1'],
+      noReceiptGatewayIds: ['qpay-2'],
+      ebarimtId: 'ebarimt-1',
+    };
+
+    await client.property.setPayments(settings);
+
+    const ask = async (taxReceipt: boolean, gatewayId?: string) => {
+      const payment = await client.payment.request({
+        folioId,
+        amount: 1000,
+        taxReceipt,
+        gatewayId,
+      });
+
+      return invoiceOf(org, payment.invoiceId);
+    };
+
+    holdInvoices(org, 2);
+    const [withReceipt, withoutReceipt] = await Promise.all([ask(true), ask(false)]);
+    expect(withReceipt).toMatchObject({ gatewayId: 'qpay-1', taxReceipt: true });
+    expect(withoutReceipt).toMatchObject({ gatewayId: 'qpay-2', taxReceipt: false });
+    await expect(ask(false, 'qpay-1')).resolves.toMatchObject({ gatewayId: 'qpay-2' });
+    await expect(ask(false, 'stripe-1')).resolves.toMatchObject({ gatewayId: 'stripe-1' });
+    await expect(ask(false, 'qpay-2')).rejects.toMatchObject({ code: 'GATEWAY_OFF' });
+
+    await client.property.setPayments({ ...settings, gatewayIds: [] });
+    await expect(ask(false)).resolves.toMatchObject({ gatewayId: 'qpay-2' });
+    await client.property.setPayments(settings);
+    dropGateway(org, 'qpay-2');
+    await expect(ask(false)).resolves.toMatchObject({ gatewayId: 'qpay-1' });
+  });
+
   it('goes through the gateway the desk picks, else the property’s first, else core’s default', async () => {
     const org = newOrg();
     const client = clientAs(org);

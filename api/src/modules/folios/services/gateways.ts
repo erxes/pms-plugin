@@ -28,11 +28,11 @@ export const EbarimtConfig = z.object({
   status: z.enum(['active', 'disabled']),
 });
 
-/** The property's pick: its gateways, the first shown first, and its eBarimt config. */
-export interface PaymentChoice {
-  paymentGatewayIds: string[];
-  ebarimtId: string | null;
-}
+export const paymentChoiceColumns = {
+  paymentGatewayIds: properties.paymentGatewayIds,
+  noReceiptGatewayIds: properties.noReceiptGatewayIds,
+  ebarimtId: properties.ebarimtId,
+};
 
 /** Core's active gateways, in core's order. */
 export const activeGateways = async (orgId: string) => {
@@ -61,23 +61,35 @@ export const issuingConfigOf = async (orgId: string, ebarimtId: string | null) =
   return config?.status === 'active' ? config.id : null;
 };
 
-export const paymentChoiceOf = async (tx: Tx, propertyId: string): Promise<PaymentChoice> =>
-  found(
-    (
-      await tx
-        .select({
-          paymentGatewayIds: properties.paymentGatewayIds,
-          ebarimtId: properties.ebarimtId,
-        })
-        .from(properties)
-        .where(eq(properties.id, propertyId))
-    )[0],
-    'property',
-  );
+export const paymentChoiceOf = async (tx: Tx, propertyId: string, lock?: 'update') => {
+  const query = tx
+    .select(paymentChoiceColumns)
+    .from(properties)
+    .where(eq(properties.id, propertyId));
+
+  const [choice] = await (lock ? query.for(lock) : query);
+
+  return found(choice, 'property');
+};
 
 /** The property's gateways core still has on, in the property's order. */
-export const offeredOf = (choice: PaymentChoice, live: { id: string }[]) =>
-  choice.paymentGatewayIds.filter((id) => live.some((gateway) => gateway.id === id));
+export const offeredOf = (ids: string[], live: { id: string }[]) =>
+  ids.filter((id) => live.some((gateway) => gateway.id === id));
+
+/** Replace the chosen account only within its kind. With no chosen kind, a sole alternate can bill. */
+const noReceiptAccount = (
+  gatewayId: string | undefined,
+  ids: string[],
+  live: z.infer<typeof Gateway>[],
+) => {
+  const alternatives = live.filter((gateway) => ids.includes(gateway.id));
+
+  if (!gatewayId) return alternatives.length === 1 ? alternatives[0]?.id : undefined;
+
+  const kind = live.find((gateway) => gateway.id === gatewayId)?.key;
+
+  return alternatives.find((gateway) => gateway.key === kind)?.id ?? gatewayId;
+};
 
 /**
  * The gateway and eBarimt config an invoice for the property goes through. `picked`, the
@@ -85,13 +97,19 @@ export const offeredOf = (choice: PaymentChoice, live: { id: string }[]) =>
  * offers none. Without it: the property's first gateway, else none (core's default). Core is
  * asked only for what the choice names; call it with no transaction open.
  */
-export const routeInvoice = async (orgId: string, choice: PaymentChoice, picked?: string) => {
+export const routeInvoice = async (
+  orgId: string,
+  choice: Awaited<ReturnType<typeof paymentChoiceOf>>,
+  { gatewayId: picked, taxReceipt }: { gatewayId?: string; taxReceipt?: boolean } = {},
+) => {
+  const alternates = taxReceipt === false ? choice.noReceiptGatewayIds : [];
+
   const [live, configs] = await Promise.all([
-    picked || choice.paymentGatewayIds.length ? activeGateways(orgId) : [],
+    picked || choice.paymentGatewayIds.length || alternates.length ? activeGateways(orgId) : [],
     choice.ebarimtId ? ebarimtConfigs(orgId) : [],
   ]);
 
-  const offered = offeredOf(choice, live);
+  const offered = offeredOf(choice.paymentGatewayIds, live);
   const allowed = offered.length ? offered : live.map((gateway) => gateway.id);
 
   if (picked && !allowed.includes(picked)) {
@@ -100,5 +118,10 @@ export const routeInvoice = async (orgId: string, choice: PaymentChoice, picked?
 
   const ebarimtId = configs.find((config) => config.id === choice.ebarimtId)?.id;
 
-  return { gatewayId: picked ?? offered[0], ebarimtId };
+  const gatewayId = picked ?? offered[0];
+
+  return {
+    gatewayId: alternates.length ? noReceiptAccount(gatewayId, alternates, live) : gatewayId,
+    ebarimtId,
+  };
 };

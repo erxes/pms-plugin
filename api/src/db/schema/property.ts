@@ -138,6 +138,8 @@ export const properties = table(
     checkPrefix: text(),
     /** Core's gateways the property's invoices go through, the first shown first; none: the default. */
     paymentGatewayIds: text().array().notNull().default([]),
+    /** Alternate accounts for invoices without a tax receipt, one per gateway kind. */
+    noReceiptGatewayIds: text().array().notNull().default([]),
     /** Core's eBarimt config that issues its receipts; null: the organisation's default. */
     ebarimtId: text(),
     /** Whether guests may pay by bank transfer to the account below; offered only when complete. */

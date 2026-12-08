@@ -8,9 +8,13 @@ import {
 import { Badge, Button, Checkbox, cn } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { Outputs } from '~/lib/api.ts';
+import type { PaymentGateway } from '@/settings/types/settings.ts';
 
-type Gateway = Outputs['property']['payments']['gateways'][number];
+interface GatewayActions {
+  disabled: boolean;
+  onToggle: (gateway: PaymentGateway, on: boolean) => void;
+  onMove?: (id: string, by: -1 | 1) => void;
+}
 
 /** How the gateway's payers pay: a QR code, a card, else a wallet. */
 const PaysIcon = ({ pays }: { pays: string }) => {
@@ -30,14 +34,11 @@ const GatewayRow = ({
   disabled,
   onToggle,
   onMove,
-}: {
-  gateway: Gateway;
+}: GatewayActions & {
+  gateway: PaymentGateway;
   /** Its place among the picked ones; -1 when it is not picked. */
   at: number;
   count: number;
-  disabled: boolean;
-  onToggle: (id: string, on: boolean) => void;
-  onMove: (id: string, by: -1 | 1) => void;
 }) => {
   const { t } = useTranslation('pms');
   const id = useId();
@@ -49,7 +50,7 @@ const GatewayRow = ({
         id={id}
         checked={picked}
         disabled={disabled}
-        onCheckedChange={(on) => onToggle(gateway.id, on)}
+        onCheckedChange={(on) => onToggle(gateway, on)}
       />
       <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
         <PaysIcon pays={gateway.pays} />
@@ -58,7 +59,7 @@ const GatewayRow = ({
           <span className="text-xs text-muted-foreground">{gateway.integrationName}</span>
         </span>
       </label>
-      {picked && (
+      {onMove && picked && (
         <Badge variant="secondary">
           <span aria-hidden>{at + 1}</span>
           <span className="sr-only">
@@ -67,28 +68,30 @@ const GatewayRow = ({
         </Badge>
       )}
       {/* Kept in place on every row, so a tick never shifts what is beside it. */}
-      <span
-        className={cn('flex shrink-0 items-center gap-1', (!picked || count < 2) && 'invisible')}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={disabled || at <= 0}
-          aria-label={t('move-gateway-up', 'Move {{name}} up', { name: gateway.name })}
-          onClick={() => onMove(gateway.id, -1)}
+      {onMove && (
+        <span
+          className={cn('flex shrink-0 items-center gap-1', (!picked || count < 2) && 'invisible')}
         >
-          <IconArrowUp aria-hidden />
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          disabled={disabled || at === count - 1}
-          aria-label={t('move-gateway-down', 'Move {{name}} down', { name: gateway.name })}
-          onClick={() => onMove(gateway.id, 1)}
-        >
-          <IconArrowDown aria-hidden />
-        </Button>
-      </span>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={disabled || at <= 0}
+            aria-label={t('move-gateway-up', 'Move {{name}} up', { name: gateway.name })}
+            onClick={() => onMove(gateway.id, -1)}
+          >
+            <IconArrowUp aria-hidden />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            disabled={disabled || at === count - 1}
+            aria-label={t('move-gateway-down', 'Move {{name}} down', { name: gateway.name })}
+            onClick={() => onMove(gateway.id, 1)}
+          >
+            <IconArrowDown aria-hidden />
+          </Button>
+        </span>
+      )}
     </li>
   );
 };
@@ -105,14 +108,11 @@ export const GatewayPicker = ({
   disabled,
   onToggle,
   onMove,
-}: {
-  gateways: Gateway[];
+}: GatewayActions & {
+  gateways: PaymentGateway[];
   /** The id of the heading that names the list. */
   labelledBy: string;
   picked: string[];
-  disabled: boolean;
-  onToggle: (id: string, on: boolean) => void;
-  onMove: (id: string, by: -1 | 1) => void;
 }) => (
   <ul aria-labelledby={labelledBy} className="flex flex-col divide-y rounded-md border">
     {gateways.map((gateway) => (

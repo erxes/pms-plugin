@@ -227,6 +227,7 @@ export const ERRORS = {
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
   GATEWAY_OFF: { status: 409, data: z.object({ gatewayId: z.string() }) },
   NO_GATEWAY: { status: 409, data: z.object({ gatewayId: z.string() }) },
+  DUPLICATE_GATEWAY_KIND: { status: 400 },
   NO_EBARIMT: { status: 409, data: z.object({ ebarimtId: z.string() }) },
   USE_REFUND: { status: 409 },
   REFUND_TOO_MUCH: { status: 409, data: z.object({ left: z.int() }) },

@@ -84,7 +84,7 @@ describe('properties scoped to the member’s property', () => {
     ).rejects.toMatchObject(refused(b.property.id));
     await expect(
       a.staff.property.setPayments({ propertyId: a.property.id, gatewayIds: [], ebarimtId: null }),
-    ).resolves.toEqual({ gatewayIds: [], ebarimtId: null });
+    ).resolves.toEqual({ gatewayIds: [], noReceiptGatewayIds: [], ebarimtId: null });
   });
 
   it('property.setArchived, remove and removeImported refuse Property A staff on B', async () => {

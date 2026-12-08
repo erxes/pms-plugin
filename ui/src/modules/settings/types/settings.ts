@@ -4,6 +4,8 @@ import type { settingsSchema } from '@/settings/forms/settingsSchema.ts';
 
 export type PaymentMethod = Settings['paymentMethods'][number];
 
+export type PaymentGateway = Outputs['property']['payments']['gateways'][number];
+
 export type GuestDetail = Settings['requiredGuestDetails'][number];
 
 export type NoticeRule = Settings['notifications'][number];

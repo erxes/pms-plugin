@@ -12,7 +12,11 @@ import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { Section } from '@/settings/components/form/Section.tsx';
 import { useSavePayments } from '@/settings/hooks/payments/useSavePayments.ts';
-import { movedGateway, toggledGateway } from '@/settings/utils/gatewayOrder.ts';
+import {
+  movedGateway,
+  toggledGateway,
+  toggledNoReceiptGateway,
+} from '@/settings/utils/gatewayOrder.ts';
 import { EbarimtPicker } from './EbarimtPicker.tsx';
 import { GatewayPicker } from './GatewayPicker.tsx';
 
@@ -90,6 +94,30 @@ const EbarimtField = (props: ComponentProps<typeof EbarimtPicker>) => {
   );
 };
 
+const NoReceiptAccounts = (
+  props: Omit<ComponentProps<typeof GatewayPicker>, 'onMove' | 'labelledBy'>,
+) => {
+  const { t } = useTranslation('pms');
+  const heading = useId();
+
+  if (!props.gateways.length) return null;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 id={heading} className="text-sm font-medium">
+        {t('without-ebarimt-receipt', 'Without an e-barimt receipt')}
+      </h3>
+      <p className="text-xs text-muted-foreground">
+        {t(
+          'no-receipt-accounts-hint',
+          'Choose one account per provider for payments without a receipt. Leave a provider unselected to use its usual account.',
+        )}
+      </p>
+      <GatewayPicker {...props} labelledBy={heading} />
+    </div>
+  );
+};
+
 const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
@@ -106,7 +134,7 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
     );
   }
 
-  const { gateways, gatewayIds, ebarimtConfigs, ebarimtId } = payments.data;
+  const { gateways, gatewayIds, noReceiptGatewayIds, ebarimtConfigs, ebarimtId } = payments.data;
 
   return (
     <>
@@ -121,7 +149,7 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
               labelledBy={heading}
               picked={gatewayIds}
               disabled={disabled}
-              onToggle={(id, on) =>
+              onToggle={({ id }, on) =>
                 save((now) => ({ gatewayIds: toggledGateway(now.gatewayIds, id, on) }))
               }
               onMove={(id, by) =>
@@ -154,6 +182,21 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
         picked={ebarimtId}
         disabled={disabled}
         onChange={(id) => save(() => ({ ebarimtId: id }))}
+      />
+      <NoReceiptAccounts
+        gateways={gateways}
+        picked={noReceiptGatewayIds}
+        disabled={disabled}
+        onToggle={(gateway, on) =>
+          save((now) => ({
+            noReceiptGatewayIds: toggledNoReceiptGateway(
+              now.noReceiptGatewayIds,
+              gateway,
+              on,
+              gateways,
+            ),
+          }))
+        }
       />
     </>
   );

@@ -109,7 +109,11 @@ An organisation can run several properties. Every record a property owns carries
   Each property picks core's gateways, in order, and an eBarimt config (Settings › Payments for
   the sidebar's property; `properties.payment_gateway_ids`, `ebarimt_id`). Its invoices pass the
   gateway the desk picks among them, else the first; none picked: core's default gateway and
-  config. What core no longer has is skipped.
+  config. PMS skips accounts that core has removed or disabled.
+  For a payment requested without a receipt (`taxReceipt: false`), the property can
+  pick one alternate account per provider. A QPay payment then uses the alternate QPay account.
+  Providers with no active alternate use their usual account. With no gateway chosen or offered,
+  a sole active alternate takes the payment, otherwise core chooses the default.
   An unpaid invoice is cancelled in core (the `void_invoices` job) once nothing is owed: the folio
   closes, the reservation ends, or the guest pays another way or through another invoice. Whatever leaves a closed folio unsettled reopens it: a late
   payment, a refund, nights taken off by an early check-out. Core's answers can arrive out of

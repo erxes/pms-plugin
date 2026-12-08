@@ -1,0 +1,1 @@
+ALTER TABLE "pms_properties" ADD COLUMN "no_receipt_gateway_ids" text[] DEFAULT '{}' NOT NULL;

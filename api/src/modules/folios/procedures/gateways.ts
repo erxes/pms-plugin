@@ -21,7 +21,7 @@ const gateways = readsCore(PERMISSIONS.view)
   .handler(async ({ input, context: { member } }) => {
     const choice = await withOrg(member.orgId, (tx) => paymentChoiceOf(tx, input.propertyId));
     const live = await activeGateways(member.orgId);
-    const offered = offeredOf(choice, live);
+    const offered = offeredOf(choice.paymentGatewayIds, live);
 
     const rank = (id: string) => {
       const at = offered.indexOf(id);
