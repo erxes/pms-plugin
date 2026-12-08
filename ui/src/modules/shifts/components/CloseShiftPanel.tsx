@@ -9,8 +9,23 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
+import {
+  closingForeign,
+  countedOf,
+  ForeignCountRows,
+  type Typed,
+} from '@/shifts/components/ForeignCountRows.tsx';
 import type { Shift } from '@/shifts/types.ts';
+import { anyDiffers, currenciesToCount } from '@/shifts/utils/foreignCounts.ts';
+
+/** The foreign currencies a shift's close counts: those the property takes and those it holds. */
+const useForeignToCount = (shift: Shift) =>
+  currenciesToCount(
+    useSettings(shift.propertyId).data?.cashCurrencies ?? [],
+    shift.expectedForeign,
+  );
 
 /** The counted cash less what the drawer should hold; null until a count is typed. */
 const differenceOf = (shift: Shift, counted: string, currency: string) =>
@@ -42,16 +57,25 @@ export const ShiftTotals = ({ shift, currency }: { shift: Shift; currency: strin
       </DetailRow>
       {shift.totals.map((total) => (
         <DetailRow
-          key={total.method}
+          key={`${total.method}-${total.currency ?? currency}`}
           label={methodName(total.method)}
           icon={FIELD_ICONS.paymentMethod}
         >
-          <Money amount={total.amount} currency={currency} />
+          <Money amount={total.amount} currency={total.currency ?? currency} />
         </DetailRow>
       ))}
       <DetailRow label={t('Expected cash')} icon={FIELD_ICONS.amount}>
         <Money amount={shift.expectedCash} currency={currency} />
       </DetailRow>
+      {shift.expectedForeign.map((expected) => (
+        <DetailRow
+          key={expected.currency}
+          label={t('foreign-expected', 'Expected {{currency}}', { currency: expected.currency })}
+          icon={FIELD_ICONS.amount}
+        >
+          <Money amount={expected.amount} currency={expected.currency} />
+        </DetailRow>
+      ))}
     </>
   );
 };
@@ -65,17 +89,27 @@ export const CloseShiftFields = ({
   currency,
   counted,
   onCounted,
+  foreign,
+  typed,
+  onTyped,
   othersShift = false,
 }: {
   shift: Shift;
   currency: string;
   counted: string;
   onCounted: (counted: string) => void;
+  /** The foreign currencies to count. */
+  foreign: readonly string[];
+  typed: Typed;
+  onTyped: (typed: Typed) => void;
   othersShift?: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const difference = differenceOf(shift, counted, currency);
-  const differs = difference !== null && difference !== 0;
+
+  const differs =
+    (difference !== null && difference !== 0) ||
+    anyDiffers(shift.expectedForeign, countedOf(typed));
 
   return (
     <>
@@ -93,6 +127,16 @@ export const CloseShiftFields = ({
           <Difference amount={difference} currency={currency} />
         </DetailRow>
       )}
+      <ForeignCountRows
+        currencies={foreign}
+        held={shift.expectedForeign}
+        typed={typed}
+        onTyped={onTyped}
+        left={shift.foreignCounts.map((count) => ({
+          currency: count.currency,
+          amount: count.openingCounted,
+        }))}
+      />
       {(differs || othersShift) && (
         <RowTextarea
           label={t('Reason')}
@@ -137,6 +181,8 @@ export const CloseShiftForm = ({
 }) => {
   const { t } = useTranslation('pms');
   const [counted, setCounted] = useState('');
+  const [typed, setTyped] = useState<Typed>({});
+  const foreign = useForeignToCount(shift);
   const close = useMutation(orpc.shift.close.mutationOptions(useAfterSave(done)));
 
   const save = (form: FormData) =>
@@ -144,6 +190,7 @@ export const CloseShiftForm = ({
       shiftId: shift.id,
       counted: fromAmountInput(counted, currency),
       leftInDrawer: fromAmountInput(text(form, 'leftInDrawer'), currency),
+      foreign: closingForeign(foreign, typed, form),
       reason: text(form, 'reason') || undefined,
     });
 
@@ -160,6 +207,9 @@ export const CloseShiftForm = ({
         currency={currency}
         counted={counted}
         onCounted={setCounted}
+        foreign={foreign}
+        typed={typed}
+        onTyped={setTyped}
         othersShift={othersShift}
       />
     </PanelForm>

@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { Customer, Product } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 import { fakeAudience } from './fake-audience.ts';
+import { fakeExchangeRates } from './fake-rates.ts';
+import { fakeSaas } from './fake-saas.ts';
 import { fakeEbarimt, fakePayments } from './fake-payments.ts';
 import { fakeRecordPayment } from './fake-recorded.ts';
 import { fakeRefund } from './fake-refunds.ts';
@@ -272,13 +274,6 @@ const files = (data: OrgData) => ({
   },
 });
 
-const plans = new Map<string, 'full' | 'warning' | 'read_only' | 'off'>();
-
-/** What core says the organisation's plan lets the plugin do (`full` unless set). */
-export const setPlanAccess = (org: string, access: 'full' | 'warning' | 'read_only' | 'off') => {
-  plans.set(org, access);
-};
-
 export const fakeCore = {
   forOrg: (org: string) => {
     const data = dataOf(org);
@@ -301,18 +296,10 @@ export const fakeCore = {
         refund: whileUp(data, fakeRefund(org)),
       },
       ebarimt: fakeEbarimt(org),
+      exchangeRates: fakeExchangeRates(org),
       portals: fakePortals(org),
       secrets: fakeVault(org),
-      saas: {
-        pluginPlan: async () => ({
-          saas: true,
-          tier: 'pro' as const,
-          status: 'active' as const,
-          access: plans.get(org) ?? ('full' as const),
-          readOnlyUntil: null,
-          bundles: [],
-        }),
-      },
+      saas: fakeSaas(org),
       ...teamFor(org),
     };
   },

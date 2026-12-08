@@ -7,7 +7,7 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { type FolioRow, itemColumns, paymentColumns } from '#/modules/folios/models/model.ts';
 import { type Posting, paymentsOf, postingHeader, salesOf } from './documents.ts';
 
-const keyOf = ({ docType, docId }: Posting) => `${docType}:${docId}`;
+const keyOf = ({ docType, docId, operation }: Posting) => `${docType}:${docId}:${operation}`;
 
 /** Called with the folio locked. Voids, removed payments and moved lines cancel their old vouchers. */
 export const queueFolio = async (tx: Tx, orgId: string, folio: FolioRow) => {

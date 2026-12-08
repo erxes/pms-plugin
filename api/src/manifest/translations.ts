@@ -135,6 +135,7 @@ const mn = {
   Difference: 'Зөрүү',
   Direction: 'Чиглэл',
   'Left in drawer': 'Кассанд үлдээсэн',
+  'Foreign cash': 'Гадаад валютын бэлэн мөнгө',
   'Shift holder': 'Ээлжийн ажилтан',
   'Channel manager': 'Суваг менежер',
   Error: 'Алдаа',

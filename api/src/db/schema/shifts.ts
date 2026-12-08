@@ -4,6 +4,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   text,
   timestamp,
   unique,
@@ -67,6 +68,19 @@ export const shiftPeriods = table(
 );
 
 /**
+ * A foreign currency's own count on a shift, in its minor units. It runs like the property's:
+ * what the last shift left, what the holder found, and at the close what stays for the next.
+ */
+export interface ForeignCount {
+  currency: string;
+  openingExpected: number;
+  openingCounted: number;
+  closingExpected: number | null;
+  closingCounted: number | null;
+  leftInDrawer: number | null;
+}
+
+/**
  * One member's time holding a drawer, counted when it opens and when it closes. `*Expected` is
  * what the movements say the drawer holds, `*Counted` what the holder found, and a difference
  * needs a reason. A closed shift never changes.
@@ -90,6 +104,7 @@ export const drawerShifts = table(
     closingCounted: money(),
     closingReason: text().notNull().default(''),
     leftInDrawer: money(),
+    foreignCounts: jsonb().$type<ForeignCount[]>().notNull().default([]),
   },
   (t) => [
     uniqueIndex('pms_drawer_shifts_open_drawer_key')
@@ -128,6 +143,8 @@ export const drawerMovements = table(
     shiftId: text().notNull(),
     kind: text({ enum: MOVEMENT_KINDS }).notNull(),
     method: text({ enum: FOLIO_PAYMENT_METHODS }).notNull(),
+    // Null: the property's currency; otherwise foreign cash, counted apart.
+    currency: text(),
     amount: money().notNull(),
     paymentId: text(),
     note: text().notNull().default(''),

@@ -1,22 +1,29 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, desc, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
-import { folioPayments } from '#/db/schema/folios.ts';
 import { properties } from '#/db/schema/property.ts';
-import { cashDrawers, drawerMovements, drawerShifts, shiftPeriods } from '#/db/schema/shifts.ts';
+import { cashDrawers, drawerShifts, shiftPeriods } from '#/db/schema/shifts.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { Day, Id, Money, Short } from '#/lib/validation.ts';
+import { Currency, Id, Money, Short } from '#/lib/validation.ts';
 import { needs, reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord } from '#/modules/access/scope.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
-import { Movement, Shift } from '../models/model.ts';
+import { Shift } from '../models/model.ts';
+import { shiftHistoryProcedures } from './history.ts';
 import { announceCashMoved, announceClosed, announceOpened } from '../services/announce.ts';
 import {
+  ClosingForeign,
+  closingCounts,
+  foreignDiffers,
+  foreignHeld,
+  OpeningForeign,
+  openingCounts,
+} from '../services/foreign.ts';
+import {
   addMovement,
-  describeShifts,
-  type DrawerShiftRow,
+  describeShift,
   periodAt,
   shiftTotals,
   expectedCash,
@@ -24,12 +31,6 @@ import {
 } from '../services/shifts.ts';
 
 const Reason = Short.optional();
-
-const describeOne = async (tx: Tx, shift: DrawerShiftRow) => {
-  const [described] = await describeShifts(tx, [shift]);
-
-  return found(described, 'shift');
-};
 
 /** The shift by id, locked for a change; the holder's own, or any for a supervisor. */
 const shiftFor = async (tx: Tx, member: PluginMember, id: string, what: string) => {
@@ -72,7 +73,7 @@ const currentShift = reads(PERMISSIONS.shiftWork)
         ),
       );
 
-    return shift ? describeOne(tx, shift) : null;
+    return shift ? describeShift(tx, shift) : null;
   });
 
 const openShift = writes(PERMISSIONS.shiftWork)
@@ -81,7 +82,15 @@ const openShift = writes(PERMISSIONS.shiftWork)
     summary:
       'Take a cash drawer for your shift, with the cash you count in it. A count that differs from what the last shift left needs a reason.',
   })
-  .input(z.object({ propertyId: Id, drawerId: Id, counted: Money, reason: Reason }))
+  .input(
+    z.object({
+      propertyId: Id,
+      drawerId: Id,
+      counted: Money,
+      foreign: OpeningForeign,
+      reason: Reason,
+    }),
+  )
   .output(Shift)
   .handler(async ({ input, context: { tx, member } }) => {
     const { cashShifts } = await settingsFor(tx, input.propertyId);
@@ -97,10 +106,12 @@ const openShift = writes(PERMISSIONS.shiftWork)
       throw fail('DRAWER_OFF', 'This drawer is turned off');
     }
 
-    const expected = (await leftInDrawers(tx, [input.drawerId]))(input.drawerId);
+    const left = (await leftInDrawers(tx, [input.drawerId]))(input.drawerId);
+    const expected = left.cash;
+    const foreignCounts = await openingCounts(tx, input.propertyId, left.foreign, input.foreign);
     const reason = input.reason ?? '';
 
-    if (input.counted !== expected && reason === '') {
+    if ((input.counted !== expected || foreignDiffers(foreignCounts)) && reason === '') {
       throw fail('REASON_REQUIRED', 'Say why the drawer holds another amount than was left');
     }
 
@@ -131,11 +142,12 @@ const openShift = writes(PERMISSIONS.shiftWork)
         openingExpected: expected,
         openingCounted: input.counted,
         openingReason: reason,
+        foreignCounts,
       })
       .returning()
       .catch(heldShift);
 
-    const opened = await describeOne(tx, found(shift, 'shift'));
+    const opened = await describeShift(tx, found(shift, 'shift'));
     await announceOpened(tx, member, opened);
 
     return opened;
@@ -151,6 +163,7 @@ const moveCash = writes(PERMISSIONS.shiftWork)
     z.object({
       shiftId: Id,
       direction: z.enum(['in', 'out']),
+      currency: Currency.optional(),
       amount: Money.min(1),
       note: Short.min(1),
     }),
@@ -171,7 +184,11 @@ const moveCash = writes(PERMISSIONS.shiftWork)
 
     if (row.closedAt) throw fail('SHIFT_CLOSED', 'This shift is closed');
 
-    const cash = expectedCash(row, (await shiftTotals(tx, [row.id]))(row.id));
+    const totals = (await shiftTotals(tx, [row.id]))(row.id);
+
+    const cash = input.currency
+      ? await foreignHeld(tx, row, totals, input.currency)
+      : expectedCash(row, totals);
 
     if (input.direction === 'out' && input.amount > cash) {
       throw fail('NOT_ENOUGH_CASH', 'The drawer does not hold that much cash', { cash });
@@ -180,13 +197,15 @@ const moveCash = writes(PERMISSIONS.shiftWork)
     await addMovement(tx, member, row, {
       kind: input.direction === 'in' ? 'cash_in' : 'cash_out',
       method: 'cash',
+      currency: input.currency ?? null,
       amount: input.direction === 'in' ? input.amount : -input.amount,
       note: input.note,
     });
 
-    const moved = await describeOne(tx, row);
+    const moved = await describeShift(tx, row);
     await announceCashMoved(tx, member, moved, {
       direction: input.direction,
+      currency: input.currency,
       amount: input.amount,
       note: input.note,
     });
@@ -202,7 +221,13 @@ const closeShift = writes(PERMISSIONS.shiftWork)
   })
   .input(
     z
-      .object({ shiftId: Id, counted: Money, leftInDrawer: Money, reason: Reason })
+      .object({
+        shiftId: Id,
+        counted: Money,
+        leftInDrawer: Money,
+        foreign: ClosingForeign,
+        reason: Reason,
+      })
       .refine((input) => input.leftInDrawer <= input.counted, {
         message: 'The drawer cannot keep more than was counted',
         path: ['leftInDrawer'],
@@ -219,9 +244,11 @@ const closeShift = writes(PERMISSIONS.shiftWork)
       throw fail('REASON_REQUIRED', 'Say why you close another member’s shift');
     }
 
-    const expected = expectedCash(shift, (await shiftTotals(tx, [shift.id]))(shift.id));
+    const totals = (await shiftTotals(tx, [shift.id]))(shift.id);
+    const expected = expectedCash(shift, totals);
+    const foreignCounts = await closingCounts(tx, shift, totals, input.foreign);
 
-    if (input.counted !== expected && reason === '') {
+    if ((input.counted !== expected || foreignDiffers(foreignCounts)) && reason === '') {
       throw fail('REASON_REQUIRED', 'Say why the count differs from the cash expected');
     }
 
@@ -234,79 +261,15 @@ const closeShift = writes(PERMISSIONS.shiftWork)
         closingCounted: input.counted,
         closingReason: reason,
         leftInDrawer: input.leftInDrawer,
+        foreignCounts,
       })
       .where(eq(drawerShifts.id, shift.id))
       .returning();
 
-    const described = await describeOne(tx, found(closed, 'shift'));
+    const described = await describeShift(tx, found(closed, 'shift'));
     await announceClosed(tx, member, described);
 
     return described;
-  });
-
-const listShifts = reads(PERMISSIONS.shiftWork)
-  .use(inProperty())
-  .route({
-    summary:
-      'List the shifts opened between two local dates, newest first. Without shift supervision, only your own.',
-  })
-  .input(
-    z.object({
-      propertyId: Id,
-      from: Day,
-      to: Day,
-      drawerId: Id.optional(),
-      holderId: Id.optional(),
-    }),
-  )
-  .output(z.object({ items: z.array(Shift) }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const holderId = member.can(PERMISSIONS.shiftManage) ? input.holderId : member.userId;
-    const openedOn = sql`(${drawerShifts.openedAt} at time zone ${properties.timezone})::date`;
-
-    const rows = await tx
-      .select({ shift: drawerShifts })
-      .from(drawerShifts)
-      .innerJoin(properties, eq(properties.id, drawerShifts.propertyId))
-      .where(
-        and(
-          eq(drawerShifts.propertyId, input.propertyId),
-          sql`${openedOn} between ${input.from} and ${input.to}`,
-          input.drawerId === undefined ? undefined : eq(drawerShifts.drawerId, input.drawerId),
-          holderId === undefined ? undefined : eq(drawerShifts.holderId, holderId),
-        ),
-      )
-      .orderBy(desc(drawerShifts.openedAt));
-
-    return {
-      items: await describeShifts(
-        tx,
-        rows.map((row) => row.shift),
-      ),
-    };
-  });
-
-const getShift = reads(PERMISSIONS.shiftWork)
-  .use(ofRecord('shift'))
-  .route({ summary: 'A shift with each payment, refund and cash movement on it' })
-  .input(z.object({ id: Id }))
-  .output(Shift.extend({ movements: z.array(Movement) }))
-  .handler(async ({ input, context: { tx, member } }) => {
-    const [shift] = await tx.select().from(drawerShifts).where(eq(drawerShifts.id, input.id));
-    const row = found(shift, 'shift');
-
-    if (row.holderId !== member.userId) {
-      needs(member, PERMISSIONS.shiftManage, 'see another member’s shift');
-    }
-
-    const movements = await tx
-      .select({ ...getTableColumns(drawerMovements), folioId: folioPayments.folioId })
-      .from(drawerMovements)
-      .leftJoin(folioPayments, eq(folioPayments.id, drawerMovements.paymentId))
-      .where(eq(drawerMovements.shiftId, row.id))
-      .orderBy(asc(drawerMovements.createdAt));
-
-    return { ...(await describeOne(tx, row)), movements };
   });
 
 export const shiftProcedures = {
@@ -314,6 +277,5 @@ export const shiftProcedures = {
   open: openShift,
   cash: moveCash,
   close: closeShift,
-  list: listShifts,
-  get: getShift,
+  ...shiftHistoryProcedures,
 };

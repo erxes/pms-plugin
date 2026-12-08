@@ -40,7 +40,7 @@ describe('gateway payments on the shift', () => {
 
     expect(await anna.shift.get({ id: shift.id })).toMatchObject({
       expectedCash: 0,
-      totals: [{ method: 'invoice', amount: 2 * NIGHT }],
+      totals: [{ method: 'invoice', currency: null, amount: 2 * NIGHT }],
       movements: [{ kind: 'payment', paymentId: payment.id, amount: 2 * NIGHT }],
     });
   });
@@ -63,7 +63,7 @@ describe('gateway payments on the shift', () => {
     await anna.payment.refund({ paymentId: payment.id, amount: NIGHT, reason: 'Left early' });
 
     expect((await anna.shift.get({ id: shift.id })).totals).toEqual([
-      { method: 'invoice', amount: NIGHT },
+      { method: 'invoice', currency: null, amount: NIGHT },
     ]);
   });
 

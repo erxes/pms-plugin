@@ -36,6 +36,34 @@ export const ShiftTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 /** What happened to the drawer's money during the shift, newest last. */
+/** Each foreign currency's counts: at the open, at the close with its difference, and the float. */
+const ForeignCounts = ({ shift }: { shift: ShiftRecord }) => {
+  const { t } = useTranslation('pms');
+
+  return shift.foreignCounts.map((count) => (
+    <DetailRow key={count.currency} label={count.currency} icon={FIELD_ICONS.amount}>
+      {t('Opening count')} <Money amount={count.openingCounted} currency={count.currency} />
+      {count.closingCounted !== null && (
+        <>
+          {` · ${t('Closing count')} `}
+          <Money amount={count.closingCounted} currency={count.currency} />
+          {' · '}
+          <Difference
+            amount={count.closingCounted - (count.closingExpected ?? 0)}
+            currency={count.currency}
+          />
+        </>
+      )}
+      {count.leftInDrawer !== null && (
+        <>
+          {` · ${t('Left in drawer')} `}
+          <Money amount={count.leftInDrawer} currency={count.currency} />
+        </>
+      )}
+    </DetailRow>
+  ));
+};
+
 /** The opening and closing counts, each with its difference and the reason given for it. */
 const Counts = ({ shift, currency }: { shift: ShiftRecord; currency: string }) => {
   const { t } = useTranslation('pms');
@@ -66,6 +94,7 @@ const Counts = ({ shift, currency }: { shift: ShiftRecord; currency: string }) =
           </DetailRow>
         </>
       )}
+      <ForeignCounts shift={shift} />
     </>
   );
 };

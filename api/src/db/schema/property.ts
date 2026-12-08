@@ -168,6 +168,8 @@ export const propertySettings = table(
     ...settingColumns(),
     /** Whether desk and restaurant payments are taken on counted cash drawer shifts. */
     cashShifts: boolean().notNull().default(false),
+    /** Foreign currencies (ISO 4217) the desk takes in cash, converted at core's rate for the day. */
+    cashCurrencies: text().array().notNull().default([]),
   },
   (t) => [
     uniqueIndex('pms_property_settings_org_property_key').on(t.orgId, t.propertyId),

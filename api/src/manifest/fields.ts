@@ -102,6 +102,7 @@ export const COUNT_FIELDS = [
   field('expected', 'Expected cash', 'number'),
   field('counted', 'Counted cash', 'number'),
   field('difference', 'Difference', 'number'),
+  field('foreign', 'Foreign cash'),
   REASON,
 ];
 

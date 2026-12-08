@@ -164,7 +164,7 @@ export const ToggleList = ({
   options,
   keepOne,
 }: {
-  name: 'paymentMethods' | 'requiredGuestDetails';
+  name: 'paymentMethods' | 'requiredGuestDetails' | 'cashCurrencies';
   label: string;
   options: Record<string, Choice>;
   keepOne?: string;

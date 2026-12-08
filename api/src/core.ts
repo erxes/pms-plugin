@@ -159,6 +159,8 @@ export const manifest = {
     'secrets:write',
     // Imported reservations keep their old history (`modules/reservations/procedures/history.ts`).
     'activities:write',
+    // Cash in a foreign currency is converted at the day's rate (`modules/folios/services/foreign.ts`).
+    'exchange_rates:read',
   ],
   subscriptions: [
     'core.payment.*',

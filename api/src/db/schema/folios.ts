@@ -1,5 +1,15 @@
 import { sql } from 'drizzle-orm';
-import { date, foreignKey, index, text, timestamp, unique, uniqueIndex } from 'drizzle-orm/pg-core';
+import {
+  check,
+  date,
+  foreignKey,
+  index,
+  numeric,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core';
 import { base, money, quantity, table } from '../table.ts';
 import { PAYMENT_METHODS, properties } from './property.ts';
 import { reservations } from './reservations.ts';
@@ -109,8 +119,20 @@ export const folioPayments = table(
     receiptInvoiceId: text(),
     // Why core refused to issue it, until it is issued.
     receiptError: text(),
+    // Cash in another currency: what the guest handed over and returned, in that currency's
+    // minor units, and core's rate for the day. `amount` stays in the folio currency.
+    currency: text(),
+    foreignAmount: money(),
+    foreignRefunded: money().notNull().default(0),
+    rate: numeric({ precision: 18, scale: 6, mode: 'number' }),
+    // Folio-currency change handed back for foreign cash; `amount` is already net of it.
+    changeGiven: money().notNull().default(0),
   },
   (t) => [
+    check(
+      'pms_folio_payments_foreign_check',
+      sql`(${t.currency} is null and ${t.foreignAmount} is null and ${t.rate} is null and ${t.changeGiven} = 0) or (${t.currency} is not null and ${t.foreignAmount} > 0 and ${t.rate} > 0 and ${t.method} = 'cash')`,
+    ),
     uniqueIndex('pms_folio_payments_org_folio_idempotency_key').on(
       t.orgId,
       t.folioId,

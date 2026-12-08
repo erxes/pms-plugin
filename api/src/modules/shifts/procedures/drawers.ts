@@ -8,6 +8,7 @@ import { changesSomething, Id, Name, NOTHING_TO_CHANGE } from '#/lib/validation.
 import { reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord } from '#/modules/access/scope.ts';
 import { leftInDrawers } from '#/modules/shifts/services/shifts.ts';
+import { ForeignAmount } from '../models/model.ts';
 
 const Drawer = z.object({ id: z.string(), name: z.string(), active: z.boolean() });
 
@@ -33,6 +34,7 @@ const listDrawers = reads(PERMISSIONS.shiftWork)
       items: z.array(
         Drawer.extend({
           expected: z.int(),
+          expectedForeign: z.array(ForeignAmount),
           openShift: z
             .object({ id: z.string(), holderId: z.string(), openedAt: z.date() })
             .nullable(),
@@ -64,7 +66,8 @@ const listDrawers = reads(PERMISSIONS.shiftWork)
     return {
       items: rows.map(({ shiftId, holderId, openedAt, ...drawer }) => ({
         ...drawer,
-        expected: leftIn(drawer.id),
+        expected: leftIn(drawer.id).cash,
+        expectedForeign: leftIn(drawer.id).foreign,
         openShift:
           shiftId === null || holderId === null || openedAt === null
             ? null

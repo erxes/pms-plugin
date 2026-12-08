@@ -7,6 +7,7 @@ import { withOrg } from '#/db/client.ts';
 import { accountingPostings } from '#/db/schema/accounting.ts';
 import type * as CoreFixtures from '#/test/fake-core.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { setRate } from '#/test/fake-rates.ts';
 import { setup } from '#/test/folio.ts';
 import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -211,6 +212,58 @@ describe('PMS folios sent to Accounting', () => {
       operation: 'advanceIn',
       version: 2,
     });
+  });
+
+  it('sends foreign cash in its currency, the change back in ours, and refunds in dollars', async () => {
+    const { org, client, folio } = await setup();
+
+    await client.settings.update({ propertyId: folio.propertyId, cashCurrencies: ['USD'] });
+    setRate(org, 'USD', 3450);
+
+    const pay = await client.payment.record({
+      folioId: folio.id,
+      method: 'cash',
+      currency: 'USD',
+      amount: 100,
+      change: 145_000,
+    });
+
+    await client.payment.refundRecorded({ paymentId: pay.id, amount: 50, reason: 'Excess' });
+    await deliver(org);
+
+    expect(sent()).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          docId: pay.id,
+          operation: 'advanceIn',
+          currency: 'USD',
+          payments: [{ type: 'cash', amount: 1 }],
+        }),
+        expect.objectContaining({
+          docId: pay.id,
+          operation: 'advanceOut',
+          currency: 'MNT',
+          payments: [{ type: 'cash', amount: 1450 }],
+        }),
+        expect.objectContaining({
+          docId: `${pay.id}:50`,
+          operation: 'advanceOut',
+          currency: 'USD',
+          payments: [{ type: 'cash', amount: 0.5 }],
+        }),
+      ]),
+    );
+
+    // A later payment on the folio sends only itself, not the dollars and change again.
+    const before = sent().length;
+    const card = await client.payment.record({ folioId: folio.id, method: 'card', amount: 1000 });
+    await deliver(org);
+
+    expect(
+      sent()
+        .slice(before)
+        .map((doc) => doc.docId),
+    ).toEqual([card.id]);
   });
 
   it('backfills the folios that predate Accounting, once', async () => {

@@ -19,6 +19,7 @@ import { announcePayment } from './announce.ts';
 import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { queuePaymentReceipt } from './paymentReceipts.ts';
+import { refundShare } from './refundShare.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
@@ -50,10 +51,33 @@ export interface Recorded {
 /** How money handed back left the hotel: a card payment may go back in cash. */
 export type RefundMethod = Recorded['method'];
 
+/** Cash in another currency: what the guest handed over, at core's rate, less the change. */
+export interface Foreign {
+  currency: string;
+  foreignAmount: number;
+  rate: number;
+  changeGiven: number;
+}
+
 /** Money taken by PMS or, for 'ota', by the OTA that sold the stay. */
 export interface Saved extends Omit<Recorded, 'method'> {
   method: Exclude<(typeof FOLIO_PAYMENT_METHODS)[number], 'invoice'>;
+  foreign?: Foreign;
 }
+
+/** The payment one idempotency key already recorded on a folio, if any. */
+export const recordedFor = async (tx: Tx, folioId: string, idempotencyKey: string | undefined) => {
+  if (!idempotencyKey) return undefined;
+
+  const [recorded] = await tx
+    .select(paymentColumns)
+    .from(folioPayments)
+    .where(
+      and(eq(folioPayments.folioId, folioId), eq(folioPayments.idempotencyKey, idempotencyKey)),
+    );
+
+  return recorded;
+};
 
 /**
  * How a payment gets its eBarimt receipt: payments taken together share the first one's id as
@@ -65,6 +89,41 @@ export interface ReceiptOptions {
   /** The cash shift the money lands on, when the property uses shifts. */
   shift?: ShiftRef | null;
 }
+
+/** Puts a payment in the shift's drawer: foreign cash in its currency, the change out in ours. */
+const moveTakings = async (
+  tx: Tx,
+  member: PluginMember,
+  shift: ShiftRef,
+  { method, amount, foreign }: Saved,
+  paymentId: string,
+) => {
+  if (!foreign) {
+    await addMovement(tx, member, shift, { kind: 'payment', method, amount, paymentId });
+
+    return;
+  }
+
+  const { currency, foreignAmount, changeGiven } = foreign;
+
+  await addMovement(tx, member, shift, {
+    kind: 'payment',
+    method,
+    currency,
+    amount: foreignAmount,
+    paymentId,
+  });
+
+  if (changeGiven > 0) {
+    await addMovement(tx, member, shift, {
+      kind: 'payment',
+      method,
+      amount: -changeGiven,
+      paymentId,
+      note: 'Change',
+    });
+  }
+};
 
 /** Records money taken at the desk, by a method the hotel has turned on. */
 export const recordPayment = async (
@@ -93,26 +152,18 @@ export const savePayment = async (
 ) => {
   assertOpen(folio);
 
-  if (input.idempotencyKey) {
-    const [recorded] = await tx
-      .select(paymentColumns)
-      .from(folioPayments)
-      .where(
-        and(
-          eq(folioPayments.folioId, folio.id),
-          eq(folioPayments.idempotencyKey, input.idempotencyKey),
-        ),
-      );
+  const recorded = await recordedFor(tx, folio.id, input.idempotencyKey);
 
-    if (recorded) return recorded;
-  }
+  if (recorded) return recorded;
 
+  const { foreign, ...paid } = input;
   const id = randomUUID();
 
   const [saved] = await tx
     .insert(folioPayments)
     .values({
-      ...input,
+      ...paid,
+      ...foreign,
       id,
       receiptGroupId: receiptGroupId ?? id,
       folioId: folio.id,
@@ -125,14 +176,7 @@ export const savePayment = async (
 
   const payment = found(saved, 'payment');
 
-  if (shift) {
-    await addMovement(tx, member, shift, {
-      kind: 'payment',
-      method: input.method,
-      amount: input.amount,
-      paymentId: payment.id,
-    });
-  }
+  if (shift) await moveTakings(tx, member, shift, input, payment.id);
 
   if (queueReceipt) {
     await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
@@ -192,17 +236,16 @@ export const refundPayment = async (
     throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
   }
 
-  const left = payment.paidAmount - payment.refundedAmount;
-
-  if (input.amount > left) {
-    throw fail('REFUND_TOO_MUCH', 'That is more than this payment holds', { left });
-  }
-
-  const refundedAmount = payment.refundedAmount + input.amount;
+  const share = refundShare(folio, payment, input);
+  const refundedAmount = payment.refundedAmount + share.amount;
 
   const [saved] = await tx
     .update(folioPayments)
-    .set({ refundedAmount, status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid' })
+    .set({
+      refundedAmount,
+      foreignRefunded: share.foreignRefunded,
+      status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid',
+    })
     .where(eq(folioPayments.id, payment.id))
     .returning(paymentColumns);
 
@@ -212,7 +255,7 @@ export const refundPayment = async (
     await addMovement(tx, member, shift, {
       kind: 'refund',
       method: input.method ?? payment.method,
-      amount: -input.amount,
+      ...share.drawer,
       paymentId: payment.id,
     });
   }
@@ -243,7 +286,8 @@ export const refundPayment = async (
     changes: {
       paymentId: payment.id,
       method: payment.method,
-      amount: input.amount,
+      amount: share.amount,
+      ...(payment.currency && { currency: payment.currency, foreignAmount: input.amount }),
       reason: input.reason,
       ...(input.method && { refundedIn: input.method }),
     },

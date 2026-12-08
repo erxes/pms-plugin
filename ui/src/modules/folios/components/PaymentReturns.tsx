@@ -1,3 +1,4 @@
+import { foreignLeft } from '@pms/api/foreign-cash';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
@@ -85,14 +86,18 @@ export const RefundForm = ({
   const afterSave = useAfterSave(done);
   const refund = useMutation(orpc.payment.refund.mutationOptions(afterSave));
   const refundRecorded = useMutation(orpc.payment.refundRecorded.mutationOptions(afterSave));
-  const { currency } = folio;
+  // Foreign cash goes back in its own currency, as cash, at the rate it was taken.
+  const foreign = payment.currency && payment.foreignAmount !== null ? payment : undefined;
+  const currency = foreign?.currency ?? folio.currency;
   // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
   const recorded = payment.method !== 'invoice';
   const saving = recorded ? refundRecorded : refund;
-  const left = payment.paidAmount - payment.refundedAmount;
+
+  const left = foreign ? foreignLeft(foreign) : payment.paidAmount - payment.refundedAmount;
+
   // A guest who overpaid is offered what they are owed, else what the payment still holds.
   const owed = -folio.totals.balance;
-  const offered = recorded && owed > 0 ? Math.min(left, owed) : left;
+  const offered = recorded && !foreign && owed > 0 ? Math.min(left, owed) : left;
   const paidBy = pick(RECORDED_METHODS, payment.method, 'cash');
 
   const save = (form: FormData) => {
@@ -113,7 +118,7 @@ export const RefundForm = ({
       paymentId: payment.id,
       amount: fromAmountInput(text(form, 'amount'), currency),
       reason,
-      method: pick(RECORDED_METHODS, text(form, 'method'), paidBy),
+      method: foreign ? 'cash' : pick(RECORDED_METHODS, text(form, 'method'), paidBy),
     });
   };
 
@@ -125,7 +130,7 @@ export const RefundForm = ({
       error={saving.error}
       submit={t('Refund')}
     >
-      <PaymentRow payment={payment} currency={currency} />
+      <PaymentRow payment={payment} currency={folio.currency} />
       <RowAmount
         label={t('Amount')}
         currency={currency}
@@ -140,7 +145,7 @@ export const RefundForm = ({
             : undefined
         }
       />
-      {recorded && <PaidBackBy method={paidBy} />}
+      {recorded && !foreign && <PaidBackBy method={paidBy} />}
       {!recorded && (
         <RowSwitch
           label={t('Refunded by hand')}

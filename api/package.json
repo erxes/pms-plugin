@@ -18,6 +18,7 @@
     "./receipt-errors": "./src/modules/folios/rules/receiptErrors.ts",
     "./reservation-number": "./src/modules/reservations/rules/number.ts",
     "./deposit": "./src/modules/reservations/rules/deposit.ts",
+    "./foreign-cash": "./src/modules/folios/rules/foreignCash.ts",
     "./outline": "./src/modules/restaurant/rules/outline.ts",
     "./stay-dates": "./src/modules/stays/rules/departure.ts",
     "./note-limits": "./src/modules/notes/rules/limits.ts",

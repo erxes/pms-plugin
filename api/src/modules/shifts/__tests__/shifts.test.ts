@@ -197,7 +197,7 @@ describe('cash drawer shifts', () => {
 
     await expect(anna.shift.current({ propertyId })).resolves.toMatchObject({
       expectedCash: 70_000,
-      totals: [{ method: 'cash', amount: 70_000 }],
+      totals: [{ method: 'cash', currency: null, amount: 70_000 }],
     });
     await expect(
       anna.shift.cash({ shiftId: shift.id, direction: 'out', amount: 80_000, note: 'Too much' }),

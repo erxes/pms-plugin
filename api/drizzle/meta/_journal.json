@@ -351,6 +351,27 @@
       "when": 1796715141481,
       "tag": "0049_cash_shifts",
       "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1796726762648,
+      "tag": "0050_foreign_cash_currencies",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1796727513924,
+      "tag": "0051_foreign_cash_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796729144817,
+      "tag": "0052_foreign_shift_counts",
+      "breakpoints": true
     }
   ]
 }

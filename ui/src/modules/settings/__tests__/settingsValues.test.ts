@@ -4,6 +4,8 @@ import { inputOf, valuesOf } from '@/settings/utils/settingsValues.ts';
 
 const saruulHouse: Settings = {
   propertyId: 'A',
+  propertyCurrency: 'MNT',
+  cashCurrencies: [],
   propertyName: 'Saruul House',
   reservationPrefix: 'RS',
   reservationNumberFormat: '{prefix}-{year}{month}{day}-{number}',
