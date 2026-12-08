@@ -18,6 +18,7 @@ const RECORDS: Record<Exclude<TimelineType, 'property'>, OwnedKind> = {
   rate_plan: 'ratePlan',
   room_type: 'roomType',
   channel: 'connection',
+  cash_shift: 'shift',
 };
 
 const isTimeline = (type: string): type is TimelineType =>

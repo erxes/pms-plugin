@@ -16,6 +16,7 @@ import { accessOf } from '#/modules/access/services/access.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { refuseOpenShifts } from '#/modules/shifts/services/shifts.ts';
 import {
   CancellationPolicy,
   changesSomething,
@@ -143,6 +144,7 @@ const update = writes(PERMISSIONS.settingsManage)
         occupancyBase: z.enum(OCCUPANCY_BASES).optional(),
         dayClosesAt: DayCloseTime.optional(),
         autoNoShow: z.boolean().optional(),
+        cashShifts: z.boolean().optional(),
         cancellationPolicy: CancellationPolicy.optional(),
         paymentMethods: OneEach(PAYMENT_METHODS)
           .min(1, 'Keep at least one payment method on')
@@ -156,6 +158,8 @@ const update = writes(PERMISSIONS.settingsManage)
   .output(Shown)
   .handler(async ({ input: { propertyId, ...changes }, context: { tx, member } }) => {
     const before = await shown(tx, propertyId);
+
+    if (changes.cashShifts === false) await refuseOpenShifts(tx, propertyId);
 
     await tx
       .update(propertySettings)

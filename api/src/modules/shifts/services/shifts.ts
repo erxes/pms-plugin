@@ -1,0 +1,277 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import type { Tx } from '#/db/client.ts';
+import type { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
+import type { MOVEMENT_KINDS } from '#/db/schema/shifts.ts';
+import { cashDrawers, drawerMovements, drawerShifts } from '#/db/schema/shifts.ts';
+import { addDays, instantIn, partsIn } from '#/lib/dates.ts';
+import { fail } from '#/lib/errors.ts';
+import { settingsFor } from '#/modules/settings/services/settings.ts';
+
+export type DrawerShiftRow = typeof drawerShifts.$inferSelect;
+
+export type ShiftRef = Pick<DrawerShiftRow, 'id'>;
+
+type Method = (typeof FOLIO_PAYMENT_METHODS)[number];
+
+type Period = { name: string; startsAt: string; endsAt: string };
+
+/**
+ * The shift time whose local window holds `now`, and the instant it ends. A night shift that
+ * ends the next morning holds both the evening and the early hours.
+ */
+export const periodAt = (periods: Period[], timezone: string, now: Date) => {
+  const { day, time } = partsIn(timezone, now);
+
+  const endOf = (period: Period) => {
+    if (period.startsAt < period.endsAt) {
+      return period.startsAt <= time && time < period.endsAt ? day : null;
+    }
+
+    if (time >= period.startsAt) return addDays(day, 1);
+
+    return time < period.endsAt ? day : null;
+  };
+
+  for (const period of periods) {
+    const endDay = endOf(period);
+
+    if (endDay !== null) {
+      return { name: period.name, endsAt: instantIn(timezone, endDay, period.endsAt) };
+    }
+  }
+
+  return null;
+};
+
+/** The shift the member holds, on any property, locked so a close waits for this work. */
+const heldBy = async (tx: Tx, member: PluginMember) => {
+  const [shift] = await tx
+    .select()
+    .from(drawerShifts)
+    .where(and(eq(drawerShifts.holderId, member.userId), isNull(drawerShifts.closedAt)))
+    .for('share');
+
+  return shift;
+};
+
+/** What each drawer should hold now its shift is closed: the cash the last shift left in it. */
+export const leftInDrawers = async (tx: Tx, drawerIds: string[]) => {
+  const rows =
+    drawerIds.length === 0
+      ? []
+      : await tx
+          .selectDistinctOn([drawerShifts.drawerId], {
+            drawerId: drawerShifts.drawerId,
+            left: drawerShifts.leftInDrawer,
+          })
+          .from(drawerShifts)
+          .where(and(inArray(drawerShifts.drawerId, drawerIds), isNotNull(drawerShifts.closedAt)))
+          .orderBy(drawerShifts.drawerId, desc(drawerShifts.closedAt));
+
+  return (drawerId: string) => rows.find((row) => row.drawerId === drawerId)?.left ?? 0;
+};
+
+/** The open shift `holderId` holds at the property, if any. */
+const openShiftAt = async (tx: Tx, holderId: string, propertyId: string) => {
+  const [shift] = await tx
+    .select({ id: drawerShifts.id })
+    .from(drawerShifts)
+    .where(
+      and(
+        eq(drawerShifts.holderId, holderId),
+        eq(drawerShifts.propertyId, propertyId),
+        isNull(drawerShifts.closedAt),
+      ),
+    )
+    .for('share');
+
+  return shift;
+};
+
+/**
+ * A gateway payment counts when its money moves: what core newly took lands on the open shift
+ * of the member who asked for it, what it handed back on the shift of the member who refunded.
+ * With no such shift open, no shift counts it.
+ */
+export const countGatewayChange = async (
+  tx: Tx,
+  orgId: string,
+  propertyId: string,
+  change: { paymentId: string; askedBy: string; refundedBy: string | null; amount: number },
+) => {
+  if (change.amount === 0) return;
+
+  const holderId = change.amount < 0 ? (change.refundedBy ?? change.askedBy) : change.askedBy;
+  const shift = await openShiftAt(tx, holderId, propertyId);
+
+  if (!shift) return;
+
+  await addMovement(tx, { orgId, userId: holderId }, shift, {
+    kind: change.amount > 0 ? 'payment' : 'refund',
+    method: 'invoice',
+    amount: change.amount,
+    paymentId: change.paymentId,
+  });
+};
+
+/**
+ * The shift money taken by `member` at the property lands on. None when the property does not
+ * use shifts; refused when the member holds no shift, or holds one at another property.
+ */
+export const requireShift = async (tx: Tx, member: PluginMember, propertyId: string) => {
+  const { cashShifts } = await settingsFor(tx, propertyId);
+
+  if (!cashShifts) return null;
+
+  const shift = await heldBy(tx, member);
+
+  if (!shift) throw fail('NO_SHIFT', 'Open a shift on a cash drawer first');
+
+  if (shift.propertyId !== propertyId) {
+    throw fail('SHIFT_ELSEWHERE', 'Your open shift is at another property', {
+      propertyId: shift.propertyId,
+    });
+  }
+
+  return shift;
+};
+
+type Actor = Pick<PluginMember, 'orgId' | 'userId'>;
+
+/**
+ * Refuses to turn cash shifts off while a shift is open at the property: its holder could no
+ * longer close it, so the cash in that drawer would never be counted.
+ */
+export const refuseOpenShifts = async (tx: Tx, propertyId: string) => {
+  const open = await tx
+    .select({ drawer: cashDrawers.name })
+    .from(drawerShifts)
+    .innerJoin(cashDrawers, eq(cashDrawers.id, drawerShifts.drawerId))
+    .where(and(eq(drawerShifts.propertyId, propertyId), isNull(drawerShifts.closedAt)))
+    .orderBy(asc(cashDrawers.name));
+
+  if (open.length > 0) {
+    throw fail('SHIFTS_IN_USE', 'Close the shifts open at this property first', {
+      drawers: open.map((row) => row.drawer),
+    });
+  }
+};
+
+export const addMovement = async (
+  tx: Tx,
+  member: Actor,
+  shift: ShiftRef,
+  movement: {
+    kind: (typeof MOVEMENT_KINDS)[number];
+    method: Method;
+    amount: number;
+    paymentId?: string;
+    note?: string;
+  },
+) => {
+  await tx.insert(drawerMovements).values({
+    orgId: member.orgId,
+    shiftId: shift.id,
+    createdBy: member.userId,
+    ...movement,
+  });
+};
+
+/** What each shift took, per method, net of what went back out. */
+export const shiftTotals = async (tx: Tx, shiftIds: string[]) => {
+  const rows =
+    shiftIds.length === 0
+      ? []
+      : await tx
+          .select({
+            shiftId: drawerMovements.shiftId,
+            method: drawerMovements.method,
+            amount: sql<number>`sum(${drawerMovements.amount})::bigint`.mapWith(Number),
+          })
+          .from(drawerMovements)
+          .where(inArray(drawerMovements.shiftId, shiftIds))
+          .groupBy(drawerMovements.shiftId, drawerMovements.method)
+          .orderBy(asc(drawerMovements.method));
+
+  return (shiftId: string) =>
+    rows.filter((row) => row.shiftId === shiftId).map(({ method, amount }) => ({ method, amount }));
+};
+
+type Totals = { method: Method; amount: number }[];
+
+/** The cash the drawer should hold: what the holder counted at the start, and the cash since. */
+export const expectedCash = (shift: Pick<DrawerShiftRow, 'openingCounted'>, totals: Totals) =>
+  shift.openingCounted +
+  totals.filter((total) => total.method === 'cash').reduce((sum, total) => sum + total.amount, 0);
+
+/** Shifts as members read them: the drawer's name, the takings and whether it ran over. */
+export const describeShifts = async (tx: Tx, shifts: DrawerShiftRow[], now = new Date()) => {
+  const totalsOf = await shiftTotals(
+    tx,
+    shifts.map((shift) => shift.id),
+  );
+
+  const drawers =
+    shifts.length === 0
+      ? []
+      : await tx
+          .select({ id: cashDrawers.id, name: cashDrawers.name })
+          .from(cashDrawers)
+          .where(
+            inArray(
+              cashDrawers.id,
+              shifts.map((shift) => shift.drawerId),
+            ),
+          );
+
+  return shifts.map((shift) => {
+    const totals = totalsOf(shift.id);
+
+    return {
+      ...shift,
+      drawerName: drawers.find((drawer) => drawer.id === shift.drawerId)?.name ?? '',
+      totals,
+      expectedCash: shift.closingExpected ?? expectedCash(shift, totals),
+      overdue: shift.closedAt === null && shift.periodEndsAt !== null && now > shift.periodEndsAt,
+    };
+  });
+};
+
+/**
+ * Takes a removed payment back off the shift it landed on, or, when that shift has closed, off
+ * the shift of the member removing it: a closed count never changes. Money that never landed on
+ * a shift, like a matched bank transfer, has nothing to take back.
+ */
+export const reverseRemoval = async (
+  tx: Tx,
+  member: PluginMember,
+  payment: { id: string; method: Method; paidAmount: number },
+  fallback: ShiftRef | null,
+) => {
+  const [movement] = await tx
+    .select({ shiftId: drawerMovements.shiftId })
+    .from(drawerMovements)
+    .where(and(eq(drawerMovements.paymentId, payment.id), eq(drawerMovements.kind, 'payment')));
+
+  if (!movement) return;
+
+  // Shares the lock a close takes, so the reversal lands before the close counts or after it,
+  // never on a shift that has already been counted.
+  const [landed] = await tx
+    .select({ id: drawerShifts.id })
+    .from(drawerShifts)
+    .where(and(eq(drawerShifts.id, movement.shiftId), isNull(drawerShifts.closedAt)))
+    .for('share');
+
+  const shift = landed ?? fallback;
+
+  if (!shift) return;
+
+  await addMovement(tx, member, shift, {
+    kind: 'removal',
+    method: payment.method,
+    amount: -payment.paidAmount,
+    paymentId: payment.id,
+  });
+};

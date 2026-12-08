@@ -19,6 +19,7 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
     P.folioView,
     P.folioCharge,
     P.paymentManage,
+    P.shiftWork,
   ];
 
   return [
@@ -95,6 +96,7 @@ const restaurantRoles = (P: typeof PERMISSIONS) => {
         P.tableBookingView,
         P.folioView,
         P.paymentManage,
+        P.shiftWork,
       ],
     },
     {
@@ -119,6 +121,8 @@ const restaurantRoles = (P: typeof PERMISSIONS) => {
         P.tableBookingManage,
         P.folioView,
         P.paymentManage,
+        P.shiftWork,
+        P.shiftManage,
         P.reportView,
       ],
     },

@@ -53,6 +53,7 @@ export const settingsSchema = (t: Translate) => {
     taxIncluded: z.boolean(),
     requireInspection: z.boolean(),
     settleAtCheckOut: z.boolean(),
+    cashShifts: z.boolean(),
     noShowCharge: z.enum(NO_SHOW),
     dayClosesAt: time.refine(
       (value) => value <= '12:00',

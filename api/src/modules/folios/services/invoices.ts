@@ -12,6 +12,7 @@ import { announcePayment } from './announce.ts';
 import { folioColumns, type FolioRow, lockFolio, paymentColumns } from '../models/model.ts';
 import { balanceChanged, totalOf } from './balances.ts';
 import { found } from '#/lib/errors.ts';
+import { countGatewayChange } from '#/modules/shifts/services/shifts.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
 
@@ -131,6 +132,14 @@ export const syncInvoice = async (
       .returning(paymentColumns);
 
     const payment = found(saved, 'payment');
+
+    await countGatewayChange(tx, orgOf, kept.folio.propertyId, {
+      paymentId: payment.id,
+      askedBy: before.createdBy,
+      refundedBy: actorUserId,
+      amount:
+        payment.paidAmount - payment.refundedAmount - (before.paidAmount - before.refundedAmount),
+    });
 
     // Money that leaves a closed folio unsettled reopens it, so what is owed is seen.
     const folio = (await totalOf(tx, kept.folio.id)).balance

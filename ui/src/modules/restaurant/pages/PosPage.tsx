@@ -24,6 +24,7 @@ import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import { OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
 import { useRegisterFullscreen } from '@/restaurant/hooks/useRegisterFullscreen.ts';
 import { CHECK_QUERY, useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
+import { ShiftBar } from '@/shifts/components/ShiftBar.tsx';
 import type { FloorTable, Outlet } from '@/restaurant/types.ts';
 
 /** The check on the screen, kept in the address so a reload stays on it. */
@@ -209,6 +210,9 @@ export const PosPage = () => {
       nav={scope.property && <OutletTabs propertyId={scope.property.id} />}
       actions={
         <>
+          {scope.property && (
+            <ShiftBar propertyId={scope.property.id} currency={scope.property.currency} />
+          )}
           <FloorPlanLink />
           <KitchenLink />
           <Button type="button" variant="outline" onClick={enter}>

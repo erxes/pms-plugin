@@ -40,6 +40,8 @@ export const RECORDS = [
   'channel_account',
   'channel_connection',
   'channel_booking',
+  'cash_drawer',
+  'shift',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -225,6 +227,7 @@ export const ERRORS = {
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
+
   GATEWAY_OFF: { status: 409, data: z.object({ gatewayId: z.string() }) },
   NO_GATEWAY: { status: 409, data: z.object({ gatewayId: z.string() }) },
   DUPLICATE_GATEWAY_KIND: { status: 400 },
@@ -265,6 +268,18 @@ export const ERRORS = {
   MTO_NOT_CONNECTED: { status: 409 },
   MTO_NO_REGISTRATION: { status: 404 },
   MTO_WEBSITE_NOT_SET: { status: 409 },
+  // Cash drawer shifts.
+  SHIFTS_OFF: { status: 409 },
+  DRAWER_OFF: { status: 409 },
+  DRAWER_IN_USE: { status: 409 },
+  SHIFTS_IN_USE: { status: 409, data: z.object({ drawers: z.array(z.string()) }) },
+  DRAWER_TAKEN: { status: 409 },
+  SHIFT_OPEN: { status: 409 },
+  SHIFT_CLOSED: { status: 409 },
+  NOT_HOLDER: { status: 403 },
+  NO_SHIFT: { status: 409 },
+  SHIFT_ELSEWHERE: { status: 409, data: z.object({ propertyId: z.string() }) },
+  NOT_ENOUGH_CASH: { status: 409, data: z.object({ cash: z.int() }) },
 } satisfies ErrorMap;
 
 export type ErrorCode = keyof typeof ERRORS;

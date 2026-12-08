@@ -13,6 +13,7 @@ import { ratePlans, rateRestrictions, rates } from '#/db/schema/rates.ts';
 import { holds, reservations, stays } from '#/db/schema/reservations.ts';
 import { outletHalls, outletItems, outlets } from '#/db/schema/restaurant.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
+import { cashDrawers, drawerShifts } from '#/db/schema/shifts.ts';
 import { tableBookings } from '#/db/schema/tableBookings.ts';
 import type { RecordKind } from '#/lib/errors.ts';
 
@@ -45,6 +46,8 @@ export const OWNED_KINDS = [
   'tableBooking',
   'connection',
   'channelBooking',
+  'drawer',
+  'shift',
 ] as const;
 
 export type OwnedKind = (typeof OWNED_KINDS)[number];
@@ -79,6 +82,8 @@ export const MISSING: Record<OwnedKind, RecordKind> = {
   tableBooking: 'table_booking',
   connection: 'channel_connection',
   channelBooking: 'channel_booking',
+  drawer: 'cash_drawer',
+  shift: 'shift',
 };
 
 /**
@@ -161,6 +166,8 @@ const LOOKUPS: Record<OwnedKind, Lookup> = {
     channelConnections,
     channelConnections.propertyId,
   ),
+  drawer: own(cashDrawers, cashDrawers.propertyId),
+  shift: own(drawerShifts, drawerShifts.propertyId),
 };
 
 /**

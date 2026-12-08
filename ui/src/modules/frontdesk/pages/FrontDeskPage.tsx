@@ -4,6 +4,7 @@ import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DeskBoard } from '@/frontdesk/components/desk/DeskBoard.tsx';
 import { reservationAdd } from '@/reservations/components/booking/ReservationAdd.tsx';
+import { ShiftBar } from '@/shifts/components/ShiftBar.tsx';
 import { DayText } from '~/components/Cells.tsx';
 import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
@@ -40,7 +41,14 @@ export const FrontDeskPage = () => {
       scope={scope}
       icon={IconDoor}
       crumbs={[{ label: t('Front desk') }]}
-      actions={scope.property && reservationAdd(scope.property)}
+      actions={
+        scope.property && (
+          <>
+            <ShiftBar propertyId={scope.property.id} currency={scope.property.currency} />
+            {reservationAdd(scope.property)}
+          </>
+        )
+      }
     >
       {(property) => <FrontDesk key={property.id} property={property} />}
     </ScopedPage>

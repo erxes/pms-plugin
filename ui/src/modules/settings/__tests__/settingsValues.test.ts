@@ -21,6 +21,7 @@ const saruulHouse: Settings = {
   noShowCharge: 'first_night',
   dayClosesAt: '04:00',
   autoNoShow: false,
+  cashShifts: false,
   occupancyBase: 'sellable',
   cancellationPolicy: [],
   paymentMethods: ['cash'],

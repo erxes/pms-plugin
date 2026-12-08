@@ -5,7 +5,7 @@ import { orpc } from '~/orpc.ts';
 export const useSettings = (propertyId: string | undefined) =>
   useQuery(orpc.settings.get.queryOptions({ input: propertyId ? { propertyId } : skipToken }));
 
-const RECORDED_METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
+export const RECORDED_METHODS = ['cash', 'card', 'bank_transfer', 'other'] as const;
 
 /** The payment methods a property takes; all of them until its settings arrive. */
 export const usePaymentMethods = (propertyId: string | undefined) => {

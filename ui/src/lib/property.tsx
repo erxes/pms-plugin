@@ -223,3 +223,10 @@ export const useTimezone = (propertyId: string | undefined) => {
 
   return data?.items.find((property) => property.id === propertyId)?.timezone;
 };
+
+/** The property's currency, in which its money is counted and shown. */
+export const usePropertyCurrency = (propertyId: string | undefined) => {
+  const { data } = useQuery(orpc.property.list.queryOptions());
+
+  return data?.items.find((property) => property.id === propertyId)?.currency;
+};

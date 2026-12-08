@@ -4,6 +4,7 @@ import { Button, cn, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
@@ -17,6 +18,8 @@ import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
 import { StaffAssignments } from '@/settings/components/staff/StaffAssignments.tsx';
 import { PermissionMatrix } from '@/settings/components/staff/PermissionMatrix.tsx';
+import { DrawersList } from '@/settings/components/shifts/DrawersList.tsx';
+import { ShiftPeriods } from '@/settings/components/shifts/ShiftPeriods.tsx';
 
 const Loading = () => (
   <div className="flex flex-col gap-4">
@@ -59,6 +62,7 @@ const Failed = ({
 
 export const SettingsPage = () => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const workplace = useWorkplace();
   const { propertyId } = workplace;
   const settings = useSettings(propertyId);
@@ -126,6 +130,13 @@ export const SettingsPage = () => {
             section.saves === 'form' && <Loading />
           )}
           {section.id === 'tax' && <ReceiptPrinting />}
+          {/* Drawers and times save at once; they show once the saved settings turn shifts on. */}
+          {section.id === 'shifts' && settings.data?.cashShifts && can('pms.shift.manage') && (
+            <>
+              <DrawersList propertyId={propertyId} />
+              <ShiftPeriods propertyId={propertyId} />
+            </>
+          )}
         </div>
       </div>
     </Page>

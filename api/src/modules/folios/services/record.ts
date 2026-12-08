@@ -6,6 +6,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { type FOLIO_PAYMENT_METHODS, folioPayments } from '#/db/schema/folios.ts';
 import type { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
+import { addMovement, type ShiftRef } from '#/modules/shifts/services/shifts.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   assertOpen,
@@ -46,6 +47,9 @@ export interface Recorded {
   idempotencyKey?: string | undefined;
 }
 
+/** How money handed back left the hotel: a card payment may go back in cash. */
+export type RefundMethod = Recorded['method'];
+
 /** Money taken by PMS or, for 'ota', by the OTA that sold the stay. */
 export interface Saved extends Omit<Recorded, 'method'> {
   method: Exclude<(typeof FOLIO_PAYMENT_METHODS)[number], 'invoice'>;
@@ -58,6 +62,8 @@ export interface Saved extends Omit<Recorded, 'method'> {
 export interface ReceiptOptions {
   receiptGroupId?: string | undefined;
   queueReceipt?: boolean;
+  /** The cash shift the money lands on, when the property uses shifts. */
+  shift?: ShiftRef | null;
 }
 
 /** Records money taken at the desk, by a method the hotel has turned on. */
@@ -83,7 +89,7 @@ export const savePayment = async (
   member: PluginMember,
   folio: FolioRow,
   input: Saved,
-  { receiptGroupId, queueReceipt = true }: ReceiptOptions = {},
+  { receiptGroupId, queueReceipt = true, shift }: ReceiptOptions = {},
 ) => {
   assertOpen(folio);
 
@@ -118,6 +124,15 @@ export const savePayment = async (
     .returning(paymentColumns);
 
   const payment = found(saved, 'payment');
+
+  if (shift) {
+    await addMovement(tx, member, shift, {
+      kind: 'payment',
+      method: input.method,
+      amount: input.amount,
+      paymentId: payment.id,
+    });
+  }
 
   if (queueReceipt) {
     await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
@@ -164,7 +179,8 @@ export const refundPayment = async (
   member: PluginMember,
   folio: FolioRow,
   payment: FolioPaymentRow,
-  input: { amount: number; reason: string },
+  input: { amount: number; reason: string; method?: RefundMethod | undefined },
+  { shift }: Pick<ReceiptOptions, 'shift'> = {},
 ) => {
   assertOpen(folio);
 
@@ -191,6 +207,15 @@ export const refundPayment = async (
     .returning(paymentColumns);
 
   const refunded = found(saved, 'payment');
+
+  if (shift) {
+    await addMovement(tx, member, shift, {
+      kind: 'refund',
+      method: input.method ?? payment.method,
+      amount: -input.amount,
+      paymentId: payment.id,
+    });
+  }
 
   // Its receipt, if it was asked for, follows: core gives back the same and replaces or returns it.
   if (payment.receiptRequestedAt) {
@@ -220,6 +245,7 @@ export const refundPayment = async (
       method: payment.method,
       amount: input.amount,
       reason: input.reason,
+      ...(input.method && { refundedIn: input.method }),
     },
   });
 

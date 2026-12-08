@@ -12,6 +12,7 @@ import { usePayCheck, type Requested } from '@/restaurant/hooks/usePayCheck.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { DoneStage } from './PayDone.tsx';
 import { Due } from './PayDue.tsx';
+import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
 import { type Method, MethodPicker, type Tender, TenderEntry, TenderList } from './PayTender.tsx';
 
 /**
@@ -181,6 +182,7 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
         <Due label={t('Change to give back')} amount={change} currency={check.currency} />
       )}
       <ErrorText error={error} />
+      <ShiftNeeded error={error} propertyId={check.propertyId} />
       {left === 0 && (
         <Button disabled={busy} onClick={act.settle}>
           {t('Take the payment')}

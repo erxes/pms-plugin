@@ -164,22 +164,6 @@ export const Cancellations = ({ version }: { version: number }) => {
           },
         }}
       />
-      <TimeRow
-        name="dayClosesAt"
-        label={t('Day closes at')}
-        hint={t(
-          'day-closes-hint',
-          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
-        )}
-      />
-      <SwitchRow
-        name="autoNoShow"
-        label={t('Mark no-shows when the day closes')}
-        hint={t(
-          'auto-no-show-hint',
-          'A confirmed guest who has not checked in by then becomes a no-show and pays the fee above.',
-        )}
-      />
     </Section>
   );
 };
@@ -233,6 +217,47 @@ export const Reports = () => {
             ),
           },
         }}
+      />
+    </Section>
+  );
+};
+
+export const CashShifts = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Section
+      id="shifts"
+      title={t('Day close and shifts')}
+      propertyDefaults
+      description={t(
+        'day-close-shifts-hint',
+        'When the day closes, and whether staff count cash on shifts. Closing records the day’s figures; a shift is one member’s time on a cash drawer.',
+      )}
+    >
+      <TimeRow
+        name="dayClosesAt"
+        label={t('Day closes at')}
+        hint={t(
+          'day-closes-hint',
+          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
+        )}
+      />
+      <SwitchRow
+        name="autoNoShow"
+        label={t('Mark no-shows when the day closes')}
+        hint={t(
+          'auto-no-show-close-hint',
+          'A confirmed guest who has not checked in by then becomes a no-show and pays the no-show fee set under Cancellations.',
+        )}
+      />
+      <SwitchRow
+        name="cashShifts"
+        label={t('Use cash shifts')}
+        hint={t(
+          'cash-shifts-switch-hint',
+          'Off: payments are taken without a shift, as before. On: add the drawers and shift times below once saved.',
+        )}
       />
     </Section>
   );

@@ -53,3 +53,20 @@ export const todayIn = (timezone: string, at = new Date()) => partsIn(timezone, 
 export const timeIn = (timezone: string, at = new Date()) => partsIn(timezone, at).time;
 
 export const dayIn = (timezone: string, at: Date) => partsIn(timezone, at).day;
+
+const asUtc = (day: string, time: string) => Date.parse(`${day}T${time}:00Z`);
+
+/** The instant the clock in `timezone` shows `time` on `day`. */
+export const instantIn = (timezone: string, day: string, time: string) => {
+  const wanted = asUtc(day, time);
+
+  const offsetAt = (at: number) => {
+    const shown = partsIn(timezone, new Date(at));
+
+    return asUtc(shown.day, shown.time) - at;
+  };
+
+  const guess = wanted - offsetAt(wanted);
+
+  return new Date(wanted - offsetAt(guess));
+};

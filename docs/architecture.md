@@ -335,6 +335,33 @@ no-show fee on that day. A closed day is locked: its charges cannot be voided an
 posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
 missed closes catches up on its latest 7 days.
 
+### Cash shifts
+
+A property turns on `cashShifts` in Settings to make each member answer for the money they take.
+Off, nothing changes. On, a manager names the property's cash drawers (a front desk, a bar) and
+its shift times (`Day 08:00–20:00`, `Night 20:00–08:00`), any length. The times only label a
+shift and mark it overdue; no shift closes on its own.
+
+A member opens a shift on a free drawer by counting the cash in it. The count is checked against
+what the last shift left in that drawer, and a difference needs a reason. One drawer holds one
+open shift, and one member holds one open shift in the workspace. While shifts are on, the front
+desk and the restaurant refuse to record, refund or remove a payment until the member holds a
+shift at that property (`NO_SHIFT`, `SHIFT_ELSEWHERE`).
+
+Every money change lands on a shift as a row in `pms_drawer_movements`: a payment, a refund
+(paid back by the method the member picks), a removal's reversal, cash in or cash out. A refund
+counts on the shift of the member who refunds. A removal reverses on the shift that took the
+payment if it is still open, else on the remover's. A gateway payment counts when core reports
+the money: on the open shift of the member who asked for it, and not at all if that shift has
+closed. Bank reconciliation, OTA prepayments and imports take no person's money, so they land on
+no shift.
+
+Closing counts the drawer again. The cash it should hold is the opening count plus the cash
+movements, and a difference needs a reason. The member says how much stays in the drawer for the
+next shift. A manager (`pms.shift.manage`) can close an absent member's shift with a reason.
+Reports › Day close lists each day's shifts by the local date they opened, so a night shift sits
+on the day it started.
+
 ## Events
 
 All sixteen events of the standard are published through `core_publish_event` in the transaction

@@ -16,7 +16,8 @@ import { NavLabel } from './NavLabel.tsx';
 import { z } from 'zod';
 import type { Outputs } from '~/lib/api.ts';
 import { useAccess } from '~/lib/access.tsx';
-import { PROPERTY_QUERY, propertySearch, useProperty } from '~/lib/property.tsx';
+import { PROPERTY_QUERY, propertySearch, useProperty, useWorkplace } from '~/lib/property.tsx';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { NAV, NAV_ENTRIES, type NavFold, type NavLink } from './nav.ts';
 import { PropertySwitcher } from './PropertySwitcher.tsx';
@@ -137,6 +138,7 @@ export const PmsSidebar = () => {
   const { can, error, loading } = useAccess();
   const waiting = useWaiting();
   const page = usePageLinks();
+  const settings = useSettings(useWorkplace().propertyId).data;
 
   if (loading) {
     return (
@@ -148,7 +150,8 @@ export const PmsSidebar = () => {
     );
   }
 
-  const allowed = (link: NavLink) => error !== null || can(link.action);
+  const allowed = (link: NavLink) =>
+    (error !== null || can(link.action)) && (!link.setting || settings?.[link.setting] === true);
 
   return (
     <Sidebar.Group variant="flush">

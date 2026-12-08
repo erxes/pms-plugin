@@ -45,6 +45,9 @@ export const PERMISSION_TEXTS = {
     'Фолиогийн төлбөрийг залруулах, хүчингүй болгох, шилжүүлэх',
   'Close and reopen folios': 'Фолио хаах, дахин нээх',
   'Ask for payments, record and refund them': 'Төлбөр нэхэмжлэх, бүртгэх, буцаан олгох',
+  'Open, count and close their own cash drawer shift': 'Өөрийн кассын ээлжийг нээх, тоолох, хаах',
+  'Manage cash drawers and shift times, see and close every shift':
+    'Касс, ээлжийн цагийг тохируулах, бүх ээлжийг харах, хаах',
   'View the overview and reports': 'Тойм ба тайлан харах',
   'Change property management settings': 'Зочид буудлын удирдлагын тохиргоо өөрчлөх',
   'Front desk': 'Хүлээн авах',

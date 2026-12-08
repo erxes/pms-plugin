@@ -7,6 +7,7 @@ import { Guests, Payments } from './SettingsLists.tsx';
 import {
   Arrivals,
   Cancellations,
+  CashShifts,
   Housekeeping,
   Numbering,
   Reports,
@@ -38,6 +39,7 @@ export const SettingsForm = ({
         <Guests />
         <Tax />
         <Payments />
+        <CashShifts />
         <Cancellations version={version} />
         <Housekeeping />
         <Reports />

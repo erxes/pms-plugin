@@ -87,6 +87,8 @@ export const PERMISSIONS = {
   folioClose: 'pms.folio.close',
   paymentManage: 'pms.payment.manage',
   reportView: 'pms.report.view',
+  shiftWork: 'pms.shift.work',
+  shiftManage: 'pms.shift.manage',
   settingsManage: 'pms.settings.manage',
   channelView: 'pms.channel.view',
   channelManage: 'pms.channel.manage',
@@ -116,6 +118,7 @@ const TIMELINES = [
   ['property', 'Property', P.view],
   ['room_type', 'Room type', P.view],
   ['channel', 'Channel connection', P.channelView],
+  ['cash_shift', 'Cash shift', P.shiftWork],
 ] as const;
 
 export type TimelineType = (typeof TIMELINES)[number][0];
@@ -272,6 +275,8 @@ export const manifest = {
     permission(P.folioClose, 'Close and reopen folios'),
     permission(P.paymentManage, 'Ask for payments, record and refund them'),
     permission(P.reportView, 'View the overview and reports'),
+    permission(P.shiftWork, 'Open, count and close their own cash drawer shift'),
+    permission(P.shiftManage, 'Manage cash drawers and shift times, see and close every shift'),
     permission(P.settingsManage, 'Change property management settings'),
     permission(P.channelView, 'View channel connections and the bookings OTAs send'),
     permission(P.channelManage, 'Connect, map and run channel connections'),

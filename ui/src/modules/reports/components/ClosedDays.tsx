@@ -1,5 +1,7 @@
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton, useFormat } from 'erxes-ui';
+import { Button, Skeleton, useFormat } from 'erxes-ui';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -7,8 +9,10 @@ import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 import { DataList } from '@/reports/components/DataList.tsx';
+import { DayShifts } from '@/reports/components/DayShifts.tsx';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
+import { useShiftsOn } from '@/shifts/hooks/useShift.ts';
 
 type Row = Outputs['day']['list']['days'][number];
 
@@ -16,7 +20,23 @@ const Count = ({ value }: { value: number }) => useFormat().number(value);
 
 const Day = ({ day }: { day: string }) => useFormat().date(`${day}T00:00:00`, 'EEE, MMM d');
 
-const columnsOf = (currency: string): Column<Row>[] => {
+/** With cash shifts on, a day opens its shifts under the table, and a second press closes them. */
+const DayToggle = ({
+  day,
+  open,
+  onToggle,
+}: {
+  day: string;
+  open: boolean;
+  onToggle: (day: string) => void;
+}) => (
+  <Button variant="ghost" size="sm" aria-expanded={open} onClick={() => onToggle(day)}>
+    {open ? <IconChevronDown aria-hidden /> : <IconChevronRight aria-hidden />}
+    <Day day={day} />
+  </Button>
+);
+
+const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<Row>[] => {
   const money = (pick: (row: Row) => number) => (row: Row) => (
     <Money amount={pick(row)} currency={currency} />
   );
@@ -24,7 +44,7 @@ const columnsOf = (currency: string): Column<Row>[] => {
   const count = (pick: (row: Row) => number) => (row: Row) => <Count value={pick(row)} />;
 
   return [
-    { header: 'Day', csv: (row) => row.day, size: 140, cell: (row) => <Day day={row.day} /> },
+    { header: 'Day', csv: (row) => row.day, size: 140, cell: dayCell },
     { header: 'Sold', align: 'end', csv: (row) => row.sold, cell: count((row) => row.sold) },
     {
       header: 'Sellable rooms',
@@ -83,6 +103,16 @@ export const ClosedDays = ({
 }) => {
   const { t } = useTranslation('pms');
   const report = useQuery(orpc.day.list.queryOptions({ input }));
+  const shiftsOn = useShiftsOn(input.propertyId);
+  const [opened, setOpened] = useState<string>();
+  const toggle = (day: string) => setOpened(opened === day ? undefined : day);
+
+  const dayCell = (row: Row) =>
+    shiftsOn ? (
+      <DayToggle day={row.day} open={opened === row.day} onToggle={toggle} />
+    ) : (
+      <Day day={row.day} />
+    );
 
   if (!report.data) {
     return report.error ? (
@@ -93,22 +123,25 @@ export const ClosedDays = ({
   }
 
   return (
-    <DataList
-      rows={report.data.days}
-      columns={columnsOf(report.data.currency)}
-      exportName="closed-days"
-      exportPeriod={input}
-      currency={report.data.currency}
-      empty={{
-        icon: FIELD_ICONS.date,
-        title: t('report-no-closed-days', 'No closed days in this period'),
-        hint: t(
-          'report-no-closed-days-hint',
-          'Each day closes on its own at the hour set in Settings; its figures show here.',
-        ),
-      }}
-      rowKey={(row) => row.day}
-      fitHeight
-    />
+    <>
+      <DataList
+        rows={report.data.days}
+        columns={columnsOf(report.data.currency, dayCell)}
+        exportName="closed-days"
+        exportPeriod={input}
+        currency={report.data.currency}
+        empty={{
+          icon: FIELD_ICONS.date,
+          title: t('report-no-closed-days', 'No closed days in this period'),
+          hint: t(
+            'report-no-closed-days-hint',
+            'Each day closes on its own at the hour set in Settings; its figures show here.',
+          ),
+        }}
+        rowKey={(row) => row.day}
+        fitHeight={!opened}
+      />
+      {shiftsOn && opened && <DayShifts propertyId={input.propertyId} day={opened} />}
+    </>
   );
 };

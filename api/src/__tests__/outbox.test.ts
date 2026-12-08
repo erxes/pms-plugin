@@ -52,6 +52,7 @@ const PAGES: Record<EntityType, string | null> = {
   guest: null,
   settings: null,
   channel: 'channels',
+  cash_shift: 'shifts',
 };
 
 describe('events published to core', () => {
