@@ -46,7 +46,10 @@ test('the desk opens a shift, takes cash on it and closes it short with a reason
 
   await pms.payment.record({ folioId: folio.id, method: 'cash', amount: 50_000_00 });
   await page.reload();
-  await page.getByRole('button', { name: 'Ээлж хаах', exact: true }).click();
+  await page
+    .locator('#main-content')
+    .getByRole('button', { name: 'Ээлж хаах', exact: true })
+    .click();
 
   const closing = page.getByRole('complementary').filter({ hasText: 'Кассанд үлдээсэн' });
 

@@ -18,8 +18,17 @@ import type { GuestDetail, PaymentMethod } from '@/settings/types/settings.ts';
 
 /** The foreign currencies the desk can take in cash, each by its code and its name. */
 const ForeignCash = ({ currency, taken }: { currency: string; taken: readonly string[] }) => {
-  const { t, i18n } = useTranslation('pms');
-  const names = new Intl.DisplayNames([i18n.language], { type: 'currency' });
+  const { t } = useTranslation('pms');
+
+  const names: Record<string, string> = {
+    CNY: t('Chinese yuan'),
+    EUR: t('Euro'),
+    GBP: t('British pound'),
+    JPY: t('Japanese yen'),
+    KRW: t('South Korean won'),
+    RUB: t('Russian ruble'),
+    USD: t('US dollar'),
+  };
 
   return (
     <ToggleList
@@ -28,7 +37,7 @@ const ForeignCash = ({ currency, taken }: { currency: string; taken: readonly st
       options={Object.fromEntries(
         foreignChoices(currency, taken).map((code): [string, Choice] => [
           code,
-          { name: code, hint: names.of(code) ?? code, icon: IconWorld },
+          { name: code, hint: names[code] ?? code, icon: IconWorld },
         ]),
       )}
     />
