@@ -66,18 +66,38 @@ const closePanel = (counted: string) =>
       currency: 'USD',
       counted,
       onCounted: () => undefined,
+      foreign: [],
+      typed: {},
+      onTyped: () => undefined,
     }),
   );
 
 const openPanel = (counted: string) =>
   renderToStaticMarkup(
     createElement(OpenShiftFields, {
-      drawers: [{ id: 'drawer-1', name: 'Front desk', expected: 50_000 }],
+      drawers: [{ id: 'drawer-1', name: 'Front desk', expected: 50_000, expectedForeign: [] }],
       currency: 'USD',
       drawerId: undefined,
       onDrawer: () => undefined,
       counted,
       onCounted: () => undefined,
+      foreign: [],
+      typed: {},
+      onTyped: () => undefined,
+    }),
+  );
+
+// The drawer is even in dollars but should hold €100.00.
+const foreignPanel = (eur: string) =>
+  renderToStaticMarkup(
+    createElement(CloseShiftFields, {
+      shift: shift({ expectedForeign: [{ currency: 'EUR', amount: 10_000 }] }),
+      currency: 'USD',
+      counted: '1700',
+      onCounted: () => undefined,
+      foreign: ['EUR'],
+      typed: { EUR: eur },
+      onTyped: () => undefined,
     }),
   );
 
@@ -118,6 +138,15 @@ describe('cash shifts', () => {
     expect(short).toContain('Say why the count differs from what the last shift left');
 
     expect(openPanel('500')).not.toContain('Say why the count differs');
+  });
+
+  it('the close panel counts each foreign currency and asks why one is short', () => {
+    const short = foreignPanel('90');
+
+    expect(short).toContain('Counted EUR');
+    expect(short).toContain('€100.00');
+    expect(short).toContain('Say why the count differs');
+    expect(foreignPanel('100')).not.toContain('Say why the count differs');
   });
 
   it('an overdue shift shows the overdue badge', () => {

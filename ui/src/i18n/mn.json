@@ -2226,5 +2226,9 @@
   "Change given": "Хариулт",
   "foreign-cash-hint": "Эдгээр валютаар авсан бэлэн мөнгийг Тохиргоо › Ханшийн өдрийн ханшаар хөрвүүлнэ. Хариултыг {{currency}}-өөр өгнө.",
   "foreign-worth-hint": "{{rate}} ханшаар {{worth}}",
-  "foreign-change-hint": "{{currency}}-өөр хариулна"
+  "foreign-change-hint": "{{currency}}-өөр хариулна",
+  "foreign-counted": "Тоолсон {{currency}}",
+  "foreign-expected-hint": "Байх ёстой: {{amount}}",
+  "foreign-left": "Касст үлдээх {{currency}}",
+  "foreign-expected": "Байх ёстой {{currency}}"
 }

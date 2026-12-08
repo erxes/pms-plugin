@@ -43,7 +43,7 @@ const MovementRow = ({ movement, shift }: { movement: Movement; shift: ShiftDeta
   return (
     <LineRow
       name={`${name(movement.kind)} · ${name(movement.method)}`}
-      amount={<Money amount={movement.amount} currency={currency} />}
+      amount={<Money amount={movement.amount} currency={movement.currency ?? currency} />}
       detail={
         <>
           <MemberName id={movement.createdBy} />

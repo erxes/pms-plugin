@@ -40,9 +40,10 @@ const Totals = ({ shift, currency }: { shift: Shift; currency: string }) => {
   const methodName = useLabel();
 
   return shift.totals.map((total, index) => (
-    <Fragment key={total.method}>
+    <Fragment key={`${total.method}-${total.currency ?? currency}`}>
       {index > 0 && ' · '}
-      {methodName(total.method)} <Money amount={total.amount} currency={currency} />
+      {methodName(total.method)}{' '}
+      <Money amount={total.amount} currency={total.currency ?? currency} />
     </Fragment>
   ));
 };
@@ -142,7 +143,15 @@ export const useDayShiftColumns = (
       size: 260,
       csv: (row) =>
         row.totals
-          .map((total) => `${methodName(total.method)} ${reportAmount(total.amount, currency)}`)
+          .map((total) =>
+            [
+              methodName(total.method),
+              total.currency,
+              reportAmount(total.amount, total.currency ?? currency),
+            ]
+              .filter((part) => part !== null)
+              .join(' '),
+          )
           .join('; '),
       cell: (row) => <Totals shift={row} currency={currency} />,
     },

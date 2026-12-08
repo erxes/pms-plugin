@@ -1,13 +1,16 @@
 import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { pick, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
+import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import type { Shift } from '@/shifts/types.ts';
+import { currenciesToCount } from '@/shifts/utils/foreignCounts.ts';
 
 const DIRECTIONS = ['in', 'out'] as const;
 
@@ -23,12 +26,19 @@ export const CashForm = ({
 }) => {
   const { t } = useTranslation('pms');
   const move = useMutation(orpc.shift.cash.mutationOptions(useAfterSave(done)));
+  const [moved, setMoved] = useState(currency);
+
+  const foreign = currenciesToCount(
+    useSettings(shift.propertyId).data?.cashCurrencies ?? [],
+    shift.expectedForeign,
+  );
 
   const save = (form: FormData) =>
     move.mutate({
       shiftId: shift.id,
       direction: pick(DIRECTIONS, text(form, 'direction'), 'in'),
-      amount: fromAmountInput(text(form, 'amount'), currency),
+      currency: moved === currency ? undefined : moved,
+      amount: fromAmountInput(text(form, 'amount'), moved),
       note: text(form, 'note'),
     });
 
@@ -49,7 +59,18 @@ export const CashForm = ({
         defaultValue="in"
         required
       />
-      <RowAmount label={t('Amount')} currency={currency} name="amount" range="positive" required />
+      {foreign.length > 0 && (
+        <RowSelect
+          label={t('Currency')}
+          icon={FIELD_ICONS.currency}
+          name="currency"
+          options={[currency, ...foreign]}
+          names={Object.fromEntries([currency, ...foreign].map((code) => [code, code]))}
+          defaultValue={currency}
+          onChange={setMoved}
+        />
+      )}
+      <RowAmount label={t('Amount')} currency={moved} name="amount" range="positive" required />
       <RowTextarea
         label={t('Note')}
         icon={FIELD_ICONS.note}
