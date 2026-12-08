@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { setRate } from '#/test/fake-rates.ts';
 import { type Client, clientAs, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 
@@ -353,5 +354,17 @@ describe('foreign cash quote', () => {
     await expect(
       client.payment.quote({ folioId, currency: 'EUR', amount: 10_000 }),
     ).rejects.toMatchObject({ code: 'CURRENCY_OFF', data: { currency: 'EUR' } });
+  });
+
+  it('refuses a member who may only view folios, for the quote and the payment', async () => {
+    const { org, folioId } = await dollarFolio();
+    const viewer = clientAs(org, [PERMISSIONS.folioView]);
+
+    await expect(
+      viewer.payment.quote({ folioId, currency: 'USD', amount: 10_000 }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      viewer.payment.record({ folioId, method: 'cash', currency: 'USD', amount: 10_000 }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
   });
 });
