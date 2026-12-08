@@ -237,7 +237,7 @@ const EVENT_FIELDS = {
     ...SHIFT_FIELDS,
     ...COUNT_FIELDS,
     field('leftInDrawer', 'Left in drawer', 'number'),
-    field('holderId', 'Shift holder'),
+    field('holderId', 'Shift holder', 'member'),
   ],
 } satisfies Record<EventType, DataField[]>;
 
