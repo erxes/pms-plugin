@@ -2,7 +2,7 @@ import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { bookingOf, connectedHotel, deliverRevision, revisionFor } from '#/test/channels.ts';
-import { setPlanAccess } from '#/test/fake-core.ts';
+import { setPlanAccess } from '#/test/fake-saas.ts';
 import { fakeChannex } from '#/test/fake-channex.ts';
 import { clientAs, daysFromNow, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, serveApi } from '#/test/jobs.ts';

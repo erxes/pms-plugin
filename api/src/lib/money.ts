@@ -6,6 +6,10 @@ const digitsOf = (currency: string) =>
 
 export const majorAmount = (minor: number, currency: string) => minor / 10 ** digitsOf(currency);
 
+/** `minor` of `from` in the smallest unit of `to`, at `rate` units of `to` for one `from`. */
+export const convert = (minor: number, from: string, rate: number, to: string) =>
+  Math.round(majorAmount(minor, from) * rate * 10 ** digitsOf(to));
+
 /** Currencies whose smallest unit is not a hundredth, by their number of decimals. */
 const UNUSUAL = Map.groupBy(
   Intl.supportedValuesOf('currency').filter((currency) => digitsOf(currency) !== 2),

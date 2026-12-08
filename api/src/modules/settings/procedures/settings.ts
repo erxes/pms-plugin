@@ -20,6 +20,7 @@ import { refuseOpenShifts } from '#/modules/shifts/services/shifts.ts';
 import {
   CancellationPolicy,
   changesSomething,
+  Currency,
   Id,
   NOTHING_TO_CHANGE,
   Percent,
@@ -146,7 +147,7 @@ const update = writes(PERMISSIONS.settingsManage)
         autoNoShow: z.boolean().optional(),
         cashShifts: z.boolean().optional(),
         cashCurrencies: z
-          .array(z.string().regex(/^[A-Z]{3}$/, 'an ISO 4217 code such as USD'))
+          .array(Currency)
           .max(10)
           .transform((codes) => [...new Set(codes)])
           .optional(),

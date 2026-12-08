@@ -24,6 +24,7 @@ import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
+import { foreignCashProcedures } from './foreignCash.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
 
@@ -219,6 +220,7 @@ const refundRecorded = writes(PERMISSIONS.paymentManage)
 export const paymentProcedures = {
   ...gatewayProcedures,
   ...invoicePaymentProcedures,
+  ...foreignCashProcedures,
   request,
   record,
   cancelRecorded,
