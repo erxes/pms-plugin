@@ -301,6 +301,18 @@ Amounts are integers in the currency's smallest unit. The price of a reservation
 nights already quoted. Room nights are posted to the folio at check-in, once each. A charge sent by
 another system with `sourceType` and `sourceId` is posted once however often it is sent.
 
+### Foreign cash
+
+A folio stays in its property's currency. A property can take cash in other currencies, listed in
+Settings › Payments (`cashCurrencies`). The desk picks the currency, types what the guest hands
+over, and PMS converts it at core's rate for the day (Settings › Exchange rates); staff cannot
+change the rate, and a day without one refuses the payment (`NO_EXCHANGE_RATE`). The payment keeps
+the foreign amount and the rate, and credits the folio the converted amount less any change, which
+is given in the property's currency. Only cash takes another currency (`FOREIGN_CASH_ONLY`). A
+refund pays back in the payment's currency at the payment's rate, and the last one clears what is
+left of it. Accounting gets the payment in its currency and the change as cash paid out in the
+property's. A cash shift counts each currency on its own, at the open and the close.
+
 ### Reports
 
 Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pickup and cancellations show
@@ -358,7 +370,8 @@ no shift.
 
 Closing counts the drawer again. The cash it should hold is the opening count plus the cash
 movements, and a difference needs a reason. The member says how much stays in the drawer for the
-next shift. A manager (`pms.shift.manage`) can close an absent member's shift with a reason.
+next shift. Foreign cash is counted the same way, one count per currency the property takes or
+the drawer holds (`COUNT_REQUIRED`), and never added to the property-currency total. A manager (`pms.shift.manage`) can close an absent member's shift with a reason.
 Reports › Day close lists each day's shifts by the local date they opened, so a night shift sits
 on the day it started.
 
