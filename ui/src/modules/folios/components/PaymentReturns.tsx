@@ -1,3 +1,4 @@
+import { foreignLeft } from '@pms/api/foreign-cash';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
@@ -92,9 +93,7 @@ export const RefundForm = ({
   const recorded = payment.method !== 'invoice';
   const saving = recorded ? refundRecorded : refund;
 
-  const left = foreign
-    ? (foreign.foreignAmount ?? 0) - foreign.foreignRefunded
-    : payment.paidAmount - payment.refundedAmount;
+  const left = foreign ? foreignLeft(foreign) : payment.paidAmount - payment.refundedAmount;
 
   // A guest who overpaid is offered what they are owed, else what the payment still holds.
   const owed = -folio.totals.balance;

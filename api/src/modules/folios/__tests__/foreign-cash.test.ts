@@ -283,7 +283,7 @@ describe('foreign cash refunds', () => {
   it('refunds no more than the folio kept of a payment with change', async () => {
     const { client, folioId } = await dollarFolio();
 
-    // $1 (₮3,450) on a ₮2,000 bill, ₮1,450 back: the folio kept ₮2,000.
+    // $1 (₮3,450) on a ₮2,000 bill, ₮1,450 back: the folio kept ₮2,000, which is 57 cents.
     const payment = await client.payment.record({
       folioId,
       method: 'cash',
@@ -294,8 +294,12 @@ describe('foreign cash refunds', () => {
 
     await expect(
       client.payment.refundRecorded({ paymentId: payment.id, amount: 100, reason: 'Left early' }),
+    ).rejects.toMatchObject({ code: 'REFUND_TOO_MUCH', data: { left: 57, currency: 'USD' } });
+
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 57, reason: 'Left early' }),
     ).resolves.toMatchObject({
-      foreignRefunded: 100,
+      foreignRefunded: 57,
       refundedAmount: 2 * NIGHT,
       status: 'refunded',
     });

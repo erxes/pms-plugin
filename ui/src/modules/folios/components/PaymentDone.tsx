@@ -19,7 +19,10 @@ export const PaymentRecorded = ({
   currency,
   done,
 }: {
-  payment: Pick<Payment, 'id' | 'folioId' | 'amount' | 'method'>;
+  payment: Pick<
+    Payment,
+    'id' | 'folioId' | 'amount' | 'method' | 'currency' | 'foreignAmount' | 'changeGiven'
+  >;
   currency: string;
   done: () => void;
 }) => {
@@ -43,7 +46,19 @@ export const PaymentRecorded = ({
       <p>
         <Money amount={payment.amount} currency={currency} />
         {` · ${label(payment.method)}`}
+        {payment.currency && payment.foreignAmount !== null && (
+          <>
+            {' · '}
+            <Money amount={payment.foreignAmount} currency={payment.currency} />
+          </>
+        )}
       </p>
+      {payment.changeGiven > 0 && (
+        <p className="font-medium">
+          {`${t('Change given')} `}
+          <Money amount={payment.changeGiven} currency={currency} />
+        </p>
+      )}
       <ConfirmedReceipts folioId={payment.folioId} paymentIds={[payment.id]} />
       <Button size="sm" onClick={done}>
         {t('Done')}
