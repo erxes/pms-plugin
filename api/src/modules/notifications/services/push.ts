@@ -9,6 +9,8 @@ const EXPO_URL = 'https://exp.host/--/api/v2/push/send';
 /** Expo takes at most this many messages in a request. */
 const BATCH = 100;
 
+const TIMEOUT_MS = 15_000;
+
 export interface PushNotice {
   title: string;
   body?: string;
@@ -33,6 +35,7 @@ const sendBatch = async (messages: { to: string }[]) => {
       ...(config.expoAccessToken ? { Authorization: `Bearer ${config.expoAccessToken}` } : {}),
     },
     body: JSON.stringify(messages),
+    signal: AbortSignal.timeout(TIMEOUT_MS),
   });
 
   if (!response.ok) throw new Error(`Expo answered ${response.status}`);
@@ -69,7 +72,16 @@ export const pushNotice = async (orgId: string, userIds: string[], notice: PushN
         priority: 'high',
       }));
 
-      gone.push(...(await sendBatch(messages)));
+      // One failed batch must not keep the phones in the others from the notice.
+      await sendBatch(messages).then(
+        (unregistered) => gone.push(...unregistered),
+        (error: unknown) => {
+          logger.warn(
+            { err: error, orgId, notice: notice.data.kind, count: batch.length },
+            'push failed',
+          );
+        },
+      );
     });
 
     await forgetDevices(orgId, gone);

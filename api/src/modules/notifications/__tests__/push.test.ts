@@ -45,8 +45,11 @@ type Tickets = (request: Push[]) => unknown[];
 
 const ok = (request: Push[]) => request.map(() => ({ status: 'ok' }));
 
+/** What Expo does with request `n` (from 1): answers with a status, or never answers. */
+type Behaviour = number | ((n: number) => number | 'hang');
+
 /** Answers Expo from `tickets` and keeps what was sent; every other fetch goes through. */
-const expo = (tickets: Tickets = ok, status = 200) => {
+const expo = (tickets: Tickets = ok, behave: Behaviour = 200) => {
   const requests: { headers: Headers; messages: Push[] }[] = [];
 
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
@@ -58,11 +61,32 @@ const expo = (tickets: Tickets = ok, status = 200) => {
 
     requests.push({ headers: new Headers(init?.headers), messages });
 
-    return new Response(JSON.stringify({ data: tickets(messages) }), { status });
+    const outcome = typeof behave === 'function' ? behave(requests.length) : behave;
+
+    if (outcome === 'hang') {
+      const signal = init?.signal;
+
+      return new Promise<Response>((_, reject) => {
+        const stop = () => reject(new Error('aborted'));
+
+        if (signal?.aborted) stop();
+
+        signal?.addEventListener('abort', stop);
+      });
+    }
+
+    return new Response(JSON.stringify({ data: tickets(messages) }), { status: outcome });
   });
 
   return requests;
 };
+
+const gone = (token: string) => (request: Push[]) =>
+  request.map(({ to }) =>
+    to === token
+      ? { status: 'error', details: { error: 'DeviceNotRegistered' } }
+      : { status: 'ok' },
+  );
 
 const notice = {
   title: 'Room 12 is ready',
@@ -127,20 +151,96 @@ describe('push to phones', () => {
   it('forgets phones Expo no longer knows', async () => {
     const org = newOrg();
 
-    expo((request) =>
-      request.map(({ to }) =>
-        to === 't2'
-          ? { status: 'error', details: { error: 'DeviceNotRegistered' } }
-          : { status: 'ok' },
-      ),
-    );
+    expo(gone('t4'));
 
-    await register(org, 'a', ['t1', 't2', 't3']);
+    await register(org, 'a', ['t1', 't2', 't3', 't4', 't5', 't6']);
     await pushNotice(org, ['a'], notice);
 
     const left = await devicesOf(org, ['a']);
 
-    expect(left.map(({ token }) => token).toSorted()).toEqual(['t1', 't3']);
+    expect(left.map(({ token }) => token).toSorted()).toEqual(['t1', 't2', 't3', 't5', 't6']);
+  });
+
+  it('forgets a phone from a later batch', async () => {
+    const org = newOrg();
+    let bad = '';
+    let batch = 0;
+
+    await register(
+      org,
+      'a',
+      Array.from({ length: 130 }, (_, index) => `t${index}`),
+    );
+
+    expo((request) => {
+      batch += 1;
+      bad = batch === 2 ? (request[5]?.to ?? '') : bad;
+
+      return request.map(({ to }, index) =>
+        batch === 2 && index === 5
+          ? { status: 'error', details: { error: 'DeviceNotRegistered' } }
+          : { status: 'ok', to },
+      );
+    });
+
+    await pushNotice(org, ['a'], notice);
+
+    const left = (await devicesOf(org, ['a'])).map(({ token }) => token);
+
+    expect(bad).not.toBe('');
+    expect(left).toHaveLength(129);
+    expect(left).not.toContain(bad);
+  });
+
+  it('goes on with the next batch when one fails, and forgets from those that worked', async () => {
+    const org = newOrg();
+    const warn = vi.spyOn(logger, 'warn');
+    let bad = '';
+
+    await register(
+      org,
+      'a',
+      Array.from({ length: 130 }, (_, index) => `t${index}`),
+    );
+
+    const requests = expo(
+      (request) => {
+        bad = request[2]?.to ?? '';
+
+        return request.map((_, index) =>
+          index === 2
+            ? { status: 'error', details: { error: 'DeviceNotRegistered' } }
+            : { status: 'ok' },
+        );
+      },
+      (n) => (n === 1 ? 500 : 200),
+    );
+
+    await pushNotice(org, ['a'], notice);
+
+    const left = (await devicesOf(org, ['a'])).map(({ token }) => token);
+
+    expect(requests.map(({ messages }) => messages.length)).toEqual([100, 30]);
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ orgId: org }), 'push failed');
+    expect(left).toHaveLength(129);
+    expect(left).not.toContain(bad);
+  });
+
+  it('gives up on an Expo that never answers', async () => {
+    const org = newOrg();
+    const warn = vi.spyOn(logger, 'warn');
+
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValue(AbortSignal.abort(new DOMException('timed out', 'TimeoutError')));
+
+    expo(ok, () => 'hang');
+
+    await register(org, 'a', ['t1']);
+    await pushNotice(org, ['a'], notice);
+
+    expect(timeout).toHaveBeenCalledWith(15_000);
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ orgId: org }), 'push failed');
   });
 
   it('keeps phones when Expo fails for another reason', async () => {
@@ -234,6 +334,7 @@ describe('push with team notifications', () => {
 
   it('a push failure leaves the notice sent', async () => {
     const warn = vi.spyOn(logger, 'warn');
+    const info = vi.spyOn(logger, 'info');
 
     expo(ok, 500);
 
@@ -245,9 +346,39 @@ describe('push with team notifications', () => {
 
     expect(answers).toEqual([204]);
     expect(sentNotifications(org)).toHaveLength(1);
+    expect(info).toHaveBeenCalledWith({ orgId: org, job: NOTIFY_JOB, done: 2 }, 'job done');
     expect(warn).toHaveBeenCalledWith(
       expect.objectContaining({ orgId: org, notice: 'pms.reservation.created', count: 2 }),
       'push failed',
     );
+  });
+
+  it('a job that Expo never answers still completes', async () => {
+    const warn = vi.spyOn(logger, 'warn');
+
+    vi.spyOn(AbortSignal, 'timeout').mockReturnValue(
+      AbortSignal.abort(new DOMException('timed out', 'TimeoutError')),
+    );
+    expo(ok, () => 'hang');
+
+    const { org } = await team();
+
+    const answers = (await runQueuedJobs(org))
+      .filter(({ name }) => name === NOTIFY_JOB)
+      .map(({ status }) => status);
+
+    expect(answers).toEqual([204]);
+    expect(warn).toHaveBeenCalledWith(expect.objectContaining({ orgId: org }), 'push failed');
+  });
+
+  it('pushes once when the same job runs again', async () => {
+    const requests = expo();
+    const { org } = await team();
+
+    await runQueuedJobs(org);
+    await runQueuedJobs(org, true);
+
+    expect(sentNotifications(org)).toHaveLength(1);
+    expect(requests).toHaveLength(1);
   });
 });

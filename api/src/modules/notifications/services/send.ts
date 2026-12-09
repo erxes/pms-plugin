@@ -141,7 +141,10 @@ const send = async (orgId: string, due: Due, actorUserId: string | null) => {
     ...(actor ? { actorUserId: actor } : {}),
   });
 
-  // Nothing new went to core (sent before): the phones were told then.
+  // Nothing new went to core (sent before): the phones were told then. Core answers with counts,
+  // not ids, so two cases stay accepted: (b) when the recipients grow between attempts, members
+  // already told are pushed again; (c) when an attempt died after core and before this push, that
+  // push is lost.
   if (created > 0) {
     await pushNotice(orgId, userIds, {
       title,

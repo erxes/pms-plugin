@@ -68,7 +68,7 @@ export const config = {
   logLevel: env.LOG_LEVEL,
   version: env.VERSION,
   tracing: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
-  /** Null: any MTO (development only). */
   expoAccessToken: env.EXPO_ACCESS_TOKEN || undefined,
+  /** Null: any MTO (development only). */
   mtoUrls: env.MTO_URLS ?? (env.NODE_ENV === 'production' ? [] : null),
 };
