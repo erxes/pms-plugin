@@ -181,6 +181,15 @@ describe("a Channex property's products and channels", () => {
   });
 });
 
+const span = (from: string, to: string) => ({ externalId: 'rp-1', from, to });
+
+const value = (from: string, to: string) => ({
+  property_id: 'p1',
+  rate_plan_id: 'rp-1',
+  date_from: from,
+  date_to: to,
+});
+
 describe('pushing to Channex', () => {
   const rate = {
     externalId: 'rp-1',
@@ -239,6 +248,23 @@ describe('pushing to Channex', () => {
           min_stay_arrival: 3,
           max_stay: 7,
         },
+      ],
+    });
+  });
+
+  it('sends only the fields a run carries', async () => {
+    const calls = answer();
+    await channex.pushRates(account, 'p1', 'USD', [
+      { ...span('2026-12-01', '2026-12-03'), minStay: 3 },
+      { ...span('2026-12-05', '2026-12-05'), rate: 9900 },
+      { ...span('2026-12-07', '2026-12-08'), rate: null },
+    ]);
+
+    expect(calls[0]?.body).toEqual({
+      values: [
+        { ...value('2026-12-01', '2026-12-03'), min_stay_arrival: 3 },
+        { ...value('2026-12-05', '2026-12-05'), rate: '99.00' },
+        { ...value('2026-12-07', '2026-12-08'), stop_sell: true },
       ],
     });
   });

@@ -33,23 +33,23 @@ import {
   loadRoomPricing,
   roomPriceFor,
 } from '#/modules/rates/services/roomPricing.ts';
-import { HORIZON_DAYS, type RateRun } from '../adapter.ts';
+import { HORIZON_DAYS, type RateNight } from '../adapter.ts';
+import { changesOf } from './runs.ts';
 
 type Kind = (typeof ARI_KINDS)[number];
-
-/** One night of an OTA rate: its price and rules, `RateRun` without its span. */
-type Priced = Omit<RateRun, 'externalId' | 'from' | 'to'>;
 
 export interface Cell<Value extends AriValue> {
   externalId: string;
   night: string;
   value: Value;
+  /** The fields that differ from what the channel manager has; all of them when it has none. */
+  changes?: Partial<Value>;
 }
 
 /** What PMS wants each OTA room and rate to show, night by night. */
 export interface Ari {
   availability: Cell<{ available: number }>[];
-  rates: Cell<Priced>[];
+  rates: Cell<RateNight>[];
 }
 
 export interface Selling {
@@ -145,7 +145,7 @@ const pricedOf = (plan: RatePlanRow, type: RoomTypeRow, prices: Prices, markupPe
   const onSale = plan.status === 'active' && type.status === 'active';
   const party = { adults: type.baseOccupancy, children: 0 };
 
-  return (night: string): Priced => {
+  return (night: string): RateNight => {
     const rule = ruleOf(prices.restrictions, {
       ratePlanId: plan.id,
       parentId: plan.parentId,
@@ -273,40 +273,29 @@ export const changedAri = async (
     .where(and(eq(channelAri.connectionId, connectionId), gte(channelAri.night, from)));
 
   const sent = new Map(
-    stored.map((cell) => [`${cell.kind}:${cell.externalId}:${cell.night}`, keyOf(cell.value)]),
+    stored.map((cell) => [`${cell.kind}:${cell.externalId}:${cell.night}`, cell.value]),
   );
 
-  const changed = <Value extends AriValue>(kind: Kind, cells: Cell<Value>[]) =>
-    cells.filter(
-      (cell) => sent.get(`${kind}:${cell.externalId}:${cell.night}`) !== keyOf(cell.value),
-    );
+  const sentOf = (kind: Kind, cell: { externalId: string; night: string }) =>
+    sent.get(`${kind}:${cell.externalId}:${cell.night}`);
 
   return {
-    availability: changed('availability', desired.availability),
-    rates: changed('rate', desired.rates),
+    availability: desired.availability.filter((cell) => {
+      const before = sentOf('availability', cell);
+
+      return before === undefined || keyOf(before) !== keyOf(cell.value);
+    }),
+    rates: desired.rates.flatMap((cell) => {
+      const before = sentOf('rate', cell);
+
+      if (before === undefined || 'available' in before) return [{ ...cell, changes: cell.value }];
+
+      const changes = changesOf(before, cell.value);
+
+      return Object.keys(changes).length === 0 ? [] : [{ ...cell, changes }];
+    }),
   };
 };
-
-/** Neighbouring nights of one room or rate with the same value go as one run. */
-export const runsOf = <Value extends AriValue>(cells: Cell<Value>[]) =>
-  cells.reduce<(Value & { externalId: string; from: string; to: string })[]>((runs, cell) => {
-    const last = runs.at(-1);
-
-    if (
-      last &&
-      last.externalId === cell.externalId &&
-      addDays(last.to, 1) === cell.night &&
-      keyOf(last) === keyOf(cell.value)
-    ) {
-      last.to = cell.night;
-
-      return runs;
-    }
-
-    runs.push({ ...cell.value, externalId: cell.externalId, from: cell.night, to: cell.night });
-
-    return runs;
-  }, []);
 
 const CHUNK = 1000;
 

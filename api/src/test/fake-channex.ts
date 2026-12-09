@@ -20,11 +20,11 @@ const Restriction = z.object({
   date_from: z.string(),
   date_to: z.string(),
   rate: z.string().optional(),
-  stop_sell: z.boolean(),
-  closed_to_arrival: z.boolean(),
-  closed_to_departure: z.boolean(),
-  min_stay_arrival: z.number(),
-  max_stay: z.number(),
+  stop_sell: z.boolean().optional(),
+  closed_to_arrival: z.boolean().optional(),
+  closed_to_departure: z.boolean().optional(),
+  min_stay_arrival: z.number().optional(),
+  max_stay: z.number().optional(),
 });
 
 const Property = z.looseObject({ title: z.string(), currency: z.string() });
