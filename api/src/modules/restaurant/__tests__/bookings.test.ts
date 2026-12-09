@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { manifest } from '#/core.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 
 /** A moment on 15 January 2030 at the test hotel, which keeps UTC. */
@@ -6,14 +7,14 @@ const at = (hour: number, minute = 0) => new Date(Date.UTC(2030, 0, 15, hour, mi
 
 const guest = { guestName: 'Bat', guestPhone: '99112233', partySize: 2 };
 
-const floor = async () => {
-  const client = clientAs(newOrg());
+const floor = async (org = newOrg()) => {
+  const client = clientAs(org);
   const place = await hotel(client);
   const outlet = await client.outlet.create({ propertyId: place.property.id, name: 'Restaurant' });
   const [one, two] = await client.outlet.addTables({ outletId: outlet.id, names: ['1', '2'] });
   const hallId = one?.hallId ?? '';
 
-  return { client, outlet, hallId, one: one?.id ?? '', two: two?.id ?? '' };
+  return { client, place, outlet, hallId, one: one?.id ?? '', two: two?.id ?? '' };
 };
 
 describe('table bookings', () => {
@@ -166,5 +167,42 @@ describe('table bookings', () => {
     await expect(client.outlet.removeHall({ id: hallId })).rejects.toMatchObject({
       code: 'TABLE_TAKEN',
     });
+  });
+
+  it('shows the front desk the day’s bookings at every outlet', async () => {
+    const org = newOrg();
+    const { client, place, hallId, one } = await floor(org);
+    const bar = await client.outlet.create({ propertyId: place.property.id, name: 'Bar' });
+    const [counter] = await client.outlet.addTables({ outletId: bar.id, names: ['B1'] });
+
+    await client.tableBooking.create({
+      hallId,
+      tableIds: [one],
+      startsAt: at(18),
+      endsAt: at(20),
+      ...guest,
+    });
+    await client.tableBooking.create({
+      hallId: counter?.hallId ?? '',
+      tableIds: [counter?.id ?? ''],
+      startsAt: at(12),
+      endsAt: at(13),
+      ...guest,
+      guestName: 'Dorj',
+    });
+
+    const frontDesk =
+      manifest.permissionSets.find((set) => set.key === 'front_desk')?.permissions ?? [];
+
+    const day = await clientAs(org, frontDesk).tableBooking.list({
+      propertyId: place.property.id,
+      from: at(0),
+      to: at(24),
+    });
+
+    expect(day.map((booking) => [booking.guestName, booking.outletName])).toEqual([
+      ['Dorj', 'Bar'],
+      ['Bat', 'Restaurant'],
+    ]);
   });
 });

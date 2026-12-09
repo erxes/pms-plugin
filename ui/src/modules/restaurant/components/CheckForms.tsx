@@ -173,7 +173,10 @@ export const ChargeToRoomForm = ({ check, done }: { check: CheckRecord; done: ()
       pending={charge.isPending}
       error={charge.error ?? missing}
       submit={t('Charge to room')}
-      next={t('charge-to-room-next', 'Each line goes on the guest’s folio, paid at check-out.')}
+      next={t(
+        'charge-to-room-next',
+        'Each line goes on the guest’s own folio, not the group’s, and is paid at check-out. The desk can move it.',
+      )}
     >
       <PickerField
         label={t('Guest')}

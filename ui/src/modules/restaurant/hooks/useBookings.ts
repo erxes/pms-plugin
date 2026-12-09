@@ -9,7 +9,7 @@ import { useTranslation } from 'react-i18next';
 import type { Outlet } from '@/restaurant/types.ts';
 
 /** Other staff book and seat tables too, so the bookings are read again now and then. */
-const REFRESH_MS = 30_000;
+export const REFRESH_MS = 30_000;
 
 export const useBooking = (id: string) =>
   useQuery(orpc.tableBooking.get.queryOptions({ input: { id }, enabled: Boolean(id) }));

@@ -28,6 +28,7 @@ import { sales, staff } from './sales.ts';
 import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
 import { categorySales } from './categorySales.ts';
+import { readiness } from './readiness.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
@@ -313,4 +314,5 @@ export const reportProcedures = {
   sales,
   categorySales,
   staff,
+  readiness,
 };

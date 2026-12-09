@@ -219,7 +219,10 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         name="toFolioId"
         options={targets.map((other) => other.id)}
         names={Object.fromEntries(
-          targets.map((other) => [other.id, `${other.number} · ${other.customerName ?? ''}`]),
+          targets.map((other) => [
+            other.id,
+            `${other.number} · ${other.customerName ?? other.groupName ?? ''}`,
+          ]),
         )}
         loading={folios.isPending}
         required

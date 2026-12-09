@@ -1,9 +1,10 @@
 import { inMajorUnits } from '#/lib/money.ts';
-import { and, asc, desc, eq, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, or, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { recordAudit } from '#/db/outbox.ts';
+import { checkLines, checks } from '#/db/schema/checks.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { FOLIO_STATUSES, folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
@@ -19,6 +20,7 @@ import {
   itemColumns,
   lockFolio,
   paymentColumns,
+  SYSTEM_SOURCES,
 } from '../models/model.ts';
 import { Totals, totalOf, totalsOf } from '../services/balances.ts';
 import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
@@ -133,7 +135,10 @@ const get = reads(PERMISSIONS.folioView)
   .input(Within.extend({ id: Id }))
   .output(
     Listed.extend({
-      items: z.array(FolioItem),
+      // The restaurant check a line came from, so the desk can open it.
+      items: z.array(
+        FolioItem.extend({ checkId: z.string().nullable(), checkNumber: z.string().nullable() }),
+      ),
       // Whether the payment gets an eBarimt receipt of its own (`receipt.issue`).
       payments: z.array(FolioPayment.extend({ receiptable: z.boolean() })),
     }),
@@ -158,8 +163,25 @@ const get = reads(PERMISSIONS.folioView)
       ...folio,
       totals: await totalOf(tx, input.id),
       items: await tx
-        .select(itemColumns)
+        .select({ ...itemColumns, checkId: checks.id, checkNumber: checks.number })
         .from(folioItems)
+        .leftJoin(
+          checkLines,
+          and(
+            eq(folioItems.sourceType, SYSTEM_SOURCES.checkLine),
+            eq(checkLines.id, folioItems.sourceId),
+          ),
+        )
+        .leftJoin(
+          checks,
+          or(
+            eq(checks.id, checkLines.checkId),
+            and(
+              eq(folioItems.sourceType, SYSTEM_SOURCES.discount),
+              eq(checks.id, folioItems.sourceId),
+            ),
+          ),
+        )
         .where(eq(folioItems.folioId, input.id))
         .orderBy(asc(folioItems.serviceDate), asc(folioItems.createdAt), asc(folioItems.id)),
       payments: payments.map((payment) => ({
