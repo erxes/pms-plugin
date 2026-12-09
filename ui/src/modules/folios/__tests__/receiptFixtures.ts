@@ -39,7 +39,6 @@ export const receipt = (change: Partial<Receipt> = {}): Receipt => ({
   totalCityTax: 0,
   billId: 'BILL-1',
   billDate: null,
-  lottery: null,
   qrData: null,
   error: null,
   inactiveAt: null,
