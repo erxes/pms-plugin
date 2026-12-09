@@ -159,7 +159,11 @@ export const RatePlanForm = ({
     const status = RATE_PLAN_STATUSES.find((one) => one === text(form, 'status'));
 
     if (!plan) {
-      return create.mutateAsync({ propertyId: text(form, 'propertyId'), status, ...fieldsOf(form) });
+      return create.mutateAsync({
+        propertyId: text(form, 'propertyId'),
+        status,
+        ...fieldsOf(form),
+      });
     }
 
     const saved = await update.mutateAsync({ id: plan.id, ...fieldsOf(form) });
@@ -177,11 +181,7 @@ export const RatePlanForm = ({
       error={error}
       readOnly={readOnly}
       submit={plan ? undefined : t('Create rate plan')}
-      next={
-        plan
-          ? undefined
-          : t('rate-plan-next', 'Next: add its prices per room type.')
-      }
+      next={plan ? undefined : t('rate-plan-next', 'Next: add its prices per room type.')}
     >
       <RowsNameCode name={plan?.name} code={plan?.code} />
       {!plan && <PropertyInput value={scope} />}

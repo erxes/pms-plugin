@@ -163,6 +163,7 @@ describe('what a property lacks to list on an OTA', () => {
       propertyId: property.id,
       code: 'BAR',
       name: 'Best available',
+      status: 'draft',
     });
 
     await client.rate.create({ ratePlanId: draft.id, roomTypeId: roomType.id, amount: NIGHT });
@@ -203,7 +204,7 @@ describe('the listing pack', () => {
 
     await client.rate.create({ ratePlanId: own.id, roomTypeId: place.roomType.id, amount: 90_000 });
     await client.ratePlan.setStatus({ id: own.id, status: 'active' });
-    await client.ratePlan.create({ propertyId, code: 'OLD', name: 'Draft plan' });
+    await client.ratePlan.create({ propertyId, code: 'OLD', name: 'Draft plan', status: 'draft' });
 
     const pack = await client.channelListing.pack({ propertyId });
 

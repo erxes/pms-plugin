@@ -19,10 +19,12 @@ describe('the status a new rate plan starts in', () => {
   it('starts draft for a member who may not publish, and refuses an active one', async () => {
     const orgId = newOrg();
     const { property } = await hotel(clientAs(orgId));
+
     const editor = clientAs(
       orgId,
       ALL.filter((action) => action !== PERMISSIONS.ratePublish),
     );
+
     const fields = { propertyId: property.id, name: 'Members' };
 
     await expect(editor.ratePlan.create({ ...fields, code: 'MEM' })).resolves.toMatchObject({

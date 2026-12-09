@@ -151,6 +151,7 @@ describe('room type "from" price on the website', () => {
       name: 'Members',
       parentId: place.plan.id,
       adjustPercent: -50,
+      status: 'draft',
     });
 
     // A draft plan is not on sale.
