@@ -84,9 +84,13 @@ test('a new hotel’s overview lists what it lacks before its first booking', as
     name: 'Стандарт',
   });
 
-  const plan = await pms.ratePlan.create({ propertyId: property.id, code: 'BAR', name: 'Үндсэн' });
+  const plan = await pms.ratePlan.create({
+    propertyId: property.id,
+    code: 'BAR',
+    name: 'Үндсэн',
+    status: 'draft',
+  });
 
-  await pms.ratePlan.setStatus({ id: plan.id, status: 'draft' });
   await pms.rate.create({ ratePlanId: plan.id, roomTypeId: type.id, amount: 100_000_00 });
 
   await page.goto(`/pms/overview?property=${property.id}`);

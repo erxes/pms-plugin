@@ -65,9 +65,9 @@ describe('readiness', () => {
       propertyId: property.id,
       code: 'BAR',
       name: 'Best available',
+      status: 'draft',
     });
 
-    await client.ratePlan.setStatus({ id: plan.id, status: 'draft' });
     await client.rate.create({ ratePlanId: plan.id, roomTypeId: type.id, amount: NIGHT });
 
     expect(await client.report.readiness({ propertyId: property.id })).toMatchObject({

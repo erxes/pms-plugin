@@ -108,7 +108,9 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
   await expectMongolian(page);
   await tsuivanLine.getByRole('button', { name: `Чек ${check?.number ?? ''}` }).click();
 
-  const checkPanel = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
+  const checkPanel = page
+    .getByRole('complementary')
+    .filter({ has: page.getByRole('heading', { name: 'Чекэнд', level: 3 }) });
 
   await expect(checkPanel).toContainText(check?.number ?? '');
   await expect(checkPanel).toContainText('Хаагдсан');
