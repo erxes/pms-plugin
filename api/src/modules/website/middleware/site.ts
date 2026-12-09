@@ -7,7 +7,7 @@ import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
 import { ERRORS, fail } from '#/lib/errors.ts';
 import type { WebsiteGroup } from '../procedures/access.ts';
-import { type Plan, planOf } from '../rules/plan.ts';
+import { type Plan, planOf } from '#/lib/plan.ts';
 
 /** A website's request: its organisation and what it may do, from its portal, and the guest if signed in. */
 export interface Site {

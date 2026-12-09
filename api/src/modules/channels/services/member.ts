@@ -2,7 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 import { CHANNEL_ACTOR } from '#/lib/actors.ts';
 import { fail } from '#/lib/errors.ts';
-import { planOf } from '#/modules/website/rules/plan.ts';
+import { planOf } from '#/lib/plan.ts';
 
 // An OTA booking is sold and paid on the OTA, so its channel takes it as it is: at the OTA's
 // price, without a fee when the OTA cancels it.

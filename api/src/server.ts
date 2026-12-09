@@ -1,4 +1,9 @@
-import { bearerOf, verifyPluginSession } from '@erxes/plugin-sdk';
+import {
+  bearerOf,
+  type PluginMember,
+  verifyErxesAccessToken,
+  verifyPluginSession,
+} from '@erxes/plugin-sdk';
 import { pluginOpenApi, pluginRestHandler } from '@erxes/plugin-sdk/openapi';
 import { onError } from '@orpc/server';
 import { BodyLimitPlugin, RPCHandler } from '@orpc/server/node';
@@ -11,6 +16,7 @@ import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
 import { timelinesRouter } from '#/modules/access/http/timelines.ts';
+import { planOf } from '#/lib/plan.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
 import { channelsRouter } from '#/modules/channels/http/webhook.ts';
 import { MTO_IN_PATH, mtoInApi } from '#/modules/mto/http/provision.ts';
@@ -61,22 +67,52 @@ const portalDoc = pluginOpenApi(websiteRouter, {
 
 const docs = { member: memberDoc, portal: portalDoc };
 
-/** The member behind a request from the plugin UI, or null without a valid session token. */
-const memberOf = async (authorization: string | undefined) => {
+/**
+ * The member behind a request, or null without a valid token: a session token from the plugin
+ * UI, or, where `allowAccessToken` is set, an access token from signing in with erxes (a mobile
+ * app). The latter carries no plan, so core is asked for it.
+ */
+const memberOf = async (
+  authorization: string | undefined,
+  { allowAccessToken }: { allowAccessToken: boolean },
+): Promise<PluginMember | null> => {
   const token = bearerOf(authorization);
 
   if (!token) return null;
 
-  return verifyPluginSession(token, { coreUrl: config.coreUrl, plugin: PLUGIN }).catch(
-    notVerified('A session token'),
-  );
+  // An access token is no session token, so a miss here is only logged where none follows.
+  const session = await verifyPluginSession(token, {
+    coreUrl: config.coreUrl,
+    plugin: PLUGIN,
+  }).catch((error: unknown) => (allowAccessToken ? null : notVerified('A session token')(error)));
+
+  if (session || !allowAccessToken) return session;
+
+  const signIn = await verifyErxesAccessToken(token, {
+    coreUrl: config.coreUrl,
+    plugin: PLUGIN,
+  }).catch(notVerified('An access token'));
+
+  if (!signIn) return null;
+
+  const plan = await planOf(signIn.orgId);
+
+  return {
+    ...signIn,
+    ...plan,
+    canChange: () => plan.access === 'full' || plan.access === 'warning',
+  };
 };
 
 /** Runs `handler`'s procedures at `prefix` for the member a session token signs in. */
 const signedIn =
-  (prefix: `/${string}`, handler: typeof rpc | typeof rest): express.RequestHandler =>
+  (
+    prefix: `/${string}`,
+    handler: typeof rpc | typeof rest,
+    { allowAccessToken }: { allowAccessToken: boolean },
+  ): express.RequestHandler =>
   async (req, res, next) => {
-    const member = await memberOf(req.headers.authorization);
+    const member = await memberOf(req.headers.authorization, { allowAccessToken });
 
     if (!member) {
       res.status(401).json({ message: 'Send a session token for this plugin from core' });
@@ -138,8 +174,8 @@ export const createApp = (log = logger) => {
 
   // A 5-minute session token core issued for this member and plugin: erxes-ui's pluginFetch
   // adds it, and a script gets one from core with an API key.
-  app.use('/api/rpc', signedIn('/api/rpc', rpc));
-  app.use('/api/v1', signedIn('/api/v1', rest));
+  app.use('/api/rpc', signedIn('/api/rpc', rpc, { allowAccessToken: false }));
+  app.use('/api/v1', signedIn('/api/v1', rest, { allowAccessToken: true }));
 
   if (config.uiDir) app.use('/ui', express.static(config.uiDir));
 
