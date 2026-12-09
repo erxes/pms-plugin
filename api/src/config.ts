@@ -50,6 +50,8 @@ const Env = z.object({
    * outside production, none in production.
    */
   MTO_URLS: HttpsList.optional(),
+  /** Expo's push access token. Unset: pushes go out unauthenticated, which Expo allows. */
+  EXPO_ACCESS_TOKEN: z.string().optional(),
 });
 
 const env = Env.parse(process.env);
@@ -67,5 +69,6 @@ export const config = {
   version: env.VERSION,
   tracing: Boolean(env.OTEL_EXPORTER_OTLP_ENDPOINT),
   /** Null: any MTO (development only). */
+  expoAccessToken: env.EXPO_ACCESS_TOKEN || undefined,
   mtoUrls: env.MTO_URLS ?? (env.NODE_ENV === 'production' ? [] : null),
 };
