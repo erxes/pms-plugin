@@ -56,30 +56,45 @@ export const pushAvailability = async (
   return pushedOf(answer);
 };
 
+/** Only the fields the run carries, so Channex sees a delta rather than a snapshot. */
+const restrictionOf = (run: RateRun, currency: string) => ({
+  ...(run.rate === undefined || run.rate === null
+    ? {}
+    : { rate: decimalAmount(run.rate, currency) }),
+  ...(run.stopSell === undefined && run.rate !== null
+    ? {}
+    : { stop_sell: run.stopSell === true || run.rate === null }),
+  ...(run.closedToArrival === undefined ? {} : { closed_to_arrival: run.closedToArrival }),
+  ...(run.closedToDeparture === undefined ? {} : { closed_to_departure: run.closedToDeparture }),
+  ...(run.minStay === undefined ? {} : { min_stay_arrival: Math.max(run.minStay, 1) }),
+  ...(run.maxStay === undefined ? {} : { max_stay: run.maxStay ?? 0 }),
+});
+
 export const pushRates = async (
   account: Account,
   externalPropertyId: string,
   currency: string,
   runs: RateRun[],
 ) => {
-  if (runs.length === 0) return NOTHING;
+  const values = runs.flatMap((run) => {
+    const fields = restrictionOf(run, currency);
 
-  const answer = await send(account, '/restrictions', Answer, {
-    method: 'POST',
-    body: {
-      values: runs.map((run) => ({
+    return [
+      {
         property_id: externalPropertyId,
         rate_plan_id: run.externalId,
         date_from: run.from,
         date_to: run.to,
-        ...(run.rate === null ? {} : { rate: decimalAmount(run.rate, currency) }),
-        stop_sell: run.stopSell || run.rate === null,
-        closed_to_arrival: run.closedToArrival,
-        closed_to_departure: run.closedToDeparture,
-        min_stay_arrival: Math.max(run.minStay, 1),
-        max_stay: run.maxStay ?? 0,
-      })),
-    },
+        ...fields,
+      },
+    ];
+  });
+
+  if (values.length === 0) return NOTHING;
+
+  const answer = await send(account, '/restrictions', Answer, {
+    method: 'POST',
+    body: { values },
   });
 
   return pushedOf(answer);

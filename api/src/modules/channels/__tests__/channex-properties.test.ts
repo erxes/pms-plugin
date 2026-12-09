@@ -243,6 +243,40 @@ describe('pushing to Channex', () => {
     });
   });
 
+  it('sends only the fields a run carries', async () => {
+    const calls = answer();
+    await channex.pushRates(account, 'p1', 'USD', [
+      { externalId: 'rp-1', from: '2026-12-01', to: '2026-12-03', minStay: 3 },
+      { externalId: 'rp-1', from: '2026-12-05', to: '2026-12-05', rate: 9900 },
+      { externalId: 'rp-1', from: '2026-12-07', to: '2026-12-08', rate: null },
+    ]);
+    expect(calls[0]?.body).toEqual({
+      values: [
+        {
+          property_id: 'p1',
+          rate_plan_id: 'rp-1',
+          date_from: '2026-12-01',
+          date_to: '2026-12-03',
+          min_stay_arrival: 3,
+        },
+        {
+          property_id: 'p1',
+          rate_plan_id: 'rp-1',
+          date_from: '2026-12-05',
+          date_to: '2026-12-05',
+          rate: '99.00',
+        },
+        {
+          property_id: 'p1',
+          rate_plan_id: 'rp-1',
+          date_from: '2026-12-07',
+          date_to: '2026-12-08',
+          stop_sell: true,
+        },
+      ],
+    });
+  });
+
   it('returns the dates Channex refused, from its warnings', async () => {
     answer({
       meta: {

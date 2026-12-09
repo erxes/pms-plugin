@@ -70,19 +70,17 @@ interface Push {
   connection: ConnectionRow;
 }
 
-type Run<Value> = Value & { externalId: string; from: string; to: string };
-
 /** Sends one kind of change and records what happened; null when nothing changed. */
-const send = async <Value extends AriValue>(
+const send = async <Value extends AriValue, Run>(
   { tx, orgId, connection }: Push,
   kind: (typeof ARI_KINDS)[number],
   cells: Cell<Value>[],
-  call: (runs: Run<Value>[]) => Promise<PushAnswer>,
+  runs: Run[],
+  call: (runs: Run[]) => Promise<PushAnswer>,
 ) => {
   if (cells.length === 0) return null;
 
   const started = Date.now();
-  const runs = runsOf(cells);
   const sent = await attempt(() => call(runs));
 
   await logMessage(tx, orgId, connection.id, {
@@ -113,14 +111,23 @@ const sendAll = async (
   const channel = ADAPTERS[adapter];
   const { externalId } = push.connection;
 
-  const availability = await send(push, 'availability', changed.availability, (runs) =>
-    channel.pushAvailability(account, externalId, runs),
+  const availability = await send(
+    push,
+    'availability',
+    changed.availability,
+    runsOf(changed.availability, (cell) => cell.value),
+    (runs) => channel.pushAvailability(account, externalId, runs),
   );
 
   if (availability && failed(availability)) return availability;
 
-  const rates = await send(push, 'rate', changed.rates, (runs) =>
-    channel.pushRates(account, externalId, currency, runs),
+  // Only the fields that changed, so a new price doesn't resend every restriction.
+  const rates = await send(
+    push,
+    'rate',
+    changed.rates,
+    runsOf(changed.rates, (cell) => cell.changes ?? cell.value),
+    (runs) => channel.pushRates(account, externalId, currency, runs),
   );
 
   return rates && failed(rates) ? rates : null;

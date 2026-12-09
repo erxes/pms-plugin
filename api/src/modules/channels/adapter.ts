@@ -88,11 +88,8 @@ export interface AvailabilityRun {
   available: number;
 }
 
-/** A price in minor units, or null when the night has none and is closed. */
-export interface RateRun {
-  externalId: string;
-  from: string;
-  to: string;
+/** One night of an OTA rate: a price in minor units, or null when it has none and is closed. */
+export interface RateNight {
   rate: number | null;
   stopSell: boolean;
   closedToArrival: boolean;
@@ -100,6 +97,12 @@ export interface RateRun {
   minStay: number;
   maxStay: number | null;
 }
+
+/**
+ * Nights from `from` to `to` and the fields of theirs that changed: Channex wants only those,
+ * so a run carries every field only when the channel manager has none of them yet.
+ */
+export type RateRun = Partial<RateNight> & { externalId: string; from: string; to: string };
 
 /** A value the channel manager accepted the call for but refused to store. */
 export interface Refusal {

@@ -95,14 +95,22 @@ describe('the nights PMS offers an OTA', () => {
   });
 
   it('sends the longer minimum stay and the shorter maximum of the plan and a restriction', async () => {
-    const { org, client, key, place } = await setUp();
+    const hotel = await setUp();
+    const { org, client, key, place } = hotel;
     const sent = channexOf(key);
 
     await client.ratePlan.update({ id: place.plan.id, minStay: 2, maxStay: 10 });
     await runQueuedJobs(org);
 
     expect(sent.restrictions.at(-1)).toEqual([
-      run(daysFromNow(0), LAST, { min_stay_arrival: 2, max_stay: 10, stop_sell: false }),
+      {
+        property_id: hotel.connection.externalId,
+        rate_plan_id: hotel.ratePlanId,
+        date_from: daysFromNow(0),
+        date_to: LAST,
+        min_stay_arrival: 2,
+        max_stay: 10,
+      },
     ]);
 
     await client.restriction.create({
@@ -129,7 +137,13 @@ describe('the nights PMS offers an OTA', () => {
 
     expect(sent.restrictions.at(-1)).toEqual([
       run(daysFromNow(5), daysFromNow(6), { min_stay_arrival: 3, max_stay: 5 }),
-      run(LAST, LAST, { closed_to_arrival: true, min_stay_arrival: 2, max_stay: 10 }),
+      {
+        property_id: hotel.connection.externalId,
+        rate_plan_id: hotel.ratePlanId,
+        date_from: LAST,
+        date_to: LAST,
+        closed_to_arrival: true,
+      },
     ]);
   });
 });

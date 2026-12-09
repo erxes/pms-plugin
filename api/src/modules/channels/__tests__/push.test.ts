@@ -79,7 +79,15 @@ describe('pushing availability and rates', () => {
     await runQueuedJobs(org);
 
     expect(sent.restrictions.slice(1)).toEqual([
-      [rates(daysFromNow(10), daysFromNow(12), { rate: '1500.00' })],
+      [
+        {
+          property_id: connection.externalId,
+          rate_plan_id: ratePlanId,
+          date_from: daysFromNow(10),
+          date_to: daysFromNow(12),
+          rate: '1500.00',
+        },
+      ],
     ]);
     expect(sent.availability).toHaveLength(1);
 
@@ -119,7 +127,7 @@ describe('pushing availability and rates', () => {
   });
 
   it('stops sale on the OTAs only for a channel restriction', async () => {
-    const { org, client, key, place } = await setUp();
+    const { org, client, key, place, connection, ratePlanId } = await setUp();
 
     await client.restriction.create({
       propertyId: place.property.id,
@@ -134,7 +142,13 @@ describe('pushing availability and rates', () => {
     await runQueuedJobs(org);
 
     expect(channexOf(key).restrictions.at(-1)).toEqual([
-      rates(daysFromNow(5), daysFromNow(5), { rate: '1000.00', stop_sell: true }),
+      {
+        property_id: connection.externalId,
+        rate_plan_id: ratePlanId,
+        date_from: daysFromNow(5),
+        date_to: daysFromNow(5),
+        stop_sell: true,
+      },
     ]);
 
     const { items } = await client.availability.search(stayOf(place, 5, 6));
