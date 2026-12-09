@@ -76,7 +76,7 @@ const resync = (org: string, invoice: FakeInvoice) => {
     invoice.id,
     kept > 0
       ? { totalAmount: kept, totalVat: Math.round(kept / 11) }
-      : { kind: 'return', totalAmount: active.totalAmount, lottery: null, qrData: null },
+      : { kind: 'return', totalAmount: active.totalAmount, qrData: null },
   );
 };
 

@@ -7,7 +7,7 @@ import { type Tx, uniqueViolation } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { properties } from '#/db/schema/property.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
-import { reads, writes } from '#/orpc.ts';
+import { needs, reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
@@ -153,17 +153,21 @@ const create = writes(PERMISSIONS.rateManage)
   .use(inProperty())
   .route({
     summary:
-      'Create a rate plan for a property: stay limits in nights, deposit %, or derived from a parent by a %',
+      'Create a rate plan for a property: stay limits in nights, deposit %, or derived from a parent by a %; it starts active when the member may publish rates, otherwise draft',
   })
-  .input(Fields.extend({ propertyId: Id }))
+  .input(Fields.extend({ propertyId: Id, status: z.enum(RATE_PLAN_STATUSES).optional() }))
   .output(RatePlan)
   .handler(async ({ input, context: { tx, member } }) => {
     await loadProperty(tx, input.propertyId);
     await assertPlan(tx, input);
 
+    const status = input.status ?? (member.can(PERMISSIONS.ratePublish) ? 'active' : 'draft');
+
+    if (status !== 'draft') needs(member, PERMISSIONS.ratePublish, 'create an active rate plan');
+
     const [saved] = await tx
       .insert(ratePlans)
-      .values({ ...input, orgId: member.orgId, createdBy: member.userId })
+      .values({ ...input, status, orgId: member.orgId, createdBy: member.userId })
       .returning(ratePlanColumns)
       .catch(codeTaken(input.code));
 

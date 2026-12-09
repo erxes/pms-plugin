@@ -17,7 +17,10 @@ import { askAgain, queuePaymentReceipt, syncPaymentReceipt } from '../services/p
 import { receiptable } from '../services/receiptGroups.ts';
 import { invoiceOf } from './invoicePayments.ts';
 
-/** A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. */
+/**
+ * A folio payment's eBarimt receipt, as core issued it; core sends dates as ISO strings. Core
+ * lists no lottery number: only a printed receipt carries it.
+ */
 const Receipt = z.object({
   id: z.string(),
   // Null for a receipt core recorded without an invoice of its own.
@@ -33,7 +36,6 @@ const Receipt = z.object({
   totalCityTax: z.int(),
   billId: z.string().nullable(),
   billDate: z.string().nullable(),
-  lottery: z.string().nullable(),
   qrData: z.string().nullable(),
   error: z.string().nullable(),
   inactiveAt: z.string().nullable(),

@@ -76,13 +76,10 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
 };
 
 const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
-  const { t } = useTranslation('pms');
-
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <StatusBadge status={receipt.inactiveAt ? 'cancelled' : receipt.status} />
       {buyerOf(receipt) && <span className="truncate">{buyerOf(receipt)}</span>}
-      {receipt.lottery && <span>{`${t('Lottery')} ${receipt.lottery}`}</span>}
       {/* Core's words, often English, after the member's own sentence, as on the payment's row. */}
       {receipt.error && (
         <span

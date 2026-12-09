@@ -1,5 +1,43 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { clientAs, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { PERMISSIONS } from '#/core.ts';
+import { ALL, clientAs, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+
+describe('the status a new rate plan starts in', () => {
+  it('starts active for a member who may publish rates, and draft when asked', async () => {
+    const client = clientAs(newOrg());
+    const { property } = await hotel(client);
+    const fields = { propertyId: property.id, name: 'Members' };
+
+    await expect(client.ratePlan.create({ ...fields, code: 'MEM' })).resolves.toMatchObject({
+      status: 'active',
+    });
+    await expect(
+      client.ratePlan.create({ ...fields, code: 'DRAFT', status: 'draft' }),
+    ).resolves.toMatchObject({ status: 'draft' });
+  });
+
+  it('starts draft for a member who may not publish, and refuses an active one', async () => {
+    const orgId = newOrg();
+    const { property } = await hotel(clientAs(orgId));
+
+    const editor = clientAs(
+      orgId,
+      ALL.filter((action) => action !== PERMISSIONS.ratePublish),
+    );
+
+    const fields = { propertyId: property.id, name: 'Members' };
+
+    await expect(editor.ratePlan.create({ ...fields, code: 'MEM' })).resolves.toMatchObject({
+      status: 'draft',
+    });
+    await expect(
+      editor.ratePlan.create({ ...fields, code: 'LIVE', status: 'active' }),
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: PERMISSIONS.ratePublish },
+    });
+  });
+});
 
 describe('derived rate plans', () => {
   it('refuses a parent for a plan that other plans derive from', async () => {

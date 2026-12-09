@@ -39,7 +39,6 @@ type FakeReceipt = Pick<
   | 'totalCityTax'
   | 'billId'
   | 'billDate'
-  | 'lottery'
   | 'qrData'
   | 'error'
   | 'inactiveAt'
@@ -368,7 +367,6 @@ export const issueReceipt = (org: string, invoiceId: string, fields: Partial<Fak
     totalCityTax: 0,
     billId: `BILL-${data.receipts.length + 1}`,
     billDate: now,
-    lottery: 'AA 12345678',
     qrData: 'qr',
     error: null,
     inactiveAt: null,

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowsNameCode } from '~/components/NameCode.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -12,7 +13,7 @@ import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { PolicyFields } from './PolicyFields.tsx';
 import type { Plan } from '@/rates/types/plan.ts';
-import { MEAL_PLANS, NONE } from '@/rates/constants/rateOptions.ts';
+import { MEAL_PLANS, NONE, RATE_PLAN_STATUSES } from '@/rates/constants/rateOptions.ts';
 import { fieldsOf } from '@/rates/utils/ratePlanFields.ts';
 
 const Details = ({ plan, hideDescription }: { plan?: Plan; hideDescription?: boolean }) => {
@@ -143,17 +144,33 @@ export const RatePlanForm = ({
   onCancel?: () => void;
 }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const { property } = usePropertyAtOpen();
   const after = useAfterChange(onSaved);
   const create = useMutation(orpc.ratePlan.create.mutationOptions(after));
   const update = useMutation(orpc.ratePlan.update.mutationOptions(after));
-  const { error, isPending } = plan ? update : create;
+  const setStatus = useMutation(orpc.ratePlan.setStatus.mutationOptions(after));
+  const error = plan ? (update.error ?? setStatus.error) : create.error;
+  const isPending = create.isPending || update.isPending || setStatus.isPending;
   const scope = plan?.propertyId ?? propertyId ?? property?.id;
+  const publish = can('pms.rate.publish');
 
-  const save = (form: FormData) => {
-    if (plan) return update.mutateAsync({ id: plan.id, ...fieldsOf(form) });
+  const save = async (form: FormData) => {
+    const status = RATE_PLAN_STATUSES.find((one) => one === text(form, 'status'));
 
-    return create.mutateAsync({ propertyId: text(form, 'propertyId'), ...fieldsOf(form) });
+    if (!plan) {
+      return create.mutateAsync({
+        propertyId: text(form, 'propertyId'),
+        status,
+        ...fieldsOf(form),
+      });
+    }
+
+    const saved = await update.mutateAsync({ id: plan.id, ...fieldsOf(form) });
+
+    if (!status || status === plan.status) return saved;
+
+    return setStatus.mutateAsync({ id: plan.id, status });
   };
 
   return (
@@ -164,14 +181,19 @@ export const RatePlanForm = ({
       error={error}
       readOnly={readOnly}
       submit={plan ? undefined : t('Create rate plan')}
-      next={
-        plan
-          ? undefined
-          : t('rate-plan-next', 'Next: add its prices per room type, then publish it.')
-      }
+      next={plan ? undefined : t('rate-plan-next', 'Next: add its prices per room type.')}
     >
       <RowsNameCode name={plan?.name} code={plan?.code} />
       {!plan && <PropertyInput value={scope} />}
+      {publish && (
+        <RowSelect
+          label={t('Status')}
+          icon={FIELD_ICONS.status}
+          name="status"
+          options={RATE_PLAN_STATUSES}
+          defaultValue={plan?.status ?? 'active'}
+        />
+      )}
       <Details plan={plan} hideDescription={hideDescription} />
       <Derivation key={scope} plan={plan} propertyId={scope} />
       <Policy plan={plan} />

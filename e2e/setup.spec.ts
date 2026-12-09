@@ -62,7 +62,7 @@ test('the desk opens a property and its contact details stay saved', async ({ pa
   await expect(description.getByRole('button', { name: 'Хадгалах' })).toHaveCount(0);
 });
 
-test('a new room type gets a price in a new rate plan that goes live', async ({
+test('a new room type gets a price in a new rate plan that starts live', async ({
   page,
   pms,
   hotel,
@@ -93,7 +93,7 @@ test('a new room type gets a price in a new rate plan that goes live', async ({
 
   const panel = page.getByRole('complementary').last();
 
-  await expect(panel).toContainText('Ноорог');
+  await expect(panel).toContainText('Идэвхтэй');
   await panel.getByRole('tab', { name: 'Үнэ' }).click();
   await panel.getByRole('button', { name: 'Үнэ нэмэх' }).click();
 
@@ -107,10 +107,6 @@ test('a new room type gets a price in a new rate plan that goes live', async ({
   await expect(prices.getByRole('listitem').filter({ hasText: 'Люкс' })).toContainText(
     '200,000.00',
   );
-
-  await panel.getByRole('button', { name: 'Үнийн төлөвлөгөөний үйлдэл' }).click();
-  await page.getByRole('menuitem', { name: 'Идэвхжүүлэх' }).click();
-  await expect(panel).toContainText('Идэвхтэй');
 
   // The plan prices a stay in the new room type now, in the currency's smallest unit.
   const plan = (await pms.ratePlan.list({ propertyId: hotel.property.id })).items.find(

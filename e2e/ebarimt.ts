@@ -38,6 +38,12 @@ export const stayingFolio = async (pms: Client, hotel: Hotel) => {
  * default, which a property with none issues on: a spec that needs the property to issue nothing
  * gives it one with `status: 'disabled'`.
  */
+/**
+ * Core asks for the tax flags with a config (erxes/erxes#11245): the hotel charges VAT, not city
+ * tax. Spread, as the published core contract does not name them yet.
+ */
+const TAX_FLAGS = { hasVat: true, hasCityTax: false };
+
 export const useEbarimt = async (
   api: CoreClient,
   pms: Client,
@@ -56,6 +62,7 @@ export const useEbarimt = async (
     companyName: 'Туршилтын ХХК',
     merchantTin: '53178780001',
     districtCode: '3401',
+    ...TAX_FLAGS,
   });
 
   // Core's gateways are its connections: the test one is picked by the id connecting gave.
