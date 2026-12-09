@@ -24,6 +24,7 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 | Website      | `pms_website_access`, `pms_website_bookings`                       | `website`, `/portal/v1` for apps and servers, `/me` for guests            |
 | Channels     | `pms_channel_*`                                                    | `channel`, `channelBooking`, `channelListing`, `/channels/v1` for Channex |
 | MTO          | `pms_mto_links`                                                    | `mto`, `/api/mto-in/v1/provision` for MTO                                 |
+| Devices      | `pms_push_devices`                                                 | `device`                                                                  |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                                      |
 
 ## API module layout

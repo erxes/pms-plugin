@@ -5,6 +5,9 @@
 export const SHARED: ReadonlySet<string> = new Set([
   // What the UI asks first: the member's permissions and the properties they work in.
   'settings.me',
+  // A member's own phone for push notices: personal, with no property data.
+  'device.register',
+  'device.unregister',
   // The properties themselves, each member's limited to the ones they work in.
   'property.list',
   // Tags are the organisation's, one list for every property's reservations.
