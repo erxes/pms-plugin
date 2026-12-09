@@ -11,7 +11,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { loggerOptions } from '#/runtime/logger.ts';
 import { createApp } from '#/server.ts';
 import { newOrg } from '#/test/helpers.ts';
-import { setPlanAccess } from '#/test/fake-saas.ts';
+import { failPlan, setPlanAccess } from '#/test/fake-saas.ts';
 import { fakeCoreSessions, fakeErxesAccessTokens } from '#/test/session.ts';
 
 /** The parts of the OpenAPI document these tests read. */
@@ -168,9 +168,31 @@ describe('server', () => {
     });
 
     it('lets an erxes token write while the plan is full', async () => {
-      const token = await erxesToken(newOrg(), 'user-7', [PERMISSIONS.view]);
+      const token = await erxesToken(newOrg(), 'user-7', Object.values(PERMISSIONS));
 
+      const made = await fetch(`${base}/api/v1/property/create`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code: 'ULN',
+          name: 'Ulaanbaatar',
+          timezone: 'Asia/Ulaanbaatar',
+          currency: 'MNT',
+        }),
+      });
+
+      expect(made.status).toBe(200);
       expect(await (await call('settings/me', token)).json()).toMatchObject({ readOnly: false });
+    });
+
+    it('fails closed when core cannot say the plan', async () => {
+      const org = newOrg();
+      const token = await erxesToken(org, 'user-7', Object.values(PERMISSIONS));
+
+      failPlan(org);
+
+      expect((await call('settings/me', token)).status).toBeGreaterThanOrEqual(400);
+      expect((await call('note/add', token)).status).toBeGreaterThanOrEqual(400);
     });
   });
 
