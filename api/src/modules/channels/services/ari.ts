@@ -34,10 +34,9 @@ import {
   roomPriceFor,
 } from '#/modules/rates/services/roomPricing.ts';
 import { HORIZON_DAYS, type RateNight } from '../adapter.ts';
+import { changesOf } from './runs.ts';
 
 type Kind = (typeof ARI_KINDS)[number];
-
-type Priced = RateNight;
 
 export interface Cell<Value extends AriValue> {
   externalId: string;
@@ -50,7 +49,7 @@ export interface Cell<Value extends AriValue> {
 /** What PMS wants each OTA room and rate to show, night by night. */
 export interface Ari {
   availability: Cell<{ available: number }>[];
-  rates: Cell<Priced>[];
+  rates: Cell<RateNight>[];
 }
 
 export interface Selling {
@@ -146,7 +145,7 @@ const pricedOf = (plan: RatePlanRow, type: RoomTypeRow, prices: Prices, markupPe
   const onSale = plan.status === 'active' && type.status === 'active';
   const party = { adults: type.baseOccupancy, children: 0 };
 
-  return (night: string): Priced => {
+  return (night: string): RateNight => {
     const rule = ruleOf(prices.restrictions, {
       ratePlanId: plan.id,
       parentId: plan.parentId,
@@ -277,65 +276,26 @@ export const changedAri = async (
     stored.map((cell) => [`${cell.kind}:${cell.externalId}:${cell.night}`, cell.value]),
   );
 
-  const changed = <Value extends AriValue>(kind: Kind, cells: Cell<Value>[]) =>
-    cells.flatMap((cell) => {
-      const before = sent.get(`${kind}:${cell.externalId}:${cell.night}`) as Value | undefined;
-
-      if (before === undefined) return [{ ...cell, changes: cell.value }];
-      if (keyOf(before) === keyOf(cell.value)) return [];
-
-      const fields = Object.keys(cell.value) as (keyof Value)[];
-      const changes = Object.fromEntries(
-        fields
-          .filter((field) => before[field] !== cell.value[field])
-          .map((field) => [field, cell.value[field]]),
-      ) as Partial<Value>;
-
-      return [{ ...cell, changes }];
-    });
+  const sentOf = (kind: Kind, cell: { externalId: string; night: string }) =>
+    sent.get(`${kind}:${cell.externalId}:${cell.night}`);
 
   return {
-    availability: changed('availability', desired.availability),
-    rates: changed('rate', desired.rates),
+    availability: desired.availability.filter((cell) => {
+      const before = sentOf('availability', cell);
+
+      return before === undefined || keyOf(before) !== keyOf(cell.value);
+    }),
+    rates: desired.rates.flatMap((cell) => {
+      const before = sentOf('rate', cell);
+
+      if (before === undefined || 'available' in before) return [{ ...cell, changes: cell.value }];
+
+      const changes = changesOf(before, cell.value);
+
+      return Object.keys(changes).length === 0 ? [] : [{ ...cell, changes }];
+    }),
   };
 };
-
-/** Field names count: a run of min stays never merges with a run of prices. */
-const fieldsKey = (fields: object) =>
-  JSON.stringify(Object.entries(fields).sort(([a], [b]) => a.localeCompare(b)));
-
-type Run<Fields> = Fields & { externalId: string; from: string; to: string };
-
-/** Neighbouring nights of one room or rate whose `fieldsOf` match go as one run. */
-export const runsOf = <Value extends AriValue, Fields extends object>(
-  cells: Cell<Value>[],
-  fieldsOf: (cell: Cell<Value>) => Fields,
-): Run<Fields>[] =>
-  cells
-    .reduce<{ run: Run<Fields>; key: string }[]>((runs, cell) => {
-      const fields = fieldsOf(cell);
-      const key = fieldsKey(fields);
-      const last = runs.at(-1);
-
-      if (
-        last &&
-        last.run.externalId === cell.externalId &&
-        addDays(last.run.to, 1) === cell.night &&
-        last.key === key
-      ) {
-        last.run.to = cell.night;
-
-        return runs;
-      }
-
-      runs.push({
-        run: { ...fields, externalId: cell.externalId, from: cell.night, to: cell.night },
-        key,
-      });
-
-      return runs;
-    }, [])
-    .map(({ run }) => run);
 
 const CHUNK = 1000;
 

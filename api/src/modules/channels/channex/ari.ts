@@ -76,19 +76,13 @@ export const pushRates = async (
   currency: string,
   runs: RateRun[],
 ) => {
-  const values = runs.flatMap((run) => {
-    const fields = restrictionOf(run, currency);
-
-    return [
-      {
-        property_id: externalPropertyId,
-        rate_plan_id: run.externalId,
-        date_from: run.from,
-        date_to: run.to,
-        ...fields,
-      },
-    ];
-  });
+  const values = runs.map((run) => ({
+    property_id: externalPropertyId,
+    rate_plan_id: run.externalId,
+    date_from: run.from,
+    date_to: run.to,
+    ...restrictionOf(run, currency),
+  }));
 
   if (values.length === 0) return NOTHING;
 
