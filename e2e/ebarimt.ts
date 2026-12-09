@@ -56,6 +56,9 @@ export const useEbarimt = async (
     companyName: 'Туршилтын ХХК',
     merchantTin: '53178780001',
     districtCode: '3401',
+    // Core asks for the tax flags with the config: the hotel charges VAT, not city tax.
+    hasVat: true,
+    hasCityTax: false,
   });
 
   // Core's gateways are its connections: the test one is picked by the id connecting gave.
