@@ -1,5 +1,5 @@
-import { IconArrowsExchange, IconBan, IconReceipt } from '@tabler/icons-react';
-import { type TRecordSlotProps, useFormat } from 'erxes-ui';
+import { IconArrowsExchange, IconBan, IconReceipt, IconToolsKitchen2 } from '@tabler/icons-react';
+import { Button, type TRecordSlotProps, useFormat, useOpenRecord } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText, Money } from '~/components/Cells.tsx';
@@ -9,6 +9,7 @@ import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
+import { RECORDS } from '~/lib/records.ts';
 import { MoveForm, VoidForm } from './ChargeForms.tsx';
 import { useChargeName } from '@/folios/hooks/useChargeName.ts';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
@@ -17,6 +18,29 @@ import type { Item } from '@/folios/types/folio.ts';
 import { TabBody } from '~/components/TabBody.tsx';
 
 type Active = { kind: 'void' | 'move'; item: Item };
+
+/** The restaurant check a charge came from, which the desk opens to explain the line. */
+const CheckLink = ({ item }: { item: Item }) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const { open } = useOpenRecord();
+
+  if (!item.checkId || !item.checkNumber || !can('pms.check.view')) return null;
+
+  const checkId = item.checkId;
+
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      onClick={() => open({ contentType: RECORDS.check.type, contentId: checkId })}
+    >
+      <IconToolsKitchen2 />
+      {t('folio-check-link', { defaultValue: 'Check {{number}}', number: item.checkNumber })}
+    </Button>
+  );
+};
 
 const ItemDetail = ({ item }: { item: Item }) => {
   const { t } = useTranslation('pms');
@@ -88,6 +112,7 @@ const Charges = ({ folio }: { folio: FolioDetail }) => {
             detail={<ItemDetail item={item} />}
             date={<DayText value={item.serviceDate} />}
             muted={Boolean(item.voidedAt)}
+            footer={<CheckLink item={item} />}
             actions={
               <ActionsMenu
                 label={t('Charge actions')}

@@ -96,6 +96,23 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
       .toSorted(),
   ).toEqual(['Сүүтэй цай ×1', 'Цуйван ×2']);
 
+  // At the desk, each dish on the folio opens the check it came from.
+  await page.goto(`/pms/folios/${folio.id}`);
+  await page.getByRole('tab', { name: 'Тооцоо' }).click();
+
+  const tsuivanLine = page
+    .getByRole('tabpanel', { name: 'Тооцоо' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Цуйван' });
+
+  await expectMongolian(page);
+  await tsuivanLine.getByRole('button', { name: `Чек ${check?.number ?? ''}` }).click();
+
+  const checkPanel = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
+
+  await expect(checkPanel).toContainText(check?.number ?? '');
+  await expect(checkPanel).toContainText('Хаагдсан');
+
   // On its own page, the closed check takes no more dishes.
   await page.goto(`/pms/checks/${check?.id ?? ''}`);
   await statusIs(page, 'Хаагдсан');
