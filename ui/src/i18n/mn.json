@@ -2254,5 +2254,9 @@
   "readiness-connect-payments": "Данс холбох",
   "readiness-ebarimt": "Төлбөрт eBarimt баримт гарна",
   "readiness-no-ebarimt": "Төлбөрт eBarimt баримт гарахгүй",
-  "readiness-pick-ebarimt": "eBarimt тохиргоо сонгох"
+  "readiness-pick-ebarimt": "eBarimt тохиргоо сонгох",
+  "table-bookings-today": "Өнөөдрийн ширээний захиалга",
+  "table-bookings-none-today": "Өнөөдөр ширээний захиалга алга",
+  "table-bookings-open": "Захиалгууд",
+  "table-booking-party": "{{count}} зочин"
 }

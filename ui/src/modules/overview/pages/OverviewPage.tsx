@@ -13,6 +13,7 @@ import { Performance } from '@/overview/components/Performance.tsx';
 import { Readiness } from '@/overview/components/Readiness.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
 import { RoomTypeSales } from '@/overview/components/RoomTypeSales.tsx';
+import { TableBookingsToday } from '@/overview/components/TableBookingsToday.tsx';
 import { TodayBoard } from '@/overview/components/TodayBoard.tsx';
 
 const Loading = () => (
@@ -60,6 +61,9 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
               <Operations overview={overview.data} propertyId={property.id} />
             </div>
             {can('pms.reservation.view') && <TodayBoard propertyId={property.id} />}
+            {can('pms.table_booking.view') && (
+              <TableBookingsToday propertyId={property.id} timezone={property.timezone} />
+            )}
             {can('pms.report.view') && (
               <Performance propertyId={property.id} today={overview.data.today} />
             )}
@@ -92,7 +96,9 @@ export const OverviewPage = () => {
       crumbs={[{ label: t('Overview') }]}
       actions={
         <>
-          <RefreshButton queryKeys={[orpc.report.key(), orpc.stay.board.key()]} />
+          <RefreshButton
+            queryKeys={[orpc.report.key(), orpc.stay.board.key(), orpc.tableBooking.key()]}
+          />
           {frontDesk}
         </>
       }

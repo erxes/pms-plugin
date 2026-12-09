@@ -1,4 +1,5 @@
 import { randomInt } from 'node:crypto';
+import { dayIn } from '@pms/api/dates';
 import { book, daysFromNow } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
@@ -107,4 +108,50 @@ test('a new hotel’s overview lists what it lacks before its first booking', as
 
   await price.getByRole('link', { name: 'Төлөвлөгөөг идэвхжүүлэх' }).click();
   await expect(page).toHaveURL(new RegExp(`/pms/rates/${plan.id}`, 'u'));
+});
+
+test('the overview lists today’s table bookings beside the arrivals', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const outlet = await pms.outlet.create({
+    propertyId: hotel.property.id,
+    name: 'Ресторан',
+    opensAt: '00:00',
+    closesAt: '00:00',
+  });
+
+  const [table] = await pms.outlet.addTables({ outletId: outlet.id, names: ['7'] });
+
+  // Noon at the hotel, which keeps Ulaanbaatar time all year.
+  const noon = new Date(`${dayIn(hotel.property.timezone, new Date())}T12:00:00+08:00`);
+
+  await pms.tableBooking.create({
+    hallId: table?.hallId ?? '',
+    tableIds: [table?.id ?? ''],
+    startsAt: noon,
+    endsAt: new Date(noon.getTime() + 2 * 3_600_000),
+    guestName: 'Болд',
+    guestPhone: '99001122',
+    partySize: 3,
+  });
+
+  await page.goto(`/pms/overview?property=${hotel.property.id}`);
+
+  const bookings = page
+    .getByRole('main')
+    .getByRole('heading', { name: /Өнөөдрийн ширээний захиалга/u });
+
+  await expect(bookings).toContainText('(1)');
+
+  const row = page.getByRole('main').getByRole('button', { name: /Болд/u });
+
+  await expect(row).toContainText('12:00');
+  await expect(row).toContainText('3 зочин');
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  await row.click();
+  await expect(page.getByRole('button', { name: 'Зочдыг суулгах' })).toBeVisible();
 });
