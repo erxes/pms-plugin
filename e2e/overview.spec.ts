@@ -1,3 +1,4 @@
+import { randomInt } from 'node:crypto';
 import { book, daysFromNow } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
@@ -39,7 +40,16 @@ test('the overview counts the hotel’s day and opens an arrival', async ({ page
   await expect(main).toContainText(/Дүүргэлт\s*50%/u);
   await expect(main.getByRole('heading', { name: 'Зарсан өрөө төрлөөр' })).toBeVisible();
 
-  const types = main.getByRole('list').filter({ hasText: 'Люкс' });
+  // The suite has a room and no price yet: the overview names what it lacks and where to fix it.
+  const readiness = main.getByRole('heading', { name: 'Зарим өрөөний төрлийг захиалах боломжгүй' });
+  await expect(readiness).toBeVisible();
+  const missing = main.getByRole('listitem').filter({ hasText: /Люкс · Үнэ тохируулаагүй/u });
+  await expect(missing.getByRole('link', { name: 'Үнэ тохируулах' })).toHaveAttribute(
+    'href',
+    `/pms/rates/${hotel.plan.id}?property=${hotel.property.id}`,
+  );
+
+  const types = main.getByRole('list').filter({ hasText: 'Люкс' }).filter({ hasText: 'Стандарт' });
   await expect(types.getByRole('listitem').filter({ hasText: 'Стандарт' })).toContainText('2 / 3');
   await expect(types.getByRole('listitem').filter({ hasText: 'Люкс' })).toContainText('0 / 1');
   await expect(main.getByRole('heading', { name: 'Өнөөдрийн гүйцэтгэл' })).toBeVisible();
@@ -52,4 +62,49 @@ test('the overview counts the hotel’s day and opens an arrival', async ({ page
   const panel = page.getByRole('complementary').filter({ hasText: arriving.number });
   await expect(panel).toBeVisible();
   await expect(page).toHaveURL(/\/pms\/overview(?:\?|$)/u);
+});
+
+test('a new hotel’s overview lists what it lacks before its first booking', async ({
+  page,
+  pms,
+}) => {
+  const tag = String(randomInt(100_000_000, 1_000_000_000));
+
+  const property = await pms.property.create({
+    code: `R${tag}`,
+    name: `Шинэ буудал ${tag}`,
+    timezone: 'Asia/Ulaanbaatar',
+    currency: 'MNT',
+  });
+
+  const type = await pms.roomType.create({
+    propertyId: property.id,
+    code: 'STD',
+    name: 'Стандарт',
+  });
+
+  const plan = await pms.ratePlan.create({ propertyId: property.id, code: 'BAR', name: 'Үндсэн' });
+
+  await pms.ratePlan.setStatus({ id: plan.id, status: 'draft' });
+  await pms.rate.create({ ratePlanId: plan.id, roomTypeId: type.id, amount: 100_000_00 });
+
+  await page.goto(`/pms/overview?property=${property.id}`);
+
+  const main = page.getByRole('main');
+
+  await expect(main.getByRole('heading', { name: 'Анхны захиалгаас өмнө' })).toBeVisible();
+
+  const rooms = main.getByRole('listitem').filter({ hasText: /Стандарт · Зарах өрөө алга/u });
+  await expect(rooms.getByRole('link', { name: 'Өрөө нэмэх' })).toBeVisible();
+
+  const price = main.getByRole('listitem').filter({ hasText: /идэвхгүй үнийн төлөвлөгөөнд/u });
+  await expect(price.getByRole('link', { name: 'Төлөвлөгөөг идэвхжүүлэх' })).toHaveAttribute(
+    'href',
+    `/pms/rates/${plan.id}?property=${property.id}`,
+  );
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  await price.getByRole('link', { name: 'Төлөвлөгөөг идэвхжүүлэх' }).click();
+  await expect(page).toHaveURL(new RegExp(`/pms/rates/${plan.id}`, 'u'));
 });

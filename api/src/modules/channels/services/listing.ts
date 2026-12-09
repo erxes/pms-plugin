@@ -39,7 +39,8 @@ export interface Listing {
   gaps: Gap[];
 }
 
-const roomsOf = async (tx: Tx, propertyId: string) => {
+/** Each room type's sellable rooms; an archived room is never sellable. */
+export const sellableRoomsOf = async (tx: Tx, propertyId: string) => {
   const counted = await tx
     .select({ roomTypeId: rooms.roomTypeId, rooms: count() })
     .from(rooms)
@@ -99,7 +100,7 @@ const loadListing = async (tx: Tx, owner: { orgId: string }, propertyId: string)
     property: { ...property, checkInTime: rules.checkInTime, checkOutTime: rules.checkOutTime },
     terms: rules.cancellationPolicy,
     types,
-    rooms: await roomsOf(tx, propertyId),
+    rooms: await sellableRoomsOf(tx, propertyId),
     prices: pricesOf(
       plans,
       types,
