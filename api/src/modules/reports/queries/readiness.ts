@@ -50,18 +50,24 @@ const firstPriced = (
   rules: RateRow[],
   roomTypeId: string,
   nights: string[],
-) =>
-  nights.flatMap((night) =>
-    plans.flatMap((plan) => {
-      const { ratePlanId } = pricedBy(plan);
+) => {
+  const priced = plans.map((plan) => {
+    const { ratePlanId } = pricedBy(plan);
 
-      const own = rules.filter(
-        (rule) => rule.ratePlanId === ratePlanId && rule.roomTypeId === roomTypeId,
-      );
+    return {
+      plan,
+      own: rules.filter((rule) => rule.ratePlanId === ratePlanId && rule.roomTypeId === roomTypeId),
+    };
+  });
 
-      return rateFor(own, night) ? [{ night, plan }] : [];
-    }),
-  )[0];
+  for (const night of nights) {
+    const found = priced.find(({ own }) => rateFor(own, night));
+
+    if (found) return { night, plan: found.plan };
+  }
+
+  return undefined;
+};
 
 const priceOf = (
   plans: RatePlanRow[],
