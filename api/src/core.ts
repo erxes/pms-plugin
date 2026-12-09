@@ -139,6 +139,9 @@ export const manifest = {
       { audience: 'portal', path: '/openapi/portal.json' },
     ],
   },
+  // The staff app signs in with erxes (OAuth, PKCE); `server.ts` serves this page, which hands the
+  // code on to the app (`modules/access/http/mobileCallback.ts`).
+  oauth: { redirectUris: [`${config.publicUrl}/mobile/callback`] },
   scopes: [
     'customers:read',
     'customers:write',

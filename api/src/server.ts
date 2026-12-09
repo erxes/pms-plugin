@@ -15,6 +15,7 @@ import { config, PLUGIN } from '#/config.ts';
 import { db } from '#/db/client.ts';
 import { manifest } from '#/core.ts';
 import { eventsRouter } from '#/events.ts';
+import { mobileCallbackRouter } from '#/modules/access/http/mobileCallback.ts';
 import { timelinesRouter } from '#/modules/access/http/timelines.ts';
 import { planOf } from '#/lib/plan.ts';
 import { lastResort, logFailure, notVerified } from '#/lib/failures.ts';
@@ -171,6 +172,8 @@ export const createApp = (log = logger) => {
   app.use('/customer', customerApi());
   // Room type photos for the website's <img src>: no token.
   app.use('/public/images', imagesRouter());
+  // The staff app's sign-in lands here from core, then goes on to the app: no token.
+  app.use('/mobile/callback', mobileCallbackRouter());
   app.use('/channels/v1', channelsRouter());
   // MTO provisioning a workspace it made for a member; MTO confirms the code, no session.
   app.use(MTO_IN_PATH, mtoInApi());

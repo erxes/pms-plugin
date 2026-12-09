@@ -26,6 +26,10 @@ Each UI feature has a folder under `ui/src/modules/`. Put route screens in `page
 | MTO          | `pms_mto_links`                                                    | `mto`, `/api/mto-in/v1/provision` for MTO                                 |
 | Other        | `pms_settings`                                                     | `settings`, `report`                                                      |
 
+The staff app is a separate mobile app. It signs in with erxes (OAuth 2.1 and PKCE, client `pms`) and
+calls `/api/v1` with the access token. Core allows only http(s) redirects, so `/mobile/callback` passes
+the code on to the app's `erxespms://auth`.
+
 ## API module layout
 
 Each API feature has a folder under `api/src/modules/`. Group oRPC handlers in `procedures/`, reads in
