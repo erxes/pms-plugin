@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PLUGIN_SESSION_SCHEME } from '@erxes/core-contract';
 import { pino } from 'pino';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { z } from 'zod';
 import { config } from '#/config.ts';
 import { PERMISSIONS } from '#/core.ts';
@@ -29,7 +29,11 @@ let erxesToken: Awaited<ReturnType<typeof fakeErxesAccessTokens>>;
 beforeAll(async () => {
   sessionToken = await fakeCoreSessions();
   erxesToken = await fakeErxesAccessTokens();
+});
 
+// A fresh app per test: mutation testing switches code per test, so an app built once would
+// keep the original routes.
+beforeEach(async () => {
   await new Promise<void>((resolve) => {
     server = createApp().listen(0, () => resolve());
   });
@@ -41,7 +45,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${address.port}`;
 });
 
-afterAll(() => {
+afterEach(() => {
   server.close();
 });
 

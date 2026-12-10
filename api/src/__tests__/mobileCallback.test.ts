@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterEach, beforeEach, describe, expect, it } from 'vite-plus/test';
 import { config } from '#/config.ts';
 import { manifest } from '#/core.ts';
 import { createApp } from '#/server.ts';
@@ -6,7 +6,9 @@ import { createApp } from '#/server.ts';
 let base = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 
-beforeAll(async () => {
+// A fresh app per test: mutation testing switches code per test, so an app built once would
+// keep the original routes.
+beforeEach(async () => {
   await new Promise<void>((resolve) => {
     server = createApp().listen(0, () => resolve());
   });
@@ -18,7 +20,7 @@ beforeAll(async () => {
   base = `http://127.0.0.1:${address.port}`;
 });
 
-afterAll(() => {
+afterEach(() => {
   server.close();
 });
 
