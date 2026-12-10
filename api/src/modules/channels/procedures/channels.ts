@@ -19,6 +19,7 @@ import {
   loadConnection,
 } from '../services/connections.ts';
 import { refuseSupport } from '../services/member.ts';
+import { refreshChannelList } from '../services/otas.ts';
 import { ConnectionDetail, ListedConnection, Message, RemoteProperty } from '../types/channels.ts';
 
 const list = reads(PERMISSIONS.channelView)
@@ -79,6 +80,13 @@ const connect = callsCore(PERMISSIONS.channelManage)
 
     return withOrg(member.orgId, (tx) => detailOf(tx, connection.id));
   });
+
+const refreshChannels = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('connection'))
+  .route({ summary: 'Refreshes the active OTA channels for this connection' })
+  .input(Within.extend({ id: Id }))
+  .output(ConnectionDetail)
+  .handler(({ input, context: { member } }) => refreshChannelList(member.orgId, input.id));
 
 const FAILED = ['retry', 'refused', 'unauthorized'] as const;
 
@@ -142,4 +150,4 @@ const messages = reads(PERMISSIONS.channelView)
     return { ...pageOf(rows, input.limit), ...total };
   });
 
-export const connectionProcedures = { list, get, properties, connect, messages };
+export const connectionProcedures = { list, get, properties, connect, refreshChannels, messages };

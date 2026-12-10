@@ -263,43 +263,55 @@ describe('old channel records', () => {
 });
 
 describe('the OTAs a property is sold on', () => {
-  it('are read for each connection on reconcile, the paused ones left out', async () => {
+  it('fetches each list on connect, then only when staff refresh that connection', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const key = channexAccount();
     const first = await connectedHotel(client, org, { key });
     const second = await connectedHotel(client, org, { key });
+    const { requests } = channexOf(key);
+    const listCalls = () => requests.filter((route) => route === 'GET /channels').length;
 
-    channexChannel(key, first.connection.externalId, 'BookingCom', true);
+    expect(listCalls()).toBe(2);
     channexChannel(key, first.connection.externalId, 'Airbnb', true);
-    channexChannel(key, first.connection.externalId, 'Expedia', false);
     channexChannel(key, second.connection.externalId, 'CTrip', true);
-    expect(first.connection.channels).toEqual([]);
+
+    const before = requests.length;
 
     await reconcile(org);
+    await reconcile(org);
 
+    const periodic = requests.slice(before);
+
+    expect(periodic).not.toContain('GET /channels');
+    expect(periodic.filter((route) => route === 'GET /booking_revisions/feed')).toHaveLength(2);
+    await client.channel.refreshChannels({ id: first.connection.id });
     await expect(client.channel.get({ id: first.connection.id })).resolves.toMatchObject({
-      channels: ['Airbnb', 'BookingCom'],
+      channels: ['Airbnb'],
     });
-    await expect(client.channel.get({ id: second.connection.id })).resolves.toMatchObject({
-      channels: ['CTrip'],
-    });
+    await expect(
+      client.channel.list({ propertyId: second.place.property.id }),
+    ).resolves.toMatchObject([{ id: second.connection.id, channels: [] }]);
+    expect(listCalls()).toBe(3);
   });
 
-  it('keep the last list while the channel manager refuses it', async () => {
+  it('preserves the last list on a failed manual refresh and allows a retry', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const { key, connection } = await connectedHotel(client, org);
-    const listed = async () => (await client.channel.get({ id: connection.id })).channels;
+    const input = { id: connection.id };
+    const listed = async () => (await client.channel.get(input)).channels;
 
     channexChannel(key, connection.externalId, 'BookingCom', true);
-    await reconcile(org);
-    failChannex(key, 'GET /channels', 500);
+    await client.channel.refreshChannels(input);
     channexChannel(key, connection.externalId, 'CTrip', true);
-    await reconcile(org);
-    expect(await listed()).toEqual(['BookingCom']);
+    failChannex(key, 'GET /channels', 422);
 
-    await reconcile(org);
+    await expect(client.channel.refreshChannels(input)).rejects.toMatchObject({
+      code: 'CHANNEL_REFUSED',
+    });
+    expect(await listed()).toEqual(['BookingCom']);
+    await client.channel.refreshChannels(input);
     expect(await listed()).toEqual(['BookingCom', 'CTrip']);
   });
 });

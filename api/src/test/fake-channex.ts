@@ -54,6 +54,7 @@ export type AvailabilityValue = z.infer<typeof Availability>;
 export type RestrictionValue = z.infer<typeof Restriction>;
 
 interface Account {
+  requests: string[];
   properties: Map<string, z.infer<typeof Property>>;
   roomTypes: Map<string, z.infer<typeof RoomType>>;
   ratePlans: Map<string, z.infer<typeof RatePlan>>;
@@ -180,6 +181,7 @@ const answer = (
   if (!account || account.revoked) return { ...failed(401, 'Unauthorized'), headers: {} };
 
   const { route, id } = routeOf(init?.method ?? 'GET', url.pathname);
+  account.requests.push(route);
   const failure = account.failures.find((planned) => planned.route === route);
 
   if (failure) {
@@ -234,6 +236,7 @@ export const channexAccount = () => {
   const key = `chx-${randomUUID()}`;
 
   accounts.set(key, {
+    requests: [],
     properties: new Map(),
     roomTypes: new Map(),
     ratePlans: new Map(),

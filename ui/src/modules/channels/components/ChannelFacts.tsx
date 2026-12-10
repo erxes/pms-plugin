@@ -1,12 +1,42 @@
 import { IconAlertTriangle, IconHistory, IconRefresh, IconWorldShare } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
+import { Button, cn } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
 import type { ChannelDetail } from '@/channels/types/channel.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
 import { Copyable } from '@/settings/components/website/InfoRow.tsx';
+
+const ChannelOtas = ({ channel }: { channel: ChannelDetail }) => {
+  const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const refresh = useMutation(orpc.channel.refreshChannels.mutationOptions(useAfterChange()));
+  const label = t('Refresh OTA list');
+
+  return (
+    <DetailRow label={t('OTAs')} icon={IconWorldShare}>
+      {channel.channels.map((code) => otaName(code)).join(', ') || '—'}
+      {can('pms.channel.manage') && (
+        <Button
+          size="icon"
+          variant="ghost"
+          aria-label={label}
+          title={label}
+          disabled={refresh.isPending}
+          onClick={() => refresh.mutate({ id: channel.id })}
+        >
+          <IconRefresh className={cn(refresh.isPending && 'animate-spin')} />
+        </Button>
+      )}
+    </DetailRow>
+  );
+};
 
 /** A connection's state: what it sells on, and when it last talked to the channel manager. */
 export const ChannelFacts = ({ channel }: { channel: ChannelDetail }) => {
@@ -31,9 +61,7 @@ export const ChannelFacts = ({ channel }: { channel: ChannelDetail }) => {
       <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
         <StatusBadge status={channel.status} />
       </DetailRow>
-      <DetailRow label={t('OTAs')} icon={IconWorldShare}>
-        {channel.channels.map((code) => otaName(code)).join(', ')}
-      </DetailRow>
+      <ChannelOtas channel={channel} />
       <DetailRow label={t('Channex property')} icon={FIELD_ICONS.code}>
         <Copyable value={channel.externalId} />
       </DetailRow>
