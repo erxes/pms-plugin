@@ -125,6 +125,8 @@ services:
       TRUST_PROXY: ${PMS_TRUST_PROXY:-loopback, linklocal, uniquelocal}
       # The MTO addresses PMS sends tourist counts to, comma separated; none when empty.
       MTO_URLS: ${PMS_MTO_URLS:-}
+      # Expo's access token for staff phone pushes; unset sends without one.
+      EXPO_ACCESS_TOKEN: ${PMS_EXPO_ACCESS_TOKEN:-}
     ports:
       - '${PMS_PORT:-3399}:${PMS_PORT:-3399}'
     depends_on:

@@ -11,8 +11,11 @@ await resolveContractProcedures({ router, path: [] }, ({ contract, path }) => {
   if (isProcedure(contract)) procedures.push([path.join('.'), contract]);
 });
 
-/** What the UI asks first, to hide what the member may not do: it needs no permission. */
-const OPEN = ['settings.me'];
+/**
+ * What the UI asks first, to hide what the member may not do, and a member's own phone for push
+ * notices: none needs a permission.
+ */
+const OPEN = ['settings.me', 'device.register', 'device.unregister'];
 
 const nobody = (orgId: string) => ({
   userId: `user-${orgId}`,

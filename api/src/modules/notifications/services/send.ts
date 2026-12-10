@@ -12,6 +12,7 @@ import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../r
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
 import { refusedIsDone } from '../utils/refused.ts';
+import { pushNotice } from './push.ts';
 
 const MAX_RECIPIENTS = 500;
 
@@ -121,20 +122,41 @@ const send = async (orgId: string, due: Due, actorUserId: string | null) => {
 
   const { message } = due;
 
+  const title = message.title.slice(0, 200);
+  const body = message.body?.slice(0, 2000);
+  const entityType = timelineOf(message.entity.entityType);
+
   const { created } = await core.forOrg(orgId).notifications.create({
     userIds,
     kind: due.notice,
-    title: message.title.slice(0, 200),
-    body: message.body?.slice(0, 2000),
+    title,
+    body,
     link: message.link
       ? inProperty(message.link, due.propertyId)
       : linkOf({ ...message.entity, propertyId: due.propertyId }),
     data: { text: message.text },
     dedupeKey: hashed(message.dedupeKey),
-    entityType: timelineOf(message.entity.entityType),
+    entityType,
     entityId: message.entity.entityId,
     ...(actor ? { actorUserId: actor } : {}),
   });
+
+  // Nothing new went to core (sent before): the phones were told then. Core answers with counts,
+  // not ids, so two cases stay accepted: (b) when the recipients grow between attempts, members
+  // already told are pushed again; (c) when an attempt died after core and before this push, that
+  // push is lost.
+  if (created > 0) {
+    await pushNotice(orgId, userIds, {
+      title,
+      body,
+      data: {
+        kind: due.notice,
+        entityType,
+        entityId: message.entity.entityId,
+        propertyId: due.propertyId,
+      },
+    });
+  }
 
   return created;
 };

@@ -61,6 +61,12 @@ export const signedIn = base.use(
   ),
 );
 
+/**
+ * A change any signed-in member may make to what is theirs, on any plan: it asks for no
+ * permission, and is not marked a read, so a read-only key cannot call it.
+ */
+export const signedInChanges = base;
+
 export const readsCore = (action: Action) => base.use(outsideOrg(action, false));
 
 export const callsCore = (action: Action) => base.use(outsideOrg(action, true));

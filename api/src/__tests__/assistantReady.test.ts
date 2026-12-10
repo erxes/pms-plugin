@@ -80,6 +80,10 @@ describe('the assistant calls the member routes', () => {
 
     expect(create?.[READS_EXTENSION]).toBeUndefined();
     expect(create?.[PERMISSIONS_EXTENSION]).toEqual([PERMISSIONS.reservationManage]);
+
+    // A member's own phone needs no permission, but it is a write, never a read.
+    expect((await operation('device.register'))?.[READS_EXTENSION]).toBeUndefined();
+    expect((await operation('device.unregister'))?.[READS_EXTENSION]).toBeUndefined();
   });
 
   it('reads the channel manager with its permissions and leaves keys, MTO’s code and go-live to people', async () => {
