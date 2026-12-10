@@ -10,6 +10,7 @@ import { roomTypes, rooms } from '#/db/schema/property.ts';
 import { ratePlans, rates } from '#/db/schema/rates.ts';
 import { fail } from '#/lib/errors.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { logger } from '#/runtime/logger.ts';
 import { openProperty, type PropertyRow } from '#/modules/properties/procedures/properties.ts';
 import { pricedBy, ratePlanColumns } from '#/modules/rates/services/quote.ts';
 import type { Account, ChannelAdapter, PropertyFacts } from '../adapter.ts';
@@ -17,6 +18,7 @@ import { ADAPTERS } from '../adapters.ts';
 import { type AccountRow, accountOf, asked, loadAccount } from './accounts.ts';
 import { loadConnection } from './connections.ts';
 import { logMessage } from './messages.ts';
+import { activeChannelCodes } from './otas.ts';
 
 export interface Connecting {
   propertyId: string;
@@ -226,6 +228,7 @@ interface Saved {
   externalId: string;
   secret: string;
   webhookId: string;
+  channels: string[];
   products: Products;
 }
 
@@ -244,6 +247,7 @@ const save = (member: PluginMember, saved: Saved) =>
         externalId: saved.externalId,
         inboundTokenHash: sha256(saved.secret),
         webhookId: saved.webhookId,
+        channels: saved.channels,
         createdBy: userId,
       })
       .catch(taken);
@@ -321,5 +325,14 @@ export const connectChannel = async (member: PluginMember, input: Connecting) =>
     }),
   );
 
-  return save(member, { account, property, id, externalId, secret, webhookId, products });
+  const channels = await activeChannelCodes(adapter, key, externalId).catch((error: unknown) => {
+    logger.warn(
+      { err: error, orgId: member.orgId, connectionId: id },
+      'Initial channel list unavailable',
+    );
+
+    return [];
+  });
+
+  return save(member, { account, property, id, externalId, secret, webhookId, channels, products });
 };

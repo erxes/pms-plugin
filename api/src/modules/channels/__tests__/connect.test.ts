@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { channexAccount, channexOf, channexProperty, fakeChannex } from '#/test/fake-channex.ts';
+import {
+  channexAccount,
+  channexChannel,
+  channexOf,
+  channexProperty,
+  failChannex,
+  fakeChannex,
+} from '#/test/fake-channex.ts';
 import { webhookOf } from '#/test/channels.ts';
 import { auditEntriesOf, clientAs, hotel, newOrg } from '#/test/helpers.ts';
 
@@ -67,6 +74,11 @@ describe('connecting a property', () => {
     const { client, key, place } = await withKey();
     const lodge = channexProperty(key, 'Lake Lodge');
 
+    channexChannel(key, lodge.propertyId, 'BookingCom', true);
+    channexChannel(key, lodge.propertyId, 'Airbnb', true);
+    channexChannel(key, lodge.propertyId, 'Airbnb', true);
+    channexChannel(key, lodge.propertyId, 'Expedia', false);
+
     await expect(client.channel.properties({})).resolves.toEqual([
       { externalId: lodge.propertyId, name: 'Lake Lodge' },
     ]);
@@ -80,7 +92,13 @@ describe('connecting a property', () => {
       externalId: lodge.propertyId,
     });
 
-    expect(connection).toMatchObject({ status: 'mapping', roomMaps: [], rateMaps: [] });
+    expect(connection).toMatchObject({
+      status: 'mapping',
+      roomMaps: [],
+      rateMaps: [],
+      channels: ['Airbnb', 'BookingCom'],
+    });
+    expect(channexOf(key).requests.filter((route) => route === 'GET /channels')).toHaveLength(1);
     await expect(client.channel.products({ id: connection.id })).resolves.toEqual({
       roomTypes: [{ externalId: lodge.roomTypeId, name: 'Lake Lodge double' }],
       ratePlans: [
@@ -101,6 +119,24 @@ describe('connecting a property', () => {
         externalId: lodge.propertyId,
       }),
     ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'externalId' } });
+  });
+
+  it('keeps a new connection usable if the initial OTA list cannot be read', async () => {
+    const { client, key, place } = await withKey();
+
+    failChannex(key, 'GET /channels', 503);
+
+    const connection = await client.channel.connect({
+      propertyId: place.property.id,
+      mode: 'create',
+    });
+
+    expect(connection.channels).toEqual([]);
+    channexChannel(key, connection.externalId, 'BookingCom', true);
+    await client.channel.refreshChannels({ id: connection.id });
+    await expect(client.channel.get({ id: connection.id })).resolves.toMatchObject({
+      channels: ['BookingCom'],
+    });
   });
 
   it('maps room types before their rate plans, once each', async () => {

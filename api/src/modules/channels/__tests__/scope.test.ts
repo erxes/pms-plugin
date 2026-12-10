@@ -2,11 +2,12 @@ import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { type AnyProcedure, call } from '@orpc/server';
+import { PERMISSIONS } from '#/core.ts';
 import { type Client, router } from '#/router.ts';
 import { type Connected, deliverRevision, revisionFor } from '#/test/channels.ts';
-import { channexAccount, fakeChannex } from '#/test/fake-channex.ts';
+import { channexAccount, channexOf, fakeChannex } from '#/test/fake-channex.ts';
 import { estate, wrongProperty } from '#/test/estate.ts';
-import { type Hotel, memberAs } from '#/test/helpers.ts';
+import { clientAs, type Hotel, memberAs } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp } from '#/test/website.ts';
 
@@ -148,6 +149,23 @@ describe('channels scoped to a property', () => {
     await expect(
       a.staff.channel.connect({ propertyId: b.property.id, mode: 'create' }),
     ).rejects.toMatchObject(refused(b.property.id));
+  });
+
+  it('checks the property and manage permission before refreshing the remote OTA list', async () => {
+    const { org, a, b, inB } = await connectedEstate();
+    const { requests } = channexOf(inB.key);
+    const before = requests.length;
+    const input = { id: inB.connection.id };
+
+    await expect(a.staff.channel.refreshChannels(input)).rejects.toMatchObject(
+      refused(b.property.id),
+    );
+    await expect(
+      clientAs(org, [PERMISSIONS.channelView]).channel.refreshChannels(input),
+    ).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    expect(requests).toHaveLength(before);
   });
 
   it("the account's Channex properties hide those another property is connected to", async () => {

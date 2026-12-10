@@ -7,7 +7,7 @@ import { properties } from '#/db/schema/property.ts';
 import { CHANNEL_ACTOR } from '#/lib/actors.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { logger } from '#/runtime/logger.ts';
-import type { Account, Revision } from '../adapter.ts';
+import type { Revision } from '../adapter.ts';
 import { ADAPTERS } from '../adapters.ts';
 import { type AccountRow, accountColumns, accountOf, reportState } from './accounts.ts';
 import { queuePush } from './hook.ts';
@@ -130,28 +130,6 @@ const takeEach = async (orgId: string, links: Map<string, Link>, revisions: Revi
   return taken;
 };
 
-/** Keeps each connection's list of the OTAs the channel manager sells it on, for the Channels page. */
-const refreshChannels = (orgId: string, account: Account, live: Live[]) =>
-  inOrder(live, async (connection) => {
-    try {
-      const found = await ADAPTERS[connection.account.adapter].channels(
-        account,
-        connection.externalId,
-      );
-
-      const codes = new Set(found.filter((channel) => channel.active).map(({ code }) => code));
-
-      await withOrg(orgId, (tx) =>
-        tx
-          .update(channelConnections)
-          .set({ channels: [...codes].toSorted() })
-          .where(eq(channelConnections.id, connection.id)),
-      );
-    } catch (error) {
-      logger.warn({ err: error, orgId, connectionId: connection.id }, 'Channel list not refreshed');
-    }
-  });
-
 /**
  * Pulls the bookings the webhooks missed: once per account, as the channel manager asks, then
  * hands each to the connection selling its property.
@@ -170,8 +148,6 @@ const pullAccount = async (orgId: string, live: Live[]) => {
   });
 
   if (!account) return 0;
-
-  await refreshChannels(orgId, account, live);
 
   const links = new Map(
     live.map((connection) => [

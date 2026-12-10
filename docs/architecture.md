@@ -211,14 +211,15 @@ An organisation can run several properties. Every record a property owns carries
   rate plans from PMS, `link` maps one that exists. A member maps each Channex room and rate,
   checks the listing (`channelListing.validate`) and starts selling with `channel.activate`, which
   a script's token can't call. Channex's own screen (`channel.screen`) connects the OTAs.
+  PMS reads the active OTA list when the property connects. After changing OTAs in Channex,
+  a channel manager can select **Refresh OTA list** in the connection details (`channel.refreshChannels`).
 - **PMS sends what an OTA should show.** An event that can change rooms left, prices or rules
   queues a `channel_push` job for the property's connection, one per 10-second window, since
   Channex takes 10 availability and 10 restriction calls a minute per property. A push sends 500
   days of rooms left, prices and restrictions, only the nights that differ from what it last sent
   (`pms_channel_ari`), and logs each call in `pms_channel_messages`. A paused connection sends no
-  rooms. Every 10 minutes `channel_reconcile` sends what a push missed, refreshes the OTAs each
-  property sells on, pulls the bookings the webhooks missed and empties payloads and raw bookings
-  after 30 days.
+  rooms. Every 10 minutes `channel_reconcile` sends what a push missed, pulls the bookings the
+  webhooks missed and empties payloads and raw bookings after 30 days.
 - **An OTA booking is never refused.** Channex posts each booking revision to
   `/channels/v1/channex/<org>/<connection>` with the connection's secret. PMS keeps the newest
   revision in `pms_channel_bookings` and makes one confirmed reservation per OTA room, at the
