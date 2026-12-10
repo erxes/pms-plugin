@@ -138,6 +138,16 @@ describe('server', () => {
       expect(await response.json()).toMatchObject({ userId: 'user-7' });
     });
 
+    it('tells a caller without a token that REST takes either token', async () => {
+      const response = await fetch(`${base}/api/v1/settings/me`, { method: 'POST' });
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({
+        message:
+          'Send a session token for this plugin from core, or a Sign in with erxes access token',
+      });
+    });
+
     it('refuses an erxes access token on /rpc', async () => {
       const token = await erxesToken(newOrg(), 'user-7', [PERMISSIONS.view]);
 
@@ -182,6 +192,15 @@ describe('server', () => {
       });
 
       expect(made.status).toBe(200);
+      expect(await (await call('settings/me', token)).json()).toMatchObject({ readOnly: false });
+    });
+
+    it('lets an erxes token write while the plan only warns', async () => {
+      const org = newOrg();
+      const token = await erxesToken(org, 'user-7', Object.values(PERMISSIONS));
+
+      setPlanAccess(org, 'warning');
+
       expect(await (await call('settings/me', token)).json()).toMatchObject({ readOnly: false });
     });
 

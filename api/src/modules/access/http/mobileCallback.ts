@@ -12,16 +12,10 @@ const Answer = z.object({
   state: z.string().max(2048).optional(),
 });
 
-const escapeHtml = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-
+/** `target` is APP_URL plus URLSearchParams output, which percent-encodes every character HTML
+ * or the script string could misread (< > " ' \) except `&`. */
 const pageOf = (target: string) => {
-  const href = escapeHtml(target);
+  const href = target.replaceAll('&', '&amp;');
 
   return `<!doctype html>
 <html lang="mn">

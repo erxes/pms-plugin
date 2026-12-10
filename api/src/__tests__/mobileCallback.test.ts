@@ -51,6 +51,17 @@ describe('GET /mobile/callback', () => {
     expect(body.match(/<script/g)).toHaveLength(1);
   });
 
+  it('echoes nothing core did not send, nor an answer it cannot read', async () => {
+    const tooLong = 'x'.repeat(2049);
+
+    expect(await (await callback('code=a')).text()).toContain('<a href="erxespms://auth?code=a"');
+
+    const refused = await callback(`code=${tooLong}&state=xyz`);
+
+    expect(refused.status).toBe(200);
+    expect(await refused.text()).toContain('<a href="erxespms://auth?"');
+  });
+
   it('keeps unknown parameters out', async () => {
     const body = await (await callback('code=a&state=b&evil=1')).text();
 
