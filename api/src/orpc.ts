@@ -3,6 +3,7 @@ import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { HIGHER_TIERS, tierMissing, withinPlan } from '#/modules/access/services/tiers.ts';
 import { ERRORS, fail } from '#/lib/errors.ts';
 
 const base = os.$context<{ member: PluginMember }>().errors(ERRORS);
@@ -13,14 +14,24 @@ type Action = Permission | readonly [Permission, ...Permission[]];
 const listOf = (action: Action): readonly [Permission, ...Permission[]] =>
   typeof action === 'string' ? [action] : action;
 
+/** Refuses a member who may do none of `actions`: for their plan when it includes none of them. */
+const refuse = (member: PluginMember, actions: readonly [Permission, ...Permission[]]) => {
+  const tiers = actions.map((one) => tierMissing(member, one));
+  const [tier] = tiers;
+
+  if (tier && tiers.every(Boolean)) {
+    throw fail('PLAN_REQUIRED', `This needs the ${HIGHER_TIERS[tier]} plan of PMS`, { tier });
+  }
+
+  throw fail('NOT_ALLOWED', `You need the ${actions.join(' or ')} permission`, {
+    permission: actions[0],
+  });
+};
+
 const allowed = (member: PluginMember, action: Action, change: boolean) => {
   const actions = listOf(action);
 
-  if (!actions.some((one) => member.can(one))) {
-    throw fail('NOT_ALLOWED', `You need the ${actions.join(' or ')} permission`, {
-      permission: actions[0],
-    });
-  }
+  if (!actions.some((one) => member.can(one))) refuse(member, actions);
 
   if (change && !member.canChange()) {
     throw fail('READ_ONLY', 'Read-only: this plugin left your plan');
@@ -29,10 +40,12 @@ const allowed = (member: PluginMember, action: Action, change: boolean) => {
 
 const inOrg = (action: Action, change: boolean) =>
   checksPermission(
-    base.middleware(async ({ context: { member }, next }) => {
+    base.middleware(async ({ context, next }) => {
+      const member = withinPlan(context.member);
+
       allowed(member, action, change);
 
-      return withOrg(member.orgId, async (tx) => next({ context: { tx } }));
+      return withOrg(member.orgId, async (tx) => next({ context: { member, tx } }));
     }),
     listOf(action),
     { reads: !change },
@@ -40,10 +53,12 @@ const inOrg = (action: Action, change: boolean) =>
 
 const outsideOrg = (action: Action, change: boolean) =>
   checksPermission(
-    base.middleware(({ context: { member }, next }) => {
+    base.middleware(({ context, next }) => {
+      const member = withinPlan(context.member);
+
       allowed(member, action, change);
 
-      return next();
+      return next({ context: { member } });
     }),
     listOf(action),
     { reads: !change },
@@ -55,7 +70,9 @@ export const writes = (action: Action) => base.use(inOrg(action, true));
 
 export const signedIn = base.use(
   checksPermission(
-    base.middleware(({ next }) => next()),
+    base.middleware(({ context, next }) =>
+      next({ context: { member: withinPlan(context.member) } }),
+    ),
     [],
     { reads: true },
   ),
@@ -72,6 +89,14 @@ export const readsCore = (action: Action) => base.use(outsideOrg(action, false))
 export const callsCore = (action: Action) => base.use(outsideOrg(action, true));
 
 export const needs = (member: PluginMember, action: Permission, what: string) => {
+  const tier = tierMissing(member, action);
+
+  if (tier) {
+    throw fail('PLAN_REQUIRED', `You need the ${HIGHER_TIERS[tier]} plan of PMS to ${what}`, {
+      tier,
+    });
+  }
+
   if (!member.can(action)) {
     throw fail('NOT_ALLOWED', `You need the ${action} permission to ${what}`, {
       permission: action,

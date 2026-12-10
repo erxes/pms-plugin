@@ -71,6 +71,19 @@ An organisation can run several properties. Every record a property owns carries
   record's property; switching property drops cached data, closes an open record panel and asks
   first when a form has unsaved changes. A member of one property sees its name and no switcher.
 
+## Plan tiers
+
+On erxes.io an organisation buys PMS as Starter, Plus or Pro (core's `free`, `plus`, `pro`).
+`modules/access/services/tiers.ts` names the tier each paid permission needs; a member's role
+grants a permission only when the tier includes it, so `settings.me` leaves it out, the UI hides
+its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
+
+- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments.
+- **Plus:** adds housekeeping, maintenance, room service and reports.
+- **Pro:** adds the channel manager, restaurant and MTO.
+
+Self-hosted installations get everything.
+
 ## Rules the code keeps
 
 - **A reservation is not a stay.** `pms_reservations` is the promise, `pms_stays` is the guest in
