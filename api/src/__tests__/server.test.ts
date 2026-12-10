@@ -11,7 +11,8 @@ import { PERMISSIONS } from '#/core.ts';
 import { loggerOptions } from '#/runtime/logger.ts';
 import { createApp } from '#/server.ts';
 import { newOrg } from '#/test/helpers.ts';
-import { fakeCoreSessions } from '#/test/session.ts';
+import { failPlan, setPlanAccess } from '#/test/fake-saas.ts';
+import { fakeCoreSessions, fakeErxesAccessTokens } from '#/test/session.ts';
 
 /** The parts of the OpenAPI document these tests read. */
 const OpenApiDoc = z.object({
@@ -23,9 +24,11 @@ const OpenApiDoc = z.object({
 let base = '';
 let server: ReturnType<ReturnType<typeof createApp>['listen']>;
 let sessionToken: Awaited<ReturnType<typeof fakeCoreSessions>>;
+let erxesToken: Awaited<ReturnType<typeof fakeErxesAccessTokens>>;
 
 beforeAll(async () => {
   sessionToken = await fakeCoreSessions();
+  erxesToken = await fakeErxesAccessTokens();
 
   await new Promise<void>((resolve) => {
     server = createApp().listen(0, () => resolve());
@@ -41,6 +44,13 @@ beforeAll(async () => {
 afterAll(() => {
   server.close();
 });
+
+const call = (path: string, token: string, prefix: 'v1' | 'rpc' = 'v1') =>
+  fetch(`${base}/api/${prefix}/${path}`, {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: '{}',
+  });
 
 describe('server', () => {
   it('answers health checks', async () => {
@@ -117,6 +127,92 @@ describe('server', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ items: [] });
+  });
+
+  describe('signed in with erxes', () => {
+    it('serves REST to a member signed in with erxes', async () => {
+      const token = await erxesToken(newOrg(), 'user-7', [PERMISSIONS.view]);
+      const response = await call('settings/me', token);
+
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ userId: 'user-7' });
+    });
+
+    it('tells a caller without a token that REST takes either token', async () => {
+      const response = await fetch(`${base}/api/v1/settings/me`, { method: 'POST' });
+
+      expect(response.status).toBe(401);
+      expect(await response.json()).toEqual({
+        message:
+          'Send a session token for this plugin from core, or a Sign in with erxes access token',
+      });
+    });
+
+    it('refuses an erxes access token on /rpc', async () => {
+      const token = await erxesToken(newOrg(), 'user-7', [PERMISSIONS.view]);
+
+      expect((await call('settings/me', token, 'rpc')).status).toBe(401);
+    });
+
+    it('refuses an erxes access token for another plugin', async () => {
+      const token = await erxesToken(newOrg(), 'user-7', [PERMISSIONS.view], 'hr');
+
+      expect((await call('settings/me', token)).status).toBe(401);
+    });
+
+    it('reads the plan from core for an erxes token', async () => {
+      const org = newOrg();
+      const token = await erxesToken(org, 'user-7', Object.values(PERMISSIONS));
+
+      setPlanAccess(org, 'off');
+
+      const write = await call('note/add', token);
+
+      expect(write.status).toBe(402);
+      expect(await write.json()).toMatchObject({ code: 'READ_ONLY' });
+
+      const me = await call('settings/me', token);
+
+      expect(me.status).toBe(200);
+      expect(await me.json()).toMatchObject({ readOnly: true });
+    });
+
+    it('lets an erxes token write while the plan is full', async () => {
+      const token = await erxesToken(newOrg(), 'user-7', Object.values(PERMISSIONS));
+
+      const made = await fetch(`${base}/api/v1/property/create`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+        body: JSON.stringify({
+          code: 'ULN',
+          name: 'Ulaanbaatar',
+          timezone: 'Asia/Ulaanbaatar',
+          currency: 'MNT',
+        }),
+      });
+
+      expect(made.status).toBe(200);
+      expect(await (await call('settings/me', token)).json()).toMatchObject({ readOnly: false });
+    });
+
+    it('lets an erxes token write while the plan only warns', async () => {
+      const org = newOrg();
+      const token = await erxesToken(org, 'user-7', Object.values(PERMISSIONS));
+
+      setPlanAccess(org, 'warning');
+
+      expect(await (await call('settings/me', token)).json()).toMatchObject({ readOnly: false });
+    });
+
+    it('fails closed when core cannot say the plan', async () => {
+      const org = newOrg();
+      const token = await erxesToken(org, 'user-7', Object.values(PERMISSIONS));
+
+      failPlan(org);
+
+      expect((await call('settings/me', token)).status).toBeGreaterThanOrEqual(400);
+      expect((await call('note/add', token)).status).toBeGreaterThanOrEqual(400);
+    });
   });
 
   it('returns a 404 for an unknown procedure after signing the member in', async () => {

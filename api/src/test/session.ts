@@ -61,6 +61,22 @@ export const fakeCoreSessions = async () => {
 };
 
 /**
+ * "Sign in with erxes" access tokens core would issue for a member signed in to a plugin's own
+ * app: for this plugin unless `audience` says another, and carrying no plan.
+ */
+export const fakeErxesAccessTokens = async () => {
+  const sign = await fakeCoreKey();
+
+  return (orgId: string, userId: string, permissions: string[], audience: string = PLUGIN) =>
+    sign({ typ: 'at+jwt', audience, subject: userId, expires: '1h' })({
+      org: orgId,
+      role: 'member',
+      permissions,
+      scope: 'openid profile offline_access',
+    });
+};
+
+/**
  * Access tokens core would issue for a guest who signed in to `portalId`, the hotel website's
  * portal unless named; `expires` in the past makes it stale. With `agentId` it is one core
  * minted for its agent talking to the guest, which works without a portal token.

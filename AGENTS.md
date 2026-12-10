@@ -58,7 +58,9 @@ without line-by-line review.
   `core_*` tables or imports core's app code.
 - Members are signed in by core: the UI sends a session token, the API checks it
   with `verifyPluginSession`. The same procedures are REST at `/api/v1` for
-  scripts, which get the token from core with an API key; `/api/openapi/member.json`
+  scripts, which get the token from core with an API key, and the staff app, which signs in
+  with erxes (OAuth, client `pms`) and sends its access token; `/mobile/callback` hands the
+  sign-in's code to its `erxespms://auth`; `/api/openapi/member.json`
   documents them (the manifest's `api.docs`) and core's Settings › Developer › API
   reference shows it. Renaming a procedure breaks those scripts.
 - A hotel's web and mobile apps (publishable key) and its server (secret key) call
