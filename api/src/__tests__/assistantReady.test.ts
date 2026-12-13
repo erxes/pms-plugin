@@ -119,6 +119,56 @@ describe('the assistant calls the member routes', () => {
     ]);
   });
 
+  it('serves documents small enough for core to read, each error response written once', async () => {
+    // Core's assistant skips a plugin API document over 4 MB, and with it every route.
+    for (const audience of ['member', 'portal']) {
+      const body = await (await fetch(`${base}/api/openapi/${audience}.json`)).text();
+
+      expect(new TextEncoder().encode(body).length).toBeLessThan(4_000_000);
+    }
+
+    const Ref = z.object({ $ref: z.string() });
+
+    const doc = z
+      .object({
+        paths: z.record(
+          z.string(),
+          z.object({ post: z.object({ responses: z.record(z.string(), z.unknown()) }).optional() }),
+        ),
+        components: z.object({ responses: z.record(z.string(), z.unknown()) }),
+      })
+      .parse(await (await fetch(`${base}/api/openapi/member.json`)).json());
+
+    const responses = doc.paths['/v1/reservation/create']?.post?.responses ?? {};
+    const conflict = Ref.parse(responses['409']);
+
+    expect(responses['200']).not.toHaveProperty('$ref');
+
+    const Conflicts = z.object({
+      content: z.object({
+        'application/json': z.object({
+          schema: z.object({
+            oneOf: z.array(
+              z.object({
+                properties: z.object({ code: z.object({ const: z.string().optional() }) }),
+              }),
+            ),
+          }),
+        }),
+      }),
+    });
+
+    const shared = Conflicts.parse(
+      doc.components.responses[conflict.$ref.replace('#/components/responses/', '')],
+    );
+
+    const codes = shared.content['application/json'].schema.oneOf.map(
+      ({ properties }) => properties.code.const,
+    );
+
+    expect(codes).toContain('TAKEN');
+  });
+
   it('says what every route does', async () => {
     const unsaid = (await operations())
       .filter((op) => !op.summary?.trim())

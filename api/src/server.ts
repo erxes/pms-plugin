@@ -24,6 +24,7 @@ import { MTO_IN_PATH, mtoInApi } from '#/modules/mto/http/provision.ts';
 import { logger } from '#/runtime/logger.ts';
 import { customerApi, websiteApi, websiteRouter } from '#/modules/website/http/http.ts';
 import { imagesRouter } from '#/modules/website/http/images.ts';
+import { withSharedErrors } from '#/lib/apiDocument.ts';
 import { router } from '#/router.ts';
 
 /** No member call needs more: a larger body is refused (413) before it is read. */
@@ -49,7 +50,7 @@ const memberDoc = pluginOpenApi(router, {
   description: manifest.description,
   server: `${config.publicUrl}/api`,
   prefix: '/v1',
-});
+}).then(withSharedErrors);
 
 /**
  * `/portal/v1`, outside `api.url`: the hotel website's portal token from a portal key, and
@@ -64,7 +65,7 @@ const portalDoc = pluginOpenApi(websiteRouter, {
     "What a hotel's web and mobile apps (publishable key) and its server (secret key) call with the portal's token, from a portal key made in core; `/me` routes are the signed-in guest's (docs/public-api.md).",
   server: config.publicUrl,
   prefix: '/portal/v1',
-});
+}).then(withSharedErrors);
 
 const docs = { member: memberDoc, portal: portalDoc };
 
