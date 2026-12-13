@@ -29,7 +29,7 @@ const WEBSITE_CAN: Permission[] = [
 ];
 
 /** A read asks core nothing about the plan: any plan may read. */
-const READING: Plan = { access: 'full', saas: false, bundles: [] };
+const READING: Plan = { access: 'full', saas: false, bundles: [], tier: null };
 
 /** What the desk's code sees when a website books: it may book and cancel, nothing more. */
 export const websiteMember = (orgId: string, plan: Plan = READING): PluginMember => ({
@@ -38,8 +38,8 @@ export const websiteMember = (orgId: string, plan: Plan = READING): PluginMember
   role: 'member',
   permissions: WEBSITE_CAN,
   can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
-  tier: 'pro',
   ...plan,
+  tier: 'pro',
   canChange: () => plan.access !== 'read_only',
 });
 

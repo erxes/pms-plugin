@@ -30,8 +30,8 @@ export const channelMember = async (orgId: string): Promise<PluginMember> => {
     role: 'member',
     permissions: CHANNEL_CAN,
     can: (action) => CHANNEL_CAN.some((allowed) => allowed === action),
-    tier: 'pro',
     ...plan,
+    tier: 'pro',
     canChange: () => plan.access !== 'read_only',
   };
 };

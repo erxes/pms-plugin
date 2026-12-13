@@ -1,11 +1,17 @@
 import { ZodError } from 'zod';
-import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { logger } from '#/runtime/logger.ts';
 import { Stats } from '../models/protocol.ts';
 import { monthlyTourists, statsHash } from '../queries/stats.ts';
 import { mtoCalls } from './client.ts';
-import { changeLink, type Link, type LinkChange, readLink, reportState } from './link.ts';
+import {
+  changeLink,
+  type Link,
+  type LinkChange,
+  readLink,
+  reportState,
+  savedCode,
+} from './link.ts';
 
 const messageOf = (error: unknown) => {
   if (error instanceof ZodError) {
@@ -16,10 +22,6 @@ const messageOf = (error: unknown) => {
 
   return error instanceof Error ? error.message : String(error);
 };
-
-/** The code sealed in core's vault. Read outside a transaction. */
-export const savedCode = async (orgId: string, secretId: string) =>
-  (await core.forOrg(orgId).secrets.read({ id: secretId })).value;
 
 /** Asks MTO where the link stands, when the counts have not changed since the last push. */
 const refreshed = async (code: string): Promise<LinkChange> => {

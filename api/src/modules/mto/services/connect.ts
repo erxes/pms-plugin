@@ -8,8 +8,9 @@ import { properties } from '#/db/schema/property.ts';
 import { logger } from '#/runtime/logger.ts';
 import { mtoCalls, untrusted } from './client.ts';
 import { mtoUrlOf, trustedMto } from './code.ts';
-import { readLink, reportState } from './link.ts';
-import { savedCode, syncMto } from './sync.ts';
+import { readLink, reportState, savedCode } from './link.ts';
+import { forgetMembership } from './membership.ts';
+import { syncMto } from './sync.ts';
 
 const NAME_MAX = 200;
 
@@ -88,6 +89,8 @@ export const connectMto = async (orgId: string, userId: string, code: string, me
 
   if (before) await forget(orgId, before.secretId, 'replaced MTO code not removed from the vault');
 
+  forgetMembership(orgId);
+
   await syncMto(orgId, { force: true });
 };
 
@@ -107,6 +110,8 @@ export const removeMto = async (orgId: string, userId: string, secretId: string)
     await tx.delete(mtoLinks);
     await linkAudit(tx, orgId, userId, 'removed', link?.memberName ?? '');
   });
+
+  forgetMembership(orgId);
 
   await reportState(orgId);
 };

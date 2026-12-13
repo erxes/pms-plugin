@@ -82,11 +82,24 @@ On erxes.io an organisation buys PMS as Starter, Plus or Pro (core's `free`, `pl
 grants a permission only when the tier includes it, so `settings.me` leaves it out, the UI hides
 its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 
-- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments.
+- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments, MTO.
 - **Plus:** adds housekeeping, maintenance, room service and reports.
-- **Pro:** adds the channel manager, restaurant and MTO.
+- **Pro:** adds the channel manager and restaurant.
 
 Self-hosted installations get everything.
+
+On SaaS, Starter opens only with an active MTO membership. While the organisation is on Starter
+(or has no tier) and MTO does not answer `active: true` to `GET /membership` (or there is no MTO
+code), every member procedure but `mto.*` and `settings.me` answers 402 `MEMBERSHIP_REQUIRED`
+(`lockable(isLocked)` around the router, `modules/access/services/lock.ts`). Plus or Pro, or an
+active membership, opens it; the tier limits above still apply. The answer is kept five minutes
+per organisation; when MTO does not answer, the last one stands, else the organisation is not a
+member. `mto.membership` and connecting or removing the code refresh it. Website, portal and
+Channex routes, MTO's provisioning, health and jobs are not members' calls and never lock.
+The staff app's token carries no tier, so PMS takes it from core's plan with `access`.
+`settings.me` says `locked`; the UI then shows a lock on every sidebar page and on Settings,
+and a notice instead of each page, with links to Membership registration and core's
+Settings › Plan, and `/pms` opens on Membership registration.
 
 ## Rules the code keeps
 
@@ -275,11 +288,11 @@ Self-hosted installations get everything.
   Only the address's fragment changes, so the website reads the new token on `hashchange`
   without a reload. Refusals: `MTO_NOT_CONNECTED` (no code, or MTO has no `connect` yet),
   `MTO_NO_REGISTRATION`, `MTO_WEBSITE_NOT_SET`, `MTO_CODE_REFUSED`, `MTO_DOWN`.
-  The sidebar's MTO group holds that page, Membership registration, and six member pages (tour
-  guides, teachers, drivers, chefs, job offers, news) at `/pms/mto/<page>`, with the same
-  permission. `mto.membership` sends MTO `GET /membership`; the UI asks every five minutes.
-  Until MTO answers `active: true` the six show a lock and a notice, also with no code or no
-  answer. Open, each is `mto.formSession({ page })` in the same frame, which may also let a
+  The sidebar's MTO group holds that page, Membership registration, on every tier, and two
+  member pages (job offers, news) at `/pms/mto/<page>`, with the same permission. MTO opens no
+  other page (`400`). `mto.membership` sends MTO `GET /membership`; the UI asks every five
+  minutes. Until MTO answers `active: true` the two show a lock and a notice, also with no code
+  or no answer. Open, each is `mto.formSession({ page })` in the same frame, which may also let a
   popup leave the sandbox, so a job or news item opens MTO's website in a normal tab. MTO
   refuses a member page to a company that is not an active member: `MTO_NOT_A_MEMBER`.
 

@@ -11,8 +11,9 @@ import { FormSessionAnswer, MembershipAnswer, MTO_PAGES } from '../models/protoc
 import { MtoError, mtoCalls } from '../services/client.ts';
 import { ConnectionCode } from '../services/code.ts';
 import { connectMto, removeMto } from '../services/connect.ts';
-import { MtoLink, readLink, shownLink } from '../services/link.ts';
-import { savedCode, syncMto } from '../services/sync.ts';
+import { rememberMembership } from '../services/membership.ts';
+import { MtoLink, readLink, savedCode, shownLink } from '../services/link.ts';
+import { syncMto } from '../services/sync.ts';
 
 const MANAGE = PERMISSIONS.settingsManage;
 
@@ -143,9 +144,13 @@ const membership = readsCore(REGISTRATION)
   .handler(async ({ context: { member } }) => {
     const code = await codeOf(member.orgId);
 
-    return mtoCalls.membership(code).catch((error: unknown) => {
+    const answer = await mtoCalls.membership(code).catch((error: unknown) => {
       throw refusal(error);
     });
+
+    rememberMembership(member.orgId, answer.active);
+
+    return answer;
   });
 
 export const mtoProcedures = { get, connect, sync, remove, formSession, membership };

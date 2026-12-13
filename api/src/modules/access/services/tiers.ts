@@ -15,7 +15,7 @@ const P = PERMISSIONS;
 
 /**
  * The lowest erxes.io tier each paid permission needs. Everything else (properties, rooms,
- * rates, reservations, stays, guests, folios, payments, settings) comes with every tier.
+ * rates, reservations, stays, guests, folios, payments, settings, MTO) comes with every tier.
  */
 const NEEDS: Partial<Record<Permission, PaidTier>> = {
   [P.housekeepingView]: 'plus',
@@ -40,7 +40,6 @@ const NEEDS: Partial<Record<Permission, PaidTier>> = {
   [P.kitchenWork]: 'pro',
   [P.tableBookingView]: 'pro',
   [P.tableBookingManage]: 'pro',
-  [P.mtoRegistration]: 'pro',
 };
 
 const isPermission = (action: string): action is Permission =>

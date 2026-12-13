@@ -29,6 +29,10 @@ const shownColumns = {
   createdAt: mtoLinks.createdAt,
 };
 
+/** The code sealed in core's vault. Read outside a transaction. */
+export const savedCode = async (orgId: string, secretId: string) =>
+  (await core.forOrg(orgId).secrets.read({ id: secretId })).value;
+
 export const readLink = async (tx: Tx) => {
   const [row] = await tx.select().from(mtoLinks);
 

@@ -1,4 +1,4 @@
-import { IconSettings } from '@tabler/icons-react';
+import { IconLock, IconSettings } from '@tabler/icons-react';
 import { AppLayout, AppLayoutFooterLink, Spinner } from 'erxes-ui';
 import { Suspense } from 'react';
 import { SETTINGS_SECTIONS, sectionOf, sectionsFor } from '@/settings/utils/sections.ts';
@@ -8,7 +8,7 @@ import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES, SETTINGS_PAGES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
+import { AccessGuard, LockedNotice, MTO_ACCESS, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
 
@@ -39,11 +39,13 @@ const PropertiesPage = page(
 
 const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
-  const { can, loading, error } = useAccess();
+  const { can, loading, error, locked } = useAccess();
 
   if (loading) return <Loading />;
 
-  if (wayOut && !error && !can('pms.property.view')) return <Navigate to={wayOut.to} replace />;
+  if (wayOut && !error && (locked || !can('pms.property.view'))) {
+    return <Navigate to={wayOut.to} replace />;
+  }
 
   return (
     <AccessGuard action="pms.property.view" page={t('Properties')} wayOut={wayOut}>
@@ -106,7 +108,7 @@ const SettingsPages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }
 
 const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
-  const { can, error, loading, allProperties } = useAccess();
+  const { can, error, loading, allProperties, locked } = useAccess();
 
   const pageOf = (path: string) =>
     t([...NAV, ...OFF_NAV].find((item) => item.path === path.split('/')[0])?.name ?? '');
@@ -119,7 +121,11 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
       footer={
         !loading &&
         (error !== null || sectionsFor(can, allProperties).length > 0) && (
-          <AppLayoutFooterLink to="/pms/settings" name={t(SETTINGS)} icon={IconSettings} />
+          <AppLayoutFooterLink
+            to="/pms/settings"
+            name={t(SETTINGS)}
+            icon={locked ? IconLock : IconSettings}
+          />
         )
       }
     >
@@ -139,6 +145,8 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
                 }
               />
             ))}
+            {/* Reached only while locked: settings have a layout of their own otherwise. */}
+            <Route path="settings/*" element={<LockedNotice />} />
             <Route path="*" element={<Navigate to={home} replace />} />
           </Routes>
         </Suspense>
@@ -149,8 +157,9 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
 
 export const Pms = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const first = NAV.find((item) => can(item.action));
+  const { can, locked } = useAccess();
+  // Locked, PMS opens on MTO's membership registration.
+  const first = NAV.find((item) => can(item.action) && (!locked || item.action === MTO_ACCESS));
   const home = `/pms/${first?.path ?? 'overview'}`;
   const wayOut = first ? { to: home, name: t(first.name) } : null;
 
@@ -158,7 +167,9 @@ export const Pms = () => {
     <Routes>
       <Route index element={<PropertyIndex wayOut={wayOut} />} />
       <Route path="properties" element={<Navigate to="/pms" replace />} />
-      <Route path="settings/*" element={<SettingsPages home={home} wayOut={wayOut} />} />
+      {!locked && (
+        <Route path="settings/*" element={<SettingsPages home={home} wayOut={wayOut} />} />
+      )}
       <Route path="*" element={<Pages home={home} wayOut={wayOut} />} />
     </Routes>
   );

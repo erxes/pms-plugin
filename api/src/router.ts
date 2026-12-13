@@ -1,4 +1,6 @@
 import type { RouterClient } from '@orpc/server';
+import { lockable } from '#/orpc.ts';
+import { isLocked } from '#/modules/access/services/lock.ts';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
 import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
 import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
@@ -73,7 +75,7 @@ import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
 import { waitingProcedures } from '#/modules/waiting/procedures/waiting.ts';
 import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
 
-export const router = {
+export const router = lockable(isLocked).router({
   settings: settingsProcedures,
   staff: staffProcedures,
   website: websiteAccessProcedures,
@@ -141,6 +143,6 @@ export const router = {
   channelBooking: bookingProcedures,
   channelListing: listingProcedures,
   mto: mtoProcedures,
-};
+});
 
 export type Client = RouterClient<typeof router>;

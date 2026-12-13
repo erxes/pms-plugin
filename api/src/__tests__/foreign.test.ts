@@ -115,6 +115,7 @@ const member = (orgId: string) => ({
   tier: 'pro' as const,
   access: 'full' as const,
   canChange: () => true,
+  saas: false,
 });
 
 /**

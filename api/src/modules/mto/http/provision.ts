@@ -12,8 +12,7 @@ import { logger } from '#/runtime/logger.ts';
 import { MtoError, mtoCalls } from '../services/client.ts';
 import { mtoUrlOf, trustedMto } from '../services/code.ts';
 import { connectMto } from '../services/connect.ts';
-import { readLink } from '../services/link.ts';
-import { savedCode } from '../services/sync.ts';
+import { readLink, savedCode } from '../services/link.ts';
 
 /** Where MTO calls the plugin (`docs/network.md` in the MTO plugin, "Provisioning"). */
 export const MTO_IN_PATH = '/api/mto-in/v1';

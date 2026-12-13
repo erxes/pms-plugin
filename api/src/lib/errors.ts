@@ -60,6 +60,7 @@ export const ERRORS = {
   PROPERTY_ACCESS: { status: 403, data: z.object({ propertyId: z.string().nullable() }) },
   READ_ONLY: { status: 402 },
   PLAN_REQUIRED: { status: 402, data: z.object({ tier: z.enum(['plus', 'pro']) }) },
+  MEMBERSHIP_REQUIRED: { status: 402 },
   BANK_ACCOUNT_CHANGED: { status: 409 },
   API_OFF: { status: 403 },
   BOOKING_OFF: { status: 403 },

@@ -48,7 +48,12 @@ const newCoreKey = async (): Promise<Signer> => {
 export const fakeCoreSessions = async () => {
   const sign = await fakeCoreKey();
 
-  return (orgId: string, userId: string, permissions: string[]) =>
+  return (
+    orgId: string,
+    userId: string,
+    permissions: string[],
+    plan: { saas?: boolean; tier?: 'free' | 'plus' | 'pro' | null } = {},
+  ) =>
     sign({ typ: 'erxes-plugin-session+jwt', audience: PLUGIN, subject: userId, expires: '5m' })({
       org: orgId,
       role: 'member',
@@ -57,6 +62,7 @@ export const fakeCoreSessions = async () => {
       access: 'full',
       saas: false,
       bundles: [],
+      ...plan,
     });
 };
 

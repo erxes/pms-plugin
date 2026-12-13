@@ -8,6 +8,23 @@ import { ERRORS, fail } from '#/lib/errors.ts';
 
 const base = os.$context<{ member: PluginMember }>().errors(ERRORS);
 
+/** What a locked organisation still calls: MTO, to become a member, and who the member is. */
+const openWhileLocked = (path: readonly string[]) =>
+  path[0] === 'mto' || path.join('.') === 'settings.me';
+
+/** The router's procedures, all but MTO's refused while `locked` says the organisation is. */
+export const lockable = (locked: (member: PluginMember) => Promise<boolean>) =>
+  base.use(async ({ context: { member }, path, next }) => {
+    if (!openWhileLocked(path) && (await locked(member))) {
+      throw fail(
+        'MEMBERSHIP_REQUIRED',
+        'Unlock it with an active MTO membership, or buy PMS on erxes.io',
+      );
+    }
+
+    return next();
+  });
+
 /** A permission, or a list of them any one of which lets the member in. */
 type Action = Permission | readonly [Permission, ...Permission[]];
 

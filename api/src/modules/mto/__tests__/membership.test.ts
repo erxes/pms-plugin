@@ -84,11 +84,11 @@ describe("MTO's member pages", () => {
 
     mto.state.membership = ACTIVE;
 
-    await expect(client.mto.formSession({ page: 'guides' })).resolves.toEqual({
-      url: 'https://mto.example.com/embed/guides#session=mtos1.test',
+    await expect(client.mto.formSession({ page: 'jobs' })).resolves.toEqual({
+      url: 'https://mto.example.com/embed/jobs#session=mtos1.test',
       expiresIn: 7200,
     });
-    expect(mto.received.at(-1)?.body).toEqual({ page: 'guides' });
+    expect(mto.received.at(-1)?.body).toEqual({ page: 'jobs' });
 
     await client.mto.formSession({});
 

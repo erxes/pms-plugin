@@ -8,14 +8,7 @@ import { MtoFramePage, MtoLocked } from '@/mto/components/MtoFrame.tsx';
 import { type MtoPage, useMtoMembership } from '@/mto/hooks/useMto.ts';
 
 /** The pages only an active member opens, by the last word of their path. */
-const MEMBER_PAGES = [
-  'guides',
-  'teachers',
-  'drivers',
-  'chefs',
-  'jobs',
-  'news',
-] as const satisfies readonly MtoPage[];
+const MEMBER_PAGES = ['jobs', 'news'] as const satisfies readonly MtoPage[];
 
 /** Why the page is locked: no code, MTO not answering, or a membership that isn't active. */
 const useLockReason = () => {
@@ -48,7 +41,7 @@ const useLockReason = () => {
 };
 
 /**
- * One of MTO's pages for its members (guides, teachers, drivers, chefs, jobs, news): MTO's page
+ * One of MTO's pages for its members (job offers, news): MTO's page
  * in a frame while the membership is active, a locked notice until then.
  */
 export const MtoMemberPage = () => {

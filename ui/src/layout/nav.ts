@@ -1,7 +1,6 @@
 import {
   IconBellRinging,
   IconBriefcase,
-  IconBus,
   IconCalendar,
   IconCashRegister,
   IconChartPie,
@@ -11,23 +10,20 @@ import {
   IconCalendarTime,
   IconCash,
   IconChartBar,
-  IconChefHat,
   IconDoor,
   IconFileCertificate,
   IconLayoutDashboard,
-  IconMap2,
   IconNews,
   IconPlugConnected,
   IconReceipt,
   IconReceipt2,
-  IconSchool,
   IconSparkles,
   IconTool,
   IconToolsKitchen2,
   IconUsers,
   type Icon,
 } from '@tabler/icons-react';
-import { MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
+import { MTO_ACCESS, MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 
 type Count = keyof Outputs['waiting']['counts'];
@@ -135,38 +131,25 @@ export interface NavGroup {
   links: NavLink[];
 }
 
-const MTO: Need = 'pms.mto.registration';
-
 /** MTO's pages, in a frame: the registration, then what only an active member opens. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     name: 'MTO',
     links: [
-      { name: 'Membership registration', path: 'mto', icon: IconFileCertificate, action: MTO },
       {
-        name: 'Tour guides and interpreters',
-        path: 'mto/guides',
-        icon: IconMap2,
-        action: MTO,
-        mtoMember: true,
+        name: 'Membership registration',
+        path: 'mto',
+        icon: IconFileCertificate,
+        action: MTO_ACCESS,
       },
       {
-        name: 'Teachers and researchers',
-        path: 'mto/teachers',
-        icon: IconSchool,
-        action: MTO,
+        name: 'Job offers',
+        path: 'mto/jobs',
+        icon: IconBriefcase,
+        action: MTO_ACCESS,
         mtoMember: true,
       },
-      {
-        name: 'Tourist transport drivers',
-        path: 'mto/drivers',
-        icon: IconBus,
-        action: MTO,
-        mtoMember: true,
-      },
-      { name: 'Chefs', path: 'mto/chefs', icon: IconChefHat, action: MTO, mtoMember: true },
-      { name: 'Job offers', path: 'mto/jobs', icon: IconBriefcase, action: MTO, mtoMember: true },
-      { name: 'News', path: 'mto/news', icon: IconNews, action: MTO, mtoMember: true },
+      { name: 'News', path: 'mto/news', icon: IconNews, action: MTO_ACCESS, mtoMember: true },
     ],
   },
 ];

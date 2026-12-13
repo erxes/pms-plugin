@@ -80,15 +80,7 @@ export const FormSessionAnswer = z.object({
 });
 
 /** The pages MTO opens in a frame: the registration form, and those only an active member sees. */
-export const MTO_PAGES = [
-  'registration',
-  'guides',
-  'teachers',
-  'drivers',
-  'chefs',
-  'jobs',
-  'news',
-] as const;
+export const MTO_PAGES = ['registration', 'jobs', 'news'] as const;
 
 export const FormSessionBody = z.object({ page: z.enum(MTO_PAGES) });
 

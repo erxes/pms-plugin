@@ -54,10 +54,7 @@ const PAGES = [
 ].map((path) => `/pms/${path}`);
 
 /** Sidebar pages the loop below doesn't open: MTO's pages are MTO's own, in a frame. */
-const OTHER_PAGES = [
-  '/pms/mto',
-  ...['guides', 'teachers', 'drivers', 'chefs', 'jobs', 'news'].map((page) => `/pms/mto/${page}`),
-];
+const OTHER_PAGES = ['/pms/mto', '/pms/mto/jobs', '/pms/mto/news'];
 
 test('the sidebar lists every page the specs open', async ({ page }) => {
   await page.goto('/pms/overview');

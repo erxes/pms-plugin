@@ -3,7 +3,7 @@ import { core } from '#/core.ts';
 import { passCoreError } from '@erxes/plugin-sdk';
 
 /** What a member's session says of the organisation's plan. */
-export type Plan = Pick<PluginMember, 'access' | 'saas' | 'bundles'>;
+export type Plan = Pick<PluginMember, 'access' | 'saas' | 'bundles' | 'tier'>;
 
 const FRESH_MS = 60_000;
 
@@ -11,7 +11,7 @@ const known = new Map<string, { plan: Plan; until: number }>();
 
 /**
  * The organisation's plan, as a member's session says it for the desk: whether the plugin may
- * still change things, and on SaaS its bundles. A website call carries no session, so core is
+ * still change things, and on SaaS its tier and bundles. A website call carries no session, so core is
  * asked, once a minute an organisation. A plan without the plugin reads only.
  */
 export const planOf = async (orgId: string): Promise<Plan> => {
@@ -32,6 +32,7 @@ export const planOf = async (orgId: string): Promise<Plan> => {
   const plan: Plan = {
     access: answer.access === 'off' ? 'read_only' : answer.access,
     saas: answer.saas,
+    tier: answer.tier,
     bundles: answer.bundles,
   };
 

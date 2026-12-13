@@ -4,7 +4,10 @@ import { call, createRouterClient } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
-import { ALL, memberAs, newOrg } from '#/test/helpers.ts';
+import { startsMto } from '#/test/fake-mto.ts';
+import { ALL, clientAs, memberAs, newOrg } from '#/test/helpers.ts';
+
+const startMto = startsMto();
 
 /** A member with every permission, in an organisation on `tier` of PMS on erxes.io. */
 const onTier = (tier: PluginMember['tier'], saas = true): PluginMember => ({
@@ -23,12 +26,18 @@ const planRequired = (tier: 'plus' | 'pro') => ({
 });
 
 describe('the erxes.io tier', () => {
-  it('gives Starter the front office and nothing from Plus or Pro', async () => {
+  it('gives Starter with an active MTO membership the front office and nothing from Plus or Pro', async () => {
     const member = onTier('free');
+    const mto = await startMto();
+
+    mto.state.membership = { active: true, status: 'active', validUntil: null };
+    await clientAs(member.orgId).mto.connect({ code: mto.code });
+
     const { permissions } = await meOf(member);
 
     expect(permissions).toContain(PERMISSIONS.reservationManage);
     expect(permissions).toContain(PERMISSIONS.folioCharge);
+    expect(permissions).toContain(PERMISSIONS.mtoRegistration);
     expect(permissions).not.toContain(PERMISSIONS.housekeepingView);
     expect(permissions).not.toContain(PERMISSIONS.reportView);
     expect(permissions).not.toContain(PERMISSIONS.channelView);
@@ -53,7 +62,6 @@ describe('the erxes.io tier', () => {
     expect(permissions).toContain(PERMISSIONS.reportView);
     expect(permissions).not.toContain(PERMISSIONS.channelManage);
     expect(permissions).not.toContain(PERMISSIONS.checkWork);
-    expect(permissions).not.toContain(PERMISSIONS.mtoRegistration);
     await expect(call(router.channel.account, {}, { context: { member } })).rejects.toMatchObject(
       planRequired('pro'),
     );
