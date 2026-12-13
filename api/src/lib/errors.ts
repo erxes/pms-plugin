@@ -277,6 +277,7 @@ export const ERRORS = {
   MTO_NOT_CONNECTED: { status: 409 },
   MTO_NO_REGISTRATION: { status: 404 },
   MTO_WEBSITE_NOT_SET: { status: 409 },
+  MTO_NOT_A_MEMBER: { status: 403 },
   // Cash drawer shifts.
   SHIFTS_OFF: { status: 409 },
   DRAWER_OFF: { status: 409 },

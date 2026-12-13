@@ -1,4 +1,4 @@
-import { IconChevronDown } from '@tabler/icons-react';
+import { IconChevronDown, IconLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
@@ -19,7 +19,8 @@ import { useAccess } from '~/lib/access.tsx';
 import { PROPERTY_QUERY, propertySearch, useProperty, useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { NAV, NAV_ENTRIES, type NavFold, type NavLink } from './nav.ts';
+import { useMtoMembership } from '@/mto/hooks/useMto.ts';
+import { NAV, NAV_ENTRIES, NAV_GROUPS, type NavFold, type NavLink } from './nav.ts';
 import { PropertySwitcher } from './PropertySwitcher.tsx';
 
 type Waiting = Outputs['waiting']['counts'] | undefined;
@@ -66,10 +67,14 @@ const usePageLinks = () => {
   const { pathname, search } = useLocation();
   const keep = propertySearch(new URLSearchParams(search).get(PROPERTY_QUERY) ?? undefined);
 
+  const under = (path: string) =>
+    pathname === `/pms/${path}` || pathname.startsWith(`/pms/${path}/`);
+
   return {
     to: (link: NavLink) => `/pms/${link.path}${keep}`,
+    // `/pms/mto/news` is in News, not in the registration at `/pms/mto` too.
     isIn: (link: NavLink) =>
-      pathname === `/pms/${link.path}` || pathname.startsWith(`/pms/${link.path}/`),
+      under(link.path) && !NAV.some(({ path }) => path.startsWith(`${link.path}/`) && under(path)),
   };
 };
 
@@ -132,6 +137,38 @@ const FoldItem = ({
   );
 };
 
+/** The labelled groups under the list; MTO's member pages show a lock until it's active. */
+const NavGroups = ({ allowed }: { allowed: (link: NavLink) => boolean }) => {
+  const { t } = useTranslation('pms');
+  const page = usePageLinks();
+  const { can } = useAccess();
+  const member = useMtoMembership(can('pms.mto.registration')).data?.active === true;
+
+  return NAV_GROUPS.map((group) => {
+    const links = group.links.filter(allowed);
+
+    return links.length ? (
+      <Sidebar.Group key={group.name} variant="compact">
+        <Sidebar.GroupLabel>{t(group.name)}</Sidebar.GroupLabel>
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {links.map((link) => (
+              <NavigationMenuLinkItem
+                key={link.path}
+                to={page.to(link)}
+                isActive={page.isIn(link)}
+                icon={link.mtoMember && !member ? IconLock : link.icon}
+                name={t(link.name)}
+                label={<NavLabel>{t(link.name)}</NavLabel>}
+              />
+            ))}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+    ) : null;
+  });
+};
+
 /** The property switcher, then every page the member may open, counts beside what waits. */
 export const PmsSidebar = () => {
   const { t } = useTranslation('pms');
@@ -154,34 +191,37 @@ export const PmsSidebar = () => {
     (error !== null || can(link.action)) && (!link.setting || settings?.[link.setting] === true);
 
   return (
-    <Sidebar.Group variant="flush">
-      <Sidebar.GroupContent>
-        <Sidebar.Menu>
-          {can('pms.property.view') && <PropertySwitcher />}
-          {NAV_ENTRIES.map((entry) => {
-            if ('fold' in entry) {
-              const links = entry.links.filter(allowed);
+    <>
+      <Sidebar.Group variant="flush">
+        <Sidebar.GroupContent>
+          <Sidebar.Menu>
+            {can('pms.property.view') && <PropertySwitcher />}
+            {NAV_ENTRIES.map((entry) => {
+              if ('fold' in entry) {
+                const links = entry.links.filter(allowed);
 
-              return links.length ? (
-                <FoldItem key={entry.fold} entry={entry} links={links} waiting={waiting} />
+                return links.length ? (
+                  <FoldItem key={entry.fold} entry={entry} links={links} waiting={waiting} />
+                ) : null;
+              }
+
+              return allowed(entry) ? (
+                <NavigationMenuLinkItem
+                  key={entry.path}
+                  to={page.to(entry)}
+                  isActive={page.isIn(entry)}
+                  icon={entry.icon}
+                  name={t(entry.name)}
+                  label={<NavLabel>{t(entry.name)}</NavLabel>}
+                >
+                  <Count count={countOf(waiting, entry)} />
+                </NavigationMenuLinkItem>
               ) : null;
-            }
-
-            return allowed(entry) ? (
-              <NavigationMenuLinkItem
-                key={entry.path}
-                to={page.to(entry)}
-                isActive={page.isIn(entry)}
-                icon={entry.icon}
-                name={t(entry.name)}
-                label={<NavLabel>{t(entry.name)}</NavLabel>}
-              >
-                <Count count={countOf(waiting, entry)} />
-              </NavigationMenuLinkItem>
-            ) : null;
-          })}
-        </Sidebar.Menu>
-      </Sidebar.GroupContent>
-    </Sidebar.Group>
+            })}
+          </Sidebar.Menu>
+        </Sidebar.GroupContent>
+      </Sidebar.Group>
+      <NavGroups allowed={allowed} />
+    </>
   );
 };

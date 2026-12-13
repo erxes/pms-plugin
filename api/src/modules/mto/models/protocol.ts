@@ -78,3 +78,23 @@ export const FormSessionAnswer = z.object({
   /** Seconds the session in `url` stays valid: two hours. */
   expiresIn: z.number().int().positive(),
 });
+
+/** The pages MTO opens in a frame: the registration form, and those only an active member sees. */
+export const MTO_PAGES = [
+  'registration',
+  'guides',
+  'teachers',
+  'drivers',
+  'chefs',
+  'jobs',
+  'news',
+] as const;
+
+export const FormSessionBody = z.object({ page: z.enum(MTO_PAGES) });
+
+export const MembershipAnswer = z.object({
+  active: z.boolean(),
+  /** MTO's staff status of the company's registration (`active`, `pending`, `expired`); null with none. */
+  status: z.string().max(100).nullable(),
+  validUntil: z.string().max(100).nullable(),
+});

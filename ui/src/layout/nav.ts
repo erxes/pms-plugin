@@ -1,5 +1,7 @@
 import {
   IconBellRinging,
+  IconBriefcase,
+  IconBus,
   IconCalendar,
   IconCashRegister,
   IconChartPie,
@@ -9,12 +11,16 @@ import {
   IconCalendarTime,
   IconCash,
   IconChartBar,
+  IconChefHat,
   IconDoor,
   IconFileCertificate,
   IconLayoutDashboard,
+  IconMap2,
+  IconNews,
   IconPlugConnected,
   IconReceipt,
   IconReceipt2,
+  IconSchool,
   IconSparkles,
   IconTool,
   IconToolsKitchen2,
@@ -36,6 +42,8 @@ export interface NavLink {
   count?: Count;
   /** The property setting that turns the page on; hidden while it is off. */
   setting?: 'cashShifts';
+  /** Locked, with a lock for its icon, until the hotel's MTO membership is active. */
+  mtoMember?: true;
 }
 
 /** A row that folds open to related pages, as core's Contacts › Leads does. */
@@ -119,10 +127,52 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'channels',
   },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
-  { name: 'MTO', path: 'mto', icon: IconFileCertificate, action: 'pms.mto.registration' },
 ];
 
-/** Every page the sidebar opens, folded ones included, in the sidebar's order. */
-export const NAV: NavLink[] = NAV_ENTRIES.flatMap((entry) =>
-  'fold' in entry ? entry.links : [entry],
-);
+/** A labelled group under the list, as eCommerce and TMS have. */
+export interface NavGroup {
+  name: string;
+  links: NavLink[];
+}
+
+const MTO: Need = 'pms.mto.registration';
+
+/** MTO's pages, in a frame: the registration, then what only an active member opens. */
+export const NAV_GROUPS: NavGroup[] = [
+  {
+    name: 'MTO',
+    links: [
+      { name: 'Membership registration', path: 'mto', icon: IconFileCertificate, action: MTO },
+      {
+        name: 'Tour guides and interpreters',
+        path: 'mto/guides',
+        icon: IconMap2,
+        action: MTO,
+        mtoMember: true,
+      },
+      {
+        name: 'Teachers and researchers',
+        path: 'mto/teachers',
+        icon: IconSchool,
+        action: MTO,
+        mtoMember: true,
+      },
+      {
+        name: 'Tourist transport drivers',
+        path: 'mto/drivers',
+        icon: IconBus,
+        action: MTO,
+        mtoMember: true,
+      },
+      { name: 'Chefs', path: 'mto/chefs', icon: IconChefHat, action: MTO, mtoMember: true },
+      { name: 'Job offers', path: 'mto/jobs', icon: IconBriefcase, action: MTO, mtoMember: true },
+      { name: 'News', path: 'mto/news', icon: IconNews, action: MTO, mtoMember: true },
+    ],
+  },
+];
+
+/** Every page the sidebar opens, folded and grouped ones included, in the sidebar's order. */
+export const NAV: NavLink[] = [
+  ...NAV_ENTRIES.flatMap((entry) => ('fold' in entry ? entry.links : [entry])),
+  ...NAV_GROUPS.flatMap((group) => group.links),
+];

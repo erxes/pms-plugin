@@ -242,4 +242,9 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     action: 'pms.mto.registration',
     Component: page(() => import('@/mto/pages/MtoRegistrationPage.tsx'), 'MtoRegistrationPage'),
   },
+  {
+    path: 'mto/:page',
+    action: 'pms.mto.registration',
+    Component: page(() => import('@/mto/pages/MtoMemberPage.tsx'), 'MtoMemberPage'),
+  },
 ];

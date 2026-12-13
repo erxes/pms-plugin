@@ -275,6 +275,13 @@ Self-hosted installations get everything.
   Only the address's fragment changes, so the website reads the new token on `hashchange`
   without a reload. Refusals: `MTO_NOT_CONNECTED` (no code, or MTO has no `connect` yet),
   `MTO_NO_REGISTRATION`, `MTO_WEBSITE_NOT_SET`, `MTO_CODE_REFUSED`, `MTO_DOWN`.
+  The sidebar's MTO group holds that page, Membership registration, and six member pages (tour
+  guides, teachers, drivers, chefs, job offers, news) at `/pms/mto/<page>`, with the same
+  permission. `mto.membership` sends MTO `GET /membership`; the UI asks every five minutes.
+  Until MTO answers `active: true` the six show a lock and a notice, also with no code or no
+  answer. Open, each is `mto.formSession({ page })` in the same frame, which may also let a
+  popup leave the sandbox, so a job or news item opens MTO's website in a normal tab. MTO
+  refuses a member page to a company that is not an active member: `MTO_NOT_A_MEMBER`.
 
 ## Lifecycles
 

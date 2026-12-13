@@ -28,9 +28,13 @@ interface MtoState {
   expectedOrgId: string | null;
   /** What `form-session` answers: the form's address, or MTO's refusal. */
   form: { url: string } | 'NO_REGISTRATION' | 'WEBSITE_NOT_SET';
+  /** What `membership` answers. */
+  membership: { active: boolean; status: string | null; validUntil: string | null };
 }
 
 const ConnectBody = z.object({ member: z.object({ sourceOrgId: z.string() }) });
+
+const FormSessionBody = z.object({ page: z.string().default('registration') }).nullable();
 
 const textOf = async (request: IncomingMessage) => {
   const chunks: Buffer[] = [];
@@ -64,8 +68,16 @@ const connected = (state: MtoState, body: unknown): Answer => {
   };
 };
 
-const formSession = ({ status, form }: MtoState): Answer => {
+const formSession = (state: MtoState, body: unknown): Answer => {
+  const { status, form, membership } = state;
+
   if (status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
+
+  const page = FormSessionBody.parse(body)?.page ?? 'registration';
+
+  if (page !== 'registration' && !membership.active) {
+    return refused(403, 'NOT_A_MEMBER', 'The membership is not active');
+  }
 
   if (form === 'NO_REGISTRATION') {
     return refused(404, 'NO_REGISTRATION', 'This company has not registered on the website');
@@ -75,7 +87,9 @@ const formSession = ({ status, form }: MtoState): Answer => {
     return refused(409, 'WEBSITE_NOT_SET', 'The website address is not set');
   }
 
-  return { status: 200, body: { url: form.url, expiresIn: 7200 } };
+  const url = page === 'registration' ? form.url : form.url.replace('/registration', `/${page}`);
+
+  return { status: 200, body: { url, expiresIn: 7200 } };
 };
 
 const answersOf =
@@ -106,7 +120,13 @@ const answersOf =
       };
     }
 
-    if (route === 'POST /form-session') return formSession(state);
+    if (route === 'POST /form-session') return formSession(state, body);
+
+    if (route === 'GET /membership') {
+      if (state.status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
+
+      return { status: 200, body: state.membership };
+    }
 
     if (route === 'POST /disconnect') {
       state.status = 'disconnected';
@@ -131,6 +151,7 @@ export const fakeMto = async () => {
     sourceOrgId: null,
     expectedOrgId: null,
     form: { url: 'https://mto.example.com/embed/registration#session=mtos1.test' },
+    membership: { active: false, status: null, validUntil: null },
   };
 
   const known = { code: '' };
