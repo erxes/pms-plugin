@@ -7,8 +7,8 @@ import { clientAs, guest, hotel, memberAs, newOrg, stayOf } from '#/test/helpers
 
 const startMto = startsMto();
 
-/** A client in a new erxes.io organisation on `tier`, its MTO membership active so it is open. */
-const onTier = async (tier: 'free' | 'starter') => {
+/** A client in a new SaaS organisation on `tier`, its MTO membership active so it is open. */
+const onTier = async (tier: 'free' | 'starter' | 'plus') => {
   const member: PluginMember = { ...memberAs(newOrg()), saas: true, tier };
   const mto = await startMto();
 
@@ -18,23 +18,23 @@ const onTier = async (tier: 'free' | 'starter') => {
   return createRouterClient(router, { context: { member } });
 };
 
-const freeLimit = (record: string, max: number) => ({
+const planLimit = (record: string, max: number, tier = 'starter') => ({
   defined: true,
-  code: 'FREE_LIMIT',
+  code: 'PLAN_LIMIT',
   status: 402,
-  data: { record, max },
+  data: { record, max, tier },
 });
 
 const property = (code: string) => ({ code, name: code, timezone: 'UTC', currency: 'MNT' });
 
-describe('the Free tier', () => {
-  it('holds one property', async () => {
+describe('plan limits', () => {
+  it('holds one property on Free', async () => {
     const client = await onTier('free');
 
     await client.property.create(property('ONE'));
 
     await expect(client.property.create(property('TWO'))).rejects.toMatchObject(
-      freeLimit('property', 1),
+      planLimit('property', 1, 'plus'),
     );
   });
 
@@ -46,10 +46,10 @@ describe('the Free tier', () => {
 
     await expect(
       client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2', '3', '4'] }),
-    ).rejects.toMatchObject(freeLimit('room', 5));
+    ).rejects.toMatchObject(planLimit('room', 5));
     await client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2', '3'] });
     await expect(client.room.create({ propertyId, roomTypeId, number: '4' })).rejects.toMatchObject(
-      freeLimit('room', 5),
+      planLimit('room', 5),
     );
 
     await client.roomType.createMany({
@@ -58,7 +58,7 @@ describe('the Free tier', () => {
     });
     await expect(
       client.roomType.create({ propertyId, code: 'E', name: 'E' }),
-    ).rejects.toMatchObject(freeLimit('room_type', 5));
+    ).rejects.toMatchObject(planLimit('room_type', 5));
 
     await Promise.all(
       ['P2', 'P3', 'P4', 'P5'].map((code) =>
@@ -67,7 +67,7 @@ describe('the Free tier', () => {
     );
     await expect(
       client.ratePlan.create({ propertyId, code: 'P6', name: 'P6' }),
-    ).rejects.toMatchObject(freeLimit('rate_plan', 5));
+    ).rejects.toMatchObject(planLimit('rate_plan', 5));
   });
 
   it('holds five reservations, cancelled ones counting', async () => {
@@ -84,7 +84,7 @@ describe('the Free tier', () => {
 
     await expect(
       client.reservation.create({ ...stayOf(place, 9, 10), guests: [guest] }),
-    ).rejects.toMatchObject(freeLimit('reservation', 5));
+    ).rejects.toMatchObject(planLimit('reservation', 5));
   });
 
   it('counts two adds at once in turn', async () => {
@@ -98,8 +98,24 @@ describe('the Free tier', () => {
     expect(results.map((result) => result.status).toSorted()).toEqual(['fulfilled', 'rejected']);
   });
 
-  it('leaves Starter without a limit', async () => {
+  it('holds one property on Starter and no other limit', async () => {
     const client = await onTier('starter');
+    const place = await hotel(client, 6);
+
+    await expect(client.property.create(property('TWO'))).rejects.toMatchObject(
+      planLimit('property', 1, 'plus'),
+    );
+    await expect(
+      client.room.create({
+        propertyId: place.property.id,
+        roomTypeId: place.roomType.id,
+        number: '201',
+      }),
+    ).resolves.toMatchObject({ number: '201' });
+  });
+
+  it('holds any number of properties on Plus', async () => {
+    const client = await onTier('plus');
 
     await client.property.create(property('ONE'));
 

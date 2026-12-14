@@ -32,7 +32,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { linkGuests, type Party, People, resolveParty } from '../services/party.ts';
 import { depositOf } from '../rules/deposit.ts';
-import { assertFreeRoom } from '#/modules/access/services/limits.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 export const Booking = z.object({
   propertyId: Id,
@@ -156,7 +156,7 @@ export const createReservation = async (
 
   if (same) return same;
 
-  await assertFreeRoom(tx, member, 'reservation');
+  await assertPlanRoom(tx, member, 'reservation');
 
   const { plan, rules } = await termsOf(tx, member, input, { property, place });
 

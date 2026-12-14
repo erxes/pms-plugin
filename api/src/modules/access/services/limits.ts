@@ -6,37 +6,53 @@ import { ratePlans } from '#/db/schema/rates.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
 
-/** How many of each record erxes.io's Free tier holds; Starter and above hold any number. */
-const FREE_HOLDS = {
-  property: { table: properties, max: 1 },
-  room_type: { table: roomTypes, max: 5 },
-  room: { table: rooms, max: 5 },
-  rate_plan: { table: ratePlans, max: 5 },
-  reservation: { table: reservations, max: 5 },
+/**
+ * How many of each record a tier holds, and the tier to buy for more. Free (erxes.io) holds a
+ * few of each; Starter (new.erxes.io) holds one property; Plus and Pro hold any number.
+ */
+const LIMITS = {
+  property: { table: properties, free: 1, starter: 1, more: 'plus' },
+  room_type: { table: roomTypes, free: 5, more: 'starter' },
+  room: { table: rooms, free: 5, more: 'starter' },
+  rate_plan: { table: ratePlans, free: 5, more: 'starter' },
+  reservation: { table: reservations, free: 5, more: 'starter' },
 } as const;
 
+type Limited = keyof typeof LIMITS;
+
+/** What `tier` holds of `record`; an organisation with no tier is on Starter. */
+const maxOf = (record: Limited, tier: PluginMember['tier']) => {
+  const limit: { free?: number; starter?: number } = LIMITS[record];
+
+  if (tier === 'free') return limit.free;
+
+  if (tier === 'starter' || tier === null) return limit.starter;
+
+  return undefined;
+};
+
 /**
- * Refuses adding `adding` records of `record` past what Free holds. Every one the organisation
- * has counts, archived and cancelled ones too. The lock counts two adds at once in turn.
+ * Refuses adding `adding` records of `record` past what the organisation's tier holds. Every
+ * one it has counts, archived and cancelled ones too. The lock counts two adds at once in turn.
  */
-export const assertFreeRoom = async (
-  tx: Tx,
-  member: PluginMember,
-  record: keyof typeof FREE_HOLDS,
-  adding = 1,
-) => {
-  if (!member.saas || member.tier !== 'free') return;
+export const assertPlanRoom = async (tx: Tx, member: PluginMember, record: Limited, adding = 1) => {
+  if (!member.saas) return;
 
-  const { table, max } = FREE_HOLDS[record];
+  const max = maxOf(record, member.tier);
 
-  await lockKey(tx, member.orgId, `free-limit:${record}`);
+  if (max === undefined) return;
 
-  const [row] = await tx.select({ total: count() }).from(table);
+  await lockKey(tx, member.orgId, `plan-limit:${record}`);
+
+  const [row] = await tx.select({ total: count() }).from(LIMITS[record].table);
 
   if ((row?.total ?? 0) + adding > max) {
-    throw fail('FREE_LIMIT', `Free holds ${max} of these: buy Starter to add more`, {
+    const tier = LIMITS[record].more;
+
+    throw fail('PLAN_LIMIT', `Your plan holds ${max} of these: buy ${tier} to add more`, {
       record,
       max,
+      tier,
     });
   }
 };

@@ -31,7 +31,7 @@ import {
 } from '../services/imported.ts';
 import { assertPlaceFree, placeOf } from '../services/place.ts';
 import { linkGuests, type Party, resolveParty } from '../services/party.ts';
-import { assertFreeRoom } from '#/modules/access/services/limits.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 const importStay = async (
   tx: Tx,
@@ -156,7 +156,7 @@ export const importReservation = async (
   if (same) return same;
 
   assertConsistent(input);
-  await assertFreeRoom(tx, member, 'reservation');
+  await assertPlanRoom(tx, member, 'reservation');
 
   const property = await openProperty(tx, input.propertyId);
   const place = await placeOf(tx, input);

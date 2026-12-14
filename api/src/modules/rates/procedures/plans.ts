@@ -23,7 +23,7 @@ import { DescribedTranslations } from '#/lib/translations.ts';
 import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { loadRatePlan, ratePlanColumns } from '../services/quote.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { assertFreeRoom } from '#/modules/access/services/limits.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 export const RatePlan = createSelectSchema(ratePlans, {
   cancellationPolicy: CancellationPolicy,
@@ -166,7 +166,7 @@ const create = writes(PERMISSIONS.rateManage)
 
     if (status !== 'draft') needs(member, PERMISSIONS.ratePublish, 'create an active rate plan');
 
-    await assertFreeRoom(tx, member, 'rate_plan');
+    await assertPlanRoom(tx, member, 'rate_plan');
 
     const [saved] = await tx
       .insert(ratePlans)

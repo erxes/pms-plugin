@@ -35,7 +35,7 @@ import { loadProperty } from './properties.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { addRooms, RoomNumbers } from '#/modules/rooms/services/addRooms.ts';
 import { addOpeningPrice } from '#/modules/rates/services/openingPrice.ts';
-import { assertFreeRoom } from '#/modules/access/services/limits.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 export const RoomType = createSelectSchema(roomTypes, { translations: RoomTypeTranslations }).omit({
   orgId: true,
@@ -166,7 +166,7 @@ const insertRoomTypes = async (
     taken: (code: string) => Error;
   },
 ) => {
-  await assertFreeRoom(tx, member, 'room_type', rows.length);
+  await assertPlanRoom(tx, member, 'room_type', rows.length);
 
   const saved = await tx
     .insert(roomTypes)
