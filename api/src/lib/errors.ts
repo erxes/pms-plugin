@@ -19,7 +19,11 @@ export const ERRORS = {
   PLAN_REQUIRED: { status: 402, data: z.object({ tier: z.enum(['plus', 'pro']) }) },
   PLAN_LIMIT: {
     status: 402,
-    data: z.object({ record: z.enum(RECORDS), max: z.int(), tier: z.enum(['starter', 'plus']) }),
+    data: z.object({
+      record: z.enum(RECORDS),
+      max: z.int(),
+      tier: z.enum(['starter', 'plus', 'pro']),
+    }),
   },
   MEMBERSHIP_REQUIRED: { status: 402 },
   BANK_ACCOUNT_CHANGED: { status: 409 },

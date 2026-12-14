@@ -88,8 +88,9 @@ its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
   rate plans and reservations, website bookings too. Archived and cancelled records count.
   Adding past that answers 402 `PLAN_LIMIT` with the tier that holds more
   (`modules/access/services/limits.ts`).
-- **Plus:** any number of properties; adds housekeeping, maintenance, room service and reports.
-- **Pro:** adds the channel manager and restaurant.
+- **Plus:** holds 5 properties; adds room service and reports.
+- **Pro:** any number of properties; adds housekeeping, maintenance, the channel manager and
+  restaurant.
 
 Self-hosted installations get everything.
 

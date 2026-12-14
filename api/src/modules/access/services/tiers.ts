@@ -19,14 +19,14 @@ const P = PERMISSIONS;
  * rates, reservations, stays, guests, folios, payments, settings, MTO) comes with every tier.
  */
 const NEEDS: Partial<Record<Permission, PaidTier>> = {
-  [P.housekeepingView]: 'plus',
-  [P.housekeepingManage]: 'plus',
-  [P.housekeepingWork]: 'plus',
-  [P.housekeepingInspect]: 'plus',
-  [P.maintenanceView]: 'plus',
-  [P.maintenanceManage]: 'plus',
-  [P.maintenanceWork]: 'plus',
-  [P.maintenanceClose]: 'plus',
+  [P.housekeepingView]: 'pro',
+  [P.housekeepingManage]: 'pro',
+  [P.housekeepingWork]: 'pro',
+  [P.housekeepingInspect]: 'pro',
+  [P.maintenanceView]: 'pro',
+  [P.maintenanceManage]: 'pro',
+  [P.maintenanceWork]: 'pro',
+  [P.maintenanceClose]: 'pro',
   [P.serviceView]: 'plus',
   [P.serviceManage]: 'plus',
   [P.serviceWork]: 'plus',

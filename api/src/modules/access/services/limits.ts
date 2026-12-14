@@ -6,29 +6,33 @@ import { ratePlans } from '#/db/schema/rates.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
 
+/** The most a tier holds of a record, and the tier to buy for more. */
+type Cap = { max: number; more: 'starter' | 'plus' | 'pro' };
+
 /**
- * How many of each record a tier holds, and the tier to buy for more. Free (erxes.io) holds a
- * few of each; Starter (new.erxes.io) holds one property; Plus and Pro hold any number.
+ * What each tier holds. Free (erxes.io) holds a few of each; Starter (new.erxes.io) one property;
+ * Plus five properties; a tier not named here, and Pro, hold any number.
  */
 const LIMITS = {
-  property: { table: properties, free: 1, starter: 1, more: 'plus' },
-  room_type: { table: roomTypes, free: 5, more: 'starter' },
-  room: { table: rooms, free: 5, more: 'starter' },
-  rate_plan: { table: ratePlans, free: 5, more: 'starter' },
-  reservation: { table: reservations, free: 5, more: 'starter' },
+  property: {
+    table: properties,
+    free: { max: 1, more: 'plus' },
+    starter: { max: 1, more: 'plus' },
+    plus: { max: 5, more: 'pro' },
+  },
+  room_type: { table: roomTypes, free: { max: 5, more: 'starter' } },
+  room: { table: rooms, free: { max: 5, more: 'starter' } },
+  rate_plan: { table: ratePlans, free: { max: 5, more: 'starter' } },
+  reservation: { table: reservations, free: { max: 5, more: 'starter' } },
 } as const;
 
 type Limited = keyof typeof LIMITS;
 
 /** What `tier` holds of `record`; an organisation with no tier is on Starter. */
-const maxOf = (record: Limited, tier: PluginMember['tier']) => {
-  const limit: { free?: number; starter?: number } = LIMITS[record];
+const capOf = (record: Limited, tier: PluginMember['tier']): Cap | undefined => {
+  const caps: Partial<Record<'free' | 'starter' | 'plus', Cap>> = LIMITS[record];
 
-  if (tier === 'free') return limit.free;
-
-  if (tier === 'starter' || tier === null) return limit.starter;
-
-  return undefined;
+  return tier === 'pro' ? undefined : caps[tier ?? 'starter'];
 };
 
 /**
@@ -38,17 +42,17 @@ const maxOf = (record: Limited, tier: PluginMember['tier']) => {
 export const assertPlanRoom = async (tx: Tx, member: PluginMember, record: Limited, adding = 1) => {
   if (!member.saas) return;
 
-  const max = maxOf(record, member.tier);
+  const cap = capOf(record, member.tier);
 
-  if (max === undefined) return;
+  if (!cap) return;
+
+  const { max, more: tier } = cap;
 
   await lockKey(tx, member.orgId, `plan-limit:${record}`);
 
   const [row] = await tx.select({ total: count() }).from(LIMITS[record].table);
 
   if ((row?.total ?? 0) + adding > max) {
-    const tier = LIMITS[record].more;
-
     throw fail('PLAN_LIMIT', `Your plan holds ${max} of these: buy ${tier} to add more`, {
       record,
       max,

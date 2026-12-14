@@ -8,7 +8,7 @@ import { clientAs, guest, hotel, memberAs, newOrg, stayOf } from '#/test/helpers
 const startMto = startsMto();
 
 /** A client in a new SaaS organisation on `tier`, its MTO membership active so it is open. */
-const onTier = async (tier: 'free' | 'starter' | 'plus') => {
+const onTier = async (tier: 'free' | 'starter' | 'plus' | 'pro') => {
   const member: PluginMember = { ...memberAs(newOrg()), saas: true, tier };
   const mto = await startMto();
 
@@ -114,11 +114,19 @@ describe('plan limits', () => {
     ).resolves.toMatchObject({ number: '201' });
   });
 
-  it('holds any number of properties on Plus', async () => {
-    const client = await onTier('plus');
+  it('holds five properties on Plus and any number on Pro', async () => {
+    const plus = await onTier('plus');
 
-    await client.property.create(property('ONE'));
+    await Promise.all(
+      ['A', 'B', 'C', 'D', 'E'].map((code) => plus.property.create(property(code))),
+    );
+    await expect(plus.property.create(property('F'))).rejects.toMatchObject(
+      planLimit('property', 5, 'pro'),
+    );
 
-    await expect(client.property.create(property('TWO'))).resolves.toMatchObject({ code: 'TWO' });
+    const pro = await onTier('pro');
+
+    await Promise.all(['A', 'B', 'C', 'D', 'E'].map((code) => pro.property.create(property(code))));
+    await expect(pro.property.create(property('F'))).resolves.toMatchObject({ code: 'F' });
   });
 });

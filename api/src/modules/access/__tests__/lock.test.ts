@@ -81,7 +81,7 @@ describe('the lock outside MTO', () => {
     await expect(client.property.list()).resolves.toMatchObject({ items: [] });
     await expect(client.housekeeping.list({ propertyId: randomUUID() })).rejects.toMatchObject({
       code: 'PLAN_REQUIRED',
-      data: { tier: 'plus' },
+      data: { tier: 'pro' },
     });
   });
 
