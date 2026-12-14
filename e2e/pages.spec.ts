@@ -53,12 +53,10 @@ const PAGES = [
   'settings',
 ].map((path) => `/pms/${path}`);
 
-const OTHER_PAGES = ['/pms/mto/registration', '/pms/mto/jobs'];
-
 test('the sidebar lists every page the specs open', async ({ page }) => {
   await page.goto('/pms/overview');
 
-  expect(sorted(await sidebarLinks(page))).toEqual(sorted([...PAGES, ...OTHER_PAGES]));
+  expect(sorted(await sidebarLinks(page))).toEqual(sorted(PAGES));
 });
 
 for (const href of PAGES) {
