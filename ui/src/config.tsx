@@ -22,7 +22,7 @@ import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { registerConfigWords } from './configWords.ts';
 import { descriptionTab, slot, translationsTab } from '~/lib/slot.ts';
 import { CHANNEL_INTEGRATIONS, CHANNEL_RECORDS } from '@/channels/records/channelRecords.ts';
-import { MTO_INTEGRATIONS } from '@/mto/records/mtoRecords.ts';
+import { MTO_INTEGRATIONS, MTO_RECORDS } from '@/mto/records/mtoRecords.ts';
 import { RESTRICTION_RECORDS } from '@/rates/records/restrictionRecords.ts';
 import { SHIFT_RECORDS } from '@/shifts/records/shiftRecords.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
@@ -192,6 +192,7 @@ export const CONFIG: IUIConfig = {
     ...RESTRICTION_RECORDS,
     ...SHIFT_RECORDS,
     ...CHANNEL_RECORDS,
+    ...MTO_RECORDS,
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',

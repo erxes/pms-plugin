@@ -27,8 +27,7 @@ import { imagesRouter } from '#/modules/website/http/images.ts';
 import { withSharedErrors } from '#/lib/apiDocument.ts';
 import { router } from '#/router.ts';
 
-/** No member call needs more: a larger body is refused (413) before it is read. */
-const MAX_BODY = 1024 * 1024;
+const MAX_BODY = 6 * 1024 * 1024;
 
 // The same procedures twice: RPC for the plugin UI, REST (documented below) for scripts.
 const rpc = new RPCHandler(router, {

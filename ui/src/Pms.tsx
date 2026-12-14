@@ -111,7 +111,10 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   const { can, error, loading, allProperties, locked } = useAccess();
 
   const pageOf = (path: string) =>
-    t([...NAV, ...OFF_NAV].find((item) => item.path === path.split('/')[0])?.name ?? '');
+    t(
+      [...NAV, ...OFF_NAV].find((item) => path === item.path || path.startsWith(`${item.path}/`))
+        ?.name ?? '',
+    );
 
   return (
     <AppLayout

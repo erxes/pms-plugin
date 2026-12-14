@@ -15,11 +15,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { NavLabel } from './NavLabel.tsx';
 import { z } from 'zod';
 import type { Outputs } from '~/lib/api.ts';
-import { useAccess } from '~/lib/access.tsx';
+import { MTO_ACCESS, useAccess } from '~/lib/access.tsx';
 import { PROPERTY_QUERY, propertySearch, useProperty, useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { useMtoMembership } from '@/mto/hooks/useMto.ts';
 import { NAV, NAV_ENTRIES, NAV_GROUPS, type NavFold, type NavLink } from './nav.ts';
 import { PropertySwitcher } from './PropertySwitcher.tsx';
 
@@ -67,14 +66,10 @@ const usePageLinks = () => {
   const { pathname, search } = useLocation();
   const keep = propertySearch(new URLSearchParams(search).get(PROPERTY_QUERY) ?? undefined);
 
-  const under = (path: string) =>
-    pathname === `/pms/${path}` || pathname.startsWith(`/pms/${path}/`);
-
   return {
     to: (link: NavLink) => `/pms/${link.path}${keep}`,
-    // `/pms/mto/news` is in News, not in the registration at `/pms/mto` too.
     isIn: (link: NavLink) =>
-      under(link.path) && !NAV.some(({ path }) => path.startsWith(`${link.path}/`) && under(path)),
+      pathname === `/pms/${link.path}` || pathname.startsWith(`/pms/${link.path}/`),
   };
 };
 
@@ -138,12 +133,9 @@ const FoldItem = ({
   );
 };
 
-/** The labelled groups under the list; MTO's member pages show a lock until it's active. */
 const NavGroups = ({ allowed }: { allowed: (link: NavLink) => boolean }) => {
   const { t } = useTranslation('pms');
   const page = usePageLinks();
-  const { can } = useAccess();
-  const member = useMtoMembership(can('pms.mto.registration')).data?.active === true;
 
   return NAV_GROUPS.map((group) => {
     const links = group.links.filter(allowed);
@@ -158,7 +150,7 @@ const NavGroups = ({ allowed }: { allowed: (link: NavLink) => boolean }) => {
                 key={link.path}
                 to={page.to(link)}
                 isActive={page.isIn(link)}
-                icon={link.mtoMember && !member ? IconLock : link.icon}
+                icon={link.icon}
                 name={t(link.name)}
                 label={<NavLabel>{t(link.name)}</NavLabel>}
               />
@@ -176,7 +168,7 @@ const NavGroups = ({ allowed }: { allowed: (link: NavLink) => boolean }) => {
  */
 export const PmsSidebar = () => {
   const { t } = useTranslation('pms');
-  const { can, error, loading, locked } = useAccess();
+  const { can, error, loading, locked, mtoConnected } = useAccess();
   const waiting = useWaiting();
   const page = usePageLinks();
   const workplace = useWorkplace().propertyId;
@@ -193,7 +185,9 @@ export const PmsSidebar = () => {
   }
 
   const allowed = (link: NavLink) =>
-    (error !== null || can(link.action)) && (!link.setting || settings?.[link.setting] === true);
+    (error !== null || can(link.action)) &&
+    (!link.setting || settings?.[link.setting] === true) &&
+    (link.action !== MTO_ACCESS || mtoConnected);
 
   return (
     <>

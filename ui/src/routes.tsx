@@ -238,13 +238,18 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: page(() => import('@/reports/pages/ReportsPage.tsx'), 'ReportsPage'),
   },
   {
-    path: 'mto',
+    path: 'mto/registration',
     action: MTO_ACCESS,
     Component: page(() => import('@/mto/pages/MtoRegistrationPage.tsx'), 'MtoRegistrationPage'),
   },
   {
-    path: 'mto/:page',
+    path: 'mto/jobs',
     action: MTO_ACCESS,
-    Component: page(() => import('@/mto/pages/MtoMemberPage.tsx'), 'MtoMemberPage'),
+    Component: page(() => import('@/mto/pages/MtoJobsPage.tsx'), 'MtoJobsPage'),
+  },
+  {
+    path: 'mto/jobs/:id',
+    action: MTO_ACCESS,
+    Component: recordPage(RECORDS.mtoJob.type),
   },
 ];

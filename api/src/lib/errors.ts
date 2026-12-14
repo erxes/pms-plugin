@@ -277,8 +277,10 @@ export const ERRORS = {
   MTO_DOWN: { status: 502 },
   MTO_NOT_CONNECTED: { status: 409 },
   MTO_NO_REGISTRATION: { status: 404 },
-  MTO_WEBSITE_NOT_SET: { status: 409 },
   MTO_NOT_A_MEMBER: { status: 403 },
+  MTO_CONFLICT: { status: 409 },
+  MTO_INVALID: { status: 400, data: z.object({ reason: z.string() }) },
+  MTO_NOT_FOUND: { status: 404 },
   // Cash drawer shifts.
   SHIFTS_OFF: { status: 409 },
   DRAWER_OFF: { status: 409 },

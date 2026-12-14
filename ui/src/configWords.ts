@@ -24,6 +24,8 @@ export const registerConfigWords = () => {
       Hours: 'Цагийн хуваарь',
       'Housekeeping task': 'Цэвэрлэгээний даалгавар',
       'Maintenance order': 'Засварын захиалга',
+      'Job offer': 'Ажлын байрны зар',
+      Applications: 'Анкетууд',
       'Property management': 'Зочид буудлын удирдлага',
       Description: 'Тайлбар',
       Translations: 'Орчуулга',

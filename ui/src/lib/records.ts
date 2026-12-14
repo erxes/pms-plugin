@@ -28,6 +28,7 @@ export const RECORDS = {
   shift: record('cash_shift', 'shifts'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),
+  mtoJob: record('mto_job', 'mto/jobs'),
 };
 
 export const CUSTOMER_TYPE = 'core:customer';

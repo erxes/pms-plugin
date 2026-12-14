@@ -24,6 +24,8 @@ export const MTO_ACCESS: Need = 'pms.mto.registration';
 /** Core's Settings › Plan, where a SaaS workspace buys PMS's tier. */
 const PLAN_PATH = '/settings/plan';
 
+export const MTO_INTEGRATION_PATH = '/settings/integrations/pms.mto';
+
 export const useAccess = () => {
   const me = useQuery({
     ...orpc.settings.me.queryOptions({ retryOnMount: false }),
@@ -42,6 +44,7 @@ export const useAccess = () => {
     readOnly: me.data?.readOnly ?? false,
     /** SaaS Starter with no active MTO membership: every page but MTO's is locked. */
     locked: me.data?.locked ?? false,
+    mtoConnected: me.data?.mtoConnected ?? false,
     /** The property the member works in, when they are tied to one. */
     workplace: me.data?.properties.propertyId ?? null,
     /** Whether the member works in every property: owners, admins and `pms.property.all`. */
@@ -106,6 +109,7 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
 /** Every page but MTO's while the organisation is locked: how to open it. */
 export const LockedNotice = () => {
   const { t } = useTranslation('pms');
+  const { mtoConnected } = useAccess();
 
   return (
     <Empty className="h-full">
@@ -123,9 +127,15 @@ export const LockedNotice = () => {
       </Empty.Header>
       <Empty.Content>
         <div className="flex gap-2">
-          <Link to="/pms/mto" className={buttonVariants()}>
-            {t('Membership registration')}
-          </Link>
+          {mtoConnected ? (
+            <Link to="/pms/mto/registration" className={buttonVariants()}>
+              {t('Membership registration')}
+            </Link>
+          ) : (
+            <Link to={MTO_INTEGRATION_PATH} className={buttonVariants()}>
+              {t('mto-open-integration', 'Open the MTO integration')}
+            </Link>
+          )}
           <Link to={PLAN_PATH} className={buttonVariants({ variant: 'outline' })}>
             {t('Plan')}
           </Link>

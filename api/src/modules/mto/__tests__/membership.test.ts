@@ -77,33 +77,3 @@ describe('the MTO membership', () => {
     ).resolves.toMatchObject({ active: false });
   });
 });
-
-describe("MTO's member pages", () => {
-  it('asks MTO for the page it names, and for the registration with none', async () => {
-    const { client, mto } = await connected();
-
-    mto.state.membership = ACTIVE;
-
-    await expect(client.mto.formSession({ page: 'jobs' })).resolves.toEqual({
-      url: 'https://mto.example.com/embed/jobs#session=mtos1.test',
-      expiresIn: 7200,
-    });
-    expect(mto.received.at(-1)?.body).toEqual({ page: 'jobs' });
-
-    await client.mto.formSession({});
-
-    expect(mto.received.at(-1)?.body).toEqual({ page: 'registration' });
-  });
-
-  it('opens a member page only while the membership is active', async () => {
-    const { client } = await connected();
-
-    await expect(client.mto.formSession({ page: 'news' })).rejects.toMatchObject({
-      code: 'MTO_NOT_A_MEMBER',
-      status: 403,
-    });
-    await expect(client.mto.formSession({ page: 'registration' })).resolves.toMatchObject({
-      expiresIn: 7200,
-    });
-  });
-});

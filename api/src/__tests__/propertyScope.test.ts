@@ -160,7 +160,7 @@ describe('every record procedure refuses a record of the other property', () => 
 });
 
 describe('what every property shares', () => {
-  it('opens the MTO form for a member of one property with the registration permission', async () => {
+  it('opens the MTO registration for a member of one property with the registration permission', async () => {
     const { org, a } = await estate();
     const mto = await startMto();
 
@@ -174,7 +174,9 @@ describe('what every property shares', () => {
       propertyId: a.property.id,
     });
 
-    await expect(registrant.mto.formSession({})).resolves.toMatchObject({ expiresIn: 7200 });
+    await expect(registrant.mto.registration({})).resolves.toMatchObject({
+      registration: { status: 'draft' },
+    });
     // Connecting MTO spans every property, so a member of one may not.
     await expect(applicant.mto.connect({ code: mto.code })).rejects.toMatchObject({
       code: 'PROPERTY_ACCESS',

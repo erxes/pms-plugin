@@ -61,29 +61,6 @@ export const StatusAnswer = z.object({
   expectedOrgId: z.string().nullable().optional(),
 });
 
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
-
-/** The website's registration form for the member, opened in a frame: https, or http on this machine. */
-const FormUrl = z
-  .url({ protocol: /^https?$/ })
-  .max(4000)
-  .refine((url) => {
-    const { protocol, hostname } = new URL(url);
-
-    return protocol === 'https:' || LOOPBACK.has(hostname);
-  }, 'The form address must use https');
-
-export const FormSessionAnswer = z.object({
-  url: FormUrl,
-  /** Seconds the session in `url` stays valid: two hours. */
-  expiresIn: z.number().int().positive(),
-});
-
-/** The pages MTO opens in a frame: the registration form, and those only an active member sees. */
-export const MTO_PAGES = ['registration', 'jobs', 'news'] as const;
-
-export const FormSessionBody = z.object({ page: z.enum(MTO_PAGES) });
-
 export const MembershipAnswer = z.object({
   active: z.boolean(),
   /** MTO's staff status of the company's registration (`active`, `pending`, `expired`); null with none. */

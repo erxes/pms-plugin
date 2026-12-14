@@ -76,6 +76,7 @@ describe('the signed-in member', () => {
       readOnly: false,
       properties: { all: false, propertyId: null },
       locked: false,
+      mtoConnected: false,
     });
   });
 });

@@ -2,6 +2,14 @@ import { randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { afterEach } from 'vite-plus/test';
 import { z } from 'zod';
+import {
+  type Answer,
+  memberPage,
+  refused,
+  type RegistrationPage,
+  registrationPage,
+} from './fake-mto-pages.ts';
+import { applicationOf, jobOf, jobPage } from './fake-mto-jobs.ts';
 
 // MTO's network protocol (`/network/v1`, docs/network.md in the MTO plugin) on a local port: it
 // answers each call as MTO does, keeps what it received, and refuses any code but its own.
@@ -11,11 +19,7 @@ interface Received {
   path: string;
   authorization: string;
   body: unknown;
-}
-
-interface Answer {
-  status: number;
-  body?: unknown;
+  headers: IncomingMessage['headers'];
 }
 
 interface MtoState {
@@ -26,29 +30,23 @@ interface MtoState {
   sourceOrgId: string | null;
   /** The organisation MTO made the code for on erxes.io; null for one staff made. */
   expectedOrgId: string | null;
-  /** What `form-session` answers: the form's address, or MTO's refusal. */
-  form: { url: string } | 'NO_REGISTRATION' | 'WEBSITE_NOT_SET';
   /** What `membership` answers. */
   membership: { active: boolean; status: string | null; validUntil: string | null };
+  registration: RegistrationPage | null;
+  jobs: ReturnType<typeof jobOf>[];
+  applications: ReturnType<typeof applicationOf>[];
 }
 
 const ConnectBody = z.object({ member: z.object({ sourceOrgId: z.string() }) });
 
-const FormSessionBody = z.object({ page: z.string().default('registration') }).nullable();
-
-const textOf = async (request: IncomingMessage) => {
+const bytesOf = async (request: IncomingMessage) => {
   const chunks: Buffer[] = [];
 
   for await (const chunk of request)
     chunks.push(Buffer.from(z.instanceof(Uint8Array).parse(chunk)));
 
-  return Buffer.concat(chunks).toString();
+  return Buffer.concat(chunks);
 };
-
-const refused = (status: number, code: string, message: string): Answer => ({
-  status,
-  body: { code, message },
-});
 
 const connected = (state: MtoState, body: unknown): Answer => {
   const { sourceOrgId } = ConnectBody.parse(body).member;
@@ -66,30 +64,6 @@ const connected = (state: MtoState, body: unknown): Answer => {
     status: 200,
     body: { network: { name: 'MTO', memberName: state.memberName }, status: state.status },
   };
-};
-
-const formSession = (state: MtoState, body: unknown): Answer => {
-  const { status, form, membership } = state;
-
-  if (status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
-
-  const page = FormSessionBody.parse(body)?.page ?? 'registration';
-
-  if (page !== 'registration' && !membership.active) {
-    return refused(403, 'NOT_A_MEMBER', 'The membership is not active');
-  }
-
-  if (form === 'NO_REGISTRATION') {
-    return refused(404, 'NO_REGISTRATION', 'This company has not registered on the website');
-  }
-
-  if (form === 'WEBSITE_NOT_SET') {
-    return refused(409, 'WEBSITE_NOT_SET', 'The website address is not set');
-  }
-
-  const url = page === 'registration' ? form.url : form.url.replace('/registration', `/${page}`);
-
-  return { status: 200, body: { url, expiresIn: 7200 } };
 };
 
 const answersOf =
@@ -120,7 +94,9 @@ const answersOf =
       };
     }
 
-    if (route === 'POST /form-session') return formSession(state, body);
+    const page = memberPage(state, route, body) ?? jobPage(state, route, body);
+
+    if (page) return page;
 
     if (route === 'GET /membership') {
       if (state.status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
@@ -150,22 +126,27 @@ export const fakeMto = async () => {
     down: false,
     sourceOrgId: null,
     expectedOrgId: null,
-    form: { url: 'https://mto.example.com/embed/registration#session=mtos1.test' },
     membership: { active: false, status: null, validUntil: null },
+    registration: registrationPage(),
+    jobs: [jobOf('job-1', 'Front desk agent')],
+    applications: [applicationOf('job-1')],
   };
 
   const known = { code: '' };
 
   const respond = async (request: IncomingMessage, response: ServerResponse) => {
-    const text = await textOf(request);
+    const bytes = await bytesOf(request);
+    const { headers } = request;
     const method = request.method ?? '';
     const path = (request.url ?? '').replace(/^\/api\/network\/v1/, '');
-    const authorization = request.headers.authorization ?? '';
-    const body: unknown = text ? JSON.parse(text) : null;
+    const authorization = headers.authorization ?? '';
+    const json = headers['content-type'] === 'application/json';
+    const body: unknown = bytes.length ? (json ? JSON.parse(bytes.toString()) : bytes) : null;
 
-    received.push({ method, path, authorization, body });
+    received.push({ method, path, authorization, body, headers });
 
-    const answer = answersOf(state, known.code)(`${method} ${path}`, authorization, body);
+    const route = `${method} ${path.split('?')[0] ?? ''}`;
+    const answer = answersOf(state, known.code)(route, authorization, body);
 
     response.writeHead(answer.status, { 'content-type': 'application/json' });
     response.end(answer.body === undefined ? undefined : JSON.stringify(answer.body));

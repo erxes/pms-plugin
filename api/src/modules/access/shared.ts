@@ -25,9 +25,15 @@ export const SHARED: ReadonlySet<string> = new Set([
   'channel.properties',
   // Core portals are the organisation's; a property's website goes on one.
   'website.portals',
-  // The company's MTO pages, the membership form first: the organisation's, with no property data on it. Its
-  // permission is given to applicants who need not work in every property.
-  'mto.formSession',
+  'mto.registration',
+  'mto.submitRegistration',
+  'mto.submitRenewal',
+  'mto.uploadFile',
+  'mto.jobs',
+  'mto.createJob',
+  'mto.updateJob',
+  'mto.removeJob',
+  'mto.jobApplications',
   // Whether that membership is active, which unlocks MTO's member pages: the organisation's too.
   'mto.membership',
 ]);

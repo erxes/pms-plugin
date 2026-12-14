@@ -13,7 +13,6 @@ import {
   IconDoor,
   IconFileCertificate,
   IconLayoutDashboard,
-  IconNews,
   IconPlugConnected,
   IconReceipt,
   IconReceipt2,
@@ -38,8 +37,6 @@ export interface NavLink {
   count?: Count;
   /** The property setting that turns the page on; hidden while it is off. */
   setting?: 'cashShifts';
-  /** Locked, with a lock for its icon, until the hotel's MTO membership is active. */
-  mtoMember?: true;
 }
 
 /** A row that folds open to related pages, as core's Contacts › Leads does. */
@@ -131,14 +128,13 @@ export interface NavGroup {
   links: NavLink[];
 }
 
-/** MTO's pages, in a frame: the registration, then what only an active member opens. */
 export const NAV_GROUPS: NavGroup[] = [
   {
     name: 'MTO',
     links: [
       {
         name: 'Membership registration',
-        path: 'mto',
+        path: 'mto/registration',
         icon: IconFileCertificate,
         action: MTO_ACCESS,
       },
@@ -147,9 +143,7 @@ export const NAV_GROUPS: NavGroup[] = [
         path: 'mto/jobs',
         icon: IconBriefcase,
         action: MTO_ACCESS,
-        mtoMember: true,
       },
-      { name: 'News', path: 'mto/news', icon: IconNews, action: MTO_ACCESS, mtoMember: true },
     ],
   },
 ];

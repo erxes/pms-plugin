@@ -57,7 +57,7 @@ An organisation can run several properties. Every record a property owns carries
   member's own access, the property list (limited to the member's properties), the reservation tag list (each
   tag's count limited to the member's properties),
   guests (core customers; their stays are filtered per property), the Channex account, core
-  portals and the MTO form. `api/src/__tests__/propertyScope.test.ts` walks the router and fails
+  portals and the MTO pages. `api/src/__tests__/propertyScope.test.ts` walks the router and fails
   on a procedure with neither a guard nor a `SHARED` entry.
 - **Links between records stay in one property.** A reservation, stay, folio, check, service
   order or channel mapping that names a room, room type, folio or reservation of another property
@@ -280,21 +280,28 @@ Settings › Plan, and `/pms` opens on Membership registration.
   is accepted). It then connects as `mto.connect` would, as `mto:provision`, under the member's
   name while there is no hotel, and answers `202`; `409 NOT_READY` until PMS is installed and
   `secrets:write` granted, `502 MTO_UNREACHABLE`.
-  The hotel fills its MTO membership registration in PMS, never on MTO's website. The sidebar's
-  MTO page, for members with `pms.mto.registration` (its own group, MTO integration; no other
-  permission includes it), calls `mto.formSession`: PMS sends MTO `POST /form-session` with the
-  saved code and shows the answered address, `https` or `http` on this machine, in a frame
-  sandboxed to an opaque origin (scripts, forms, popups and downloads; no `allow-same-origin`). The session lasts two hours; the page asks for a new one five minutes before it ends.
-  Only the address's fragment changes, so the website reads the new token on `hashchange`
-  without a reload. Refusals: `MTO_NOT_CONNECTED` (no code, or MTO has no `connect` yet),
-  `MTO_NO_REGISTRATION`, `MTO_WEBSITE_NOT_SET`, `MTO_CODE_REFUSED`, `MTO_DOWN`.
-  The sidebar's MTO group holds that page, Membership registration, on every tier, and two
-  member pages (job offers, news) at `/pms/mto/<page>`, with the same permission. MTO opens no
-  other page (`400`). `mto.membership` sends MTO `GET /membership`; the UI asks every five
-  minutes. Until MTO answers `active: true` the two show a lock and a notice, also with no code
-  or no answer. Open, each is `mto.formSession({ page })` in the same frame, which may also let a
-  popup leave the sandbox, so a job or news item opens MTO's website in a normal tab. MTO
-  refuses a member page to a company that is not an active member: `MTO_NOT_A_MEMBER`.
+  The hotel fills its MTO membership registration in PMS, never on MTO's website, and PMS draws
+  the page itself (no frame). The sidebar's MTO group, for members with `pms.mto.registration`
+  (its own group, MTO integration; no other permission includes it), holds Membership
+  registration (`/pms/mto/registration`) on every tier and Job offers (`/pms/mto/jobs`). Each procedure sends MTO
+  the call of the network protocol's "Members' pages" with the saved code (the schemas are copied
+  in `modules/mto/models/memberPages.ts`): `mto.registration` (`GET /registration` in the UI's
+  language: answers, review, payment, the form and the renewal form), `mto.submitRegistration`
+  (`PATCH`), `mto.submitRenewal` (`PUT /registration/renewal`), `mto.uploadFile` (a PDF or image of
+  at most 5 MB, sent as its bytes with `X-MTO-Filename`). The UI follows the form's `showWhen`, `hideWhen`, `otherOf`, location and
+  repeat rules, checks required answers, eight-digit phones, emails and websites, and offers up to
+  three branch associations when the answer to `branchAssociationJoin` is `Yes`.
+  Job offers are the company's own, which MTO shows on its website's job list once published;
+  MTO's members apply there. The page lists them as records (`pms:mto_job`, opened in the side
+  panel) with their applications: `mto.jobs` (`GET /my-jobs`), `mto.createJob` (`POST`),
+  `mto.updateJob` (`PATCH /my-jobs/{id}`, also publish and unpublish), `mto.removeJob`
+  (`DELETE`) and `mto.jobApplications` (`GET /my-jobs/{id}/applications`, asked each time the tab
+  opens since its file links are short-lived).
+  `mto.membership` sends MTO `GET /membership`; the UI asks every five minutes. Until MTO answers
+  `active: true` Job offers shows a locked notice, also with no code or no answer.
+  Refusals: `MTO_NOT_CONNECTED` (no code, or MTO has no `connect` yet), `MTO_NO_REGISTRATION`,
+  `MTO_NOT_A_MEMBER`, `MTO_CONFLICT` (already sent, or no renewal due), `MTO_INVALID`,
+  `MTO_NOT_FOUND`, `MTO_CODE_REFUSED`, `MTO_DOWN`.
 
 ## Lifecycles
 

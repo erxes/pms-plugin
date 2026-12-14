@@ -58,13 +58,17 @@ describe('the lock outside MTO', () => {
     const { org, mto } = await connected(false);
     const client = onPlan(org, true, 'free');
 
-    await expect(client.settings.me()).resolves.toMatchObject({ locked: true });
+    await expect(client.settings.me()).resolves.toMatchObject({ locked: true, mtoConnected: true });
     await expect(client.reservation.list({ propertyId: randomUUID() })).rejects.toMatchObject(
       membershipRequired,
     );
-    await expect(client.mto.formSession({ page: 'registration' })).resolves.toMatchObject({
-      expiresIn: 7200,
+    await expect(client.mto.registration({})).resolves.toMatchObject({
+      registration: { status: 'draft' },
     });
+    await expect(client.mto.submitRegistration({ answers: {} })).resolves.toMatchObject({
+      registration: { status: 'submitted' },
+    });
+    await expect(client.mto.jobs()).rejects.toMatchObject({ code: 'MTO_NOT_A_MEMBER' });
     await expect(client.mto.sync()).resolves.toMatchObject({ status: 'connected' });
     expect(mto.calls()).toContain('GET /membership');
   });
@@ -188,9 +192,13 @@ describe('the lock over HTTP', () => {
     expect((await post('mto/get')).status).toBe(200);
   });
 
-  it('opens no MTO page but the registration, job offers and news', async () => {
-    expect((await post('mto/formSession', { page: 'guides' })).status).toBe(400);
-    expect((await post('mto/formSession', { page: 'chefs' })).status).toBe(400);
+  it("answers MTO's pages with MTO's refusal, not the lock", async () => {
+    for (const path of ['mto/registration', 'mto/jobs']) {
+      const answer = await post(path);
+
+      expect(answer.status).toBe(409);
+      expect(await answer.json()).toMatchObject({ code: 'MTO_NOT_CONNECTED' });
+    }
   });
 
   it('reads the tier from core for the staff app, whose token carries none', async () => {
