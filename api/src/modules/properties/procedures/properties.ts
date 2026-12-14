@@ -35,6 +35,7 @@ import {
   websiteRow,
 } from '#/modules/website/services/corePortal.ts';
 import { assertCurrencyFree, assertNothingAhead } from '../rules/guards.ts';
+import { assertFreeRoom } from '#/modules/access/services/limits.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -212,6 +213,8 @@ const create = callsCore(PERMISSIONS.propertyManage)
     if (portal?.kind === 'existing') await freePortal(member.orgId, portal.portalId);
 
     const { property, website } = await withOrg(member.orgId, async (tx) => {
+      await assertFreeRoom(tx, member, 'property');
+
       const [saved] = await tx
         .insert(properties)
         .values({ ...fields, orgId: member.orgId, createdBy: member.userId })

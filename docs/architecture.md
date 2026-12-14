@@ -77,19 +77,23 @@ An organisation can run several properties. Every record a property owns carries
 
 ## Plan tiers
 
-On erxes.io an organisation buys PMS as Starter, Plus or Pro (core's `free`, `plus`, `pro`).
+An organisation on erxes.io starts on Free, and on new.erxes.io buys Starter; both then buy Plus
+or Pro (core's `free`, `starter`, `plus`, `pro`).
 `modules/access/services/tiers.ts` names the tier each paid permission needs; a member's role
 grants a permission only when the tier includes it, so `settings.me` leaves it out, the UI hides
 its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 
-- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments, MTO.
+- **Free and Starter:** properties, rooms, rates, reservations, front desk, guests, folios,
+  payments, MTO. Free holds 1 property and 5 each of room types, rooms, rate plans and
+  reservations, counting archived and cancelled ones; adding past that answers 402 `FREE_LIMIT`
+  (`modules/access/services/limits.ts`), website bookings too.
 - **Plus:** adds housekeeping, maintenance, room service and reports.
 - **Pro:** adds the channel manager and restaurant.
 
 Self-hosted installations get everything.
 
-On SaaS, Starter opens only with an active MTO membership. While the organisation is on Starter
-(or has no tier) and MTO does not answer `active: true` to `GET /membership` (or there is no MTO
+On SaaS, Free and Starter open only with an active MTO membership. While the organisation is on
+Free or Starter (or has no tier) and MTO does not answer `active: true` to `GET /membership` (or there is no MTO
 code), every member procedure but `mto.*` and `settings.me` answers 402 `MEMBERSHIP_REQUIRED`
 (`lockable(isLocked)` around the router, `modules/access/services/lock.ts`). Plus or Pro, or an
 active membership, opens it; the tier limits above still apply. The answer is kept five minutes

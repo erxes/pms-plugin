@@ -35,6 +35,7 @@ import { loadProperty } from './properties.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { addRooms, RoomNumbers } from '#/modules/rooms/services/addRooms.ts';
 import { addOpeningPrice } from '#/modules/rates/services/openingPrice.ts';
+import { assertFreeRoom } from '#/modules/access/services/limits.ts';
 
 export const RoomType = createSelectSchema(roomTypes, { translations: RoomTypeTranslations }).omit({
   orgId: true,
@@ -149,6 +150,53 @@ const get = reads(PERMISSIONS.view)
 
 const OpeningType = Fields.extend({ rooms: RoomNumbers.optional(), price: Money.optional() });
 
+type RoomTypeRow = typeof roomTypes.$inferInsert & { productId: string };
+
+/** Saves the room types with their opening rooms and price, refusing a code that is taken. */
+const insertRoomTypes = async (
+  tx: Tx,
+  member: PluginMember,
+  {
+    rows,
+    openings,
+    taken,
+  }: {
+    rows: RoomTypeRow[];
+    openings: Map<string, z.output<typeof OpeningType>>;
+    taken: (code: string) => Error;
+  },
+) => {
+  await assertFreeRoom(tx, member, 'room_type', rows.length);
+
+  const saved = await tx
+    .insert(roomTypes)
+    .values(rows)
+    .onConflictDoNothing()
+    .returning(roomTypeColumns);
+
+  const created = new Set(saved.map((type) => type.code));
+  const conflict = rows.find(({ code }) => !created.has(code));
+
+  if (conflict) throw taken(conflict.code);
+
+  await inOrder(saved, async (type) => {
+    const opening = openings.get(type.code);
+    const place = { propertyId: type.propertyId, roomTypeId: type.id };
+
+    await publishChange(tx, member, {
+      entityType: 'room_type',
+      entityId: type.id,
+      summary: `${type.name} was added`,
+    });
+
+    if (opening?.rooms) await addRooms(tx, member, place, opening.rooms);
+
+    if (opening?.price !== undefined) await addOpeningPrice(tx, member, place, opening.price);
+  });
+
+  return saved;
+};
+
 const saveRoomTypes = async (
   member: PluginMember,
   propertyId: string,
@@ -195,7 +243,7 @@ const saveRoomTypes = async (
     return loadProperty(tx, propertyId);
   });
 
-  const rows: (typeof roomTypes.$inferInsert & { productId: string })[] = [];
+  const rows: RoomTypeRow[] = [];
 
   try {
     await inOrder(drafts, async (draft) => {
@@ -216,35 +264,9 @@ const saveRoomTypes = async (
       });
     });
 
-    return await withOrg(member.orgId, async (tx) => {
-      const saved = await tx
-        .insert(roomTypes)
-        .values(rows)
-        .onConflictDoNothing()
-        .returning(roomTypeColumns);
-
-      const created = new Set(saved.map((type) => type.code));
-      const conflict = drafts.find(({ code }) => !created.has(code));
-
-      if (conflict) throw taken(conflict.code);
-
-      await inOrder(saved, async (type) => {
-        const opening = openings.get(type.code);
-        const place = { propertyId, roomTypeId: type.id };
-
-        await publishChange(tx, member, {
-          entityType: 'room_type',
-          entityId: type.id,
-          summary: `${type.name} was added`,
-        });
-
-        if (opening?.rooms) await addRooms(tx, member, place, opening.rooms);
-
-        if (opening?.price !== undefined) await addOpeningPrice(tx, member, place, opening.price);
-      });
-
-      return saved;
-    });
+    return await withOrg(member.orgId, (tx) =>
+      insertRoomTypes(tx, member, { rows, openings, taken }),
+    );
   } catch (error) {
     // A refusal rolls back every room type, including the ones whose night products were made.
     await Promise.all(rows.map(({ productId }) => withdrawProduct(member.orgId, productId)));

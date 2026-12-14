@@ -1,15 +1,16 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 
-/** Core's names for the marketplace's tiers: `free` is Starter, then Plus and Pro. */
+/** The marketplace's tiers: erxes.io's Free or new.erxes.io's Starter, then Plus and Pro. */
 type Tier = NonNullable<PluginMember['tier']>;
 
-/** The tiers above Starter, by their marketplace names. */
+/** The tiers above Free and Starter, by their marketplace names. */
 export const HIGHER_TIERS = { plus: 'Plus', pro: 'Pro' } as const;
 
 type PaidTier = keyof typeof HIGHER_TIERS;
 
-const RANK: Record<Tier, number> = { free: 0, plus: 1, pro: 2 };
+/** Free has Starter's features; `limits.ts` caps how many records it holds. */
+const RANK: Record<Tier, number> = { free: 0, starter: 0, plus: 1, pro: 2 };
 
 const P = PERMISSIONS;
 
@@ -56,7 +57,7 @@ export const tierMissing = (member: PluginMember, action: string): PaidTier | nu
 
   if (!needed) return null;
 
-  return RANK[member.tier ?? 'free'] >= RANK[needed] ? null : needed;
+  return RANK[member.tier ?? 'starter'] >= RANK[needed] ? null : needed;
 };
 
 /** The member as their plan limits them: `can` refuses what their tier does not include. */

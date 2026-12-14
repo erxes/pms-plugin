@@ -34,6 +34,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { addRooms, RoomNumber, RoomNumbers } from '../services/addRooms.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { assertFreeRoom } from '#/modules/access/services/limits.ts';
 
 const FOREVER = '9999-12-31';
 
@@ -170,6 +171,7 @@ const create = writes(PERMISSIONS.roomManage)
     const property = await loadProperty(tx, input.propertyId);
 
     await typeIn(tx, input.roomTypeId, property.id);
+    await assertFreeRoom(tx, member, 'room');
 
     const [saved] = await tx
       .insert(rooms)
