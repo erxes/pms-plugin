@@ -4,6 +4,7 @@ import { Button, Skeleton, useFormat } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
+import { MemberName } from '~/components/MemberField.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -35,6 +36,21 @@ const DayToggle = ({
     <Day day={day} />
   </Button>
 );
+
+/** Who closed the day, the hourly close when nobody did, and why it was reopened if it was. */
+const ClosedBy = ({ row }: { row: Row }) => {
+  const { t } = useTranslation('pms');
+
+  if (row.reopenedAt) {
+    return (
+      <span className="text-muted-foreground">
+        {t('Reopened')}: {row.reopenReason}
+      </span>
+    );
+  }
+
+  return row.closedBy ? <MemberName id={row.closedBy} /> : t('Automatic');
+};
 
 const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<Row>[] => {
   const money = (pick: (row: Row) => number) => (row: Row) => (
@@ -92,6 +108,13 @@ const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<R
       csv: (row) => row.noShows,
       cell: count((row) => row.noShows),
     },
+    {
+      header: 'Closed by',
+      size: 200,
+      csv: (row) =>
+        row.reopenedAt ? `reopened: ${row.reopenReason}` : (row.closedBy ?? 'automatic'),
+      cell: (row) => <ClosedBy row={row} />,
+    },
   ];
 };
 
@@ -135,10 +158,10 @@ export const ClosedDays = ({
           title: t('report-no-closed-days', 'No closed days in this period'),
           hint: t(
             'report-no-closed-days-hint',
-            'Each day closes on its own at the hour set in Settings; its figures show here.',
+            'A day closes by the night audit, or on its own at the hour set in Settings; its figures show here.',
           ),
         }}
-        rowKey={(row) => row.day}
+        rowKey={(row) => row.id}
         fitHeight={!opened}
       />
       {shiftsOn && opened && <DayShifts propertyId={input.propertyId} day={opened} />}

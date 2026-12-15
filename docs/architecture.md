@@ -393,6 +393,14 @@ no-show fee on that day. A closed day is locked: its charges cannot be voided an
 posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
 missed closes catches up on its latest 7 days.
 
+The night audit (`/pms/night-audit`, `pms.day.close`) closes a day by hand before the hourly job
+does, and keeps who closed it. It takes the day after the last close, once it has ended, and
+lists what stands open at its end: cash shifts, arrivals not checked in, departures not checked
+out, pending payments, folios of departed guests with a balance and failed receipts. Open cash
+shifts block the close; the rest only warn. A member with `pms.day.reopen` reopens the latest
+closed day with a reason, so a missed charge can post on it. The close row stays as history, and
+the hourly job leaves a reopened day for a member to close again.
+
 ### Cash shifts
 
 A property turns on `cashShifts` in Settings to make each member answer for the money they take.
