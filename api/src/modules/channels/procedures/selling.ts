@@ -127,7 +127,9 @@ const pause = callsCore(PERMISSIONS.channelManage)
 
 const sync = writes(PERMISSIONS.channelManage)
   .use(ofRecord('connection'))
-  .route({ summary: 'Sends every night again, not only the ones that changed' })
+  .route({
+    summary: 'Sends every night again, not only the ones that changed; retries a push given up on',
+  })
   .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(async ({ input, context: { tx, member } }) => {
@@ -139,7 +141,7 @@ const sync = writes(PERMISSIONS.channelManage)
 
     await tx
       .update(channelConnections)
-      .set({ fullSyncAt: null })
+      .set({ fullSyncAt: null, pushFailures: 0 })
       .where(eq(channelConnections.id, connection.id));
     await queuePush(tx, member.orgId, connection.id);
 

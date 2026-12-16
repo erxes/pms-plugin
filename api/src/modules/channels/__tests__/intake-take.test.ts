@@ -13,7 +13,8 @@ import {
 } from '#/test/channels.ts';
 import { channexOf, channexRevision, failChannex, fakeChannex } from '#/test/fake-channex.ts';
 import { fakeVault } from '#/test/fake-vault.ts';
-import { clientAs, eventsOf, newOrg } from '#/test/helpers.ts';
+import { PERMISSIONS } from '#/core.ts';
+import { ALL, staffIn, hotel, daysFromNow, clientAs, eventsOf, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp } from '#/test/website.ts';
 
@@ -197,5 +198,43 @@ describe('a booking revision PMS takes in', () => {
         summary: `Booking ${revision.ota_reservation_code} from Booking.com needs attention: The OTA's rate channex-rate-nr is not mapped`,
       },
     ]);
+  });
+});
+
+it('finds an unimported arrival and reconciles it after import', async () => {
+  const org = newOrg();
+  const client = clientAs(org);
+  const connected = await connectedHotel(client, org);
+  const revision = revisionFor(connected, { rooms: [{ from: 2, to: 4 }] });
+  channexRevision(connected.key, revision);
+  const input = { connectionId: connected.connection.id, from: daysFromNow(2), to: daysFromNow(2) };
+  const request = { connectionId: input.connectionId, revisionId: revision.id };
+  const other = await staffIn(org, (await hotel(client)).property.id);
+  await expect(other.channelBooking.reconcile(input)).rejects.toMatchObject({
+    code: 'PROPERTY_ACCESS',
+  });
+  await expect(other.channelBooking.importRevision(request)).rejects.toMatchObject({
+    code: 'PROPERTY_ACCESS',
+  });
+  await expect(clientAs(newOrg()).channelBooking.reconcile(input)).rejects.toMatchObject({
+    code: 'NOT_FOUND',
+  });
+
+  const viewer = clientAs(
+    org,
+    ALL.filter((p) => p !== PERMISSIONS.channelManage),
+  );
+
+  await expect(viewer.channelBooking.importRevision(request)).rejects.toMatchObject({
+    code: 'NOT_ALLOWED',
+  });
+  await expect(client.channelBooking.reconcile(input)).resolves.toMatchObject({
+    checked: 1,
+    differences: [{ kind: 'missing_in_pms', revisionId: revision.id }],
+  });
+  await client.channelBooking.importRevision(request);
+  await expect(client.channelBooking.reconcile(input)).resolves.toMatchObject({
+    checked: 1,
+    differences: [],
   });
 });

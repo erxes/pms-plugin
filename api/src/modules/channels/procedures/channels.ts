@@ -88,7 +88,7 @@ const refreshChannels = callsCore(PERMISSIONS.channelManage)
   .output(ConnectionDetail)
   .handler(({ input, context: { member } }) => refreshChannelList(member.orgId, input.id));
 
-const FAILED = ['retry', 'refused', 'unauthorized'] as const;
+const FAILED = ['retry', 'refused', 'unauthorized', 'dead'] as const;
 
 const messages = reads(PERMISSIONS.channelView)
   .use(ofRecord('connection'))

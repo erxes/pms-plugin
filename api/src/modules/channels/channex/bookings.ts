@@ -157,6 +157,52 @@ export const revision = async (account: Account, revisionId: string) => {
   return revisionOf(answer.data);
 };
 
+/** A booking as Channex lists it: its newest revision, under the booking's own id. */
+const Booking = z.looseObject({ id: z.string(), revision_id: z.string() });
+
+const PAGE = 100;
+
+/** Pages through the property's bookings arriving in the range; each as its newest revision. */
+export const bookings = async (
+  account: Account,
+  externalPropertyId: string,
+  range: { from: string; to: string },
+) => {
+  const revisions: Revision[] = [];
+
+  const readPage = async (page: number): Promise<Revision[]> => {
+    const query = new URLSearchParams({
+      'filter[property_id]': externalPropertyId,
+      'filter[arrival_date][gte]': range.from,
+      'filter[arrival_date][lte]': range.to,
+      'pagination[page]': String(page),
+      'pagination[limit]': String(PAGE),
+    });
+
+    const answer = await send(account, `/bookings?${query.toString()}`, Many);
+
+    for (const { attributes } of answer.data) {
+      const booking = Booking.safeParse(attributes);
+
+      if (!booking.success)
+        throw new ChannelError('Channex listed a booking without its id', 'refused');
+
+      const { id, revision_id: revisionId, ...rest } = booking.data;
+
+      revisions.push(revisionOf({ attributes: { ...rest, id: revisionId, booking_id: id } }));
+    }
+
+    if (answer.data.length < PAGE) return revisions;
+
+    if (page >= 100)
+      throw new ChannelError('Too many bookings. Choose a shorter period.', 'refused');
+
+    return readPage(page + 1);
+  };
+
+  return readPage(1);
+};
+
 export const ack = async (account: Account, revisionId: string) => {
   await send(account, `/booking_revisions/${encodeURIComponent(revisionId)}/ack`, Acked, {
     method: 'POST',

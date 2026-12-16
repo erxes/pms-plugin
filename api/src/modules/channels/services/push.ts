@@ -1,12 +1,13 @@
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { CHANNEL_PUSH_JOB } from '#/core.ts';
+import { CHANNEL_PUSH_JOB, CHANNEL_PUSH_RETRY } from '#/core.ts';
 import { type Tx, lockKey, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import {
   type ARI_KINDS,
   type AriValue,
+  type MESSAGE_KINDS,
   type MESSAGE_RESULTS,
   channelConnections,
 } from '#/db/schema/channels.ts';
@@ -28,10 +29,12 @@ const PushJob = z.object({ connectionId: z.string().min(1) });
 /** Every night is sent again at least this often, in case the channel manager lost some. */
 const FULL_EVERY_MS = 24 * 60 * 60 * 1000;
 
-/** Seconds to wait before trying again when the channel manager doesn't say. */
-const RETRY_AFTER_S = 60;
+/** Seconds to wait before the `failures`th retry: doubling from the first wait to the longest. */
+export const pushBackoff = (failures: number) =>
+  Math.min(CHANNEL_PUSH_RETRY.delay * 2 ** (failures - 1), CHANNEL_PUSH_RETRY.maxDelay);
 
 interface Sent {
+  kind: (typeof MESSAGE_KINDS)[number];
   result: (typeof MESSAGE_RESULTS)[number];
   status: number | null;
   error: string | null;
@@ -41,6 +44,7 @@ interface Sent {
 }
 
 const sentOf = (error: ChannelError): Sent => ({
+  kind: 'setup',
   result: error.result,
   status: error.status,
   error: error.message,
@@ -49,14 +53,14 @@ const sentOf = (error: ChannelError): Sent => ({
   refusals: [],
 });
 
-const attempt = async (call: () => Promise<PushAnswer>): Promise<Sent> => {
+const attempt = async (kind: Sent['kind'], call: () => Promise<PushAnswer>): Promise<Sent> => {
   try {
     const { taskId, refusals } = await call();
     const result = refusals.length ? 'warning' : 'ok';
 
-    return { result, status: 200, error: null, retryAfter: null, taskId, refusals };
+    return { kind, result, status: 200, error: null, retryAfter: null, taskId, refusals };
   } catch (error) {
-    if (error instanceof ChannelError) return sentOf(error);
+    if (error instanceof ChannelError) return { ...sentOf(error), kind };
 
     throw error;
   }
@@ -82,11 +86,17 @@ const send = async <Value extends AriValue, Run>(
   if (cells.length === 0) return null;
 
   const started = Date.now();
-  const sent = await attempt(() => call(runs));
+
+  const sent = await attempt(kind === 'availability' ? 'availability' : 'restrictions', () =>
+    call(runs),
+  );
 
   await logMessage(tx, orgId, connection.id, {
-    kind: kind === 'availability' ? 'availability' : 'restrictions',
-    result: sent.result,
+    kind: sent.kind,
+    result:
+      sent.result === 'retry' && connection.pushFailures + 1 >= CHANNEL_PUSH_RETRY.attempts
+        ? 'dead'
+        : sent.result,
     httpStatus: sent.status,
     summary: `${cells.length} nights in ${runs.length} runs`,
     error: sent.error,
@@ -142,6 +152,7 @@ const succeeded = (push: Push, startedAt: Date, full: boolean) =>
       syncedAt: startedAt,
       errorSince: null,
       lastError: null,
+      pushFailures: 0,
       ...(push.connection.status === 'failing' ? { status: 'active' as const } : {}),
       ...(full ? { fullSyncAt: startedAt } : {}),
     })
@@ -149,15 +160,20 @@ const succeeded = (push: Push, startedAt: Date, full: boolean) =>
 
 /**
  * Keeps the first failure's time, so reconcile can call the connection failing after 30
- * minutes. A refused key makes it failing at once: no retry will get through.
+ * minutes, and counts the failures in a row. A push the channel manager asks to send again is
+ * queued with a doubling wait; at the limit it is logged dead and the connection is failing
+ * until a member syncs it again. A refused key makes it failing at once: no retry will get through.
  */
 const fell = async (push: Push, sent: Sent, propertyName: string) => {
   const { tx, orgId, connection } = push;
   const error = sent.error ?? sent.result;
-  const failing = sent.result === 'unauthorized' && connection.status !== 'failing';
+  const failures = sent.result === 'retry' ? connection.pushFailures + 1 : 0;
+  const retry = sent.result === 'retry' && failures < CHANNEL_PUSH_RETRY.attempts;
+  const dead = sent.result === 'retry' && !retry;
+  const failing = (sent.result === 'unauthorized' || dead) && connection.status !== 'failing';
 
   logger.warn(
-    { orgId, connectionId: connection.id, result: sent.result, error },
+    { orgId, connectionId: connection.id, result: sent.result, failures, error },
     'channel push failed',
   );
 
@@ -166,17 +182,15 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
     .set({
       errorSince: connection.errorSince ?? new Date(),
       lastError: error,
+      pushFailures: failures,
       ...(failing ? { status: 'failing' as const } : {}),
     })
     .where(eq(channelConnections.id, connection.id));
 
-  if (sent.result === 'retry') {
-    await queuePush(
-      tx,
-      orgId,
-      connection.id,
-      Date.now() + (sent.retryAfter ?? RETRY_AFTER_S) * 1000,
-    );
+  if (retry) {
+    const wait = Math.max(sent.retryAfter ?? 0, pushBackoff(failures));
+
+    await queuePush(tx, orgId, connection.id, Date.now() + wait * 1000, failures);
   }
 
   if (failing) {
@@ -187,7 +201,9 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
       entityType: 'channel',
       entityId: connection.id,
       payload: { connectionId: connection.id, propertyId: connection.propertyId, error },
-      summary: `${propertyName}: the channel manager refused PMS's key`,
+      summary: dead
+        ? `${propertyName}: PMS stopped sending to the channel manager after ${failures} failed tries`
+        : `${propertyName}: the channel manager refused PMS's key`,
       actorUserId: CHANNEL_ACTOR,
     });
   }
@@ -220,7 +236,12 @@ const pushLocked = async (
 
   const current = await connectionAt(tx, connectionId);
 
-  if (!current || current.connection.status === 'mapping') return { cells: 0, changed: false };
+  if (
+    !current ||
+    current.connection.status === 'mapping' ||
+    current.connection.pushFailures >= CHANNEL_PUSH_RETRY.attempts
+  )
+    return { cells: 0, changed: false };
 
   const { connection } = current;
   const push = { tx, orgId, connection };

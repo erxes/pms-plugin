@@ -1,4 +1,5 @@
 import { and, eq, inArray, isNotNull, lt } from 'drizzle-orm';
+import { CHANNEL_PUSH_RETRY } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { channelBookings } from '#/db/schema/channelBookings.ts';
@@ -29,6 +30,7 @@ interface Live {
   propertyId: string;
   externalId: string;
   status: (typeof channelConnections.$inferSelect)['status'];
+  pushFailures: number;
   account: AccountRow;
 }
 
@@ -39,6 +41,7 @@ const liveConnections = (tx: Tx): Promise<Live[]> =>
       propertyId: channelConnections.propertyId,
       externalId: channelConnections.externalId,
       status: channelConnections.status,
+      pushFailures: channelConnections.pushFailures,
       account: accountColumns,
     })
     .from(channelConnections)
@@ -96,9 +99,13 @@ const flagFailing = async (tx: Tx, orgId: string) => {
 };
 
 /** Pushes what a push missed: each push sends only the nights that differ from what was sent. */
+/** Not a connection whose pushes were retried to the limit: it waits for a member's sync. */
 const queuePushes = (tx: Tx, orgId: string, live: Live[]) =>
   inOrder(
-    live.filter((connection) => connection.status !== 'mapping'),
+    live.filter(
+      (connection) =>
+        connection.status !== 'mapping' && connection.pushFailures < CHANNEL_PUSH_RETRY.attempts,
+    ),
     (connection) => queuePush(tx, orgId, connection.id),
   );
 

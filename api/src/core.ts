@@ -35,6 +35,14 @@ export const CHANNEL_PUSH_JOB = 'channel_push';
 /** Turns one booking a channel manager sent into reservations, then confirms it there. */
 export const CHANNEL_BOOKING_JOB = 'channel_booking';
 
+/**
+ * How often a channel push or booking is tried, the first wait and the longest, in seconds. Core
+ * retries a job that throws with this backoff; on the last attempt PMS logs it dead instead.
+ */
+export const CHANNEL_PUSH_RETRY = { attempts: 10, delay: 30, maxDelay: 900 };
+
+export const CHANNEL_BOOKING_RETRY = { attempts: 10, delay: 30, maxDelay: 3600 };
+
 /** Every 10 minutes: pushes what a push missed, pulls missed bookings, flags a failing connection. */
 export const CHANNEL_RECONCILE_JOB = 'channel_reconcile';
 
@@ -196,8 +204,8 @@ export const manifest = {
     { name: DAY_CLOSE_JOB, cron: '5 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },
     { name: VOID_INVOICES_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: PAYMENT_RECEIPT_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
-    { name: CHANNEL_PUSH_JOB, retry: { attempts: 10, delay: 30, maxDelay: 900 } },
-    { name: CHANNEL_BOOKING_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
+    { name: CHANNEL_PUSH_JOB, retry: CHANNEL_PUSH_RETRY },
+    { name: CHANNEL_BOOKING_JOB, retry: CHANNEL_BOOKING_RETRY },
     {
       name: CHANNEL_RECONCILE_JOB,
       cron: '*/10 * * * *',

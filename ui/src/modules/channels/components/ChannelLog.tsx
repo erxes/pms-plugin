@@ -1,5 +1,7 @@
 import { IconHistory } from '@tabler/icons-react';
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useAccess } from '~/lib/access.tsx';
+import { useAfterChange } from '~/lib/mutate.ts';
+import { useMutation, useInfiniteQuery } from '@tanstack/react-query';
 import { Button, cn, type TRecordSlotProps } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -27,9 +29,20 @@ interface Filter {
 }
 
 /** One call to or from the channel manager: what it was, how it went, and how long it took. */
-const MessageLine = ({ message, propertyId }: { message: ChannelMessage; propertyId?: string }) => {
+const MessageLine = ({
+  message,
+  propertyId,
+  connectionId,
+}: {
+  connectionId: string;
+  message: ChannelMessage;
+  propertyId?: string;
+}) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
+  const { can } = useAccess();
+  const retry = useMutation(orpc.channelBooking.importRevision.mutationOptions(useAfterChange()));
+  const revisionId = message.externalId;
 
   const facts = [
     message.direction === 'out' ? t('message-out', 'Sent') : t('message-in', 'Received'),
@@ -55,6 +68,18 @@ const MessageLine = ({ message, propertyId }: { message: ChannelMessage; propert
         </span>
       )}
       {message.error && <span className="wrap-anywhere text-destructive">{message.error}</span>}
+      {message.result === 'dead' &&
+        message.kind === 'bookings' &&
+        revisionId &&
+        can('pms.channel.manage') && (
+          <Button
+            variant="outline"
+            disabled={retry.isPending || retry.isSuccess}
+            onClick={() => retry.mutate({ connectionId, revisionId })}
+          >
+            {t('Retry import')}
+          </Button>
+        )}
     </li>
   );
 };
@@ -134,7 +159,12 @@ export const ChannelLog = ({ contentId }: TRecordSlotProps) => {
         )}
       >
         {rows.map((message) => (
-          <MessageLine key={message.id} message={message} propertyId={channel.data?.propertyId} />
+          <MessageLine
+            connectionId={contentId}
+            key={message.id}
+            message={message}
+            propertyId={channel.data?.propertyId}
+          />
         ))}
       </RecordRows>
       {messages.hasNextPage && (

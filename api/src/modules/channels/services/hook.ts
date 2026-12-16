@@ -30,7 +30,13 @@ const WINDOW_MS = 10_000;
  * while an earlier push runs is never folded into it: it gets the next window's push. Pushes
  * of one connection run one at a time (`pushChannel` locks), each from the latest state.
  */
-export const queuePush = (tx: Tx, orgId: string, connectionId: string, at = Date.now()) => {
+export const queuePush = (
+  tx: Tx,
+  orgId: string,
+  connectionId: string,
+  at = Date.now(),
+  retry = 0,
+) => {
   const window = Math.floor(at / WINDOW_MS);
 
   return enqueueJob(tx, {
@@ -38,7 +44,7 @@ export const queuePush = (tx: Tx, orgId: string, connectionId: string, at = Date
     name: CHANNEL_PUSH_JOB,
     payload: { connectionId },
     runAt: new Date((window + 1) * WINDOW_MS),
-    dedupeKey: `${CHANNEL_PUSH_JOB}:${connectionId}:${window}`,
+    dedupeKey: `${CHANNEL_PUSH_JOB}:${connectionId}:${window}:${retry}`,
   });
 };
 

@@ -105,6 +105,13 @@ const optionsOf = (rows: Map<string, Fields & { title: string }>, query: URLSear
   });
 };
 
+const Arrivals = z.object({ rooms: z.array(z.object({ checkin_date: z.string() })) });
+
+/** A booking's arrival: its first room's check-in. */
+const arrivalOf = (revision: Fields) =>
+  (Arrivals.safeParse(revision).data?.rooms ?? []).map((room) => room.checkin_date).toSorted()[0] ??
+  '';
+
 const ROUTES: Record<string, (call: Call) => Answer> = {
   'GET /properties/options': ({ account, query }) => optionsOf(account.properties, query),
   'POST /properties': ({ account, body }) =>
@@ -144,6 +151,32 @@ const ROUTES: Record<string, (call: Call) => Answer> = {
         attributes: revisionOf(account, id),
       })),
     }),
+  'GET /bookings': ({ account, query }) => {
+    const from = query.get('filter[arrival_date][gte]') ?? '';
+    const to = query.get('filter[arrival_date][lte]') ?? '';
+    const page = Number(query.get('pagination[page]') ?? '1');
+    const limit = Number(query.get('pagination[limit]') ?? '100');
+    const newest = new Map<unknown, Fields>();
+
+    for (const revision of account.revisions.values()) newest.set(revision.booking_id, revision);
+
+    const listed = [...newest.values()].filter((revision) => {
+      const arrival = arrivalOf(revision);
+
+      return (
+        revision.property_id === query.get('filter[property_id]') &&
+        arrival >= from &&
+        arrival <= to
+      );
+    });
+
+    return ok({
+      data: listed.slice((page - 1) * limit, page * limit).map((revision) => ({
+        type: 'booking',
+        attributes: { ...revision, id: revision.booking_id, revision_id: revision.id },
+      })),
+    });
+  },
   'GET /booking_revisions/:id': ({ account, id }) =>
     account.revisions.has(id)
       ? ok({ data: { type: 'booking_revision', attributes: revisionOf(account, id) } })

@@ -1,3 +1,4 @@
+import { inOrder } from '#/lib/sequence.ts';
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
@@ -167,4 +168,21 @@ describe('a push job', () => {
 
     expect(await runQueuedJobs(org)).toEqual([]);
   });
+});
+
+it('stops after ten failed sends, shows the failure and lets a member restart sync', async () => {
+  const { org, client, key, connection } = await setUp();
+  const id = connection.id;
+  await client.channel.sync({ id });
+  await inOrder(Array.from({ length: 10 }), async () => {
+    failChannex(key, 'POST /restrictions', 503);
+    await runQueuedJobs(org);
+  });
+  const failed = await client.channel.messages({ id, failed: true });
+  expect(failed.items[0]).toMatchObject({ kind: 'restrictions', result: 'dead' });
+  expect((await client.channel.get({ id })).status).toBe('failing');
+  await expect(runQueuedJobs(org)).resolves.toEqual([{ name: 'notify', status: 204 }]);
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('active');
 });

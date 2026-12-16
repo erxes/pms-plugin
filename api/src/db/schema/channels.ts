@@ -73,6 +73,8 @@ export const channelConnections = table(
     /** The first failure since the last success; 30 minutes of failures make it failing. */
     errorSince: timestamp({ withTimezone: true }),
     lastError: text(),
+    /** Pushes that failed in a row; at the limit PMS stops retrying until a member asks again. */
+    pushFailures: integer().notNull().default(0),
     activatedAt: timestamp({ withTimezone: true }),
     activatedBy: text(),
     createdBy: text().notNull(),
@@ -244,8 +246,18 @@ export const MESSAGE_KINDS = [
   'channels',
 ] as const;
 
-/** ok; warning: some values were dropped; retry: tried again later; refused; unauthorized. */
-export const MESSAGE_RESULTS = ['ok', 'warning', 'retry', 'refused', 'unauthorized'] as const;
+/**
+ * ok; warning: some values were dropped; retry: tried again later; refused; unauthorized;
+ * dead: retried up to the limit, so PMS stopped until a member retries it.
+ */
+export const MESSAGE_RESULTS = [
+  'ok',
+  'warning',
+  'retry',
+  'refused',
+  'unauthorized',
+  'dead',
+] as const;
 
 /** Each call to or from a channel manager; payloads emptied after 30 days, rows after 90. */
 export const channelMessages = table(
