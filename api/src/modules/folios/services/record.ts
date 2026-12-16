@@ -228,14 +228,6 @@ export const refundPayment = async (
 ) => {
   assertOpen(folio);
 
-  if (payment.method === 'invoice') {
-    throw fail('USE_REFUND', 'A gateway payment is refunded through the gateway');
-  }
-
-  if (payment.status !== 'paid') {
-    throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
-  }
-
   const share = refundShare(folio, payment, input);
   const refundedAmount = payment.refundedAmount + share.amount;
 

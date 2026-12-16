@@ -15,6 +15,14 @@ export const refundShare = (
   payment: FolioPaymentRow,
   { amount, method }: Asked,
 ) => {
+  if (payment.method === 'invoice') {
+    throw fail('USE_REFUND', 'A gateway payment is refunded through the gateway');
+  }
+
+  if (payment.status !== 'paid') {
+    throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
+  }
+
   const rest = payment.paidAmount - payment.refundedAmount;
   const { currency, foreignAmount, rate } = payment;
 
