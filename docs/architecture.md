@@ -286,7 +286,9 @@ Settings › Plan, and `/pms` opens on Membership registration.
   registration (`/pms/mto/registration`) on every tier and Job offers (`/pms/mto/jobs`). Each procedure sends MTO
   the call of the network protocol's "Members' pages" with the saved code (the schemas are copied
   in `modules/mto/models/memberPages.ts`): `mto.registration` (`GET /registration` in the UI's
-  language: answers, review, payment, the form and the renewal form), `mto.submitRegistration`
+  language: answers, review, payment, the form and the renewal form), `mto.startRegistration`
+  (`POST /registration`: a company MTO connected by hand has none, so the page's Start
+  registration has MTO start it as a draft of the company's membership type), `mto.submitRegistration`
   (`PATCH`), `mto.submitRenewal` (`PUT /registration/renewal`), `mto.uploadFile` (a PDF or image of
   at most 5 MB, sent as its bytes with `X-MTO-Filename`). The UI follows the form's `showWhen`, `hideWhen`, `otherOf`, location and
   repeat rules, checks required answers, eight-digit phones, emails and websites, and offers up to

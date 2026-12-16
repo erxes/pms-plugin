@@ -69,6 +69,20 @@ describe('the MTO registration page', () => {
     await expect(client.mto.registration({})).rejects.toMatchObject({ code: 'MTO_DOWN' });
   });
 
+  it('starts the registration when the company has none', async () => {
+    const { client, mto } = await connected();
+
+    mto.state.registration = null;
+
+    await expect(client.mto.startRegistration({ language: 'en' })).resolves.toMatchObject({
+      registration: { id: 'registration-1', status: 'draft' },
+    });
+    expect(mto.calls().at(-1)).toBe('POST /registration?language=en');
+    await expect(client.mto.registration({})).resolves.toMatchObject({
+      registration: { status: 'draft' },
+    });
+  });
+
   it('refuses an answer that is not MTO’s registration page', async () => {
     const { client, mto } = await connected();
 
