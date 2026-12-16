@@ -73,9 +73,15 @@ const QUERIES: Record<CheckKind, (scope: Scope, end: SQL) => SQL> = {
   unsettled_folios: ({ propertyId, day }) => sql`
     select 'folio' as record, f.id, f.number as label, count(*) over ()::int as total
     from pms_folios f
-    join pms_reservations r on r.id = f.reservation_id
+    join lateral (
+      select max(r.check_out) as check_out
+      from pms_reservations r
+      where r.property_id = f.property_id
+        and (r.id = f.reservation_id or (f.reservation_id is null and r.group_id = f.group_id))
+      having bool_and(r.status in ('checked_out', 'no_show', 'cancelled'))
+    ) r on true
     where f.property_id = ${propertyId} and f.status = 'open'
-      and r.status in ('checked_out', 'no_show', 'cancelled') and r.check_out <= ${day}
+      and r.check_out <= ${day}
       and coalesce((select sum(i.amount) from pms_folio_items i
           where i.folio_id = f.id and i.voided_at is null), 0)
         <> coalesce((select sum(p.paid_amount - p.refunded_amount) from pms_folio_payments p

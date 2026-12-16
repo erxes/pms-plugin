@@ -7,15 +7,23 @@ import { fail } from '#/lib/errors.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { checksOf } from './checks.ts';
-import { closeDay, closedThrough, figuresOf } from './close.ts';
+import { closeDay, closedThrough, figuresOf, lastClosable, reopenedAfter } from './close.ts';
 
-/** The day the night audit takes up: the one after the last close, once it has ended. */
-const nextDay = (through: string | null, today: string) => {
-  const yesterday = addDays(today, -1);
+const windowFor = async (tx: Tx, propertyId: string, timezone: string, closesAt: string) => {
+  const through = await closedThrough(tx, propertyId);
+  const now = new Date();
+  const last = lastClosable(timezone, closesAt, now);
 
-  if (!through) return yesterday;
+  const next = through
+    ? addDays(through, 1)
+    : ((await reopenedAfter(tx, propertyId, null)) ?? last);
 
-  return through < yesterday ? addDays(through, 1) : through;
+  return {
+    closedThrough: through,
+    lastClosable: last,
+    nextDay: next,
+    today: todayIn(timezone, now),
+  };
 };
 
 const liveClose = async (tx: Tx, propertyId: string, day: string) => {
@@ -40,16 +48,20 @@ const liveClose = async (tx: Tx, propertyId: string, day: string) => {
 export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
   const property = await loadProperty(tx, propertyId);
   const rules = await settingsFor(tx, property.id);
-  const today = todayIn(property.timezone);
-  const through = await closedThrough(tx, property.id);
-  const day = asked ?? nextDay(through, today);
+  const window = await windowFor(tx, property.id, property.timezone, rules.dayClosesAt);
+
+  const day =
+    asked ??
+    (window.nextDay <= window.lastClosable
+      ? window.nextDay
+      : (window.closedThrough ?? window.lastClosable));
+
   const close = await liveClose(tx, property.id, day);
 
   return {
     currency: property.currency,
     day,
-    today,
-    closedThrough: through,
+    ...window,
     dayClosesAt: rules.dayClosesAt,
     autoNoShow: rules.autoNoShow,
     close: close ?? null,
@@ -70,12 +82,14 @@ export const closeByHand = async (
 ) => {
   const property = await loadProperty(tx, propertyId, 'update');
   const rules = await settingsFor(tx, property.id);
-  const today = todayIn(property.timezone);
-  const through = await closedThrough(tx, property.id);
 
-  const next = through ? addDays(through, 1) : addDays(today, -1);
+  const {
+    closedThrough: through,
+    nextDay: next,
+    lastClosable: last,
+  } = await windowFor(tx, propertyId, property.timezone, rules.dayClosesAt);
 
-  if (day !== next || day >= today) {
+  if (day !== next || day > last) {
     throw fail('DAY_CLOSED', `Only ${next} can be closed, once it has ended`, {
       closedThrough: through,
     });

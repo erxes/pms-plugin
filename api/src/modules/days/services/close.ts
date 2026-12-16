@@ -28,7 +28,7 @@ export const lastClosable = (timezone: string, closesAt: string, now: Date) =>
   addDays(todayIn(timezone, now), timeIn(timezone, now) >= closesAt ? -1 : -2);
 
 /** The first day a member reopened that no close has taken again: only a member closes it. */
-const reopenedAfter = async (tx: Tx, propertyId: string, latest: string | null) => {
+export const reopenedAfter = async (tx: Tx, propertyId: string, latest: string | null) => {
   const [first] = await tx
     .select({ day: min(dayCloses.day) })
     .from(dayCloses)
@@ -187,11 +187,17 @@ export const closeDays = (orgId: string, now = new Date()) =>
     const open = await tx
       .select({ id: properties.id, timezone: properties.timezone })
       .from(properties)
-      .where(isNull(properties.archivedAt));
+      .where(isNull(properties.archivedAt))
+      .orderBy(properties.id);
 
     let closed = 0;
 
     await inOrder(open, async (property) => {
+      await tx
+        .select({ id: properties.id })
+        .from(properties)
+        .where(eq(properties.id, property.id))
+        .for('update');
       const rules = await settingsFor(tx, property.id);
 
       const days = await daysToClose(
@@ -220,6 +226,11 @@ export const closedThrough = async (tx: Tx, propertyId: string) => {
 
 /** Refuses a change to a charge on a day the property has closed: post a correction today. */
 export const assertDayOpen = async (tx: Tx, propertyId: string, day: string) => {
+  await tx
+    .select({ id: properties.id })
+    .from(properties)
+    .where(eq(properties.id, propertyId))
+    .for('share');
   const through = await closedThrough(tx, propertyId);
 
   if (through && day <= through) {

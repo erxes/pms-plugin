@@ -10,7 +10,6 @@ import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import { addDays } from '@pms/api/dates';
 import type { Audit } from '@/days/types.ts';
 
 const ReopenForm = ({ propertyId, day }: { propertyId: string; day: string }) => {
@@ -69,9 +68,9 @@ const RunAudit = ({ propertyId, audit }: { propertyId: string; audit: Audit }) =
   const format = useFormat();
   const dayText = (day: string) => format.date(`${day}T00:00:00`);
   const close = useMutation(orpc.day.close.mutationOptions(useAfterChange()));
-  const next = audit.closedThrough ? addDays(audit.closedThrough, 1) : addDays(audit.today, -1);
+  const next = audit.nextDay;
   const blocked = audit.checks.some((check) => check.blocks && check.count > 0);
-  const ended = audit.day < audit.today;
+  const ended = audit.day <= audit.lastClosable;
   const inTurn = audit.day === next;
 
   const reason = !ended

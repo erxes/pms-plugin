@@ -69,6 +69,8 @@ const audit = reads(PERMISSIONS.dayClose)
       currency: z.string(),
       day: Day,
       today: Day,
+      lastClosable: Day,
+      nextDay: Day,
       closedThrough: Day.nullable(),
       dayClosesAt: z.string(),
       autoNoShow: z.boolean(),
