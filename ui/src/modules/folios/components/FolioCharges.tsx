@@ -65,7 +65,7 @@ const ActiveForm = ({
   if (active.kind === 'void') {
     return (
       <DetailSection title={t('Void')} icon={IconBan}>
-        <VoidForm item={active.item} done={done} />
+        <VoidForm item={active.item} propertyId={folio.propertyId} done={done} />
       </DetailSection>
     );
   }

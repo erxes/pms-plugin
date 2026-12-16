@@ -14,7 +14,7 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import type { PropertyTexts, RoomTypeTexts } from '#/lib/translations.ts';
-import { base, percent, table, translations } from '../table.ts';
+import { base, money, percent, table, translations } from '../table.ts';
 
 export const PROPERTY_TYPES = [
   'hotel',
@@ -170,6 +170,11 @@ export const propertySettings = table(
     cashShifts: boolean().notNull().default(false),
     /** Foreign currencies (ISO 4217) the desk takes in cash, converted at core's rate for the day. */
     cashCurrencies: text().array().notNull().default([]),
+    /**
+     * A refund, void, discount or rate cut above this amount (minor units) waits for a second
+     * member's approval (`modules/approvals`); 0: none waits.
+     */
+    approvalLimit: money().notNull().default(0),
   },
   (t) => [
     uniqueIndex('pms_property_settings_org_property_key').on(t.orgId, t.propertyId),

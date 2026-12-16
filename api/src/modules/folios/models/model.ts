@@ -45,6 +45,9 @@ export const SYSTEM_SOURCES = {
 export const lockFolio = async (tx: Tx, id: string) =>
   found((await tx.select(columns).from(folios).where(eq(folios.id, id)).for('update'))[0], 'folio');
 
+export const loadFolio = async (tx: Tx, id: string) =>
+  found((await tx.select(columns).from(folios).where(eq(folios.id, id)))[0], 'folio');
+
 export const loadPayment = async (tx: Tx, id: string) =>
   found(
     (await tx.select(paymentFields).from(folioPayments).where(eq(folioPayments.id, id)))[0],

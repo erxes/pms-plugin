@@ -2,6 +2,7 @@ import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput, Input, toAmountInput } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
@@ -22,21 +23,23 @@ export const DiscountForm = ({ check, done }: { check: CheckRecord; done: () => 
   const { t } = useTranslation('pms');
   const discount = useMutation(orpc.check.discount.mutationOptions(useAfterSave(done)));
   const [kind, setKind] = useState<Kind>(check.discountKind ?? 'percent');
+  const { attempt, tried } = useAttempt();
 
   const save = (form: FormData) => {
     if (kind === 'none') {
       return discount.mutateAsync({ id: check.id, kind: null });
     }
 
-    return discount.mutateAsync({
-      id: check.id,
-      kind,
-      value:
-        kind === 'percent'
-          ? (optionalInt(form, 'percent') ?? 0)
-          : fromAmountInput(text(form, 'amount'), check.currency),
-      reason: text(form, 'reason'),
-    });
+    const value =
+      kind === 'percent'
+        ? (optionalInt(form, 'percent') ?? 0)
+        : fromAmountInput(text(form, 'amount'), check.currency);
+
+    const reason = text(form, 'reason');
+
+    tried({ type: 'check.discount', checkId: check.id, kind, value }, reason);
+
+    return discount.mutateAsync({ id: check.id, kind, value, reason });
   };
 
   return (
@@ -88,6 +91,12 @@ export const DiscountForm = ({ check, done }: { check: CheckRecord; done: () => 
           placeholder={t('Such as a regular guest')}
         />
       )}
+      <ApprovalNeeded
+        error={discount.error}
+        attempt={attempt}
+        propertyId={check.propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };

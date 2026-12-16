@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { core, PAYMENT_RECEIPT_JOB } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
-import { refusedByCore } from '#/lib/errors.ts';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { NO_EBARIMT_CONFIG } from '../rules/receiptErrors.ts';
 import { issuingConfigOf, paymentChoiceOf } from './gateways.ts';

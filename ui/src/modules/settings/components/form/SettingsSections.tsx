@@ -1,4 +1,4 @@
-import { Form } from 'erxes-ui';
+import { amountStep, Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ReservationNumberRows } from './ReservationNumberRows.tsx';
@@ -222,7 +222,7 @@ export const Reports = () => {
   );
 };
 
-export const CashShifts = () => {
+export const CashShifts = ({ currency }: { currency: string }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -257,6 +257,16 @@ export const CashShifts = () => {
         hint={t(
           'cash-shifts-switch-hint',
           'Off: payments are taken without a shift, as before. On: add the drawers and shift times below once saved.',
+        )}
+      />
+      <NumberRow
+        name="approvalLimit"
+        label={t('Approval limit')}
+        unit={currency}
+        step={String(amountStep(currency))}
+        hint={t(
+          'approval-limit-hint',
+          'A refund, void or discount above this needs another member’s approval. 0: none needs it.',
         )}
       />
     </Section>

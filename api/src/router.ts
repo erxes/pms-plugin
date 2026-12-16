@@ -2,6 +2,7 @@ import type { RouterClient } from '@orpc/server';
 import { lockable } from '#/orpc.ts';
 import { isLocked } from '#/modules/access/services/lock.ts';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
+import { approvalProcedures } from '#/modules/approvals/procedures/approvals.ts';
 import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
 import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
 import { connectionProcedures } from '#/modules/channels/procedures/channels.ts';
@@ -127,6 +128,7 @@ export const router = lockable(isLocked).router({
   tableBooking: tableBookingProcedures,
   folio: folioProcedures,
   payment: { ...paymentProcedures, reconcileBankTransfers },
+  approval: approvalProcedures,
   receipt: receiptProcedures,
   report: reportProcedures,
   day: dayProcedures,

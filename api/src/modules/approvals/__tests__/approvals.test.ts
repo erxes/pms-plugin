@@ -1,0 +1,218 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
+import {
+  ALL,
+  type Client,
+  clientAs,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  staffIn,
+  stayOf,
+} from '#/test/helpers.ts';
+
+const LIMIT = NIGHT / 2;
+
+/** A guest in house who paid 1.5 nights in cash, at a property whose limit is half a night. */
+const paidStay = async (client: Client, limit = LIMIT) => {
+  const place = await hotel(client);
+  const propertyId = place.property.id;
+
+  const reservation = await client.reservation.create({
+    ...stayOf(place, 0, 2),
+    roomId: place.rooms[0]?.id,
+    guests: [guest],
+    confirm: true,
+  });
+
+  await client.stay.checkIn({ reservationId: reservation.id });
+  await client.settings.update({ propertyId, approvalLimit: limit });
+
+  const folioId = (await client.reservation.get({ id: reservation.id })).folio.id;
+  const payment = await client.payment.record({ folioId, method: 'cash', amount: NIGHT * 1.5 });
+
+  return { propertyId, folioId, payment };
+};
+
+const refunded = async (client: Client, folioId: string) =>
+  (await client.folio.get({ id: folioId })).payments[0]?.refundedAmount;
+
+describe('approvals', () => {
+  it('refunds at once below the limit, and with no limit at all', async () => {
+    const client = clientAs(newOrg());
+    const small = await paidStay(client);
+
+    await client.payment.refundRecorded({
+      paymentId: small.payment.id,
+      amount: LIMIT,
+      reason: 'Paid twice',
+    });
+
+    const unlimited = await paidStay(client, 0);
+
+    await client.payment.refundRecorded({
+      paymentId: unlimited.payment.id,
+      amount: NIGHT,
+      reason: 'Paid twice',
+    });
+
+    expect(await refunded(client, small.folioId)).toBe(LIMIT);
+    expect(await refunded(client, unlimited.folioId)).toBe(NIGHT);
+  });
+
+  it('asks above the limit, and another member approving it refunds', async () => {
+    const org = newOrg();
+    const desk = clientAs(org, ALL, 'desk');
+    const manager = clientAs(org, ALL, 'manager');
+    const { propertyId, folioId, payment } = await paidStay(desk);
+    const action = { type: 'payment.refund' as const, paymentId: payment.id, amount: NIGHT };
+
+    await expect(
+      desk.payment.refundRecorded({ paymentId: payment.id, amount: NIGHT, reason: 'Paid twice' }),
+    ).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED', data: { limit: LIMIT, amount: NIGHT } });
+
+    const asked = await desk.approval.request({ propertyId, reason: 'Paid twice', action });
+
+    expect(asked).toMatchObject({
+      status: 'pending',
+      kind: 'refund',
+      amount: NIGHT,
+      requestedBy: 'desk',
+    });
+    expect(await refunded(desk, folioId)).toBe(0);
+
+    const approved = await manager.approval.approve({ id: asked.id });
+
+    expect(approved).toMatchObject({ status: 'approved', decidedBy: 'manager' });
+    expect(await refunded(desk, folioId)).toBe(NIGHT);
+    await expect(manager.approval.approve({ id: asked.id })).rejects.toMatchObject({
+      code: 'WRONG_STATUS',
+    });
+
+    const { items } = await manager.approval.list({ propertyId, status: 'approved' });
+
+    expect(items.map((item) => item.id)).toEqual([asked.id]);
+  });
+
+  it('voids a charge above the limit once approved, and rejecting does nothing', async () => {
+    const org = newOrg();
+    const desk = clientAs(org, ALL, 'desk');
+    const manager = clientAs(org, ALL, 'manager');
+    const { propertyId, folioId } = await paidStay(desk);
+
+    const charge = await desk.folio.addCharge({
+      folioId,
+      kind: 'fee',
+      description: 'Minibar',
+      unitPrice: NIGHT,
+    });
+
+    await expect(
+      desk.folio.voidItem({ itemId: charge.id, reason: 'Wrong room' }),
+    ).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' });
+
+    const action = { type: 'charge.void' as const, itemId: charge.id };
+    const first = await desk.approval.request({ propertyId, reason: 'Wrong room', action });
+
+    await expect(
+      manager.approval.reject({ id: first.id, reason: 'It was ours' }),
+    ).resolves.toMatchObject({ status: 'rejected', decisionReason: 'It was ours' });
+
+    const second = await desk.approval.request({ propertyId, reason: 'Wrong room', action });
+
+    await manager.approval.approve({ id: second.id });
+
+    const { items } = await desk.folio.get({ id: folioId });
+
+    expect(items.find((item) => item.id === charge.id)?.voidedAt).not.toBeNull();
+  });
+
+  it('refuses to approve one’s own request', async () => {
+    const org = newOrg();
+    const desk = clientAs(org, ALL, 'desk');
+    const { propertyId, folioId, payment } = await paidStay(desk);
+
+    const asked = await desk.approval.request({
+      propertyId,
+      reason: 'Paid twice',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+    });
+
+    await expect(desk.approval.approve({ id: asked.id })).rejects.toMatchObject({
+      code: 'OWN_REQUEST',
+    });
+    expect(await refunded(desk, folioId)).toBe(0);
+  });
+
+  it('needs pms.approval.decide to approve', async () => {
+    const org = newOrg();
+    const desk = clientAs(org, ALL, 'desk');
+    const { propertyId, payment } = await paidStay(desk);
+
+    const clerk = clientAs(
+      org,
+      ALL.filter((action) => action !== PERMISSIONS.approvalDecide),
+      'clerk',
+    );
+
+    const asked = await desk.approval.request({
+      propertyId,
+      reason: 'Paid twice',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+    });
+
+    await expect(clerk.approval.approve({ id: asked.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: PERMISSIONS.approvalDecide },
+    });
+    await expect(clerk.approval.reject({ id: asked.id, reason: 'No' })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+  });
+
+  it('refuses decisions and reads from another property', async () => {
+    const org = newOrg();
+    const desk = clientAs(org);
+    const { propertyId, payment } = await paidStay(desk);
+    const other = await staffIn(org, (await hotel(desk)).property.id);
+
+    const { id } = await desk.approval.request({
+      propertyId,
+      reason: 'Overpayment',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+    });
+
+    const refused = { code: 'PROPERTY_ACCESS' };
+    await expect(other.approval.get({ id })).rejects.toMatchObject(refused);
+    await expect(other.approval.list({ propertyId })).rejects.toMatchObject(refused);
+    await expect(other.approval.approve({ id })).rejects.toMatchObject(refused);
+    await expect(other.approval.reject({ id, reason: 'No' })).rejects.toMatchObject(refused);
+  });
+
+  it('shows another organisation nothing', async () => {
+    const desk = clientAs(newOrg(), ALL, 'desk');
+    const other = clientAs(newOrg(), ALL, 'manager');
+    const { propertyId, payment } = await paidStay(desk);
+
+    const asked = await desk.approval.request({
+      propertyId,
+      reason: 'Paid twice',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+    });
+
+    await expect(other.approval.approve({ id: asked.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(other.approval.list({ propertyId })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    await expect(
+      other.approval.request({
+        propertyId: (await hotel(other)).property.id,
+        reason: 'Paid twice',
+        action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+});

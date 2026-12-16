@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { refusedByCore } from '#/lib/errors.ts';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { pendingOf, syncInvoice } from './invoices.ts';
 

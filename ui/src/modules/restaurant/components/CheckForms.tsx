@@ -1,3 +1,4 @@
+import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
 import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import type { TRecordDraftProps } from 'erxes-ui';
 import { useState } from 'react';
@@ -202,16 +203,30 @@ export const ChargeToRoomForm = ({ check, done }: { check: CheckRecord; done: ()
 export const VoidCheckForm = ({ check, done }: { check: CheckRecord; done: () => void }) => {
   const { t } = useTranslation('pms');
   const voidCheck = useMutation(orpc.check.void.mutationOptions(useAfterSave(done)));
+  const { attempt, tried } = useAttempt();
+
+  const save = (form: FormData) => {
+    const reason = text(form, 'reason');
+
+    tried({ type: 'check.void', checkId: check.id }, reason);
+    voidCheck.mutate({ id: check.id, reason });
+  };
 
   return (
     <PanelForm
-      save={(form) => voidCheck.mutate({ id: check.id, reason: text(form, 'reason') })}
+      save={save}
       onCancel={done}
       pending={voidCheck.isPending}
       error={voidCheck.error}
       submit={t('Void check')}
     >
       <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
+      <ApprovalNeeded
+        error={voidCheck.error}
+        attempt={attempt}
+        propertyId={check.propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };

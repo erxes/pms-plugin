@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
+import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
 import { DetailRow, PanelForm, RowSelect, RowSwitch } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, pick, text } from '~/lib/form.ts';
@@ -73,6 +74,23 @@ const PaidBackBy = ({ method }: { method: (typeof RECORDED_METHODS)[number] }) =
   );
 };
 
+const refundValues = (payment: Payment, folio: FormProps['folio']) => {
+  // Foreign cash goes back in its own currency, as cash, at the rate it was taken.
+  const foreign = payment.currency && payment.foreignAmount !== null ? payment : undefined;
+  const currency = foreign?.currency ?? folio.currency;
+  // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
+  const recorded = payment.method !== 'invoice';
+
+  const left = foreign ? foreignLeft(foreign) : payment.paidAmount - payment.refundedAmount;
+
+  // A guest who overpaid is offered what they are owed, else what the payment still holds.
+  const owed = -folio.totals.balance;
+  const offered = recorded && !foreign && owed > 0 ? Math.min(left, owed) : left;
+  const paidBy = pick(RECORDED_METHODS, payment.method, 'cash');
+
+  return { recorded, currency, foreign, left, offered, paidBy };
+};
+
 export const RefundForm = ({
   payment,
   folio,
@@ -86,40 +104,34 @@ export const RefundForm = ({
   const afterSave = useAfterSave(done);
   const refund = useMutation(orpc.payment.refund.mutationOptions(afterSave));
   const refundRecorded = useMutation(orpc.payment.refundRecorded.mutationOptions(afterSave));
-  // Foreign cash goes back in its own currency, as cash, at the rate it was taken.
-  const foreign = payment.currency && payment.foreignAmount !== null ? payment : undefined;
-  const currency = foreign?.currency ?? folio.currency;
-  // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
-  const recorded = payment.method !== 'invoice';
+  const { recorded, currency, foreign, left, offered, paidBy } = refundValues(payment, folio);
   const saving = recorded ? refundRecorded : refund;
-
-  const left = foreign ? foreignLeft(foreign) : payment.paidAmount - payment.refundedAmount;
-
-  // A guest who overpaid is offered what they are owed, else what the payment still holds.
-  const owed = -folio.totals.balance;
-  const offered = recorded && !foreign && owed > 0 ? Math.min(left, owed) : left;
-  const paidBy = pick(RECORDED_METHODS, payment.method, 'cash');
+  const { attempt, tried } = useAttempt();
 
   const save = (form: FormData) => {
     const reason = text(form, 'reason');
 
     if (!recorded) {
-      refund.mutate({
+      const call = {
         paymentId: payment.id,
         amount: amountOf(form, currency),
-        reason,
         manual: checked(form, 'manual'),
-      });
+      };
+
+      tried({ type: 'payment.gatewayRefund', ...call }, reason);
+      refund.mutate({ ...call, reason });
 
       return;
     }
 
-    refundRecorded.mutate({
+    const call = {
       paymentId: payment.id,
       amount: fromAmountInput(text(form, 'amount'), currency),
-      reason,
       method: foreign ? 'cash' : pick(RECORDED_METHODS, text(form, 'method'), paidBy),
-    });
+    };
+
+    tried({ type: 'payment.refund', ...call }, reason);
+    refundRecorded.mutate({ ...call, reason });
   };
 
   return (
@@ -156,6 +168,12 @@ export const RefundForm = ({
       )}
       <ReasonRow />
       <ShiftNeeded error={saving.error} propertyId={folio.propertyId} />
+      <ApprovalNeeded
+        error={saving.error}
+        attempt={attempt}
+        propertyId={folio.propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };

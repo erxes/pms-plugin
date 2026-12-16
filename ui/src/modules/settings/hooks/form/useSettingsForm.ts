@@ -56,7 +56,7 @@ export const useSettingsForm = (settings: Settings) => {
     });
 
   const submit = form.handleSubmit(
-    (values) => update.mutate(inputOf(values, settings.propertyId)),
+    (values) => update.mutate(inputOf(values, settings)),
     showInvalid,
   );
 

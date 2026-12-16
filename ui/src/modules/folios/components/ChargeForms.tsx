@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowDate } from '~/components/DateRows.tsx';
+import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
 import { DetailRow, PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import type { FolioDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -108,6 +109,7 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const adjust = useMutation(orpc.folio.adjust.mutationOptions(useAfterSave(done)));
   const [nothing, setNothing] = useState(false);
+  const { attempt, tried } = useAttempt();
 
   const save = (form: FormData) => {
     const amount = fromAmountInput(text(form, 'amount'), folio.currency);
@@ -116,12 +118,16 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
 
     if (amount === 0) return;
 
-    return adjust.mutateAsync({
+    const call = {
       folioId: folio.id,
       kind: pick(ADJUST_KINDS, text(form, 'kind'), 'adjustment'),
       description: text(form, 'description'),
       amount,
-    });
+    };
+
+    tried({ type: 'folio.adjust', ...call }, call.description);
+
+    return adjust.mutateAsync(call);
   };
 
   const zero = { message: t('adjust-zero', 'Enter an amount other than 0') };
@@ -154,6 +160,12 @@ export const AdjustForm = ({ folio, done }: FormProps) => {
         required
         hint={t('adjust-hint', 'A negative adjustment lowers the balance. A discount always does.')}
       />
+      <ApprovalNeeded
+        error={adjust.error}
+        attempt={attempt}
+        propertyId={folio.propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };
@@ -166,14 +178,30 @@ export const ReasonRow = () => {
   );
 };
 
-export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
+export const VoidForm = ({
+  item,
+  propertyId,
+  done,
+}: {
+  item: Item;
+  propertyId: string;
+  done: () => void;
+}) => {
   const { t } = useTranslation('pms');
   const chargeName = useChargeName();
   const voidItem = useMutation(orpc.folio.voidItem.mutationOptions(useAfterSave(done)));
+  const { attempt, tried } = useAttempt();
+
+  const save = (form: FormData) => {
+    const reason = text(form, 'reason');
+
+    tried({ type: 'charge.void', itemId: item.id }, reason);
+    voidItem.mutate({ itemId: item.id, reason });
+  };
 
   return (
     <PanelForm
-      save={(form) => voidItem.mutate({ itemId: item.id, reason: text(form, 'reason') })}
+      save={save}
       onCancel={done}
       pending={voidItem.isPending}
       error={voidItem.error}
@@ -183,6 +211,12 @@ export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
         {chargeName(item)}
       </DetailRow>
       <ReasonRow />
+      <ApprovalNeeded
+        error={voidItem.error}
+        attempt={attempt}
+        propertyId={propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };

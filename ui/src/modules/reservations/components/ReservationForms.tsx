@@ -1,3 +1,4 @@
+import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
@@ -119,9 +120,19 @@ export const StayForm = ({ reservation, done }: FormProps) => {
   });
 
   const change = (next: Partial<StayDraft>) => setStay((current) => ({ ...current, ...next }));
+  const { attempt, tried } = useAttempt();
 
-  const save = (form: FormData) =>
-    modify.mutateAsync({
+  const save = (form: FormData) => {
+    const discount = override
+      ? fromAmountInput(text(form, 'discount'), reservation.currency)
+      : undefined;
+
+    // Approving a bigger discount sets only the discount: the other changes are made again.
+    if (discount !== undefined) {
+      tried({ type: 'reservation.discount', reservationId: reservation.id, discount });
+    }
+
+    return modify.mutateAsync({
       id: reservation.id,
       checkIn: text(form, 'checkIn'),
       checkOut: text(form, 'checkOut'),
@@ -130,10 +141,9 @@ export const StayForm = ({ reservation, done }: FormProps) => {
       roomTypeId: text(form, 'roomTypeId') || reservation.roomTypeId,
       ratePlanId: text(form, 'ratePlanId') || reservation.ratePlanId,
       waiveFee: checked(form, 'waiveFee'),
-      ...(override
-        ? { discount: fromAmountInput(text(form, 'discount'), reservation.currency) }
-        : {}),
+      ...(discount === undefined ? {} : { discount }),
     });
+  };
 
   return (
     <PanelForm save={save} onCancel={done} pending={modify.isPending} error={modify.error}>
@@ -151,6 +161,12 @@ export const StayForm = ({ reservation, done }: FormProps) => {
           <WaiveFee />
         </>
       )}
+      <ApprovalNeeded
+        error={modify.error}
+        attempt={attempt}
+        propertyId={reservation.propertyId}
+        done={done}
+      />
     </PanelForm>
   );
 };

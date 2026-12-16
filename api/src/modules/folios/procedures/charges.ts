@@ -26,6 +26,7 @@ import { balanceChanged } from '../services/balances.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -170,51 +171,67 @@ const addCharge = callsCore(PERMISSIONS.folioCharge)
     return item;
   });
 
+export const AdjustInput = Within.extend({
+  folioId: Id,
+  kind: z.enum(['adjustment', 'discount']).default('adjustment'),
+  description: Short.min(1),
+  amount: z
+    .int()
+    .min(-1_000_000_000_00)
+    .max(1_000_000_000_00)
+    .refine((value) => value !== 0, 'not zero'),
+});
+
+type AdjustInput = z.infer<typeof AdjustInput>;
+
+/** The signed amount an adjustment posts: a discount always lowers the balance. */
+export const adjustmentOf = (input: Pick<AdjustInput, 'kind' | 'amount'>) =>
+  input.kind === 'discount' ? -Math.abs(input.amount) : input.amount;
+
+/** Posts an adjustment line; `approved` skips the approval limit, as approving one does. */
+export const postAdjustment = async (
+  tx: Tx,
+  member: PluginMember,
+  input: AdjustInput,
+  approved = false,
+) => {
+  const folio = await lockFolio(tx, input.folioId);
+  const { today } = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
+  const amount = adjustmentOf(input);
+
+  if (!approved && amount < 0) await assertWithinLimit(tx, folio.propertyId, -amount);
+
+  const [item] = await postItems(tx, member, folio, [
+    {
+      kind: input.kind,
+      description: input.description,
+      serviceDate: today,
+      unitPrice: amount,
+      amount,
+    },
+  ]);
+
+  await changed(tx, member, folio, `${input.description} (${input.kind})`);
+  await audit(tx, member, {
+    folio,
+    action: 'pms.folio.adjusted',
+    changes: { kind: input.kind, description: input.description, amount },
+  });
+
+  return found(item, 'charge');
+};
+
 const adjust = writes(PERMISSIONS.folioAdjust)
   .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
-      'Post an adjustment or discount line to a folio; amount in minor units, a discount always lowers it',
+      'Post an adjustment or discount line to a folio; amount in minor units, a discount always lowers it. One lowering it by more than the approval limit is APPROVAL_REQUIRED.',
   })
-  .input(
-    Within.extend({
-      folioId: Id,
-      kind: z.enum(['adjustment', 'discount']).default('adjustment'),
-      description: Short.min(1),
-      amount: z
-        .int()
-        .min(-1_000_000_000_00)
-        .max(1_000_000_000_00)
-        .refine((value) => value !== 0, 'not zero'),
-    }),
-  )
+  .input(AdjustInput)
   .output(FolioItem)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, input.folioId);
-    const { today } = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
-    const amount = input.kind === 'discount' ? -Math.abs(input.amount) : input.amount;
+  .handler(({ input, context: { tx, member } }) => postAdjustment(tx, member, input));
 
-    const [item] = await postItems(tx, member, folio, [
-      {
-        kind: input.kind,
-        description: input.description,
-        serviceDate: today,
-        unitPrice: amount,
-        amount,
-      },
-    ]);
-
-    await changed(tx, member, folio, `${input.description} (${input.kind})`);
-    await audit(tx, member, {
-      folio,
-      action: 'pms.folio.adjusted',
-      changes: { kind: input.kind, description: input.description, amount },
-    });
-
-    return found(item, 'charge');
-  });
-
-const loadItem = async (tx: Tx, id: string) =>
+export const loadItem = async (tx: Tx, id: string) =>
   found((await tx.select(itemColumns).from(folioItems).where(eq(folioItems.id, id)))[0], 'charge');
 
 /**
@@ -232,33 +249,46 @@ const lockedItem = async (tx: Tx, id: string) => {
   return { item, folio };
 };
 
+export const VoidInput = Within.extend({ itemId: Id, reason: Short.min(1) });
+
+/** Voids one charge line; `approved` skips the approval limit, as approving one does. */
+export const voidCharge = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof VoidInput>,
+  approved = false,
+) => {
+  const { item, folio } = await lockedItem(tx, input.itemId);
+
+  assertOpen(folio);
+
+  if (item.voidedAt) return item;
+
+  if (!approved && item.amount > 0) await assertWithinLimit(tx, folio.propertyId, item.amount);
+
+  await assertDayOpen(tx, folio.propertyId, item.serviceDate);
+
+  const [voided] = await voidItems(tx, member, { itemIds: [item.id], reason: input.reason });
+
+  await changed(tx, member, folio, `${item.description} voided`);
+  await audit(tx, member, {
+    folio,
+    action: 'pms.folio.item_voided',
+    changes: { itemId: item.id, amount: item.amount, reason: input.reason },
+  });
+
+  return found(voided, 'charge');
+};
+
 const voidItem = writes(PERMISSIONS.folioAdjust)
   .use(ofRecord('folioItem', 'itemId'))
   .route({
-    summary: 'Void one charge line on an open folio with a reason, removing it from the balance',
+    summary:
+      'Void one charge line on an open folio with a reason, removing it from the balance. One above the approval limit is APPROVAL_REQUIRED.',
   })
-  .input(Within.extend({ itemId: Id, reason: Short.min(1) }))
+  .input(VoidInput)
   .output(FolioItem)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const { item, folio } = await lockedItem(tx, input.itemId);
-
-    assertOpen(folio);
-
-    if (item.voidedAt) return item;
-
-    await assertDayOpen(tx, folio.propertyId, item.serviceDate);
-
-    const [voided] = await voidItems(tx, member, { itemIds: [item.id], reason: input.reason });
-
-    await changed(tx, member, folio, `${item.description} voided`);
-    await audit(tx, member, {
-      folio,
-      action: 'pms.folio.item_voided',
-      changes: { itemId: item.id, amount: item.amount, reason: input.reason },
-    });
-
-    return found(voided, 'charge');
-  });
+  .handler(({ input, context: { tx, member } }) => voidCharge(tx, member, input));
 
 const transfer = writes(PERMISSIONS.folioAdjust)
   .use(ofRecord('folioItem', 'itemId'))

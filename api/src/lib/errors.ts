@@ -1,4 +1,3 @@
-import { passCoreError } from '@erxes/plugin-sdk';
 import { type ErrorMap, ORPCError } from '@orpc/server';
 import { z } from 'zod';
 
@@ -42,6 +41,7 @@ export const RECORDS = [
   'channel_booking',
   'cash_drawer',
   'shift',
+  'approval',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];
@@ -132,6 +132,11 @@ export const ERRORS = {
   DESCRIPTION_REQUIRED: { status: 400 },
   PRICE_REQUIRED: { status: 400 },
   PRICE_CHANGED: { status: 409, data: z.object({ due: z.int() }) },
+
+  // A refund, void or discount above the property's limit waits for a second member's approval.
+  APPROVAL_REQUIRED: { status: 409, data: z.object({ limit: z.int(), amount: z.int() }) },
+  OWN_REQUEST: { status: 403 },
+  NOTHING_TO_APPROVE: { status: 409 },
 
   // A record's status or the hotel's state refuses the action.
   WRONG_STATUS: { status: 409, data: z.object({ status: z.string() }) },
@@ -310,34 +315,11 @@ export const fail = <C extends ErrorCode>(
 ) => new ORPCError(code, { status: ERRORS[code].status, message, data, defined: true });
 
 /**
- * For `.catch()` on a core call. Core's `NOT_FOUND` becomes the plugin's, naming `record`;
- * its other refusals (4xx) go on with their status, code and data, and only core not
- * answering becomes 503 `SERVICE_UNAVAILABLE` (`passCoreError`).
- */
-export const fromCore =
-  (what: string, record: RecordKind) =>
-  (error: unknown): never => {
-    if (error instanceof ORPCError && error.code === 'NOT_FOUND') {
-      throw fail('NOT_FOUND', `No such ${record.replaceAll('_', ' ')} in erxes`, { record });
-    }
-
-    return passCoreError(what)(error);
-  };
-
-/**
  * A refusal the state of the hotel caused (409: sold out, no rate, too many guests), as opposed
  * to a bad request or a fault. The caller may report it and carry on.
  */
 export const isConflict = (error: unknown): error is ORPCError<ErrorCode, unknown> =>
   error instanceof ORPCError && error.defined && error.status === 409;
-
-/** Core turned the request down: a 4xx, but not a timeout (408) or a rate limit (429), which pass on a retry. */
-export const refusedByCore = (error: unknown): error is ORPCError<string, unknown> =>
-  error instanceof ORPCError &&
-  error.status >= 400 &&
-  error.status < 500 &&
-  error.status !== 408 &&
-  error.status !== 429;
 
 /** `row`, or `NOT_FOUND` naming the record when there is none. */
 export const found = <T>(row: T | undefined, record: RecordKind): T => {

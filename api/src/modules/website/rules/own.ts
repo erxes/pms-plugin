@@ -5,7 +5,8 @@ import type { Tx } from '#/db/client.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { reservationColumns } from '#/modules/reservations/models/model.ts';
-import { fail, refusedByCore } from '#/lib/errors.ts';
+import { fail } from '#/lib/errors.ts';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import { logger } from '#/runtime/logger.ts';
 
 /**

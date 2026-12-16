@@ -26,6 +26,7 @@ import {
   subtotalSql,
 } from '../models/model.ts';
 import { openCheck, tableAt } from '../services/openCheck.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { chargedTotal } from '../queries/charged.ts';
 import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts';
 import { chargesOf, dueOf } from '../services/pricing.ts';
@@ -209,44 +210,64 @@ const update = writes(PERMISSIONS.checkWork)
     return loadCheck(tx, id);
   });
 
-/** Voids an open check: what it held was never served or never charged. */
+export const VoidCheckInput = Within.extend({ id: Id, reason: z.string().trim().min(1).max(200) });
+
+/**
+ * Voids an open check: what it held was never served or never charged. One whose total is above
+ * the property's approval limit is refused with `APPROVAL_REQUIRED` unless another member
+ * `approved` it.
+ */
+export const voidOpenCheck = async (
+  tx: Tx,
+  member: PluginMember,
+  input: Pick<z.infer<typeof VoidCheckInput>, 'id' | 'reason'>,
+  approved = false,
+) => {
+  const check = await lockOpenCheck(tx, input.id);
+
+  if (!approved) {
+    await assertWithinLimit(tx, check.propertyId, (await loadCheck(tx, check.id)).total);
+  }
+
+  await tx
+    .update(checks)
+    .set({
+      status: 'voided',
+      voidReason: input.reason,
+      closedAt: new Date(),
+      closedBy: member.userId,
+    })
+    .where(eq(checks.id, check.id));
+
+  const voided = await loadCheck(tx, check.id);
+
+  // What a voided check held stays on record, with who voided it and why.
+  await recordAudit(tx, {
+    orgId: member.orgId,
+    userId: member.userId,
+    action: 'pms.check.voided',
+    targetType: 'check',
+    targetId: check.id,
+    targetLabel: check.number,
+    changes: {
+      reason: input.reason,
+      total: voided.total,
+      lines: (await linesOf(tx, check.id)).map(({ name, quantity }) => ({ name, quantity })),
+    },
+  });
+
+  return voided;
+};
+
 const voidCheck = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
-  .route({ summary: 'Void an open check with a reason' })
-  .input(Within.extend({ id: Id, reason: z.string().trim().min(1).max(200) }))
+  .route({
+    summary:
+      "Void an open check with a reason; above the property's approval limit, APPROVAL_REQUIRED",
+  })
+  .input(VoidCheckInput)
   .output(Check)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const check = await lockOpenCheck(tx, input.id);
-
-    await tx
-      .update(checks)
-      .set({
-        status: 'voided',
-        voidReason: input.reason,
-        closedAt: new Date(),
-        closedBy: member.userId,
-      })
-      .where(eq(checks.id, check.id));
-
-    const voided = await loadCheck(tx, check.id);
-
-    // What a voided check held stays on record, with who voided it and why.
-    await recordAudit(tx, {
-      orgId: member.orgId,
-      userId: member.userId,
-      action: 'pms.check.voided',
-      targetType: 'check',
-      targetId: check.id,
-      targetLabel: check.number,
-      changes: {
-        reason: input.reason,
-        total: voided.total,
-        lines: (await linesOf(tx, check.id)).map(({ name, quantity }) => ({ name, quantity })),
-      },
-    });
-
-    return voided;
-  });
+  .handler(({ input, context: { tx, member } }) => voidOpenCheck(tx, member, input));
 
 export const checkProcedures = {
   list,

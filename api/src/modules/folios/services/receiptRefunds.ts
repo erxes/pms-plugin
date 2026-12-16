@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
-import { refusedByCore } from '#/lib/errors.ts';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { NOT_GIVEN_BACK } from '../rules/receiptErrors.ts';
 import { type GroupRow, RECEIPT_REFERENCE, receiptable, rowsOf } from './receiptGroups.ts';

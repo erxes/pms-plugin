@@ -1,3 +1,4 @@
+import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import type { Inputs, Settings } from '~/lib/api.ts';
 import type { SettingsValues } from '@/settings/types/settings.ts';
 
@@ -16,6 +17,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   requireInspection: settings.requireInspection,
   settleAtCheckOut: settings.settleAtCheckOut,
   cashShifts: settings.cashShifts,
+  approvalLimit: Number(toAmountInput(settings.approvalLimit, settings.propertyCurrency)),
   noShowCharge: settings.noShowCharge,
   dayClosesAt: settings.dayClosesAt,
   autoNoShow: settings.autoNoShow,
@@ -28,8 +30,15 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   guestMessages: settings.guestMessages,
 });
 
-/** What `settings.update` saves: the form's values, for the one property they belong to. */
+/**
+ * What `settings.update` saves: the form's values, for the one property they belong to. The
+ * approval limit is typed in the property's currency and sent in its minor units.
+ */
 export const inputOf = (
   values: SettingsValues,
-  propertyId: string,
-): Inputs['settings']['update'] => ({ ...values, propertyId });
+  { propertyId, propertyCurrency }: Pick<Settings, 'propertyId' | 'propertyCurrency'>,
+): Inputs['settings']['update'] => ({
+  ...values,
+  approvalLimit: fromAmountInput(String(values.approvalLimit), propertyCurrency),
+  propertyId,
+});
