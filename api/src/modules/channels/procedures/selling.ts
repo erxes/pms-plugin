@@ -2,8 +2,8 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { forPeople } from '@erxes/core-contract';
 import { count, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { PERMISSIONS } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { CHANNEL_PUSH_JOB, PERMISSIONS } from '#/core.ts';
+import { type Tx, lockKey, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import type { CONNECTION_STATUSES } from '#/db/schema/channels.ts';
 import { channelConnections, channelRateMaps, channelRoomMaps } from '#/db/schema/channels.ts';
@@ -133,6 +133,7 @@ const sync = writes(PERMISSIONS.channelManage)
   .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(async ({ input, context: { tx, member } }) => {
+    await lockKey(tx, member.orgId, `${CHANNEL_PUSH_JOB}:${input.id}`);
     const connection = await loadConnection(tx, input.id, 'update');
 
     if (connection.status === 'mapping') {

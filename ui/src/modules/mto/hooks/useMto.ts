@@ -26,6 +26,14 @@ export const useMtoRegistration = () =>
 
 export type MtoRegistration = Outputs['mto']['registration'];
 
+/** A company MTO connected by hand has no registration: MTO starts it as a draft. */
+export const useStartMtoRegistration = () => {
+  const language = useMtoLanguage();
+  const start = useMutation(orpc.mto.startRegistration.mutationOptions(useAfterChange()));
+
+  return { start: () => start.mutate({ language }), starting: start.isPending };
+};
+
 /** How often MTO is asked again whether the membership is active. */
 const MEMBERSHIP_EVERY = 5 * 60_000;
 

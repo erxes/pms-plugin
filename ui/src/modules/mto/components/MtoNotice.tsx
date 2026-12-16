@@ -12,6 +12,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { MTO_INTEGRATION_PATH, useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
+import { useStartMtoRegistration } from '@/mto/hooks/useMto.ts';
 
 const Notice = ({
   icon: NoticeIcon,
@@ -82,6 +83,17 @@ const NotConnected = () => {
   );
 };
 
+const StartRegistration = () => {
+  const { t } = useTranslation('pms');
+  const { start, starting } = useStartMtoRegistration();
+
+  return (
+    <Button onClick={start} disabled={starting}>
+      {t('mto-start-registration', 'Start registration')}
+    </Button>
+  );
+};
+
 export const MtoFailure = ({
   error,
   retrying,
@@ -114,13 +126,13 @@ export const MtoFailure = ({
     return (
       <Notice
         icon={IconFileCertificate}
-        title={t('mto-form-no-registration', 'Register your company on the MTO website first')}
+        title={t('mto-form-no-registration', 'Your company hasn’t registered with MTO yet')}
         description={t(
           'mto-form-no-registration-hint',
-          'Once your company has registered on MTO’s website, its membership form opens here.',
+          'Your company is connected to MTO but has not registered yet. Start the registration and fill MTO’s form here.',
         )}
       >
-        {retry}
+        <StartRegistration />
       </Notice>
     );
   }

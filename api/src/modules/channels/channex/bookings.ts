@@ -160,6 +160,26 @@ export const revision = async (account: Account, revisionId: string) => {
 /** A booking as Channex lists it: its newest revision, under the booking's own id. */
 const Booking = z.looseObject({ id: z.string(), revision_id: z.string() });
 
+const listedRevision = ({ attributes }: z.infer<typeof Raw>) => {
+  const parsed = Booking.safeParse(attributes);
+
+  if (!parsed.success) throw new ChannelError('Channex listed a booking without its id', 'refused');
+  const { id, revision_id: revisionId, ...rest } = parsed.data;
+
+  return revisionOf({ attributes: { ...rest, id: revisionId, booking_id: id } });
+};
+
+export const booking = async (account: Account, id: string) => {
+  try {
+    const answer = await send(account, `/bookings/${encodeURIComponent(id)}`, One);
+
+    return listedRevision(answer.data);
+  } catch (error) {
+    if (error instanceof ChannelError && error.status === 404) return null;
+    throw error;
+  }
+};
+
 const PAGE = 100;
 
 /** Pages through the property's bookings arriving in the range; each as its newest revision. */
@@ -181,16 +201,7 @@ export const bookings = async (
 
     const answer = await send(account, `/bookings?${query.toString()}`, Many);
 
-    for (const { attributes } of answer.data) {
-      const booking = Booking.safeParse(attributes);
-
-      if (!booking.success)
-        throw new ChannelError('Channex listed a booking without its id', 'refused');
-
-      const { id, revision_id: revisionId, ...rest } = booking.data;
-
-      revisions.push(revisionOf({ attributes: { ...rest, id: revisionId, booking_id: id } }));
-    }
+    revisions.push(...answer.data.map(listedRevision));
 
     if (answer.data.length < PAGE) return revisions;
 
@@ -215,10 +226,10 @@ export const inbound = (body: unknown): Inbound | null => {
   if (!parsed.success) return null;
   const { event, payload } = parsed.data;
   const externalPropertyId = parsed.data.property_id ?? null;
-  const booking = BookingEvent.safeParse(payload);
+  const bookingEvent = BookingEvent.safeParse(payload);
 
-  if (event.startsWith('booking') && booking.success) {
-    return { kind: 'booking', revisionId: booking.data.revision_id, externalPropertyId };
+  if (event.startsWith('booking') && bookingEvent.success) {
+    return { kind: 'booking', revisionId: bookingEvent.data.revision_id, externalPropertyId };
   }
 
   return {

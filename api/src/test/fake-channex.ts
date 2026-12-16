@@ -151,6 +151,13 @@ const ROUTES: Record<string, (call: Call) => Answer> = {
         attributes: revisionOf(account, id),
       })),
     }),
+  'GET /bookings/:id': ({ account, id }) => {
+    const row = [...account.revisions.values()].findLast((r) => r.booking_id === id);
+
+    return row
+      ? ok({ data: { type: 'booking', attributes: { ...row, id, revision_id: row.id } } })
+      : failed(404, 'Not found');
+  },
   'GET /bookings': ({ account, query }) => {
     const from = query.get('filter[arrival_date][gte]') ?? '';
     const to = query.get('filter[arrival_date][lte]') ?? '';
@@ -197,6 +204,8 @@ const routeOf = (method: string, path: string) => {
 
   if (ROUTES[exact]) return { route: exact, id: '' };
 
+  if (path.startsWith('/bookings/'))
+    return { route: method + ' /bookings/:id', id: decodeURIComponent(path.slice(10)) };
   const revision = /^\/booking_revisions\/([^/]+)(\/ack)?$/.exec(path);
 
   return revision

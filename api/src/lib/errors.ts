@@ -225,7 +225,7 @@ export const ERRORS = {
   // Folios and payments.
   BALANCE_DUE: { status: 409, data: z.object({ balance: z.int(), folioId: z.string() }) },
   FOLIO_CLOSED: { status: 409 },
-  DAY_CLOSED: { status: 409, data: z.object({ closedThrough: z.iso.date() }) },
+  DAY_CLOSED: { status: 409, data: z.object({ closedThrough: z.iso.date().nullable() }) },
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },

@@ -1,5 +1,5 @@
 {
-  "id": "e7575a3d-1b71-4f7e-a48c-bb345b2ecaa9",
+  "id": "2aed4f64-9b12-495e-b440-38897c0bd72e",
   "prevId": "7be6ed41-567a-433a-a378-05b3005043fc",
   "version": "7",
   "dialect": "postgresql",
@@ -946,13 +946,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "push_failures": {
-          "name": "push_failures",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "activated_at": {
           "name": "activated_at",
@@ -2360,6 +2353,30 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
+        },
+        "closed_by": {
+          "name": "closed_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reopened_at": {
+          "name": "reopened_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reopened_by": {
+          "name": "reopened_by",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reopen_reason": {
+          "name": "reopen_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2386,6 +2403,7 @@
             }
           ],
           "isUnique": true,
+          "where": "\"pms_day_closes\".\"reopened_at\" is null",
           "concurrently": false,
           "method": "btree",
           "with": {}

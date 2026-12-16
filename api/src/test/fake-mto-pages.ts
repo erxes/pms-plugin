@@ -141,6 +141,12 @@ export const memberPage = (state: PagesState, route: string, body: unknown): Ans
 
   if (state.status !== 'connected') return refused(409, 'NOT_CONNECTED', 'Connect first');
 
+  if (route === 'POST /registration') {
+    state.registration ??= registrationPage();
+
+    return { status: 200, body: state.registration };
+  }
+
   if (!state.registration) {
     return refused(404, 'NO_REGISTRATION', 'This member has no registration from the website');
   }

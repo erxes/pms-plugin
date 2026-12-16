@@ -65,6 +65,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: page(() => import('@/shifts/pages/ShiftsPage.tsx'), 'ShiftsPage'),
   },
   {
+    path: 'night-audit',
+    action: 'pms.day.close',
+    Component: page(() => import('@/days/pages/NightAuditPage.tsx'), 'NightAuditPage'),
+  },
+  {
     path: 'shifts/:id',
     action: SHIFTS_ACCESS,
     Component: recordPage(RECORDS.shift.type),

@@ -172,6 +172,7 @@ export interface ChannelAdapter {
   feed(account: Account): Promise<Revision[]>;
   revision(account: Account, revisionId: string): Promise<Revision>;
   /** Each booking's newest revision, for those arriving from `from` to `to` (days, inclusive). */
+  booking(account: Account, id: string): Promise<Revision | null>;
   bookings(
     account: Account,
     externalPropertyId: string,

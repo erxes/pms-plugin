@@ -238,3 +238,28 @@ it('finds an unimported arrival and reconciles it after import', async () => {
     differences: [],
   });
 });
+
+it('looks up arrivals moved outside the search window and compares currencies', async () => {
+  const { client, connected } = await setUp();
+  const base = revisionFor(connected, { rooms: [{ from: 2, to: 4 }] });
+  channexRevision(connected.key, base);
+  const connectionId = connected.connection.id;
+  await client.channelBooking.importRevision({ connectionId, revisionId: base.id });
+
+  const moved = revisionFor(connected, {
+    bookingId: base.booking_id,
+    status: 'modified',
+    minutesLater: 1,
+    rooms: [{ from: 5, to: 7, roomId: base.rooms[0]?.booking_room_id }],
+  });
+
+  channexRevision(connected.key, { ...moved, currency: 'USD' });
+
+  const result = await client.channelBooking.reconcile({
+    connectionId,
+    from: daysFromNow(2),
+    to: daysFromNow(2),
+  });
+
+  expect(result.differences.map((d) => d.kind)).toEqual(['dates', 'amount']);
+});

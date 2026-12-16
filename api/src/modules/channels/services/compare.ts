@@ -1,8 +1,9 @@
-import { and, between, eq, inArray, or } from 'drizzle-orm';
+import { and, between, eq, inArray, isNull, or } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type ChannelBooking, channelBookings } from '#/db/schema/channelBookings.ts';
 import { channelRateMaps, channelRoomMaps } from '#/db/schema/channels.ts';
 import { reservations } from '#/db/schema/reservations.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { fail } from '#/lib/errors.ts';
 import { ADAPTERS } from '../adapters.ts';
 import type { Difference, Side } from '../types/reconcile.ts';
@@ -42,6 +43,7 @@ const keptFor = (tx: Tx, connectionId: string, externalIds: string[], range: Ran
     .where(
       and(
         eq(channelBookings.connectionId, connectionId),
+        isNull(reservations.archivedAt),
         or(
           inArray(channelBookings.externalId, externalIds),
           between(reservations.checkIn, range.from, range.to),
@@ -124,7 +126,7 @@ const roomDifferences = (pms: Side, channel: Side): Kind[] => [
   ...(channel.roomTypeId !== null && pms.roomTypeId !== channel.roomTypeId
     ? (['room'] as const)
     : []),
-  ...(pms.currency === channel.currency && pms.amount !== channel.amount
+  ...(pms.currency !== channel.currency || pms.amount !== channel.amount
     ? (['amount'] as const)
     : []),
 ];
@@ -151,14 +153,22 @@ const bookingDifferences = (
   });
 
   const [first] = booking.rooms;
+  const pairs = pairRooms(connectionId, booking.rooms, kept);
 
   if (booking.status === 'cancelled') {
-    return kept.filter(live).map((row) => of('cancelled_in_channel', row, first));
+    return kept
+      .filter(live)
+      .map((row) =>
+        of(
+          'cancelled_in_channel',
+          row,
+          pairs.find((pair) => pair.reservation?.id === row.id)?.room,
+        ),
+      );
   }
 
   if (kept.length === 0) return [of('missing_in_pms', undefined, first)];
 
-  const pairs = pairRooms(connectionId, booking.rooms, kept);
   const paired = new Set(pairs.flatMap(({ reservation }) => (reservation ? [reservation.id] : [])));
 
   const differences = pairs.flatMap(({ room, reservation }): Difference[] => {
@@ -212,13 +222,20 @@ export const reconcileBookings = async (orgId: string, connectionId: string, ran
   const view = await pmsView(orgId, connectionId, externalIds, range);
   const known = new Set(externalIds);
 
-  const missing = [...view.kept.entries()]
-    .filter(([externalId]) => !known.has(externalId))
-    .flatMap(([, rows]) =>
-      rows
-        .filter((row) => live(row) && row.checkIn >= range.from && row.checkIn <= range.to)
-        .map(unlisted),
-    );
+  const missing: Difference[] = [];
+  await inOrder(view.kept, async ([externalId, rows]) => {
+    if (known.has(externalId) || !rows.some(live)) return;
+    const current = await asked(ADAPTERS[link.adapter].booking(link.account, externalId));
+
+    if (
+      current?.booking.externalPropertyId === link.externalId &&
+      current.booking.externalId === externalId
+    ) {
+      missing.push(...bookingDifferences(view, connectionId, current.booking));
+    } else {
+      missing.push(...rows.filter(live).map(unlisted));
+    }
+  });
 
   return {
     ...range,

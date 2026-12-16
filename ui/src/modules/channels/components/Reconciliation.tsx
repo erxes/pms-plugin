@@ -1,7 +1,9 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input } from 'erxes-ui';
+import { Button } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { RowRange } from '~/components/DateRows.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { Money } from '~/components/Cells.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
@@ -23,8 +25,7 @@ export const Reconciliation = ({ connectionId }: { connectionId: string }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const errorText = useErrorText();
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
+  const [{ from, to }, setRange] = useState({ from: '', to: '' });
   const compare = useMutation(orpc.channelBooking.reconcile.mutationOptions());
   const run = () => compare.mutate({ connectionId, from, to });
   const take = useMutation(orpc.channelBooking.importRevision.mutationOptions(useAfterChange(run)));
@@ -35,25 +36,16 @@ export const Reconciliation = ({ connectionId }: { connectionId: string }) => {
       <h3 className="font-medium">{t('Reconcile OTA bookings')}</h3>
       <p>{t('Arrival dates, up to 31 days')}</p>
       <div className="flex flex-wrap gap-2">
-        <Input
-          type="date"
-          aria-label={t('Arrival from')}
-          disabled={busy}
-          value={from}
-          onChange={(e) => {
-            setFrom(e.target.value);
-            compare.reset();
-          }}
-        />
-        <Input
-          type="date"
-          aria-label={t('Arrival through')}
-          disabled={busy}
-          value={to}
-          min={from}
-          onChange={(e) => {
-            setTo(e.target.value);
-            compare.reset();
+        <RowRange
+          icon={FIELD_ICONS.date}
+          label={t('Dates')}
+          names={['from', 'to']}
+          value={{ from, to }}
+          onChange={(range) => {
+            if (!busy) {
+              setRange(range);
+              compare.reset();
+            }
           }}
         />
         <Button

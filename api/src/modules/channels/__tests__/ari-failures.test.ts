@@ -174,9 +174,12 @@ it('stops after ten failed sends, shows the failure and lets a member restart sy
   const { org, client, key, connection } = await setUp();
   const id = connection.id;
   await client.channel.sync({ id });
-  await inOrder(Array.from({ length: 10 }), async () => {
+  await inOrder(Array.from({ length: 10 }), async (_, index) => {
     failChannex(key, 'POST /restrictions', 503);
     await runQueuedJobs(org);
+    const log = await client.channel.messages({ id, failed: true });
+    expect(log.items).toHaveLength(index + 1);
+    expect(log.items[0]?.result).toBe(index === 9 ? 'dead' : 'retry');
   });
   const failed = await client.channel.messages({ id, failed: true });
   expect(failed.items[0]).toMatchObject({ kind: 'restrictions', result: 'dead' });
