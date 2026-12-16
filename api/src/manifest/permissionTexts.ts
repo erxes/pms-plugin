@@ -50,6 +50,7 @@ export const PERMISSION_TEXTS = {
     'Касс, ээлжийн цагийг тохируулах, бүх ээлжийг харах, хаах',
   'View the overview and reports': 'Тойм ба тайлан харах',
   'Change property management settings': 'Зочид буудлын удирдлагын тохиргоо өөрчлөх',
+  'View the audit log of every change': 'Бүх өөрчлөлтийн аудитын бүртгэл харах',
   'Front desk': 'Хүлээн авах',
   'Reservations, check-in, check-out and guest folios': 'Захиалга, бүртгэл, гаралт ба зочны фолио',
   Housekeeper: 'Өрөө цэвэрлэгч',

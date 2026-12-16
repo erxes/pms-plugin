@@ -24,7 +24,8 @@
     "./note-limits": "./src/modules/notes/rules/limits.ts",
     "./languages": "./src/lib/translations.ts",
     "./translations": "./src/manifest/translations.ts",
-    "./website-groups": "./src/modules/website/rules/groups.ts"
+    "./website-groups": "./src/modules/website/rules/groups.ts",
+    "./audit-records": "./src/modules/audit/rules/records.ts"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=../.env --import ./src/runtime/telemetry.ts --watch-path=src src/main.ts",

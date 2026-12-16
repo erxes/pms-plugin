@@ -90,6 +90,7 @@ export const PERMISSIONS = {
   shiftWork: 'pms.shift.work',
   shiftManage: 'pms.shift.manage',
   settingsManage: 'pms.settings.manage',
+  auditView: 'pms.audit.view',
   channelView: 'pms.channel.view',
   channelManage: 'pms.channel.manage',
   mtoRegistration: 'pms.mto.registration',
@@ -283,6 +284,7 @@ export const manifest = {
     permission(P.shiftWork, 'Open, count and close their own cash drawer shift'),
     permission(P.shiftManage, 'Manage cash drawers and shift times, see and close every shift'),
     permission(P.settingsManage, 'Change property management settings'),
+    permission(P.auditView, 'View the audit log of every change'),
     permission(P.channelView, 'View channel connections and the bookings OTAs send'),
     permission(P.channelManage, 'Connect, map and run channel connections'),
     // Its own group: settings and owner roles do not imply filling MTO's registration.

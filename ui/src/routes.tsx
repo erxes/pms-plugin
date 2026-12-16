@@ -233,6 +233,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.channelBooking.type),
   },
   {
+    path: 'audit',
+    action: 'pms.audit.view',
+    Component: page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
+  },
+  {
     path: 'reports',
     action: 'pms.report.view',
     Component: page(() => import('@/reports/pages/ReportsPage.tsx'), 'ReportsPage'),

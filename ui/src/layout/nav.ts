@@ -20,6 +20,7 @@ import {
   IconTool,
   IconToolsKitchen2,
   IconUsers,
+  IconHistory,
   type Icon,
 } from '@tabler/icons-react';
 import { MTO_ACCESS, MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
@@ -120,6 +121,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'channels',
   },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
+  { name: 'Audit log', path: 'audit', icon: IconHistory, action: 'pms.audit.view' },
 ];
 
 /** A labelled group under the list, as eCommerce and TMS have. */
