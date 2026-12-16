@@ -136,6 +136,8 @@ export const mtoCalls = {
     answer(await call(code, 'GET', '/membership'), MembershipAnswer),
   registration: async (code: string, language: Language) =>
     answer(await call(code, 'GET', `/registration${query({ language })}`), RegistrationPage),
+  startRegistration: async (code: string, language: Language) =>
+    answer(await call(code, 'POST', `/registration${query({ language })}`), RegistrationPage),
   submitRegistration: async (code: string, body: SentRegistration) =>
     answer(await call(code, 'PATCH', '/registration', { json: body }), SentAnswer),
   submitRenewal: async (code: string, body: SentRegistration) =>

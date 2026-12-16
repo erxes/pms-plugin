@@ -34,6 +34,17 @@ const registration = readsCore(REGISTRATION)
     askMto(member.orgId, (code) => mtoCalls.registration(code, language)),
   );
 
+const startRegistration = callsCore(REGISTRATION)
+  .route({
+    summary:
+      'Start the company’s MTO registration as a draft when it has none, of the membership type MTO gave the company, and get its page',
+  })
+  .input(z.object({ language: z.enum(LANGUAGES).default('mn') }))
+  .output(RegistrationPage)
+  .handler(({ input: { language }, context: { member } }) =>
+    askMto(member.orgId, (code) => mtoCalls.startRegistration(code, language)),
+  );
+
 const submitRegistration = callsCore(REGISTRATION)
   .route({ summary: 'Send MTO the registration’s answers: a draft, or one MTO sent back' })
   .input(SentRegistration)
@@ -115,6 +126,7 @@ const jobApplications = readsCore(REGISTRATION)
 
 export const memberPages = {
   registration,
+  startRegistration,
   submitRegistration,
   submitRenewal,
   uploadFile,
