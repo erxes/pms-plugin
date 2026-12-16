@@ -50,8 +50,20 @@ export const totalsOf = async (tx: Tx, folioIds: string[]) => {
   );
 };
 
+const NOTHING: Totals = { charges: 0, paid: 0, refunded: 0, balance: 0 };
+
 export const totalOf = async (tx: Tx, folioId: string) =>
-  (await totalsOf(tx, [folioId])).get(folioId) ?? { charges: 0, paid: 0, refunded: 0, balance: 0 };
+  (await totalsOf(tx, [folioId])).get(folioId) ?? NOTHING;
+
+/** Folios with their totals, in the order given. */
+export const withTotals = async <T extends { id: string }>(tx: Tx, rows: T[]) => {
+  const totals = await totalsOf(
+    tx,
+    rows.map((row) => row.id),
+  );
+
+  return rows.map((row) => ({ ...row, totals: totals.get(row.id) ?? NOTHING }));
+};
 
 export const balanceChanged = async (
   tx: Tx,

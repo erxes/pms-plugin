@@ -194,16 +194,21 @@ const complete = writes(PERMISSIONS.serviceWork)
     const folio = await folioOfReservation(tx, order.reservationId);
     const { productId } = await loadService(tx, order.serviceId);
 
-    const item = await postCharge(tx, member, {
-      folioId: folio.id,
-      kind: 'service',
-      productId,
-      description: order.name,
-      quantity: order.quantity,
-      sourceType: SYSTEM_SOURCES.serviceOrder,
-      sourceId: order.id,
-      priceIn: () => order.unitPrice,
-    });
+    const item = await postCharge(
+      tx,
+      member,
+      {
+        folioId: folio.id,
+        kind: 'service',
+        productId,
+        description: order.name,
+        quantity: order.quantity,
+        sourceType: SYSTEM_SOURCES.serviceOrder,
+        sourceId: order.id,
+        priceIn: () => order.unitPrice,
+      },
+      'service',
+    );
 
     const done = await saveOrder(tx, order.id, {
       status: 'done',

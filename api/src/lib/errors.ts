@@ -200,10 +200,7 @@ export const ERRORS = {
   TOO_LATE: { status: 409, data: z.object({ checkOut: z.iso.date() }) },
   NOT_ARRIVED: { status: 409, data: z.object({ checkIn: z.iso.date() }) },
   NOT_IN_HOUSE: { status: 409 },
-  OUTSIDE_STAY: {
-    status: 400,
-    data: z.object({ checkIn: z.iso.date(), checkOut: z.iso.date() }),
-  },
+  OUTSIDE_STAY: { status: 400, data: z.object({ checkIn: z.iso.date(), checkOut: z.iso.date() }) },
   SERVICE_CLOSED: {
     status: 409,
     data: z.object({ opensAt: z.string().nullable(), closesAt: z.string().nullable() }),
@@ -229,7 +226,6 @@ export const ERRORS = {
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },
-
   GATEWAY_OFF: { status: 409, data: z.object({ gatewayId: z.string() }) },
   NO_GATEWAY: { status: 409, data: z.object({ gatewayId: z.string() }) },
   DUPLICATE_GATEWAY_KIND: { status: 400 },
@@ -243,6 +239,7 @@ export const ERRORS = {
   NOT_AN_INVOICE: { status: 409 },
   NOT_RECEIPTABLE: { status: 400 },
   NOT_MOVABLE: { status: 409 },
+  NOT_SPLITTABLE: { status: 409 },
   CURRENCIES_DIFFER: { status: 409 },
   NOT_BOOKED_ONLINE: { status: 409 },
   CONTACT_HOTEL: { status: 409 },

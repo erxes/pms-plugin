@@ -160,6 +160,15 @@ Settings › Plan, and `/pms` opens on Membership registration.
   Undoing an import sends a cancellation for each of its vouchers. A foreign-currency voucher
   uses the rate for the document date. When that rate is missing, enter it in core and retry the
   document in Accounting.
+- **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
+  opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
+  optionally for a payer customer. Each split folio claims routes: `room` (room nights at
+  check-in and when the stay is extended), `restaurant` (checks charged to the room), `service` (service
+  orders) and `extra` (charges added by hand). A charge posted to the stay goes to the open folio
+  that claims its route, else to the main folio; one route belongs to one folio. `folio.transfer`
+  moves a whole charge, or part of its amount, between folios; payments stay where they were made.
+  Each folio's payer gets its own invoices and eBarimt receipts. Check-out needs every folio of the
+  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
@@ -507,7 +516,7 @@ which uses the email or phone core has for them.
   the late check-out reminder names them, but the extra nights are charged only when the desk
   extends the stay.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online, or by a bank transfer staff record on its folio).
-- Split folios, city ledger and tax invoices.
+- City ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
 - Tips on a check.

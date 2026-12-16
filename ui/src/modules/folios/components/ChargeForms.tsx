@@ -11,6 +11,7 @@ import { fromAmountInput, toAmountInput } from 'erxes-ui';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useChargeName } from '@/folios/hooks/useChargeName.ts';
+import { useFolioName } from './StayFolios.tsx';
 import { ProductField } from '@/folios/ProductField.tsx';
 import type { ProductPick } from '@/folios/types/productPicker.ts';
 import type { Item } from '@/folios/types/folio.ts';
@@ -190,6 +191,7 @@ export const VoidForm = ({ item, done }: { item: Item; done: () => void }) => {
 export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
   const { t } = useTranslation('pms');
   const chargeName = useChargeName();
+  const folioName = useFolioName();
   const transfer = useMutation(orpc.folio.transfer.mutationOptions(useAfterSave(done)));
 
   const folios = useQuery(
@@ -198,13 +200,27 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
     }),
   );
 
-  const targets = (folios.data?.items ?? []).filter(
-    (other) => other.id !== folio.id && other.currency === folio.currency,
-  );
+  // The stay's own folios come first, by the names the desk gave them.
+  const stay = folio.stayFolios.filter((other) => other.id !== folio.id && !other.closedAt);
+  const names = new Map(stay.map((other) => [other.id, folioName(other)]));
+
+  for (const other of folios.data?.items ?? []) {
+    if (other.id !== folio.id && other.currency === folio.currency && !names.has(other.id)) {
+      names.set(other.id, `${other.number} · ${other.customerName ?? other.groupName ?? ''}`);
+    }
+  }
 
   return (
     <PanelForm
-      save={(form) => transfer.mutate({ itemId: item.id, toFolioId: text(form, 'toFolioId') })}
+      save={(form) => {
+        const amount = text(form, 'amount');
+
+        transfer.mutate({
+          itemId: item.id,
+          toFolioId: text(form, 'toFolioId'),
+          amount: amount ? fromAmountInput(amount, folio.currency) : undefined,
+        });
+      }}
       onCancel={done}
       pending={transfer.isPending}
       error={transfer.error ?? folios.error}
@@ -217,15 +233,19 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         label={t('To folio')}
         icon={FIELD_ICONS.folio}
         name="toFolioId"
-        options={targets.map((other) => other.id)}
-        names={Object.fromEntries(
-          targets.map((other) => [
-            other.id,
-            `${other.number} · ${other.customerName ?? other.groupName ?? ''}`,
-          ]),
-        )}
+        options={[...names.keys()]}
+        names={Object.fromEntries(names)}
+        defaultValue={stay[0]?.id}
         loading={folios.isPending}
         required
+      />
+      <RowAmount
+        label={t('Amount')}
+        currency={folio.currency}
+        range="positive"
+        name="amount"
+        placeholder={toAmountInput(item.amount, folio.currency)}
+        hint={t('move-amount-hint', 'Leave empty to move the whole charge')}
       />
     </PanelForm>
   );

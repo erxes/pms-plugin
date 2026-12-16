@@ -75,8 +75,12 @@ export const prepareDeparture = async (
   const bills = lockedFolios ?? (await lockDepartureFolios(tx, [reservation]));
 
   const folio = found(
-    bills.find((bill) => bill.reservationId === reservation.id),
+    bills.find((bill) => bill.reservationId === reservation.id && bill.name === null),
     'folio',
+  );
+
+  const splits = bills.filter(
+    (bill) => bill.reservationId === reservation.id && bill.name !== null,
   );
 
   const master = reservation.groupId
@@ -104,6 +108,7 @@ export const prepareDeparture = async (
     early,
     late,
     folio,
+    splits,
     master,
     settle: rules.settleAtCheckOut,
   };
@@ -115,10 +120,13 @@ export const finishDeparture = async (
   prepared: Awaited<ReturnType<typeof prepareDeparture>>,
   leaveBalance: boolean,
 ) => {
-  const { folio, master, settle, ...details } = prepared;
+  const { folio, splits, master, settle, ...details } = prepared;
   const checkBalance = (bill: FolioRow) => departureBalance(tx, member, bill, settle, leaveBalance);
   const balance = await checkBalance(folio);
+  const owed = await Promise.all(splits.map(checkBalance));
   const departed = await depart(tx, member, { ...details, balance });
+
+  await settleSplits(tx, member, splits, owed);
 
   if (master && !(await groupStillStaying(tx, master))) {
     const due = await checkBalance(master);
@@ -129,6 +137,16 @@ export const finishDeparture = async (
 
   return departed;
 };
+
+/** Closes each split folio of the stay that is settled; check-out already refused one that owes. */
+const settleSplits = (tx: Tx, member: PluginMember, splits: FolioRow[], owed: number[]) =>
+  Promise.all(
+    splits.map(async (split, index) => {
+      await closeIfSettled(tx, split, member.userId);
+
+      if ((owed[index] ?? 0) <= 0) await voidPendingInvoices(tx, member.orgId, split.id);
+    }),
+  );
 
 export const checkOut = writes(PERMISSIONS.stayManage)
   .use(ofRecord('stay'))

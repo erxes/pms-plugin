@@ -9,6 +9,7 @@ import {
   postItems,
 } from '#/modules/folios/models/model.ts';
 import { balanceChanged, closeIfSettled } from '#/modules/folios/services/balances.ts';
+import { routed } from '#/modules/folios/services/routing.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { fail } from '#/lib/errors.ts';
@@ -87,7 +88,9 @@ export const chargeCheckToRoom = async (
   }
 
   const lines = await refreshCheckPrices(tx, check);
-  await closeOn(tx, member, check.id, await folioOfReservation(tx, reservation.id), {
+  const folio = await routed(tx, await folioOfReservation(tx, reservation.id), 'restaurant');
+
+  await closeOn(tx, member, check.id, folio, {
     lines,
     expectedDue: input.expectedDue,
   });

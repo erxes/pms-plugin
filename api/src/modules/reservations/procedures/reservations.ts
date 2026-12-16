@@ -5,13 +5,13 @@ import { Narrow, narrowed, unlessArchived } from '#/modules/listFilter.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
-import { folios } from '#/db/schema/folios.ts';
 import { RESERVATION_STATUSES, reservationGuests, reservations } from '#/db/schema/reservations.ts';
 import { websiteBookings } from '#/db/schema/website.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
-import { Folio, folioColumns } from '#/modules/folios/models/model.ts';
-import { Totals, totalOf } from '#/modules/folios/services/balances.ts';
+import { Folio } from '#/modules/folios/models/model.ts';
+import { Totals, withTotals } from '#/modules/folios/services/balances.ts';
+import { stayFolios } from '#/modules/folios/services/routing.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import {
   Guest,
@@ -55,6 +55,7 @@ const Detail = ReservationTagged.extend({
   propertyTimezone: z.string(),
   guests: z.array(Guest.extend({ isPrimary: z.boolean() })),
   folio: Folio.extend({ totals: Totals }),
+  folios: z.array(Folio.extend({ totals: Totals })),
   stay: Stay.nullable(),
   /** Booked on the website to pay by bank transfer, and still pending: staff wait for the money. */
   awaitingTransfer: z.boolean(),
@@ -155,15 +156,18 @@ const list = reads(PERMISSIONS.reservationView)
 const detailOf = async (tx: Tx, id: string) => {
   const reservation = await listedReservation(tx, id);
 
+  const bills = await withTotals(tx, await stayFolios(tx, id));
+
   const folio = found(
-    (await tx.select(folioColumns).from(folios).where(eq(folios.reservationId, id)))[0],
+    bills.find((bill) => bill.name === null),
     'folio',
   );
 
   return {
     reservation,
     people: await guestsOf(tx, id),
-    folio: { ...folio, totals: await totalOf(tx, folio.id) },
+    folio,
+    folios: bills,
     stay: await stayOfReservation(tx, id),
   };
 };
@@ -177,7 +181,7 @@ const get = reads(PERMISSIONS.reservationView)
   .input(Within.extend({ id: Id }))
   .output(Detail)
   .handler(async ({ input, context: { tx, member } }) => {
-    const { reservation, people, folio, stay } = await detailOf(tx, input.id);
+    const { reservation, people, folio, folios: bills, stay } = await detailOf(tx, input.id);
     const { timezone } = await loadProperty(tx, reservation.propertyId);
     const shown = shownTo(member);
 
@@ -187,6 +191,7 @@ const get = reads(PERMISSIONS.reservationView)
       propertyTimezone: timezone,
       guests: people.map(({ isPrimary, ...guest }) => ({ ...shown(guest), isPrimary })),
       folio,
+      folios: bills,
       stay,
       awaitingTransfer:
         reservation.status === 'pending' && (await paysByTransfer(tx, reservation.id)),
