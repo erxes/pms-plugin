@@ -37,6 +37,7 @@ const PAGES = [
   'calendar',
   'reservations',
   'front-desk',
+  'night-audit',
   'guests',
   'housekeeping',
   'my-rooms',

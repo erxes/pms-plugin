@@ -282,3 +282,26 @@ describe('closing the day', () => {
     ).rejects.toMatchObject({ code: 'TOO_MANY_DAYS' });
   });
 });
+
+it('uses the local closing hour and returns to a reopened first day after midnight', async () => {
+  const client = clientAs(newOrg());
+  const { property } = await hotel(client, 1);
+  const propertyId = property.id;
+  await client.settings.update({ propertyId, dayClosesAt: '04:00' });
+  const today = daysFromNow(0);
+  const yesterday = daysFromNow(-1);
+  at(today, '03:59');
+  await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+    code: 'DAY_CLOSED',
+  });
+  at(today, '04:00');
+  await client.day.close({ propertyId, day: yesterday });
+  await client.day.reopen({ propertyId, day: yesterday, reason: 'Correction' });
+  at(daysFromNow(1), '04:00');
+  await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+    day: yesterday,
+    nextDay: yesterday,
+  });
+  await client.day.close({ propertyId, day: yesterday });
+  await client.day.close({ propertyId, day: today });
+});
