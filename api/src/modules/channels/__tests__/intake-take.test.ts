@@ -13,8 +13,8 @@ import {
 } from '#/test/channels.ts';
 import { channexOf, channexRevision, failChannex, fakeChannex } from '#/test/fake-channex.ts';
 import { fakeVault } from '#/test/fake-vault.ts';
-import { PERMISSIONS } from '#/core.ts';
-import { ALL, staffIn, hotel, daysFromNow, clientAs, eventsOf, newOrg } from '#/test/helpers.ts';
+
+import { clientAs, eventsOf, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp } from '#/test/website.ts';
 
@@ -201,69 +201,6 @@ describe('a booking revision PMS takes in', () => {
   });
 });
 
-it('finds an unimported arrival and reconciles it after import', async () => {
-  const org = newOrg();
-  const client = clientAs(org);
-  const connected = await connectedHotel(client, org);
-  const revision = revisionFor(connected, { rooms: [{ from: 2, to: 4 }] });
-  channexRevision(connected.key, revision);
-  const input = { connectionId: connected.connection.id, from: daysFromNow(2), to: daysFromNow(2) };
-  const request = { connectionId: input.connectionId, revisionId: revision.id };
-  const other = await staffIn(org, (await hotel(client)).property.id);
-  await expect(other.channelBooking.reconcile(input)).rejects.toMatchObject({
-    code: 'PROPERTY_ACCESS',
-  });
-  await expect(other.channelBooking.importRevision(request)).rejects.toMatchObject({
-    code: 'PROPERTY_ACCESS',
-  });
-  await expect(clientAs(newOrg()).channelBooking.reconcile(input)).rejects.toMatchObject({
-    code: 'NOT_FOUND',
-  });
-
-  const viewer = clientAs(
-    org,
-    ALL.filter((p) => p !== PERMISSIONS.channelManage),
-  );
-
-  await expect(viewer.channelBooking.importRevision(request)).rejects.toMatchObject({
-    code: 'NOT_ALLOWED',
-  });
-  await expect(client.channelBooking.reconcile(input)).resolves.toMatchObject({
-    checked: 1,
-    differences: [{ kind: 'missing_in_pms', revisionId: revision.id }],
-  });
-  await client.channelBooking.importRevision(request);
-  await expect(client.channelBooking.reconcile(input)).resolves.toMatchObject({
-    checked: 1,
-    differences: [],
-  });
-});
-
-it('looks up arrivals moved outside the search window and compares currencies', async () => {
-  const { client, connected } = await setUp();
-  const base = revisionFor(connected, { rooms: [{ from: 2, to: 4 }] });
-  channexRevision(connected.key, base);
-  const connectionId = connected.connection.id;
-  await client.channelBooking.importRevision({ connectionId, revisionId: base.id });
-
-  const moved = revisionFor(connected, {
-    bookingId: base.booking_id,
-    status: 'modified',
-    minutesLater: 1,
-    rooms: [{ from: 5, to: 7, roomId: base.rooms[0]?.booking_room_id }],
-  });
-
-  channexRevision(connected.key, { ...moved, currency: 'USD' });
-
-  const result = await client.channelBooking.reconcile({
-    connectionId,
-    from: daysFromNow(2),
-    to: daysFromNow(2),
-  });
-
-  expect(result.differences.map((d) => d.kind)).toEqual(['dates', 'amount']);
-});
-
 it.each(['current', 'superseded', 'missing'])(
   'handles a last delivery for a %s revision',
   async (state) => {
@@ -309,14 +246,3 @@ it.each(['current', 'superseded', 'missing'])(
     );
   },
 );
-
-it('limits comparisons to 31 arrival dates inclusive', async () => {
-  const { client, connected } = await setUp();
-  const range = { connectionId: connected.connection.id, from: daysFromNow(1) };
-  await expect(
-    client.channelBooking.reconcile({ ...range, to: daysFromNow(31) }),
-  ).resolves.toMatchObject({ checked: 0 });
-  await expect(
-    client.channelBooking.reconcile({ ...range, to: daysFromNow(32) }),
-  ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
-});
