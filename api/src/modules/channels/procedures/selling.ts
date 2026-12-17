@@ -48,6 +48,7 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
   const { orgId, userId } = member;
 
   const detail = await withOrg(orgId, async (tx) => {
+    await lockKey(tx, orgId, `${CHANNEL_PUSH_JOB}:${id}`);
     const connection = await loadConnection(tx, id, 'update');
 
     if (connection.status === to) return detailOf(tx, id);
@@ -64,8 +65,15 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
       .update(channelConnections)
       .set(
         to === 'active'
-          ? { status: to, activatedAt: new Date(), activatedBy: userId, fullSyncAt: null }
-          : { status: to },
+          ? {
+              status: to,
+              pushFailures: 0,
+              pushRetryAt: null,
+              activatedAt: new Date(),
+              activatedBy: userId,
+              fullSyncAt: null,
+            }
+          : { status: to, pushFailures: 0, pushRetryAt: null },
       )
       .where(eq(channelConnections.id, id));
 
@@ -142,7 +150,7 @@ const sync = writes(PERMISSIONS.channelManage)
 
     await tx
       .update(channelConnections)
-      .set({ fullSyncAt: null, pushFailures: 0 })
+      .set({ fullSyncAt: null, pushFailures: 0, pushRetryAt: null })
       .where(eq(channelConnections.id, connection.id));
     await queuePush(tx, member.orgId, connection.id);
 

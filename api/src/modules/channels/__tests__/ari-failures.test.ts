@@ -2,7 +2,7 @@ import { inOrder } from '#/lib/sequence.ts';
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { core } from '#/core.ts';
 import { db, withOrg } from '#/db/client.ts';
 import { channelAccounts } from '#/db/schema/channels.ts';
@@ -28,6 +28,10 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 fakeChannex();
 
 serveApi();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const setUp = async () => {
   const org = newOrg();
@@ -70,6 +74,8 @@ describe('a price push that fails', () => {
       },
     });
 
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 31000);
     await runQueuedJobs(org);
 
     expect(channexOf(key).restrictions.at(-1)).toEqual([
@@ -174,7 +180,9 @@ it('stops after ten failed sends, shows the failure and lets a member restart sy
   const { org, client, key, connection } = await setUp();
   const id = connection.id;
   await client.channel.sync({ id });
+  vi.useFakeTimers({ toFake: ['Date'] });
   await inOrder(Array.from({ length: 10 }), async (_, index) => {
+    vi.setSystemTime(Date.now() + 901000);
     failChannex(key, 'POST /restrictions', 503);
     await runQueuedJobs(org);
     const log = await client.channel.messages({ id, failed: true });

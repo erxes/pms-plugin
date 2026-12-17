@@ -1,0 +1,1 @@
+ALTER TABLE "pms_channel_connections" ADD COLUMN "push_retry_at" timestamp with time zone;

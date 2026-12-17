@@ -1,6 +1,6 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { connectedHotel } from '#/test/channels.ts';
 import { channexOf, failChannex, fakeChannex, revokeChannexKey } from '#/test/fake-channex.ts';
 import { integrationOf } from '#/test/fake-vault.ts';
@@ -23,6 +23,10 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 fakeChannex();
 
 serveApi();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const LAST = daysFromNow(499);
 
@@ -172,6 +176,8 @@ describe('a push that fails', () => {
     expect(retrying.status).toBe('active');
     expect(retrying.errorSince).toBeInstanceOf(Date);
     expect(retrying.lastError).toContain('429');
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 31000);
 
     await runQueuedJobs(org);
 
@@ -206,4 +212,35 @@ describe('a push that fails', () => {
     expect((await eventsOf(org)).map(({ type }) => type)).toContain('pms.channel.failing');
     expect(integrationOf(org, 'channex')).toEqual({ state: 'attention', count: 0 });
   });
+});
+
+it('keeps the channel paused after a rejected closeout and sends zero on manual sync', async () => {
+  const { org, client, key, connection } = await setUp();
+  const id = connection.id;
+  failChannex(key, 'POST /availability', 401);
+  await client.channel.pause({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(channexOf(key).availability.at(-1)).toEqual([
+    rates(daysFromNow(0), LAST, { availability: 0 }),
+  ]);
+});
+
+it('does not spend a retry while the channel rate limit is active', async () => {
+  const { org, client, key, connection, place } = await setUp();
+  failChannex(key, 'POST /availability', 429, 120);
+  await client.reservation.create({ ...stayOf(place, 3, 4), confirm: true });
+  await runQueuedJobs(org);
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(Date.now() + 60000);
+  await client.reservation.create({ ...stayOf(place, 5, 6), confirm: true });
+  await runQueuedJobs(org);
+  const log = await client.channel.messages({ id: connection.id, kind: 'availability' });
+  expect(log.items.map((m) => m.result)).toEqual(['retry', 'ok']);
+  vi.setSystemTime(Date.now() + 61000);
+  await runQueuedJobs(org, true);
+  expect((await client.channel.get({ id: connection.id })).errorSince).toBeNull();
 });

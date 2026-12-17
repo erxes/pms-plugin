@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { CHANNEL_BOOKING_RETRY } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -108,8 +108,10 @@ const flag = async (tx: Tx, link: Seller, row: StoredBooking, issue: BookingIssu
  * Applies a stored booking's revision in a savepoint. When a member could fix what stopped it,
  * the booking is flagged instead and the error goes no further. Returns the booking's state.
  */
-export const applyStored = async (link: Seller, id: string) => {
+export const applyStored = async (link: Seller, id: string, expectedRevision?: string) => {
   const stored = await withOrg(link.orgId, (tx) => loadBooking(tx, id));
+
+  if (expectedRevision && stored.revisionId !== expectedRevision) return stored.state;
   const booker = await bookerOf(link.orgId, stored);
   const member = await channelMember(link.orgId);
 
@@ -165,7 +167,7 @@ export const takeRevision = async (link: Link, revision: Revision) => {
   );
 
   if (stored.revisionId === revision.booking.revisionId && stored.state === 'received') {
-    await applyStored(link, stored.id);
+    await applyStored(link, stored.id, revision.booking.revisionId);
   }
 
   await acknowledge(link, revision.booking.revisionId);
@@ -194,7 +196,7 @@ export const retake = async (link: Link, revisionId: string) => {
   );
 
   if (stored.revisionId === revision.booking.revisionId && stored.state !== 'applied') {
-    await applyStored(link, stored.id);
+    await applyStored(link, stored.id, revision.booking.revisionId);
   }
 
   await acknowledge(link, revision.booking.revisionId);
@@ -217,6 +219,20 @@ export const takeBooking = async (orgId: string, payload: Record<string, unknown
 
   if (!link) return 0;
 
+  const applied = () =>
+    withOrg(orgId, (tx) =>
+      tx.$count(
+        channelBookings,
+        and(
+          eq(channelBookings.connectionId, link.connectionId),
+          eq(channelBookings.revisionId, job.revisionId),
+          eq(channelBookings.state, 'applied'),
+        ),
+      ),
+    );
+
+  if (attempt > 1 && (await applied())) return 0;
+
   try {
     await takeRevision(link, await fetchRevision(link, job.revisionId));
 
@@ -225,6 +241,15 @@ export const takeBooking = async (orgId: string, payload: Record<string, unknown
     const again = !(error instanceof ChannelError) || error.result === 'retry';
 
     if (again && attempt < CHANNEL_BOOKING_RETRY.attempts) throw error;
+
+    if (await applied()) {
+      logger.info(
+        { err: error, revisionId: job.revisionId },
+        'Booking already applied during retry',
+      );
+
+      return 0;
+    }
 
     const message = again
       ? {

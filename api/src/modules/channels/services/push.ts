@@ -153,6 +153,7 @@ const succeeded = (push: Push, startedAt: Date, full: boolean) =>
       errorSince: null,
       lastError: null,
       pushFailures: 0,
+      pushRetryAt: null,
       ...(push.connection.status === 'failing' ? { status: 'active' as const } : {}),
       ...(full ? { fullSyncAt: startedAt } : {}),
     })
@@ -170,7 +171,11 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
   const failures = sent.result === 'retry' ? connection.pushFailures + 1 : 0;
   const retry = sent.result === 'retry' && failures < CHANNEL_PUSH_RETRY.attempts;
   const dead = sent.result === 'retry' && !retry;
-  const failing = (sent.result === 'unauthorized' || dead) && connection.status !== 'failing';
+  const failing = (sent.result === 'unauthorized' || dead) && connection.status === 'active';
+
+  const retryAt = retry
+    ? new Date(Date.now() + Math.max(sent.retryAfter ?? 0, pushBackoff(failures)) * 1000)
+    : null;
 
   logger.warn(
     { orgId, connectionId: connection.id, result: sent.result, failures, error },
@@ -183,15 +188,12 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
       errorSince: connection.errorSince ?? new Date(),
       lastError: error,
       pushFailures: failures,
+      pushRetryAt: retryAt,
       ...(failing ? { status: 'failing' as const } : {}),
     })
     .where(eq(channelConnections.id, connection.id));
 
-  if (retry) {
-    const wait = Math.max(sent.retryAfter ?? 0, pushBackoff(failures));
-
-    await queuePush(tx, orgId, connection.id, Date.now() + wait * 1000, failures);
-  }
+  if (retryAt) await queuePush(tx, orgId, connection.id, retryAt.getTime(), failures);
 
   if (failing) {
     await publishEvent(tx, {
@@ -239,6 +241,7 @@ const pushLocked = async (
   if (
     !current ||
     current.connection.status === 'mapping' ||
+    (current.connection.pushRetryAt && current.connection.pushRetryAt.getTime() > Date.now()) ||
     current.connection.pushFailures >= CHANNEL_PUSH_RETRY.attempts
   )
     return { cells: 0, changed: false };

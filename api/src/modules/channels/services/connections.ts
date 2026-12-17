@@ -20,6 +20,7 @@ const connectionColumns = {
   externalId: channelConnections.externalId,
   status: channelConnections.status,
   pushFailures: channelConnections.pushFailures,
+  pushRetryAt: channelConnections.pushRetryAt,
   channels: channelConnections.channels,
   webhookId: channelConnections.webhookId,
   syncedAt: channelConnections.syncedAt,

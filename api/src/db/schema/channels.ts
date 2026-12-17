@@ -75,6 +75,7 @@ export const channelConnections = table(
     lastError: text(),
     /** Pushes that failed in a row; at the limit PMS stops retrying until a member asks again. */
     pushFailures: integer().notNull().default(0),
+    pushRetryAt: timestamp({ withTimezone: true }),
     activatedAt: timestamp({ withTimezone: true }),
     activatedBy: text(),
     createdBy: text().notNull(),

@@ -74,7 +74,7 @@ const MessageLine = ({
         can('pms.channel.manage') && (
           <Button
             variant="outline"
-            disabled={retry.isPending || retry.isSuccess}
+            disabled={retry.isPending || retry.data?.state === 'applied'}
             onClick={() => retry.mutate({ connectionId, revisionId })}
           >
             {t('Retry import')}

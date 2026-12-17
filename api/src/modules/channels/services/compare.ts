@@ -1,4 +1,4 @@
-import { and, between, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, between, eq, inArray, or } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { type ChannelBooking, channelBookings } from '#/db/schema/channelBookings.ts';
 import { channelRateMaps, channelRoomMaps } from '#/db/schema/channels.ts';
@@ -43,10 +43,15 @@ const keptFor = (tx: Tx, connectionId: string, externalIds: string[], range: Ran
     .where(
       and(
         eq(channelBookings.connectionId, connectionId),
-        isNull(reservations.archivedAt),
         or(
           inArray(channelBookings.externalId, externalIds),
-          between(reservations.checkIn, range.from, range.to),
+          inArray(
+            channelBookings.id,
+            tx
+              .select({ id: reservations.channelBookingId })
+              .from(reservations)
+              .where(between(reservations.checkIn, range.from, range.to)),
+          ),
         ),
       ),
     )
@@ -233,7 +238,11 @@ export const reconcileBookings = async (orgId: string, connectionId: string, ran
     ) {
       missing.push(...bookingDifferences(view, connectionId, current.booking));
     } else {
-      missing.push(...rows.filter(live).map(unlisted));
+      missing.push(
+        ...rows
+          .filter((row) => live(row) && row.checkIn >= range.from && row.checkIn <= range.to)
+          .map(unlisted),
+      );
     }
   });
 

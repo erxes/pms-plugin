@@ -33,7 +33,7 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 
 fakeChannex();
 
-serveApi();
+const jobBase = serveApi();
 
 const address = servedApp();
 
@@ -262,4 +262,40 @@ it('looks up arrivals moved outside the search window and compares currencies', 
   });
 
   expect(result.differences.map((d) => d.kind)).toEqual(['dates', 'amount']);
+});
+
+it('does not declare a revision dead after the feed already applied it', async () => {
+  const { org, client, connected } = await setUp();
+  const revision = revisionFor(connected, { rooms: [{ from: 3, to: 5 }] });
+  channexRevision(connected.key, revision);
+  const connectionId = connected.connection.id;
+  await client.channelBooking.importRevision({ connectionId, revisionId: revision.id });
+  failChannex(connected.key, 'GET /booking_revisions/:id', 503);
+
+  const response = await fetch(jobBase() + '/jobs/channel_booking', {
+    method: 'POST',
+    headers: { authorization: 'Bearer ' + JOB_TOKEN, 'content-type': 'application/json' },
+    body: JSON.stringify({
+      orgId: org,
+      name: 'channel_booking',
+      jobId: 'delivery-10',
+      attempt: 10,
+      payload: { connectionId, revisionId: revision.id },
+    }),
+  });
+
+  expect(response.status).toBe(204);
+  const log = await client.channel.messages({ id: connectionId, kind: 'bookings', failed: true });
+  expect(log.items).toEqual([]);
+});
+
+it('limits comparisons to 31 arrival dates inclusive', async () => {
+  const { client, connected } = await setUp();
+  const range = { connectionId: connected.connection.id, from: daysFromNow(1) };
+  await expect(
+    client.channelBooking.reconcile({ ...range, to: daysFromNow(31) }),
+  ).resolves.toMatchObject({ checked: 0 });
+  await expect(
+    client.channelBooking.reconcile({ ...range, to: daysFromNow(32) }),
+  ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 });
