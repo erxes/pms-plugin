@@ -176,7 +176,7 @@ const get = reads(PERMISSIONS.folioView)
           checkLines,
           and(
             eq(folioItems.sourceType, SYSTEM_SOURCES.checkLine),
-            eq(checkLines.id, folioItems.sourceId),
+            eq(checkLines.id, sql`split_part(${folioItems.sourceId}, ':part:', 1)`),
           ),
         )
         .leftJoin(
@@ -185,7 +185,7 @@ const get = reads(PERMISSIONS.folioView)
             eq(checks.id, checkLines.checkId),
             and(
               eq(folioItems.sourceType, SYSTEM_SOURCES.discount),
-              eq(checks.id, folioItems.sourceId),
+              eq(checks.id, sql`split_part(${folioItems.sourceId}, ':part:', 1)`),
             ),
           ),
         )

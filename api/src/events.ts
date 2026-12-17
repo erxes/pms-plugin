@@ -215,7 +215,7 @@ export const eventsRouter = (): Router => {
         }
 
         try {
-          const done = await run(job.orgId, job.payload);
+          const done = await run(job.orgId, job.payload, job.attempt);
 
           if (done) logger.info({ orgId: job.orgId, job: name, done }, 'job done');
 
@@ -231,7 +231,10 @@ export const eventsRouter = (): Router => {
   return router;
 };
 
-const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
+const JOBS: Record<
+  string,
+  (orgId: string, payload: Record<string, unknown>, attempt: number) => Promise<number>
+> = {
   [ACCOUNTING_BACKFILL_JOB]: backfillPostings,
   [ACCOUNTING_POST_JOB]: postToAccounting,
   [NOTIFY_JOB]: sendNotices,

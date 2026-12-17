@@ -1,0 +1,1 @@
+ALTER TABLE "pms_channel_connections" ADD COLUMN "push_failures" integer DEFAULT 0 NOT NULL;

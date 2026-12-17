@@ -28,7 +28,7 @@ export const refusal = (error: unknown) => {
     case 'NOT_CONNECTED':
       return notConnected();
     case 'NO_REGISTRATION':
-      return fail('MTO_NO_REGISTRATION', 'Register the company on the MTO website first');
+      return fail('MTO_NO_REGISTRATION', 'The company has no MTO registration yet: start it here');
     case 'NOT_A_MEMBER':
       return fail('MTO_NOT_A_MEMBER', 'This page opens once the MTO membership is active');
     case 'CONFLICT':

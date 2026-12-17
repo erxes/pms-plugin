@@ -216,6 +216,7 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         const amount = text(form, 'amount');
 
         transfer.mutate({
+          expectedAmount: item.amount,
           itemId: item.id,
           toFolioId: text(form, 'toFolioId'),
           amount: amount ? fromAmountInput(amount, folio.currency) : undefined,

@@ -26,6 +26,7 @@ export const SHARED: ReadonlySet<string> = new Set([
   // Core portals are the organisation's; a property's website goes on one.
   'website.portals',
   'mto.registration',
+  'mto.startRegistration',
   'mto.submitRegistration',
   'mto.submitRenewal',
   'mto.uploadFile',

@@ -1,7 +1,8 @@
+import { inOrder } from '#/lib/sequence.ts';
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { core } from '#/core.ts';
 import { db, withOrg } from '#/db/client.ts';
 import { channelAccounts } from '#/db/schema/channels.ts';
@@ -27,6 +28,10 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 fakeChannex();
 
 serveApi();
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 const setUp = async () => {
   const org = newOrg();
@@ -69,6 +74,8 @@ describe('a price push that fails', () => {
       },
     });
 
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 31000);
     await runQueuedJobs(org);
 
     expect(channexOf(key).restrictions.at(-1)).toEqual([
@@ -167,4 +174,47 @@ describe('a push job', () => {
 
     expect(await runQueuedJobs(org)).toEqual([]);
   });
+});
+
+it('stops after ten failed sends, shows the failure and lets a member restart sync', async () => {
+  const { org, client, key, connection } = await setUp();
+  const id = connection.id;
+  await client.channel.sync({ id });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  await inOrder(Array.from({ length: 10 }), async (_, index) => {
+    vi.setSystemTime(Date.now() + 901000);
+    failChannex(key, 'POST /restrictions', 503);
+    await runQueuedJobs(org);
+    const log = await client.channel.messages({ id, failed: true });
+    expect(log.items).toHaveLength(index + 1);
+    expect(log.items[0]?.result).toBe(index === 9 ? 'dead' : 'retry');
+  });
+  const failed = await client.channel.messages({ id, failed: true });
+  expect(failed.items[0]).toMatchObject({ kind: 'restrictions', result: 'dead' });
+  expect((await client.channel.get({ id })).status).toBe('failing');
+  await expect(runQueuedJobs(org)).resolves.toEqual([{ name: 'notify', status: 204 }]);
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('active');
+});
+
+it('alerts staff without resuming sales when closeout retries run out', async () => {
+  const { org, client, key, connection } = await setUp();
+  const id = connection.id;
+  await client.channel.pause({ id });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  await inOrder(Array.from({ length: 10 }), async () => {
+    vi.setSystemTime(Date.now() + 901000);
+    failChannex(key, 'POST /availability', 503);
+    await runQueuedJobs(org);
+  });
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'attention', count: 0 });
+  expect(
+    (await eventsOf(org)).filter((event) => event.type === 'pms.channel.failing'),
+  ).toHaveLength(1);
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'ready', count: null });
 });

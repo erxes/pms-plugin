@@ -92,7 +92,10 @@ export const prepareDeparture = async (
 
   const early = await leaveEarly(tx, member, {
     reservation,
-    folio: master ?? folio,
+    folio:
+      splits.find((bill) => bill.status === 'open' && bill.routes.includes('extra')) ??
+      master ??
+      folio,
     bills,
     today: rules.today,
     waiveFee: input.waiveFee,

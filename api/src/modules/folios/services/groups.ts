@@ -24,9 +24,11 @@ export const masterFolioOf = async (tx: Tx, group: Group) => {
 };
 
 /** Where a stay's room nights post: the group's master folio, or the folio routed to take them. */
-export const roomFolioOf = async (tx: Tx, reservation: Group & { id: string }) =>
-  (await masterFolioOf(tx, reservation)) ??
-  routed(tx, await folioOfReservation(tx, reservation.id), 'room');
+export const roomFolioOf = async (tx: Tx, reservation: Group & { id: string }) => {
+  const target = await routed(tx, await folioOfReservation(tx, reservation.id), 'room');
+
+  return target.name !== null ? target : ((await masterFolioOf(tx, reservation)) ?? target);
+};
 
 export const groupStillStaying = async (tx: Tx, folio: FolioRow) => {
   if (!folio.groupId) return false;

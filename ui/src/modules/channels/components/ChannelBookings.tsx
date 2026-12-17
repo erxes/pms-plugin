@@ -1,3 +1,4 @@
+import { Reconciliation } from './Reconciliation.tsx';
 import { IconCalendarEvent } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { Button, type TRecordSlotProps } from 'erxes-ui';
@@ -26,6 +27,7 @@ export const ChannelBookings = ({ contentId }: TRecordSlotProps) => {
 
   return (
     <TabBody>
+      <Reconciliation key={contentId} connectionId={contentId} />
       <RecordRows
         loading={bookings.isPending}
         error={bookings.error}

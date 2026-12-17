@@ -66,10 +66,19 @@ describe('split folios', () => {
       unitPrice: 40_000,
     });
 
-    await client.folio.transfer({ itemId: dinner.id, toFolioId: company.id, amount: 15_000 });
+    const move = {
+      itemId: dinner.id,
+      toFolioId: company.id,
+      amount: 15_000,
+      expectedAmount: 40000,
+    };
+
+    const part = await client.folio.transfer(move);
+    expect(part.quantity).toBe(0.375);
+    await expect(client.folio.transfer(move)).rejects.toMatchObject({ code: 'NOT_MOVABLE' });
 
     await expect(client.folio.get({ id: guestFolio.id })).resolves.toMatchObject({
-      items: [{ description: 'Dinner', amount: 25_000 }],
+      items: [{ description: 'Dinner', amount: 25_000, quantity: 0.625 }],
       totals: { balance: 25_000 },
     });
 
@@ -185,4 +194,15 @@ describe('split folios', () => {
       viewer.folio.transfer({ itemId: night?.id ?? '', toFolioId: guestFolio.id }),
     ).rejects.toMatchObject(refused);
   });
+});
+
+it('serializes simultaneous route claims on different folios of one reservation', async () => {
+  const client = clientAs(newOrg());
+  const { guestFolio, company } = await companyPaysRoom(client);
+  const other = await client.folio.openSplit({ id: guestFolio.id, name: 'Other' });
+  await Promise.all(
+    [company, other].map(({ id }) => client.folio.updateSplit({ id, routes: ['extra'] })),
+  );
+  const bills = await Promise.all([company, other].map(({ id }) => client.folio.get({ id })));
+  expect(bills.filter((bill) => bill.routes.includes('extra'))).toHaveLength(1);
 });

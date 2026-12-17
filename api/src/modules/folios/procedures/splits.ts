@@ -22,6 +22,21 @@ import {
 } from '../models/model.ts';
 import { audit, changed, loadItem } from './charges.ts';
 
+import { lockReservation } from '#/modules/reservations/models/model.ts';
+
+// Checkout locks reservations before discovering their folios. Take the same lock before
+// adding a folio or changing the route owner, even when the caller names a split.
+const lockSplitOwner = async (tx: Tx, id: string) => {
+  const [owner] = await tx
+    .select({ reservationId: folios.reservationId })
+    .from(folios)
+    .where(eq(folios.id, id));
+
+  if (owner?.reservationId) await lockReservation(tx, owner.reservationId);
+
+  return lockFolio(tx, id);
+};
+
 const Routes = z.array(z.enum(CHARGE_ROUTES)).max(CHARGE_ROUTES.length);
 
 /** A route goes to one split folio of a stay: the folio claiming it takes it from the others. */
@@ -68,7 +83,7 @@ const openSplit = writes(PERMISSIONS.folioAdjust)
   )
   .output(Folio)
   .handler(async ({ input, context: { tx, member } }) => {
-    const stay = await lockFolio(tx, input.id);
+    const stay = await lockSplitOwner(tx, input.id);
 
     if (!stay.reservationId) {
       throw fail('NOT_SPLITTABLE', 'Only a reservation folio can be split');
@@ -127,7 +142,7 @@ const updateSplit = writes(PERMISSIONS.folioAdjust)
   )
   .output(Folio)
   .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, input.id);
+    const folio = await lockSplitOwner(tx, input.id);
 
     if (folio.name === null) {
       throw fail('NOT_SPLITTABLE', "The stay's main folio takes what no split folio takes");
@@ -150,6 +165,9 @@ const updateSplit = writes(PERMISSIONS.folioAdjust)
     const updated = found(saved, 'folio');
 
     await claim(tx, updated, routes);
+
+    if (updated.payerId !== folio.payerId)
+      await changed(tx, member, updated, 'Folio payer changed');
     await audit(tx, member, {
       folio: updated,
       action: 'pms.folio.split_updated',
@@ -163,7 +181,7 @@ const share = (value: number, part: number, whole: number) => Math.round((value 
 
 /**
  * Splits `amount` off a line into a new line on `to`. A room night's part stays a room night of
- * the reservation, so shortening the stay still voids it; other parts are plain lines.
+ * the reservation, so shortening the stay still voids it; restaurant parts remain linked to their check.
  */
 const movePart = async (
   tx: Tx,
@@ -172,15 +190,26 @@ const movePart = async (
   move: { to: FolioRow; amount: number },
 ) => {
   const { amount, to } = move;
-  const unitPrice = share(item.unitPrice, amount, item.amount);
+  const units = Math.round(item.quantity * 1000);
+  const partUnits = share(units, amount, item.amount);
+
+  if (partUnits <= 0 || partUnits >= units)
+    throw fail('NOT_MOVABLE', 'The quantity cannot be divided at this precision');
+  const quantity = partUnits / 1000;
+  const remaining = (units - partUnits) / 1000;
   const taxAmount = share(item.taxAmount, amount, item.amount);
-  const night = item.sourceType === SYSTEM_SOURCES.roomNight && item.sourceId !== null;
+
+  const linked =
+    item.sourceId !== null &&
+    (item.sourceType === SYSTEM_SOURCES.roomNight ||
+      item.sourceType === SYSTEM_SOURCES.checkLine ||
+      item.sourceType === SYSTEM_SOURCES.discount);
 
   await tx
     .update(folioItems)
     .set({
       amount: item.amount - amount,
-      unitPrice: item.unitPrice - unitPrice,
+      quantity: remaining,
       taxAmount: item.taxAmount - taxAmount,
     })
     .where(eq(folioItems.id, item.id));
@@ -193,13 +222,13 @@ const movePart = async (
       kind: item.kind,
       description: item.description,
       serviceDate: item.serviceDate,
-      quantity: item.quantity,
-      unitPrice,
+      quantity,
+      unitPrice: item.unitPrice,
       taxAmount,
       amount,
       productId: item.productId,
-      sourceType: night ? item.sourceType : null,
-      sourceId: night ? `${item.sourceId}:part:${randomUUID()}` : null,
+      sourceType: linked ? item.sourceType : null,
+      sourceId: linked ? `${item.sourceId}:part:${randomUUID()}` : null,
       createdBy: member.userId,
     })
     .returning(itemColumns);
@@ -213,7 +242,14 @@ const transfer = writes(PERMISSIONS.folioAdjust)
     summary:
       'Move one charge line, or part of its amount in minor units, to another open folio of the same property in the same currency',
   })
-  .input(Within.extend({ itemId: Id, toFolioId: Id, amount: Money.min(1).optional() }))
+  .input(
+    Within.extend({
+      itemId: Id,
+      toFolioId: Id,
+      amount: Money.min(1).optional(),
+      expectedAmount: Money.optional(),
+    }),
+  )
   .output(FolioItem)
   .handler(async ({ input, context: { tx, member } }) => {
     const seen = await loadItem(tx, input.itemId);
@@ -251,6 +287,12 @@ const transfer = writes(PERMISSIONS.folioAdjust)
 
     const amount = input.amount ?? item.amount;
     const whole = amount === item.amount;
+
+    if (
+      (input.amount !== undefined && input.expectedAmount === undefined) ||
+      (input.expectedAmount !== undefined && item.amount !== input.expectedAmount)
+    )
+      throw fail('NOT_MOVABLE', 'Reload the charge before moving it');
 
     if (!whole && (item.amount <= 0 || amount > item.amount)) {
       throw fail('NOT_MOVABLE', 'Only part of a positive charge can be moved');

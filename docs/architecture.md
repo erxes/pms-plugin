@@ -164,9 +164,11 @@ Settings › Plan, and `/pms` opens on Membership registration.
   opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
   optionally for a payer customer. Each split folio claims routes: `room` (room nights at
   check-in and when the stay is extended), `restaurant` (checks charged to the room), `service` (service
-  orders) and `extra` (charges added by hand). A charge posted to the stay goes to the open folio
+  orders) and `extra` (manual charges and reservation fees). An explicit room route takes priority over group billing. A charge posted to the stay goes to the open folio
   that claims its route, else to the main folio; one route belongs to one folio. `folio.transfer`
   moves a whole charge, or part of its amount, between folios; payments stay where they were made.
+  Send the current line total as `expectedAmount` when specifying an amount. A stale transfer fails.
+  Drain old API instances before enabling splits. Older versions assume one folio per reservation.
   Each folio's payer gets its own invoices and eBarimt receipts. Check-out needs every folio of the
   stay settled (`BALANCE_DUE` names the folio that owes), then closes them all.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
@@ -295,7 +297,9 @@ Settings › Plan, and `/pms` opens on Membership registration.
   registration (`/pms/mto/registration`) on every tier and Job offers (`/pms/mto/jobs`). Each procedure sends MTO
   the call of the network protocol's "Members' pages" with the saved code (the schemas are copied
   in `modules/mto/models/memberPages.ts`): `mto.registration` (`GET /registration` in the UI's
-  language: answers, review, payment, the form and the renewal form), `mto.submitRegistration`
+  language: answers, review, payment, the form and the renewal form), `mto.startRegistration`
+  (`POST /registration`: a company MTO connected by hand has none, so the page's Start
+  registration has MTO start it as a draft of the company's membership type), `mto.submitRegistration`
   (`PATCH`), `mto.submitRenewal` (`PUT /registration/renewal`), `mto.uploadFile` (a PDF or image of
   at most 5 MB, sent as its bytes with `X-MTO-Filename`). The UI follows the form's `showWhen`, `hideWhen`, `otherOf`, location and
   repeat rules, checks required answers, eight-digit phones, emails and websites, and offers up to
@@ -401,6 +405,14 @@ it first marks each confirmed guest who has not checked in by then as a no-show 
 no-show fee on that day. A closed day is locked: its charges cannot be voided and nothing new is
 posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
 missed closes catches up on its latest 7 days.
+
+The night audit (`/pms/night-audit`, `pms.day.close`) closes a day by hand before the hourly job
+does, and keeps who closed it. It takes the day after the last close, once it has ended, and
+lists what stands open at its end: cash shifts, arrivals not checked in, departures not checked
+out, pending payments, folios of departed guests with a balance and failed receipts. Open cash
+shifts block the close; the rest only warn. A member with `pms.day.reopen` reopens the latest
+closed day with a reason, so a missed charge can post on it. The close row stays as history, and
+the hourly job leaves a reopened day for a member to close again.
 
 ### Cash shifts
 

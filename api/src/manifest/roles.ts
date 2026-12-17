@@ -1,34 +1,36 @@
 import type { Permission, PERMISSIONS } from '#/core.ts';
 
+/** What the desk does: reservations, stays, folios, payments, its cash shift and the night audit. */
+const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
+  P.view,
+  P.reservationView,
+  P.reservationManage,
+  P.reservationConfirm,
+  P.reservationCancel,
+  P.stayManage,
+  P.guestView,
+  P.guestManage,
+  P.guestPersonal,
+  P.housekeepingView,
+  P.maintenanceView,
+  P.serviceView,
+  P.serviceWork,
+  P.tableBookingView,
+  P.folioView,
+  P.folioCharge,
+  P.paymentManage,
+  P.shiftWork,
+  P.dayClose,
+];
+
 /** The hotel's own jobs: the desk, rooms, maintenance, services and revenue. */
 const hotelRoles = (P: typeof PERMISSIONS) => {
-  const FRONT_DESK: Permission[] = [
-    P.view,
-    P.reservationView,
-    P.reservationManage,
-    P.reservationConfirm,
-    P.reservationCancel,
-    P.stayManage,
-    P.guestView,
-    P.guestManage,
-    P.guestPersonal,
-    P.housekeepingView,
-    P.maintenanceView,
-    P.serviceView,
-    P.serviceWork,
-    P.tableBookingView,
-    P.folioView,
-    P.folioCharge,
-    P.paymentManage,
-    P.shiftWork,
-  ];
-
   return [
     {
       key: 'front_desk',
       label: 'Front desk',
       description: 'Reservations, check-in, check-out and guest folios',
-      permissions: FRONT_DESK,
+      permissions: frontDesk(P),
     },
     {
       key: 'housekeeper',
