@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -73,6 +74,7 @@ export const channelConnections = table(
     /** The first failure since the last success; 30 minutes of failures make it failing. */
     errorSince: timestamp({ withTimezone: true }),
     lastError: text(),
+    closeoutAlerted: boolean().notNull().default(false),
     /** Pushes that failed in a row; at the limit PMS stops retrying until a member asks again. */
     pushFailures: integer().notNull().default(0),
     pushRetryAt: timestamp({ withTimezone: true }),
@@ -268,6 +270,7 @@ export const channelMessages = table(
     connectionId: text().notNull(),
     direction: text({ enum: MESSAGE_DIRECTIONS }).notNull(),
     kind: text({ enum: MESSAGE_KINDS }).notNull(),
+    exhausted: boolean().notNull().default(false),
     result: text({ enum: MESSAGE_RESULTS }).notNull(),
     httpStatus: integer(),
     summary: text().notNull().default(''),

@@ -89,6 +89,8 @@ export const channelBookings = table(
     /** The booking's id in the channel manager, shared by all its revisions. */
     externalId: text().notNull(),
     revisionId: text().notNull(),
+    /** Applied revisions superseded by later deliveries of this booking. */
+    previousAppliedIds: text().array().notNull().default([]),
     revisedAt: timestamp({ withTimezone: true }).notNull(),
     ota: text().notNull(),
     otaReference: text().notNull(),

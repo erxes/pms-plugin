@@ -407,6 +407,13 @@
       "when": 1797488611343,
       "tag": "0057_channel_retry_time",
       "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797489945683,
+      "tag": "0058_channel_delivery_state",
+      "breakpoints": true
     }
   ]
 }

@@ -197,3 +197,24 @@ it('stops after ten failed sends, shows the failure and lets a member restart sy
   await runQueuedJobs(org);
   expect((await client.channel.get({ id })).status).toBe('active');
 });
+
+it('alerts staff without resuming sales when closeout retries run out', async () => {
+  const { org, client, key, connection } = await setUp();
+  const id = connection.id;
+  await client.channel.pause({ id });
+  vi.useFakeTimers({ toFake: ['Date'] });
+  await inOrder(Array.from({ length: 10 }), async () => {
+    vi.setSystemTime(Date.now() + 901000);
+    failChannex(key, 'POST /availability', 503);
+    await runQueuedJobs(org);
+  });
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'attention', count: 0 });
+  expect(
+    (await eventsOf(org)).filter((event) => event.type === 'pms.channel.failing'),
+  ).toHaveLength(1);
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'ready', count: null });
+});

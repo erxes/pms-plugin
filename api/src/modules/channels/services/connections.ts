@@ -19,6 +19,7 @@ const connectionColumns = {
   accountId: channelConnections.accountId,
   externalId: channelConnections.externalId,
   status: channelConnections.status,
+  closeoutAlerted: channelConnections.closeoutAlerted,
   pushFailures: channelConnections.pushFailures,
   pushRetryAt: channelConnections.pushRetryAt,
   channels: channelConnections.channels,

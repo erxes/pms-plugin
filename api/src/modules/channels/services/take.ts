@@ -1,5 +1,5 @@
 import { ORPCError } from '@orpc/server';
-import { and, eq } from 'drizzle-orm';
+import { and, arrayContains, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import { CHANNEL_BOOKING_RETRY } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -225,8 +225,13 @@ export const takeBooking = async (orgId: string, payload: Record<string, unknown
         channelBookings,
         and(
           eq(channelBookings.connectionId, link.connectionId),
-          eq(channelBookings.revisionId, job.revisionId),
-          eq(channelBookings.state, 'applied'),
+          or(
+            and(
+              eq(channelBookings.revisionId, job.revisionId),
+              eq(channelBookings.state, 'applied'),
+            ),
+            arrayContains(channelBookings.previousAppliedIds, [job.revisionId]),
+          ),
         ),
       ),
     );

@@ -152,6 +152,7 @@ const succeeded = (push: Push, startedAt: Date, full: boolean) =>
       syncedAt: startedAt,
       errorSince: null,
       lastError: null,
+      closeoutAlerted: false,
       pushFailures: 0,
       pushRetryAt: null,
       ...(push.connection.status === 'failing' ? { status: 'active' as const } : {}),
@@ -171,7 +172,9 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
   const failures = sent.result === 'retry' ? connection.pushFailures + 1 : 0;
   const retry = sent.result === 'retry' && failures < CHANNEL_PUSH_RETRY.attempts;
   const dead = sent.result === 'retry' && !retry;
-  const failing = (sent.result === 'unauthorized' || dead) && connection.status === 'active';
+  const terminal = sent.result === 'unauthorized' || dead;
+  const failing = terminal && connection.status === 'active';
+  const alert = terminal && connection.status === 'paused' && !connection.closeoutAlerted;
 
   const retryAt = retry
     ? new Date(Date.now() + Math.max(sent.retryAfter ?? 0, pushBackoff(failures)) * 1000)
@@ -187,6 +190,7 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
     .set({
       errorSince: connection.errorSince ?? new Date(),
       lastError: error,
+      closeoutAlerted: connection.closeoutAlerted || alert,
       pushFailures: failures,
       pushRetryAt: retryAt,
       ...(failing ? { status: 'failing' as const } : {}),
@@ -195,7 +199,7 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
 
   if (retryAt) await queuePush(tx, orgId, connection.id, retryAt.getTime(), failures);
 
-  if (failing) {
+  if (failing || alert) {
     await publishEvent(tx, {
       orgId,
       propertyId: connection.propertyId,
@@ -210,7 +214,7 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
     });
   }
 
-  return failing;
+  return failing || alert;
 };
 
 /** A key missing from the vault fails the push like a refused key; anything else is retried. */
@@ -278,7 +282,7 @@ const pushLocked = async (
 
   return {
     cells: changed.availability.length + changed.rates.length,
-    changed: connection.status === 'failing',
+    changed: connection.status === 'failing' || connection.closeoutAlerted,
   };
 };
 

@@ -264,30 +264,51 @@ it('looks up arrivals moved outside the search window and compares currencies', 
   expect(result.differences.map((d) => d.kind)).toEqual(['dates', 'amount']);
 });
 
-it('does not declare a revision dead after the feed already applied it', async () => {
-  const { org, client, connected } = await setUp();
-  const revision = revisionFor(connected, { rooms: [{ from: 3, to: 5 }] });
-  channexRevision(connected.key, revision);
-  const connectionId = connected.connection.id;
-  await client.channelBooking.importRevision({ connectionId, revisionId: revision.id });
-  failChannex(connected.key, 'GET /booking_revisions/:id', 503);
+it.each(['current', 'superseded', 'missing'])(
+  'handles a last delivery for a %s revision',
+  async (state) => {
+    const { org, client, connected } = await setUp();
+    const revision = revisionFor(connected, { rooms: [{ from: 3, to: 5 }] });
+    channexRevision(connected.key, revision);
+    const connectionId = connected.connection.id;
 
-  const response = await fetch(jobBase() + '/jobs/channel_booking', {
-    method: 'POST',
-    headers: { authorization: 'Bearer ' + JOB_TOKEN, 'content-type': 'application/json' },
-    body: JSON.stringify({
-      orgId: org,
-      name: 'channel_booking',
-      jobId: 'delivery-10',
-      attempt: 10,
-      payload: { connectionId, revisionId: revision.id },
-    }),
-  });
+    if (state !== 'missing')
+      await client.channelBooking.importRevision({ connectionId, revisionId: revision.id });
 
-  expect(response.status).toBe(204);
-  const log = await client.channel.messages({ id: connectionId, kind: 'bookings', failed: true });
-  expect(log.items).toEqual([]);
-});
+    if (state === 'superseded') {
+      const next = revisionFor(connected, {
+        bookingId: revision.booking_id,
+        status: 'modified',
+        minutesLater: 1,
+        rooms: [{ from: 3, to: 6, roomId: revision.rooms[0]?.booking_room_id }],
+      });
+
+      channexRevision(connected.key, next);
+      await client.channelBooking.importRevision({ connectionId, revisionId: next.id });
+    }
+
+    failChannex(connected.key, 'GET /booking_revisions/:id', 503);
+
+    const response = await fetch(jobBase() + '/jobs/channel_booking', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + JOB_TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        orgId: org,
+        name: 'channel_booking',
+        jobId: 'delivery-10',
+        attempt: 10,
+        payload: { connectionId, revisionId: revision.id },
+      }),
+    });
+
+    expect(response.status).toBe(204);
+    const log = await client.channel.messages({ id: connectionId, kind: 'bookings', failed: true });
+
+    expect(log.items).toMatchObject(
+      state === 'missing' ? [{ result: 'dead', externalId: revision.id }] : [],
+    );
+  },
+);
 
 it('limits comparisons to 31 arrival dates inclusive', async () => {
   const { client, connected } = await setUp();

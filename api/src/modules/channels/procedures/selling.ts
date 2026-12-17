@@ -67,13 +67,14 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
         to === 'active'
           ? {
               status: to,
+              closeoutAlerted: false,
               pushFailures: 0,
               pushRetryAt: null,
               activatedAt: new Date(),
               activatedBy: userId,
               fullSyncAt: null,
             }
-          : { status: to, pushFailures: 0, pushRetryAt: null },
+          : { status: to, closeoutAlerted: false, pushFailures: 0, pushRetryAt: null },
       )
       .where(eq(channelConnections.id, id));
 

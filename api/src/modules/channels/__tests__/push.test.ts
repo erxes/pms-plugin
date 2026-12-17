@@ -221,9 +221,17 @@ it('keeps the channel paused after a rejected closeout and sends zero on manual 
   await client.channel.pause({ id });
   await runQueuedJobs(org);
   expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'attention', count: 0 });
+  failChannex(key, 'POST /availability', 403);
+  await client.channel.sync({ id });
+  await runQueuedJobs(org);
+  expect(
+    (await eventsOf(org)).filter((event) => event.type === 'pms.channel.failing'),
+  ).toHaveLength(1);
   await client.channel.sync({ id });
   await runQueuedJobs(org);
   expect((await client.channel.get({ id })).status).toBe('paused');
+  expect(integrationOf(org, 'channex')).toEqual({ state: 'ready', count: null });
   expect(channexOf(key).availability.at(-1)).toEqual([
     rates(daysFromNow(0), LAST, { availability: 0 }),
   ]);

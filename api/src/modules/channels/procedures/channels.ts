@@ -117,7 +117,9 @@ const messages = reads(PERMISSIONS.channelView)
         id: channelMessages.id,
         direction: channelMessages.direction,
         kind: channelMessages.kind,
-        result: channelMessages.result,
+        result: sql<
+          typeof channelMessages.$inferSelect.result
+        >`case when ${channelMessages.exhausted} then 'dead' else ${channelMessages.result} end`,
         httpStatus: channelMessages.httpStatus,
         summary: channelMessages.summary,
         error: channelMessages.error,
