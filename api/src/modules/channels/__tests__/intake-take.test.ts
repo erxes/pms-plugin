@@ -13,6 +13,7 @@ import {
 } from '#/test/channels.ts';
 import { channexOf, channexRevision, failChannex, fakeChannex } from '#/test/fake-channex.ts';
 import { fakeVault } from '#/test/fake-vault.ts';
+
 import { clientAs, eventsOf, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp } from '#/test/website.ts';
@@ -32,7 +33,7 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => {
 
 fakeChannex();
 
-serveApi();
+const jobBase = serveApi();
 
 const address = servedApp();
 
@@ -199,3 +200,49 @@ describe('a booking revision PMS takes in', () => {
     ]);
   });
 });
+
+it.each(['current', 'superseded', 'missing'])(
+  'handles a last delivery for a %s revision',
+  async (state) => {
+    const { org, client, connected } = await setUp();
+    const revision = revisionFor(connected, { rooms: [{ from: 3, to: 5 }] });
+    channexRevision(connected.key, revision);
+    const connectionId = connected.connection.id;
+
+    if (state !== 'missing')
+      await client.channelBooking.importRevision({ connectionId, revisionId: revision.id });
+
+    if (state === 'superseded') {
+      const next = revisionFor(connected, {
+        bookingId: revision.booking_id,
+        status: 'modified',
+        minutesLater: 1,
+        rooms: [{ from: 3, to: 6, roomId: revision.rooms[0]?.booking_room_id }],
+      });
+
+      channexRevision(connected.key, next);
+      await client.channelBooking.importRevision({ connectionId, revisionId: next.id });
+    }
+
+    failChannex(connected.key, 'GET /booking_revisions/:id', 503);
+
+    const response = await fetch(jobBase() + '/jobs/channel_booking', {
+      method: 'POST',
+      headers: { authorization: 'Bearer ' + JOB_TOKEN, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        orgId: org,
+        name: 'channel_booking',
+        jobId: 'delivery-10',
+        attempt: 10,
+        payload: { connectionId, revisionId: revision.id },
+      }),
+    });
+
+    expect(response.status).toBe(204);
+    const log = await client.channel.messages({ id: connectionId, kind: 'bookings', failed: true });
+
+    expect(log.items).toMatchObject(
+      state === 'missing' ? [{ result: 'dead', externalId: revision.id }] : [],
+    );
+  },
+);

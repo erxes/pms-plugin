@@ -1,6 +1,6 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { count, eq } from 'drizzle-orm';
+import { count, eq, sql } from 'drizzle-orm';
 import { core } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import type { CHANNEL_ADAPTERS } from '#/db/schema/channels.ts';
@@ -149,14 +149,19 @@ const stateOf = async (tx: Tx, adapter: Adapter) => {
   if (!account) return { state: 'not-set-up' as const, count: null };
 
   const rows = await tx
-    .select({ status: channelConnections.status, connections: count() })
+    .select({
+      status: channelConnections.status,
+      connections: count(),
+      alert: sql<boolean>`bool_or(${channelConnections.closeoutAlerted})`,
+    })
     .from(channelConnections)
     .where(eq(channelConnections.accountId, account.id))
     .groupBy(channelConnections.status);
 
   const of = (status: string) => rows.find((row) => row.status === status)?.connections ?? 0;
 
-  if (of('failing')) return { state: 'attention' as const, count: of('active') };
+  if (of('failing') || rows.some((row) => row.alert))
+    return { state: 'attention' as const, count: of('active') };
 
   if (of('active')) return { state: 'connected' as const, count: of('active') };
 

@@ -39,7 +39,11 @@ const groupOf = (row: StoredBooking, held: Held[]) =>
  * that renames its rooms (Channex does on every CRS edit) takes the live reservations left over,
  * in order, so the guest keeps one reservation number, folio and room.
  */
-const pairRooms = (connectionId: string, rooms: ChannelRoom[], held: Held[]) => {
+export const pairRooms = <Kept extends Pick<Held, 'id' | 'key' | 'status'>>(
+  connectionId: string,
+  rooms: ChannelRoom[],
+  held: Kept[],
+) => {
   const keyed = new Map(held.map((one) => [one.key, one]));
   const byKey = rooms.map((room) => keyed.get(roomKey(connectionId, room)));
   const taken = new Set(byKey.flatMap((one) => (one ? [one.id] : [])));
@@ -51,7 +55,7 @@ const pairRooms = (connectionId: string, rooms: ChannelRoom[], held: Held[]) => 
   }));
 };
 
-type Pair = ReturnType<typeof pairRooms>[number];
+type Pair = ReturnType<typeof pairRooms<Held>>[number];
 
 /** Applies one room of a live booking: books it, changes its reservation or cancels it. */
 const applyRoom = async (tx: Tx, sale: Sale, { room, reservation }: Pair) => {

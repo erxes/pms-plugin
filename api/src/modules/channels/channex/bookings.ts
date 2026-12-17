@@ -157,6 +157,63 @@ export const revision = async (account: Account, revisionId: string) => {
   return revisionOf(answer.data);
 };
 
+/** A booking as Channex lists it: its newest revision, under the booking's own id. */
+const Booking = z.looseObject({ id: z.string(), revision_id: z.string() });
+
+const listedRevision = ({ attributes }: z.infer<typeof Raw>) => {
+  const parsed = Booking.safeParse(attributes);
+
+  if (!parsed.success) throw new ChannelError('Channex listed a booking without its id', 'refused');
+  const { id, revision_id: revisionId, ...rest } = parsed.data;
+
+  return revisionOf({ attributes: { ...rest, id: revisionId, booking_id: id } });
+};
+
+export const booking = async (account: Account, id: string) => {
+  try {
+    const answer = await send(account, `/bookings/${encodeURIComponent(id)}`, One);
+
+    return listedRevision(answer.data);
+  } catch (error) {
+    if (error instanceof ChannelError && error.status === 404) return null;
+    throw error;
+  }
+};
+
+const PAGE = 100;
+
+/** Pages through the property's bookings arriving in the range; each as its newest revision. */
+export const bookings = async (
+  account: Account,
+  externalPropertyId: string,
+  range: { from: string; to: string },
+) => {
+  const revisions: Revision[] = [];
+
+  const readPage = async (page: number): Promise<Revision[]> => {
+    const query = new URLSearchParams({
+      'filter[property_id]': externalPropertyId,
+      'filter[arrival_date][gte]': range.from,
+      'filter[arrival_date][lte]': range.to,
+      'pagination[page]': String(page),
+      'pagination[limit]': String(PAGE),
+    });
+
+    const answer = await send(account, `/bookings?${query.toString()}`, Many);
+
+    revisions.push(...answer.data.map(listedRevision));
+
+    if (answer.data.length < PAGE) return revisions;
+
+    if (page >= 100)
+      throw new ChannelError('Too many bookings. Choose a shorter period.', 'refused');
+
+    return readPage(page + 1);
+  };
+
+  return readPage(1);
+};
+
 export const ack = async (account: Account, revisionId: string) => {
   await send(account, `/booking_revisions/${encodeURIComponent(revisionId)}/ack`, Acked, {
     method: 'POST',
@@ -169,10 +226,10 @@ export const inbound = (body: unknown): Inbound | null => {
   if (!parsed.success) return null;
   const { event, payload } = parsed.data;
   const externalPropertyId = parsed.data.property_id ?? null;
-  const booking = BookingEvent.safeParse(payload);
+  const bookingEvent = BookingEvent.safeParse(payload);
 
-  if (event.startsWith('booking') && booking.success) {
-    return { kind: 'booking', revisionId: booking.data.revision_id, externalPropertyId };
+  if (event.startsWith('booking') && bookingEvent.success) {
+    return { kind: 'booking', revisionId: bookingEvent.data.revision_id, externalPropertyId };
   }
 
   return {
