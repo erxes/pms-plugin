@@ -39,7 +39,8 @@ export const websiteMember = (orgId: string, plan: Plan = READING): PluginMember
   permissions: WEBSITE_CAN,
   can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
   ...plan,
-  tier: 'pro',
+  // Free keeps its tier so its record limits hold; the website's permissions need no tier.
+  tier: plan.tier === 'free' ? 'free' : 'pro',
   canChange: () => plan.access !== 'read_only',
 });
 

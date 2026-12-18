@@ -1,17 +1,15 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { type Permission, PERMISSIONS } from '#/core.ts';
 
-/**
- * Core's names for the marketplace's tiers: `free` (erxes.io) and `starter` (new.erxes.io) are
- * Starter, then Plus and Pro.
- */
+/** The marketplace's tiers: Free, Starter, then Plus and Pro. */
 type Tier = NonNullable<PluginMember['tier']>;
 
-/** The tiers above Starter, by their marketplace names. */
+/** The tiers above Free and Starter, by their marketplace names. */
 export const HIGHER_TIERS = { plus: 'Plus', pro: 'Pro' } as const;
 
 type PaidTier = keyof typeof HIGHER_TIERS;
 
+/** Free has Starter's features; `limits.ts` caps how many records it holds. */
 const RANK: Record<Tier, number> = { free: 0, starter: 0, plus: 1, pro: 2 };
 
 const P = PERMISSIONS;
@@ -21,14 +19,14 @@ const P = PERMISSIONS;
  * rates, reservations, stays, guests, folios, payments, settings, MTO) comes with every tier.
  */
 const NEEDS: Partial<Record<Permission, PaidTier>> = {
-  [P.housekeepingView]: 'plus',
-  [P.housekeepingManage]: 'plus',
-  [P.housekeepingWork]: 'plus',
-  [P.housekeepingInspect]: 'plus',
-  [P.maintenanceView]: 'plus',
-  [P.maintenanceManage]: 'plus',
-  [P.maintenanceWork]: 'plus',
-  [P.maintenanceClose]: 'plus',
+  [P.housekeepingView]: 'pro',
+  [P.housekeepingManage]: 'pro',
+  [P.housekeepingWork]: 'pro',
+  [P.housekeepingInspect]: 'pro',
+  [P.maintenanceView]: 'pro',
+  [P.maintenanceManage]: 'pro',
+  [P.maintenanceWork]: 'pro',
+  [P.maintenanceClose]: 'pro',
   [P.serviceView]: 'plus',
   [P.serviceManage]: 'plus',
   [P.serviceWork]: 'plus',
@@ -59,7 +57,7 @@ export const tierMissing = (member: PluginMember, action: string): PaidTier | nu
 
   if (!needed) return null;
 
-  return RANK[member.tier ?? 'free'] >= RANK[needed] ? null : needed;
+  return RANK[member.tier ?? 'starter'] >= RANK[needed] ? null : needed;
 };
 
 /** The member as their plan limits them: `can` refuses what their tier does not include. */

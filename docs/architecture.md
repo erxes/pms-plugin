@@ -77,29 +77,27 @@ An organisation can run several properties. Every record a property owns carries
 
 ## Plan tiers
 
-On erxes.io an organisation buys PMS as Starter, Plus or Pro (core's `free`, `plus`, `pro`).
+An organisation on erxes.io starts on Free, and on new.erxes.io buys Starter; both then buy Plus
+or Pro (core's `free`, `starter`, `plus`, `pro`).
 `modules/access/services/tiers.ts` names the tier each paid permission needs; a member's role
 grants a permission only when the tier includes it, so `settings.me` leaves it out, the UI hides
 its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 
-- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments, MTO.
-- **Plus:** adds housekeeping, maintenance, room service and reports.
-- **Pro:** adds the channel manager and restaurant.
+- **Free and Starter:** properties, rooms, rates, reservations, front desk, guests, folios,
+  payments, MTO. Starter holds 1 property. Free holds 1 property and 3 each of room types, rooms,
+  rate plans and reservations, website bookings too. Archived and cancelled records count.
+  Adding past that answers 402 `PLAN_LIMIT` with the tier that holds more
+  (`modules/access/services/limits.ts`).
+- **Plus:** holds 5 properties; adds room service and reports.
+- **Pro:** any number of properties; adds housekeeping, maintenance, the channel manager and
+  restaurant.
 
 Self-hosted installations get everything.
 
-On SaaS, Starter opens only with an active MTO membership. While the organisation is on Starter
-(or has no tier) and MTO does not answer `active: true` to `GET /membership` (or there is no MTO
-code), every member procedure but `mto.*` and `settings.me` answers 402 `MEMBERSHIP_REQUIRED`
-(`lockable(isLocked)` around the router, `modules/access/services/lock.ts`). Plus or Pro, or an
-active membership, opens it; the tier limits above still apply. The answer is kept five minutes
-per organisation; when MTO does not answer, the last one stands, else the organisation is not a
-member. `mto.membership` and connecting or removing the code refresh it. Website, portal and
-Channex routes, MTO's provisioning, health and jobs are not members' calls and never lock.
-The staff app's token carries no tier, so PMS takes it from core's plan with `access`.
-`settings.me` says `locked`; the UI then shows a lock on every sidebar page and on Settings,
-and a notice instead of each page, with links to Membership registration and core's
-Settings › Plan, and `/pms` opens on Membership registration.
+The MTO membership never locks PMS: what a SaaS organisation may use is set by its tier above,
+including the free workspaces MTO creates for its members. The membership opens only the МТО
+group's member pages. The staff app's token carries no tier, so PMS takes it
+from core's plan with `access`.
 
 ## Rules the code keeps
 

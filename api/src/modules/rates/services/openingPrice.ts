@@ -4,6 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { ratePlans, rates } from '#/db/schema/rates.ts';
 import { found } from '#/lib/errors.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 /**
  * The plan a new room type's first price goes in: the property's oldest plan with its own prices,
@@ -18,6 +19,8 @@ const planFor = async (tx: Tx, member: PluginMember, propertyId: string) => {
     .limit(1);
 
   if (plan) return plan;
+
+  await assertPlanRoom(tx, member, 'rate_plan');
 
   const [saved] = await tx
     .insert(ratePlans)

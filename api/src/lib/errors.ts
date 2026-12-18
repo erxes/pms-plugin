@@ -1,50 +1,7 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { type ErrorMap, ORPCError } from '@orpc/server';
 import { z } from 'zod';
-
-/** What `NOT_FOUND` names as missing. */
-export const RECORDS = [
-  'property',
-  'room_type',
-  'room',
-  'rate_plan',
-  'price',
-  'reservation',
-  'group',
-  'note',
-  'tag',
-  'booking',
-  'stay',
-  'folio',
-  'charge',
-  'payment',
-  'guest',
-  'customer',
-  'product',
-  'task',
-  'maintenance_order',
-  'hold',
-  'block',
-  'settings',
-  'receipt',
-  'service',
-  'service_order',
-  'outlet',
-  'outlet_item',
-  'outlet_hall',
-  'outlet_table',
-  'table_booking',
-  'check',
-  'check_line',
-  'restriction',
-  'channel_account',
-  'channel_connection',
-  'channel_booking',
-  'cash_drawer',
-  'shift',
-] as const;
-
-export type RecordKind = (typeof RECORDS)[number];
+import { RECORDS, type RecordKind } from './records.ts';
 
 const Field = (...fields: [string, ...string[]]) => z.object({ field: z.enum(fields) });
 
@@ -60,7 +17,14 @@ export const ERRORS = {
   PROPERTY_ACCESS: { status: 403, data: z.object({ propertyId: z.string().nullable() }) },
   READ_ONLY: { status: 402 },
   PLAN_REQUIRED: { status: 402, data: z.object({ tier: z.enum(['plus', 'pro']) }) },
-  MEMBERSHIP_REQUIRED: { status: 402 },
+  PLAN_LIMIT: {
+    status: 402,
+    data: z.object({
+      record: z.enum(RECORDS),
+      max: z.int(),
+      tier: z.enum(['starter', 'plus', 'pro']),
+    }),
+  },
   BANK_ACCOUNT_CHANGED: { status: 409 },
   API_OFF: { status: 403 },
   BOOKING_OFF: { status: 403 },

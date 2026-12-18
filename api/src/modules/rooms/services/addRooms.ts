@@ -4,6 +4,7 @@ import type { Tx } from '#/db/client.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { fail } from '#/lib/errors.ts';
 import { lockRoomTypes } from '#/modules/inventory/availability.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 export const RoomNumber = z.string().trim().min(1).max(30);
 
@@ -30,6 +31,7 @@ export const addRooms = async (tx: Tx, member: PluginMember, place: Place, numbe
   }
 
   await lockRoomTypes(tx, [place.roomTypeId]);
+  await assertPlanRoom(tx, member, 'room', numbers.length);
 
   const saved = await tx
     .insert(rooms)
