@@ -1,11 +1,6 @@
-import { IconCalendarEvent, IconTags } from '@tabler/icons-react';
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
-import {
-  badgeVariants,
-  type RecordTableColumnDef,
-  type TListFilterField,
-  useOpenRecord,
-} from 'erxes-ui';
+import { IconCalendarEvent } from '@tabler/icons-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import { badgeVariants, type RecordTableColumnDef, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName, Money, RowButton, Stay } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
@@ -15,80 +10,15 @@ import { useAccess } from '~/lib/access.tsx';
 import type { ReservationTagged } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { daysBetween } from '@pms/api/dates';
-import { useLabel, useOptions } from '~/lib/format.ts';
+import { useLabel } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
-import { CHANNELS, STATUSES } from '@/reservations/constants/options.ts';
+import { useReservationFields } from '@/reservations/hooks/useReservationFields.ts';
 import { TagDot } from '@/reservations/components/tags/TagSwatch.tsx';
 
 const TYPE = RECORDS.reservation.type;
-
-const useRoomTypeField = (propertyId: string, enabled: boolean): TListFilterField => {
-  const { t } = useTranslation('pms');
-  const { data } = useQuery(orpc.roomType.list.queryOptions({ input: { propertyId }, enabled }));
-
-  return {
-    path: 'subject.roomTypeId',
-    label: t('Room type'),
-    type: 'select',
-    icon: FIELD_ICONS.roomType,
-    options: (data?.items ?? []).map((type) => ({
-      value: type.id,
-      label: type.name,
-    })),
-  };
-};
-
-const text = (name: string, title: string, icon: TListFilterField['icon']): TListFilterField => ({
-  path: `subject.${name}`,
-  label: title,
-  type: 'text',
-  icon,
-});
-
-const date = (name: string, title: string): TListFilterField => ({
-  path: `subject.${name}`,
-  label: title,
-  type: 'date',
-  icon: FIELD_ICONS.date,
-});
-
-const useFields = (propertyId: string, enabled: boolean): TListFilterField[] => {
-  const { t } = useTranslation('pms');
-
-  const options = useOptions();
-
-  return [
-    text('number', t('Number'), FIELD_ICONS.number),
-    text('guestName', t('Guest'), FIELD_ICONS.guests),
-    text('customerName', t('Booked by'), FIELD_ICONS.customer),
-    useRoomTypeField(propertyId, enabled),
-    { path: 'subject.tagIds', label: t('Tags'), type: 'tags', icon: IconTags },
-    {
-      path: 'subject.status',
-      label: t('Status'),
-      type: 'select',
-      icon: FIELD_ICONS.status,
-      options: options(STATUSES),
-    },
-    {
-      path: 'subject.channel',
-      label: t('Channel'),
-      type: 'select',
-      icon: FIELD_ICONS.type,
-      options: options(CHANNELS),
-    },
-    date('checkIn', t('Check-in')),
-    date('checkOut', t('Check-out')),
-    text('roomNumber', t('Room'), FIELD_ICONS.room),
-    text('groupName', t('Group'), FIELD_ICONS.guests),
-    text('externalReference', t('Reference'), FIELD_ICONS.code),
-    date('createdAt', t('Created')),
-    { path: 'subject.archived', label: t('Archived'), type: 'boolean', icon: FIELD_ICONS.status },
-  ];
-};
 
 const BookingGuest = ({ row }: { row: ReservationTagged }) => {
   const { t } = useTranslation('pms');
@@ -198,7 +128,7 @@ export const ReservationsPage = () => {
       allLabel={t('All reservations')}
       recordType={TYPE}
       id="pms-reservations"
-      fields={useFields(filters.propertyId, ready)}
+      fields={useReservationFields(filters.propertyId, ready)}
       tags={orpc.reservation.listTags.queryOptions({ input: {} })}
       count={totalOf(reservations.data)}
       action={

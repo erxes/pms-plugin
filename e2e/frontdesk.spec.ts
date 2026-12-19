@@ -4,12 +4,20 @@ import { action, book } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-/** A front desk queue and its count. */
+/** A front desk queue and its count, in the list's bar. */
 const tab = (page: Page, title: string) =>
-  page.getByRole('tab', { name: new RegExp(String.raw`^${title}\s*\d+$`, 'u') });
+  page.getByRole('button', { name: new RegExp(String.raw`^${title}\s*\d+$`, 'u') });
 
 const list = (page: Page, title: string) =>
-  page.getByRole('tabpanel', { name: new RegExp(`^${title}`, 'u') });
+  page.getByRole('region', { name: new RegExp(`^${title}`, 'u') });
+
+/** Narrows every queue by guest name through core's filter bar. */
+const filterByGuest = async (page: Page, value: string) => {
+  await page.getByRole('button', { name: 'Шүүлтүүр', exact: true }).click();
+  await page.getByRole('option', { name: 'Зочин', exact: true }).click();
+  await page.getByRole('dialog').getByRole('textbox', { name: 'Утга' }).fill(value);
+  await page.keyboard.press('Enter');
+};
 
 const bookingPanel = (page: Page, number: string) =>
   page.getByRole('complementary').filter({ hasText: number });
@@ -129,14 +137,12 @@ test('the arrival queue opens check-in directly and moves the guest in house', a
 
   await expect(tab(page, 'Ирэлт')).toContainText('1');
   await expect(arrivals).toContainText('Сараа Дорж');
-  const search = page.getByRole('searchbox', { name: 'Зочны нэр, өрөө, захиалгын дугаараар хайх' });
-
-  await search.fill('Тохирохгүй нэр');
+  await filterByGuest(page, 'Тохирохгүй нэр');
   await expect(tab(page, 'Ирэлт')).toContainText('0');
-  await expect(arrivals).toContainText('Хайлтад тохирох захиалга алга');
-  await search.fill(reservation.number.toLowerCase());
+  await expect(arrivals).toContainText('Эдгээр шүүлтүүрт тохирох захиалга алга');
+  await arrivals.getByRole('button', { name: 'Шүүлтүүр цэвэрлэх' }).click();
   await expect(arrivals).toContainText('Сараа Дорж');
-  await search.clear();
+  await expect(page).not.toHaveURL(/advanced=/u);
   await tab(page, 'Буудалд байгаа').click();
   await expect(inHouse).toContainText('Буудалд зочин алга');
   await tab(page, 'Хоцорсон ирэлт').click();
@@ -267,8 +273,10 @@ test('an expired arrival can be marked no-show from the overdue queue', async ({
   await overdueTab.click();
   const overdue = list(page, 'Хоцорсон ирэлт');
 
+  await expect(overdue).toContainText('Байрлах хугацаа нь дууссан');
   await expect(overdue).toContainText('Бүртгэх хугацаа дууссан');
   await expect(action(overdue, 'Бүртгэх')).toBeHidden();
+  await expect(action(overdue, 'Байрлалт өөрчлөх')).toBeVisible();
   await action(overdue, 'Ирээгүй').click();
   const panel = bookingPanel(page, reservation.number);
   const stay = panel.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' });

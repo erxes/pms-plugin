@@ -1,199 +1,189 @@
-import { IconSearch } from '@tabler/icons-react';
-import { Button, Card, cn, Input, RecordList, Tabs, useFormat } from 'erxes-ui';
-import { useId, useState } from 'react';
+import { memberQueries } from '@erxes/core-contract/client';
+import {
+  cn,
+  ListFilter,
+  ListFilterEmpty,
+  RecordList,
+  type RecordListGroup,
+  ScrollArea,
+  TabButton,
+  useFormat,
+  ViewBar,
+} from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
+import { ARRIVALS, OVERDUE, type Queue, QUEUES } from '@/frontdesk/constants/queues.ts';
 import type { Board } from '@/frontdesk/types/board.ts';
-import { type Queue, QUEUES } from '@/frontdesk/constants/queues.ts';
+import { useReservationFields } from '@/reservations/hooks/useReservationFields.ts';
 import { Blank } from '~/components/Blank.tsx';
 import { useAccess } from '~/lib/access.tsx';
+import { orpc } from '~/orpc.ts';
+import { DeskNoShowBar } from './DeskNoShowBar.tsx';
 import { type DeskAccess, type DeskBooking, DeskRow } from './DeskRow.tsx';
 
-const matches = (row: DeskBooking, term: string) =>
-  [row.number, row.guestName, row.groupName, row.customerName, row.roomNumber].some((value) =>
-    value?.toLowerCase().includes(term),
-  );
+/** The queues already sort bookings by status, and archived ones never reach the desk. */
+const NOT_ON_DESK = new Set(['subject.status', 'subject.archived']);
+
+type QueueKey = Queue['key'];
+
+const useGroups = (
+  queue: Queue,
+  rows: DeskBooking[],
+  today: string,
+): RecordListGroup<DeskBooking>[] => {
+  const { t } = useTranslation('pms');
+
+  if (queue.key !== 'overdue') return [{ id: queue.key, label: t(queue.name), rows }];
+
+  // A stay that has ended can no longer check in: it is marked a no-show or moved to new dates.
+  return [
+    {
+      id: 'overdue-ended',
+      label: t('desk-stay-ended', 'Stay ended'),
+      rows: rows.filter((row) => row.checkOut <= today),
+    },
+    {
+      id: 'overdue-due',
+      label: t('desk-can-arrive', 'Can still check in'),
+      rows: rows.filter((row) => row.checkOut > today),
+    },
+  ].filter((group) => group.rows.length > 0);
+};
 
 const QueueRows = ({
-  rows,
   queue,
-  searching,
+  rows,
   today,
   access,
+  propertyId,
 }: {
-  rows: DeskBooking[];
   queue: Queue;
-  searching: boolean;
+  rows: DeskBooking[];
   today: string;
   access: DeskAccess;
+  propertyId: string;
 }) => {
   const { t } = useTranslation('pms');
-  const id = useId();
+  const groups = useGroups(queue, rows, today);
+  const picks = queue.key === 'overdue' && access.noShow;
 
-  if (!rows.length && searching) {
+  if (!rows.length) {
     return (
-      <Blank
-        icon={IconSearch}
-        title={t('No reservations match your search')}
-        hint={t('Try another guest name, room or booking number.')}
+      <ListFilterEmpty
+        records={t('records-reservations', 'reservations')}
+        fallback={<Blank icon={queue.icon} title={t(queue.empty)} hint={t(queue.hint)} />}
       />
     );
   }
 
-  if (!rows.length) return <Blank icon={queue.icon} title={t(queue.empty)} hint={t(queue.hint)} />;
-
   return (
-    <RecordList.Provider listId={id}>
+    <RecordList.Provider listId={`pms-desk-${queue.key}`}>
       <RecordList
-        groups={[{ id, label: t(queue.name), rows }]}
+        groups={groups}
         rowId={(row) => row.id}
         rowLabel={(row) => row.number}
-        grouped={false}
-        selectable={false}
+        grouped={queue.key === 'overdue'}
+        selectable={picks}
         className="[&_[data-record-row]]:h-auto"
         renderRow={(row) => <DeskRow row={row} today={today} access={access} />}
       />
+      {picks && <DeskNoShowBar rows={rows} propertyId={propertyId} />}
     </RecordList.Provider>
   );
 };
 
-const QueueTabs = ({ queues }: { queues: (Queue & { rows: DeskBooking[] })[] }) => {
+const QueueTabs = ({
+  queues,
+  current,
+  onPick,
+}: {
+  queues: (Queue & { rows: DeskBooking[] })[];
+  current: QueueKey;
+  onPick: (key: QueueKey) => void;
+}) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
 
-  return (
-    <div className="px-3 pt-3 sm:px-4">
-      <Tabs.List
-        variant="segment"
-        aria-label={t('Front desk')}
-        className="grid w-full grid-cols-2 @xl:grid-cols-4"
+  return queues.map(({ key, name, icon: QueueIcon, rows }) => (
+    <TabButton
+      key={key}
+      type="button"
+      active={key === current}
+      aria-current={key === current ? 'page' : undefined}
+      onClick={() => onPick(key)}
+    >
+      <QueueIcon aria-hidden />
+      {t(name)}
+      <span
+        className={cn(
+          'font-semibold tabular-nums',
+          key === 'overdue' && rows.length > 0 && 'text-warning-text',
+        )}
       >
-        {queues.map(({ key, name, icon: QueueIcon, rows }) => (
-          <Tabs.Trigger key={key} value={key} className="min-w-0">
-            <span className="flex w-full items-center gap-1.5 py-1 text-start whitespace-normal">
-              <QueueIcon className="size-4 shrink-0" aria-hidden />
-              <span className="min-w-0 flex-1 leading-tight">{t(name)}</span>
-              <span
-                className={cn(
-                  'text-lg leading-none font-semibold tabular-nums',
-                  key === 'overdue' && rows.length > 0 ? 'text-warning-text' : 'text-foreground',
-                )}
-              >
-                {format.number(rows.length)}
-              </span>
-            </span>
-          </Tabs.Trigger>
-        ))}
-      </Tabs.List>
-    </div>
-  );
+        {format.number(rows.length)}
+      </span>
+    </TabButton>
+  ));
 };
 
-const DeskSearch = ({
-  search,
-  onSearch,
-  filtered,
-}: {
-  search: string;
-  onSearch: (value: string) => void;
-  filtered: boolean;
-}) => {
+/**
+ * Today's arrivals, overdue arrivals, guests in house and departures: the queues sit in the
+ * list's bar, and its filter narrows every queue at once.
+ */
+export const DeskBoard = ({ board, propertyId }: { board: Board; propertyId: string }) => {
   const { t } = useTranslation('pms');
-  const [, setParams] = useSearchParams();
-  const searchLabel = t('Search by guest, room or booking number');
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-3 py-3 sm:px-4">
-      <Input
-        type="search"
-        aria-label={searchLabel}
-        placeholder={searchLabel}
-        className="max-w-sm"
-        value={search}
-        onChange={(event) => onSearch(event.target.value)}
-      />
-      {filtered && (
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() =>
-            setParams(
-              (next) => {
-                next.delete('rooms');
-
-                return next;
-              },
-              { replace: true },
-            )
-          }
-        >
-          {t('desk-clear-unassigned', 'Without a room · Clear')}
-        </Button>
-      )}
-    </div>
-  );
-};
-
-export const DeskBoard = ({ board }: { board: Board }) => {
   const { can, readOnly } = useAccess();
-  const [search, setSearch] = useState('');
-  const [initialQueue] = useState(() => (board.overdue.length ? 'overdue' : 'arrivals'));
+  const [initial] = useState<Queue>(() => (board.overdue.length ? OVERDUE : ARRIVALS));
   const [params, setParams] = useSearchParams();
-  const term = search.trim().toLowerCase();
-  const selected = QUEUES.find(({ key }) => key === params.get('queue'))?.key;
-  const unassigned = params.get('rooms') === 'unassigned';
-  const current = selected ?? initialQueue;
+  const shown = QUEUES.find(({ key }) => key === params.get('queue')) ?? initial;
+  const fields = useReservationFields(propertyId, true);
 
   const access = {
     stay: !readOnly && can('pms.stay.manage'),
     noShow: !readOnly && can('pms.reservation.cancel'),
-    guests: !readOnly && can('pms.reservation.manage'),
+    manage: !readOnly && can('pms.reservation.manage'),
     folio: can('pms.folio.view'),
   };
 
-  const queues = QUEUES.map((queue) => ({
-    ...queue,
-    rows: board[queue.key].filter(
-      (row) =>
-        (!term || matches(row, term)) && (queue.key !== 'arrivals' || !unassigned || !row.roomId),
-    ),
-  }));
+  const queues = QUEUES.map((queue) => ({ ...queue, rows: board[queue.key] }));
+
+  const pick = (key: QueueKey) =>
+    setParams(
+      (next) => {
+        next.set('queue', key);
+
+        return next;
+      },
+      { replace: true },
+    );
 
   return (
-    <Card className="@container min-w-0">
-      <Tabs
-        value={current}
-        onValueChange={(value) => {
-          if (typeof value !== 'string') return;
-
-          setParams(
-            (next) => {
-              next.set('queue', value);
-
-              return next;
-            },
-            { replace: true },
-          );
-        }}
+    <>
+      <ViewBar
+        allLabel={t('Front desk')}
+        tabs={<QueueTabs queues={queues} current={shown.key} onPick={pick} />}
       >
-        <QueueTabs queues={queues} />
-        <DeskSearch
-          search={search}
-          onSearch={setSearch}
-          filtered={unassigned && current === 'arrivals'}
+        <ListFilter
+          id="pms-desk"
+          fields={fields.filter((field) => !NOT_ON_DESK.has(field.path))}
+          members={memberQueries}
+          tags={orpc.reservation.listTags.queryOptions({ input: {} })}
+          totalCount={board[shown.key].length}
         />
-        {queues.map((queue) => (
-          <Tabs.Content key={queue.key} value={queue.key}>
-            <QueueRows
-              rows={queue.rows}
-              queue={queue}
-              searching={Boolean(term)}
-              today={board.today}
-              access={access}
-            />
-          </Tabs.Content>
-        ))}
-      </Tabs>
-    </Card>
+      </ViewBar>
+      <ScrollArea className="@container min-h-0 flex-1">
+        <section aria-label={t(shown.name)} className="p-3">
+          <QueueRows
+            key={shown.key}
+            queue={shown}
+            rows={board[shown.key]}
+            today={board.today}
+            access={access}
+            propertyId={propertyId}
+          />
+        </section>
+      </ScrollArea>
+    </>
   );
 };
