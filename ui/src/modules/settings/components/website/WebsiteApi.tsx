@@ -125,6 +125,11 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
       </div>
       <div className="flex flex-col gap-2">
         <span className="text-sm font-medium">{t('What the website can do')}</span>
+        {!access.enabled && (
+          <span className="text-xs text-muted-foreground">
+            {t('website-off-access-hint', 'Turn the API on to choose.')}
+          </span>
+        )}
         <ul className="flex flex-col divide-y rounded-md border">
           {WEBSITE_GROUPS.map((group) => (
             <CheckRow
@@ -132,7 +137,7 @@ const AccessRows = ({ access, propertyId }: { access: Access; propertyId: string
               label={groups[group].name}
               hint={groups[group].hint}
               checked={access.access.includes(group)}
-              disabled={update.isPending}
+              disabled={!access.enabled || update.isPending}
               onChange={(on) => toggleGroup(group, on)}
             />
           ))}
