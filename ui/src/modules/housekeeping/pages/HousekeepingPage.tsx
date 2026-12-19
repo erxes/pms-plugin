@@ -103,7 +103,7 @@ const useColumns = (
     )),
     column<Task>('assignee', t('Assignee'), FIELD_ICONS.member, 160, (row) => (
       <RecordTableInlineCell>
-        <MemberName id={row.assigneeId} />
+        <MemberName id={row.assigneeId} short />
       </RecordTableInlineCell>
     )),
     column<Task>(

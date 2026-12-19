@@ -110,7 +110,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
     )),
     column<Order>('assignee', t('Assignee'), FIELD_ICONS.member, 140, (row) => (
       <RecordTableInlineCell>
-        <MemberName id={row.assigneeId} />
+        <MemberName id={row.assigneeId} short />
       </RecordTableInlineCell>
     )),
     column<Order>('planned', t('Planned'), FIELD_ICONS.date, 160, (row) => (

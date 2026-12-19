@@ -33,7 +33,7 @@ export const TasksCommandBar = ({ rows, propertyId }: { rows: Task[]; propertyId
           value={null}
           members={memberQueries}
           placeholder={t('Assign to')}
-          noneLabel={t('Nobody')}
+          noneLabel={t('Unassigned')}
           disabled={assign.isPending}
           onValueChange={(assigneeId) => assign.mutate({ propertyId, ids, assigneeId })}
         />
