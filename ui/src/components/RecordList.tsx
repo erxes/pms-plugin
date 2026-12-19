@@ -202,7 +202,7 @@ const MoreCell = ({
                 onOpen();
               }}
             >
-              <IconExternalLink /> {t('Open')}
+              <IconExternalLink /> {t('open-record', 'Open')}
             </Command.Item>
             {Actions && open && (
               <RowMenuClose value={() => setOpen(false)}>

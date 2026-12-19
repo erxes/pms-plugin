@@ -104,9 +104,7 @@ test('a new room type gets a price in a new rate plan that starts live', async (
   await prices.getByRole('spinbutton', { name: 'Шөнөд' }).fill('200000');
   await expectMongolian(prices);
   await prices.getByRole('button', { name: 'Үнэ нэмэх' }).click();
-  await expect(prices.getByRole('listitem').filter({ hasText: 'Люкс' })).toContainText(
-    '200,000.00',
-  );
+  await expect(prices.getByRole('listitem').filter({ hasText: 'Люкс' })).toContainText('200,000 ₮');
 
   // The plan prices a stay in the new room type now, in the currency's smallest unit.
   const plan = (await pms.ratePlan.list({ propertyId: hotel.property.id })).items.find(

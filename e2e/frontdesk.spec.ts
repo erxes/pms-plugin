@@ -203,15 +203,15 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
   const inHouse = list(page, 'Буудалд байгаа');
 
   await expect(inHouse).toContainText(alternative.number);
-  await expect(inHouse).toContainText('MNT 150,000.00');
+  await expect(inHouse).toContainText('150,000 ₮');
   await action(inHouse, 'Гаргах').click();
-  await expect(stay).toContainText('MNT 150,000.00');
+  await expect(stay).toContainText('150,000 ₮');
   await action(stay, 'Төлбөр бүртгэх').click();
   await stay.getByRole('spinbutton', { name: 'Дүн' }).fill('50000');
   await action(stay, 'Төлбөр бүртгэх').click();
   // The payment's confirmation, with its eBarimt: Done goes back to the check-out.
   await action(stay, 'Дууссан').click();
-  await expect(stay).toContainText('MNT 100,000.00');
+  await expect(stay).toContainText('100,000 ₮');
 
   await action(stay, 'Төлбөр бүртгэх').click();
   await expect(stay.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000.00');

@@ -39,7 +39,7 @@ test('every column of the list fits a 1280px screen, down to the total', async (
   await expect(page.getByRole('heading', { name: reservation.number })).toBeVisible();
   await expect(table.getByRole('columnheader', { name: 'Дугаар' })).toBeInViewport();
   await expect(table.getByRole('columnheader', { name: 'Нийт' })).toBeInViewport({ ratio: 1 });
-  await expect(table.getByText(/300,000\.00/u)).toBeInViewport({ ratio: 1 });
+  await expect(table.getByText(/300,000\s*₮/u)).toBeInViewport({ ratio: 1 });
   await expect(table.getByText(tag.name, { exact: true })).toBeInViewport();
 });
 
@@ -78,7 +78,7 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await expect(detail).toContainText(hotel.property.name);
   await expect(detail).toContainText('Болд Бат');
   await expect(detail).toContainText('201');
-  await expect(detail).toContainText('MNT 150,000.00');
+  await expect(detail).toContainText('150,000 ₮');
   await expect(detail).toContainText('Орой ирнэ');
   await expectAccessible(page);
   await expectMongolian(page);
@@ -107,7 +107,7 @@ test('the booking shows rates for one room type and keeps the selected offer', a
 
   await expect(standard.getByRole('radio', { name: /Үндсэн үнэ/u })).toBeChecked();
   await expect(alternate).toContainText('Эхлэх үнэ');
-  await expect(alternate).toContainText('250,000.00');
+  await expect(alternate).toContainText('250,000 ₮');
   await alternate.click();
   await expect(standard).toBeHidden();
   await familyRates.getByText('Үндсэн үнэ', { exact: true }).click();
@@ -121,7 +121,7 @@ test('the booking shows rates for one room type and keeps the selected offer', a
   const review = page.locator('form').filter({ hasText: 'Зочин ба өрөө' });
 
   await expect(review).toContainText('Гэр бүлийн өрөө');
-  await expect(review).toContainText('250,000.00');
+  await expect(review).toContainText('250,000 ₮');
 });
 
 test('the reservation shows the stay and opens its folio in one step', async ({
@@ -138,8 +138,8 @@ test('the reservation shows the stay and opens its folio in one step', async ({
   await expect(detail).toContainText('Сараа Дорж');
   await expect(detail).toContainText(/Шөнө\s*2/);
   await expect(detail).toContainText(/Өрөө\s*201/);
-  await expect(detail).toContainText(/Үлдэгдэл\s*MNT\s0\.00/);
-  await expect(detail).toContainText(/Нийт\s*MNT\s300,000\.00/);
+  await expect(detail).toContainText(/Үлдэгдэл\s*0\s*₮/);
+  await expect(detail).toContainText(/Нийт\s*300,000\s*₮/);
   await expect(detail.getByText('Урьдчилгаа', { exact: true })).toBeHidden();
   await action(detail, 'Үнийн задаргаа').click();
   await expect(detail.getByText('Урьдчилгаа', { exact: true })).toBeVisible();
@@ -164,7 +164,7 @@ test('the desk extends a stay for two adults, and the price follows', async ({
 
   await expect(detail).toContainText(/Шөнө\s*3/);
   await expect(detail).toContainText(/Насанд хүрэгч\s*2/);
-  await expect(detail).toContainText(/Нийт\s*MNT\s450,000\.00/);
+  await expect(detail).toContainText(/Нийт\s*450,000\s*₮/);
   await expectAccessible(page);
 });
 
@@ -235,7 +235,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
 
   // The desk sees what is owed before checking out, and checks out once it is paid.
   await action(detail, 'Гаргах').click();
-  await expect(detail).toContainText(/Төлөх үлдэгдэл\s*MNT\s150,000\.00/);
+  await expect(detail).toContainText(/Төлөх үлдэгдэл\s*150,000\s*₮/);
   await expectMongolian(detail);
 
   const { folio } = await pms.reservation.get({ id: reservation.id });
@@ -246,7 +246,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
 
   await action(paid, 'Гаргах').click();
   await expect(paid).not.toContainText('Төлөх үлдэгдэл');
-  await expect(paid).toContainText(/Фолиогийн одоогийн үлдэгдэл\s*MNT\s0\.00/);
+  await expect(paid).toContainText(/Фолиогийн одоогийн үлдэгдэл\s*0\s*₮/);
   await paid.getByRole('button', { name: 'Гаргах', exact: true }).click();
   await expect(paid.getByRole('heading', { level: 2 })).toContainText('Гарсан');
   await expectAccessible(page);

@@ -1,6 +1,7 @@
 import { useNow } from '~/lib/useNow.ts';
 import { timeIn } from '@pms/api/dates';
-import { cn, useMoney, useOpenRecord } from 'erxes-ui';
+import { cn, useOpenRecord } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { RECORDS } from '~/lib/records.ts';
 import {
@@ -29,7 +30,7 @@ const useMarkText = (
   timezone: string,
 ) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const wait = useWaitText();
   const now = useNow();
   const [first] = checks;

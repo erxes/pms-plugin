@@ -12,9 +12,9 @@ const openFloor = async (page: Page) => {
 
 const expectFullscreenKeepsTicket = async (page: Page, ticket: Locator) => {
   await page.getByRole('button', { name: 'Бүтэн дэлгэц', exact: true }).click();
-  await expect(ticket).toContainText('MNT 21,000.00');
+  await expect(ticket).toContainText('21,000 ₮');
   await page.getByRole('button', { name: 'Бүтэн дэлгэцээс гарах' }).click();
-  await expect(ticket).toContainText('MNT 21,000.00');
+  await expect(ticket).toContainText('21,000 ₮');
 };
 
 const payWithCash = async (page: Page) => {
@@ -24,8 +24,8 @@ const payWithCash = async (page: Page) => {
   const pay = page.getByRole('complementary', { name: 'Чек', exact: true });
 
   await expectMongolian(pay);
-  await pay.getByRole('button', { name: 'MNT 50,000.00' }).click();
-  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*MNT\s29,000\.00/);
+  await pay.getByRole('button', { name: '50,000 ₮' }).click();
+  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*29,000\s*₮/);
   await expectAccessible(page);
   await saves(page, 'check/pay', pay.getByRole('button', { name: 'Төлбөр авах' }));
   await expect(pay).toContainText('Төлсөн');
@@ -92,7 +92,7 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await page.getByRole('button', { name: drinks.name }).click();
   await page.getByRole('button', { name: 'Бүгд' }).click();
   await page.getByRole('button', { name: /Цуйван/ }).click();
-  await expect(ticket).toContainText('MNT 21,000.00');
+  await expect(ticket).toContainText('21,000 ₮');
   await expectFullscreenKeepsTicket(page, ticket);
 
   // A note for the kitchen, with a tap.
@@ -122,7 +122,7 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
 
   await page.goto(`/pms/pos?property=${hotel.property.id}`);
   await openFloor(page);
-  await expect(two).toHaveAccessibleName('2: 1 чек, MNT 21,000.00');
+  await expect(two).toHaveAccessibleName('2: 1 чек, 21,000 ₮');
   await two.click();
 
   // 21 000 in cash from a 50 000 note: 29 000 back.

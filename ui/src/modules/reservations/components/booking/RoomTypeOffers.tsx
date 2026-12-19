@@ -1,5 +1,6 @@
 import { IconCheck } from '@tabler/icons-react';
-import { Accordion, Badge, Button, ChoiceboxGroup, Collapsible, useMoney } from 'erxes-ui';
+import { Accordion, Badge, Button, ChoiceboxGroup, Collapsible } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import type { Available, Offer, RoomTypeOffersProps } from '@/reservations/types/booking.ts';
 import { bookable } from '@/reservations/utils/offerSelection.ts';
@@ -20,7 +21,7 @@ const RoomSummary = ({
   total?: number;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const soldOut = item.available < 1;
   const amount = total === undefined ? undefined : money(total, currency);
 

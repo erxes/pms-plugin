@@ -76,22 +76,15 @@ test('the sales report groups posted charges by core product category for a day 
   await expect(
     main.getByRole('heading', { name: 'Борлуулалт бүтээгдэхүүний ангиллаар' }),
   ).toBeVisible();
-  await expect(amounts).toHaveText([
-    category.name,
-    'MNT 12,500.00',
-    'MNT 1,250.00',
-    'MNT 13,750.00',
-  ]);
+  await expect(amounts).toHaveText([category.name, '12,500 ₮', '1,250 ₮', '13,750 ₮']);
   await period.click();
   await preset.getByRole('button', { name: 'Өнөөдөр', exact: true }).click();
-  const day = [category.name, 'MNT 25,000.00', 'MNT 2,500.00', 'MNT 27,500.00'];
+  const day = [category.name, '25,000 ₮', '2,500 ₮', '27,500 ₮'];
   await expect(amounts).toHaveText(day);
   await period.click();
   await preset.getByRole('button', { name: 'Сарын эхнээс өнөөдрийг хүртэл' }).click();
 
-  const month = today.endsWith('-01')
-    ? day
-    : [category.name, 'MNT 37,500.00', 'MNT 3,750.00', 'MNT 41,250.00'];
+  const month = today.endsWith('-01') ? day : [category.name, '37,500 ₮', '3,750 ₮', '41,250 ₮'];
 
   await expect(amounts).toHaveText(month);
   await page.reload();
@@ -120,10 +113,10 @@ test('outstanding folios open oldest first with their remaining balance and omit
   const table = main.getByRole('table');
   await expect(table.getByRole('link')).toHaveText([oldest.number, newest.number]);
   await expect(table.getByRole('row', { name: new RegExp(oldest.number) })).toContainText(
-    'MNT 100,000.00',
+    '100,000 ₮',
   );
   await expect(table.getByRole('row', { name: new RegExp(newest.number) })).toContainText(
-    'MNT 150,000.00',
+    '150,000 ₮',
   );
   await expectMongolian(main);
   await expectAccessible(page);
@@ -131,7 +124,7 @@ test('outstanding folios open oldest first with their remaining balance and omit
   await expect(page).toHaveURL((url) => url.pathname === `/pms/folios/${oldest.id}`);
   await page.reload();
   await expect(detailOf(page).getByRole('heading', { level: 2 })).toContainText(oldest.number);
-  await expect(detailOf(page)).toContainText(/Үлдэгдэл\s*MNT\s100,000\.00/u);
+  await expect(detailOf(page)).toContainText(/Үлдэгдэл\s*100,000\s*₮/u);
 });
 
 test('a 90-night forecast includes the bookings beyond the first seven nights', async ({
@@ -146,11 +139,11 @@ test('a 90-night forecast includes the bookings beyond the first seven nights', 
   const period = main.getByRole('combobox', { name: 'Урьдчилсан төлөвийн хугацаа' });
   await expect(period).toHaveText('Дараагийн 7 шөнө');
   await expect(main).toContainText('Зарсан 1 / боломжит 21 өрөө-шөнө');
-  await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
+  await expect(main).toContainText(/Өрөөний орлого\s*150,000\s*₮/u);
   await period.click();
   await page.getByRole('option', { name: 'Дараагийн 90 шөнө' }).click();
   await expect(main).toContainText('Зарсан 3 / боломжит 270 өрөө-шөнө');
-  await expect(main).toContainText(/Өрөөний орлого\s*MNT\s450,000\.00/u);
+  await expect(main).toContainText(/Өрөөний орлого\s*450,000\s*₮/u);
   await main.getByRole('button', { name: 'Захиалгын явц' }).click();
   await expect(
     main.getByRole('heading', { name: 'Захиалсан өрөөний тоо, өмнөх жилтэй харьцуулснаар' }),

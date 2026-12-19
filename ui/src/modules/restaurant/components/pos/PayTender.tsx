@@ -1,5 +1,6 @@
 import { IconX } from '@tabler/icons-react';
-import { Button, fromAmountInput, Input, toAmountInput, useMoney } from 'erxes-ui';
+import { Button, fromAmountInput, Input, toAmountInput } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLabel } from '~/lib/format.ts';
@@ -58,7 +59,7 @@ export const TenderEntry = ({
   onAdd: (tender: Tender) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const [typed, setTyped] = useState(() => toAmountInput(left, currency));
   const given = typed ? fromAmountInput(typed, currency) : 0;
   const tooMuch = method !== 'cash' && given > left;
@@ -124,7 +125,7 @@ export const TenderList = ({
 }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
-  const money = useMoney();
+  const money = useMoneyText();
 
   if (!tendered.length) return null;
 

@@ -1,6 +1,7 @@
 import { useNow } from '~/lib/useNow.ts';
 import { IconCreditCard, IconReceipt2, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
-import { cn, Empty, useFormat, useMoney } from 'erxes-ui';
+import { cn, Empty, useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Blank } from '~/components/Blank.tsx';
@@ -23,7 +24,7 @@ const share = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0
 export const ByMethod = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
-  const money = useMoney();
+  const money = useMoneyText();
 
   const slices = [
     ...summary.byMethod.map((one) => ({

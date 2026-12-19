@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTimezone } from '~/lib/property.tsx';
-import { useFormat, useMoney } from 'erxes-ui';
+import { useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
 
@@ -36,18 +37,11 @@ const NotAvailable = () => {
   return <span title={t('Not available')}>{NOT_AVAILABLE}</span>;
 };
 
-/**
- * An amount may put its currency on its own line in a narrow column, but the number never
- * breaks. A null amount is a ratio with nothing to divide by.
- */
+/** An amount on one line, "8,260,000 ₮". A null amount is a ratio with nothing to divide by. */
 export const Money = ({ amount, currency }: { amount: number | null; currency: string }) => {
-  const money = useMoney();
+  const money = useMoneyText();
 
-  return amount === null ? (
-    <NotAvailable />
-  ) : (
-    <span className="wrap-normal">{money(amount, currency).replaceAll('\u00a0', ' ')}</span>
-  );
+  return amount === null ? <NotAvailable /> : <OneLine>{money(amount, currency)}</OneLine>;
 };
 
 /** A percentage such as occupancy; null when there was nothing to divide by. */
