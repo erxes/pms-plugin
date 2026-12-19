@@ -4,6 +4,7 @@ import { folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { folioColumns, folioOfReservation, type FolioRow } from '../models/model.ts';
 import { closeIfSettled } from './balances.ts';
+import { routed } from './routing.ts';
 
 type Group = { propertyId: string; groupId: string | null };
 
@@ -22,8 +23,12 @@ export const masterFolioOf = async (tx: Tx, group: Group) => {
   );
 };
 
-export const roomFolioOf = async (tx: Tx, reservation: Group & { id: string }) =>
-  (await masterFolioOf(tx, reservation)) ?? folioOfReservation(tx, reservation.id);
+/** Where a stay's room nights post: the group's master folio, or the folio routed to take them. */
+export const roomFolioOf = async (tx: Tx, reservation: Group & { id: string }) => {
+  const target = await routed(tx, await folioOfReservation(tx, reservation.id), 'room');
+
+  return target.name !== null ? target : ((await masterFolioOf(tx, reservation)) ?? target);
+};
 
 export const groupStillStaying = async (tx: Tx, folio: FolioRow) => {
   if (!folio.groupId) return false;

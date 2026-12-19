@@ -414,6 +414,13 @@
       "when": 1797489945683,
       "tag": "0058_channel_delivery_state",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797491564333,
+      "tag": "0059_split_folios",
+      "breakpoints": true
     }
   ]
 }

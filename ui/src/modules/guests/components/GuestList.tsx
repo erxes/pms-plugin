@@ -5,7 +5,7 @@ import { useGuestSearch } from '@/guests/hooks/useGuestSearch.ts';
 import type { GuestListProps } from '@/guests/types/picker.ts';
 import { GuestItem } from './GuestItem.tsx';
 
-export const GuestList = ({ value, noneLabel, onPick }: GuestListProps) => {
+export const GuestList = ({ value, noneLabel, existingOnly, onPick }: GuestListProps) => {
   const { t } = useTranslation('pms');
   const { guests, items, setSearch } = useGuestSearch();
 
@@ -27,14 +27,18 @@ export const GuestList = ({ value, noneLabel, onPick }: GuestListProps) => {
       noneLabel={noneLabel}
       loading={guests.isPending}
       error={guests.error}
-      renderCreate={(typed) => (
-        <Command.Item value="__new__" onSelect={() => onPick({ kind: 'new', name: typed })}>
-          <IconPlus />
-          {typed
-            ? t('add-new-guest', 'Add new guest "{{name}}"', { name: typed })
-            : t('Add new guest')}
-        </Command.Item>
-      )}
+      renderCreate={
+        existingOnly
+          ? undefined
+          : (typed) => (
+              <Command.Item value="__new__" onSelect={() => onPick({ kind: 'new', name: typed })}>
+                <IconPlus />
+                {typed
+                  ? t('add-new-guest', 'Add new guest "{{name}}"', { name: typed })
+                  : t('Add new guest')}
+              </Command.Item>
+            )
+      }
     />
   );
 };

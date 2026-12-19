@@ -18,6 +18,9 @@ import { reservations } from './reservations.ts';
 export const FOLIO_PAYMENT_METHODS = [...PAYMENT_METHODS, 'ota'] as const;
 
 export const FOLIO_STATUSES = ['open', 'closed'] as const;
+
+/** What a stay posts on its own, which a split folio can take instead of the main one. */
+export const CHARGE_ROUTES = ['room', 'restaurant', 'service', 'extra'] as const;
 export const ITEM_KINDS = ['room', 'service', 'fee', 'adjustment', 'discount'] as const;
 
 export const PAYMENT_STATUSES = [
@@ -38,6 +41,11 @@ export const folios = table(
     // A room's personal folio has a reservation. A group's master folio has the group instead.
     reservationId: text(),
     groupId: text(),
+    // A split folio of a stay has a name, an optional payer and the charges routed to it.
+    // The stay's main folio has none of them.
+    name: text(),
+    payerId: text(),
+    routes: text({ enum: CHARGE_ROUTES }).array().notNull().default([]),
     currency: text().notNull(),
     status: text({ enum: FOLIO_STATUSES }).notNull().default('open'),
     closedAt: timestamp({ withTimezone: true }),
@@ -45,7 +53,10 @@ export const folios = table(
   },
   (t) => [
     uniqueIndex('pms_folios_org_property_number_key').on(t.orgId, t.propertyId, t.number),
-    uniqueIndex('pms_folios_org_reservation_key').on(t.orgId, t.reservationId),
+    uniqueIndex('pms_folios_org_reservation_key')
+      .on(t.orgId, t.reservationId)
+      .where(sql`${t.name} is null`),
+    index('pms_folios_org_reservation_idx').on(t.orgId, t.reservationId),
     uniqueIndex('pms_folios_org_group_key').on(t.orgId, t.propertyId, t.groupId),
     index('pms_folios_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
     unique('pms_folios_org_id_key').on(t.orgId, t.id),

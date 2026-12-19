@@ -83,7 +83,17 @@ const balancesOfReservations = async (tx: Tx, ids: string[]) => {
     rows.map((folio) => folio.id),
   );
 
-  return new Map(rows.map(({ id, reservationId }) => [reservationId, totals.get(id)?.balance]));
+  const balances = new Map<string | null, number>();
+
+  // A stay with split folios owes what all of them owe together.
+  for (const { id, reservationId } of rows) {
+    balances.set(
+      reservationId,
+      (balances.get(reservationId) ?? 0) + (totals.get(id)?.balance ?? 0),
+    );
+  }
+
+  return balances;
 };
 
 export const board = reads(PERMISSIONS.reservationView)
