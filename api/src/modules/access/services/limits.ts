@@ -20,10 +20,10 @@ const LIMITS = {
     starter: { max: 1, more: 'plus' },
     plus: { max: 5, more: 'pro' },
   },
-  room_type: { table: roomTypes, free: { max: 5, more: 'starter' } },
-  room: { table: rooms, free: { max: 5, more: 'starter' } },
-  rate_plan: { table: ratePlans, free: { max: 5, more: 'starter' } },
-  reservation: { table: reservations, free: { max: 5, more: 'starter' } },
+  room_type: { table: roomTypes, free: { max: 3, more: 'starter' } },
+  room: { table: rooms, free: { max: 3, more: 'starter' } },
+  rate_plan: { table: ratePlans, free: { max: 3, more: 'starter' } },
+  reservation: { table: reservations, free: { max: 3, more: 'starter' } },
 } as const;
 
 type Limited = keyof typeof LIMITS;

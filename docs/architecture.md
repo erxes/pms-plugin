@@ -84,7 +84,7 @@ grants a permission only when the tier includes it, so `settings.me` leaves it o
 its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 
 - **Free and Starter:** properties, rooms, rates, reservations, front desk, guests, folios,
-  payments, MTO. Starter holds 1 property. Free holds 1 property and 5 each of room types, rooms,
+  payments, MTO. Starter holds 1 property. Free holds 1 property and 3 each of room types, rooms,
   rate plans and reservations, website bookings too. Archived and cancelled records count.
   Adding past that answers 402 `PLAN_LIMIT` with the tier that holds more
   (`modules/access/services/limits.ts`).

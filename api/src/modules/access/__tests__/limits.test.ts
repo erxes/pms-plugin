@@ -38,44 +38,42 @@ describe('plan limits', () => {
     );
   });
 
-  it('holds five room types, rooms and rate plans, refusing a batch that goes past', async () => {
+  it('holds three room types, rooms and rate plans, refusing a batch that goes past', async () => {
     const client = await onTier('free');
-    const place = await hotel(client, 2);
+    const place = await hotel(client, 1);
     const propertyId = place.property.id;
     const roomTypeId = place.roomType.id;
 
     await expect(
-      client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2', '3', '4'] }),
-    ).rejects.toMatchObject(planLimit('room', 5));
-    await client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2', '3'] });
-    await expect(client.room.create({ propertyId, roomTypeId, number: '4' })).rejects.toMatchObject(
-      planLimit('room', 5),
+      client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2', '3'] }),
+    ).rejects.toMatchObject(planLimit('room', 3));
+    await client.room.createMany({ propertyId, roomTypeId, numbers: ['1', '2'] });
+    await expect(client.room.create({ propertyId, roomTypeId, number: '3' })).rejects.toMatchObject(
+      planLimit('room', 3),
     );
 
     await client.roomType.createMany({
       propertyId,
-      roomTypes: ['A', 'B', 'C', 'D'].map((code) => ({ code, name: code })),
+      roomTypes: ['A', 'B'].map((code) => ({ code, name: code })),
     });
     await expect(
-      client.roomType.create({ propertyId, code: 'E', name: 'E' }),
-    ).rejects.toMatchObject(planLimit('room_type', 5));
+      client.roomType.create({ propertyId, code: 'C', name: 'C' }),
+    ).rejects.toMatchObject(planLimit('room_type', 3));
 
     await Promise.all(
-      ['P2', 'P3', 'P4', 'P5'].map((code) =>
-        client.ratePlan.create({ propertyId, code, name: code }),
-      ),
+      ['P2', 'P3'].map((code) => client.ratePlan.create({ propertyId, code, name: code })),
     );
     await expect(
-      client.ratePlan.create({ propertyId, code: 'P6', name: 'P6' }),
-    ).rejects.toMatchObject(planLimit('rate_plan', 5));
+      client.ratePlan.create({ propertyId, code: 'P4', name: 'P4' }),
+    ).rejects.toMatchObject(planLimit('rate_plan', 3));
   });
 
-  it('holds five reservations, cancelled ones counting', async () => {
+  it('holds three reservations, cancelled ones counting', async () => {
     const client = await onTier('free');
     const place = await hotel(client, 1);
 
     const [first] = await Promise.all(
-      [0, 1, 2, 3, 4].map((night) =>
+      [0, 1, 2].map((night) =>
         client.reservation.create({ ...stayOf(place, night, night + 1), guests: [guest] }),
       ),
     );
@@ -84,7 +82,7 @@ describe('plan limits', () => {
 
     await expect(
       client.reservation.create({ ...stayOf(place, 9, 10), guests: [guest] }),
-    ).rejects.toMatchObject(planLimit('reservation', 5));
+    ).rejects.toMatchObject(planLimit('reservation', 3));
   });
 
   it('counts two adds at once in turn', async () => {
