@@ -4,15 +4,8 @@ import { Notifications } from '@/settings/components/notifications/Notifications
 import { useSettingsForm } from '@/settings/hooks/form/useSettingsForm.ts';
 import type { Usage } from '@/settings/types/settings.ts';
 import { Guests, Payments } from './SettingsLists.tsx';
-import {
-  Arrivals,
-  Cancellations,
-  CashShifts,
-  Housekeeping,
-  Numbering,
-  Reports,
-  Tax,
-} from './SettingsSections.tsx';
+import { Approvals, CashShifts, Tax } from './MoneySections.tsx';
+import { Arrivals, Cancellations, Housekeeping, Numbering, Reports } from './SettingsSections.tsx';
 import { SettingsLeaveGuard } from './SettingsLeaveGuard.tsx';
 import { SettingsSaveBar } from './SettingsSaveBar.tsx';
 
@@ -39,7 +32,8 @@ export const SettingsForm = ({
         <Guests />
         <Tax />
         <Payments currency={settings.propertyCurrency} taken={settings.cashCurrencies} />
-        <CashShifts currency={settings.propertyCurrency} />
+        <Approvals currency={settings.propertyCurrency} />
+        <CashShifts />
         <Cancellations version={version} />
         <Housekeeping />
         <Reports />

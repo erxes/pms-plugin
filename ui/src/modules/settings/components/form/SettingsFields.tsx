@@ -12,10 +12,13 @@ export const PrefixRow = ({
   name,
   label,
   next,
+  example,
 }: {
   name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix' | 'checkPrefix';
   label: string;
   next?: number;
+  /** How a whole number reads, for a prefix whose number is more than prefix and counter. */
+  example?: string | null;
 }) => {
   const { t } = useTranslation('pms');
   const { control, watch } = useFormContext<SettingsValues>();
@@ -40,6 +43,11 @@ export const PrefixRow = ({
               {t('next-number', 'Next: {{number}}', {
                 number: `${prefix}-${String(next).padStart(6, '0')}`,
               })}
+            </Form.Description>
+          )}
+          {example && (
+            <Form.Description>
+              {t('reservation-number-example', 'For example: {{number}}', { number: example })}
             </Form.Description>
           )}
           <Form.Message />
@@ -126,10 +134,19 @@ export const SwitchRow = ({
   name,
   label,
   hint,
+  disabled = false,
 }: {
-  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow' | 'cashShifts';
+  name:
+    | 'taxIncluded'
+    | 'requireInspection'
+    | 'settleAtCheckOut'
+    | 'autoNoShow'
+    | 'cashShifts'
+    | 'approvals';
   label: string;
   hint: ReactNode;
+  /** Off while it means nothing, such as tax in the price at a rate of 0. */
+  disabled?: boolean;
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -147,7 +164,7 @@ export const SwitchRow = ({
             <Form.Control>
               <Switch
                 checked={field.value}
-                disabled={field.disabled}
+                disabled={disabled || field.disabled}
                 onCheckedChange={field.onChange}
               />
             </Form.Control>

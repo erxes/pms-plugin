@@ -1,4 +1,4 @@
-import { IconBuilding } from '@tabler/icons-react';
+import { type Icon, IconBuilding } from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -31,10 +31,13 @@ export const Section = ({
   title,
   description,
   action,
+  icon,
   propertyDefaults,
   children,
 }: {
   id: SectionId;
+  /** A card's own icon on a page of several; else the page's. */
+  icon?: Icon;
   title: string;
   description: string;
   propertyDefaults?: boolean;
@@ -43,14 +46,14 @@ export const Section = ({
   children: ReactNode;
 }) => {
   const { section } = useParams();
-  const Icon = sectionOf(id)?.icon ?? IconBuilding;
+  const Shown = icon ?? sectionOf(id)?.icon ?? IconBuilding;
 
   return (
     <div data-settings-section={id} hidden={section !== id}>
       <Form.Section
         title={
           <span className="flex items-center gap-2">
-            <Icon className="size-4 text-muted-foreground" />
+            <Shown className="size-4 text-muted-foreground" />
             {title}
           </span>
         }

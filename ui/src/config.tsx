@@ -11,6 +11,8 @@ import {
   IconReceipt,
   IconSettings,
   IconSparkles,
+  IconAdjustmentsDollar,
+  IconCalendarDollar,
   IconTag,
   IconTags,
   IconTool,
@@ -169,7 +171,7 @@ export const CONFIG: IUIConfig = {
     {
       contentType: RECORDS.pricingRule.type,
       title: 'Pricing rule',
-      icon: IconTags,
+      icon: IconAdjustmentsDollar,
       detailPath: RECORDS.pricingRule.path,
       Title: slot(pricingRule, (module) => module.RuleTitle),
       Detail: slot(pricingRule, (module) => module.RuleDetail),
@@ -196,7 +198,7 @@ export const CONFIG: IUIConfig = {
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',
-      icon: IconTag,
+      icon: IconCalendarDollar,
       detailPath: RECORDS.ratePlan.path,
       Title: slot(ratePlan, (loaded) => loaded.RatePlanTitle),
       Actions: slot(ratePlan, (loaded) => loaded.RatePlanActions),

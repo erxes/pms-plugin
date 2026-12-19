@@ -29,10 +29,10 @@ const Preview = ({ drafts }: { drafts: Drafts }) => {
               {t('Code')}
             </th>
             <th scope="col" className="p-2 text-right">
-              {t('Max guests')}
+              {t('Most guests')}
             </th>
             <th scope="col" className="p-2 text-right">
-              {t('Max children')}
+              {t('Most children')}
             </th>
           </tr>
         </thead>

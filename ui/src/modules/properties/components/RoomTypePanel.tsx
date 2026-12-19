@@ -17,6 +17,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { RoomType } from '@/properties/types/roomType.ts';
 import { fieldsOf } from '@/properties/utils/roomTypeFields.ts';
+import { OneOrMany } from '~/components/OneOrMany.tsx';
 import { RoomTypeBulkForm } from './RoomTypeBulkForm.tsx';
 import { RoomTypePhotos } from './RoomTypePhotos.tsx';
 import { RoomTypeStart, useRoomTypeStart } from './RoomTypeStart.tsx';
@@ -171,16 +172,25 @@ export const RoomTypeDetail = ({ contentId }: TRecordSlotProps) => {
   );
 };
 
-export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
-  defaults.bulk === true ? (
-    <RoomTypeBulkForm initialPropertyId={stringOf(defaults.propertyId)} onClose={onCancel} />
-  ) : (
-    <RoomTypeForm
-      propertyId={stringOf(defaults.propertyId)}
-      onSaved={(roomType) => onCreated(roomType.id)}
-      onCancel={onCancel}
+export const RoomTypeNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const { t } = useTranslation('pms');
+  const propertyId = stringOf(defaults.propertyId);
+
+  return (
+    <OneOrMany
+      toMany={t('Add room types in bulk')}
+      toOne={t('Add one room type')}
+      many={<RoomTypeBulkForm initialPropertyId={propertyId} onClose={onCancel} />}
+      one={
+        <RoomTypeForm
+          propertyId={propertyId}
+          onSaved={(roomType) => onCreated(roomType.id)}
+          onCancel={onCancel}
+        />
+      }
     />
   );
+};
 
 export const RoomTypeDescription = ({ contentId }: TRecordSlotProps) => {
   const { can } = useAccess();
