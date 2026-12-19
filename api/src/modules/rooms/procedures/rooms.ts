@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
@@ -35,6 +35,7 @@ import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { addRooms, RoomNumber, RoomNumbers } from '../services/addRooms.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { afterRoom, byPlace } from '../services/order.ts';
 
 const FOREVER = '9999-12-31';
 
@@ -96,7 +97,7 @@ const list = reads(PERMISSIONS.view)
   .use(inProperty())
   .route({
     summary:
-      "List a property's rooms with today's state; filter by room type or search; archived ones only by the archived filter; up to 2000 unless paged",
+      "List a property's rooms with today's state, by building, floor and number; filter by room type or search; archived ones only by the archived filter; up to 2000 unless paged",
   })
   .input(Narrow.extend({ propertyId: Id, roomTypeId: Id.optional() }).extend(OptionalPage.shape))
   .output(pageOutput(Listed).partial({ nextCursor: true }).extend({ capped: z.boolean() }))
@@ -118,9 +119,7 @@ const list = reads(PERMISSIONS.view)
           eq(rooms.propertyId, input.propertyId),
           input.roomTypeId ? eq(rooms.roomTypeId, input.roomTypeId) : undefined,
           unlessArchived(input, rooms.archivedAt),
-          input.cursor
-            ? sql`(${rooms.createdAt}, ${rooms.id}) < (select r.created_at, r.id from pms_rooms r where r.id = ${input.cursor})`
-            : undefined,
+          input.cursor ? afterRoom(tx, input.cursor) : undefined,
           narrowed(input, {
             fields: FILTER,
             search: [rooms.number, rooms.building, rooms.floor],
@@ -132,13 +131,7 @@ const list = reads(PERMISSIONS.view)
     const total = paged ? await firstPageTotal(tx, input.cursor, query) : {};
     const limit = paged ? (input.limit ?? 50) : MOST_ROOMS;
 
-    const rows = await query
-      .orderBy(
-        ...(paged
-          ? [desc(rooms.createdAt), desc(rooms.id)]
-          : [asc(properties.name), asc(rooms.building), asc(rooms.floor), asc(rooms.number)]),
-      )
-      .limit(limit + 1);
+    const rows = await query.orderBy(...byPlace()).limit(limit + 1);
 
     const capped = rows.length > limit;
 

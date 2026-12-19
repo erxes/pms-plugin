@@ -36,7 +36,7 @@ describe('lists the filter bar narrows', () => {
       },
       {
         list: (input: Paging) => client.room.list({ propertyId, ...input }),
-        expected: second.rooms.at(-1)?.id,
+        expected: second.rooms[0]?.id,
         total: 2,
       },
     ];
