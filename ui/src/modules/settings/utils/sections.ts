@@ -51,8 +51,6 @@ interface SettingsSection {
   saves: 'form' | 'instant' | 'page';
   /** Who may open it: the permission its changes need, so a menu's manager reaches the menu. */
   action: Need;
-  /** A table needs more room than a column of fields. */
-  wide?: boolean;
 }
 
 /** The settings pages in the sidebar's order, group by group: `/pms/settings/<id>`. */
@@ -233,7 +231,6 @@ export const SETTINGS_SECTIONS = [
     name: 'Permissions',
     icon: IconShieldLock,
     saves: 'instant',
-    wide: true,
     action: 'pms.property.manage',
   },
 ] as const satisfies SettingsSection[];
