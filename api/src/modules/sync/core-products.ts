@@ -1,7 +1,8 @@
 import type { Product } from '@erxes/core-contract';
 import { PLUGIN } from '#/config.ts';
 import { core } from '#/core.ts';
-import { fail, fromCore } from '#/lib/errors.ts';
+import { fail } from '#/lib/errors.ts';
+import { fromCore } from '#/lib/coreErrors.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { logger } from '#/runtime/logger.ts';
 

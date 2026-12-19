@@ -1,9 +1,10 @@
 import { TaxBuyer } from '@erxes/core-contract';
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { withOrg } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
@@ -21,6 +22,8 @@ import { assertMethodOn, recordPayment, refundPayment } from '../services/record
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { refundShare } from '#/modules/folios/services/refundShare.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
 import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
@@ -208,32 +211,48 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
     return found(saved, 'payment');
   });
 
+export const RefundInput = Within.extend({
+  paymentId: Id,
+  amount: Money.min(1),
+  reason: Short.min(1),
+  method: z.enum(PAYMENT_METHODS).exclude(['invoice']).optional(),
+});
+
+/**
+ * Records a desk refund; an `approval` skips the limit and pays it from the approver's shift. The payment is
+ * read again under the folio's lock, so two refunds cannot both spend what is left.
+ */
+export const refundAtDesk = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof RefundInput>,
+  approval = false,
+) => {
+  const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
+
+  const payment = await loadPayment(tx, input.paymentId);
+
+  if (!approval)
+    await assertWithinLimit(tx, folio.propertyId, refundShare(folio, payment, input).amount);
+
+  const shift = await requireShift(tx, member, folio.propertyId);
+
+  return refundPayment(tx, member, folio, payment, input, {
+    shift,
+  });
+};
+
 // Money taken at the desk and handed back at the desk, most often a guest's overpaid balance in
 // cash. The refund is recorded, never removed, and is at most what the payment still holds.
 const refundRecorded = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('payment', 'paymentId'))
   .route({
     summary:
-      'Record a desk refund of part or all of a hand-recorded payment; amount in minor units',
+      'Record a desk refund of part or all of a hand-recorded payment; amount in minor units. One above the approval limit is APPROVAL_REQUIRED.',
   })
-  .input(
-    Within.extend({
-      paymentId: Id,
-      amount: Money.min(1),
-      reason: Short.min(1),
-      method: z.enum(PAYMENT_METHODS).exclude(['invoice']).optional(),
-    }),
-  )
+  .input(RefundInput)
   .output(FolioPayment)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
-    const shift = await requireShift(tx, member, folio.propertyId);
-
-    // Read again under the folio's lock, so two refunds cannot both spend what is left.
-    return refundPayment(tx, member, folio, await loadPayment(tx, input.paymentId), input, {
-      shift,
-    });
-  });
+  .handler(({ input, context: { tx, member } }) => refundAtDesk(tx, member, input));
 
 export const paymentProcedures = {
   ...gatewayProcedures,

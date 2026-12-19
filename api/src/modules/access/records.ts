@@ -1,6 +1,7 @@
 import { and, eq, sql } from 'drizzle-orm';
 import type { PgColumn, PgTable } from 'drizzle-orm/pg-core';
 import type { Tx } from '#/db/client.ts';
+import { approvals } from '#/db/schema/approvals.ts';
 import { channelBookings } from '#/db/schema/channelBookings.ts';
 import { channelConnections } from '#/db/schema/channels.ts';
 import { checkLines, checks } from '#/db/schema/checks.ts';
@@ -48,6 +49,7 @@ export const OWNED_KINDS = [
   'channelBooking',
   'drawer',
   'shift',
+  'approval',
 ] as const;
 
 export type OwnedKind = (typeof OWNED_KINDS)[number];
@@ -84,6 +86,7 @@ export const MISSING: Record<OwnedKind, RecordKind> = {
   channelBooking: 'channel_booking',
   drawer: 'cash_drawer',
   shift: 'shift',
+  approval: 'approval',
 };
 
 /**
@@ -168,6 +171,7 @@ const LOOKUPS: Record<OwnedKind, Lookup> = {
   ),
   drawer: own(cashDrawers, cashDrawers.propertyId),
   shift: own(drawerShifts, drawerShifts.propertyId),
+  approval: own(approvals, approvals.propertyId),
 };
 
 /**

@@ -1,3 +1,4 @@
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import type { Actor } from '#/lib/actors.ts';
 import { eq } from 'drizzle-orm';
@@ -213,6 +214,7 @@ export const cancelReservation = async (
 
   if (input.waiveFee && due > 0) {
     needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
+    await assertWithinLimit(tx, reservation.propertyId, due);
   }
 
   return cancelled(tx, member, reservation, {
@@ -279,8 +281,10 @@ const noShow = writes(PERMISSIONS.reservationCancel)
 
     const due = noShowFee(reservation, rules.noShowCharge);
 
-    if (input.waiveFee && due > 0)
+    if (input.waiveFee && due > 0) {
       needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');
+      await assertWithinLimit(tx, reservation.propertyId, due);
+    }
 
     return markNoShow(tx, member, reservation, {
       fee: input.waiveFee ? 0 : due,

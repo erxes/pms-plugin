@@ -555,3 +555,14 @@ Core deliveries use their event type as the source. Writes without request conte
 Keep the audit log append-only. Monitor `SELECT pg_total_relation_size('pms_audit_log')`
 alongside free database storage daily. Alert when projected growth would consume the remaining
 space within 30 days. Expand storage before that point. Do not delete evidence to free space.
+
+## Approval limits
+
+A positive property limit requires a second member for refunds, voids and discounts above it.
+Use one `requestId` per `approval.request` and reuse it on retries. Core deduplicates gateway
+refunds by approval ID. A refusal returns the request to pending. After a timeout the original
+approver can retry. The cashier who approves a desk refund hands back the money.
+
+Create an over-limit discounted reservation at its normal price first, then request its discount
+through the reservation edit form. A waiver above the limit is refused. Post the fee and request
+a folio discount instead. Restaurant discounts include the tax the guest saves.

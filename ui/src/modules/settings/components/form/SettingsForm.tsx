@@ -39,7 +39,7 @@ export const SettingsForm = ({
         <Guests />
         <Tax />
         <Payments currency={settings.propertyCurrency} taken={settings.cashCurrencies} />
-        <CashShifts />
+        <CashShifts currency={settings.propertyCurrency} />
         <Cancellations version={version} />
         <Housekeeping />
         <Reports />

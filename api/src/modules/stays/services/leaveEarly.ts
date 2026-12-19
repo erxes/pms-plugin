@@ -44,7 +44,7 @@ export const leaveEarly = async (tx: Tx, member: PluginMember, leaving: Leaving)
 
   const price = shortened(reservation.price, departure);
 
-  const { due, fee, waived } = feeForDropped(member, {
+  const { due, fee, waived } = await feeForDropped(tx, member, {
     reservation,
     value: reservation.price.total - price.total,
     daysUntil: 0,

@@ -23,6 +23,7 @@ import {
   changesSomething,
   Currency,
   Id,
+  Money,
   NOTHING_TO_CHANGE,
   Percent,
   TimeOfDay,
@@ -152,6 +153,7 @@ const update = writes(PERMISSIONS.settingsManage)
         dayClosesAt: DayCloseTime.optional(),
         autoNoShow: z.boolean().optional(),
         cashShifts: z.boolean().optional(),
+        approvalLimit: Money.optional(),
         cashCurrencies: z
           .array(Currency)
           .max(10)

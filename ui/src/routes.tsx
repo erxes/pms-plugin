@@ -60,6 +60,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: page(() => import('@/frontdesk/pages/FrontDeskPage.tsx'), 'FrontDeskPage'),
   },
   {
+    path: 'approvals',
+    action: 'pms.property.view',
+    Component: page(() => import('@/approvals/pages/ApprovalsPage.tsx'), 'ApprovalsPage'),
+  },
+  {
     path: 'shifts',
     action: SHIFTS_ACCESS,
     Component: page(() => import('@/shifts/pages/ShiftsPage.tsx'), 'ShiftsPage'),

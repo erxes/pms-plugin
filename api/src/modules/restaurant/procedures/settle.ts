@@ -16,6 +16,10 @@ import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { requireShift } from '#/modules/shifts/services/shifts.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { quotedCheckLines } from '../services/checkPrices.ts';
+import { chargesOf, dueOf } from '../services/pricing.ts';
 import { billCheck, chargeCheckToRoom } from '../services/settle.ts';
 
 const Checkout = Within.extend({ id: Id, expectedDue: z.int().nonnegative().optional() });
@@ -164,7 +168,7 @@ const pay = writes(PERMISSIONS.paymentManage)
     return { ...(await loadCheck(tx, input.id)), paymentIds: recorded.map(({ id }) => id) };
   });
 
-const DiscountInput = Within.extend({
+export const DiscountInput = Within.extend({
   id: Id,
   kind: z.enum(DISCOUNT_KINDS).nullable(),
   value: z.int().min(0).max(1_000_000_000_00).default(0),
@@ -179,24 +183,64 @@ const DiscountInput = Within.extend({
     message: 'Enter the discount',
   });
 
+type DiscountChange = Pick<z.infer<typeof DiscountInput>, 'id' | 'kind' | 'value' | 'reason'>;
+
+/** What a discount takes off a check of this subtotal, as `discountSql` works it out. */
+const discountOn = (subtotal: number, { kind, value }: Pick<DiscountChange, 'kind' | 'value'>) => {
+  if (kind === 'percent') return Math.round((subtotal * value) / 100);
+
+  return kind === 'amount' ? Math.min(subtotal, value) : 0;
+};
+
+export const checkReduction = async (
+  tx: Tx,
+  check: Awaited<ReturnType<typeof loadCheck>>,
+  change?: Pick<DiscountChange, 'kind' | 'value'>,
+) => {
+  const lines = await quotedCheckLines(tx, check);
+  const subtotal = lines.reduce((sum, line) => sum + line.quantity * line.unitPrice, 0);
+  const rules = await rulesFor(tx, await loadProperty(tx, check.propertyId));
+  const due = (discount: number) => dueOf(chargesOf(rules, { ...check, discount }, lines)).due;
+
+  if (!change)
+    return due(discountOn(subtotal, { kind: check.discountKind, value: check.discountValue }));
+
+  return due(0) - due(discountOn(subtotal, change));
+};
+
+/**
+ * Sets or removes a check's discount. One above the property's approval limit is refused with
+ * `APPROVAL_REQUIRED` unless another member `approved` it.
+ */
+export const discountCheck = async (tx: Tx, input: DiscountChange, approved = false) => {
+  const check = await lockOpenCheck(tx, input.id);
+
+  const reduction = await checkReduction(tx, await loadCheck(tx, check.id), input);
+
+  if (!approved) await assertWithinLimit(tx, check.propertyId, reduction);
+
+  await tx
+    .update(checks)
+    .set({
+      approvedReduction: approved ? reduction : 0,
+      discountKind: input.kind,
+      discountValue: input.kind ? input.value : 0,
+      discountReason: input.kind ? input.reason : '',
+    })
+    .where(eq(checks.id, input.id));
+
+  return loadCheck(tx, input.id);
+};
+
 /** A percent off the check's lines, or an amount off them, before tax; null takes it off. */
 const discount = writes(PERMISSIONS.checkDiscount)
   .use(ofRecord('check'))
-  .route({ summary: "Set or remove a percent or amount off a check's lines before tax" })
+  .route({
+    summary:
+      "Set or remove a percent or amount off a check's lines before tax; above the property's approval limit, APPROVAL_REQUIRED",
+  })
   .input(DiscountInput)
   .output(Check)
-  .handler(async ({ input, context: { tx } }) => {
-    await lockOpenCheck(tx, input.id);
-    await tx
-      .update(checks)
-      .set({
-        discountKind: input.kind,
-        discountValue: input.kind ? input.value : 0,
-        discountReason: input.kind ? input.reason : '',
-      })
-      .where(eq(checks.id, input.id));
-
-    return loadCheck(tx, input.id);
-  });
+  .handler(({ input, context: { tx } }) => discountCheck(tx, input));
 
 export const settleProcedures = { chargeToRoom, bill, pay, discount };

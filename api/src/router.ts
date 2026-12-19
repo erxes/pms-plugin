@@ -1,5 +1,6 @@
 import type { RouterClient } from '@orpc/server';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
+import { approvalProcedures } from '#/modules/approvals/procedures/approvals.ts';
 import { auditProcedures } from '#/modules/audit/procedures/audit.ts';
 import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
 import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
@@ -126,6 +127,7 @@ export const router = {
   tableBooking: tableBookingProcedures,
   folio: folioProcedures,
   payment: { ...paymentProcedures, reconcileBankTransfers },
+  approval: approvalProcedures,
   receipt: receiptProcedures,
   report: reportProcedures,
   day: dayProcedures,

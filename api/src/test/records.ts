@@ -88,8 +88,16 @@ const bookings = async (client: Client, place: Hotel) => {
     body: 'Late arrival',
   });
 
+  const approval = await client.approval.request({
+    requestId: crypto.randomUUID(),
+    propertyId: place.property.id,
+    reason: 'Overpaid',
+    action: { type: 'payment.refund', paymentId: payment.id, amount: 100 },
+  });
+
   return {
     reservation: booked.id,
+    approval: approval.id,
     group: groupId,
     stay: stay?.id ?? '',
     note: note.id,

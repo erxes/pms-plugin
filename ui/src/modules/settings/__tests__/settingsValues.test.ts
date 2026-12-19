@@ -24,6 +24,7 @@ const saruulHouse: Settings = {
   dayClosesAt: '04:00',
   autoNoShow: false,
   cashShifts: false,
+  approvalLimit: 5_000_000,
   occupancyBase: 'sellable',
   cancellationPolicy: [],
   paymentMethods: ['cash'],
@@ -38,9 +39,14 @@ describe('settings values', () => {
   });
 
   it('inputOf sends the property id', () => {
-    const input = inputOf(valuesOf(saruulHouse), 'B');
+    const input = inputOf(valuesOf(saruulHouse), { ...saruulHouse, propertyId: 'B' });
 
     expect(input.propertyId).toBe('B');
     expect(input.holdMinutes).toBe(20);
+  });
+
+  it('the approval limit is typed in tugrik and saved in minor units', () => {
+    expect(valuesOf(saruulHouse).approvalLimit).toBe(50_000);
+    expect(inputOf(valuesOf(saruulHouse), saruulHouse).approvalLimit).toBe(5_000_000);
   });
 });

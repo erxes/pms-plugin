@@ -43,7 +43,7 @@ export const chargeShortening = async (tx: Tx, member: PluginMember, change: Sho
 
   if (before.status !== 'confirmed' || nightsOf(after) >= nightsOf(before)) return 0;
 
-  const { fee } = feeForDropped(member, {
+  const { fee } = await feeForDropped(tx, member, {
     reservation: before,
     value: valueDropped(before, after),
     daysUntil: daysBetween(today, before.checkIn),

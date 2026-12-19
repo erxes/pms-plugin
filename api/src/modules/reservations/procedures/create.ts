@@ -1,3 +1,4 @@
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, ne, sql } from 'drizzle-orm';
@@ -160,7 +161,10 @@ export const createReservation = async (
 
   const { plan, rules } = await termsOf(tx, member, input, { property, place });
 
-  if (input.discount) needs(member, PERMISSIONS.priceOverride, 'give a discount');
+  if (input.discount) {
+    needs(member, PERMISSIONS.priceOverride, 'give a discount');
+    await assertWithinLimit(tx, input.propertyId, input.discount);
+  }
 
   if (input.confirm !== false)
     needs(member, PERMISSIONS.reservationConfirm, 'confirm a reservation');

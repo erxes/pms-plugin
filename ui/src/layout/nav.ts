@@ -1,4 +1,5 @@
 import {
+  IconShieldCheck,
   IconBellRinging,
   IconBriefcase,
   IconCalendar,
@@ -66,6 +67,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     action: SHIFTS_ACCESS,
     setting: 'cashShifts',
   },
+  { name: 'Approvals', path: 'approvals', icon: IconShieldCheck, action: 'pms.property.view' },
   { name: 'Night audit', path: 'night-audit', icon: IconMoonStars, action: 'pms.day.close' },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },

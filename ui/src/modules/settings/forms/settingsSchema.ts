@@ -54,6 +54,7 @@ export const settingsSchema = (t: Translate) => {
     requireInspection: z.boolean(),
     settleAtCheckOut: z.boolean(),
     cashShifts: z.boolean(),
+    approvalLimit: z.number(number).min(0, t('number-too-low', 'Too low')),
     noShowCharge: z.enum(NO_SHOW),
     dayClosesAt: time.refine(
       (value) => value <= '12:00',

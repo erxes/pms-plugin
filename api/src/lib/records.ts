@@ -38,6 +38,7 @@ export const RECORDS = [
   'channel_booking',
   'cash_drawer',
   'shift',
+  'approval',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];

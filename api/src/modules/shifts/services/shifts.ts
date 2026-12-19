@@ -45,7 +45,7 @@ export const periodAt = (periods: Period[], timezone: string, now: Date) => {
 };
 
 /** The shift the member holds, on any property, locked so a close waits for this work. */
-const heldBy = async (tx: Tx, member: PluginMember) => {
+const heldBy = async (tx: Tx, member: Pick<PluginMember, 'userId'>) => {
   const [shift] = await tx
     .select()
     .from(drawerShifts)
@@ -132,7 +132,11 @@ export const countGatewayChange = async (
  * The shift money taken by `member` at the property lands on. None when the property does not
  * use shifts; refused when the member holds no shift, or holds one at another property.
  */
-export const requireShift = async (tx: Tx, member: PluginMember, propertyId: string) => {
+export const requireShift = async (
+  tx: Tx,
+  member: Pick<PluginMember, 'userId'>,
+  propertyId: string,
+) => {
   const { cashShifts } = await settingsFor(tx, propertyId);
 
   if (!cashShifts) return null;

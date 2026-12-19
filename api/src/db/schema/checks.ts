@@ -36,6 +36,7 @@ export const checks = table(
     covers: integer(),
     discountKind: text({ enum: DISCOUNT_KINDS }),
     discountValue: integer().notNull().default(0),
+    approvedReduction: money().notNull().default(0),
     discountReason: text().notNull().default(''),
     status: text({ enum: CHECK_STATUSES }).notNull().default('open'),
     reservationId: text(),

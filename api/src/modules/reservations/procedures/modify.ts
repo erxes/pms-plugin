@@ -32,6 +32,7 @@ import { announceUpdated, assertPlaceFree, placeOf } from '../services/place.ts'
 import { chargeShortening } from '../services/shorten.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { depositOf } from '../rules/deposit.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 
 const ModifyInput = z.object({
   id: Id,
@@ -52,6 +53,16 @@ const ModifyInput = z.object({
   waiveFee: z.boolean().default(false),
 });
 
+export const ApprovedStay = ModifyInput.pick({
+  checkIn: true,
+  checkOut: true,
+  roomTypeId: true,
+  ratePlanId: true,
+  adults: true,
+  children: true,
+  waiveFee: true,
+});
+
 type Changes = Omit<z.infer<typeof ModifyInput>, 'id' | 'waiveFee'>;
 
 const STAY_FIELDS = [
@@ -68,7 +79,7 @@ const restay = async (
   tx: Tx,
   member: PluginMember,
   before: ReservationRow,
-  { waiveFee, ...changes }: Changes & { waiveFee: boolean },
+  { waiveFee, approved = false, ...changes }: Changes & { waiveFee: boolean; approved?: boolean },
 ) => {
   const next = { ...before, ...changes };
   const property = await loadProperty(tx, before.propertyId);
@@ -99,8 +110,10 @@ const restay = async (
     throw fail('WRONG_STATUS', `${plan.name} is not active`, { status: plan.status });
   }
 
-  if (discount !== before.price.discount) {
+  if (discount !== before.price.discount && !approved) {
     needs(member, PERMISSIONS.priceOverride, 'change the discount');
+
+    if (discount > before.price.discount) await assertWithinLimit(tx, before.propertyId, discount);
   }
 
   if (keepsItsRoom(before, await databaseNow(tx))) await assertPlaceFree(tx, next, place);
@@ -206,6 +219,31 @@ const modify = writes(PERMISSIONS.reservationManage)
       return after;
     },
   );
+
+/**
+ * Changes a pending or confirmed reservation's discount another member approved: the price is
+ * quoted again as `modify` does, without asking for the price override permission or the limit.
+ */
+export const approvedDiscount = async (
+  tx: Tx,
+  member: PluginMember,
+  { id, discount, stay }: { id: string; discount: number; stay?: z.infer<typeof ApprovedStay> },
+) => {
+  const before = await lockReservation(tx, id);
+
+  assertBefore(before, ['pending', 'confirmed']);
+
+  const { after, fee } = await restay(tx, member, before, {
+    discount,
+    waiveFee: false,
+    ...stay,
+    approved: true,
+  });
+
+  await announceUpdated(tx, member, { before, after, what: 'discount changed', fee });
+
+  return after;
+};
 
 const assignRoom = writes(PERMISSIONS.reservationManage)
   .use(ofRecord('reservation'))

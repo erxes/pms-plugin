@@ -85,7 +85,7 @@ export const NumberRow = ({
   hint,
   step,
 }: {
-  name: 'holdMinutes' | 'taxPercent' | 'reservationNumberDigits';
+  name: 'holdMinutes' | 'taxPercent' | 'reservationNumberDigits' | 'approvalLimit';
   label: string;
   unit: string;
   hint?: string;
