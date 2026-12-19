@@ -45,7 +45,7 @@ const Details = ({ booking, outlet }: { booking: TableBooking; outlet: Outlet })
       <DetailRow label={t('Where')} icon={FIELD_ICONS.room}>
         {`${whereOf(booking)} · ${booking.outletName}`}
       </DetailRow>
-      <DetailRow label={t('Guests')} icon={FIELD_ICONS.guests}>
+      <DetailRow label={t('Covers')} icon={FIELD_ICONS.guests}>
         {booking.partySize}
       </DetailRow>
       <DetailRow label={t('Guest')} icon={FIELD_ICONS.customer}>
