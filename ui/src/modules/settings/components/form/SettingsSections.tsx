@@ -1,5 +1,5 @@
 import { IconChartBar } from '@tabler/icons-react';
-import { amountStep, Form } from 'erxes-ui';
+import { Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { ReservationNumberRows } from './ReservationNumberRows.tsx';
@@ -74,63 +74,6 @@ export const Arrivals = () => {
           'A guest with money still owed can’t be checked out until it’s paid or the desk chooses to leave it open.',
         )}
       />
-    </Section>
-  );
-};
-
-/** What the tax switch does at the typed rate, and whether there is any tax to put in a price. */
-const useTaxRate = () => {
-  const { t } = useTranslation('pms');
-  const { watch } = useFormContext<SettingsValues>();
-  const percent = watch('taxPercent');
-  const included = watch('taxIncluded');
-
-  if (!Number.isFinite(percent) || percent <= 0) {
-    return {
-      taxed: false,
-      hint: t('tax-none', 'The tax rate is 0%, so no tax goes in a price. Set a rate first.'),
-    };
-  }
-
-  return {
-    taxed: true,
-    hint: included
-      ? t(
-          'tax-included-example',
-          'Prices hold {{percent}}% tax: a 100 price has {{tax}} tax in it.',
-          {
-            percent,
-            tax: ((100 * percent) / (100 + percent)).toFixed(2),
-          },
-        )
-      : t(
-          'tax-added-example',
-          '{{percent}}% tax is added: a 100 price costs the guest {{total}}.',
-          {
-            percent,
-            total: (100 + percent).toFixed(2),
-          },
-        ),
-  };
-};
-
-export const Tax = () => {
-  const { t } = useTranslation('pms');
-  const { taxed, hint } = useTaxRate();
-
-  return (
-    <Section
-      id="tax"
-      title={t('Tax')}
-      description={t(
-        'tax-section-hint',
-        'Charged on room nights and on charges posted to the folio.',
-      )}
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <NumberRow name="taxPercent" label={t('Tax rate')} unit="%" step="0.01" />
-      </div>
-      <SwitchRow name="taxIncluded" label={t('Prices include tax')} hint={hint} disabled={!taxed} />
     </Section>
   );
 };
@@ -240,57 +183,6 @@ export const Reports = () => {
             ),
           },
         }}
-      />
-    </Section>
-  );
-};
-
-export const CashShifts = ({ currency }: { currency: string }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Section
-      id="shifts"
-      title={t('Day close and shifts')}
-      propertyDefaults
-      description={t(
-        'day-close-shifts-hint',
-        'When the day closes, and whether staff count cash on shifts. Closing records the day’s figures; a shift is one member’s time on a cash drawer.',
-      )}
-    >
-      <TimeRow
-        name="dayClosesAt"
-        label={t('Day closes at')}
-        hint={t(
-          'day-closes-hint',
-          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
-        )}
-      />
-      <SwitchRow
-        name="autoNoShow"
-        label={t('Mark no-shows when the day closes')}
-        hint={t(
-          'auto-no-show-close-hint',
-          'A confirmed guest who has not checked in by then becomes a no-show and pays the no-show fee set under Cancellations.',
-        )}
-      />
-      <SwitchRow
-        name="cashShifts"
-        label={t('Use cash shifts')}
-        hint={t(
-          'cash-shifts-switch-hint',
-          'Off: payments are taken without a shift, as before. On: add the drawers and shift times below once saved.',
-        )}
-      />
-      <NumberRow
-        name="approvalLimit"
-        label={t('Approval limit')}
-        unit={currency}
-        step={String(amountStep(currency))}
-        hint={t(
-          'approval-limit-hint',
-          'A refund, void or discount above this needs another member’s approval. 0: none needs it.',
-        )}
       />
     </Section>
   );

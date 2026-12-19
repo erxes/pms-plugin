@@ -128,7 +128,13 @@ export const SwitchRow = ({
   hint,
   disabled = false,
 }: {
-  name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow' | 'cashShifts';
+  name:
+    | 'taxIncluded'
+    | 'requireInspection'
+    | 'settleAtCheckOut'
+    | 'autoNoShow'
+    | 'cashShifts'
+    | 'approvals';
   label: string;
   hint: ReactNode;
   /** Off while it means nothing, such as tax in the price at a rate of 0. */
