@@ -41,7 +41,7 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       pending={create.isPending}
       error={create.error}
       submit={t('Create task')}
-      next={t('task-next', 'It shows on the Housekeeping board for the assignee.')}
+      next={t('task-next', 'The assignee sees it under My rooms.')}
     >
       <RoomSelect propertyId={propertyId} defaultValue={stringOf(defaults.roomId)} />
       <RowSelect
