@@ -4,6 +4,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { REMIND_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { TASK_STATUSES } from '#/db/schema/operations.ts';
 import {
   type Client,
   clientAs,
@@ -30,7 +31,8 @@ serveApi();
 const tasksOf = async (client: Client, roomId: string) => {
   const { propertyId } = await client.room.get({ id: roomId });
 
-  return (await client.housekeeping.list({ propertyId, roomId })).items;
+  return (await client.housekeeping.list({ propertyId, roomId, statuses: [...TASK_STATUSES] }))
+    .items;
 };
 
 const redate = (org: string, id: string, from: number, to: number) =>
