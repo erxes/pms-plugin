@@ -255,41 +255,4 @@ const cancel = writes(PERMISSIONS.reservationCancel)
     cancelReservation(tx, member, input),
   );
 
-const noShow = writes(PERMISSIONS.reservationCancel)
-  .use(ofRecord('reservation'))
-  .route({
-    summary:
-      'Mark a confirmed reservation a no-show from its arrival day and post the no-show fee unless waived',
-  })
-  .input(Within.extend({ id: Id, waiveFee: z.boolean().default(false) }))
-  .output(Reservation)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const reservation = await lockReservation(tx, input.id);
-
-    assertBefore(reservation, ['confirmed']);
-
-    const property = await loadProperty(tx, reservation.propertyId);
-    const rules = await rulesFor(tx, property);
-
-    if (rules.today < reservation.checkIn) {
-      throw fail(
-        'NOT_ARRIVED',
-        `${reservation.number} arrives on ${reservation.checkIn}: cancel it instead`,
-        { checkIn: reservation.checkIn },
-      );
-    }
-
-    const due = noShowFee(reservation, rules.noShowCharge);
-
-    if (input.waiveFee && due > 0) {
-      needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');
-      await assertWithinLimit(tx, reservation.propertyId, due);
-    }
-
-    return markNoShow(tx, member, reservation, {
-      fee: input.waiveFee ? 0 : due,
-      today: rules.today,
-    });
-  });
-
-export const lifecycleProcedures = { confirm, cancel, noShow };
+export const lifecycleProcedures = { confirm, cancel };

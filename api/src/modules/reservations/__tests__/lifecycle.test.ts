@@ -224,4 +224,49 @@ describe('a no-show', () => {
       code: 'WRONG_STATUS',
     });
   });
+
+  it('marks the stays that already ended no-shows at once, each with its fee', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const propertyId = place.property.id;
+
+    const ended = await Promise.all(
+      [0, 1].map(() => client.reservation.create({ ...stayOf(place, 0, 1), confirm: true })),
+    );
+
+    await Promise.all(ended.map(({ id }) => backdate(org, id, -3, -1)));
+
+    const marked = await client.reservation.noShowMany({
+      propertyId,
+      ids: ended.map(({ id }) => id),
+    });
+
+    expect(marked.map(({ status }) => status)).toEqual(['no_show', 'no_show']);
+
+    const bills = await Promise.all(ended.map(({ id }) => client.reservation.get({ id })));
+
+    expect(bills.map(({ folio }) => folio.totals.charges)).toEqual([NIGHT, NIGHT]);
+  });
+
+  it('refuses the whole batch when one is not due, and keeps to its property', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const other = await hotel(client, 1);
+    const propertyId = place.property.id;
+    const due = await client.reservation.create({ ...stayOf(place, 0, 1), confirm: true });
+    const later = await client.reservation.create({ ...stayOf(place, 1, 2), confirm: true });
+    const elsewhere = await client.reservation.create({ ...stayOf(other, 0, 1), confirm: true });
+
+    await expect(
+      client.reservation.noShowMany({ propertyId, ids: [due.id, later.id] }),
+    ).rejects.toMatchObject({ code: 'NOT_ARRIVED', data: { checkIn: daysFromNow(1) } });
+    await expect(
+      client.reservation.noShowMany({ propertyId, ids: [due.id, elsewhere.id] }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(client.reservation.get({ id: due.id })).resolves.toMatchObject({
+      status: 'confirmed',
+    });
+  });
 });
