@@ -33,7 +33,7 @@ const PaymentsSection = ({ children }: { children: ReactNode }) => {
       title={t('Payments')}
       description={t(
         'payments-card-hint',
-        'How customers pay here and which eBarimt config issues the receipts.',
+        'How customers pay here and which eBarimt config issues the receipts. Changes here save at once.',
       )}
     >
       {children}

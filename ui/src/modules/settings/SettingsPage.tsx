@@ -107,6 +107,11 @@ export const SettingsPage = () => {
     <Page icon={IconSettings} crumbs={crumbs}>
       <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-6 sm:px-6 lg:pt-6">
         <div className="flex min-w-0 flex-col gap-4">
+          {section.saves === 'instant' && (
+            <p className="text-sm text-muted-foreground">
+              {t('saves-at-once', 'Changes on this page save at once, with no Save button.')}
+            </p>
+          )}
           {/* The pages that save at once, each drawn only while it is open. */}
           {section.id === 'permissions' && <PermissionMatrix />}
           {section.id === 'permissions' && <StaffAssignments />}
