@@ -13,7 +13,13 @@ import { orpc } from '~/orpc.ts';
 import { PropertyInput } from '@/rooms/Pickers.tsx';
 import { PolicyFields } from './PolicyFields.tsx';
 import type { Plan } from '@/rates/types/plan.ts';
-import { MEAL_PLANS, NONE, RATE_PLAN_STATUSES } from '@/rates/constants/rateOptions.ts';
+import {
+  MEAL_PLANS,
+  NO_SHOW_CHARGES,
+  NONE,
+  PROPERTY_RULE,
+  RATE_PLAN_STATUSES,
+} from '@/rates/constants/rateOptions.ts';
 import { fieldsOf } from '@/rates/utils/ratePlanFields.ts';
 
 const Details = ({ plan, hideDescription }: { plan?: Plan; hideDescription?: boolean }) => {
@@ -39,6 +45,20 @@ const Details = ({ plan, hideDescription }: { plan?: Plan; hideDescription?: boo
         min={0}
         max={100}
         defaultValue={plan?.depositPercent === 0 ? '' : plan?.depositPercent}
+      />
+      <RowSelect
+        label={t('No-show fee')}
+        icon={FIELD_ICONS.amount}
+        hint={t('plan-no-show-hint', 'What a guest on this plan who never arrives pays.')}
+        name="noShowCharge"
+        options={[PROPERTY_RULE, ...NO_SHOW_CHARGES]}
+        names={{
+          [PROPERTY_RULE]: t('As in Settings'),
+          none: t('Nothing'),
+          first_night: t('First night'),
+          full: t('Whole stay'),
+        }}
+        defaultValue={plan?.noShowCharge ?? PROPERTY_RULE}
       />
       <RowInput {...stay} label={t('Min stay')} name="minStay" defaultValue={plan?.minStay ?? 1} />
       <RowInput

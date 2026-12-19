@@ -148,8 +148,17 @@ describe('per-property settings', () => {
   it("day close uses each property's dayClosesAt", async () => {
     const { org, owner, a, b } = await estate();
 
-    await owner.settings.update({ propertyId: a.property.id, dayClosesAt: '00:00' });
-    await owner.settings.update({ propertyId: b.property.id, dayClosesAt: '08:00' });
+    // The close marks the missed arrivals no-show, so no check holds either day.
+    await owner.settings.update({
+      propertyId: a.property.id,
+      dayClosesAt: '00:00',
+      autoNoShow: true,
+    });
+    await owner.settings.update({
+      propertyId: b.property.id,
+      dayClosesAt: '08:00',
+      autoNoShow: true,
+    });
     await missedArrival(owner, org, a);
     await missedArrival(owner, org, b);
 

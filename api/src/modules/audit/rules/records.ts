@@ -16,6 +16,15 @@ export const AUDITED_RECORDS = [
   'folio',
   'charge',
   'payment',
+  'channel_booking',
+  'day_close',
+  'approval',
+  'check',
+  'check_line',
+  'cash_drawer',
+  'shift',
+  'drawer_movement',
+  'member_property',
 ] as const;
 
 export const AUDIT_ACTIONS = ['created', 'updated', 'deleted'] as const;

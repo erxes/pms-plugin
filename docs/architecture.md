@@ -400,17 +400,32 @@ A close keeps the day's figures in
 `pms_day_closes`: sellable rooms, rooms sold, room revenue, charges posted for that day, payments
 taken, arrivals, departures and no-shows. Reports › Day close lists them. When `autoNoShow` is on,
 it first marks each confirmed guest who has not checked in by then as a no-show and charges the
-no-show fee on that day. A closed day is locked: its charges cannot be voided and nothing new is
-posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
-missed closes catches up on its latest 7 days.
+no-show fee on that day: the reservation's rate plan sets it (`noShowCharge`), or the property's
+setting when the plan leaves it empty. A closed day is locked: its charges cannot be voided and
+nothing new is posted on it, so a correction (an adjustment or discount) posts on an open day. A
+property that missed closes catches up on its latest 7 days, oldest first.
 
-The night audit (`/pms/night-audit`, `pms.day.close`) closes a day by hand before the hourly job
-does, and keeps who closed it. It takes the day after the last close, once it has ended, and
-lists what stands open at its end: cash shifts, arrivals not checked in, departures not checked
-out, pending payments, folios of departed guests with a balance and failed receipts. Open cash
-shifts block the close; the rest only warn. A member with `pms.day.reopen` reopens the latest
-closed day with a reason, so a missed charge can post on it. The close row stays as history, and
-the hourly job leaves a reopened day for a member to close again.
+Every close, by hand or by the job, runs the same checks on what stands open at the day's end.
+Four block it: open cash shifts, guests due out who have not checked out, a night of an in-house
+stay with no room charge (`room_night`, or a `room` charge the desk posted for that date), and
+guests due in who have not checked in, unless `autoNoShow` will mark them. Pending payments,
+folios of departed guests with a balance and failed receipts only warn. The close also reconciles
+the day and stores it with the row: room charges posted against the rate's nights, restaurant
+checks closed against what reached a folio or was paid, and payments by method against cash
+shifts and their counts. Warnings and any difference are the day's exceptions; a member closes
+only after acknowledging each of them, and the close keeps them.
+
+Each attempt is kept in `pms_day_close_attempts`: who (empty for the job), when, and whether it
+closed or which checks failed. The job stops a property's catch-up at the first day that fails,
+so the business date never skips a day, and the night audit shows the job's failure reason.
+
+The night audit (`/pms/night-audit`, `pms.day.close`) closes the day after the last close, once
+it has ended, and keeps who closed it. It shows how many days the business date is behind, each
+open item with its guest and room and a link to fix it, and the reconciliation. Reopening the
+latest closed day is an approval (`approval.request` with `day.reopen`): a member with
+`pms.day.reopen` asks with a reason and another member with `pms.approval.decide` approves. The
+close row stays as history with both names, and the hourly job leaves a reopened day for a member
+to close again.
 
 ### Cash shifts
 
@@ -464,7 +479,9 @@ Activity tab. A stay's events sit on its reservation.
 ## Audit log
 
 Every insert, update and delete on properties and their settings, room types, rooms, rate plans,
-rates, restrictions, reservations, reservation guests, stays, folios, charges and payments writes a row to
+rates, restrictions, reservations, reservation guests, stays, folios, charges, payments, channel
+bookings, day closes, approvals, restaurant checks and their lines, cash drawers, shifts and their
+movements, and members' property assignments writes a row to
 `pms_audit_log` from a database trigger, in the same transaction: the record, the action, the
 before and after of each changed field, who did it and from where (the procedure's path, a job's
 name, or `portal.*` for the website). `withOrg` sets `app.actor` and `app.source` from `asActor`,
@@ -559,6 +576,7 @@ space within 30 days. Expand storage before that point. Do not delete evidence t
 ## Approval limits
 
 A positive property limit requires a second member for refunds, voids and discounts above it.
+Reopening a closed day always needs one.
 Use one `requestId` per `approval.request` and reuse it on retries. Core deduplicates gateway
 refunds by approval ID. A refusal returns the request to pending. After a timeout the original
 approver can retry. The cashier who approves a desk refund hands back the money.
