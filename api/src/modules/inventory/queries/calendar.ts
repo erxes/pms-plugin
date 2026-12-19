@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { rooms, roomTypes } from '#/db/schema/property.ts';
 import { holds, reservations } from '#/db/schema/reservations.ts';
 import type { NightsQuery } from '../types/availability.ts';
+import { heldUntilDay } from './availability.ts';
 
 /** Use the same rooms, bookings and live holds for the chart and its room type picker. */
 export const calendarFilters = (tx: Tx, range: Pick<NightsQuery, 'propertyId' | 'from' | 'to'>) => {
@@ -12,7 +13,8 @@ export const calendarFilters = (tx: Tx, range: Pick<NightsQuery, 'propertyId' | 
     eq(reservations.propertyId, range.propertyId),
     isNull(reservations.archivedAt),
     lt(reservations.checkIn, range.to),
-    gt(reservations.checkOut, range.from),
+    // A guest still in house after check-out keeps the room tonight, so the chart shows them.
+    gt(heldUntilDay, range.from),
     inArray(reservations.status, ['pending', 'confirmed', 'checked_in', 'checked_out']),
   );
 

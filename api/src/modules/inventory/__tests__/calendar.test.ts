@@ -1,4 +1,6 @@
+import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('calendar', () => {
@@ -43,6 +45,38 @@ describe('calendar', () => {
     await expect(client.calendar.grid(range)).resolves.toMatchObject({
       stays: [{ id: stay.id, reservationId: staying.id }],
     });
+  });
+
+  it('shows a guest still in house after check-out, who holds the room tonight', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+    // The stay was two nights ago to yesterday, and the guest is still in the room.
+    await withOrg(org, (tx) =>
+      tx.execute(
+        sql`update pms_reservations set check_in = ${daysFromNow(-2)}, check_out = ${daysFromNow(-1)}
+          where id = ${reservation.id}`,
+      ),
+    );
+
+    const grid = await client.calendar.grid({
+      propertyId: place.property.id,
+      from: daysFromNow(0),
+      to: daysFromNow(7),
+    });
+
+    expect(grid.reservations).toMatchObject([
+      { id: reservation.id, status: 'checked_in', checkOut: daysFromNow(-1) },
+    ]);
   });
 
   it('lists rooms by their number, so room 9 comes before room 10', async () => {
