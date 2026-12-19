@@ -135,10 +135,10 @@ test('a property picks payment accounts in place and the desk asks for an online
   const list = page.getByRole('list', { name: 'Төлбөрийн данс' });
   const row = (gateway: string) => list.getByRole('listitem').filter({ hasText: gateway });
   const box = (gateway: string) => list.getByRole('checkbox', { name: new RegExp(gateway) });
-  const alternates = page.getByRole('list', { name: 'И-баримтгүй төлбөр' });
 
+  // Each account is listed once; its second box sends the payments with no receipt to it.
   const alternate = (gateway: string) =>
-    alternates.getByRole('checkbox', { name: new RegExp(gateway) });
+    row(gateway).getByRole('checkbox', { name: 'И-баримтгүй', exact: true });
 
   const rowOrder = () =>
     list
