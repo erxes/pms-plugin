@@ -105,16 +105,12 @@ export const RoomTypesPage = () => {
       count={totalOf(roomTypes.data)}
       action={
         can('pms.property.manage') && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <AddButton
-              recordType={TYPE}
-              variant="outline"
-              defaults={{ bulk: true, propertyId: ready ? filters.propertyId : undefined }}
-            >
-              {t('Add room types in bulk', 'Add room types in bulk')}
-            </AddButton>
-            <AddButton recordType={TYPE}>{t('New room type')}</AddButton>
-          </div>
+          <AddButton
+            recordType={TYPE}
+            defaults={{ propertyId: ready ? filters.propertyId : undefined }}
+          >
+            {t('New room type')}
+          </AddButton>
         )
       }
     >

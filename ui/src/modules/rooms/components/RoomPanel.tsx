@@ -18,6 +18,7 @@ import { useAccess } from '~/lib/access.tsx';
 import type { Room } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { OneOrMany } from '~/components/OneOrMany.tsx';
 import { RoomForm } from './RoomForm.tsx';
 import { RoomBulkForm } from './RoomBulkForm.tsx';
 import { BlockForm, RoomBlocksList, StatusForm } from './RoomStatus.tsx';
@@ -173,14 +174,19 @@ export const RoomBlocks = ({ contentId }: TRecordSlotProps) => (
 );
 
 export const RoomNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const { t } = useTranslation('pms');
+
   const place = {
     propertyId: stringOf(defaults.propertyId),
     roomTypeId: stringOf(defaults.roomTypeId),
   };
 
-  return defaults.bulk === true ? (
-    <RoomBulkForm defaults={place} onClose={onCancel} />
-  ) : (
-    <RoomForm defaults={place} onSaved={(room) => onCreated(room.id)} onCancel={onCancel} />
+  return (
+    <OneOrMany
+      toMany={t('Add rooms in bulk')}
+      toOne={t('Add one room')}
+      many={<RoomBulkForm defaults={place} onClose={onCancel} />}
+      one={<RoomForm defaults={place} onSaved={(room) => onCreated(room.id)} onCancel={onCancel} />}
+    />
   );
 };

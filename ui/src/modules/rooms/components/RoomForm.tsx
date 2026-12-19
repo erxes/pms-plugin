@@ -22,6 +22,9 @@ const PropertyName = ({ id }: { id: string }) => {
   );
 };
 
+/** A lone room type is the only answer; with several, the member picks one on purpose. */
+const onlyOne = (types: { id: string }[]) => (types.length === 1 ? types[0]?.id : undefined);
+
 export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefaults }) => {
   const { t } = useTranslation('pms');
   const { property } = usePropertyAtOpen();
@@ -43,12 +46,13 @@ export const RoomPlace = ({ room, defaults }: { room?: Room; defaults: RoomDefau
         icon={FIELD_ICONS.roomType}
         name="roomTypeId"
         required
+        placeholder={t('Choose a room type')}
         options={shown.map((type) => type.id)}
         names={Object.fromEntries(shown.map((type) => [type.id, type.name]))}
         defaultValue={
           roomTypes.isPending
             ? preferred
-            : (shown.find((type) => type.id === preferred)?.id ?? shown[0]?.id)
+            : (shown.find((type) => type.id === preferred)?.id ?? onlyOne(shown))
         }
         loading={roomTypes.isPending}
         hint={

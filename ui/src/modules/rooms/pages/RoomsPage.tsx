@@ -117,16 +117,12 @@ export const RoomsPage = () => {
 
       action={
         can('pms.room.manage') && (
-          <div className="flex flex-wrap justify-end gap-2">
-            <AddButton
-              recordType={TYPE}
-              variant="outline"
-              defaults={{ bulk: true, propertyId: ready ? filters.propertyId : undefined }}
-            >
-              {t('Add rooms in bulk', 'Add rooms in bulk')}
-            </AddButton>
-            <AddButton recordType={TYPE}>{t('New room')}</AddButton>
-          </div>
+          <AddButton
+            recordType={TYPE}
+            defaults={{ propertyId: ready ? filters.propertyId : undefined }}
+          >
+            {t('New room')}
+          </AddButton>
         )
       }
     >
