@@ -26,6 +26,8 @@ test('a requester can read a pending refund after reload but cannot approve it',
 
   await expect(row).toBeVisible();
   await page.reload();
+  await expect(row).toContainText('Буцаалт');
+  await expect(row).toContainText('Та ·');
   await expect(row).toContainText('Хүлээгдэж буй');
   await expect(row.getByRole('button', { name: 'Зөвшөөрч гүйцэтгэх' })).toHaveCount(0);
   await expectAccessible(page);

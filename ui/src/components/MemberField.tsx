@@ -41,12 +41,12 @@ const Person = ({ id, plain }: { id: string; plain: boolean }) => {
 
   const other = useQuery({
     ...memberQueries.byIds([id]),
-    enabled: team.isSuccess && !active,
+    enabled: !team.isPending && !active,
     retry: false,
   });
 
   const member = active ?? other.data?.data.find((candidate) => candidate.id === id);
-  const loading = team.isPending || (team.isSuccess && !active && other.isPending);
+  const loading = team.isPending || (!active && other.isPending);
 
   if (!member && !loading) {
     return <span className="text-muted-foreground">{t('Member unavailable')}</span>;

@@ -13,6 +13,17 @@ import { orpc } from '~/orpc.ts';
 
 type RequestRow = Outputs['approval']['get'];
 
+const labels = {
+  refund: 'Refund',
+  void: 'Void',
+  discount: 'Discount',
+  rate_override: 'Rate override',
+  pending: 'Pending',
+  processing: 'Processing',
+  approved: 'Approved',
+  rejected: 'Rejected',
+} satisfies Record<RequestRow['kind'] | RequestRow['status'], string>;
+
 const Decision = ({ row }: { row: RequestRow }) => {
   const { t } = useTranslation('pms');
   const { userId, can } = useAccess();
@@ -60,6 +71,7 @@ const Decision = ({ row }: { row: RequestRow }) => {
 const Requests = ({ propertyId }: { propertyId: string }) => {
   const { t } = useTranslation('pms');
   const errorText = useErrorText();
+  const { userId } = useAccess();
   const [pending, setPending] = useState(true);
 
   const result = useInfiniteQuery(
@@ -89,21 +101,21 @@ const Requests = ({ propertyId }: { propertyId: string }) => {
       {rows.map((row) => (
         <article key={row.id} className="grid gap-2 border-b pb-4 text-sm">
           <div className="flex flex-wrap gap-3 font-medium">
-            <span>{t('approval-' + row.kind)}</span>
+            <span>{t('approval-' + row.kind, labels[row.kind])}</span>
             <span>{row.label}</span>
             <Money amount={row.amount} currency={row.currency} />
-            <span>{t('approval-' + row.status)}</span>
+            <span>{t('approval-' + row.status, labels[row.status])}</span>
           </div>
           <div>
-            <MemberName id={row.requestedBy} /> ·{' '}
-            <DateTimeText propertyId={propertyId} value={row.createdAt} />
+            {userId && userId === row.requestedBy ? t('You') : <MemberName id={row.requestedBy} />}{' '}
+            · <DateTimeText propertyId={propertyId} value={row.createdAt} />
           </div>
           <p>{row.reason}</p>
           {row.status === 'pending' || row.status === 'processing' ? (
             <Decision row={row} />
           ) : (
             <div>
-              <MemberName id={row.decidedBy} /> ·{' '}
+              {userId && userId === row.decidedBy ? t('You') : <MemberName id={row.decidedBy} />} ·{' '}
               <DateTimeText propertyId={propertyId} value={row.decidedAt} /> {row.decisionReason}
             </div>
           )}
