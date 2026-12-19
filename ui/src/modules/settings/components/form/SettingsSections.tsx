@@ -1,3 +1,4 @@
+import { IconChartBar } from '@tabler/icons-react';
 import { amountStep, Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -212,9 +213,13 @@ export const Reports = () => {
 
   return (
     <Section
-      id="reports"
+      id="housekeeping"
+      icon={IconChartBar}
       title={t('Reports')}
-      description={t('reports-hint', 'How occupancy and RevPAR are counted.')}
+      description={t(
+        'reports-hint',
+        'How occupancy and RevPAR are counted. RevPAR is room revenue divided by the rooms counted: what each room earns a night.',
+      )}
     >
       <SelectRow
         name="occupancyBase"

@@ -129,7 +129,7 @@ export const SettingsPage = () => {
           ) : (
             section.saves === 'form' && <Loading />
           )}
-          {section.id === 'tax' && <ReceiptPrinting />}
+          {section.id === 'receipts' && <ReceiptPrinting />}
           {/* Drawers and times save at once; they show once the saved settings turn shifts on. */}
           {section.id === 'shifts' && settings.data?.cashShifts && can('pms.shift.manage') && (
             <>

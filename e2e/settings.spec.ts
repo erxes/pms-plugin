@@ -137,16 +137,16 @@ test('the website’s restaurant access shows beside the others and is kept', as
   await expect(restaurant).toBeChecked();
 });
 
-test('Tax and receipts has how the receipts print, with the way to eBarimt’s setup', async ({
+test('Receipt printing has how the receipts print, with the way to eBarimt’s setup', async ({
   page,
 }) => {
   await page.goto('/pms/settings/numbering');
   await page
     .getByRole('complementary')
-    .getByRole('link', { name: 'Татвар ба баримт', exact: true })
+    .getByRole('link', { name: 'Баримт хэвлэх', exact: true })
     .click();
-  await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
-  await expect(page.locator('header').nth(1)).toContainText('Татвар ба баримт');
+  await expect(page).toHaveURL(/\/pms\/settings\/receipts$/);
+  await expect(page.locator('header').nth(1)).toContainText('Баримт хэвлэх');
   await expect(page.getByText('Хэвлэх', { exact: true })).toBeVisible();
   await expect(page.getByRole('link', { name: 'И-баримт тохируулах' }).first()).toHaveAttribute(
     'href',
@@ -177,7 +177,7 @@ test('a settings change is kept, and leaving with one unsaved asks first', async
     ).toBeVisible();
 
     const sidebar = page.getByRole('complementary');
-    const tax = sidebar.getByRole('link', { name: 'Татвар ба баримт', exact: true });
+    const tax = sidebar.getByRole('link', { name: 'Татвар', exact: true });
 
     await tax.click();
     await expect(page).toHaveURL(/\/pms\/settings\/tax$/);
