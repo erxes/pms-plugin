@@ -59,8 +59,16 @@ const useFields = (propertyId: string, enabled: boolean): TListFilterField[] => 
   ];
 };
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[] => {
+/** The building column shows only when a listed room has one: most hotels have one building. */
+const useColumns = (
+  onOpen: (id: string) => void,
+  withBuilding: boolean,
+): RecordTableColumnDef<Listed>[] => {
   const { t } = useTranslation('pms');
+
+  const building = column<Listed>('building', t('Building'), FIELD_ICONS.address, 130, (row) => (
+    <TextCell>{row.building}</TextCell>
+  ));
 
   return [
     RecordTable.checkboxColumnOf<Listed>(),
@@ -71,9 +79,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Listed>[
     column<Listed>('roomType', t('Room type'), FIELD_ICONS.roomType, 180, (row) => (
       <TextCell>{row.roomTypeName}</TextCell>
     )),
-    column<Listed>('building', t('Building'), FIELD_ICONS.address, 130, (row) => (
-      <TextCell>{row.building}</TextCell>
-    )),
+    ...(withBuilding ? [building] : []),
     column<Listed>('floor', t('Floor'), FIELD_ICONS.floor, 100, (row) => (
       <TextCell>{row.floor}</TextCell>
     )),
@@ -128,7 +134,10 @@ export const RoomsPage = () => {
     >
       <CursorTable
         tableId="pms_rooms"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
+        columns={useColumns(
+          (id) => open({ contentType: TYPE, contentId: id }),
+          rows.some((row) => row.building !== ''),
+        )}
         rows={rows}
         loading={rooms.isPending}
         error={scopeError ?? rooms.error}
