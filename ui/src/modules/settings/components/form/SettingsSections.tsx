@@ -77,27 +77,45 @@ export const Arrivals = () => {
   );
 };
 
-const useTaxExample = () => {
+/** What the tax switch does at the typed rate, and whether there is any tax to put in a price. */
+const useTaxRate = () => {
   const { t } = useTranslation('pms');
   const { watch } = useFormContext<SettingsValues>();
   const percent = watch('taxPercent');
   const included = watch('taxIncluded');
 
   if (!Number.isFinite(percent) || percent <= 0) {
-    return t('tax-none', 'The tax rate is 0, so prices carry no tax.');
+    return {
+      taxed: false,
+      hint: t('tax-none', 'The tax rate is 0%, so no tax goes in a price. Set a rate first.'),
+    };
   }
 
-  return included
-    ? t('tax-included-example', 'A 100 price has {{tax}} tax in it.', {
-        tax: ((100 * percent) / (100 + percent)).toFixed(2),
-      })
-    : t('tax-added-example', 'A 100 price costs the guest {{total}}.', {
-        total: (100 + percent).toFixed(2),
-      });
+  return {
+    taxed: true,
+    hint: included
+      ? t(
+          'tax-included-example',
+          'Prices hold {{percent}}% tax: a 100 price has {{tax}} tax in it.',
+          {
+            percent,
+            tax: ((100 * percent) / (100 + percent)).toFixed(2),
+          },
+        )
+      : t(
+          'tax-added-example',
+          '{{percent}}% tax is added: a 100 price costs the guest {{total}}.',
+          {
+            percent,
+            total: (100 + percent).toFixed(2),
+          },
+        ),
+  };
 };
 
 export const Tax = () => {
   const { t } = useTranslation('pms');
+  const { taxed, hint } = useTaxRate();
 
   return (
     <Section
@@ -111,7 +129,7 @@ export const Tax = () => {
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <NumberRow name="taxPercent" label={t('Tax rate')} unit="%" step="0.01" />
       </div>
-      <SwitchRow name="taxIncluded" label={t('Prices include tax')} hint={useTaxExample()} />
+      <SwitchRow name="taxIncluded" label={t('Prices include tax')} hint={hint} disabled={!taxed} />
     </Section>
   );
 };

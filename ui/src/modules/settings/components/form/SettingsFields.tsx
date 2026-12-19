@@ -126,10 +126,13 @@ export const SwitchRow = ({
   name,
   label,
   hint,
+  disabled = false,
 }: {
   name: 'taxIncluded' | 'requireInspection' | 'settleAtCheckOut' | 'autoNoShow' | 'cashShifts';
   label: string;
   hint: ReactNode;
+  /** Off while it means nothing, such as tax in the price at a rate of 0. */
+  disabled?: boolean;
 }) => {
   const { control } = useFormContext<SettingsValues>();
 
@@ -147,7 +150,7 @@ export const SwitchRow = ({
             <Form.Control>
               <Switch
                 checked={field.value}
-                disabled={field.disabled}
+                disabled={disabled || field.disabled}
                 onCheckedChange={field.onChange}
               />
             </Form.Control>
