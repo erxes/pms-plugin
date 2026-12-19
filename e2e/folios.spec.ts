@@ -108,7 +108,7 @@ const requestTestInvoice = async (detail: Locator, withoutReceipt: boolean) => {
   await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
   await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
 
-  if (withoutReceipt) await detail.getByRole('switch', { name: /eBarimt баримтгүй/ }).click();
+  if (withoutReceipt) await detail.getByRole('switch', { name: /И-баримтгүй/ }).click();
   await expectMongolian(detail.page());
   await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
   await expect(detail).toContainText('Төлбөрийн хүсэлт илгээгдлээ');
@@ -135,7 +135,7 @@ test('a property picks payment accounts in place and the desk asks for an online
   const list = page.getByRole('list', { name: 'Төлбөрийн данс' });
   const row = (gateway: string) => list.getByRole('listitem').filter({ hasText: gateway });
   const box = (gateway: string) => list.getByRole('checkbox', { name: new RegExp(gateway) });
-  const alternates = page.getByRole('list', { name: 'eBarimt-гүй төлбөр' });
+  const alternates = page.getByRole('list', { name: 'И-баримтгүй төлбөр' });
 
   const alternate = (gateway: string) =>
     alternates.getByRole('checkbox', { name: new RegExp(gateway) });

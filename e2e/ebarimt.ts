@@ -9,8 +9,8 @@ export type CoreClient = ReturnType<typeof coreClient>;
 export const JOB = { timeout: 60_000 };
 
 export const ISSUING = 'Баримт гаргаж байна…';
-export const PRINT = 'eBarimt хэвлэх';
-export const RETRY = 'eBarimt дахин гаргах';
+export const PRINT = 'И-баримт хэвлэх';
+export const RETRY = 'И-баримт дахин гаргах';
 
 /** The payments' own rows: the folio's receipts are listed after them, in a section of their own. */
 export const paymentRow = (payments: Locator, method: string) =>
