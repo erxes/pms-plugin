@@ -41,7 +41,7 @@ const useFields = (): TListFilterField[] => {
     { path: 'subject.bedConfiguration', label: t('Beds'), type: 'text', icon: FIELD_ICONS.room },
     {
       path: 'subject.maxOccupancy',
-      label: t('Max occupancy'),
+      label: t('Most guests'),
       type: 'number',
       icon: FIELD_ICONS.occupancy,
     },
@@ -59,10 +59,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
     column<RoomType>('code', t('Code'), FIELD_ICONS.code, 100, (row) => (
       <TextCell>{row.code}</TextCell>
     )),
-    column<RoomType>('occupancy', t('Occupancy'), FIELD_ICONS.occupancy, 110, (row) => (
-      <TextCell align="end">{`${row.baseOccupancy} / ${row.maxOccupancy}`}</TextCell>
+    column<RoomType>('occupancy', t('Most guests'), FIELD_ICONS.occupancy, 150, (row) => (
+      <TextCell align="end">{row.maxOccupancy}</TextCell>
     )),
-    column<RoomType>('people', t('Adults / children'), FIELD_ICONS.guests, 150, (row) => (
+    column<RoomType>('base', t('Guests in the price'), FIELD_ICONS.occupancy, 150, (row) => (
+      <TextCell align="end">{row.baseOccupancy}</TextCell>
+    )),
+    column<RoomType>('people', t('Most adults / children'), FIELD_ICONS.guests, 180, (row) => (
       <TextCell align="end">{`${row.maxAdults} / ${row.maxChildren}`}</TextCell>
     )),
     column<RoomType>('beds', t('Beds'), FIELD_ICONS.room, 150, (row) => (

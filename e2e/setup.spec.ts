@@ -75,8 +75,8 @@ test('a new room type gets a price in a new rate plan that starts live', async (
   await typeForm.getByRole('textbox', { name: 'Нэр' }).fill('Люкс');
   // A Mongolian name gives a Latin code.
   await expect(typeForm.getByRole('textbox', { name: 'Код' })).toHaveValue('LYUKS');
-  await typeForm.getByRole('spinbutton', { name: 'Зочин дээд тал' }).fill('3');
-  await typeForm.getByRole('spinbutton', { name: 'Том хүн (дээд)' }).fill('3');
+  await typeForm.getByRole('spinbutton', { name: 'Хамгийн ихдээ зочин' }).fill('3');
+  await typeForm.getByRole('spinbutton', { name: 'Хамгийн ихдээ том хүн' }).fill('3');
   await expectMongolian(page);
   await typeForm.getByRole('button', { name: 'Өрөөний төрөл үүсгэх' }).click();
   await expect(page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' })).toBeVisible();
