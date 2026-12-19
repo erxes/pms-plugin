@@ -2,7 +2,7 @@ import { IconChartBar } from '@tabler/icons-react';
 import { Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ReservationNumberRows } from './ReservationNumberRows.tsx';
+import { ReservationNumberRows, useNumberExample } from './ReservationNumberRows.tsx';
 import { Section } from './Section.tsx';
 import { PolicyFields } from '@/rates/components/PolicyFields.tsx';
 import { NumberRow, PrefixRow, SelectRow, SwitchRow, TimeRow } from './SettingsFields.tsx';
@@ -10,6 +10,7 @@ import type { SettingsValues, Usage } from '@/settings/types/settings.ts';
 
 export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
   const { t } = useTranslation('pms');
+  const example = useNumberExample();
 
   return (
     <Section
@@ -23,7 +24,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
     >
       <ReservationNumberRows />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <PrefixRow name="reservationPrefix" label={t('Reservations')} />
+        <PrefixRow name="reservationPrefix" label={t('Reservations')} example={example()} />
         <PrefixRow name="folioPrefix" label={t('Folios')} next={usage?.next.folio} />
         <PrefixRow
           name="maintenancePrefix"

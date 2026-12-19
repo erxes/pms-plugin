@@ -12,10 +12,13 @@ export const PrefixRow = ({
   name,
   label,
   next,
+  example,
 }: {
   name: 'reservationPrefix' | 'folioPrefix' | 'maintenancePrefix' | 'checkPrefix';
   label: string;
   next?: number;
+  /** How a whole number reads, for a prefix whose number is more than prefix and counter. */
+  example?: string | null;
 }) => {
   const { t } = useTranslation('pms');
   const { control, watch } = useFormContext<SettingsValues>();
@@ -40,6 +43,11 @@ export const PrefixRow = ({
               {t('next-number', 'Next: {{number}}', {
                 number: `${prefix}-${String(next).padStart(6, '0')}`,
               })}
+            </Form.Description>
+          )}
+          {example && (
+            <Form.Description>
+              {t('reservation-number-example', 'For example: {{number}}', { number: example })}
             </Form.Description>
           )}
           <Form.Message />
