@@ -80,7 +80,7 @@ const audit = reads(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
     summary:
-      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, its figures and reconciliation in minor units, the mandatory checks and what still stands open at its end, the exceptions a close keeps and each attempt at closing it. `behind` counts the ended days still open',
+      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, its figures and reconciliation in minor units, while it is open the mandatory checks and what still stands open at its end, the exceptions a close keeps and each attempt at closing it. `behind` counts the ended days still open',
   })
   .input(z.object({ propertyId: Id, day: Day.optional() }))
   .output(

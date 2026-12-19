@@ -55,8 +55,42 @@ describe('night audit', () => {
     await expect(client.day.audit({ propertyId, day: yesterday })).resolves.toMatchObject({
       behind: 0,
       close: { closedBy: `user-${org}` },
+      checks: [],
       attempts: [{ closed: true, reasons: [] }, { closed: false }],
     });
+  });
+
+  it('lists no checks for a closed day, so what stands open shows on the next one', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation } = await missedArrival(client, org, false);
+
+    await withOrg(org, (tx) =>
+      tx.insert(dayCloses).values({
+        orgId: org,
+        propertyId,
+        day: yesterday,
+        rooms: 1,
+        sold: 0,
+        roomRevenue: 0,
+        revenue: 0,
+        paid: 0,
+        arrivals: 1,
+        departures: 0,
+        noShows: 0,
+      }),
+    );
+
+    await expect(client.day.audit({ propertyId, day: yesterday })).resolves.toMatchObject({
+      close: { closedBy: null },
+      checks: [],
+    });
+
+    const next = await client.day.audit({ propertyId, day: daysFromNow(0) });
+
+    expect(next.checks.find((check) => check.kind === 'pending_arrivals')?.items).toEqual([
+      expect.objectContaining({ id: reservation.id }),
+    ]);
   });
 
   it('lets an unchecked arrival through when the close marks no-shows', async () => {

@@ -103,7 +103,8 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
 
   const scope = { propertyId: property.id, timezone: property.timezone, day };
   const close = await liveClose(tx, property.id, day);
-  const checks = await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
+  // A closed day is locked: what still stands open shows on the next day to close.
+  const checks = close ? [] : await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
   const reconciliation = close?.reconciliation ?? (await reconcile(tx, scope));
 
   return {

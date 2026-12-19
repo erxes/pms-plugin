@@ -151,7 +151,7 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
           <FailedClose propertyId={property.id} audit={audit.data} />
           <div className="grid gap-4 items-start @4xl:grid-cols-3">
             <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
-              <AuditChecks checks={audit.data.checks} />
+              {!audit.data.close && <AuditChecks checks={audit.data.checks} />}
               <AuditExceptions audit={audit.data} />
             </div>
             <AuditClose propertyId={property.id} audit={audit.data} />
