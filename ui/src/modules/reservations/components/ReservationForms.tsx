@@ -127,13 +127,7 @@ export const StayForm = ({ reservation, done }: FormProps) => {
       ? fromAmountInput(text(form, 'discount'), reservation.currency)
       : undefined;
 
-    // Approving a bigger discount sets only the discount: the other changes are made again.
-    if (discount !== undefined) {
-      tried({ type: 'reservation.discount', reservationId: reservation.id, discount });
-    }
-
-    return modify.mutateAsync({
-      id: reservation.id,
+    const edits = {
       checkIn: text(form, 'checkIn'),
       checkOut: text(form, 'checkOut'),
       adults: Math.max(int(form, 'adults'), 1),
@@ -141,6 +135,14 @@ export const StayForm = ({ reservation, done }: FormProps) => {
       roomTypeId: text(form, 'roomTypeId') || reservation.roomTypeId,
       ratePlanId: text(form, 'ratePlanId') || reservation.ratePlanId,
       waiveFee: checked(form, 'waiveFee'),
+    };
+
+    if (discount !== undefined)
+      tried({ type: 'reservation.discount', reservationId: reservation.id, discount, stay: edits });
+
+    return modify.mutateAsync({
+      id: reservation.id,
+      ...edits,
       ...(discount === undefined ? {} : { discount }),
     });
   };

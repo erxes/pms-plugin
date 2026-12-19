@@ -1,6 +1,7 @@
 import { passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
-import { fail, type RecordKind } from './errors.ts';
+import type { RecordKind } from '#/lib/records.ts';
+import { fail } from './errors.ts';
 
 /**
  * For `.catch()` on a core call. Core's `NOT_FOUND` becomes the plugin's, naming `record`;

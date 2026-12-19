@@ -1,7 +1,8 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { PERMISSIONS, type Permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { fail, type RecordKind } from '#/lib/errors.ts';
+import { fail } from '#/lib/errors.ts';
+import type { RecordKind } from '#/lib/records.ts';
 import type { NoteSubject, SubjectType } from '../models/model.ts';
 import { recordOf } from './records.ts';
 

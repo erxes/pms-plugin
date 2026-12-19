@@ -10,7 +10,6 @@ import { askMto, notConnected, refusal } from '../services/ask.ts';
 import { mtoCalls } from '../services/client.ts';
 import { ConnectionCode } from '../services/code.ts';
 import { connectMto, removeMto } from '../services/connect.ts';
-import { rememberMembership } from '../services/membership.ts';
 import { MtoLink, readLink, shownLink } from '../services/link.ts';
 import { syncMto } from '../services/sync.ts';
 import { memberPages } from './memberPages.ts';
@@ -80,12 +79,6 @@ const remove = callsCore(MANAGE)
 const membership = readsCore(REGISTRATION)
   .route({ summary: 'Whether the company’s MTO membership is active, as MTO says now' })
   .output(MembershipAnswer)
-  .handler(async ({ context: { member } }) => {
-    const answer = await askMto(member.orgId, mtoCalls.membership);
-
-    rememberMembership(member.orgId, answer.active);
-
-    return answer;
-  });
+  .handler(({ context: { member } }) => askMto(member.orgId, mtoCalls.membership));
 
 export const mtoProcedures = { get, connect, sync, remove, membership, ...memberPages };

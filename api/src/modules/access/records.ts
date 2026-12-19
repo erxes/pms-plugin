@@ -16,7 +16,7 @@ import { outletHalls, outletItems, outlets } from '#/db/schema/restaurant.ts';
 import { serviceOrders, services } from '#/db/schema/services.ts';
 import { cashDrawers, drawerShifts } from '#/db/schema/shifts.ts';
 import { tableBookings } from '#/db/schema/tableBookings.ts';
-import type { RecordKind } from '#/lib/errors.ts';
+import type { RecordKind } from '#/lib/records.ts';
 
 /** Every kind of record a property owns, which a by-id procedure is guarded by (`ofRecord`). */
 export const OWNED_KINDS = [

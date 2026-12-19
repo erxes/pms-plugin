@@ -14,6 +14,7 @@ import {
   IconDoor,
   IconFileCertificate,
   IconLayoutDashboard,
+  IconMoonStars,
   IconPlugConnected,
   IconReceipt,
   IconReceipt2,
@@ -21,6 +22,7 @@ import {
   IconTool,
   IconToolsKitchen2,
   IconUsers,
+  IconHistory,
   type Icon,
 } from '@tabler/icons-react';
 import { MTO_ACCESS, MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
@@ -66,6 +68,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     setting: 'cashShifts',
   },
   { name: 'Approvals', path: 'approvals', icon: IconShieldCheck, action: 'pms.property.view' },
+  { name: 'Night audit', path: 'night-audit', icon: IconMoonStars, action: 'pms.day.close' },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
@@ -122,6 +125,7 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'channels',
   },
   { name: 'Reports', path: 'reports', icon: IconChartBar, action: 'pms.report.view' },
+  { name: 'Audit log', path: 'audit', icon: IconHistory, action: 'pms.audit.view' },
 ];
 
 /** A labelled group under the list, as eCommerce and TMS have. */

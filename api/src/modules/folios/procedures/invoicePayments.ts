@@ -43,7 +43,7 @@ export const refundThroughCore = async (
 ) => {
   const { payment, invoiceId } = await invoiceOf(member.orgId, input.paymentId);
 
-  if (payment.status !== 'paid')
+  if (!approvalId && payment.status !== 'paid')
     throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
 
   if (!approvalId) {

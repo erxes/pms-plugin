@@ -208,3 +208,23 @@ describe('desk money on the shift', () => {
     ]);
   });
 });
+
+it('debits the approving cashier’s drawer for an approved refund', async () => {
+  const { org, owner, folioId, takeShift, back, propertyId } = await inHouse();
+  const manager = clientAs(org, [...DESK, PERMISSIONS.approvalDecide], 'manager');
+  await takeShift();
+  await takeShift(manager, back.id);
+  const cash = await owner.payment.record({ folioId, method: 'cash', amount: 100000 });
+  await owner.settings.update({ propertyId, approvalLimit: 1000 });
+
+  const { id } = await owner.approval.request({
+    requestId: crypto.randomUUID(),
+    propertyId,
+    reason: 'Overpayment',
+    action: { type: 'payment.refund', paymentId: cash.id, amount: 20000 },
+  });
+
+  await manager.approval.approve({ id });
+  expect((await owner.shift.current({ propertyId }))?.expectedCash).toBe(100000);
+  expect((await manager.shift.current({ propertyId }))?.expectedCash).toBe(-20000);
+});

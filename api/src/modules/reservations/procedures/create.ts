@@ -1,3 +1,4 @@
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, eq, ne, sql } from 'drizzle-orm';
@@ -32,6 +33,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { linkGuests, type Party, People, resolveParty } from '../services/party.ts';
 import { depositOf } from '../rules/deposit.ts';
+import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 
 export const Booking = z.object({
   propertyId: Id,
@@ -117,6 +119,26 @@ export const assertBookingPrice = async (tx: Tx, member: PluginMember, input: Bo
   await baseNights(tx, { ...input, plan, roomType: place.booked, ...rules });
 };
 
+/**
+ * The reservation `input`'s idempotency key already booked. Keys are per property: the same key
+ * at another property books its own reservation.
+ */
+const sameBooking = async (tx: Tx, input: Booking) => {
+  if (!input.idempotencyKey) return undefined;
+
+  const [same] = await tx
+    .select(reservationColumns)
+    .from(reservations)
+    .where(
+      and(
+        eq(reservations.propertyId, input.propertyId),
+        eq(reservations.idempotencyKey, input.idempotencyKey),
+      ),
+    );
+
+  return same;
+};
+
 export const createReservation = async (
   tx: Tx,
   member: PluginMember,
@@ -131,24 +153,18 @@ export const createReservation = async (
 
   await assertGroupHere(tx, input);
 
-  if (input.idempotencyKey) {
-    const [same] = await tx
-      .select(reservationColumns)
-      .from(reservations)
-      .where(
-        and(
-          eq(reservations.propertyId, input.propertyId),
-          eq(reservations.idempotencyKey, input.idempotencyKey),
-        ),
-      );
+  const same = await sameBooking(tx, input);
 
-    // Keys are per property: the same key at another property books its own reservation.
-    if (same) return same;
-  }
+  if (same) return same;
+
+  await assertPlanRoom(tx, member, 'reservation');
 
   const { plan, rules } = await termsOf(tx, member, input, { property, place });
 
-  if (input.discount) needs(member, PERMISSIONS.priceOverride, 'give a discount');
+  if (input.discount) {
+    needs(member, PERMISSIONS.priceOverride, 'give a discount');
+    await assertWithinLimit(tx, input.propertyId, input.discount);
+  }
 
   if (input.confirm !== false)
     needs(member, PERMISSIONS.reservationConfirm, 'confirm a reservation');

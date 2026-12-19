@@ -18,20 +18,13 @@ export const MY_ROOMS_ACCESS: Need = {
 
 export const SHIFTS_ACCESS: Need = { anyOf: ['pms.shift.work', 'pms.shift.manage'] };
 
-/** MTO's pages: the only ones open while the organisation is locked. */
+/** MTO's pages. */
 export const MTO_ACCESS: Need = 'pms.mto.registration';
-
-/** Core's Settings › Plan, where a SaaS workspace buys PMS's tier. */
-const PLAN_PATH = '/settings/plan';
 
 export const MTO_INTEGRATION_PATH = '/settings/integrations/pms.mto';
 
 export const useAccess = () => {
-  const me = useQuery({
-    ...orpc.settings.me.queryOptions({ retryOnMount: false }),
-    // Locked, asked again as often as the API asks MTO, so an active membership opens PMS.
-    refetchInterval: ({ state: { data } }) => (data?.locked ? 5 * 60_000 : false),
-  });
+  const me = useQuery(orpc.settings.me.queryOptions({ retryOnMount: false }));
 
   const granted = new Set(me.data?.permissions ?? []);
 
@@ -42,8 +35,6 @@ export const useAccess = () => {
     retry: () => void me.refetch(),
     userId: me.data?.userId ?? null,
     readOnly: me.data?.readOnly ?? false,
-    /** SaaS Starter with no active MTO membership: every page but MTO's is locked. */
-    locked: me.data?.locked ?? false,
     mtoConnected: me.data?.mtoConnected ?? false,
     /** The property the member works in, when they are tied to one. */
     workplace: me.data?.properties.propertyId ?? null,
@@ -99,45 +90,6 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
           )}
           <Link to={wayOut?.to ?? '/'} className={buttonVariants()}>
             {wayOut ? t('open-page', 'Open {{page}}', { page: wayOut.name }) : t('Go to home')}
-          </Link>
-        </div>
-      </Empty.Content>
-    </Empty>
-  );
-};
-
-/** Every page but MTO's while the organisation is locked: how to open it. */
-export const LockedNotice = () => {
-  const { t } = useTranslation('pms');
-  const { mtoConnected } = useAccess();
-
-  return (
-    <Empty className="h-full">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconLock />
-        </Empty.Media>
-        <Empty.Title>{t('Locked')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'locked-description',
-            'Unlock it with an active MTO membership, or buy PMS on erxes.io.',
-          )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <div className="flex gap-2">
-          {mtoConnected ? (
-            <Link to="/pms/mto/registration" className={buttonVariants()}>
-              {t('Membership registration')}
-            </Link>
-          ) : (
-            <Link to={MTO_INTEGRATION_PATH} className={buttonVariants()}>
-              {t('mto-open-integration', 'Open the MTO integration')}
-            </Link>
-          )}
-          <Link to={PLAN_PATH} className={buttonVariants({ variant: 'outline' })}>
-            {t('Plan')}
           </Link>
         </div>
       </Empty.Content>
@@ -206,12 +158,10 @@ export const AccessGuard = ({
   wayOut: WayOut | null;
   children: ReactNode;
 }) => {
-  const { can, loading, error, locked } = useAccess();
+  const { can, loading, error } = useAccess();
 
   // Nothing until the answer is in: a page shown first would flash, and ask for what is refused.
   if (loading) return null;
-
-  if (locked && action !== MTO_ACCESS) return <LockedNotice />;
 
   if (can(action)) return children;
 

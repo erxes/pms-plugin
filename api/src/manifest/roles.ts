@@ -1,6 +1,6 @@
 import type { Permission, PERMISSIONS } from '#/core.ts';
 
-/** The desk's job: reservations, stays, guests and their folios. */
+/** What the desk does: reservations, stays, folios, payments, its cash shift and the night audit. */
 const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
   P.view,
   P.reservationView,
@@ -20,6 +20,7 @@ const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
   P.folioCharge,
   P.paymentManage,
   P.shiftWork,
+  P.dayClose,
 ];
 
 /** The hotel's own jobs: the desk, rooms, maintenance, services and revenue. */
@@ -64,26 +65,31 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
       description: 'Sees and completes the services guests order',
       permissions: [P.view, P.serviceView, P.serviceWork],
     },
-    {
-      key: 'revenue_manager',
-      label: 'Revenue manager',
-      description: 'Rates, channels, reports and price overrides',
-      permissions: [
-        P.view,
-        P.rateManage,
-        P.ratePublish,
-        P.reservationView,
-        P.reservationManage,
-        P.priceOverride,
-        P.approvalDecide,
-        P.folioView,
-        P.reportView,
-        P.channelView,
-        P.channelManage,
-      ],
-    },
   ];
 };
+
+/** Revenue: rates, channels, reports and the audit log of every change. */
+const revenueRoles = (P: typeof PERMISSIONS) => [
+  {
+    key: 'revenue_manager',
+    label: 'Revenue manager',
+    description: 'Rates, channels, reports and price overrides',
+    permissions: [
+      P.view,
+      P.rateManage,
+      P.ratePublish,
+      P.reservationView,
+      P.reservationManage,
+      P.priceOverride,
+      P.folioView,
+      P.reportView,
+      P.auditView,
+      P.approvalDecide,
+      P.channelView,
+      P.channelManage,
+    ],
+  },
+];
 
 /** The restaurants' and bars' jobs: floor staff, hosts, their manager and the kitchen. */
 const restaurantRoles = (P: typeof PERMISSIONS) => {
@@ -145,5 +151,6 @@ const restaurantRoles = (P: typeof PERMISSIONS) => {
  */
 export const permissionSetsOf = (P: typeof PERMISSIONS) => [
   ...hotelRoles(P),
+  ...revenueRoles(P),
   ...restaurantRoles(P),
 ];

@@ -1,13 +1,15 @@
+import { isDeepStrictEqual } from 'node:util';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { lockKey, type Tx, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { APPROVAL_STATUSES, approvals } from '#/db/schema/approvals.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
-import { Id, Short } from '#/lib/validation.ts';
+import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { refundThroughCore } from '#/modules/folios/procedures/invoicePayments.ts';
 import { callsCore, needs, reads, writes } from '#/orpc.ts';
@@ -65,9 +67,38 @@ const request = writes(PERMISSIONS.view)
     summary:
       'Ask another member to approve a refund, void or discount above the approval limit; approving it does it',
   })
-  .input(z.object({ propertyId: Id, reason: Short.min(1), action: ApprovalAction }))
+  .input(
+    z.object({
+      propertyId: Id,
+      requestId: IdempotencyKey,
+      reason: Short.min(1),
+      action: ApprovalAction,
+    }),
+  )
   .output(Approval)
   .handler(async ({ input, context: { tx, member, property } }) => {
+    await lockKey(tx, member.orgId, `approval:${member.userId}:${input.requestId}`);
+
+    const [prior] = await tx
+      .select(approvalColumns)
+      .from(approvals)
+      .where(
+        and(eq(approvals.requestedBy, member.userId), eq(approvals.requestId, input.requestId)),
+      );
+
+    if (prior) {
+      if (
+        prior.propertyId !== property.id ||
+        prior.reason !== input.reason ||
+        !isDeepStrictEqual(prior.action, input.action)
+      )
+        throw fail('WRONG_STATUS', 'Request key already used', { status: 'changed' });
+
+      return prior;
+    }
+
+    if (input.action.type === 'reservation.discount')
+      needs(member, PERMISSIONS.reservationManage, 'modify reservations');
     const { permission, record, ...described } = await describe(tx, input.action);
 
     if (described.propertyId !== property.id) found(undefined, record);
@@ -82,6 +113,7 @@ const request = writes(PERMISSIONS.view)
         action: input.action,
         reason: input.reason,
         requestedBy: member.userId,
+        requestId: input.requestId,
       })
       .returning(approvalColumns);
 
@@ -158,7 +190,7 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
     const pending = await withOrg(member.orgId, async (tx) => {
       const row = await decidable(tx, member, input.id, true);
 
-      if (row.status === 'processing') return row;
+      if (row.status === 'processing') return { gateway: row };
       const requested = ApprovalAction.parse(row.action);
       const current = await describe(tx, requested);
 
@@ -175,29 +207,43 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
           .update(approvals)
           .set({ status: 'processing', decidedBy: member.userId })
           .where(eq(approvals.id, row.id));
+
+        return { gateway: row };
       }
 
-      return row;
+      await perform(tx, member, { action: requested, reason: row.reason });
+
+      return { done: await decide(tx, member, row, { status: 'approved', reason: '' }) };
     });
 
-    const action = ApprovalAction.parse(pending.action);
+    if (pending.done) return pending.done;
+    const row = pending.gateway;
+    const action = ApprovalAction.parse(row.action);
 
     if (action.type === 'payment.gatewayRefund') {
-      await refundThroughCore(
-        member,
-        { ...action, amount: pending.amount, reason: pending.reason },
-        pending.id,
-      );
+      try {
+        await refundThroughCore(
+          member,
+          { ...action, amount: row.amount, reason: row.reason },
+          row.id,
+        );
+      } catch (error) {
+        if (refusedByCore(error))
+          await withOrg(member.orgId, async (tx) => {
+            const current = await lockApproval(tx, row.id);
+
+            if (current.status === 'processing' && current.decidedBy === member.userId)
+              await tx
+                .update(approvals)
+                .set({ status: 'pending', decidedBy: null })
+                .where(eq(approvals.id, row.id));
+          });
+        throw error;
+      }
     }
 
     return withOrg(member.orgId, async (tx) => {
       const approval = await decidable(tx, member, input.id, true);
-
-      await perform(tx, member, {
-        action,
-        reason: approval.reason,
-        requestedBy: approval.requestedBy,
-      });
 
       return decide(tx, member, approval, { status: 'approved', reason: '' });
     });

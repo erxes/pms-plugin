@@ -13,7 +13,6 @@ import {
 import { reads, signedIn, writes } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { accessOf } from '#/modules/access/services/access.ts';
-import { isLocked } from '#/modules/access/services/lock.ts';
 import { readLink } from '#/modules/mto/services/link.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
@@ -229,7 +228,7 @@ const usage = reads(PERMISSIONS.view)
 const me = signedIn
   .route({
     summary:
-      "Get the signed-in member's user id, PMS permissions, the properties they work in, whether they are read-only, whether everything but MTO is locked and whether PMS is connected to MTO",
+      "Get the signed-in member's user id, PMS permissions, the properties they work in, whether they are read-only and whether PMS is connected to MTO",
   })
   .output(
     z.object({
@@ -237,8 +236,6 @@ const me = signedIn
       permissions: z.array(z.string()),
       readOnly: z.boolean(),
       properties: z.object({ all: z.boolean(), propertyId: z.string().nullable() }),
-      /** SaaS Starter with no active MTO membership: everything but MTO answers `MEMBERSHIP_REQUIRED`. */
-      locked: z.boolean(),
       mtoConnected: z.boolean(),
     }),
   )
@@ -255,7 +252,6 @@ const me = signedIn
       properties: access.all
         ? { all: true, propertyId: null }
         : { all: false, propertyId: access.propertyId },
-      locked: await isLocked(member),
       mtoConnected: link !== null,
     };
   });

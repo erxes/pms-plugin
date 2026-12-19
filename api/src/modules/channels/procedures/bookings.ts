@@ -6,12 +6,16 @@ import { BOOKING_STATES, channelBookings } from '#/db/schema/channelBookings.ts'
 import { reservations } from '#/db/schema/reservations.ts';
 import { fail } from '#/lib/errors.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
-import { Id } from '#/lib/validation.ts';
+import { daysBetween } from '#/lib/dates.ts';
+import { reconcileBookings } from '../services/compare.ts';
+import { Reconciliation } from '../types/reconcile.ts';
+import { asked } from '../services/accounts.ts';
+import { Day, Id } from '#/lib/validation.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { loadConnection } from '../services/connections.ts';
 import { bookingColumns, loadBooking } from '../services/revisions.ts';
-import { applyStored } from '../services/take.ts';
+import { applyStored, linkOf, retake } from '../services/take.ts';
 import { OtaBooking, OtaBookingDetail } from '../types/bookings.ts';
 
 const madeColumns = {
@@ -108,4 +112,31 @@ const retry = callsCore(PERMISSIONS.channelManage)
     return withOrg(member.orgId, (tx) => detailOf(tx, row.id));
   });
 
-export const bookingProcedures = { list, get, retry };
+const reconcile = callsCore(PERMISSIONS.channelView)
+  .use(ofRecord('connection', 'connectionId'))
+  .route({ summary: 'Compare PMS and channel bookings by arrival date, up to 31 days inclusive' })
+  .input(
+    Within.extend({ connectionId: Id, from: Day, to: Day }).refine(
+      ({ from, to }) => from <= to && daysBetween(from, to) < 31,
+    ),
+  )
+  .output(Reconciliation)
+  .handler(({ input: { connectionId, from, to }, context: { member } }) =>
+    reconcileBookings(member.orgId, connectionId, { from, to }),
+  );
+
+const importRevision = callsCore(PERMISSIONS.channelManage)
+  .use(ofRecord('connection', 'connectionId'))
+  .route({ summary: 'Fetch and apply a missed channel booking revision' })
+  .input(Within.extend({ connectionId: Id, revisionId: z.string().trim().min(1).max(100) }))
+  .output(OtaBookingDetail)
+  .handler(async ({ input, context: { member } }) => {
+    const link = await linkOf(member.orgId, input.connectionId);
+
+    if (!link) throw fail('NO_CHANNEL_ACCOUNT', 'Reconnect the channel manager');
+    const id = await asked(retake(link, input.revisionId));
+
+    return withOrg(member.orgId, (tx) => detailOf(tx, id));
+  });
+
+export const bookingProcedures = { list, get, retry, reconcile, importRevision };

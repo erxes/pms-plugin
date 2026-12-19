@@ -216,3 +216,23 @@ describe('charging a check to a room', () => {
     });
   });
 });
+
+it('keeps the closed restaurant total when two payers share a check line', async () => {
+  const { client, soup, reservation, withLines } = await restaurant();
+  const check = await withLines([soup.id]);
+  await client.check.chargeToRoom({ id: check.id, reservationId: reservation.id });
+  const { folio } = await client.reservation.get({ id: reservation.id });
+  const split = await client.folio.openSplit({ id: folio.id, name: 'Second guest' });
+  const { items } = await client.folio.get({ id: folio.id });
+  const line = items.find((item) => item.sourceType === 'check_line');
+  await client.folio.transfer({
+    itemId: line?.id ?? '',
+    toFolioId: split.id,
+    amount: 4000_00,
+    expectedAmount: 10000_00,
+  });
+  await expect(client.check.get({ id: check.id })).resolves.toMatchObject({
+    status: 'closed',
+    total: 10000_00,
+  });
+});

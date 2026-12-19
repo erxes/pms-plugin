@@ -75,7 +75,6 @@ describe('the signed-in member', () => {
       permissions: granted,
       readOnly: false,
       properties: { all: false, propertyId: null },
-      locked: false,
       mtoConnected: false,
     });
   });

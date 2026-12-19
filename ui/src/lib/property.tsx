@@ -50,15 +50,13 @@ export const useProperty = (enabled = true) => {
   const [params] = useSearchParams();
   const access = useAccess();
   const requestedId = params.get(PROPERTY_QUERY);
-  // While everything but MTO is locked the API refuses the list.
-  const on = enabled && !access.locked;
-  const { data, isPending, error } = useQuery(orpc.property.list.queryOptions({ enabled: on }));
+  const { data, isPending, error } = useQuery(orpc.property.list.queryOptions({ enabled }));
 
-  const properties = (on ? (data?.items ?? []) : []).filter(
+  const properties = (enabled ? (data?.items ?? []) : []).filter(
     (property) => property.status === 'active',
   );
 
-  const loading = on && (isPending || access.loading);
+  const loading = enabled && (isPending || access.loading);
 
   const choice: PropertyChoice = loading
     ? { kind: 'none' }
@@ -81,7 +79,7 @@ export const useProperty = (enabled = true) => {
     choice,
     multiple: access.allProperties && properties.length > 1,
     loading,
-    error: on ? (error ?? access.error) : null,
+    error: enabled ? (error ?? access.error) : null,
     /** The tab has a property of its own, so a link to another one asks to switch. */
     settled: current !== null,
     /** The known property a `?property=` link asks for. */

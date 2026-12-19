@@ -2,6 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import type { Tx } from '#/db/client.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { reopened } from '#/modules/folios/services/invoices.ts';
+import { routed } from '#/modules/folios/services/routing.ts';
 import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { shortened } from '#/modules/rates/utils/pricing.ts';
@@ -42,7 +43,7 @@ export const chargeShortening = async (tx: Tx, member: PluginMember, change: Sho
 
   if (before.status !== 'confirmed' || nightsOf(after) >= nightsOf(before)) return 0;
 
-  const { fee } = feeForDropped(member, {
+  const { fee } = await feeForDropped(tx, member, {
     reservation: before,
     value: valueDropped(before, after),
     daysUntil: daysBetween(today, before.checkIn),
@@ -52,7 +53,10 @@ export const chargeShortening = async (tx: Tx, member: PluginMember, change: Sho
 
   if (fee <= 0) return 0;
 
-  const folio = await reopened(tx, await folioOfReservation(tx, after.id));
+  const folio = await reopened(
+    tx,
+    await routed(tx, await folioOfReservation(tx, after.id), 'extra'),
+  );
 
   await postFee(tx, member, folio, {
     amount: fee,

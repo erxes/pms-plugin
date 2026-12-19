@@ -219,14 +219,14 @@ export const RefundInput = Within.extend({
 });
 
 /**
- * Records a desk refund; an `approval` skips the limit and pays it from the requester's shift. The payment is
+ * Records a desk refund; an `approval` skips the limit and pays it from the approver's shift. The payment is
  * read again under the folio's lock, so two refunds cannot both spend what is left.
  */
 export const refundAtDesk = async (
   tx: Tx,
   member: PluginMember,
   input: z.infer<typeof RefundInput>,
-  approval?: { requestedBy: string },
+  approval = false,
 ) => {
   const folio = await lockFolio(tx, (await loadPayment(tx, input.paymentId)).folioId);
 
@@ -235,12 +235,7 @@ export const refundAtDesk = async (
   if (!approval)
     await assertWithinLimit(tx, folio.propertyId, refundShare(folio, payment, input).amount);
 
-  // An approved refund is handed back from the drawer of the member who asked for it.
-  const shift = await requireShift(
-    tx,
-    approval ? { userId: approval.requestedBy } : member,
-    folio.propertyId,
-  );
+  const shift = await requireShift(tx, member, folio.propertyId);
 
   return refundPayment(tx, member, folio, payment, input, {
     shift,

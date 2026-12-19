@@ -32,7 +32,7 @@ import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts
 import { chargesOf, dueOf } from '../services/pricing.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { lineProcedures } from './lines.ts';
-import { settleProcedures } from './settle.ts';
+import { settleProcedures, checkReduction } from './settle.ts';
 import { summary } from './summary.ts';
 
 const FILTER: FilterFields = {
@@ -226,7 +226,11 @@ export const voidOpenCheck = async (
   const check = await lockOpenCheck(tx, input.id);
 
   if (!approved) {
-    await assertWithinLimit(tx, check.propertyId, (await loadCheck(tx, check.id)).total);
+    await assertWithinLimit(
+      tx,
+      check.propertyId,
+      await checkReduction(tx, await loadCheck(tx, check.id)),
+    );
   }
 
   await tx

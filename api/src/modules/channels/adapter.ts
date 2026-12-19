@@ -171,6 +171,13 @@ export interface ChannelAdapter {
   /** Revisions not acknowledged yet, oldest first. */
   feed(account: Account): Promise<Revision[]>;
   revision(account: Account, revisionId: string): Promise<Revision>;
+  /** Each booking's newest revision, for those arriving from `from` to `to` (days, inclusive). */
+  booking(account: Account, id: string): Promise<Revision | null>;
+  bookings(
+    account: Account,
+    externalPropertyId: string,
+    range: { from: string; to: string },
+  ): Promise<Revision[]>;
   ack(account: Account, revisionId: string): Promise<void>;
   /** The OTAs the property is connected to. */
   channels(account: Account, externalPropertyId: string): Promise<Channel[]>;

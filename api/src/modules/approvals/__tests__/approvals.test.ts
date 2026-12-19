@@ -72,7 +72,9 @@ describe('approvals', () => {
       desk.payment.refundRecorded({ paymentId: payment.id, amount: NIGHT, reason: 'Paid twice' }),
     ).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED', data: { limit: LIMIT, amount: NIGHT } });
 
-    const asked = await desk.approval.request({ propertyId, reason: 'Paid twice', action });
+    const request = { requestId: crypto.randomUUID(), propertyId, reason: 'Paid twice', action };
+    const asked = await desk.approval.request(request);
+    await expect(desk.approval.request(request)).resolves.toMatchObject({ id: asked.id });
 
     expect(asked).toMatchObject({
       status: 'pending',
@@ -84,6 +86,10 @@ describe('approvals', () => {
 
     const approved = await manager.approval.approve({ id: asked.id });
 
+    await expect(desk.approval.request(request)).resolves.toMatchObject({
+      id: asked.id,
+      status: 'approved',
+    });
     expect(approved).toMatchObject({ status: 'approved', decidedBy: 'manager' });
     expect(await refunded(desk, folioId)).toBe(NIGHT);
     await expect(manager.approval.approve({ id: asked.id })).rejects.toMatchObject({
@@ -113,19 +119,30 @@ describe('approvals', () => {
     ).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' });
 
     const action = { type: 'charge.void' as const, itemId: charge.id };
-    const first = await desk.approval.request({ propertyId, reason: 'Wrong room', action });
+
+    const first = await desk.approval.request({
+      requestId: crypto.randomUUID(),
+      propertyId,
+      reason: 'Wrong room',
+      action,
+    });
 
     await expect(
       manager.approval.reject({ id: first.id, reason: 'It was ours' }),
     ).resolves.toMatchObject({ status: 'rejected', decisionReason: 'It was ours' });
 
-    const second = await desk.approval.request({ propertyId, reason: 'Wrong room', action });
+    const second = await desk.approval.request({
+      requestId: crypto.randomUUID(),
+      propertyId,
+      reason: 'Wrong room',
+      action,
+    });
 
     await manager.approval.approve({ id: second.id });
 
     const { items } = await desk.folio.get({ id: folioId });
 
-    expect(items.find((item) => item.id === charge.id)?.voidedAt).not.toBeNull();
+    expect(items.find((item) => item.id === charge.id)?.voidedAt).toBeInstanceOf(Date);
   });
 
   it('refuses to approve one’s own request', async () => {
@@ -134,6 +151,7 @@ describe('approvals', () => {
     const { propertyId, folioId, payment } = await paidStay(desk);
 
     const asked = await desk.approval.request({
+      requestId: crypto.randomUUID(),
       propertyId,
       reason: 'Paid twice',
       action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
@@ -157,6 +175,7 @@ describe('approvals', () => {
     );
 
     const asked = await desk.approval.request({
+      requestId: crypto.randomUUID(),
       propertyId,
       reason: 'Paid twice',
       action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
@@ -178,6 +197,7 @@ describe('approvals', () => {
     const other = await staffIn(org, (await hotel(desk)).property.id);
 
     const { id } = await desk.approval.request({
+      requestId: crypto.randomUUID(),
       propertyId,
       reason: 'Overpayment',
       action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
@@ -196,6 +216,7 @@ describe('approvals', () => {
     const { propertyId, payment } = await paidStay(desk);
 
     const asked = await desk.approval.request({
+      requestId: crypto.randomUUID(),
       propertyId,
       reason: 'Paid twice',
       action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
@@ -209,6 +230,7 @@ describe('approvals', () => {
     });
     await expect(
       other.approval.request({
+        requestId: crypto.randomUUID(),
         propertyId: (await hotel(other)).property.id,
         reason: 'Paid twice',
         action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },

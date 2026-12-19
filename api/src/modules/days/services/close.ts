@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, lte, max, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, lte, max, min, sql } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { dayCloses } from '#/db/schema/dayCloses.ts';
 import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
@@ -27,13 +27,31 @@ type Rules = Pick<PropertySettingsRow, 'noShowCharge' | 'occupancyBase' | 'autoN
 export const lastClosable = (timezone: string, closesAt: string, now: Date) =>
   addDays(todayIn(timezone, now), timeIn(timezone, now) >= closesAt ? -1 : -2);
 
+/** The first day a member reopened that no close has taken again: only a member closes it. */
+export const reopenedAfter = async (tx: Tx, propertyId: string, latest: string | null) => {
+  const [first] = await tx
+    .select({ day: min(dayCloses.day) })
+    .from(dayCloses)
+    .where(
+      and(
+        eq(dayCloses.propertyId, propertyId),
+        isNotNull(dayCloses.reopenedAt),
+        latest ? gt(dayCloses.day, latest) : undefined,
+      ),
+    );
+
+  return first?.day ?? null;
+};
+
 const daysToClose = async (tx: Tx, property: Property, last: string) => {
   const latest = await closedThrough(tx, property.id);
+  const reopened = await reopenedAfter(tx, property.id, latest);
   const after = latest ? addDays(latest, 1) : last;
   const earliest = addDays(last, 1 - MOST_DAYS);
   const days: string[] = [];
 
   for (let day = after > earliest ? after : earliest; day <= last; day = addDays(day, 1)) {
+    if (reopened && day >= reopened) break;
     days.push(day);
   }
 
@@ -76,7 +94,7 @@ const markNoShows = async (
 const money = (column: Parameters<typeof sql>[1]) =>
   sql<number>`coalesce(sum(${column}), 0)::float8`.mapWith(Number);
 
-const figuresOf = async (tx: Tx, property: Property, day: string, rules: Rules) => {
+export const figuresOf = async (tx: Tx, property: Property, day: string, rules: Rules) => {
   const [rooms] = await dailyOf(tx, {
     propertyId: property.id,
     from: day,
@@ -129,33 +147,57 @@ const figuresOf = async (tx: Tx, property: Property, day: string, rules: Rules) 
   };
 };
 
-const closeDay = async (tx: Tx, orgId: string, property: Property, day: string, rules: Rules) => {
+/**
+ * Closes one day: marks the guests who never came as no-shows when the hotel asks it to, then
+ * keeps the day's figures. `closedBy` is the member who ran the night audit, null for the job.
+ * Returns the close, or nothing when the day was already closed.
+ */
+export const closeDay = async (
+  tx: Tx,
+  orgId: string,
+  property: Property,
+  day: string,
+  rules: Rules,
+  closedBy: string | null = null,
+) => {
   if (rules.autoNoShow) await markNoShows(tx, orgId, property, day, rules);
 
-  const closed = await tx
+  const [closed] = await tx
     .insert(dayCloses)
-    .values({ orgId, propertyId: property.id, day, ...(await figuresOf(tx, property, day, rules)) })
+    .values({
+      orgId,
+      propertyId: property.id,
+      day,
+      closedBy,
+      ...(await figuresOf(tx, property, day, rules)),
+    })
     .onConflictDoNothing()
-    .returning({ id: dayCloses.id });
+    .returning();
 
-  return closed.length;
+  return closed;
 };
 
 /**
- * Closes each open property's days whose closing hour has passed, as Mews does: no night audit
- * to run by hand. A close marks the guests who never came as no-shows when the hotel asks it to,
- * keeps the day's figures and locks its charges.
+ * Closes each open property's days whose closing hour has passed, the ones no member closed by
+ * running the night audit first. It stops before a day a member reopened: that one waits for a
+ * member to close it again.
  */
 export const closeDays = (orgId: string, now = new Date()) =>
   withOrg(orgId, async (tx) => {
     const open = await tx
       .select({ id: properties.id, timezone: properties.timezone })
       .from(properties)
-      .where(isNull(properties.archivedAt));
+      .where(isNull(properties.archivedAt))
+      .orderBy(properties.id);
 
     let closed = 0;
 
     await inOrder(open, async (property) => {
+      await tx
+        .select({ id: properties.id })
+        .from(properties)
+        .where(eq(properties.id, property.id))
+        .for('update');
       const rules = await settingsFor(tx, property.id);
 
       const days = await daysToClose(
@@ -165,7 +207,7 @@ export const closeDays = (orgId: string, now = new Date()) =>
       );
 
       await inOrder(days, async (day) => {
-        closed += await closeDay(tx, orgId, property, day, rules);
+        if (await closeDay(tx, orgId, property, day, rules)) closed += 1;
       });
     });
 
@@ -177,13 +219,18 @@ export const closedThrough = async (tx: Tx, propertyId: string) => {
   const [latest] = await tx
     .select({ day: max(dayCloses.day) })
     .from(dayCloses)
-    .where(eq(dayCloses.propertyId, propertyId));
+    .where(and(eq(dayCloses.propertyId, propertyId), isNull(dayCloses.reopenedAt)));
 
   return latest?.day ?? null;
 };
 
 /** Refuses a change to a charge on a day the property has closed: post a correction today. */
 export const assertDayOpen = async (tx: Tx, propertyId: string, day: string) => {
+  await tx
+    .select({ id: properties.id })
+    .from(properties)
+    .where(eq(properties.id, propertyId))
+    .for('share');
   const through = await closedThrough(tx, propertyId);
 
   if (through && day <= through) {

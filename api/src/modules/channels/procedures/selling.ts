@@ -2,8 +2,8 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { forPeople } from '@erxes/core-contract';
 import { count, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { PERMISSIONS } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { CHANNEL_PUSH_JOB, PERMISSIONS } from '#/core.ts';
+import { type Tx, lockKey, withOrg } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import type { CONNECTION_STATUSES } from '#/db/schema/channels.ts';
 import { channelConnections, channelRateMaps, channelRoomMaps } from '#/db/schema/channels.ts';
@@ -48,6 +48,7 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
   const { orgId, userId } = member;
 
   const detail = await withOrg(orgId, async (tx) => {
+    await lockKey(tx, orgId, `${CHANNEL_PUSH_JOB}:${id}`);
     const connection = await loadConnection(tx, id, 'update');
 
     if (connection.status === to) return detailOf(tx, id);
@@ -64,8 +65,16 @@ const move = async (member: PluginMember, { id, to, from, action }: Move) => {
       .update(channelConnections)
       .set(
         to === 'active'
-          ? { status: to, activatedAt: new Date(), activatedBy: userId, fullSyncAt: null }
-          : { status: to },
+          ? {
+              status: to,
+              closeoutAlerted: false,
+              pushFailures: 0,
+              pushRetryAt: null,
+              activatedAt: new Date(),
+              activatedBy: userId,
+              fullSyncAt: null,
+            }
+          : { status: to, closeoutAlerted: false, pushFailures: 0, pushRetryAt: null },
       )
       .where(eq(channelConnections.id, id));
 
@@ -127,10 +136,13 @@ const pause = callsCore(PERMISSIONS.channelManage)
 
 const sync = writes(PERMISSIONS.channelManage)
   .use(ofRecord('connection'))
-  .route({ summary: 'Sends every night again, not only the ones that changed' })
+  .route({
+    summary: 'Sends every night again, not only the ones that changed; retries a push given up on',
+  })
   .input(Within.extend({ id: Id }))
   .output(ConnectionDetail)
   .handler(async ({ input, context: { tx, member } }) => {
+    await lockKey(tx, member.orgId, `${CHANNEL_PUSH_JOB}:${input.id}`);
     const connection = await loadConnection(tx, input.id, 'update');
 
     if (connection.status === 'mapping') {
@@ -139,7 +151,7 @@ const sync = writes(PERMISSIONS.channelManage)
 
     await tx
       .update(channelConnections)
-      .set({ fullSyncAt: null })
+      .set({ fullSyncAt: null, pushFailures: 0, pushRetryAt: null })
       .where(eq(channelConnections.id, connection.id));
     await queuePush(tx, member.orgId, connection.id);
 

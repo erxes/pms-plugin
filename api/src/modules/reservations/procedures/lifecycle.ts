@@ -1,3 +1,4 @@
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import type { Actor } from '#/lib/actors.ts';
 import { eq } from 'drizzle-orm';
@@ -9,8 +10,10 @@ import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
-import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
-import { balanceChanged, closeIfSettled } from '#/modules/folios/services/balances.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { lockFolio, folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { routed, stayFolios } from '#/modules/folios/services/routing.ts';
+import { balanceChanged, closeIfSettled, totalOf } from '#/modules/folios/services/balances.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { Id, Short } from '#/lib/validation.ts';
 import {
@@ -52,7 +55,7 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
     .returning(reservationColumns);
 
   const ended = found(saved, 'reservation');
-  const folio = await folioOfReservation(tx, ended.id);
+  const folio = await routed(tx, await folioOfReservation(tx, ended.id), 'extra');
 
   await postFee(tx, member, folio, {
     amount: fee,
@@ -61,15 +64,19 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
     today: ending.today,
   });
 
-  const totals = await balanceChanged(tx, folio, {
+  await balanceChanged(tx, folio, {
     orgId: member.orgId,
     reason: ending.feeLabel,
     actorUserId: member.userId,
   });
 
-  await closeIfSettled(tx, folio, member.userId);
-  // The stay is off, so nothing more is to be paid online for it.
-  await voidPendingInvoices(tx, member.orgId, folio.id);
+  let refundDue = 0;
+  await inOrder(await stayFolios(tx, ended.id), async ({ id }) => {
+    const bill = await lockFolio(tx, id);
+    refundDue += Math.max(-(await totalOf(tx, id)).balance, 0);
+    await closeIfSettled(tx, bill, member.userId);
+    await voidPendingInvoices(tx, member.orgId, id);
+  });
   await publishEvent(tx, {
     orgId: member.orgId,
     propertyId: ended.propertyId,
@@ -81,7 +88,7 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
       ...payloadOf(ended),
       reason: ending.reason,
       fee,
-      refundDue: Math.max(-totals.balance, 0),
+      refundDue,
     },
     summary: `Reservation ${ended.number} ${ending.status === 'cancelled' ? 'cancelled' : 'did not arrive'}: ${ending.reason}`,
     actorUserId: member.userId,
@@ -207,6 +214,7 @@ export const cancelReservation = async (
 
   if (input.waiveFee && due > 0) {
     needs(member, PERMISSIONS.priceOverride, 'waive the cancellation fee');
+    await assertWithinLimit(tx, reservation.propertyId, due);
   }
 
   return cancelled(tx, member, reservation, {
@@ -273,8 +281,10 @@ const noShow = writes(PERMISSIONS.reservationCancel)
 
     const due = noShowFee(reservation, rules.noShowCharge);
 
-    if (input.waiveFee && due > 0)
+    if (input.waiveFee && due > 0) {
       needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');
+      await assertWithinLimit(tx, reservation.propertyId, due);
+    }
 
     return markNoShow(tx, member, reservation, {
       fee: input.waiveFee ? 0 : due,

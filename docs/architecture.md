@@ -77,29 +77,27 @@ An organisation can run several properties. Every record a property owns carries
 
 ## Plan tiers
 
-On erxes.io an organisation buys PMS as Starter, Plus or Pro (core's `free`, `plus`, `pro`).
+An organisation on erxes.io starts on Free, and on new.erxes.io buys Starter; both then buy Plus
+or Pro (core's `free`, `starter`, `plus`, `pro`).
 `modules/access/services/tiers.ts` names the tier each paid permission needs; a member's role
 grants a permission only when the tier includes it, so `settings.me` leaves it out, the UI hides
 its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 
-- **Starter:** properties, rooms, rates, reservations, front desk, guests, folios, payments, MTO.
-- **Plus:** adds housekeeping, maintenance, room service and reports.
-- **Pro:** adds the channel manager and restaurant.
+- **Free and Starter:** properties, rooms, rates, reservations, front desk, guests, folios,
+  payments, MTO. Starter holds 1 property. Free holds 1 property and 3 each of room types, rooms,
+  rate plans and reservations, website bookings too. Archived and cancelled records count.
+  Adding past that answers 402 `PLAN_LIMIT` with the tier that holds more
+  (`modules/access/services/limits.ts`).
+- **Plus:** holds 5 properties; adds room service and reports.
+- **Pro:** any number of properties; adds housekeeping, maintenance, the channel manager and
+  restaurant.
 
 Self-hosted installations get everything.
 
-On SaaS, Starter opens only with an active MTO membership. While the organisation is on Starter
-(or has no tier) and MTO does not answer `active: true` to `GET /membership` (or there is no MTO
-code), every member procedure but `mto.*` and `settings.me` answers 402 `MEMBERSHIP_REQUIRED`
-(`lockable(isLocked)` around the router, `modules/access/services/lock.ts`). Plus or Pro, or an
-active membership, opens it; the tier limits above still apply. The answer is kept five minutes
-per organisation; when MTO does not answer, the last one stands, else the organisation is not a
-member. `mto.membership` and connecting or removing the code refresh it. Website, portal and
-Channex routes, MTO's provisioning, health and jobs are not members' calls and never lock.
-The staff app's token carries no tier, so PMS takes it from core's plan with `access`.
-`settings.me` says `locked`; the UI then shows a lock on every sidebar page and on Settings,
-and a notice instead of each page, with links to Membership registration and core's
-Settings › Plan, and `/pms` opens on Membership registration.
+The MTO membership never locks PMS: what a SaaS organisation may use is set by its tier above,
+including the free workspaces MTO creates for its members. The membership opens only the МТО
+group's member pages. The staff app's token carries no tier, so PMS takes it
+from core's plan with `access`.
 
 ## Rules the code keeps
 
@@ -160,6 +158,17 @@ Settings › Plan, and `/pms` opens on Membership registration.
   Undoing an import sends a cancellation for each of its vouchers. A foreign-currency voucher
   uses the rate for the document date. When that rate is missing, enter it in core and retry the
   document in Accounting.
+- **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
+  opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
+  optionally for a payer customer. Each split folio claims routes: `room` (room nights at
+  check-in and when the stay is extended), `restaurant` (checks charged to the room), `service` (service
+  orders) and `extra` (manual charges and reservation fees). An explicit room route takes priority over group billing. A charge posted to the stay goes to the open folio
+  that claims its route, else to the main folio; one route belongs to one folio. `folio.transfer`
+  moves a whole charge, or part of its amount, between folios; payments stay where they were made.
+  Send the current line total as `expectedAmount` when specifying an amount. A stale transfer fails.
+  Drain old API instances before enabling splits. Older versions assume one folio per reservation.
+  Each folio's payer gets its own invoices and eBarimt receipts. Check-out needs every folio of the
+  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
@@ -286,7 +295,9 @@ Settings › Plan, and `/pms` opens on Membership registration.
   registration (`/pms/mto/registration`) on every tier and Job offers (`/pms/mto/jobs`). Each procedure sends MTO
   the call of the network protocol's "Members' pages" with the saved code (the schemas are copied
   in `modules/mto/models/memberPages.ts`): `mto.registration` (`GET /registration` in the UI's
-  language: answers, review, payment, the form and the renewal form), `mto.submitRegistration`
+  language: answers, review, payment, the form and the renewal form), `mto.startRegistration`
+  (`POST /registration`: a company MTO connected by hand has none, so the page's Start
+  registration has MTO start it as a draft of the company's membership type), `mto.submitRegistration`
   (`PATCH`), `mto.submitRenewal` (`PUT /registration/renewal`), `mto.uploadFile` (a PDF or image of
   at most 5 MB, sent as its bytes with `X-MTO-Filename`). The UI follows the form's `showWhen`, `hideWhen`, `otherOf`, location and
   repeat rules, checks required answers, eight-digit phones, emails and websites, and offers up to
@@ -393,6 +404,14 @@ no-show fee on that day. A closed day is locked: its charges cannot be voided an
 posted on it, so a correction (an adjustment or discount) posts on an open day. A property that
 missed closes catches up on its latest 7 days.
 
+The night audit (`/pms/night-audit`, `pms.day.close`) closes a day by hand before the hourly job
+does, and keeps who closed it. It takes the day after the last close, once it has ended, and
+lists what stands open at its end: cash shifts, arrivals not checked in, departures not checked
+out, pending payments, folios of departed guests with a balance and failed receipts. Open cash
+shifts block the close; the rest only warn. A member with `pms.day.reopen` reopens the latest
+closed day with a reason, so a missed charge can post on it. The close row stays as history, and
+the hourly job leaves a reopened day for a member to close again.
+
 ### Cash shifts
 
 A property turns on `cashShifts` in Settings to make each member answer for the money they take.
@@ -441,6 +460,19 @@ type from the list, so a missing key fails the type check; a test compares sent 
 
 Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
 Activity tab. A stay's events sit on its reservation.
+
+## Audit log
+
+Every insert, update and delete on properties and their settings, room types, rooms, rate plans,
+rates, restrictions, reservations, reservation guests, stays, folios, charges and payments writes a row to
+`pms_audit_log` from a database trigger, in the same transaction: the record, the action, the
+before and after of each changed field, who did it and from where (the procedure's path, a job's
+name, or `portal.*` for the website). `withOrg` sets `app.actor` and `app.source` from `asActor`,
+which the procedure middleware, jobs and the portal set, so no write path can skip it. The table
+has forced row-level security and refuses `UPDATE`, `DELETE` and `TRUNCATE`. `audit.list` reads it
+by property, record, actor and time with `pms.audit.view`, which owners and revenue managers hold.
+Core's `core_record_audit` still gets the few named actions it had (a void, a refund, a closed
+order) for core's own Security log.
 
 ## Notifications
 
@@ -507,8 +539,30 @@ which uses the email or phone core has for them.
   the late check-out reminder names them, but the extra nights are charged only when the desk
   extends the stay.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online, or by a bank transfer staff record on its folio).
-- Split folios, city ledger and tax invoices.
+- City ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
 - Tips on a check.
 - Deleting a room type or a rate plan (they are made inactive).
+
+### Audit storage and access
+
+Bank details stay out of the change history. Only the bank transfer switch is recorded.
+Members with access to all properties can retrieve a deleted property's history by ID.
+Core deliveries use their event type as the source. Writes without request context use
+`database` and a null actor. Drain older workers before rollout to preserve member attribution.
+
+Keep the audit log append-only. Monitor `SELECT pg_total_relation_size('pms_audit_log')`
+alongside free database storage daily. Alert when projected growth would consume the remaining
+space within 30 days. Expand storage before that point. Do not delete evidence to free space.
+
+## Approval limits
+
+A positive property limit requires a second member for refunds, voids and discounts above it.
+Use one `requestId` per `approval.request` and reuse it on retries. Core deduplicates gateway
+refunds by approval ID. A refusal returns the request to pending. After a timeout the original
+approver can retry. The cashier who approves a desk refund hands back the money.
+
+Create an over-limit discounted reservation at its normal price first, then request its discount
+through the reservation edit form. A waiver above the limit is refused. Post the fee and request
+a folio discount instead. Restaurant discounts include the tax the guest saves.

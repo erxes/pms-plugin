@@ -1,3 +1,4 @@
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import type { Actor } from '#/lib/actors.ts';
 import { PERMISSIONS } from '#/core.ts';
@@ -49,14 +50,17 @@ interface Dropped {
  * What giving up booked nights costs, by the terms agreed at booking: the share of their value
  * that cancelling on that day would cost. Only a member who may override prices waives it.
  */
-export const feeForDropped = (member: PluginMember, dropped: Dropped) => {
+export const feeForDropped = async (tx: Tx, member: PluginMember, dropped: Dropped) => {
   const due = penaltyOf(
     dropped.reservation.cancellationPolicy,
     Math.max(dropped.daysUntil, 0),
     Math.max(dropped.value, 0),
   );
 
-  if (dropped.waive && due > 0) needs(member, PERMISSIONS.priceOverride, dropped.what);
+  if (dropped.waive && due > 0) {
+    needs(member, PERMISSIONS.priceOverride, dropped.what);
+    await assertWithinLimit(tx, dropped.reservation.propertyId, due);
+  }
 
   return { due, fee: dropped.waive ? 0 : due, waived: dropped.waive ? due : 0 };
 };

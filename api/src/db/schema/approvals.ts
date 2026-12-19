@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, foreignKey, index, jsonb, text, timestamp } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, uniqueIndex, jsonb, text, timestamp } from 'drizzle-orm/pg-core';
 import { base, money, table } from '../table.ts';
 import { properties } from './property.ts';
 
@@ -29,11 +29,13 @@ export const approvals = table(
     reason: text().notNull(),
     status: text({ enum: APPROVAL_STATUSES }).notNull().default('pending'),
     requestedBy: text().notNull(),
+    requestId: text().notNull(),
     decidedBy: text(),
     decidedAt: timestamp({ withTimezone: true }),
     decisionReason: text().notNull().default(''),
   },
   (t) => [
+    uniqueIndex('pms_approvals_request_key').on(t.orgId, t.requestedBy, t.requestId),
     index('pms_approvals_org_property_idx').on(
       t.orgId,
       t.propertyId,

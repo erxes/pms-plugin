@@ -15,7 +15,7 @@ import { orpc } from '~/orpc.ts';
 export type ApprovalAction = Inputs['approval']['request']['action'];
 
 /** What the form last tried: the call and the reason it gave, if any. */
-export type Attempt = { action: ApprovalAction; reason: string };
+export type Attempt = { requestId: string; action: ApprovalAction; reason: string };
 
 /** Keeps the call a gated form last sent, so a refusal above the limit can be asked for instead. */
 export const useAttempt = () => {
@@ -23,7 +23,8 @@ export const useAttempt = () => {
 
   return {
     attempt,
-    tried: (action: ApprovalAction, reason = '') => setAttempt({ action, reason }),
+    tried: (action: ApprovalAction, reason = '') =>
+      setAttempt({ action, reason, requestId: crypto.randomUUID() }),
   };
 };
 
@@ -64,7 +65,14 @@ const AskForm = ({
         size="sm"
         className="self-start"
         disabled={reason.trim() === '' || ask.isPending}
-        onClick={() => ask.mutate({ propertyId, reason: reason.trim(), action: attempt.action })}
+        onClick={() =>
+          ask.mutate({
+            propertyId,
+            requestId: attempt.requestId,
+            reason: reason.trim(),
+            action: attempt.action,
+          })
+        }
       >
         <IconShieldCheck />
         {t('Ask for approval')}

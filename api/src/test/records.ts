@@ -89,6 +89,7 @@ const bookings = async (client: Client, place: Hotel) => {
   });
 
   const approval = await client.approval.request({
+    requestId: crypto.randomUUID(),
     propertyId: place.property.id,
     reason: 'Overpaid',
     action: { type: 'payment.refund', paymentId: payment.id, amount: 100 },

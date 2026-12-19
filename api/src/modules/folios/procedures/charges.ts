@@ -23,6 +23,7 @@ import {
 } from '../models/model.ts';
 import type { FolioRow } from '../models/model.ts';
 import { balanceChanged } from '../services/balances.ts';
+import { type ChargeRoute, routed } from '../services/routing.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
@@ -30,7 +31,7 @@ import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
-const audit = (
+export const audit = (
   tx: Tx,
   member: PluginMember,
   entry: { folio: FolioRow; action: `pms.folio.${string}`; changes: Record<string, unknown> },
@@ -45,7 +46,7 @@ const audit = (
     changes: entry.changes,
   });
 
-const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
+export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
   balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 
 const ChargeInput = Within.extend({
@@ -114,10 +115,19 @@ export const priced = (
   };
 };
 
-/** Posts one charge; one with a source posts once, so posting it again returns the first. */
-export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine) => {
+/**
+ * Posts one charge, on the split folio routed to take it when it is meant for a stay's main
+ * folio; one with a source posts once, so posting it again returns the first.
+ */
+export const postCharge = async (
+  tx: Tx,
+  member: PluginMember,
+  line: ChargeLine,
+  route: ChargeRoute = 'extra',
+) => {
   const { folioId, quantity, priceIn, ...charge } = line;
-  const folio = await lockFolio(tx, folioId);
+  const meant = await lockFolio(tx, folioId);
+  const folio = await routed(tx, meant, route);
 
   if (charge.sourceType && charge.sourceId) {
     const [posted] = await tx
@@ -131,7 +141,7 @@ export const postCharge = async (tx: Tx, member: PluginMember, line: ChargeLine)
         ),
       );
 
-    if (posted && posted.folioId !== folio.id) {
+    if (posted && posted.folioId !== folio.id && posted.folioId !== meant.id) {
       throw fail('TAKEN', 'That source is already charged to another folio', { field: 'sourceId' });
     }
 
@@ -290,62 +300,4 @@ const voidItem = writes(PERMISSIONS.folioAdjust)
   .output(FolioItem)
   .handler(({ input, context: { tx, member } }) => voidCharge(tx, member, input));
 
-const transfer = writes(PERMISSIONS.folioAdjust)
-  .use(ofRecord('folioItem', 'itemId'))
-  .route({
-    summary: 'Move one charge line to another open folio of the same property in the same currency',
-  })
-  .input(Within.extend({ itemId: Id, toFolioId: Id }))
-  .output(FolioItem)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const seen = await loadItem(tx, input.itemId);
-    const [first, second] = [seen.folioId, input.toFolioId].toSorted();
-    const locked = [await lockFolio(tx, first ?? ''), await lockFolio(tx, second ?? '')];
-    // Read again under the locks: a void or another move may have run meanwhile.
-    const item = await loadItem(tx, input.itemId);
-
-    if (item.folioId !== seen.folioId) {
-      throw fail('NOT_MOVABLE', 'This charge was moved to another folio just now');
-    }
-
-    const from = found(
-      locked.find((folio) => folio.id === item.folioId),
-      'folio',
-    );
-
-    const to = found(
-      locked.find((folio) => folio.id === input.toFolioId),
-      'folio',
-    );
-
-    if (to.propertyId !== from.propertyId) {
-      throw fail('WRONG_PROPERTY', 'That folio is in another property', { field: 'toFolioId' });
-    }
-
-    assertOpen(from);
-    assertOpen(to);
-
-    if (from.id === to.id || item.voidedAt)
-      throw fail('NOT_MOVABLE', 'This charge cannot be moved there');
-
-    if (from.currency !== to.currency)
-      throw fail('CURRENCIES_DIFFER', 'The folios are in different currencies');
-
-    const [moved] = await tx
-      .update(folioItems)
-      .set({ folioId: to.id })
-      .where(eq(folioItems.id, item.id))
-      .returning(itemColumns);
-
-    await changed(tx, member, from, `${item.description} moved to ${to.number}`);
-    await changed(tx, member, to, `${item.description} moved from ${from.number}`);
-    await audit(tx, member, {
-      folio: from,
-      action: 'pms.folio.item_transferred',
-      changes: { itemId: item.id, amount: item.amount, toFolioId: to.id },
-    });
-
-    return found(moved, 'charge');
-  });
-
-export const chargeProcedures = { addCharge, adjust, voidItem, transfer };
+export const chargeProcedures = { addCharge, adjust, voidItem };

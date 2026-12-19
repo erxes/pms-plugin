@@ -15,6 +15,7 @@ test('a requester can read a pending refund after reload but cannot approve it',
   await pms.settings.update({ propertyId, approvalLimit: 1000 });
 
   const request = await pms.approval.request({
+    requestId: crypto.randomUUID(),
     propertyId,
     reason,
     action: { type: 'payment.refund', paymentId: payment.id, amount: 3000 },

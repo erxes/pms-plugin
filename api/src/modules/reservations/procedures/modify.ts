@@ -53,6 +53,16 @@ const ModifyInput = z.object({
   waiveFee: z.boolean().default(false),
 });
 
+export const ApprovedStay = ModifyInput.pick({
+  checkIn: true,
+  checkOut: true,
+  roomTypeId: true,
+  ratePlanId: true,
+  adults: true,
+  children: true,
+  waiveFee: true,
+});
+
 type Changes = Omit<z.infer<typeof ModifyInput>, 'id' | 'waiveFee'>;
 
 const STAY_FIELDS = [
@@ -217,7 +227,7 @@ const modify = writes(PERMISSIONS.reservationManage)
 export const approvedDiscount = async (
   tx: Tx,
   member: PluginMember,
-  { id, discount }: { id: string; discount: number },
+  { id, discount, stay }: { id: string; discount: number; stay?: z.infer<typeof ApprovedStay> },
 ) => {
   const before = await lockReservation(tx, id);
 
@@ -226,6 +236,7 @@ export const approvedDiscount = async (
   const { after, fee } = await restay(tx, member, before, {
     discount,
     waiveFee: false,
+    ...stay,
     approved: true,
   });
 

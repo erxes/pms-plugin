@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { isProcedure, ORPCError, os, ValidationError } from '@orpc/server';
-import { eq } from 'drizzle-orm';
+import { auditLog } from '#/db/schema/audit.ts';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { notes } from '#/db/schema/notes.ts';
@@ -102,7 +103,7 @@ const field = <T>(input: unknown, key: string, schema: z.ZodType<T>): T => {
  * procedures) when they may work there, else `PROPERTY_ACCESS`; a missing id is `BAD_REQUEST`,
  * and a property the organisation does not have is `NOT_FOUND`.
  */
-export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
+export const inProperty = (key: 'propertyId' | 'id' = 'propertyId', history?: 'audit') =>
   registered(
     guard.middleware(async ({ context, next }, input: unknown) => {
       const propertyId = field(input, key, Id);
@@ -111,7 +112,25 @@ export const inProperty = (key: 'propertyId' | 'id' = 'propertyId') =>
         const own = await accessOf(tx, context.member);
 
         assertPropertyAccess(own, propertyId);
-        found(await propertyOf(tx, propertyId), 'property');
+        const property = await propertyOf(tx, propertyId);
+
+        if (!property && history === 'audit') {
+          assertSeesAllProperties(context.member);
+
+          const [deleted] = await tx
+            .select({ id: auditLog.recordId })
+            .from(auditLog)
+            .where(
+              and(
+                eq(auditLog.recordType, 'property'),
+                eq(auditLog.recordId, propertyId),
+                eq(auditLog.action, 'deleted'),
+              ),
+            )
+            .limit(1);
+
+          found(deleted, 'property');
+        } else found(property, 'property');
 
         return own;
       });

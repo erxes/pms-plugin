@@ -5,7 +5,8 @@ import type { Tx } from '#/db/client.ts';
 import type { APPROVAL_KINDS } from '#/db/schema/approvals.ts';
 import { DISCOUNT_KINDS } from '#/db/schema/checks.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
-import { fail, type RecordKind } from '#/lib/errors.ts';
+import type { RecordKind } from '#/lib/records.ts';
+import { fail } from '#/lib/errors.ts';
 import { Id, Money, Short } from '#/lib/validation.ts';
 import { loadFolio, loadPayment } from '#/modules/folios/models/model.ts';
 import {
@@ -17,11 +18,11 @@ import {
 import { gatewayRefundOf } from '#/modules/folios/procedures/invoicePayments.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { refundAtDesk } from '#/modules/folios/procedures/payments.ts';
-import { loadCheck } from '#/modules/restaurant/models/model.ts';
+import { loadCheck, lockOpenCheck } from '#/modules/restaurant/models/model.ts';
 import { voidOpenCheck } from '#/modules/restaurant/procedures/checks.ts';
-import { discountCheck, discountOn } from '#/modules/restaurant/procedures/settle.ts';
+import { discountCheck, checkReduction } from '#/modules/restaurant/procedures/settle.ts';
 import { listedReservation } from '#/modules/reservations/models/model.ts';
-import { approvedDiscount } from '#/modules/reservations/procedures/modify.ts';
+import { approvedDiscount, ApprovedStay } from '#/modules/reservations/procedures/modify.ts';
 
 /**
  * What an approval does once approved: the same call the member was refused, less its reason,
@@ -50,13 +51,23 @@ export const ApprovalAction = z.discriminatedUnion('type', [
     amount: z.int().min(-1_000_000_000_00).max(-1),
   }),
   z.object({ type: z.literal('check.void'), checkId: Id }),
+  z
+    .object({
+      type: z.literal('check.discount'),
+      checkId: Id,
+      kind: z.enum(DISCOUNT_KINDS),
+      value: z.int().min(1).max(1_000_000_000_00),
+    })
+    .refine((input) => input.kind !== 'percent' || input.value <= 100, {
+      path: ['value'],
+      message: 'A percent is up to 100',
+    }),
   z.object({
-    type: z.literal('check.discount'),
-    checkId: Id,
-    kind: z.enum(DISCOUNT_KINDS),
-    value: z.int().min(1).max(1_000_000_000_00),
+    type: z.literal('reservation.discount'),
+    reservationId: Id,
+    discount: Money,
+    stay: ApprovedStay.optional(),
   }),
-  z.object({ type: z.literal('reservation.discount'), reservationId: Id, discount: Money }),
 ]);
 
 export type ApprovalAction = z.infer<typeof ApprovalAction>;
@@ -79,6 +90,14 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
     case 'payment.refund':
     case 'payment.gatewayRefund': {
       const payment = await loadPayment(tx, action.paymentId);
+
+      if (action.type === 'payment.gatewayRefund' && !payment.invoiceId)
+        throw fail('NOT_AN_INVOICE', 'This payment was recorded by hand');
+
+      if (action.type === 'payment.gatewayRefund' && payment.status !== 'paid')
+        throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', {
+          status: payment.status,
+        });
       const folio = await loadFolio(tx, payment.folioId);
 
       return {
@@ -136,6 +155,7 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
   switch (action.type) {
     case 'check.void':
     case 'check.discount': {
+      await lockOpenCheck(tx, action.checkId);
       const check = await loadCheck(tx, action.checkId);
       const isVoid = action.type === 'check.void';
 
@@ -145,7 +165,7 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
         recordId: check.id,
         propertyId: check.propertyId,
         label: `${check.outletName} · ${check.number}`,
-        amount: isVoid ? check.total : discountOn(check.subtotal, action),
+        amount: await checkReduction(tx, check, isVoid ? undefined : action),
         currency: check.currency,
         permission: isVoid ? PERMISSIONS.checkWork : PERMISSIONS.checkDiscount,
       };
@@ -184,20 +204,16 @@ export const describe = async (tx: Tx, action: ApprovalAction) => {
   return described;
 };
 
-type Approved = { action: ApprovalAction; reason: string; requestedBy: string };
+type Approved = { action: ApprovalAction; reason: string };
 
 /**
  * Does an approved action in the approver's transaction, past the limit. A gateway refund is not
  * one of these: it goes through core, outside the transaction.
  */
-export const perform = async (
-  tx: Tx,
-  member: PluginMember,
-  { action, reason, requestedBy }: Approved,
-) => {
+export const perform = async (tx: Tx, member: PluginMember, { action, reason }: Approved) => {
   switch (action.type) {
     case 'payment.refund':
-      return void (await refundAtDesk(tx, member, { ...action, reason }, { requestedBy }));
+      return void (await refundAtDesk(tx, member, { ...action, reason }, true));
     case 'charge.void':
       return void (await voidCharge(tx, member, { itemId: action.itemId, reason }, true));
     case 'folio.adjust':
@@ -210,6 +226,7 @@ export const perform = async (
       return void (await approvedDiscount(tx, member, {
         id: action.reservationId,
         discount: action.discount,
+        stay: action.stay,
       }));
     case 'payment.gatewayRefund':
       return undefined;

@@ -70,6 +70,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: page(() => import('@/shifts/pages/ShiftsPage.tsx'), 'ShiftsPage'),
   },
   {
+    path: 'night-audit',
+    action: 'pms.day.close',
+    Component: page(() => import('@/days/pages/NightAuditPage.tsx'), 'NightAuditPage'),
+  },
+  {
     path: 'shifts/:id',
     action: SHIFTS_ACCESS,
     Component: recordPage(RECORDS.shift.type),
@@ -236,6 +241,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     path: 'channel-bookings/:id',
     action: 'pms.channel.view',
     Component: recordPage(RECORDS.channelBooking.type),
+  },
+  {
+    path: 'audit',
+    action: 'pms.audit.view',
+    Component: page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
   },
   {
     path: 'reports',

@@ -2,6 +2,7 @@ import type { CustomerSignIn, PluginMember } from '@erxes/plugin-sdk';
 import { ORPCError, os } from '@orpc/server';
 import { eq } from 'drizzle-orm';
 import { type Permission, PERMISSIONS } from '#/core.ts';
+import { asActor } from '#/db/actor.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { WEBSITE_ACTOR } from '#/db/outbox.ts';
 import { websiteAccess } from '#/db/schema/website.ts';
@@ -39,7 +40,8 @@ export const websiteMember = (orgId: string, plan: Plan = READING): PluginMember
   permissions: WEBSITE_CAN,
   can: (action) => WEBSITE_CAN.some((allowed) => allowed === action),
   ...plan,
-  tier: 'pro',
+  // Free keeps its tier so its record limits hold; the website's permissions need no tier.
+  tier: plan.tier === 'free' ? 'free' : 'pro',
   canChange: () => plan.access !== 'read_only',
 });
 
@@ -57,7 +59,13 @@ const changing = async (orgId: string) => {
 const memberFor = (orgId: string, changes: boolean) =>
   changes ? changing(orgId) : websiteMember(orgId);
 
-const base = os.$context<{ site: Site }>().errors(ERRORS);
+// The audit log records the website as who made a change, and the procedure as where from.
+const base = os
+  .$context<{ site: Site }>()
+  .errors(ERRORS)
+  .use(({ path, next }) =>
+    asActor({ userId: WEBSITE_ACTOR, source: `portal.${path.join('.')}` }, () => next()),
+  );
 
 const allowed = (current: Site, group: WebsiteGroup) => {
   if (!current.access.includes(group)) {

@@ -46,25 +46,25 @@ describe('the erxes.io tier', () => {
     ).resolves.toMatchObject({ items: [] });
     await expect(
       call(router.housekeeping.list, { propertyId: randomUUID() }, { context: { member } }),
-    ).rejects.toMatchObject(planRequired('plus'));
+    ).rejects.toMatchObject(planRequired('pro'));
     await expect(call(router.channel.account, {}, { context: { member } })).rejects.toMatchObject(
       planRequired('pro'),
     );
   });
 
-  it('adds housekeeping, maintenance, room service and reports on Plus, not Pro', async () => {
+  it('adds room service and reports on Plus, not Pro', async () => {
     const member = onTier('plus');
     const { permissions } = await meOf(member);
 
-    expect(permissions).toContain(PERMISSIONS.housekeepingView);
-    expect(permissions).toContain(PERMISSIONS.maintenanceManage);
     expect(permissions).toContain(PERMISSIONS.serviceWork);
+    expect(permissions).not.toContain(PERMISSIONS.housekeepingView);
+    expect(permissions).not.toContain(PERMISSIONS.maintenanceManage);
     expect(permissions).toContain(PERMISSIONS.reportView);
     expect(permissions).not.toContain(PERMISSIONS.channelManage);
     expect(permissions).not.toContain(PERMISSIONS.checkWork);
-    await expect(call(router.channel.account, {}, { context: { member } })).rejects.toMatchObject(
-      planRequired('pro'),
-    );
+    await expect(
+      call(router.housekeeping.list, { propertyId: randomUUID() }, { context: { member } }),
+    ).rejects.toMatchObject(planRequired('pro'));
   });
 
   it('gives Pro everything', async () => {
