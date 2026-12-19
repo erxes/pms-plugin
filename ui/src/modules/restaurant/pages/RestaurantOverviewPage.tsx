@@ -218,11 +218,11 @@ const Overview = ({
 
   if (quiet)
     return checks.length ? (
-      <div className="grid items-start gap-4 @4xl:grid-cols-3">
-        <div className="min-w-0 @4xl:col-span-2">
-          <NoSales day={day} today />
-        </div>
+      <div className="grid items-start gap-4 @4xl:grid-cols-2">
         <OpenChecks propertyId={property.id} checks={checks} />
+        <div className="min-w-0 @4xl:col-span-2">
+          <NoSales day={day} today compact />
+        </div>
       </div>
     ) : (
       <NoSales day={day} today={isToday} />

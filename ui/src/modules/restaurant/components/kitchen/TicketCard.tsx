@@ -1,6 +1,6 @@
 import { TZDate } from '@date-fns/tz';
-import { IconCheck, IconUsers } from '@tabler/icons-react';
-import { Button, useFormat } from 'erxes-ui';
+import { IconUsers } from '@tabler/icons-react';
+import { Button, Checkbox, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { KitchenTicket } from '@/restaurant/types.ts';
@@ -48,13 +48,13 @@ const LineRow = ({
 
   return (
     <li>
-      <button
-        type="button"
-        aria-pressed={ready}
-        className="flex w-full items-start gap-2.5 px-3 py-1.5 text-left text-sm hover:bg-accent disabled:hover:bg-transparent"
-        disabled={!onToggle || busy}
-        onClick={() => onToggle?.()}
-      >
+      <label className="flex w-full cursor-pointer items-start gap-2.5 px-3 py-1.5 text-sm hover:bg-accent has-disabled:cursor-default has-disabled:hover:bg-transparent">
+        <Checkbox
+          className="mt-0.5"
+          checked={ready}
+          disabled={!onToggle || busy}
+          onCheckedChange={() => onToggle?.()}
+        />
         <span className="w-5 flex-none font-semibold tabular-nums">{line.quantity}</span>
         <span className={`flex min-w-0 flex-1 flex-col ${ready ? 'opacity-50' : ''}`}>
           <span className={`font-medium wrap-anywhere ${ready ? 'line-through' : ''}`}>
@@ -64,8 +64,7 @@ const LineRow = ({
             <span className="text-xs font-medium text-warning-text wrap-anywhere">{line.note}</span>
           )}
         </span>
-        {ready && <IconCheck className="size-4 flex-none text-success-text" aria-hidden />}
-      </button>
+      </label>
     </li>
   );
 };
@@ -93,7 +92,7 @@ const Heading = ({
           {ticket.tableName ? t('Table {{table}}', { table: ticket.tableName }) : ticket.number}
         </h2>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          <span>{ticket.number}</span>
+          {ticket.tableName && <span>{ticket.number}</span>}
           <time dateTime={sentAt.toISOString()}>{format.time(sentAt)}</time>
           {ticket.covers && (
             <span className="flex items-center gap-0.5">
@@ -153,7 +152,7 @@ const Bump = ({ ticket, busy, onMark }: { ticket: KitchenTicket; busy: boolean; 
 };
 
 /**
- * One send of a table to the kitchen: tap a dish when it is cooked, then hand the ticket over.
+ * One send of a table to the kitchen: tick a dish when it is cooked, then hand the ticket over.
  * Its top edge and its minutes warm as the wait nears its slowest dish's time.
  */
 export const TicketCard = ({

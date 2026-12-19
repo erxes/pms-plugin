@@ -57,6 +57,11 @@ describe('folios', () => {
 
     expect([...first.items, ...next.items].map((folio) => folio.id)).toEqual(ids);
     expect(next.nextCursor).toBeNull();
+    // Each row says whose room it is and when the guest leaves, for the outstanding report.
+    expect(first.items[0]).toMatchObject({
+      roomNumber: place.rooms[0]?.number,
+      checkOut: stayOf(place, 0, 1).checkOut,
+    });
     const normal = await client.folio.list(input);
     expect(normal.items.map((folio) => folio.id)).toEqual(ids.toReversed());
   });

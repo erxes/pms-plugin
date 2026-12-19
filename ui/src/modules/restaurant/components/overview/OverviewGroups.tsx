@@ -1,6 +1,12 @@
 import { useNow } from '~/lib/useNow.ts';
-import { IconCreditCard, IconReceipt2, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
-import { cn, Empty, useFormat, useMoney } from 'erxes-ui';
+import {
+  IconCreditCard,
+  IconHourglassEmpty,
+  IconReceipt2,
+  IconToolsKitchen2,
+  IconUsers,
+} from '@tabler/icons-react';
+import { cn, Empty, useFormat, useMoney, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Blank } from '~/components/Blank.tsx';
@@ -8,9 +14,11 @@ import { Money } from '~/components/Cells.tsx';
 import { Group, Meter } from '~/components/Figures.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
+import { RECORDS } from '~/lib/records.ts';
 import { Donut } from '@/reports/components/Donut.tsx';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
+import { STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const OPEN_SHOWN = 8;
 
@@ -122,7 +130,107 @@ export const ByOutlet = ({ summary }: { summary: DaySummary }) => {
   );
 };
 
-/** The checks open now, oldest first, with how long each has been open: a click opens it at the POS. */
+/** One open check: where it is, its total and how long it has been open. */
+const OpenCheckRow = ({
+  check,
+  minutes,
+  to,
+  onOpen,
+}: {
+  check: CheckListed;
+  minutes: number;
+  to?: string;
+  onOpen?: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const wait = useWaitText();
+  const className = 'flex w-full items-center gap-3 px-4 py-2 text-left text-sm hover:bg-accent';
+
+  const content = (
+    <>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="font-medium wrap-anywhere">
+          {check.tableName ? t('Table {{table}}', { table: check.tableName }) : check.number}
+        </span>
+        <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
+          {check.outletName}
+          {check.covers && (
+            <span className="flex items-center gap-0.5">
+              <IconUsers className="size-3" aria-hidden />
+              {check.covers}
+            </span>
+          )}
+        </span>
+      </span>
+      <span className="flex flex-none flex-col items-end tabular-nums">
+        <Money amount={check.total} currency={check.currency} />
+        <span
+          className={cn(
+            'text-xs',
+            minutes >= LONG_OPEN_MINUTES
+              ? 'font-medium text-warning-text'
+              : 'text-muted-foreground',
+          )}
+        >
+          {wait(minutes)}
+        </span>
+      </span>
+    </>
+  );
+
+  return (
+    <li>
+      {to ? (
+        <Link to={to} className={className}>
+          {content}
+        </Link>
+      ) : (
+        <button type="button" className={className} onClick={onOpen}>
+          {content}
+        </button>
+      )}
+    </li>
+  );
+};
+
+/**
+ * Checks opened half a day ago or more, which no table is still at: each opens in its panel, to
+ * bill it to a guest or void it.
+ */
+const LeftOpen = ({ checks, now }: { checks: CheckListed[]; now: Date }) => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+
+  return (
+    <Group
+      title={t('restaurant-left-open', 'Left open from earlier')}
+      count={checks.length}
+      icon={IconHourglassEmpty}
+    >
+      <p className="border-b px-4 py-2 text-xs text-muted-foreground">
+        {t(
+          'restaurant-left-open-hint',
+          'Open each to bill it or void it, so the day closes clean.',
+        )}
+      </p>
+      <ul className="divide-y">
+        {checks.map((check) => (
+          <OpenCheckRow
+            key={check.id}
+            check={check}
+            minutes={minutesSince(check.createdAt, now)}
+            onOpen={() => open({ contentType: RECORDS.check.type, contentId: check.id })}
+          />
+        ))}
+      </ul>
+    </Group>
+  );
+};
+
+/**
+ * The checks open now, oldest first, with how long each has been open: a click opens it at the
+ * POS. Checks left open from half a day ago or more are listed apart, to close.
+ */
 export const OpenChecks = ({
   propertyId,
   checks,
@@ -132,87 +240,65 @@ export const OpenChecks = ({
 }) => {
   const { t } = useTranslation('pms');
   const now = useNow();
-  const wait = useWaitText();
-  const more = checks.length - OPEN_SHOWN;
+  const minutesOf = (check: CheckListed) => minutesSince(check.createdAt, now);
+  const current = checks.filter((check) => minutesOf(check) < STALE_MINUTES);
+  const stale = checks.filter((check) => minutesOf(check) >= STALE_MINUTES);
+  const more = current.length - OPEN_SHOWN;
 
   return (
-    <Group title={t('Open now')} count={checks.length}>
-      {checks.length ? (
-        <ul className="divide-y">
-          {checks.slice(0, OPEN_SHOWN).map((check) => {
-            const minutes = minutesSince(check.createdAt, now);
-
-            return (
-              <li key={check.id}>
+    <>
+      <Group title={t('Open now')} count={current.length}>
+        {current.length ? (
+          <ul className="divide-y">
+            {current.slice(0, OPEN_SHOWN).map((check) => (
+              <OpenCheckRow
+                key={check.id}
+                check={check}
+                minutes={minutesOf(check)}
+                to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
+              />
+            ))}
+            {more > 0 && (
+              <li>
                 <Link
-                  to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
-                  className="flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent"
+                  to={`/pms/checks${propertySearch(propertyId)}`}
+                  className="block px-4 py-2 text-sm text-muted-foreground hover:bg-accent"
                 >
-                  <span className="flex min-w-0 flex-1 flex-col">
-                    <span className="font-medium wrap-anywhere">
-                      {check.tableName
-                        ? t('Table {{table}}', { table: check.tableName })
-                        : check.number}
-                    </span>
-                    <span className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-                      {check.outletName}
-                      {check.covers && (
-                        <span className="flex items-center gap-0.5">
-                          <IconUsers className="size-3" aria-hidden />
-                          {check.covers}
-                        </span>
-                      )}
-                    </span>
-                  </span>
-                  <span className="flex flex-none flex-col items-end tabular-nums">
-                    <Money amount={check.total} currency={check.currency} />
-                    <span
-                      className={cn(
-                        'text-xs',
-                        minutes >= LONG_OPEN_MINUTES
-                          ? 'font-medium text-warning-text'
-                          : 'text-muted-foreground',
-                      )}
-                    >
-                      {wait(minutes)}
-                    </span>
-                  </span>
+                  {t('{{count}} more', { count: more })}
                 </Link>
               </li>
-            );
-          })}
-          {more > 0 && (
-            <li>
-              <Link
-                to={`/pms/checks${propertySearch(propertyId)}`}
-                className="block px-4 py-2 text-sm text-muted-foreground hover:bg-accent"
-              >
-                {t('{{count}} more', { count: more })}
-              </Link>
-            </li>
-          )}
-        </ul>
-      ) : (
-        <Blank
-          icon={IconReceipt2}
-          title={t('No open checks')}
-          hint={t(
-            'restaurant-open-checks-hint',
-            'Checks opened at the point of sale wait here until paid.',
-          )}
-        />
-      )}
-    </Group>
+            )}
+          </ul>
+        ) : (
+          <Blank
+            icon={IconReceipt2}
+            title={t('No open checks')}
+            hint={t(
+              'restaurant-open-checks-hint',
+              'Checks opened at the point of sale wait here until paid.',
+            )}
+          />
+        )}
+      </Group>
+      {stale.length > 0 && <LeftOpen checks={stale} now={now} />}
+    </>
   );
 };
 
-/** A day nothing was closed or paid at the restaurants: one state for the page, not one per card. */
-export const NoSales = ({ day, today }: { day: string; today: boolean }) => {
+export const NoSales = ({
+  day,
+  today,
+  compact = false,
+}: {
+  day: string;
+  today: boolean;
+  compact?: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
 
   return (
-    <Empty variant="outline" className="min-h-64 @4xl:min-h-80">
+    <Empty variant="outline" className={compact ? undefined : 'min-h-64 @4xl:min-h-80'}>
       <Empty.Header>
         <Empty.Media variant="icon">
           <IconReceipt2 />

@@ -18,13 +18,16 @@ type Colored = Slice & { color: string };
 
 type Format = (value: number) => string;
 
-/** The theme's five chart colours go to the largest slices; the rest share a muted one. */
+/**
+ * Five theme colours far apart in hue go to the largest slices, so neighbours never look alike;
+ * the rest share a muted one.
+ */
 const COLORS = [
+  'var(--primary)',
+  'var(--info)',
+  'var(--success)',
+  'var(--warning)',
   'var(--chart-1)',
-  'var(--chart-2)',
-  'var(--chart-3)',
-  'var(--chart-4)',
-  'var(--chart-5)',
 ];
 
 const colorAt = (index: number) => COLORS[index] ?? 'var(--muted-foreground)';
@@ -112,10 +115,23 @@ const Legend = ({ slices, formatValue }: { slices: Colored[]; formatValue: Forma
   );
 };
 
+/** What the whole was reduced by, such as discounts: a line each, under the legend. */
+const Deductions = ({ slices, formatValue }: { slices: Slice[]; formatValue: Format }) => (
+  <ul className="flex w-full min-w-0 flex-col gap-2.5 border-t pt-2.5">
+    {slices.map((slice) => (
+      <li key={slice.key} className="flex min-w-0 items-start gap-2 text-sm">
+        <span className="min-w-0 flex-1 wrap-break-word text-muted-foreground">{slice.label}</span>
+        <span className="font-medium tabular-nums">{formatValue(slice.value)}</span>
+      </li>
+    ))}
+  </ul>
+);
+
 /**
  * A share of a whole as a ring, with the total in the header and a legend that gives each
- * slice's value and share. A slice at zero or below stays in the legend but not in the ring, so
- * a complimentary stay still shows its channel.
+ * slice's value and share. A slice at zero stays in the legend but not in the ring, so a
+ * complimentary stay still shows its channel; one below zero, such as a discount, is a line of
+ * its own under the legend. `totalLabel` names what the total counts.
  */
 export const Donut = ({
   title,
@@ -123,6 +139,7 @@ export const Donut = ({
   total,
   formatValue,
   empty,
+  totalLabel,
 }: {
   title: string;
   slices: Slice[];
@@ -130,30 +147,41 @@ export const Donut = ({
   formatValue: Format;
   /** What shows when there are no slices. */
   empty: { icon: Icon; title: string; hint: string };
+  totalLabel?: string;
 }) => {
   const { t } = useTranslation('pms');
 
   const colored = slices
+    .filter((slice) => slice.value >= 0)
     .toSorted((a, b) => b.value - a.value)
     .map((slice, index) => ({ ...slice, color: slice.color ?? colorAt(index) }));
+
+  const deductions = slices.filter((slice) => slice.value < 0);
 
   return (
     <Group
       title={title}
       actions={
-        <span className="text-sm whitespace-nowrap">
-          <span className="text-muted-foreground">{`${t('Total')}: `}</span>
-          <span className="font-semibold tabular-nums">{formatValue(total)}</span>
-        </span>
+        slices.length > 0 && (
+          <span className="text-sm whitespace-nowrap">
+            <span className="text-muted-foreground">{`${totalLabel ?? t('Total')}: `}</span>
+            <span className="font-semibold tabular-nums">{formatValue(total)}</span>
+          </span>
+        )
       }
     >
-      {colored.length ? (
+      {slices.length ? (
         <div className="@container">
           <div className="flex flex-col items-center gap-4 p-4 @md:flex-row @md:items-start">
             {colored.some((slice) => slice.value > 0) && (
               <Ring title={title} slices={colored} formatValue={formatValue} />
             )}
-            <Legend slices={colored} formatValue={formatValue} />
+            <div className="flex w-full min-w-0 flex-col gap-2.5">
+              <Legend slices={colored} formatValue={formatValue} />
+              {deductions.length > 0 && (
+                <Deductions slices={deductions} formatValue={formatValue} />
+              )}
+            </div>
           </div>
         </div>
       ) : (

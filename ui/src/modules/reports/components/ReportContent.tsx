@@ -6,15 +6,20 @@ import { DayTable } from './ReportTables.tsx';
 export const ReportContent = ({
   section,
   summary,
+  previous,
   onChangePeriod,
 }: {
   section: 'overview' | 'daily';
   summary: Summary;
+  /** The period before's totals, once loaded. */
+  previous?: Summary['total'];
   onChangePeriod: () => void;
 }) => {
   switch (section) {
     case 'overview':
-      return <ReportOverview summary={summary} onChangePeriod={onChangePeriod} />;
+      return (
+        <ReportOverview summary={summary} previous={previous} onChangePeriod={onChangePeriod} />
+      );
     case 'daily':
       return <DayTable summary={summary} />;
   }

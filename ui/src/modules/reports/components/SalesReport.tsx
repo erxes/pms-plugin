@@ -10,9 +10,10 @@ import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
+import { sumOf } from '@/reports/utils/totals.ts';
 import { CategorySales } from './CategorySales.tsx';
-import { DataList } from './DataList.tsx';
-import { roomTypeColumnsOf } from './ForecastReport.tsx';
+import { DataList, shareColumn } from './DataList.tsx';
+import { roomTypeColumnsOf, roomTypeTotal } from './ForecastReport.tsx';
 import { ReportDownload } from './ReportDownload.tsx';
 import { Count } from './ReportTables.tsx';
 
@@ -24,9 +25,8 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group
-      title={t('Arrivals')}
-      actions={
+    <Group title={t('Arrivals')}>
+      <div className="flex shrink-0 justify-end px-3 py-2">
         <ReportDownload
           name="arrivals"
           period={input}
@@ -50,8 +50,7 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
             ],
           ]}
         />
-      }
-    >
+      </div>
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-5">
         <Figure label={t('Arrivals')} value={<Count value={stays.arrivals} />} />
         <Figure
@@ -76,10 +75,14 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
 
 const LabelCell = ({ value }: { value: string }) => useLabel()(value);
 
+/** A method's payments; the total row's method is `total`. */
+type Payment = Omit<Sales['payments'][number], 'method'> & { method: string };
+
 const paymentColumnsOf = (
   currency: string,
   label: (value: string) => string,
-): Column<Sales['payments'][number]>[] => [
+  taken: number,
+): Column<Payment>[] => [
   {
     header: 'Method',
     csv: (row) => label(row.method),
@@ -99,6 +102,7 @@ const paymentColumnsOf = (
     size: 160,
     cell: (row) => <Money amount={row.amount} currency={currency} />,
   },
+  shareColumn((row) => row.amount, taken),
 ];
 
 /**
@@ -118,15 +122,23 @@ export const SalesReport = ({ input }: { input: Input }) => {
     );
   }
 
-  const { currency } = report.data;
+  const { currency, roomTypes, payments } = report.data;
+  const roomTotal = roomTypeTotal(roomTypes);
+
+  const paid: Payment = {
+    method: 'total',
+    payments: sumOf(payments, (row) => row.payments),
+    amount: sumOf(payments, (row) => row.amount),
+  };
 
   return (
     <div className="flex flex-col gap-4">
       <Stays stays={report.data.stays} input={input} />
       <Group title={t('By room type')}>
         <DataList
-          rows={report.data.roomTypes}
-          columns={roomTypeColumnsOf(currency)}
+          rows={roomTypes}
+          total={roomTotal}
+          columns={roomTypeColumnsOf(currency, roomTotal.roomRevenue)}
           exportName="sales-room-types"
           exportPeriod={input}
           currency={currency}
@@ -142,8 +154,9 @@ export const SalesReport = ({ input }: { input: Input }) => {
       <CategorySales input={input} />
       <Group title={t('Money taken')}>
         <DataList
-          rows={report.data.payments}
-          columns={paymentColumnsOf(currency, label)}
+          rows={payments}
+          total={paid}
+          columns={paymentColumnsOf(currency, label, paid.amount)}
           exportName="sales-payments"
           exportPeriod={input}
           currency={currency}

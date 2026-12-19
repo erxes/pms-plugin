@@ -4,17 +4,27 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
 
-/** Minutes as a wait reads: "45 min", "2 h 4 min". */
+const DAY_MINUTES = 24 * 60;
+
+/** Minutes as a wait reads: "45 min", "2 h 4 min", "3 d 5 h". */
 export const useWaitText = () => {
   const { t } = useTranslation('pms');
 
-  return (minutes: number) =>
-    minutes < 60
-      ? t('{{count}} min', { count: minutes })
-      : t('{{hours}} h {{minutes}} min', {
-          hours: Math.floor(minutes / 60),
-          minutes: minutes % 60,
-        });
+  return (minutes: number) => {
+    if (minutes < 60) return t('{{count}} min', { count: minutes });
+
+    if (minutes < DAY_MINUTES) {
+      return t('{{hours}} h {{minutes}} min', {
+        hours: Math.floor(minutes / 60),
+        minutes: minutes % 60,
+      });
+    }
+
+    return t('{{days}} d {{hours}} h', {
+      days: Math.floor(minutes / DAY_MINUTES),
+      hours: Math.floor((minutes % DAY_MINUTES) / 60),
+    });
+  };
 };
 
 /** The whole minutes from `from` to `now`, never below zero. */

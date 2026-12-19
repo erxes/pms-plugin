@@ -49,7 +49,7 @@ const ClosedBy = ({ row }: { row: Row }) => {
     );
   }
 
-  return row.closedBy ? <MemberName id={row.closedBy} /> : t('Automatic');
+  return row.closedBy ? <MemberName id={row.closedBy} short /> : t('Automatic');
 };
 
 const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<Row>[] => {
@@ -60,57 +60,66 @@ const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<R
   const count = (pick: (row: Row) => number) => (row: Row) => <Count value={pick(row)} />;
 
   return [
-    { header: 'Day', csv: (row) => row.day, size: 140, cell: dayCell },
-    { header: 'Sold', align: 'end', csv: (row) => row.sold, cell: count((row) => row.sold) },
+    { header: 'Day', csv: (row) => row.day, size: 132, cell: dayCell },
+    {
+      header: 'Sold',
+      align: 'end',
+      size: 80,
+      csv: (row) => row.sold,
+      cell: count((row) => row.sold),
+    },
     {
       header: 'Sellable rooms',
       align: 'end',
-      size: 164,
+      size: 112,
       csv: (row) => row.rooms,
       cell: count((row) => row.rooms),
     },
     {
       header: 'Room revenue',
       align: 'end',
-      size: 140,
+      size: 128,
       csv: (row) => reportAmount(row.roomRevenue, currency),
       cell: money((row) => row.roomRevenue),
     },
     {
       header: 'Charged',
       align: 'end',
-      size: 140,
+      size: 128,
       csv: (row) => reportAmount(row.revenue, currency),
       cell: money((row) => row.revenue),
     },
     {
       header: 'Paid',
       align: 'end',
-      size: 140,
+      size: 128,
       csv: (row) => reportAmount(row.paid, currency),
       cell: money((row) => row.paid),
     },
     {
       header: 'Arrivals',
       align: 'end',
+      size: 80,
       csv: (row) => row.arrivals,
       cell: count((row) => row.arrivals),
     },
     {
       header: 'Departures',
       align: 'end',
+      size: 88,
       csv: (row) => row.departures,
       cell: count((row) => row.departures),
     },
     {
       header: 'No-show',
       align: 'end',
+      size: 88,
       csv: (row) => row.noShows,
       cell: count((row) => row.noShows),
     },
     {
       header: 'Closed by',
-      size: 200,
+      size: 156,
       csv: (row) =>
         row.reopenedAt ? `reopened: ${row.reopenReason}` : (row.closedBy ?? 'automatic'),
       cell: (row) => <ClosedBy row={row} />,
