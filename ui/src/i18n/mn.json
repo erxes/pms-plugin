@@ -2115,7 +2115,6 @@
   "pos-no-matching-tables": "Энэ дугаар эсвэл нэртэй ширээ алга.",
   "pos-print-ebarimt": "eBarimt хэвлэх",
   "folio-no-receipts": "Энэ дансанд eBarimt гараагүй байна.",
-  "service-unscheduled": "Цаг товлоогүй",
   "maintenance-block-bookings": "Өрөөг захиалгад хаах",
   "maintenance-block-days": "Өрөө төлөвлөсөн дуусах өдрийг дуустал хаалттай байна. Дуусах өдөргүй бол хоригийг цуцлах хүртэл хаалттай байна.",
   "cleaning-due-at": "Дуусгах хугацаа",

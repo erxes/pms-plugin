@@ -3,7 +3,7 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { DisplayMenu, RecordTableInlineCell, useListDisplay, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, GuestName, Money } from '~/components/Cells.tsx';
+import { DateTimeText, GuestName, Money, NOT_AVAILABLE } from '~/components/Cells.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import {
@@ -75,9 +75,9 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
       <NameCell onOpen={() => onOpen(row.id)}>{orderName(row)}</NameCell>
     )),
     column<Row>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
-      <TextCell>{row.roomNumber}</TextCell>
+      <TextCell>{row.roomNumber ?? NOT_AVAILABLE}</TextCell>
     )),
-    column<Row>('guest', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
+    column<Row>('guest', t('Guest'), FIELD_ICONS.customer, 150, (row) => (
       <TextCell>
         <GuestName name={row.guestName} />
       </TextCell>
@@ -85,33 +85,33 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
-    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 180, (row) => (
+    column<Row>('wantedAt', t('Requested start'), FIELD_ICONS.time, 170, (row) => (
       <TextCell>
         {row.wantedAt ? (
-          <DateTimeText value={row.wantedAt} timezone={row.timezone} />
+          <>
+            <DateTimeText value={row.wantedAt} timezone={row.timezone} />
+            {row.durationMinutes ? ` · ${duration(row.durationMinutes)}` : ''}
+          </>
         ) : (
-          t('service-unscheduled', 'Time not set')
+          NOT_AVAILABLE
         )}
       </TextCell>
-    )),
-    column<Row>('durationMinutes', t('Duration'), FIELD_ICONS.time, 110, (row) => (
-      <TextCell>{duration(row.durationMinutes) || '—'}</TextCell>
     )),
     column<Row>('amount', t('Amount'), FIELD_ICONS.amount, 120, (row) => (
       <TextCell align="end">
         <Money amount={row.quantity * row.unitPrice} currency={row.currency} />
       </TextCell>
     )),
-    column<Row>('chargedAmount', t('Charged'), FIELD_ICONS.folio, 130, (row) => (
+    column<Row>('chargedAmount', t('Charged'), FIELD_ICONS.folio, 120, (row) => (
       <TextCell align="end">
         {row.chargedAmount === null ? (
-          '—'
+          NOT_AVAILABLE
         ) : (
           <Money amount={row.chargedAmount} currency={row.currency} />
         )}
       </TextCell>
     )),
-    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 160, (row) => (
+    column<Row>('assignee', t('Assignee'), FIELD_ICONS.member, 140, (row) => (
       <RecordTableInlineCell>
         <MemberName id={row.assigneeId} short />
       </RecordTableInlineCell>
