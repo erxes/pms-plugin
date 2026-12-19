@@ -49,30 +49,30 @@ const useColumns = (): RecordTableColumnDef<AuditEntry>[] => {
   };
 
   return [
-    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 170, (entry) => (
+    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 160, (entry) => (
       <TextCell>
         <DateTimeText propertyId={entry.propertyId ?? undefined} value={entry.createdAt} />
       </TextCell>
     )),
-    column<AuditEntry>('actorId', t('Who'), FIELD_ICONS.member, 170, (entry) => (
+    column<AuditEntry>('actorId', t('Who'), FIELD_ICONS.member, 160, (entry) => (
       <TextCell>
         {entry.actorId ? <MemberName id={entry.actorId} /> : t('audit-system', 'System')}
       </TextCell>
     )),
-    column<AuditEntry>('record', t('audit-record', 'Record'), FIELD_ICONS.type, 200, (entry) => (
+    column<AuditEntry>('record', t('audit-record', 'Record'), FIELD_ICONS.type, 160, (entry) => (
       <TextCell>
         {t(`audit-record-${entry.recordType}`, entry.recordType)} · {entry.recordId.slice(0, 8)}
       </TextCell>
     )),
-    column<AuditEntry>('action', t('Action'), FIELD_ICONS.status, 110, (entry) => (
+    column<AuditEntry>('action', t('Action'), FIELD_ICONS.status, 120, (entry) => (
       <TextCell>{actions[entry.action]}</TextCell>
     )),
-    column<AuditEntry>('changes', t('Before and after'), FIELD_ICONS.name, 420, (entry) => (
+    column<AuditEntry>('changes', t('Before and after'), FIELD_ICONS.name, 320, (entry) => (
       <TextCell>
         <Changes entry={entry} />
       </TextCell>
     )),
-    column<AuditEntry>('source', t('From'), FIELD_ICONS.code, 180, (entry) => (
+    column<AuditEntry>('source', t('From'), FIELD_ICONS.code, 160, (entry) => (
       <TextCell>{entry.source ?? '—'}</TextCell>
     )),
   ];
@@ -143,7 +143,7 @@ export const AuditPage = () => {
           title: t('no-audit', 'No changes yet'),
           hint: t(
             'no-audit-hint',
-            'Every change to reservations, stays, folios, rates, rooms and settings shows here, with who made it and each field before and after.',
+            'Recording started with this release, so earlier changes are not here. From now on every change to reservations, stays, folios, rates, rooms and settings shows here, with who made it and each field before and after.',
           ),
         }}
       />
