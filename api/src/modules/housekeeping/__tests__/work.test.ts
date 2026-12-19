@@ -155,6 +155,12 @@ describe('cleaning work', () => {
     await cleanOnce(client, roomId);
     await cleanOnce(client, roomId);
 
+    const period = { propertyId: place.property.id, from: daysFromNow(-1), to: daysFromNow(1) };
+
+    await expect(client.report.summary(period)).resolves.toMatchObject({
+      housekeeping: { done: 2, averageMinutes: null },
+    });
+
     const timed = await client.housekeeping.create({ roomId });
 
     await client.housekeeping.start({ id: timed.id });
@@ -165,12 +171,8 @@ describe('cleaning work', () => {
     );
     await client.housekeeping.complete({ id: timed.id });
 
-    const report = await client.report.summary({
-      propertyId: place.property.id,
-      from: daysFromNow(-1),
-      to: daysFromNow(1),
+    await expect(client.report.summary(period)).resolves.toMatchObject({
+      housekeeping: { done: 3, averageMinutes: 30 },
     });
-
-    expect(report.housekeeping).toMatchObject({ done: 3, averageMinutes: 30 });
   });
 });
