@@ -63,7 +63,10 @@ export const Arrivals = () => {
           name="holdMinutes"
           label={t('Hold pending bookings')}
           unit={t('minutes')}
-          hint={t('hold-then-hint', 'Then the room is free to sell again.')}
+          hint={t(
+            'hold-then-hint',
+            'How long an unconfirmed booking keeps its room. Then the room is free to sell again.',
+          )}
         />
       </div>
       <SwitchRow
