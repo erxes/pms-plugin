@@ -25,9 +25,8 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group
-      title={t('Arrivals')}
-      actions={
+    <Group title={t('Arrivals')}>
+      <div className="flex shrink-0 justify-end px-3 py-2">
         <ReportDownload
           name="arrivals"
           period={input}
@@ -51,8 +50,7 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
             ],
           ]}
         />
-      }
-    >
+      </div>
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-5">
         <Figure label={t('Arrivals')} value={<Count value={stays.arrivals} />} />
         <Figure
