@@ -1,141 +1,142 @@
-import { useMutation, useInfiniteQuery } from '@tanstack/react-query';
-import { Button, Input } from 'erxes-ui';
-import { useState } from 'react';
+import { IconShieldCheck } from '@tabler/icons-react';
+import { useInfiniteQuery } from '@tanstack/react-query';
+import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
+import { RecordTableInlineCell, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
-import { MemberName } from '~/components/MemberField.tsx';
-import { useAccess } from '~/lib/access.tsx';
-import type { Outputs } from '~/lib/api.ts';
-import { useAfterChange } from '~/lib/mutate.ts';
-import { useWorkplace } from '~/lib/property.tsx';
-import { useErrorText } from '~/lib/errors.ts';
+import { ListPage, totalOf } from '~/components/ListPage.tsx';
+import {
+  column,
+  CursorTable,
+  moreColumn,
+  NameCell,
+  StatusCell,
+  TextCell,
+} from '~/components/RecordList.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useOptions } from '~/lib/format.ts';
+import { usePropertyListParams } from '~/lib/property.tsx';
+import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { Requester } from '@/approvals/components/Requester.tsx';
+import type { Approval } from '@/approvals/types.ts';
+import { APPROVAL_KINDS, APPROVAL_STATUSES, useKindName } from '@/approvals/utils/kinds.ts';
 
-type RequestRow = Outputs['approval']['get'];
+const TYPE = RECORDS.approval.type;
 
-const labels = {
-  refund: 'Refund',
-  void: 'Void',
-  discount: 'Discount',
-  rate_override: 'Rate override',
-  day_reopen: 'Reopen a closed day',
-  pending: 'Pending',
-  processing: 'Processing',
-  approved: 'Approved',
-  rejected: 'Rejected',
-} satisfies Record<RequestRow['kind'] | RequestRow['status'], string>;
-
-const Decision = ({ row }: { row: RequestRow }) => {
+const useFields = (): TListFilterField[] => {
   const { t } = useTranslation('pms');
-  const { userId, can } = useAccess();
-  const [reason, setReason] = useState('');
-  const approve = useMutation(orpc.approval.approve.mutationOptions(useAfterChange()));
-  const reject = useMutation(orpc.approval.reject.mutationOptions(useAfterChange()));
-  const busy = approve.isPending || reject.isPending;
+  const options = useOptions();
+  const kindName = useKindName();
 
-  if (
-    !can('pms.approval.decide') ||
-    !userId ||
-    userId === row.requestedBy ||
-    (row.status === 'processing' && row.decidedBy !== userId)
-  )
-    return null;
-
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <Button disabled={busy} onClick={() => approve.mutate({ id: row.id })}>
-        {t('Approve and apply')}
-      </Button>
-      {row.status === 'pending' && (
-        <>
-          {' '}
-          <Input
-            className="max-w-xs"
-            aria-label={t('Rejection reason')}
-            placeholder={t('Rejection reason')}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-          />
-          <Button
-            variant="outline"
-            disabled={busy || !reason.trim()}
-            onClick={() => reject.mutate({ id: row.id, reason: reason.trim() })}
-          >
-            {t('Reject')}
-          </Button>
-        </>
-      )}
-    </div>
-  );
+  return [
+    {
+      path: 'subject.status',
+      label: t('Status'),
+      type: 'select',
+      icon: FIELD_ICONS.status,
+      options: options(APPROVAL_STATUSES),
+    },
+    {
+      path: 'subject.kind',
+      label: t('Kind'),
+      type: 'select',
+      icon: FIELD_ICONS.type,
+      options: APPROVAL_KINDS.map((kind) => ({ value: kind, label: kindName(kind) })),
+    },
+    {
+      path: 'subject.requestedBy',
+      label: t('Requested by'),
+      type: 'member',
+      icon: FIELD_ICONS.member,
+    },
+    { path: 'subject.decidedBy', label: t('Decided by'), type: 'member', icon: FIELD_ICONS.member },
+    { path: 'subject.createdAt', label: t('Requested'), type: 'date', icon: FIELD_ICONS.date },
+  ];
 };
 
-const Requests = ({ propertyId }: { propertyId: string }) => {
+const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Approval>[] => {
   const { t } = useTranslation('pms');
-  const errorText = useErrorText();
-  const { userId } = useAccess();
-  const [pending, setPending] = useState(true);
+  const kindName = useKindName();
 
-  const result = useInfiniteQuery(
+  return [
+    moreColumn<Approval>(onOpen),
+    column<Approval>('name', t('Request'), FIELD_ICONS.name, 220, (row) => (
+      <NameCell onOpen={() => onOpen(row.id)}>{row.label}</NameCell>
+    )),
+    column<Approval>('kind', t('Kind'), FIELD_ICONS.type, 130, (row) => (
+      <TextCell>{kindName(row.kind)}</TextCell>
+    )),
+    column<Approval>('amount', t('Amount'), FIELD_ICONS.amount, 130, (row) => (
+      <TextCell align="end">
+        {row.amount > 0 && <Money amount={row.amount} currency={row.currency} />}
+      </TextCell>
+    )),
+    column<Approval>('status', t('Status'), FIELD_ICONS.status, 140, (row) => (
+      <StatusCell status={row.status} />
+    )),
+    column<Approval>('reason', t('Reason'), FIELD_ICONS.note, 220, (row) => (
+      <TextCell>{row.reason}</TextCell>
+    )),
+    column<Approval>('requestedBy', t('Requested by'), FIELD_ICONS.member, 160, (row) => (
+      <RecordTableInlineCell>
+        <Requester id={row.requestedBy} />
+      </RecordTableInlineCell>
+    )),
+    column<Approval>('createdAt', t('Requested'), FIELD_ICONS.date, 170, (row) => (
+      <TextCell>
+        <DateTimeText value={row.createdAt} propertyId={row.propertyId} />
+      </TextCell>
+    )),
+  ];
+};
+
+/**
+ * Refunds, voids, discounts and rate changes above the property's limit, waiting for another
+ * member to approve them. The request opens in the side panel, where that member decides.
+ */
+export const ApprovalsPage = () => {
+  const { t } = useTranslation('pms');
+  const { open } = useOpenRecord();
+  const { filters, ready, scopeError } = usePropertyListParams();
+
+  const requests = useInfiniteQuery(
     orpc.approval.list.infiniteOptions({
-      input: (cursor: string | undefined) => ({
-        propertyId,
-        cursor,
-        status: pending ? 'pending' : undefined,
-      }),
+      input: (cursor: string | undefined) => ({ ...filters, cursor }),
+      enabled: ready,
       initialPageParam: undefined,
-      getNextPageParam: (page) => page.nextCursor,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
     }),
   );
 
-  const rows = result.data?.pages.flatMap((page) => page.items) ?? [];
-
   return (
-    <main className="flex h-full flex-col gap-4 overflow-auto p-5">
-      <h1 className="text-lg font-semibold">{t('Approvals')}</h1>
-      <label className="flex items-center gap-2">
-        <input type="checkbox" checked={pending} onChange={(e) => setPending(e.target.checked)} />
-        {t('Pending requests only')}
-      </label>
-      {result.error && <p role="alert">{errorText(result.error)}</p>}
-      {result.isPending && <p>{t('Loading')}</p>}
-      {result.isSuccess && !rows.length && <p>{t('No approval requests')}</p>}
-      {rows.map((row) => (
-        <article key={row.id} className="grid gap-2 border-b pb-4 text-sm">
-          <div className="flex flex-wrap gap-3 font-medium">
-            <span>{t('approval-' + row.kind, labels[row.kind])}</span>
-            <span>{row.label}</span>
-            {row.amount > 0 && <Money amount={row.amount} currency={row.currency} />}
-            <span>{t('approval-' + row.status, labels[row.status])}</span>
-          </div>
-          <div>
-            {userId && userId === row.requestedBy ? t('You') : <MemberName id={row.requestedBy} />}{' '}
-            · <DateTimeText propertyId={propertyId} value={row.createdAt} />
-          </div>
-          <p>{row.reason}</p>
-          {row.status === 'pending' || row.status === 'processing' ? (
-            <Decision row={row} />
-          ) : (
-            <div>
-              {userId && userId === row.decidedBy ? t('You') : <MemberName id={row.decidedBy} />} ·{' '}
-              <DateTimeText propertyId={propertyId} value={row.decidedAt} /> {row.decisionReason}
-            </div>
-          )}
-        </article>
-      ))}
-      {result.hasNextPage && (
-        <Button disabled={result.isFetchingNextPage} onClick={() => void result.fetchNextPage()}>
-          {t('Load more')}
-        </Button>
-      )}
-    </main>
+    <ListPage
+      icon={IconShieldCheck}
+      title={t('Approvals')}
+      allLabel={t('All requests')}
+      recordType={TYPE}
+      id="pms-approvals"
+      fields={useFields()}
+      count={totalOf(requests.data)}
+    >
+      <CursorTable
+        tableId="pms_approvals"
+        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
+        rows={requests.data?.pages.flatMap((page) => page.items) ?? []}
+        loading={requests.isPending}
+        error={scopeError ?? requests.error}
+        hasNextPage={requests.hasNextPage}
+        fetchNextPage={() => void requests.fetchNextPage()}
+        records={t('records-approvals', 'requests')}
+        minor={['kind', 'reason', 'createdAt']}
+        empty={{
+          title: t('No approval requests'),
+          hint: t(
+            'no-approvals-hint',
+            'Refunds, voids, discounts and rate changes above the limit in Settings wait here for another member.',
+          ),
+        }}
+      />
+    </ListPage>
   );
-};
-
-export const ApprovalsPage = () => {
-  const { propertyId, error } = useWorkplace();
-  const errorText = useErrorText();
-
-  if (error) return <p role="alert">{errorText(error)}</p>;
-
-  return propertyId ? <Requests key={propertyId} propertyId={propertyId} /> : null;
 };

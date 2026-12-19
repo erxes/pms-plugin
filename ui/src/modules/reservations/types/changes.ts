@@ -1,7 +1,7 @@
 import type { DayRange } from '~/components/DateRows.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 
-export type ReservationAction = 'checkIn' | 'checkOut' | 'noShow' | 'room' | 'move';
+export type ReservationAction = 'checkIn' | 'checkOut' | 'noShow' | 'room' | 'move' | 'stay';
 
 export interface FormProps {
   reservation: ReservationDetail;

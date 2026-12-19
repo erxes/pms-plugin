@@ -1,6 +1,7 @@
 import { useAccess } from '~/lib/access.tsx';
 import { useQuery } from '@tanstack/react-query';
-import { Card, cn, useFormat } from 'erxes-ui';
+import { Card, cn, listFilterQuery, useFormat } from 'erxes-ui';
+import { createSerializer } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { Money, Percent } from '~/components/Cells.tsx';
 import { Figure, FigureGrid, Group, Meter } from '~/components/Figures.tsx';
@@ -85,6 +86,12 @@ export const Headline = ({
 
 const linkOf = (path: string, propertyId: string) => `/pms/${path}${propertySearch(propertyId)}`;
 
+/** The front desk's arrivals, filtered to the bookings with no room yet. */
+const withoutRoom = (desk: string) =>
+  createSerializer(listFilterQuery)(`${desk}&queue=arrivals`, {
+    advanced: { match: 'all', rules: [{ path: 'subject.roomNumber', op: 'not_exists' }] },
+  });
+
 export const TodayFigures = ({ overview, propertyId }: Props) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
@@ -135,7 +142,7 @@ export const TodayFigures = ({ overview, propertyId }: Props) => {
         />
         <Figure
           label={t('Without a room')}
-          to={canSeeBookings ? `${desk}&queue=arrivals&rooms=unassigned` : undefined}
+          to={canSeeBookings ? withoutRoom(desk) : undefined}
           value={format.number(overview.unassigned)}
           tone={overview.unassigned > 0 ? 'warning' : 'default'}
         />

@@ -174,7 +174,7 @@ const TODAY_THERE = sql`(select (now() at time zone p.timezone)::date from pms_p
  * house after it. An overstay is not billed until the desk extends it, but the room is never
  * sold under the guest.
  */
-const heldUntilDay = sql<string>`case
+export const heldUntilDay = sql<string>`case
   when ${reservations.status} = 'checked_in' and ${reservations.checkOut} < ${TODAY_THERE}
     then ${TODAY_THERE} + 1
   else ${reservations.checkOut} end`;

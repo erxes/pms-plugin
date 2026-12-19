@@ -11,7 +11,8 @@ interface Props {
 
 /**
  * What open folios still owe and, when any is paid or discounted past its charges, what the
- * hotel owes back. Shows nothing to a member who may not see folios.
+ * hotel owes back. Both are as of now and count guests still in house, unlike night audit,
+ * which counts only the day it closes. Shows nothing to a member who may not see folios.
  */
 export const OutstandingStats = ({ outstanding, currency, to }: Props) => {
   const { t } = useTranslation('pms');
@@ -25,15 +26,18 @@ export const OutstandingStats = ({ outstanding, currency, to }: Props) => {
         label={t('Outstanding balance')}
         to={to}
         value={<Money amount={Math.round(outstanding.balance)} currency={currency} />}
-        hint={t('open-folios', { defaultValue: '{{count}} folios', count: outstanding.folios })}
+        hint={t('open-folios-now', {
+          defaultValue: '{{count}} open folios as of now, guests in house included',
+          count: outstanding.folios,
+        })}
       />
       {outstanding.creditFolios > 0 && (
         <Figure
           wide
           label={t('Owed to guests')}
           value={<Money amount={Math.round(outstanding.credit)} currency={currency} />}
-          hint={t('open-folios', {
-            defaultValue: '{{count}} folios',
+          hint={t('open-folios-now', {
+            defaultValue: '{{count}} open folios as of now, guests in house included',
             count: outstanding.creditFolios,
           })}
         />

@@ -19,7 +19,14 @@ import { MTO_ACCESS, useAccess } from '~/lib/access.tsx';
 import { PROPERTY_QUERY, propertySearch, useProperty, useWorkplace } from '~/lib/property.tsx';
 import { useSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { NAV, NAV_ENTRIES, NAV_GROUPS, type NavFold, type NavLink } from './nav.ts';
+import {
+  MTO_REGISTRATION,
+  NAV,
+  NAV_ENTRIES,
+  NAV_GROUPS,
+  type NavFold,
+  type NavLink,
+} from './nav.ts';
 import { PropertySwitcher } from './PropertySwitcher.tsx';
 
 type Waiting = Outputs['waiting']['counts'] | undefined;
@@ -182,7 +189,8 @@ export const PmsSidebar = () => {
   const allowed = (link: NavLink) =>
     (error !== null || can(link.action)) &&
     (!link.setting || settings?.[link.setting] === true) &&
-    (link.action !== MTO_ACCESS || mtoConnected);
+    // Until MTO is connected only its registration shows: the page says what MTO is and how to connect.
+    (link.action !== MTO_ACCESS || mtoConnected || link.path === MTO_REGISTRATION);
 
   return (
     <>

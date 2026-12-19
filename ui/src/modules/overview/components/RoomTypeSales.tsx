@@ -18,7 +18,7 @@ export const RoomTypeSales = ({
   if (!roomTypes.length) return null;
 
   return (
-    <Group title={t('Rooms sold by room type')} icon={IconBed} to={to} linkLabel={t('Open report')}>
+    <Group title={t('Rooms sold by room type')} icon={IconBed} to={to}>
       <ul className="grid gap-3 px-4 py-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
         {roomTypes.map((type) => (
           <li key={type.roomTypeId} className="flex items-baseline justify-between gap-2 text-sm">

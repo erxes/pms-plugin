@@ -1,4 +1,4 @@
-import { useMoney } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 
 export const Due = ({
   label,
@@ -9,7 +9,7 @@ export const Due = ({
   amount: number;
   currency: string;
 }) => {
-  const money = useMoney();
+  const money = useMoneyText();
 
   return (
     <div className="flex items-baseline justify-between gap-3">

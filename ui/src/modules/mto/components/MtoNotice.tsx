@@ -66,11 +66,11 @@ const NotConnected = () => {
         manages
           ? t(
               'mto-form-not-connected-hint',
-              'Paste the connection code MTO gave your company in Settings › Integrations › MTO, then open this page again.',
+              'MTO is the tourism association: member hotels send it their monthly tourist counts and keep their membership here. Paste the connection code MTO gave your company in Settings › Integrations › MTO, then open this page again.',
             )
           : t(
               'mto-form-not-connected-ask',
-              'Ask an administrator to paste the connection code MTO gave your company in Settings › Integrations › MTO.',
+              'MTO is the tourism association: member hotels send it their monthly tourist counts and keep their membership here. Ask an administrator to paste the connection code MTO gave your company in Settings › Integrations › MTO.',
             )
       }
     >

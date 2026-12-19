@@ -110,6 +110,41 @@ describe('the front desk board', () => {
     });
   });
 
+  it('narrows every queue by the reservation list’s search and filter', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 3);
+    const propertyId = place.property.id;
+
+    const booked = (firstName: string, roomId?: string) =>
+      client.reservation.create({
+        ...stayOf(place, 0, 2),
+        roomId,
+        guests: [{ firstName, lastName: 'Dorj' }],
+        confirm: true,
+      });
+
+    const saraa = await booked('Saraa', place.rooms[0]?.id);
+    const unroomed = await booked('Tuya');
+    const staying = await booked('Saraa', place.rooms[1]?.id);
+
+    await client.stay.checkIn({ reservationId: staying.id });
+
+    await expect(client.stay.board({ propertyId, search: 'saraa' })).resolves.toMatchObject({
+      arrivals: [{ id: saraa.id }],
+      inHouse: [{ id: staying.id }],
+    });
+
+    const withoutRoom = JSON.stringify({
+      match: 'all',
+      rules: [{ path: 'subject.roomNumber', op: 'not_exists' }],
+    });
+
+    await expect(client.stay.board({ propertyId, filter: withoutRoom })).resolves.toMatchObject({
+      arrivals: [{ id: unroomed.id }],
+      inHouse: [],
+    });
+  });
+
   it('counts today in the property’s time zone', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

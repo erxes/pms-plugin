@@ -71,7 +71,7 @@ export const useHoldLabel = (deadline: string) => {
 
   return deadline
     ? t('group-hold-until', 'Hold until {{deadline}}', {
-        deadline: format.date(deadline, 'MMM d, HH:mm'),
+        deadline: format.dateTime(deadline),
       })
     : t('group-hold-option', 'Hold until a deadline');
 };

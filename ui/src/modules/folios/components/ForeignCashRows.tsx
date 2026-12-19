@@ -1,5 +1,6 @@
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
-import { fromAmountInput, toAmountInput, useMoney } from 'erxes-ui';
+import { fromAmountInput, toAmountInput } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowAmount } from '~/components/AmountRow.tsx';
@@ -25,7 +26,7 @@ export const ForeignCashRows = ({
   due: number;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const [typed, setTyped] = useState('');
   const amount = typed ? fromAmountInput(typed, currency) : 0;
 

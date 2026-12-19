@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNull, lt } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, lt, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -18,6 +18,8 @@ import { reservationsWithOpenOrders } from '#/modules/services/models/model.ts';
 import { NoteMark, noteMarksOf } from '#/modules/notes/services/marks.ts';
 import { reads } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
+import { Narrow, narrowed } from '#/modules/listFilter.ts';
+import { RESERVATION_FILTER, RESERVATION_SEARCH } from '#/modules/reservations/queries/filter.ts';
 
 const BoardReservation = ReservationListed.extend({
   roomState: Room.shape.state.nullable(),
@@ -32,9 +34,11 @@ const Staying = BoardReservation.extend({
   hasOpenOrders: z.boolean(),
 });
 
-const staying = async (tx: Tx, propertyId: string) => {
+const staying = async (tx: Tx, propertyId: string, narrow: SQL | undefined) => {
   const guests = await selectListed(tx)
-    .where(and(eq(reservations.propertyId, propertyId), eq(reservations.status, 'checked_in')))
+    .where(
+      and(eq(reservations.propertyId, propertyId), eq(reservations.status, 'checked_in'), narrow),
+    )
     .orderBy(asc(reservations.checkOut), asc(reservations.id))
     .limit(2000);
 
@@ -100,9 +104,9 @@ export const board = reads(PERMISSIONS.reservationView)
   .use(inProperty())
   .route({
     summary:
-      'Get the front desk board of a property for today: arrivals, overdue arrivals, departures, in house',
+      'Get the front desk board of a property for today: arrivals, overdue arrivals, departures, in house, narrowed by a search and the reservation list’s filter',
   })
-  .input(z.object({ propertyId: Id }))
+  .input(Narrow.extend({ propertyId: Id }))
   .output(
     z.object({
       today: z.string(),
@@ -116,6 +120,12 @@ export const board = reads(PERMISSIONS.reservationView)
     const property = await loadProperty(tx, input.propertyId);
     const { today } = await rulesFor(tx, property);
 
+    const narrow = narrowed(input, {
+      fields: RESERVATION_FILTER,
+      search: RESERVATION_SEARCH,
+      userId: member.userId,
+    });
+
     const expected = (when: ReturnType<typeof eq>) =>
       selectListed(tx)
         .where(
@@ -124,6 +134,7 @@ export const board = reads(PERMISSIONS.reservationView)
             eq(reservations.status, 'confirmed'),
             isNull(reservations.archivedAt),
             when,
+            narrow,
           ),
         )
         .orderBy(asc(reservations.checkIn), asc(reservations.id))
@@ -131,7 +142,7 @@ export const board = reads(PERMISSIONS.reservationView)
 
     const arrivals = await expected(eq(reservations.checkIn, today));
     const overdue = await expected(lt(reservations.checkIn, today));
-    const guests = await staying(tx, property.id);
+    const guests = await staying(tx, property.id, narrow);
     const rows = [...arrivals, ...overdue, ...guests];
     const roomIds = [...new Set(rows.flatMap(({ roomId }) => (roomId ? [roomId] : [])))];
     const states = await statesOfRooms(tx, today, roomIds);

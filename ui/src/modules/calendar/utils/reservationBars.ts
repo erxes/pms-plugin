@@ -1,3 +1,4 @@
+import { addDays } from '@pms/api/dates';
 import type { Bar, CalendarView } from '@/calendar/types/grid.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
@@ -35,6 +36,10 @@ const dragOf = (view: CalendarView, row: GridReservation): Bar['drag'] => {
     : undefined;
 };
 
+/** In house after check-out: the guest holds the room tonight, so the bar runs to tomorrow. */
+const overstays = (view: CalendarView, row: GridReservation) =>
+  row.status === 'checked_in' && row.checkOut <= view.grid.today;
+
 /** The guest and the group the booking belongs to; a group's name stays after guests are assigned. */
 const whoOf = (row: GridReservation) => [row.guestName, row.groupName].filter(Boolean).join(' · ');
 
@@ -44,10 +49,12 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
     .flatMap((row): Bar[] => {
       const note = view.grid.noteMarks[row.id];
 
+      const over = overstays(view, row);
+
       const span = spanOf(
         { from: view.from, days: view.columns.length },
         row.checkIn,
-        row.checkOut,
+        over ? addDays(view.grid.today, 1) : row.checkOut,
       );
 
       return span
@@ -58,7 +65,7 @@ export const reservationBars = (view: CalendarView, roomId: string | null, typeI
               title: [row.number, whoOf(row), row.ota && otaName(row.ota)]
                 .filter(Boolean)
                 .join(' · '),
-              tone: shownStatus(row),
+              tone: over ? 'overstay' : shownStatus(row),
               to: RECORDS.reservation.path(row.id),
               roomAction: roomActionOf(view, row),
               drag: dragOf(view, row),

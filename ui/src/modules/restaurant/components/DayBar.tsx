@@ -24,7 +24,7 @@ const DayButton = ({ day, today, setDay, upToToday }: DayBarProps) => {
       <Popover.Trigger render={<Button variant="outline" size="sm" />}>
         <IconCalendar aria-hidden />
         <span className="sr-only">{t('Date')} </span>
-        {format.date(`${day}T00:00:00`, 'EEE, MMM d')}
+        {format.date(`${day}T00:00:00`)}
       </Popover.Trigger>
       <Popover.Content align="end" variant="compact">
         <DatePicker

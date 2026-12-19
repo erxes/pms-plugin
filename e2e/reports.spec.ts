@@ -75,7 +75,7 @@ test('the report counts a night sold in its period and none outside it', async (
   // The overview opens first: tonight is one of the hotel's room nights in the last 30 days.
   await expect(section('Тойм')).toHaveAttribute('aria-current', 'page');
   await expect(main).toContainText(/Зарсан 1 \/ боломжит \d+ өрөө-шөнө/u);
-  await expect(main).toContainText(/Өрөөний орлого\s*MNT\s150,000\.00/u);
+  await expect(main).toContainText(/Өрөөний орлого\s*150,000\s*₮/u);
   const chart = main.getByRole('heading', { name: 'Өдөр тутмын дүүргэлт', exact: true });
   const revenueChart = main.getByRole('heading', { name: 'Өдөр тутмын өрөөний орлого' });
 
@@ -112,9 +112,7 @@ test('the report counts a night sold in its period and none outside it', async (
   const total = daily.getByRole('row').nth(1);
 
   await expect(total.getByRole('cell', { name: 'Нийт', exact: true })).toBeVisible();
-  await expect(
-    total.getByRole('cell', { name: 'MNT 150,000.00', exact: true }).first(),
-  ).toBeVisible();
+  await expect(total.getByRole('cell', { name: '150,000 ₮', exact: true }).first()).toBeVisible();
   await expectAccessible(page);
 
   await section('Тойм').click();
@@ -141,7 +139,7 @@ test('the report counts a night sold in its period and none outside it', async (
   await pickDays(page, period, daysFromNow(-3), daysFromNow(-1));
   await expect(period).toHaveText(new RegExp(`${Number(daysFromNow(-1).slice(8))}$`, 'u'));
   await expect(main).toContainText(/Зарсан 0 \/ боломжит \d+ өрөө-шөнө/u);
-  await expect(main).toContainText(/Өрөөний орлого\s*MNT\s0\.00/u);
+  await expect(main).toContainText(/Өрөөний орлого\s*0\s*₮/u);
   // The day-by-day card stays, with the empty state in place of the chart and its switch.
   await expect(chart).toBeVisible();
   await expect(main.getByText('Энэ хугацаанд өрөө борлуулаагүй')).toBeVisible();

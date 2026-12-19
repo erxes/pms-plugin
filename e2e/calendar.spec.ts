@@ -286,8 +286,8 @@ test('the open calendar shows a reservation hold as expired, and its room as fre
   const bar = page.getByRole('main').getByTitle(/Сараа Дорж · Түр баг/u);
 
   await expect(bar).toBeVisible();
-  await expect(bar).not.toHaveAttribute('title', /Барилтын хугацаа дууссан/u);
-  await expect(bar).toHaveAttribute('title', /Барилтын хугацаа дууссан/u, { timeout: 75_000 });
+  await expect(bar).not.toHaveAttribute('title', /Барилт дууссан/u);
+  await expect(bar).toHaveAttribute('title', /Барилт дууссан/u, { timeout: 75_000 });
   await expect.poll(free).toBe((before ?? 0) + 2);
 });
 

@@ -15,6 +15,7 @@ vi.mock('react-i18next', () => ({
 
       return said.replaceAll(/\{\{(\w+)\}\}/g, (_, name: string) => String(facts[name]));
     },
+    i18n: { language: 'en' },
   }),
 }));
 
@@ -23,8 +24,7 @@ vi.mock('erxes-ui', async (load) => {
 
   return {
     ...ui,
-    useMoney: () => (amount: number, currency: string) => ui.formatMoney(amount, currency, 'en'),
-    // Like useMoney, core's formatter reads the language core's i18n sets.
+    // Core's formatter reads the language core's i18n sets.
     useFormat: () => ({ date: String, dateTime: String, number: String }),
   };
 });

@@ -1,11 +1,11 @@
-import { useMoney } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import type { OfferPriceProps } from '@/reservations/types/booking.ts';
 import { nightly } from '@/reservations/utils/bookingValues.ts';
 
 export const OfferPrice = ({ price, currency }: OfferPriceProps) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const night = nightly(price);
 
   const saved = price.nights.reduce(

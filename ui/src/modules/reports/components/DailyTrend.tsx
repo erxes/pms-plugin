@@ -1,11 +1,5 @@
-import {
-  Card,
-  ChartContainer,
-  ChartTooltipContent,
-  ToggleGroup,
-  useFormat,
-  useMoney,
-} from 'erxes-ui';
+import { Card, ChartContainer, ChartTooltipContent, ToggleGroup, useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
@@ -81,7 +75,7 @@ const TrendControls = ({
 const useChartText = (metric: Metric['key'], currency: string) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const money = useMoney();
+  const money = useMoneyText();
 
   const valueOf = (value: number) => {
     if (metric === 'occupancy') return `${format.number(value)}%`;

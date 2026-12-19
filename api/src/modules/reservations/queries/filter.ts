@@ -21,3 +21,16 @@ export const RESERVATION_FILTER: FilterFields = {
   'subject.createdAt': { expr: reservations.createdAt, type: 'date' },
   ...archivedField(reservations.archivedAt),
 };
+
+/** What a reservation search reads: its number and reference, its booker, guests and room. */
+export const RESERVATION_SEARCH = [
+  reservations.number,
+  reservations.externalReference,
+  booker.name,
+  booker.email,
+  booker.phone,
+  customers.name,
+  customers.email,
+  customers.phone,
+  rooms.number,
+];

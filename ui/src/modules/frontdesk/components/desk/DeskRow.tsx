@@ -16,6 +16,7 @@ import { READY } from '@/rooms/constants/pickers.ts';
 import { DayText, Money, RowButton } from '~/components/Cells.tsx';
 import { NoteMark } from '~/components/NoteMark.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
+import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { RECORDS } from '~/lib/records.ts';
 
 export type DeskBooking = Board['arrivals'][number] | Board['inHouse'][number];
@@ -23,7 +24,7 @@ export type DeskBooking = Board['arrivals'][number] | Board['inHouse'][number];
 export interface DeskAccess {
   stay: boolean;
   noShow: boolean;
-  guests: boolean;
+  manage: boolean;
   folio: boolean;
 }
 
@@ -32,18 +33,31 @@ const ACTIONS = {
   checkOut: { label: 'Check out', icon: IconDoorExit, target: 'checkOut' },
   noShow: { label: 'No-show', icon: IconUserOff, target: 'noShow' },
   guests: { label: 'Open guests', icon: IconUsers, target: 'guests' },
+  room: { label: 'Assign room', icon: FIELD_ICONS.room, target: 'room' },
+  stay: { label: 'Change stay', icon: FIELD_ICONS.date, target: 'stay' },
 } as const;
 
-const actionFor = (row: DeskBooking, today: string, access: DeskAccess) => {
-  if (row.status === 'checked_in') return access.stay ? ACTIONS.checkOut : undefined;
+type DeskAction = (typeof ACTIONS)[keyof typeof ACTIONS];
 
-  if (row.status !== 'confirmed' || row.checkIn > today) return undefined;
+const arrivalActions = (row: DeskBooking, today: string, access: DeskAccess) => {
+  // Check-in is refused once the stay has ended: the guest never came, or arrives on new dates.
+  if (row.checkOut <= today) {
+    return [access.noShow && ACTIONS.noShow, access.manage && ACTIONS.stay];
+  }
 
-  if (row.checkOut <= today) return access.noShow ? ACTIONS.noShow : undefined;
+  return [
+    row.guestId ? access.stay && ACTIONS.checkIn : access.manage && ACTIONS.guests,
+    !row.roomId && access.manage && ACTIONS.room,
+  ];
+};
 
-  if (!row.guestId) return access.guests ? ACTIONS.guests : undefined;
+/** What the desk does next with a booking, most likely first. */
+const actionsFor = (row: DeskBooking, today: string, access: DeskAccess): DeskAction[] => {
+  if (row.status === 'checked_in') return access.stay ? [ACTIONS.checkOut] : [];
 
-  return access.stay ? ACTIONS.checkIn : undefined;
+  if (row.status !== 'confirmed' || row.checkIn > today) return [];
+
+  return arrivalActions(row, today, access).filter((action) => action !== false);
 };
 
 const Warning = ({ children }: { children: ReactNode }) => (
@@ -107,7 +121,7 @@ export const DeskRow = ({
     open({ contentType: RECORDS.reservation.type, contentId: row.id, tab });
 
   const arrival = row.status === 'confirmed';
-  const action = actionFor(row, today, access);
+  const actions = actionsFor(row, today, access);
 
   const balance = access.folio && row.balance !== null && row.balance > 0 ? row.balance : null;
 
@@ -148,18 +162,23 @@ export const DeskRow = ({
           </button>
         )}
       </div>
-      {action && (
-        <Button
-          size="sm"
-          variant="outline"
-          className="w-fit max-w-full justify-self-end text-start whitespace-normal @3xl:col-span-2"
-          onClick={() =>
-            action.target === 'guests' ? show('guests') : openAction(row.id, action.target)
-          }
-        >
-          <action.icon aria-hidden />
-          {t(action.label)}
-        </Button>
+      {actions.length > 0 && (
+        <div className="col-span-2 flex flex-wrap justify-end gap-2 @3xl:col-span-2">
+          {actions.map((action) => (
+            <Button
+              key={action.target}
+              size="sm"
+              variant="outline"
+              className="max-w-full text-start whitespace-normal"
+              onClick={() =>
+                action.target === 'guests' ? show('guests') : openAction(row.id, action.target)
+              }
+            >
+              <action.icon aria-hidden />
+              {t(action.label)}
+            </Button>
+          ))}
+        </div>
       )}
     </div>
   );

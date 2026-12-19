@@ -25,6 +25,7 @@ it('uses the same category fills for the calendar legend and its bookings', () =
     { tone: 'hold_expired', fill: 'bg-muted/60' },
     { tone: 'confirmed', fill: 'bg-success/20' },
     { tone: 'checked_in', fill: 'bg-info/20' },
+    { tone: 'overstay', fill: 'bg-info/20' },
     { tone: 'checked_out', fill: 'bg-primary/10' },
     { tone: 'out_of_order', fill: 'bg-destructive/20' },
     { tone: 'out_of_service', fill: 'bg-warning/10' },

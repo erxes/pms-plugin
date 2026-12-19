@@ -30,7 +30,7 @@ const DayCell = ({ row }: { row: Row }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
 
-  return row.isTotal ? t('Total') : format.date(`${row.day}T00:00:00`, 'EEE, MMM d');
+  return row.isTotal ? t('Total') : format.date(`${row.day}T00:00:00`);
 };
 
 const AvailableCell = ({ row }: { row: Row }) => {

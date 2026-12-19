@@ -1,4 +1,5 @@
-import { useFormat, useMoney } from 'erxes-ui';
+import { useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
@@ -12,7 +13,7 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 export const Breakdowns = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const money = useMoney();
+  const money = useMoneyText();
   const name = useLabel();
   const { channels, statuses, revenue, currency } = summary;
   const amount = (value: number) => money(value, currency);

@@ -1,15 +1,20 @@
 import { IconCash } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
+  buttonVariants,
   RecordTableInlineCell,
   type RecordTableColumnDef,
   type TListFilterField,
+  useFormat,
   useOpenRecord,
 } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
+import { ScopedPage } from '~/components/Page.tsx';
 import {
   column,
   CursorTable,
@@ -18,8 +23,15 @@ import {
   StatusCell,
   TextCell,
 } from '~/components/RecordList.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
-import { useHotelToday, usePropertyCurrency, usePropertyListParams } from '~/lib/property.tsx';
+import {
+  useHotelToday,
+  useProperty,
+  usePropertyCurrency,
+  usePropertyListParams,
+} from '~/lib/property.tsx';
+import { useSettings } from '~/lib/settings.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { Difference } from '@/shifts/components/CloseShiftPanel.tsx';
@@ -108,9 +120,54 @@ const useColumns = (
   ];
 };
 
+const SHIFT_SETTINGS = '/pms/settings/shifts';
+
+/**
+ * The page while the property keeps no cash shifts. Settings refuses to turn them off while one
+ * is open, so there is nothing to list and night audit finds none left open.
+ */
+const ShiftsOff = () => {
+  const { t } = useTranslation('pms');
+  const manages = useAccess().can('pms.settings.manage');
+
+  return (
+    <ScopedPage fixed scope={useProperty()} icon={IconCash} crumbs={[{ label: t('Cash shifts') }]}>
+      {() => (
+        <AreaEmpty
+          icon={IconCash}
+          title={t('shifts-off', 'This property keeps no cash shifts')}
+          hint={
+            manages
+              ? t(
+                  'shifts-off-hint',
+                  'Turn them on in Settings to count each drawer’s cash shift by shift.',
+                )
+              : t('setup-ask-manager', 'A manager sets this up in Settings.')
+          }
+          action={
+            manages && (
+              <Link to={SHIFT_SETTINGS} className={buttonVariants({ variant: 'default' })}>
+                {t('Open settings')}
+              </Link>
+            )
+          }
+        />
+      )}
+    </ScopedPage>
+  );
+};
+
 /** The property's cash shifts, open and recent, by drawer, member and opening day. */
 export const ShiftsPage = () => {
+  const { filters } = usePropertyListParams();
+  const settings = useSettings(filters.propertyId).data;
+
+  return settings?.cashShifts === false ? <ShiftsOff /> : <ShiftList />;
+};
+
+const ShiftList = () => {
   const { t } = useTranslation('pms');
+  const format = useFormat();
   const { open } = useOpenRecord();
   const { filters, ready, scopeError } = usePropertyListParams();
   const { propertyId } = filters;
@@ -158,7 +215,11 @@ export const ShiftsPage = () => {
         error={scopeError ?? shifts.error}
         records={t('records-shifts', 'shifts')}
         empty={{
-          title: t('no-shifts', 'No shifts in these days'),
+          title: t('no-shifts', {
+            defaultValue: 'No shifts opened {{from}} – {{to}}',
+            from: format.date(`${query.from}T00:00:00`),
+            to: format.date(`${query.to}T00:00:00`),
+          }),
           hint: t('no-shifts-hint', 'A shift starts when a member opens it on a cash drawer.'),
         }}
       />

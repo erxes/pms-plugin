@@ -65,6 +65,11 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: page(() => import('@/approvals/pages/ApprovalsPage.tsx'), 'ApprovalsPage'),
   },
   {
+    path: 'approvals/:id',
+    action: 'pms.property.view',
+    Component: recordPage(RECORDS.approval.type),
+  },
+  {
     path: 'shifts',
     action: SHIFTS_ACCESS,
     Component: page(() => import('@/shifts/pages/ShiftsPage.tsx'), 'ShiftsPage'),

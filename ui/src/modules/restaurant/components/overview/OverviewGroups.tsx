@@ -6,7 +6,8 @@ import {
   IconToolsKitchen2,
   IconUsers,
 } from '@tabler/icons-react';
-import { cn, Empty, useFormat, useMoney, useOpenRecord } from 'erxes-ui';
+import { cn, Empty, useFormat, useOpenRecord } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { Blank } from '~/components/Blank.tsx';
@@ -31,7 +32,7 @@ const share = (part: number, whole: number) => (whole ? (part / whole) * 100 : 0
 export const ByMethod = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
-  const money = useMoney();
+  const money = useMoneyText();
 
   const slices = [
     ...summary.byMethod.map((one) => ({
@@ -307,7 +308,7 @@ export const NoSales = ({
           {today
             ? t('restaurant-no-sales-today', 'No sales yet today')
             : t('restaurant-no-sales-on', 'No sales on {{day}}', {
-                day: format.date(`${day}T00:00:00`, 'EEE, MMM d'),
+                day: format.date(`${day}T00:00:00`),
               })}
         </Empty.Title>
         <Empty.Description>

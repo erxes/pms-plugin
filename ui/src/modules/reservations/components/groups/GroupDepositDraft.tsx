@@ -1,4 +1,5 @@
-import { Button, toAmountInput, useMoney } from 'erxes-ui';
+import { Button, toAmountInput } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { GroupQuote } from '@/reservations/types/groups.ts';
@@ -24,7 +25,7 @@ export const GroupDepositDraft = ({
   quotes: Record<string, GroupQuote | undefined>;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const [typed, setTyped] = useState<string | null>(null);
   const currency = quotedCurrency(lines, quotes);
   const { total, shares } = depositSuggestion(lines, quotes);

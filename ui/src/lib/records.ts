@@ -26,6 +26,7 @@ export const RECORDS = {
   channel: record('channel', 'channels'),
   channelBooking: record('channel_booking', 'channel-bookings'),
   shift: record('cash_shift', 'shifts'),
+  approval: record('approval', 'approvals'),
   property: record('property', 'properties'),
   roomType: record('room_type', 'room-types'),
   mtoJob: record('mto_job', 'mto/jobs'),
