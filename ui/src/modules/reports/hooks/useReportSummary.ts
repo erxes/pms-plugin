@@ -4,7 +4,7 @@ import { hotelDay } from '~/lib/format.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { readsSummary, reportParams } from '@/reports/states/reportParams.ts';
-import { reportRange } from '@/reports/utils/reportRange.ts';
+import { previousRange, reportRange } from '@/reports/utils/reportRange.ts';
 
 export const useReportSummary = () => {
   const scope = useProperty();
@@ -22,5 +22,20 @@ export const useReportSummary = () => {
     }),
   );
 
-  return { scope, today, params, setParams, range, summary };
+  const before = previousRange(range);
+
+  // The overview's headline figures show their change from the period before.
+  const previous = useQuery(
+    orpc.report.summary.queryOptions({
+      input: {
+        propertyId: property?.id ?? '',
+        from: before.from,
+        to: before.to,
+        booker: params.booker,
+      },
+      enabled: Boolean(property) && params.section === 'overview',
+    }),
+  );
+
+  return { scope, today, params, setParams, range, summary, previous };
 };

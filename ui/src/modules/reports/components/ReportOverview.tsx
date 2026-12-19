@@ -40,21 +40,24 @@ const NothingSold = ({ onChangePeriod }: { onChangePeriod: () => void }) => {
 };
 
 /**
- * The period at a glance: the headline figures, how they moved day by day, where the
- * reservations came from, and what housekeeping and maintenance did.
+ * The period at a glance: the headline figures and their change from the period before, how
+ * they moved day by day, where the reservations came from, and what housekeeping and
+ * maintenance did.
  */
 export const ReportOverview = ({
   summary,
+  previous,
   onChangePeriod,
 }: {
   summary: Summary;
+  previous?: Summary['total'];
   onChangePeriod: () => void;
 }) => (
   <div className="flex flex-col gap-4">
     <div className="flex justify-end">
       <OverviewDownload summary={summary} />
     </div>
-    <RoomFigures summary={summary} />
+    <RoomFigures summary={summary} previous={previous} />
     {summary.total.sold > 0 ? (
       <Suspense fallback={<Skeleton className="h-72" />}>
         <Trend days={summary.days} currency={summary.currency} />
