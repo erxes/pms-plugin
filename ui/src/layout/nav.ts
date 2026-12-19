@@ -135,13 +135,16 @@ export interface NavGroup {
   links: NavLink[];
 }
 
+/** MTO's registration page, which also says what MTO is while the workspace is not connected. */
+export const MTO_REGISTRATION = 'mto/registration';
+
 export const NAV_GROUPS: NavGroup[] = [
   {
     name: 'MTO',
     links: [
       {
         name: 'Membership registration',
-        path: 'mto/registration',
+        path: MTO_REGISTRATION,
         icon: IconFileCertificate,
         action: MTO_ACCESS,
       },
