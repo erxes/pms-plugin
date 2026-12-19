@@ -1,16 +1,25 @@
-import { IconChevronLeft, IconChevronRight, IconMoonStars } from '@tabler/icons-react';
+import {
+  IconAlertCircle,
+  IconCalendarExclamation,
+  IconChevronLeft,
+  IconChevronRight,
+  IconMoonStars,
+} from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Button, Skeleton } from 'erxes-ui';
+import { Alert, Button, Skeleton, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DayText, Money } from '~/components/Cells.tsx';
+import { DateTimeText, DayText, Money } from '~/components/Cells.tsx';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { MemberName } from '~/components/MemberField.tsx';
 import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { addDays } from '@pms/api/dates';
 import { AuditChecks } from '@/days/components/AuditChecks.tsx';
 import { AuditClose } from '@/days/components/AuditClose.tsx';
+import { AuditExceptions, AuditReconciliation } from '@/days/components/AuditExceptions.tsx';
+import { useCheckText } from '@/days/hooks/useAuditText.ts';
 import type { Audit } from '@/days/types.ts';
 import { DayShifts } from '@/reports/components/DayShifts.tsx';
 import { useShiftsOn } from '@/shifts/hooks/useShift.ts';
@@ -62,6 +71,66 @@ const DayPicker = ({ audit, onPick }: { audit: Audit; onPick: (day: string) => v
   );
 };
 
+/** How many ended days are still open, with the way to the first of them. */
+const BehindNotice = ({ audit, onPick }: { audit: Audit; onPick: (day: string) => void }) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  if (audit.behind === 0) return null;
+
+  return (
+    <Alert variant="warning">
+      <IconCalendarExclamation aria-hidden />
+      <Alert.Title>
+        {t('audit-behind', 'The business date is {{count}} days behind', { count: audit.behind })}
+      </Alert.Title>
+      <Alert.Description>
+        <div className="flex flex-wrap items-center gap-2">
+          {t('audit-behind-hint', 'Close each day in order, from the first still open.')}
+          {audit.day !== audit.nextDay && (
+            <Button variant="outline" size="sm" onClick={() => onPick(audit.nextDay)}>
+              {t('audit-go-next', 'Go to {{day}}', {
+                day: format.date(`${audit.nextDay}T00:00:00`),
+              })}
+            </Button>
+          )}
+        </div>
+      </Alert.Description>
+    </Alert>
+  );
+};
+
+/** The last attempt at closing the day, when it failed: who tried, when, and the checks that stood. */
+const FailedClose = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
+  const { t } = useTranslation('pms');
+  const checkText = useCheckText();
+  const [last] = audit.attempts;
+
+  if (audit.close || !last || last.closed) return null;
+
+  const reasons = last.reasons.map((check) => checkText(check.kind).title).join(', ');
+
+  return (
+    <Alert variant="destructive">
+      <IconAlertCircle aria-hidden />
+      <Alert.Title>
+        {last.attemptedBy
+          ? t('audit-failed', 'Close failed: {{reasons}}', { reasons })
+          : t('audit-failed-automatically', 'Automatic close failed: {{reasons}}', { reasons })}
+      </Alert.Title>
+      <Alert.Description>
+        {last.attemptedBy && (
+          <>
+            <MemberName id={last.attemptedBy} />
+            {' · '}
+          </>
+        )}
+        <DateTimeText value={last.createdAt} propertyId={propertyId} />
+      </Alert.Description>
+    </Alert>
+  );
+};
+
 const NightAudit = ({ property }: { property: ActiveProperty }) => {
   const [day, setDay] = useState<string>();
   const shiftsOn = useShiftsOn(property.id);
@@ -78,13 +147,17 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
       {audit.data && (
         <div className="@container flex min-w-0 flex-col gap-4">
           <DayPicker audit={audit.data} onPick={setDay} />
+          <BehindNotice audit={audit.data} onPick={setDay} />
+          <FailedClose propertyId={property.id} audit={audit.data} />
           <div className="grid gap-4 items-start @4xl:grid-cols-3">
-            <div className="@4xl:col-span-2">
+            <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
               <AuditChecks checks={audit.data.checks} />
+              <AuditExceptions audit={audit.data} />
             </div>
             <AuditClose propertyId={property.id} audit={audit.data} />
           </div>
           <DayFigures audit={audit.data} />
+          <AuditReconciliation audit={audit.data} />
           {shiftsOn && <DayShifts propertyId={property.id} day={audit.data.day} />}
         </div>
       )}

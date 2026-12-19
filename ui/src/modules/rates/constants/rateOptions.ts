@@ -19,6 +19,13 @@ export const RATE_PLAN_STATUSES = [
 
 export const NONE = 'none';
 
+/** The no-show choice that leaves the charge to the property's setting. */
+export const PROPERTY_RULE = 'property';
+
+export const NO_SHOW_CHARGES = ['none', 'first_night', 'full'] as const satisfies NonNullable<
+  Plan['noShowCharge']
+>[];
+
 /** Everywhere binds the front desk, the website and channels; channels binds only channels. */
 export const RESTRICTION_SCOPES = [
   'everywhere',

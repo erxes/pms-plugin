@@ -5,7 +5,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { type Tx, uniqueViolation } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
-import { properties } from '#/db/schema/property.ts';
+import { NO_SHOW_CHARGES, properties } from '#/db/schema/property.ts';
 import { MEAL_PLANS, RATE_PLAN_STATUSES, ratePlans } from '#/db/schema/rates.ts';
 import { needs, reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
@@ -40,6 +40,8 @@ const Fields = z.object({
   maxStay: z.int().min(1).max(365).nullable().optional(),
   depositPercent: z.int().min(0).max(100).optional(),
   cancellationPolicy: CancellationPolicy.optional(),
+  /** What a guest who never came pays on this plan; null follows the property's setting. */
+  noShowCharge: z.enum(NO_SHOW_CHARGES).nullable().optional(),
   parentId: Id.nullable().optional(),
   adjustPercent: z.number().min(-100).max(1000).optional(),
 });
@@ -154,7 +156,7 @@ const create = writes(PERMISSIONS.rateManage)
   .use(inProperty())
   .route({
     summary:
-      'Create a rate plan for a property: stay limits in nights, deposit %, or derived from a parent by a %; it starts active when the member may publish rates, otherwise draft',
+      'Create a rate plan for a property: stay limits in nights, deposit %, no-show charge, or derived from a parent by a %; it starts active when the member may publish rates, otherwise draft',
   })
   .input(Fields.extend({ propertyId: Id, status: z.enum(RATE_PLAN_STATUSES).optional() }))
   .output(RatePlan)
@@ -189,7 +191,7 @@ const update = writes(PERMISSIONS.rateManage)
   .use(ofRecord('ratePlan'))
   .route({
     summary:
-      "Edit a rate plan's code, name, meal plan, stay limits in nights, deposit %, cancellation or parent",
+      "Edit a rate plan's code, name, meal plan, stay limits in nights, deposit %, cancellation, no-show charge or parent",
   })
   .input(
     Fields.partial()

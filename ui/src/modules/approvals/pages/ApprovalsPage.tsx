@@ -18,6 +18,7 @@ const labels = {
   void: 'Void',
   discount: 'Discount',
   rate_override: 'Rate override',
+  day_reopen: 'Reopen a closed day',
   pending: 'Pending',
   processing: 'Processing',
   approved: 'Approved',
@@ -103,7 +104,7 @@ const Requests = ({ propertyId }: { propertyId: string }) => {
           <div className="flex flex-wrap gap-3 font-medium">
             <span>{t('approval-' + row.kind, labels[row.kind])}</span>
             <span>{row.label}</span>
-            <Money amount={row.amount} currency={row.currency} />
+            {row.amount > 0 && <Money amount={row.amount} currency={row.currency} />}
             <span>{t('approval-' + row.status, labels[row.status])}</span>
           </div>
           <div>

@@ -66,7 +66,7 @@ const request = writes(PERMISSIONS.view)
   .use(inProperty())
   .route({
     summary:
-      'Ask another member to approve a refund, void or discount above the approval limit; approving it does it',
+      "Ask another member to approve a refund, void or discount above the approval limit, or a closed day's reopen; approving it does it",
   })
   .input(
     z.object({
@@ -179,7 +179,7 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
   .use(ofRecord('approval'))
   .route({
     summary:
-      "Approve another member's pending request, which does the refund, void or discount it asks for",
+      "Approve another member's pending request, which does the refund, void, discount or reopen it asks for",
   })
   .input(Within.extend({ id: Id }))
   .output(Approval)
@@ -211,7 +211,11 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
         return { gateway: row };
       }
 
-      await perform(tx, member, { action: requested, reason: row.reason });
+      await perform(tx, member, {
+        action: requested,
+        reason: row.reason,
+        requestedBy: row.requestedBy,
+      });
 
       return { done: await decide(tx, member, row, { status: 'approved', reason: '' }) };
     });

@@ -1,6 +1,11 @@
 import { and, eq, gt, inArray, isNotNull, isNull, lte, max, min, sql } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { dayCloses } from '#/db/schema/dayCloses.ts';
+import {
+  type AuditCheck,
+  dayCloseAttempts,
+  dayCloses,
+  type EXCEPTION_KINDS,
+} from '#/db/schema/dayCloses.ts';
 import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
 import { properties } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
@@ -12,6 +17,10 @@ import { dailyOf } from '#/modules/reports/queries/daily.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { markNoShow, noShowFee } from '#/modules/reservations/procedures/lifecycle.ts';
 import { type PropertySettingsRow, settingsFor } from '#/modules/settings/services/settings.ts';
+import { checksOf, failing } from './checks.ts';
+import { exceptionsOf, reconcile } from './reconcile.ts';
+
+type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
 
 /** A property that missed closes catches up on this many days at most, the latest ones. */
 const MOST_DAYS = 7;
@@ -21,7 +30,10 @@ const MOST_NO_SHOWS = 200;
 
 type Property = Pick<typeof properties.$inferSelect, 'id' | 'timezone'>;
 
-type Rules = Pick<PropertySettingsRow, 'noShowCharge' | 'occupancyBase' | 'autoNoShow'>;
+type Rules = Pick<
+  PropertySettingsRow,
+  'noShowCharge' | 'occupancyBase' | 'autoNoShow' | 'cashShifts'
+>;
 
 /** The last day whose closing hour has passed: yesterday after it, the day before until then. */
 export const lastClosable = (timezone: string, closesAt: string, now: Date) =>
@@ -85,7 +97,7 @@ const markNoShows = async (
 
     // Closing a day is erxes's own doing, with no member behind it.
     await markNoShow(tx, { orgId, userId: CORE_ACTOR }, reservation, {
-      fee: noShowFee(reservation, rules.noShowCharge),
+      fee: await noShowFee(tx, reservation, rules.noShowCharge),
       today: day,
     });
   });
@@ -147,10 +159,35 @@ export const figuresOf = async (tx: Tx, property: Property, day: string, rules: 
   };
 };
 
+/** What a close comes to: the day closed, refused by the checks that failed, or closed already. */
+export type CloseOutcome =
+  | { closed: typeof dayCloses.$inferSelect }
+  | { refused: AuditCheck[] }
+  | { already: true };
+
+interface Attempt {
+  /** The member who runs the night audit, or null for the hourly job. */
+  by: string | null;
+  /**
+   * The exceptions the member saw and confirmed; any other refuses the close with
+   * `EXCEPTIONS_NOT_ACKNOWLEDGED`. The job, which no one watches, passes null and closes past them.
+   */
+  acknowledged: readonly ExceptionKind[] | null;
+}
+
+const record =
+  (tx: Tx, orgId: string, propertyId: string, day: string, attempt: Attempt) =>
+  ({ closed, reasons }: { closed: boolean; reasons: AuditCheck[] }) =>
+    tx
+      .insert(dayCloseAttempts)
+      .values({ orgId, propertyId, day, attemptedBy: attempt.by, closed, reasons });
+
 /**
- * Closes one day: marks the guests who never came as no-shows when the hotel asks it to, then
- * keeps the day's figures. `closedBy` is the member who ran the night audit, null for the job.
- * Returns the close, or nothing when the day was already closed.
+ * Closes one day once every mandatory check passes: no cash shift open, every guest due out
+ * checked out, every guest due in checked in (or marked no-show by the close when the hotel asks
+ * it to) and every night stayed charged. The checks that only warn and the differences the
+ * reconciliation finds are kept with the close as its exceptions. Each attempt is kept, closed
+ * or refused with the checks that failed.
  */
 export const closeDay = async (
   tx: Tx,
@@ -158,8 +195,29 @@ export const closeDay = async (
   property: Property,
   day: string,
   rules: Rules,
-  closedBy: string | null = null,
-) => {
+  attempt: Attempt,
+): Promise<CloseOutcome> => {
+  const keep = record(tx, orgId, property.id, day, attempt);
+  const scope = { propertyId: property.id, timezone: property.timezone, day };
+  const checks = await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
+  const refused = failing(checks);
+
+  if (refused.length > 0) {
+    await keep({ closed: false, reasons: refused });
+
+    return { refused };
+  }
+
+  const reconciliation = await reconcile(tx, scope);
+  const exceptions = exceptionsOf(checks, reconciliation, rules.cashShifts);
+  const unseen = exceptions.filter((exception) => !attempt.acknowledged?.includes(exception.kind));
+
+  if (attempt.acknowledged && unseen.length > 0) {
+    throw fail('EXCEPTIONS_NOT_ACKNOWLEDGED', 'Review the exceptions before closing the day', {
+      exceptions: unseen.map((exception) => exception.kind),
+    });
+  }
+
   if (rules.autoNoShow) await markNoShows(tx, orgId, property, day, rules);
 
   const [closed] = await tx
@@ -168,19 +226,26 @@ export const closeDay = async (
       orgId,
       propertyId: property.id,
       day,
-      closedBy,
+      closedBy: attempt.by,
+      exceptions,
+      reconciliation,
       ...(await figuresOf(tx, property, day, rules)),
     })
     .onConflictDoNothing()
     .returning();
 
-  return closed;
+  if (!closed) return { already: true };
+
+  await keep({ closed: true, reasons: [] });
+
+  return { closed };
 };
 
 /**
  * Closes each open property's days whose closing hour has passed, the ones no member closed by
- * running the night audit first. It stops before a day a member reopened: that one waits for a
- * member to close it again.
+ * running the night audit first. A day whose mandatory checks fail stays open, with the attempt
+ * kept, and so do the days after it. It stops before a day a member reopened: that one waits for
+ * a member to close it again.
  */
 export const closeDays = (orgId: string, now = new Date()) =>
   withOrg(orgId, async (tx) => {
@@ -206,8 +271,19 @@ export const closeDays = (orgId: string, now = new Date()) =>
         lastClosable(property.timezone, rules.dayClosesAt, now),
       );
 
+      let stopped = false;
+
       await inOrder(days, async (day) => {
-        if (await closeDay(tx, orgId, property, day, rules)) closed += 1;
+        if (stopped) return;
+
+        const outcome = await closeDay(tx, orgId, property, day, rules, {
+          by: null,
+          acknowledged: null,
+        });
+
+        if ('refused' in outcome) stopped = true;
+
+        if ('closed' in outcome) closed += 1;
       });
     });
 

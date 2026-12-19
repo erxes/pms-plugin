@@ -191,6 +191,8 @@ export const ERRORS = {
   BALANCE_DUE: { status: 409, data: z.object({ balance: z.int(), folioId: z.string() }) },
   FOLIO_CLOSED: { status: 409 },
   DAY_CLOSED: { status: 409, data: z.object({ closedThrough: z.iso.date().nullable() }) },
+  DAY_NOT_READY: { status: 409, data: z.object({ checks: z.array(z.string()) }) },
+  EXCEPTIONS_NOT_ACKNOWLEDGED: { status: 409, data: z.object({ exceptions: z.array(z.string()) }) },
   NO_FOLIO: { status: 409 },
   NOTHING_DUE: { status: 409, data: z.object({ due: z.int() }) },
   METHOD_OFF: { status: 409, data: z.object({ method: z.string() }) },

@@ -6,6 +6,8 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent, recordAudit } from '#/db/outbox.ts';
+import type { NO_SHOW_CHARGES } from '#/db/schema/property.ts';
+import { ratePlans } from '#/db/schema/rates.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { needs, writes } from '#/orpc.ts';
@@ -135,8 +137,22 @@ const confirm = writes(PERMISSIONS.reservationConfirm)
     return confirmHeld(tx, member, reservation);
   });
 
-/** What a guest who never came owes, by the property's rule. */
-export const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_night' | 'full') => {
+type NoShowCharge = (typeof NO_SHOW_CHARGES)[number];
+
+/**
+ * What a guest who never came owes: by the rule of the reservation's rate plan, or by the
+ * property's (`propertyCharge`) when the plan sets none.
+ */
+export const noShowFee = async (
+  tx: Tx,
+  reservation: ReservationRow,
+  propertyCharge: NoShowCharge,
+) => {
+  const [plan] = await tx
+    .select({ noShowCharge: ratePlans.noShowCharge })
+    .from(ratePlans)
+    .where(eq(ratePlans.id, reservation.ratePlanId));
+
   const first = reservation.price.nights[0];
 
   const firstNight = first
@@ -145,7 +161,9 @@ export const noShowFee = (reservation: ReservationRow, charge: 'none' | 'first_n
       : first.price + first.tax
     : 0;
 
-  return { none: 0, first_night: firstNight, full: reservation.totalAmount }[charge];
+  return { none: 0, first_night: firstNight, full: reservation.totalAmount }[
+    plan?.noShowCharge ?? propertyCharge
+  ];
 };
 
 /** Ends a confirmed reservation whose guest never came, its fee charged on `today`. */
@@ -209,7 +227,7 @@ export const cancelReservation = async (
   // Once the arrival day has passed, cancelling costs no less than not arriving does.
   const due =
     reservation.status === 'confirmed' && today > reservation.checkIn
-      ? Math.max(penalty, noShowFee(reservation, noShowCharge))
+      ? Math.max(penalty, await noShowFee(tx, reservation, noShowCharge))
       : penalty;
 
   if (input.waiveFee && due > 0) {
@@ -279,7 +297,7 @@ const noShow = writes(PERMISSIONS.reservationCancel)
       );
     }
 
-    const due = noShowFee(reservation, rules.noShowCharge);
+    const due = await noShowFee(tx, reservation, rules.noShowCharge);
 
     if (input.waiveFee && due > 0) {
       needs(member, PERMISSIONS.priceOverride, 'waive the no-show fee');

@@ -3,9 +3,11 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
+import { dayCloses } from '#/db/schema/dayCloses.ts';
 import { folioItems, folioPayments } from '#/db/schema/folios.ts';
 import { found, fail } from '#/lib/errors.ts';
 import { MISSING, propertyOfRecord, type OwnedKind } from '#/modules/access/records.ts';
+import { latestClose } from '#/modules/days/services/audit.ts';
 import { loadPayment, lockFolio } from '#/modules/folios/models/model.ts';
 import { loadItem } from '#/modules/folios/procedures/charges.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
@@ -70,6 +72,19 @@ export const targetRevision = async (
         throw fail('WRONG_STATUS', 'Charge moved', { status: 'changed' });
 
       return revision([folio, item]);
+    }
+
+    case 'day.reopen': {
+      if (requester) needs(requester, PERMISSIONS.dayReopen, 'ask for this');
+
+      const [close] = await tx
+        .select({ propertyId: dayCloses.propertyId })
+        .from(dayCloses)
+        .where(eq(dayCloses.id, action.closeId));
+
+      if (close?.propertyId !== propertyId) found(undefined, 'day_close');
+
+      return revision(await latestClose(tx, action.closeId));
     }
 
     case 'folio.adjust': {
