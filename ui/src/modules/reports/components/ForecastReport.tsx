@@ -13,7 +13,8 @@ import { orpc } from '~/orpc.ts';
 import { FORECAST_DAYS } from '@/reports/states/reportParams.ts';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
-import { DataList } from './DataList.tsx';
+import { sumOf, shareOf } from '@/reports/utils/totals.ts';
+import { DataList, shareColumn } from './DataList.tsx';
 import { RoomFigures } from './ReportFigures.tsx';
 import { columnsOf, Count, type Row, Tone } from './ReportTables.tsx';
 
@@ -126,7 +127,26 @@ const dayColumnsOf = (currency: string, t: (key: string) => string): Column<Fore
   ];
 };
 
-export const roomTypeColumnsOf = (currency: string): Column<RoomTypeRow>[] => [
+/** The room types added up, for the row that leads their table. */
+export const roomTypeTotal = (rows: RoomTypeRow[]): RoomTypeRow => {
+  const available = sumOf(rows, (row) => row.available);
+  const sold = sumOf(rows, (row) => row.sold);
+  const roomRevenue = sumOf(rows, (row) => row.roomRevenue);
+
+  return {
+    roomTypeId: 'total',
+    name: '',
+    rooms: sumOf(rows, (row) => row.rooms),
+    outOfOrder: sumOf(rows, (row) => row.outOfOrder),
+    available,
+    sold,
+    roomRevenue,
+    occupancy: shareOf(sold, available),
+    adr: sold > 0 ? Math.round(roomRevenue / sold) : null,
+  };
+};
+
+export const roomTypeColumnsOf = (currency: string, revenue: number): Column<RoomTypeRow>[] => [
   { header: 'Room type', csv: (row) => row.name, cell: (row) => row.name },
   {
     header: 'Rooms available',
@@ -162,6 +182,7 @@ export const roomTypeColumnsOf = (currency: string): Column<RoomTypeRow>[] => [
     size: 140,
     cell: (row) => <Money amount={row.roomRevenue} currency={currency} />,
   },
+  shareColumn((row) => row.roomRevenue, revenue),
 ];
 
 const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
@@ -189,7 +210,8 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
       <Group title={t('By room type')}>
         <DataList
           rows={forecast.roomTypes}
-          columns={roomTypeColumnsOf(forecast.currency)}
+          total={roomTypeTotal(forecast.roomTypes)}
+          columns={roomTypeColumnsOf(forecast.currency, forecast.total.roomRevenue)}
           exportName="forecast-room-types"
           exportPeriod={forecast}
           currency={forecast.currency}
