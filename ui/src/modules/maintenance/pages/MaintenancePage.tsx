@@ -3,7 +3,8 @@ import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { DisplayMenu, RecordTableInlineCell, useListDisplay, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DayText, YesNo, Stay } from '~/components/Cells.tsx';
+import { DayText, NOT_AVAILABLE, Stay } from '~/components/Cells.tsx';
+import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
   column,
@@ -74,7 +75,7 @@ const useFields = (): TListFilterField[] => {
 };
 
 const Planned = ({ order }: { order: Order }) => {
-  if (!order.plannedStart && !order.plannedEnd) return null;
+  if (!order.plannedStart && !order.plannedEnd) return NOT_AVAILABLE;
 
   // One day once: "Nov 27", not "Nov 27 – Nov 27"; a range as "Nov 27 – 29".
   if (!order.plannedStart || !order.plannedEnd || order.plannedStart === order.plannedEnd) {
@@ -96,8 +97,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
     column<Order>('description', t('Description'), FIELD_ICONS.description, 180, (row) => (
       <TextCell>{row.description}</TextCell>
     )),
-    column<Order>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
-      <TextCell>{row.roomNumber}</TextCell>
+    column<Order>('room', t('Room'), FIELD_ICONS.room, 150, (row) => (
+      <RecordTableInlineCell>
+        <span className="flex min-w-0 items-center gap-2">
+          <span className="tabular-nums">{row.roomNumber ?? NOT_AVAILABLE}</span>
+          {row.outOfOrder && <StatusBadge status="out_of_order" />}
+        </span>
+      </RecordTableInlineCell>
     )),
     column<Order>('category', t('Category'), FIELD_ICONS.category, 120, (row) => (
       <TextCell>{valueName(row.category)}</TextCell>
@@ -116,11 +122,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Order>[]
     column<Order>('planned', t('Planned'), FIELD_ICONS.date, 160, (row) => (
       <TextCell>
         <Planned order={row} />
-      </TextCell>
-    )),
-    column<Order>('outOfOrder', t('Out of order'), FIELD_ICONS.status, 110, (row) => (
-      <TextCell>
-        <YesNo value={row.outOfOrder} />
       </TextCell>
     )),
   ];
