@@ -19,7 +19,7 @@ type Row = Outputs['day']['list']['days'][number];
 
 const Count = ({ value }: { value: number }) => useFormat().number(value);
 
-const Day = ({ day }: { day: string }) => useFormat().date(`${day}T00:00:00`, 'EEE, MMM d');
+const Day = ({ day }: { day: string }) => useFormat().date(`${day}T00:00:00`);
 
 /** With cash shifts on, a day opens its shifts under the table, and a second press closes them. */
 const DayToggle = ({

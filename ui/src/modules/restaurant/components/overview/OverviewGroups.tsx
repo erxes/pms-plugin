@@ -222,7 +222,7 @@ export const NoSales = ({ day, today }: { day: string; today: boolean }) => {
           {today
             ? t('restaurant-no-sales-today', 'No sales yet today')
             : t('restaurant-no-sales-on', 'No sales on {{day}}', {
-                day: format.date(`${day}T00:00:00`, 'EEE, MMM d'),
+                day: format.date(`${day}T00:00:00`),
               })}
         </Empty.Title>
         <Empty.Description>

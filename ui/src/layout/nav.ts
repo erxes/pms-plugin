@@ -88,7 +88,8 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
     count: 'maintenance',
   },
   {
-    name: 'Service orders',
+    // "Үйлчилгээний захиалга" does not fit the sidebar.
+    name: 'Services',
     path: 'service-orders',
     icon: IconBellRinging,
     action: 'pms.service.view',
