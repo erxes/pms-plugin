@@ -1,7 +1,7 @@
 import type { CHANNEL_ADAPTERS } from '#/db/schema/channels.ts';
 import type { ChannelAdapter } from './adapter.ts';
 import { pushAvailability, pushRates } from './channex/ari.ts';
-import { ack, feed, inbound, revision } from './channex/bookings.ts';
+import { ack, booking, bookings, feed, inbound, revision } from './channex/bookings.ts';
 import {
   channelScreen,
   channels,
@@ -24,6 +24,8 @@ const channex: ChannelAdapter = {
   pushRates,
   feed,
   revision,
+  booking,
+  bookings,
   ack,
   channels,
   channelScreen,

@@ -49,6 +49,8 @@ export const PERMISSION_TEXTS = {
   'Manage cash drawers and shift times, see and close every shift':
     'Касс, ээлжийн цагийг тохируулах, бүх ээлжийг харах, хаах',
   'View the overview and reports': 'Тойм ба тайлан харах',
+  'See the night audit and run it to close the day': 'Өдрийн хаалтын мэдээллийг харах, өдөр хаах',
+  'Reopen the latest closed day, with a reason': 'Сүүлд хаасан өдрийг шалтгаан бичиж дахин нээх',
   'Change property management settings': 'Зочид буудлын удирдлагын тохиргоо өөрчлөх',
   'View the audit log of every change': 'Бүх өөрчлөлтийн аудитын бүртгэл харах',
   'Front desk': 'Хүлээн авах',

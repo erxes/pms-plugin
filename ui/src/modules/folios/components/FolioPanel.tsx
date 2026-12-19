@@ -1,11 +1,13 @@
 import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import {
   IconAdjustments,
+  IconArrowsSplit,
   IconCash,
   IconLink,
   IconLock,
   IconLockOpen,
   IconPlus,
+  IconRoute,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { type TRecordSlotProps, useConfirm, useOpenRecord } from 'erxes-ui';
@@ -26,6 +28,8 @@ import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from './PaymentForms.tsx';
+import { EditSplitForm, OpenSplitForm } from './SplitForms.tsx';
+import { StayFolios, useRouteNames } from './StayFolios.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const FolioTitle = ({ contentId }: TRecordSlotProps) => {
@@ -79,6 +83,7 @@ export const FolioActions = ({ contentId }: TRecordSlotProps) => {
 const Facts = ({ folio }: { folio: Folio }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
+  const routeNames = useRouteNames();
   const { reservationId } = folio;
 
   return (
@@ -100,6 +105,16 @@ const Facts = ({ folio }: { folio: Folio }) => {
           </RowButton>
         )}
       </DetailRow>
+      {folio.name !== null && (
+        <DetailRow label={t('Split folio')} icon={FIELD_ICONS.name}>
+          {folio.name}
+        </DetailRow>
+      )}
+      {folio.name !== null && (
+        <DetailRow label={t('Takes')} icon={FIELD_ICONS.category}>
+          {folio.routes.length ? routeNames(folio.routes) : t('route-none', 'Only moved charges')}
+        </DetailRow>
+      )}
       {folio.groupName && (
         <DetailRow label={t('Group')} icon={FIELD_ICONS.guests}>
           {folio.groupName}
@@ -175,6 +190,20 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       form: (done) => <AdjustForm folio={folio} done={done} />,
     },
     {
+      key: 'split',
+      label: t('Open another folio'),
+      icon: IconArrowsSplit,
+      hidden: !editable || !folio.reservationId || !can('pms.folio.adjust'),
+      form: (done) => <OpenSplitForm folio={folio} done={done} />,
+    },
+    {
+      key: 'routes',
+      label: t('Edit split folio'),
+      icon: IconRoute,
+      hidden: !editable || folio.name === null || !can('pms.folio.adjust'),
+      form: (done) => <EditSplitForm folio={folio} done={done} />,
+    },
+    {
       key: 'request',
       label: t('Request online payment'),
       icon: IconLink,
@@ -191,6 +220,7 @@ const FolioBody = ({ folio }: { folio: Folio }) => (
   >
     <Facts folio={folio} />
     <Totals folio={folio} />
+    <StayFolios folios={folio.stayFolios} current={folio.id} />
   </WithActions>
 );
 

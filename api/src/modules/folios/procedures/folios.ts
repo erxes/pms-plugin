@@ -12,6 +12,7 @@ import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { chargeProcedures } from './charges.ts';
+import { splitProcedures } from './splits.ts';
 import {
   Folio,
   folioColumns,
@@ -22,7 +23,8 @@ import {
   paymentColumns,
   SYSTEM_SOURCES,
 } from '../models/model.ts';
-import { Totals, totalOf, totalsOf } from '../services/balances.ts';
+import { Totals, totalOf, totalsOf, withTotals } from '../services/balances.ts';
+import { stayFolios } from '../services/routing.ts';
 import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { voidPendingInvoices } from '../services/invoices.ts';
 import { receiptable } from '../services/receiptGroups.ts';
@@ -43,13 +45,16 @@ const BALANCE = sql`(
   - (select coalesce(sum(p.paid_amount - p.refunded_amount), 0) from pms_folio_payments p
     where p.folio_id = ${folios.id}))`;
 
+// A split folio's payer, else the reservation's booker.
+const PAYER = sql<string | null>`coalesce(${folios.payerId}, ${reservations.customerId})`;
+
 const listed = {
   ...folioColumns,
   reservationNumber: reservations.number,
   groupName: sql<string | null>`(select g.group_name from pms_reservations g
     where g.property_id = ${folios.propertyId} and g.group_id = ${folios.groupId}
     order by g.number, g.id limit 1)`,
-  customerId: reservations.customerId,
+  customerId: PAYER,
   customerName: customers.name,
 };
 
@@ -87,7 +92,7 @@ const list = reads(PERMISSIONS.folioView)
       .select(listed)
       .from(folios)
       .leftJoin(reservations, eq(reservations.id, folios.reservationId))
-      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
+      .leftJoin(customers, eq(customers.customerId, PAYER))
       .where(
         and(
           eq(folios.propertyId, property.id),
@@ -141,6 +146,8 @@ const get = reads(PERMISSIONS.folioView)
       ),
       // Whether the payment gets an eBarimt receipt of its own (`receipt.issue`).
       payments: z.array(FolioPayment.extend({ receiptable: z.boolean() })),
+      // Every folio of the folio's stay, this one included, the main one first.
+      stayFolios: z.array(Folio.extend({ totals: Totals })),
     }),
   )
   .handler(async ({ input, context: { tx } }) => {
@@ -148,7 +155,7 @@ const get = reads(PERMISSIONS.folioView)
       .select(listed)
       .from(folios)
       .leftJoin(reservations, eq(reservations.id, folios.reservationId))
-      .leftJoin(customers, eq(customers.customerId, reservations.customerId))
+      .leftJoin(customers, eq(customers.customerId, PAYER))
       .where(eq(folios.id, input.id));
 
     const folio = found(row, 'folio');
@@ -169,7 +176,7 @@ const get = reads(PERMISSIONS.folioView)
           checkLines,
           and(
             eq(folioItems.sourceType, SYSTEM_SOURCES.checkLine),
-            eq(checkLines.id, folioItems.sourceId),
+            eq(checkLines.id, sql`split_part(${folioItems.sourceId}, ':part:', 1)`),
           ),
         )
         .leftJoin(
@@ -178,7 +185,7 @@ const get = reads(PERMISSIONS.folioView)
             eq(checks.id, checkLines.checkId),
             and(
               eq(folioItems.sourceType, SYSTEM_SOURCES.discount),
-              eq(checks.id, folioItems.sourceId),
+              eq(checks.id, sql`split_part(${folioItems.sourceId}, ':part:', 1)`),
             ),
           ),
         )
@@ -188,6 +195,9 @@ const get = reads(PERMISSIONS.folioView)
         ...payment,
         receiptable: receiptable(payment, folio),
       })),
+      stayFolios: folio.reservationId
+        ? await withTotals(tx, await stayFolios(tx, folio.reservationId))
+        : [],
     };
   });
 
@@ -245,4 +255,10 @@ const setClosed = writes(PERMISSIONS.folioClose)
     return found(saved, 'folio');
   });
 
-export const folioProcedures = { list, get, setClosed, ...chargeProcedures };
+export const folioProcedures = {
+  list,
+  get,
+  setClosed,
+  ...chargeProcedures,
+  ...splitProcedures,
+};

@@ -31,7 +31,7 @@ const FILTER: FilterFields = {
 };
 
 const list = reads(PERMISSIONS.auditView)
-  .use(inProperty())
+  .use(inProperty('propertyId', 'audit'))
   .route({
     summary:
       'Every change to a property’s records, newest first: who made it, when, and each field before and after',

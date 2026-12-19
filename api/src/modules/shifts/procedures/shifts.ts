@@ -118,7 +118,8 @@ const openShift = writes(PERMISSIONS.shiftWork)
     const [property] = await tx
       .select({ timezone: properties.timezone })
       .from(properties)
-      .where(eq(properties.id, input.propertyId));
+      .where(eq(properties.id, input.propertyId))
+      .for('share');
 
     const periods = await tx
       .select()

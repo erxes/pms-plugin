@@ -117,7 +117,10 @@ const applyProduct = async (org: string, id: string) => {
   });
 };
 
-export const applyEvent = async (event: DeliveredEvent) => {
+export const applyEvent = (event: DeliveredEvent) =>
+  asActor({ userId: null, source: event.data.type }, () => handleEvent(event));
+
+const handleEvent = async (event: DeliveredEvent) => {
   const org = event.organizationId;
   const { type, payload, subjectType, subjectId, entityId } = event.data;
 
@@ -217,7 +220,7 @@ export const eventsRouter = (): Router => {
 
         try {
           const done = await asActor({ userId: null, source: `job.${name}` }, () =>
-            run(job.orgId, job.payload),
+            run(job.orgId, job.payload, job.attempt),
           );
 
           if (done) logger.info({ orgId: job.orgId, job: name, done }, 'job done');
@@ -234,7 +237,10 @@ export const eventsRouter = (): Router => {
   return router;
 };
 
-const JOBS: Record<string, (orgId: string, payload: Record<string, unknown>) => Promise<number>> = {
+const JOBS: Record<
+  string,
+  (orgId: string, payload: Record<string, unknown>, attempt: number) => Promise<number>
+> = {
   [ACCOUNTING_BACKFILL_JOB]: backfillPostings,
   [ACCOUNTING_POST_JOB]: postToAccounting,
   [NOTIFY_JOB]: sendNotices,

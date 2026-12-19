@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { ALL, clientAs, daysFromNow, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { ALL, clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const withoutAudit = ALL.filter((action) => action !== PERMISSIONS.auditView);
 
@@ -132,5 +132,56 @@ describe('the audit log', () => {
       code: 'NOT_ALLOWED',
       data: { permission: PERMISSIONS.auditView },
     });
+  });
+});
+
+it('records the bank switch without retaining account details or omitting nullable fields', async () => {
+  const client = clientAs(newOrg());
+  const { property } = await hotel(client);
+  await client.property.setBankTransfer({
+    propertyId: property.id,
+    on: true,
+    bankCode: '050000',
+    accountNumber: '5012345678',
+    recipient: 'Khan Hotel LLC',
+  });
+  const { items } = await client.audit.list({ propertyId: property.id, recordType: 'property' });
+  expect(items[0]?.changes).toEqual({ bank_transfer_on: { from: false, to: true } });
+  expect(items.at(-1)?.changes).toMatchObject({ archived_at: { to: null } });
+  expect(items.at(-1)?.changes).not.toHaveProperty('bank_account_number');
+});
+
+it('records each guest association under the reservation property', async () => {
+  const client = clientAs(newOrg());
+  const place = await hotel(client);
+
+  const reservation = await client.reservation.create({
+    ...stayOf(place, 2, 4),
+    guests: [guest],
+    confirm: true,
+  });
+
+  const { items } = await client.audit.list({
+    propertyId: place.property.id,
+    recordType: 'reservation_guest',
+  });
+
+  expect(items).toMatchObject([
+    { action: 'created', changes: { reservation_id: { to: reservation.id } } },
+  ]);
+});
+
+it('keeps a deleted rate plan’s cascading rate history in the same property', async () => {
+  const org = newOrg();
+  const client = clientAs(org);
+  const place = await hotel(client);
+  await withOrg(org, (tx) =>
+    tx.execute(sql`delete from pms_rate_plans where id = ${place.plan.id}`),
+  );
+  const { items } = await client.audit.list({ propertyId: place.property.id, recordType: 'rate' });
+  expect(items[0]).toMatchObject({
+    action: 'deleted',
+    source: 'database',
+    changes: { rate_plan_id: { from: place.plan.id } },
   });
 });

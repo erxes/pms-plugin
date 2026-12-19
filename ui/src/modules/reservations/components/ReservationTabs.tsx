@@ -21,6 +21,7 @@ import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
+import { StayFolios } from '@/folios/components/StayFolios.tsx';
 import { useAllowed, useReservation } from '@/reservations/hooks/useReservation.ts';
 import { TabBody, tabRowSize } from '~/components/TabBody.tsx';
 
@@ -192,6 +193,7 @@ const Folio = ({ reservation }: { reservation: ReservationDetail }) => {
           />
         </ul>
       )}
+      {canOpen && <StayFolios folios={reservation.folios} current={folio.id} />}
       <DetailSection title={t('Totals')}>
         <DetailRow label={t('Status')} icon={FIELD_ICONS.status}>
           <StatusBadge status={folio.status} />

@@ -30,9 +30,14 @@ export const postingHeader = (
     ...(folio.reservationId ? [folio.reservationId] : []),
     folio.id,
   ],
-  ...(reservation?.companyId
-    ? { customerId: reservation.companyId, customerType: 'company' }
-    : reservation?.customerId && { customerId: reservation.customerId, customerType: 'customer' }),
+  ...(folio.payerId
+    ? { customerId: folio.payerId, customerType: 'customer' }
+    : reservation?.companyId
+      ? { customerId: reservation.companyId, customerType: 'company' }
+      : reservation?.customerId && {
+          customerId: reservation.customerId,
+          customerType: 'customer',
+        }),
 });
 
 const saleLine = (item: Charge, currency: string) => {

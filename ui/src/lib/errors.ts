@@ -12,6 +12,7 @@ const Said = z.object({ message: z.string() });
 const Facts = z
   .object({
     record: z.string(),
+    tier: z.string(),
     status: z.string(),
     state: z.string(),
     method: z.string(),
@@ -70,6 +71,7 @@ export const useRefusalText = () => {
       context: facts.field,
       ...facts,
       record: facts.record && label(facts.record),
+      tier: facts.tier && label(facts.tier),
       status: facts.status && label(facts.status),
       state: facts.state && label(facts.state),
       method: facts.method && label(facts.method),

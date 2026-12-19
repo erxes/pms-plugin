@@ -1,4 +1,4 @@
-import { IconChevronDown, IconLock } from '@tabler/icons-react';
+import { IconChevronDown } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
   Badge,
@@ -29,8 +29,8 @@ const foldedState = storedFamily({ key: 'pms:nav-folded', schema: z.boolean(), i
 
 /** What waits at the chosen property, refreshed each minute and after every change. */
 const useWaiting = (): Waiting => {
-  const { can, locked } = useAccess();
-  const allowed = can('pms.property.view') && !locked;
+  const { can } = useAccess();
+  const allowed = can('pms.property.view');
   const { property } = useProperty(allowed);
 
   return useQuery({
@@ -86,9 +86,8 @@ const FoldItem = ({
   const { t } = useTranslation('pms');
   const [folded, setFolded] = useAtom(foldedState(entry.fold));
   const page = usePageLinks();
-  const { locked } = useAccess();
   const inside = links.some(page.isIn);
-  const Icon = locked ? IconLock : entry.icon;
+  const Icon = entry.icon;
 
   return (
     <Sidebar.MenuItem>
@@ -111,7 +110,7 @@ const FoldItem = ({
       {!folded && (
         <Sidebar.Sub>
           {links.map((link) => {
-            const LinkIcon = locked ? IconLock : link.icon;
+            const LinkIcon = link.icon;
 
             return (
               <Sidebar.SubItem key={link.path}>
@@ -162,17 +161,13 @@ const NavGroups = ({ allowed }: { allowed: (link: NavLink) => boolean }) => {
   });
 };
 
-/**
- * The property switcher, then every page the member may open, counts beside what waits; each
- * with a lock while everything but MTO is locked.
- */
+/** The property switcher, then every page the member may open, counts beside what waits. */
 export const PmsSidebar = () => {
   const { t } = useTranslation('pms');
-  const { can, error, loading, locked, mtoConnected } = useAccess();
+  const { can, error, loading, mtoConnected } = useAccess();
   const waiting = useWaiting();
   const page = usePageLinks();
-  const workplace = useWorkplace().propertyId;
-  const settings = useSettings(locked ? undefined : workplace).data;
+  const settings = useSettings(useWorkplace().propertyId).data;
 
   if (loading) {
     return (
@@ -194,7 +189,7 @@ export const PmsSidebar = () => {
       <Sidebar.Group variant="flush">
         <Sidebar.GroupContent>
           <Sidebar.Menu>
-            {can('pms.property.view') && !locked && <PropertySwitcher />}
+            {can('pms.property.view') && <PropertySwitcher />}
             {NAV_ENTRIES.map((entry) => {
               if ('fold' in entry) {
                 const links = entry.links.filter(allowed);
@@ -209,7 +204,7 @@ export const PmsSidebar = () => {
                   key={entry.path}
                   to={page.to(entry)}
                   isActive={page.isIn(entry)}
-                  icon={locked ? IconLock : entry.icon}
+                  icon={entry.icon}
                   name={t(entry.name)}
                   label={<NavLabel>{t(entry.name)}</NavLabel>}
                 >

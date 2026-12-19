@@ -1,6 +1,7 @@
 import { ORPCError } from '@orpc/server';
-import { eq } from 'drizzle-orm';
+import { and, arrayContains, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
+import { CHANNEL_BOOKING_RETRY } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { type BookingIssue, channelBookings } from '#/db/schema/channelBookings.ts';
@@ -107,8 +108,10 @@ const flag = async (tx: Tx, link: Seller, row: StoredBooking, issue: BookingIssu
  * Applies a stored booking's revision in a savepoint. When a member could fix what stopped it,
  * the booking is flagged instead and the error goes no further. Returns the booking's state.
  */
-export const applyStored = async (link: Seller, id: string) => {
+export const applyStored = async (link: Seller, id: string, expectedRevision?: string) => {
   const stored = await withOrg(link.orgId, (tx) => loadBooking(tx, id));
+
+  if (expectedRevision && stored.revisionId !== expectedRevision) return stored.state;
   const booker = await bookerOf(link.orgId, stored);
   const member = await channelMember(link.orgId);
 
@@ -164,40 +167,111 @@ export const takeRevision = async (link: Link, revision: Revision) => {
   );
 
   if (stored.revisionId === revision.booking.revisionId && stored.state === 'received') {
-    await applyStored(link, stored.id);
+    await applyStored(link, stored.id, revision.booking.revisionId);
   }
 
   await acknowledge(link, revision.booking.revisionId);
 };
 
+/** Fetches a revision from the channel manager, refusing one for another property. */
+const fetchRevision = async (link: Link, revisionId: string) => {
+  const revision = await ADAPTERS[link.adapter].revision(link.account, revisionId);
+
+  if (revision.booking.externalPropertyId !== link.externalId) {
+    throw new ChannelError(`Revision ${revisionId} is for another property`, 'refused');
+  }
+
+  return revision;
+};
+
+/**
+ * Takes a revision in again at a member's request: a booking PMS missed, or one it gave up on.
+ * Unlike a delivery, a booking that needs attention is applied again. The stored booking's id.
+ */
+export const retake = async (link: Link, revisionId: string) => {
+  const revision = await fetchRevision(link, revisionId);
+
+  const stored = await withOrg(link.orgId, (tx) =>
+    storeRevision(tx, link.orgId, link.connectionId, revision),
+  );
+
+  if (stored.revisionId === revision.booking.revisionId && stored.state !== 'applied') {
+    await applyStored(link, stored.id, revision.booking.revisionId);
+  }
+
+  await acknowledge(link, revision.booking.revisionId);
+
+  return stored.id;
+};
+
 const BookingJob = z.object({ connectionId: Id, revisionId: z.string().trim().min(1).max(100) });
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
 /**
  * The channel_booking job: fetches the revision a webhook named and takes it in. A channel
- * manager that is down throws, so the job runs again; a refusal is logged and dropped.
+ * manager that is down throws, so core runs the job again with a growing wait; on the last
+ * attempt the revision is logged dead for a member to retry. A refusal is logged and dropped.
  */
-export const takeBooking = async (orgId: string, payload: Record<string, unknown>) => {
+export const takeBooking = async (orgId: string, payload: Record<string, unknown>, attempt = 1) => {
   const job = BookingJob.parse(payload);
   const link = await linkOf(orgId, job.connectionId);
 
   if (!link) return 0;
 
+  const applied = () =>
+    withOrg(orgId, (tx) =>
+      tx.$count(
+        channelBookings,
+        and(
+          eq(channelBookings.connectionId, link.connectionId),
+          or(
+            and(
+              eq(channelBookings.revisionId, job.revisionId),
+              eq(channelBookings.state, 'applied'),
+            ),
+            arrayContains(channelBookings.previousAppliedIds, [job.revisionId]),
+          ),
+        ),
+      ),
+    );
+
+  if (attempt > 1 && (await applied())) return 0;
+
   try {
-    const revision = await ADAPTERS[link.adapter].revision(link.account, job.revisionId);
-
-    if (revision.booking.externalPropertyId !== link.externalId) {
-      throw new ChannelError(`Revision ${job.revisionId} is for another property`, 'refused');
-    }
-
-    await takeRevision(link, revision);
+    await takeRevision(link, await fetchRevision(link, job.revisionId));
 
     return 1;
   } catch (error) {
-    if (!(error instanceof ChannelError) || error.result === 'retry') throw error;
+    const again = !(error instanceof ChannelError) || error.result === 'retry';
 
-    const message = failureOf(error, 'bookings', `Revision ${job.revisionId} was not taken`);
+    if (again && attempt < CHANNEL_BOOKING_RETRY.attempts) throw error;
 
-    await withOrg(orgId, (tx) => logMessage(tx, orgId, link.connectionId, message));
+    if (await applied()) {
+      logger.info(
+        { err: error, revisionId: job.revisionId },
+        'Booking already applied during retry',
+      );
+
+      return 0;
+    }
+
+    const message = again
+      ? {
+          kind: 'bookings' as const,
+          result: 'dead' as const,
+          summary: `Revision ${job.revisionId} was not taken after ${attempt} tries`,
+          error: errorText(error),
+        }
+      : failureOf(error, 'bookings', `Revision ${job.revisionId} was not taken`);
+
+    await withOrg(orgId, (tx) =>
+      logMessage(tx, orgId, link.connectionId, {
+        ...message,
+        direction: 'in',
+        externalId: job.revisionId,
+      }),
+    );
 
     return 0;
   }

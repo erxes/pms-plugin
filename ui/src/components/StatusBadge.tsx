@@ -61,6 +61,7 @@ const VARIANTS: Record<string, Variant> = {
   warning: 'warning',
   error: 'destructive',
   retry: 'warning',
+  dead: 'destructive',
   refused: 'destructive',
   unauthorized: 'destructive',
 };

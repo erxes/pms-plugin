@@ -63,7 +63,12 @@ export const storeRevision = async (
     .values({ orgId, connectionId, externalId: booking.externalId, ...values })
     .onConflictDoUpdate({
       target: [channelBookings.orgId, channelBookings.connectionId, channelBookings.externalId],
-      set: values,
+      set: {
+        ...values,
+        previousAppliedIds: sql`case when ${channelBookings.state} = 'applied'
+          then array_append(${channelBookings.previousAppliedIds}, ${channelBookings.revisionId})
+          else ${channelBookings.previousAppliedIds} end`,
+      },
       setWhere: sql`${channelBookings.revisedAt} < excluded.revised_at`,
     })
     .returning(bookingColumns);

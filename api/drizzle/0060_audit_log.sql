@@ -33,7 +33,7 @@ DECLARE
   v_property text;
 BEGIN
   IF v_org IS NULL THEN
-    RETURN NULL;
+    RETURN OLD;
   END IF;
 
   SELECT jsonb_object_agg(key, CASE TG_OP
@@ -44,7 +44,7 @@ BEGIN
   INTO v_changes
   FROM jsonb_object_keys(v_old || v_new) AS key
   WHERE key <> ALL (v_skip)
-    AND coalesce(v_old -> key, 'null'::jsonb) IS DISTINCT FROM coalesce(v_new -> key, 'null'::jsonb);
+    AND (v_old -> key) IS DISTINCT FROM (v_new -> key);
 
   IF TG_OP = 'UPDATE' AND v_changes IS NULL THEN
     RETURN NULL;
@@ -63,6 +63,21 @@ BEGIN
     SELECT property_id INTO v_property FROM pms_rate_plans WHERE id = v_row ->> 'rate_plan_id';
   END IF;
 
+  IF v_property IS NULL AND TG_TABLE_NAME = 'pms_reservation_guests' THEN
+    SELECT property_id INTO v_property FROM pms_reservations WHERE id = v_row ->> 'reservation_id';
+  END IF;
+
+  -- An FK cascade can run after the parent has disappeared. Its BEFORE DELETE
+  -- entry is already visible to the child in this transaction.
+  IF v_property IS NULL AND TG_OP = 'DELETE' THEN
+    SELECT property_id INTO v_property FROM pms_audit_log
+    WHERE org_id = v_org AND action = 'deleted'
+      AND record_type = CASE WHEN v_row ? 'folio_id' THEN 'folio'
+        WHEN v_row ? 'rate_plan_id' THEN 'rate_plan' ELSE 'reservation' END
+      AND record_id = coalesce(v_row ->> 'folio_id', v_row ->> 'rate_plan_id', v_row ->> 'reservation_id')
+    ORDER BY created_at DESC LIMIT 1;
+  END IF;
+
   INSERT INTO pms_audit_log (
     id, org_id, created_at, updated_at, property_id, record_type, record_id, action, actor_id, source, changes
   ) VALUES (
@@ -70,15 +85,15 @@ BEGIN
     TG_ARGV[0], v_row ->> 'id',
     CASE TG_OP WHEN 'INSERT' THEN 'created' WHEN 'UPDATE' THEN 'updated' ELSE 'deleted' END,
     nullif(current_setting('app.actor', true), ''),
-    nullif(current_setting('app.source', true), ''),
+    coalesce(nullif(current_setting('app.source', true), ''), 'database'),
     coalesce(v_changes, '{}'::jsonb)
   );
 
-  RETURN NULL;
+  RETURN OLD;
 END $$;
 --> statement-breakpoint
 CREATE TRIGGER pms_properties_audit AFTER INSERT OR UPDATE OR DELETE ON pms_properties
-  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('property');
+  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('property', 'bank_account_number', 'bank_recipient', 'bank_code');
 --> statement-breakpoint
 CREATE TRIGGER pms_property_settings_audit AFTER INSERT OR UPDATE OR DELETE ON pms_property_settings
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row(
@@ -91,7 +106,10 @@ CREATE TRIGGER pms_room_types_audit AFTER INSERT OR UPDATE OR DELETE ON pms_room
 CREATE TRIGGER pms_rooms_audit AFTER INSERT OR UPDATE OR DELETE ON pms_rooms
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('room');
 --> statement-breakpoint
-CREATE TRIGGER pms_rate_plans_audit AFTER INSERT OR UPDATE OR DELETE ON pms_rate_plans
+CREATE TRIGGER pms_rate_plans_delete_audit BEFORE DELETE ON pms_rate_plans
+  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('rate_plan');
+--> statement-breakpoint
+CREATE TRIGGER pms_rate_plans_audit AFTER INSERT OR UPDATE ON pms_rate_plans
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('rate_plan');
 --> statement-breakpoint
 CREATE TRIGGER pms_rates_audit AFTER INSERT OR UPDATE OR DELETE ON pms_rates
@@ -100,13 +118,22 @@ CREATE TRIGGER pms_rates_audit AFTER INSERT OR UPDATE OR DELETE ON pms_rates
 CREATE TRIGGER pms_rate_restrictions_audit AFTER INSERT OR UPDATE OR DELETE ON pms_rate_restrictions
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('restriction');
 --> statement-breakpoint
-CREATE TRIGGER pms_reservations_audit AFTER INSERT OR UPDATE OR DELETE ON pms_reservations
+CREATE TRIGGER pms_reservations_delete_audit BEFORE DELETE ON pms_reservations
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('reservation');
+--> statement-breakpoint
+CREATE TRIGGER pms_reservations_audit AFTER INSERT OR UPDATE ON pms_reservations
+  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('reservation');
+--> statement-breakpoint
+CREATE TRIGGER pms_reservation_guests_audit AFTER INSERT OR UPDATE OR DELETE ON pms_reservation_guests
+  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('reservation_guest');
 --> statement-breakpoint
 CREATE TRIGGER pms_stays_audit AFTER INSERT OR UPDATE OR DELETE ON pms_stays
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('stay');
 --> statement-breakpoint
-CREATE TRIGGER pms_folios_audit AFTER INSERT OR UPDATE OR DELETE ON pms_folios
+CREATE TRIGGER pms_folios_delete_audit BEFORE DELETE ON pms_folios
+  FOR EACH ROW EXECUTE FUNCTION pms_audit_row('folio');
+--> statement-breakpoint
+CREATE TRIGGER pms_folios_audit AFTER INSERT OR UPDATE ON pms_folios
   FOR EACH ROW EXECUTE FUNCTION pms_audit_row('folio');
 --> statement-breakpoint
 CREATE TRIGGER pms_folio_items_audit AFTER INSERT OR UPDATE OR DELETE ON pms_folio_items

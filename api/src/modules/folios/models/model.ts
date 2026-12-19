@@ -51,13 +51,14 @@ export const loadPayment = async (tx: Tx, id: string) =>
     'payment',
   );
 
+/** The stay's main folio, which holds whatever no split folio takes. */
 export const folioOfReservation = async (tx: Tx, reservationId: string) =>
   found(
     (
       await tx
         .select(columns)
         .from(folios)
-        .where(eq(folios.reservationId, reservationId))
+        .where(and(eq(folios.reservationId, reservationId), isNull(folios.name)))
         .for('update')
     )[0],
     'folio',

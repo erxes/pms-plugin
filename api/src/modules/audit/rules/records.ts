@@ -11,6 +11,7 @@ export const AUDITED_RECORDS = [
   'rate',
   'restriction',
   'reservation',
+  'reservation_guest',
   'stay',
   'folio',
   'charge',
