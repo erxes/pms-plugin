@@ -93,18 +93,19 @@ const useFields = (propertyId: string, enabled: boolean): TListFilterField[] => 
 const BookingGuest = ({ row }: { row: ReservationTagged }) => {
   const { t } = useTranslation('pms');
 
+  // Most bookings are one person's: only a group or a company is worth a second line.
   const kind = row.groupId
     ? row.companyId
       ? t('booking-company-group', 'Company group')
       : t('Group')
     : row.companyId
       ? t('Company')
-      : t('booking-individual', 'Individual');
+      : null;
 
   return (
     <>
       <GuestName name={row.guestName} />
-      <span className="block text-xs text-muted-foreground">{kind}</span>
+      {kind && <span className="block text-xs text-muted-foreground">{kind}</span>}
       {row.tags.length > 0 && (
         <span className="mt-1 flex flex-wrap gap-0.5">
           {row.tags.map((tag) => (
@@ -127,7 +128,7 @@ const BookingGuest = ({ row }: { row: ReservationTagged }) => {
   );
 };
 
-/** Sized to fit beside both sidebars on a 1280px screen; a wider one stretches them. */
+/** Sized to fit beside both sidebars on a 1280px screen; nights and channel give way to a record's panel. */
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<ReservationTagged>[] => {
   const { t } = useTranslation('pms');
   const valueName = useLabel();
@@ -135,12 +136,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
 
   return [
     moreColumn<ReservationTagged>(onOpen),
-    col('name', t('Number'), FIELD_ICONS.number, 58, (row) => (
+    col('name', t('Number'), FIELD_ICONS.number, 84, (row) => (
       <TextCell>
         <RowButton onClick={() => onOpen(row.id)}>{row.number}</RowButton>
       </TextCell>
     )),
-    col('guest', t('Guest'), FIELD_ICONS.guests, 76, (row) => (
+    col('guest', t('Guest'), FIELD_ICONS.guests, 120, (row) => (
       <TextCell>
         <BookingGuest row={row} />
       </TextCell>
@@ -151,7 +152,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
         <span className="block text-xs text-muted-foreground">{row.roomTypeName}</span>
       </TextCell>
     )),
-    col('stay', t('Stay'), FIELD_ICONS.date, 66, (row) => (
+    col('stay', t('Stay'), FIELD_ICONS.date, 100, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />
       </TextCell>
@@ -159,13 +160,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('nights', t('Nights'), FIELD_ICONS.date, 40, (row) => (
       <TextCell align="end">{daysBetween(row.checkIn, row.checkOut)}</TextCell>
     )),
-    col('channel', t('Channel'), FIELD_ICONS.type, 58, (row) => (
+    col('channel', t('Channel'), FIELD_ICONS.type, 70, (row) => (
       <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
-    col('status', t('Status'), FIELD_ICONS.status, 91, (row) => (
+    col('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
       <StatusCell status={shownStatus(row)} />
     )),
-    col('total', t('Total'), FIELD_ICONS.amount, 90, (row) => (
+    col('total', t('Total'), FIELD_ICONS.amount, 100, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
       </TextCell>
@@ -215,6 +216,7 @@ export const ReservationsPage = () => {
         hasNextPage={reservations.hasNextPage}
         fetchNextPage={() => void reservations.fetchNextPage()}
         records={t('records-reservations', 'reservations')}
+        minor={['nights', 'channel']}
         empty={{
           title: t('no-reservations', 'No reservations yet'),
           hint: t(

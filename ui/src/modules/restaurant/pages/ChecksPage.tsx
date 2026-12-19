@@ -64,7 +64,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<CheckLis
     column<CheckListed>('outlet', t('Outlet'), FIELD_ICONS.property, 130, (row) => (
       <TextCell>{row.outletName}</TextCell>
     )),
-    column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
+    column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
     column<CheckListed>('total', t('Last priced total'), FIELD_ICONS.amount, 130, (row) => (

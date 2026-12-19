@@ -5,8 +5,9 @@ import { useMoneyText } from '~/lib/money.ts';
 import { TZDate } from '@date-fns/tz';
 import { useTranslation } from 'react-i18next';
 
+/** A record's number that opens it; "RS-000069" never breaks across lines. */
 export const RowButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button type="button" className="font-medium hover:underline" onClick={onClick}>
+  <button type="button" className="font-medium whitespace-nowrap hover:underline" onClick={onClick}>
     {children}
   </button>
 );

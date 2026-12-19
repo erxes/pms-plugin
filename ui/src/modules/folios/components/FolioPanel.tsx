@@ -93,7 +93,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
           folio.groupId ? (
             t('Master folio')
           ) : (
-            t('walk-in-folio', 'None: a walk-in guest’s bill')
+            t('walk-in-folio', 'A walk-in guest’s bill')
           )
         ) : (
           <RowButton
@@ -120,7 +120,7 @@ const Facts = ({ folio }: { folio: Folio }) => {
           {folio.groupName}
         </DetailRow>
       )}
-      <DetailRow label={t('Customer')} icon={FIELD_ICONS.customer}>
+      <DetailRow label={t('Guest')} icon={FIELD_ICONS.customer}>
         <CustomerName id={folio.customerId} name={folio.customerName} />
       </DetailRow>
       <DetailRow label={t('Currency')} icon={FIELD_ICONS.currency}>
@@ -167,7 +167,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const takePayments = editable && can('pms.payment.manage');
   const methods = usePaymentMethods(folio.propertyId);
 
-  return [
+  const actions: DetailAction[] = [
     {
       key: 'charge',
       label: t('Add charge'),
@@ -211,15 +211,21 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       form: (done) => <RequestPaymentForm folio={folio} done={done} />,
     },
   ];
+
+  // While the guest owes, taking the payment is the main button.
+  return folio.totals.balance > 0
+    ? [
+        ...actions.filter(({ key }) => key === 'record'),
+        ...actions.filter(({ key }) => key !== 'record'),
+      ]
+    : actions;
 };
 
+/** The balance leads, so what the guest owes and the payment button are the first things seen. */
 const FolioBody = ({ folio }: { folio: Folio }) => (
-  <WithActions
-    actions={useDetailActions(folio)}
-    top={<RecordNotes subject={{ type: 'folio', id: folio.id }} propertyId={folio.propertyId} />}
-  >
+  <WithActions actions={useDetailActions(folio)} top={<Totals folio={folio} />}>
+    <RecordNotes subject={{ type: 'folio', id: folio.id }} propertyId={folio.propertyId} />
     <Facts folio={folio} />
-    <Totals folio={folio} />
     <StayFolios folios={folio.stayFolios} current={folio.id} />
   </WithActions>
 );

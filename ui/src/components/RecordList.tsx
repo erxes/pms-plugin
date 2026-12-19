@@ -9,6 +9,7 @@ import {
   RecordTable,
   type RecordTableColumnDef,
   RecordTableInlineCell,
+  useCurrentRecord,
 } from 'erxes-ui';
 import { type ComponentType, createContext, type ReactNode, use, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -58,6 +59,7 @@ export const CursorTable = <T extends { id: string }>({
   fetchNextPage,
   records,
   empty,
+  minor = [],
   children,
 }: {
   tableId: string;
@@ -69,17 +71,24 @@ export const CursorTable = <T extends { id: string }>({
   fetchNextPage?: () => void;
   records?: string;
   empty: ListEmpty;
+  /** Columns left out while a record's panel narrows the list, so the ones that matter stay in view. */
+  minor?: readonly string[];
   /** What reads the table's selection, such as a bar of bulk actions. */
   children?: ReactNode;
 }) => {
   const { t } = useTranslation('pms');
+  const narrowed = useCurrentRecord() !== null;
+
+  const shown = narrowed
+    ? columns.filter((column) => column.id === undefined || !minor.includes(column.id))
+    : columns;
 
   // A failed first page has nothing to show. A failed later page keeps the rows already here.
   if (error && !rows.length) return <ErrorText error={error} />;
 
   return (
     <RecordTable.Provider
-      columns={columns}
+      columns={shown}
       data={rows}
       stickyColumns={
         columns.some((column) => column.id === 'checkbox')
