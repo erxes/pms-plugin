@@ -64,6 +64,10 @@ const VARIANTS: Record<string, Variant> = {
   dead: 'destructive',
   refused: 'destructive',
   unauthorized: 'destructive',
+  // Approval requests.
+  processing: 'info',
+  approved: 'success',
+  rejected: 'destructive',
 };
 
 const variantOf = (status: string) => VARIANTS[status] ?? 'secondary';
