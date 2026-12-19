@@ -100,6 +100,7 @@ export const PERMISSIONS = {
   dayClose: 'pms.day.close',
   dayReopen: 'pms.day.reopen',
   settingsManage: 'pms.settings.manage',
+  auditView: 'pms.audit.view',
   channelView: 'pms.channel.view',
   channelManage: 'pms.channel.manage',
   mtoRegistration: 'pms.mto.registration',
@@ -295,6 +296,7 @@ export const manifest = {
     permission(P.dayClose, 'See the night audit and run it to close the day'),
     permission(P.dayReopen, 'Reopen the latest closed day, with a reason'),
     permission(P.settingsManage, 'Change property management settings'),
+    permission(P.auditView, 'View the audit log of every change'),
     permission(P.channelView, 'View channel connections and the bookings OTAs send'),
     permission(P.channelManage, 'Connect, map and run channel connections'),
     // Its own group: settings and owner roles do not imply filling MTO's registration.

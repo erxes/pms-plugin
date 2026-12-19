@@ -2,6 +2,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { checksPermission } from '@erxes/plugin-sdk/openapi';
 import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
+import { asActor } from '#/db/actor.ts';
 import { withOrg } from '#/db/client.ts';
 import { HIGHER_TIERS, tierMissing, withinPlan } from '#/modules/access/services/tiers.ts';
 import { ERRORS, fail } from '#/lib/errors.ts';
@@ -38,14 +39,22 @@ const allowed = (member: PluginMember, action: Action, change: boolean) => {
   }
 };
 
+/** The member a procedure runs for, recorded beside each change it makes (`db/actor.ts`). */
+const actorOf = (member: PluginMember, path: readonly string[]) => ({
+  userId: member.userId,
+  source: path.join('.'),
+});
+
 const inOrg = (action: Action, change: boolean) =>
   checksPermission(
-    base.middleware(async ({ context, next }) => {
+    base.middleware(async ({ context, path, next }) => {
       const member = withinPlan(context.member);
 
       allowed(member, action, change);
 
-      return withOrg(member.orgId, async (tx) => next({ context: { member, tx } }));
+      return asActor(actorOf(member, path), () =>
+        withOrg(member.orgId, async (tx) => next({ context: { member, tx } })),
+      );
     }),
     listOf(action),
     { reads: !change },
@@ -53,12 +62,12 @@ const inOrg = (action: Action, change: boolean) =>
 
 const outsideOrg = (action: Action, change: boolean) =>
   checksPermission(
-    base.middleware(({ context, next }) => {
+    base.middleware(({ context, path, next }) => {
       const member = withinPlan(context.member);
 
       allowed(member, action, change);
 
-      return next({ context: { member } });
+      return asActor(actorOf(member, path), () => next({ context: { member } }));
     }),
     listOf(action),
     { reads: !change },

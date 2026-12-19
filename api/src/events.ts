@@ -18,6 +18,7 @@ import {
   REMIND_JOB,
   VOID_INVOICES_JOB,
 } from '#/core.ts';
+import { asActor } from '#/db/actor.ts';
 import { withOrg } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
 import { outletItems } from '#/db/schema/restaurant.ts';
@@ -116,7 +117,10 @@ const applyProduct = async (org: string, id: string) => {
   });
 };
 
-export const applyEvent = async (event: DeliveredEvent) => {
+export const applyEvent = (event: DeliveredEvent) =>
+  asActor({ userId: null, source: event.data.type }, () => handleEvent(event));
+
+const handleEvent = async (event: DeliveredEvent) => {
   const org = event.organizationId;
   const { type, payload, subjectType, subjectId, entityId } = event.data;
 
@@ -215,7 +219,9 @@ export const eventsRouter = (): Router => {
         }
 
         try {
-          const done = await run(job.orgId, job.payload, job.attempt);
+          const done = await asActor({ userId: null, source: `job.${name}` }, () =>
+            run(job.orgId, job.payload, job.attempt),
+          );
 
           if (done) logger.info({ orgId: job.orgId, job: name, done }, 'job done');
 

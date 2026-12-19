@@ -421,6 +421,13 @@
       "when": 1797491564333,
       "tag": "0059_split_folios",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797664853053,
+      "tag": "0060_audit_log",
+      "breakpoints": true
     }
   ]
 }

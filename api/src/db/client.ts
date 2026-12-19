@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseError, Pool } from 'pg';
 import { config, PLUGIN } from '#/config.ts';
 import { logger } from '#/runtime/logger.ts';
+import { currentActor } from './actor.ts';
 
 /**
  * A request waits 5 s for a connection and a statement runs 30 s at most, so a flood or a slow
@@ -34,20 +35,27 @@ export const uniqueViolation = (error: unknown) => {
 };
 
 /**
- * Runs `fn` in a transaction scoped to one organisation. Row-level security
- * shows and accepts only that organisation's rows, so queries carry no org
- * filter, and every query that touches a table goes through here.
- */
-/**
  * Makes the transactions that carry one idempotency key take turns, so the second finds what
  * the first made. Take it before any row lock.
  */
 export const lockKey = (tx: Tx, orgId: string, key: string) =>
   tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${orgId}:${key}`}, 0))`);
 
+/**
+ * Runs `fn` in a transaction scoped to one organisation. Row-level security
+ * shows and accepts only that organisation's rows, so queries carry no org
+ * filter, and every query that touches a table goes through here. It also names
+ * the actor (`asActor`), whom the audit log's triggers record beside each change.
+ */
 export const withOrg = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
   db.transaction(async (tx) => {
-    await tx.execute(sql`select set_config('app.org_id', ${orgId}, true)`);
+    const actor = currentActor();
+
+    await tx.execute(sql`
+      select set_config('app.org_id', ${orgId}, true),
+        set_config('app.actor', ${actor?.userId ?? ''}, true),
+        set_config('app.source', ${actor?.source ?? ''}, true)
+    `);
 
     return fn(tx);
   });

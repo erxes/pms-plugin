@@ -461,6 +461,19 @@ type from the list, so a missing key fails the type check; a test compares sent 
 Each event sits on one record's timeline (`pms.<record>`), which core shows in that record's
 Activity tab. A stay's events sit on its reservation.
 
+## Audit log
+
+Every insert, update and delete on properties and their settings, room types, rooms, rate plans,
+rates, restrictions, reservations, reservation guests, stays, folios, charges and payments writes a row to
+`pms_audit_log` from a database trigger, in the same transaction: the record, the action, the
+before and after of each changed field, who did it and from where (the procedure's path, a job's
+name, or `portal.*` for the website). `withOrg` sets `app.actor` and `app.source` from `asActor`,
+which the procedure middleware, jobs and the portal set, so no write path can skip it. The table
+has forced row-level security and refuses `UPDATE`, `DELETE` and `TRUNCATE`. `audit.list` reads it
+by property, record, actor and time with `pms.audit.view`, which owners and revenue managers hold.
+Core's `core_record_audit` still gets the few named actions it had (a void, a refund, a closed
+order) for core's own Security log.
+
 ## Notifications
 
 Settings › Notifications lists 25 things the team can hear about, in seven groups: reservations
@@ -531,3 +544,14 @@ which uses the email or phone core has for them.
   order is a request, charged to the folio when done.
 - Tips on a check.
 - Deleting a room type or a rate plan (they are made inactive).
+
+### Audit storage and access
+
+Bank details stay out of the change history. Only the bank transfer switch is recorded.
+Members with access to all properties can retrieve a deleted property's history by ID.
+Core deliveries use their event type as the source. Writes without request context use
+`database` and a null actor. Drain older workers before rollout to preserve member attribution.
+
+Keep the audit log append-only. Monitor `SELECT pg_total_relation_size('pms_audit_log')`
+alongside free database storage daily. Alert when projected growth would consume the remaining
+space within 30 days. Expand storage before that point. Do not delete evidence to free space.

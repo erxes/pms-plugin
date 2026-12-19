@@ -1,5 +1,6 @@
 import type { RouterClient } from '@orpc/server';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
+import { auditProcedures } from '#/modules/audit/procedures/audit.ts';
 import { accountProcedures } from '#/modules/channels/procedures/accounts.ts';
 import { bookingProcedures } from '#/modules/channels/procedures/bookings.ts';
 import { connectionProcedures } from '#/modules/channels/procedures/channels.ts';
@@ -141,6 +142,7 @@ export const router = {
   channelBooking: bookingProcedures,
   channelListing: listingProcedures,
   mto: mtoProcedures,
+  audit: auditProcedures,
 };
 
 export type Client = RouterClient<typeof router>;
