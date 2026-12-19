@@ -125,6 +125,7 @@ test('outstanding folios open oldest first with their remaining balance and omit
   await expect(table.getByRole('row', { name: new RegExp(newest.number) })).toContainText(
     'MNT 150,000.00',
   );
+  await expect(main).toContainText(/Нийт үлдэгдэл\s*MNT\s250,000\.00/u);
   await expectMongolian(main);
   await expectAccessible(page);
   await table.getByRole('link', { name: oldest.number, exact: true }).click();
