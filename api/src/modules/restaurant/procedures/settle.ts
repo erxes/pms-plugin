@@ -215,17 +215,14 @@ export const checkReduction = async (
 export const discountCheck = async (tx: Tx, input: DiscountChange, approved = false) => {
   const check = await lockOpenCheck(tx, input.id);
 
-  if (!approved) {
-    await assertWithinLimit(
-      tx,
-      check.propertyId,
-      await checkReduction(tx, await loadCheck(tx, check.id), input),
-    );
-  }
+  const reduction = await checkReduction(tx, await loadCheck(tx, check.id), input);
+
+  if (!approved) await assertWithinLimit(tx, check.propertyId, reduction);
 
   await tx
     .update(checks)
     .set({
+      approvedReduction: approved ? reduction : 0,
       discountKind: input.kind,
       discountValue: input.kind ? input.value : 0,
       discountReason: input.kind ? input.reason : '',

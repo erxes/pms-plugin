@@ -30,6 +30,7 @@ export const approvals = table(
     status: text({ enum: APPROVAL_STATUSES }).notNull().default('pending'),
     requestedBy: text().notNull(),
     requestId: text().notNull(),
+    targetRevision: text(),
     decidedBy: text(),
     decidedAt: timestamp({ withTimezone: true }),
     decisionReason: text().notNull().default(''),

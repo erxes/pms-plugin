@@ -15,6 +15,7 @@ import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { fail } from '#/lib/errors.ts';
 import { loadCheck, lockOpenCheck } from '../models/model.ts';
 import { refreshCheckPrices } from './checkPrices.ts';
+import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { chargesOf, dueOf, type CheckChargeLine } from './pricing.ts';
 
@@ -46,6 +47,9 @@ export const closeOn = async (
   }
 
   const charges = chargesOf(await rulesFor(tx, property), check, lines);
+  const reduction = -(charges.find((line) => line.kind === 'discount')?.amount ?? 0);
+
+  if (reduction > check.approvedReduction) await assertWithinLimit(tx, check.propertyId, reduction);
   confirmDue(dueOf(charges).due, expectedDue);
   await postItems(tx, member, folio, charges);
 

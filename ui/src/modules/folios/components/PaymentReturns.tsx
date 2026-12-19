@@ -91,15 +91,9 @@ const refundValues = (payment: Payment, folio: FormProps['folio']) => {
   return { recorded, currency, foreign, left, offered, paidBy };
 };
 
-export const RefundForm = ({
-  payment,
-  folio,
-  done,
-}: {
-  payment: Payment;
-  folio: FormProps['folio'];
-  done: () => void;
-}) => {
+type RefundProps = { payment: Payment; folio: FormProps['folio']; done: () => void };
+
+export const RefundForm = ({ payment, folio, done }: RefundProps) => {
   const { t } = useTranslation('pms');
   const afterSave = useAfterSave(done);
   const refund = useMutation(orpc.payment.refund.mutationOptions(afterSave));
@@ -153,7 +147,10 @@ export const RefundForm = ({
         defaultValue={toAmountInput(offered, currency)}
         hint={
           recorded
-            ? t('recorded-refund-hint', 'Hand the money back first: this records that it went back')
+            ? t(
+                'recorded-refund-hint',
+                'Return cash only after the refund succeeds. If approval is required, the approving cashier pays from their drawer.',
+              )
             : undefined
         }
       />

@@ -12,7 +12,8 @@ import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { refundThroughCore } from '#/modules/folios/procedures/invoicePayments.ts';
-import { callsCore, needs, reads, writes } from '#/orpc.ts';
+import { targetRevision } from '../services/target.ts';
+import { callsCore, reads, writes } from '#/orpc.ts';
 import { Approval, approvalColumns, type ApprovalRow, lockApproval } from '../models/model.ts';
 import { ApprovalAction, describe, perform } from '../services/actions.ts';
 
@@ -97,18 +98,14 @@ const request = writes(PERMISSIONS.view)
       return prior;
     }
 
-    if (input.action.type === 'reservation.discount')
-      needs(member, PERMISSIONS.reservationManage, 'modify reservations');
-    const { permission, record, ...described } = await describe(tx, input.action);
-
-    if (described.propertyId !== property.id) found(undefined, record);
-
-    needs(member, permission, 'ask for this');
+    const revision = await targetRevision(tx, property.id, input.action, member);
+    const described = await describe(tx, input.action);
 
     const [saved] = await tx
       .insert(approvals)
       .values({
         ...described,
+        targetRevision: revision,
         orgId: member.orgId,
         action: input.action,
         reason: input.reason,
@@ -192,6 +189,9 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
 
       if (row.status === 'processing') return { gateway: row };
       const requested = ApprovalAction.parse(row.action);
+
+      if (row.targetRevision !== (await targetRevision(tx, row.propertyId, requested)))
+        throw fail('WRONG_STATUS', 'Request details changed', { status: 'changed' });
       const current = await describe(tx, requested);
 
       if (

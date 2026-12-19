@@ -238,3 +238,19 @@ describe('approvals', () => {
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 });
+
+it('hides another property’s payment balance before refund validation', async () => {
+  const org = newOrg();
+  const owner = clientAs(org);
+  const { payment } = await paidStay(owner);
+  const propertyId = (await hotel(owner)).property.id;
+  const other = await staffIn(org, propertyId);
+  await expect(
+    other.approval.request({
+      propertyId,
+      requestId: crypto.randomUUID(),
+      reason: 'Overpaid',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: 5 * NIGHT },
+    }),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'payment' } });
+});

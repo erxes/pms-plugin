@@ -1,11 +1,9 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { z } from 'zod';
-import { PERMISSIONS, type Permission } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import type { APPROVAL_KINDS } from '#/db/schema/approvals.ts';
 import { DISCOUNT_KINDS } from '#/db/schema/checks.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
-import type { RecordKind } from '#/lib/records.ts';
 import { fail } from '#/lib/errors.ts';
 import { Id, Money, Short } from '#/lib/validation.ts';
 import { loadFolio, loadPayment } from '#/modules/folios/models/model.ts';
@@ -18,7 +16,7 @@ import {
 import { gatewayRefundOf } from '#/modules/folios/procedures/invoicePayments.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { refundAtDesk } from '#/modules/folios/procedures/payments.ts';
-import { loadCheck, lockOpenCheck } from '#/modules/restaurant/models/model.ts';
+import { loadCheck } from '#/modules/restaurant/models/model.ts';
 import { voidOpenCheck } from '#/modules/restaurant/procedures/checks.ts';
 import { discountCheck, checkReduction } from '#/modules/restaurant/procedures/settle.ts';
 import { listedReservation } from '#/modules/reservations/models/model.ts';
@@ -75,14 +73,11 @@ export type ApprovalAction = z.infer<typeof ApprovalAction>;
 type Described = {
   kind: (typeof APPROVAL_KINDS)[number];
   /** The record it changes and what kind it is. */
-  record: RecordKind;
   recordId: string;
   propertyId: string;
   label: string;
   amount: number;
   currency: string;
-  /** What the requester must be allowed to do themself. */
-  permission: Permission;
 };
 
 const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Described | null> => {
@@ -102,7 +97,6 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 
       return {
         kind: 'refund',
-        record: 'payment',
         recordId: payment.id,
         propertyId: folio.propertyId,
         label: folio.number,
@@ -111,7 +105,6 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
             ? refundShare(folio, payment, action).amount
             : gatewayRefundOf(payment, action.amount),
         currency: folio.currency,
-        permission: PERMISSIONS.paymentManage,
       };
     }
 
@@ -121,13 +114,11 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 
       return {
         kind: 'void',
-        record: 'charge',
         recordId: item.id,
         propertyId: folio.propertyId,
         label: `${folio.number} · ${item.description}`,
         amount: item.amount,
         currency: folio.currency,
-        permission: PERMISSIONS.folioAdjust,
       };
     }
 
@@ -136,13 +127,11 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 
       return {
         kind: 'discount',
-        record: 'folio',
         recordId: folio.id,
         propertyId: folio.propertyId,
         label: `${folio.number} · ${action.description}`,
         amount: -adjustmentOf(action),
         currency: folio.currency,
-        permission: PERMISSIONS.folioAdjust,
       };
     }
 
@@ -155,19 +144,16 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
   switch (action.type) {
     case 'check.void':
     case 'check.discount': {
-      await lockOpenCheck(tx, action.checkId);
       const check = await loadCheck(tx, action.checkId);
       const isVoid = action.type === 'check.void';
 
       return {
         kind: isVoid ? 'void' : 'discount',
-        record: 'check',
         recordId: check.id,
         propertyId: check.propertyId,
         label: `${check.outletName} · ${check.number}`,
         amount: await checkReduction(tx, check, isVoid ? undefined : action),
         currency: check.currency,
-        permission: isVoid ? PERMISSIONS.checkWork : PERMISSIONS.checkDiscount,
       };
     }
 
@@ -176,13 +162,11 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 
       return {
         kind: 'rate_override',
-        record: 'reservation',
         recordId: reservation.id,
         propertyId: reservation.propertyId,
         label: reservation.number,
         amount: action.discount,
         currency: reservation.currency,
-        permission: PERMISSIONS.priceOverride,
       };
     }
 
@@ -192,7 +176,7 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 };
 
 /**
- * The record an action changes, what it takes off and who may ask for it. One that takes nothing
+ * The record an authorized action changes and what it takes off. One that takes nothing
  * off is refused with `NOTHING_TO_APPROVE`.
  */
 export const describe = async (tx: Tx, action: ApprovalAction) => {

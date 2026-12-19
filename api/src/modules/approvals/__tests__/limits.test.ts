@@ -86,3 +86,82 @@ it('checks the tax-inclusive reduction and refuses a changed or invalid percenta
   });
   expect((await desk.check.get({ id })).discount).toBe(0);
 });
+
+it('blocks a stale reservation discount even when its amount has not changed', async () => {
+  const org = newOrg();
+  const client = clientAs(org, ALL, 'desk');
+  const place = await hotel(client);
+  const { id } = await client.reservation.create({ ...stayOf(place, 3, 6), confirm: true });
+
+  const request = await client.approval.request({
+    requestId: crypto.randomUUID(),
+    propertyId: place.property.id,
+    reason: 'Change party',
+    action: {
+      type: 'reservation.discount',
+      reservationId: id,
+      discount: NIGHT,
+      stay: { adults: 2 },
+    },
+  });
+
+  await client.reservation.modify({ id, adults: 2 });
+  await expect(
+    clientAs(org, ALL, 'manager').approval.approve({ id: request.id }),
+  ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'changed' } });
+  expect((await client.reservation.get({ id })).price.discount).toBe(0);
+});
+
+it.each(['percent', 'amount'] as const)(
+  'requires approval for a growing %s discount before billing',
+  async (kind) => {
+    const org = newOrg();
+    const client = clientAs(org, ALL, 'desk');
+
+    const {
+      property: { id: propertyId },
+    } = await hotel(client);
+
+    await client.settings.update({ propertyId, approvalLimit: 10000 });
+    const outlet = await client.outlet.create({ propertyId, name: 'Cafe' });
+    const item = await client.outlet.addItem({ outletId: outlet.id, name: 'Soup', price: 20000 });
+    const { id } = await client.check.open({ outletId: outlet.id });
+    const value = kind === 'percent' ? 100 : 20000;
+    await client.check.discount({ id, kind, value });
+    await client.check.addLine({ checkId: id, itemId: item.id });
+    await expect(client.check.bill({ id })).rejects.toMatchObject({
+      code: 'APPROVAL_REQUIRED',
+      data: { amount: 20000 },
+    });
+
+    const request = await client.approval.request({
+      requestId: crypto.randomUUID(),
+      propertyId,
+      reason: 'Comp',
+      action: { type: 'check.discount', checkId: id, kind, value },
+    });
+
+    await clientAs(org, ALL, 'manager').approval.approve({ id: request.id });
+    await expect(client.check.bill({ id })).resolves.toMatchObject({ discount: 20000 });
+  },
+);
+
+it('requires clearing a positive approval limit before switching currency', async () => {
+  const client = clientAs(newOrg());
+
+  const { id } = await client.property.create({
+    code: 'NEW',
+    name: 'New',
+    timezone: 'UTC',
+    currency: 'MNT',
+  });
+
+  await client.settings.update({ propertyId: id, approvalLimit: 1000 });
+  await expect(client.property.update({ id, currency: 'USD' })).rejects.toMatchObject({
+    code: 'CURRENCY_IN_USE',
+  });
+  await client.settings.update({ propertyId: id, approvalLimit: 0 });
+  await expect(client.property.update({ id, currency: 'USD' })).resolves.toMatchObject({
+    currency: 'USD',
+  });
+});
