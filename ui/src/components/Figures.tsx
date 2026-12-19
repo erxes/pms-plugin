@@ -99,7 +99,8 @@ export const Meter = ({ percent, className }: { percent: number; className?: str
 
 /**
  * A titled card that groups figures or a list. `count` follows the title: "Arrivals (2)".
- * `icon` marks the card; `to` adds a button to the page it summarises, named `linkLabel`.
+ * `icon` marks the card. `to` links it to the page it summarises: a button named `linkLabel`,
+ * or without one the title itself, so cards that all open a report don't repeat one button.
  */
 export const Group = ({
   title,
@@ -131,7 +132,20 @@ export const Group = ({
             <TitleIcon className="size-4" aria-hidden />
           </span>
         )}
-        {title}
+        {to && !linkLabel ? (
+          <Link
+            to={to}
+            className="group/title flex min-w-0 items-center gap-0.5 rounded-sm hover:text-primary-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            {title}
+            <IconChevronRight
+              aria-hidden
+              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/title:translate-x-0.5"
+            />
+          </Link>
+        ) : (
+          title
+        )}
         {count !== undefined && (
           <>
             {' '}
@@ -139,12 +153,12 @@ export const Group = ({
           </>
         )}
       </h2>
-      {(actions || to) && (
+      {(actions || linkLabel) && (
         <div className="flex shrink-0 items-center gap-2">
           {actions}
-          {to && (
+          {to && linkLabel && (
             <Link to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              {linkLabel ?? title} <IconArrowRight />
+              {linkLabel} <IconArrowRight />
             </Link>
           )}
         </div>

@@ -34,12 +34,7 @@ const TodayBreakdown = ({
   return (
     <div className="grid gap-4 @3xl:grid-cols-2">
       {types?.length ? (
-        <Group
-          title={t('Occupancy by room type')}
-          icon={IconBed}
-          to={section('sales')}
-          linkLabel={t('Open report')}
-        >
+        <Group title={t('Occupancy by room type')} icon={IconBed} to={section('sales')}>
           <dl className="divide-y px-4">
             {types.map((type) => (
               <div key={type.roomTypeId} className="flex items-center justify-between gap-3 py-2">
@@ -53,12 +48,7 @@ const TodayBreakdown = ({
         </Group>
       ) : null}
       {summary && (
-        <Group
-          title={t('Today’s arrivals by channel')}
-          icon={IconRoute}
-          to={section('channels')}
-          linkLabel={t('Open report')}
-        >
+        <Group title={t('Today’s arrivals by channel')} icon={IconRoute} to={section('channels')}>
           {summary.channels.length ? (
             <dl className="divide-y px-4">
               {summary.channels.map((channel) => (
@@ -102,7 +92,6 @@ const NextNights = ({ ahead, to }: { ahead: Outputs['report']['forecast']; to: s
       title={t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count: 7 })}
       icon={IconCalendarStats}
       to={to}
-      linkLabel={t('Open report')}
     >
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-3">
         <Figure label={t('Room nights sold')} to={to} value={format.number(ahead.total.sold)} />
@@ -141,12 +130,7 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
         <Skeleton className="h-24" />
       )}
       {summary.data && sales.data && (
-        <Group
-          title={t('Today’s performance')}
-          icon={IconChartBar}
-          to={section('overview')}
-          linkLabel={t('Open report')}
-        >
+        <Group title={t('Today’s performance')} icon={IconChartBar} to={section('overview')}>
           <FigureGrid className="grid-cols-2 @3xl:grid-cols-4">
             <Figure
               label={t('Posted revenue')}
