@@ -36,6 +36,7 @@ export const SETTINGS_PAGES: Record<string, ComponentType> = {
     () => import('@/restaurant/pages/MenuCategoriesPage.tsx'),
     'MenuCategoriesPage',
   ),
+  'audit-log': page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
 };
 
 /** The pages under `/pms`, but for settings, which have a layout of their own. */
@@ -252,11 +253,6 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     path: 'channel-bookings/:id',
     action: 'pms.channel.view',
     Component: recordPage(RECORDS.channelBooking.type),
-  },
-  {
-    path: 'audit',
-    action: 'pms.audit.view',
-    Component: page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
   },
   {
     path: 'reports',

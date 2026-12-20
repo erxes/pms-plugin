@@ -11,6 +11,7 @@ import {
   IconClock,
   IconCreditCard,
   IconHash,
+  IconHistory,
   IconLayoutBoard,
   IconReceiptTax,
   IconSparkles,
@@ -232,6 +233,14 @@ export const SETTINGS_SECTIONS = [
     icon: IconShieldLock,
     saves: 'instant',
     action: 'pms.property.manage',
+  },
+  {
+    id: 'audit-log',
+    group: 'Staff',
+    name: 'Audit log',
+    icon: IconHistory,
+    saves: 'page',
+    action: 'pms.audit.view',
   },
 ] as const satisfies SettingsSection[];
 
