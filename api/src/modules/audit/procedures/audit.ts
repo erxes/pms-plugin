@@ -8,6 +8,7 @@ import { inProperty } from '#/modules/access/scope.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { reads } from '#/orpc.ts';
 import { AuditEntry } from '../models/model.ts';
+import { origin, recordName } from '../queries/describe.ts';
 import { AUDITED_RECORDS } from '../rules/records.ts';
 
 const columns = {
@@ -15,9 +16,11 @@ const columns = {
   propertyId: auditLog.propertyId,
   recordType: auditLog.recordType,
   recordId: auditLog.recordId,
+  recordName,
   action: auditLog.action,
   actorId: auditLog.actorId,
   source: auditLog.source,
+  origin,
   changes: auditLog.changes,
   createdAt: auditLog.createdAt,
 };
@@ -26,6 +29,7 @@ const FILTER: FilterFields = {
   'subject.recordType': { expr: auditLog.recordType, type: 'select' },
   'subject.action': { expr: auditLog.action, type: 'select' },
   'subject.actorId': { expr: auditLog.actorId, type: 'member' },
+  'subject.origin': { expr: origin, type: 'select' },
   'subject.source': { expr: auditLog.source, type: 'text' },
   'subject.createdAt': { expr: auditLog.createdAt, type: 'date' },
 };
@@ -61,7 +65,7 @@ const list = reads(PERMISSIONS.auditView)
           input.to ? lt(auditLog.createdAt, input.to) : undefined,
           narrowed(input, {
             fields: FILTER,
-            search: [auditLog.recordId, auditLog.source],
+            search: [recordName, auditLog.recordId, auditLog.source],
             userId: member.userId,
           }),
           input.cursor

@@ -28,3 +28,20 @@ export const AUDITED_RECORDS = [
 ] as const;
 
 export const AUDIT_ACTIONS = ['created', 'updated', 'deleted'] as const;
+
+/**
+ * Where a change came from, read off the source the database wrote beside it: a member's call
+ * (app, scripts, staff app), the hotel's website, an OTA booking through the channel manager,
+ * the night audit, another scheduled job, an online payment or another event from core, or a
+ * write that named no source.
+ */
+export const AUDIT_ORIGINS = [
+  'staff',
+  'website',
+  'channel',
+  'night_audit',
+  'automation',
+  'payment',
+  'core',
+  'database',
+] as const;
