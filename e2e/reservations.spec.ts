@@ -236,6 +236,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
   // The desk sees what is owed before checking out, and checks out once it is paid.
   await action(detail, 'Гаргах').click();
   await expect(detail).toContainText(/Төлөх үлдэгдэл\s*150,000\s*₮/);
+  await expect(detail).toContainText(/Зочин 150,000\s*₮ төлөх үлдэгдэлтэй/u);
   await expectMongolian(detail);
 
   const { folio } = await pms.reservation.get({ id: reservation.id });
@@ -246,6 +247,7 @@ test('the desk checks a guest in, moves them, and checks them out once paid', as
 
   await action(paid, 'Гаргах').click();
   await expect(paid).not.toContainText('Төлөх үлдэгдэл');
+  await expect(paid).not.toContainText('төлөх үлдэгдэлтэй');
   await expect(paid).toContainText(/Фолиогийн одоогийн үлдэгдэл\s*0\s*₮/);
   await paid.getByRole('button', { name: 'Гаргах', exact: true }).click();
   await expect(paid.getByRole('heading', { level: 2 })).toContainText('Гарсан');
