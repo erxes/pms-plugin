@@ -13,12 +13,27 @@ import { DataList } from './DataList.tsx';
 
 type Row = Outputs['report']['categorySales']['categories'][number];
 
-const columnsOf = (currency: string, uncategorised: string): Column<Row>[] => [
+/** A row's name: its product category, or what its charges are when they have none. */
+const useRowName = () => {
+  const { t } = useTranslation('pms');
+
+  const kinds: Record<NonNullable<Row['kind']>, string> = {
+    room: t('Room nights'),
+    fee: t('Fees'),
+    discount: t('Discounts'),
+    adjustment: t('Adjustments'),
+    service: t('No category'),
+  };
+
+  return (row: Row) => row.name ?? (row.kind ? kinds[row.kind] : t('No category'));
+};
+
+const columnsOf = (currency: string, nameOf: (row: Row) => string): Column<Row>[] => [
   {
     header: 'Category',
-    csv: (row) => row.name ?? uncategorised,
+    csv: nameOf,
     size: 200,
-    cell: (row) => row.name ?? uncategorised,
+    cell: nameOf,
   },
   {
     header: 'Before tax',
@@ -42,6 +57,7 @@ const columnsOf = (currency: string, uncategorised: string): Column<Row>[] => [
 
 export const CategorySales = ({ input }: { input: Inputs['report']['categorySales'] }) => {
   const { t } = useTranslation('pms');
+  const nameOf = useRowName();
   const report = useQuery(orpc.report.categorySales.queryOptions({ input }));
   const { data } = report;
 
@@ -52,7 +68,7 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
       {data && (
         <DataList
           rows={data.categories}
-          columns={columnsOf(data.currency, t('No category'))}
+          columns={columnsOf(data.currency, nameOf)}
           exportName="category-sales"
           exportPeriod={input}
           currency={data.currency}
@@ -62,7 +78,7 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
             title: t('No sales in this period'),
             hint: t('Posted charges appear on their service date.'),
           }}
-          rowKey={(row) => row.categoryId ?? 'none'}
+          rowKey={(row) => row.categoryId ?? row.kind ?? 'none'}
         />
       )}
     </Group>

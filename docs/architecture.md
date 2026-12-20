@@ -386,8 +386,9 @@ it; RevPAR divides it by the nights available. A close keeps the overstays with 
 figures, and a day that closed before they were kept shows none.
 
 Sales groups posted charges by service date and the product's current core category. Room
-charges, delivered services and billed restaurant items each count once. Rows without a
-product category appear under No category. Outstanding balance lists open folios with a debit
+charges, delivered services and billed restaurant items each count once. Charges without a
+product category are grouped by kind: room nights, fees, discounts and adjustments each have a
+row, and other services appear under No category. Outstanding balance lists open folios with a debit
 or credit balance, oldest first, and requires permission to view folios.
 
 ### Automatic pricing

@@ -12,12 +12,9 @@ describe('amounts as people read them', () => {
     [123_450, 'mn', '1,235 ₮'],
     [14_727_273, 'mn', '147,273 ₮'],
     [-40, 'mn', '0 ₮'],
-  ])(
-    'tugrik %i in %s reads %s, in whole tugrik',
-    (amount, language, text) => {
-      expect(spaced(moneyText(amount, 'MNT', language))).toBe(text);
-    },
-  );
+  ])('tugrik %i in %s reads %s, in whole tugrik', (amount, language, text) => {
+    expect(spaced(moneyText(amount, 'MNT', language))).toBe(text);
+  });
 
   it('other currencies keep their code and decimals', () => {
     expect(moneyText(1250, 'USD', 'en')).toBe('$12.50');
