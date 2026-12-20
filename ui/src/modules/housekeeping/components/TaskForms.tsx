@@ -40,7 +40,13 @@ export const AssignForm = ({ task, done }: FormProps) => {
       error={assign.error}
       submit={t('Assign')}
     >
-      <MemberField label={t('Assignee')} name="assigneeId" defaultValue={task.assigneeId} />
+      <MemberField
+        label={t('Assignee')}
+        name="assigneeId"
+        defaultValue={task.assigneeId}
+        propertyId={task.propertyId}
+        work="housekeeping"
+      />
       <RowSelect
         label={t('Priority')}
         icon={FIELD_ICONS.priority}
