@@ -7,6 +7,7 @@ import {
   IconLock,
   IconLockOpen,
   IconPlus,
+  IconPrinter,
   IconRoute,
 } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
@@ -26,6 +27,7 @@ import { CustomerName } from '@/guests/components/CustomerName.tsx';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { AddChargeForm, AdjustForm } from './ChargeForms.tsx';
 import { useFolio } from '@/folios/hooks/useFolio.ts';
+import { usePrintFolio } from '@/folios/hooks/usePrintFolio.ts';
 import { orpc } from '~/orpc.ts';
 import { RecordPaymentForm, RequestPaymentForm } from './PaymentForms.tsx';
 import { EditSplitForm, OpenSplitForm } from './SplitForms.tsx';
@@ -166,6 +168,7 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
   const editable = folio.status === 'open';
   const takePayments = editable && can('pms.payment.manage');
   const methods = usePaymentMethods(folio.propertyId);
+  const print = usePrintFolio();
 
   const actions: DetailAction[] = [
     {
@@ -209,6 +212,12 @@ const useDetailActions = (folio: Folio): DetailAction[] => {
       icon: IconLink,
       hidden: !takePayments || !methods.online,
       form: (done) => <RequestPaymentForm folio={folio} done={done} />,
+    },
+    {
+      key: 'print',
+      label: t('Print folio'),
+      icon: IconPrinter,
+      run: () => print.mutate(folio.id),
     },
   ];
 

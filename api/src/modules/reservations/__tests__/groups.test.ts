@@ -94,7 +94,18 @@ describe('group reservations', () => {
       ]),
     );
     expect(listed.masterFolio?.totals.charges).toBe(0);
-    expect((await client.folio.list({ propertyId: place.property.id })).items).toHaveLength(3);
+
+    const folios = (await client.folio.list({ propertyId: place.property.id })).items;
+
+    // Each room's folio names the group, so a charge moves within it first.
+    expect(folios.map(({ groupId, reservationGroupId }) => [groupId, reservationGroupId])).toEqual(
+      expect.arrayContaining([
+        [first.groupId, null],
+        [null, first.groupId],
+        [null, first.groupId],
+      ]),
+    );
+    expect(folios).toHaveLength(3);
     expect(
       (await client.reservation.list(group)).items.map((r) => [r.customerId, r.companyId]),
     ).toEqual([

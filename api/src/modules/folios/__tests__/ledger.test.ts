@@ -151,6 +151,48 @@ describe('charges', () => {
     ]);
   });
 
+  it('prices an adjustment at the property’s tax, as the charges it corrects', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+    const propertyId = place.property.id;
+
+    await client.settings.update({ propertyId, taxPercent: 10, taxIncluded: false });
+
+    const folio = await inHouse(client, place);
+
+    const discount = await client.folio.adjust({
+      folioId: folio.id,
+      kind: 'discount',
+      description: 'Late check-in',
+      amount: 20_000,
+    });
+
+    const extra = await client.folio.adjust({
+      folioId: folio.id,
+      description: 'Minibar missed',
+      amount: 5_000,
+    });
+
+    expect(discount).toMatchObject({ unitPrice: -20_000, taxAmount: -2_000, amount: -22_000 });
+    expect(extra).toMatchObject({ unitPrice: 5_000, taxAmount: 500, amount: 5_500 });
+
+    const { items, totals } = await client.folio.get({ id: folio.id });
+
+    expect(items.reduce((tax, item) => tax + item.taxAmount, 0)).toBe(NIGHT / 10 - 1_500);
+    expect(totals.charges).toBe(NIGHT + NIGHT / 10 - 16_500);
+
+    await client.settings.update({ propertyId, taxIncluded: true });
+
+    await expect(
+      client.folio.adjust({
+        folioId: folio.id,
+        kind: 'discount',
+        description: 'Noise',
+        amount: 11_000,
+      }),
+    ).resolves.toMatchObject({ unitPrice: -11_000, taxAmount: -1_000, amount: -11_000 });
+  });
+
   it('voids a line once, with the reason on record, and not on a closed folio', async () => {
     const { org, client, folio } = await setup();
 

@@ -14,9 +14,10 @@ import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { refundThroughCore } from '#/modules/folios/procedures/invoicePayments.ts';
 import { targetRevision } from '../services/target.ts';
-import { callsCore, reads, writes } from '#/orpc.ts';
+import { callsCore, reads, readsCore, writes } from '#/orpc.ts';
 import { Approval, approvalColumns, type ApprovalRow, lockApproval } from '../models/model.ts';
 import { ApprovalAction, describe, perform } from '../services/actions.ts';
+import { decidesAlone } from '../services/deciders.ts';
 
 const FILTER: FilterFields = {
   'subject.status': { expr: approvals.status, type: 'select' },
@@ -69,17 +70,31 @@ const list = reads(PERMISSIONS.view)
     return { items: page.items, nextCursor: page.nextCursor, ...total };
   });
 
-const get = reads(PERMISSIONS.view)
-  .use(ofRecord('approval'))
-  .route({ summary: 'Get one approval request; amounts in minor units' })
-  .input(Within.extend({ id: Id }))
-  .output(Approval)
-  .handler(async ({ input, context: { tx } }) =>
-    found(
-      (await tx.select(approvalColumns).from(approvals).where(eq(approvals.id, input.id)))[0],
-      'approval',
-    ),
+const loadApproval = async (tx: Tx, id: string) =>
+  found(
+    (await tx.select(approvalColumns).from(approvals).where(eq(approvals.id, id)))[0],
+    'approval',
   );
+
+const get = readsCore(PERMISSIONS.view)
+  .use(ofRecord('approval'))
+  .route({
+    summary:
+      'Get one approval request; amounts in minor units. selfApprovable: the member asked it and may approve it, as nobody else in the property may decide it.',
+  })
+  .input(Within.extend({ id: Id }))
+  .output(Approval.extend({ selfApprovable: z.boolean() }))
+  .handler(async ({ input, context: { member } }) => {
+    const approval = await withOrg(member.orgId, (tx) => loadApproval(tx, input.id));
+
+    return {
+      ...approval,
+      selfApprovable:
+        approval.status === 'pending' &&
+        member.can(PERMISSIONS.approvalDecide) &&
+        (await decidesAlone(member, approval)),
+    };
+  });
 
 const request = writes(PERMISSIONS.view)
   .use(inProperty())
@@ -136,8 +151,17 @@ const request = writes(PERMISSIONS.view)
     return found(saved, 'approval');
   });
 
-/** A pending request another member asked for, locked: one's own is `OWN_REQUEST`. */
-const decidable = async (tx: Tx, member: PluginMember, id: string, approving: boolean) => {
+/**
+ * A pending request, locked. Approving one's own is `OWN_REQUEST`, unless the member decides
+ * `alone`: nobody else in the property may.
+ */
+const decidable = async (
+  tx: Tx,
+  member: PluginMember,
+  id: string,
+  approving: boolean,
+  alone = false,
+) => {
   const approval = await lockApproval(tx, id);
 
   if (approving && approval.status === 'processing' && approval.decidedBy === member.userId)
@@ -147,8 +171,8 @@ const decidable = async (tx: Tx, member: PluginMember, id: string, approving: bo
     throw fail('WRONG_STATUS', 'This request was already decided', { status: approval.status });
   }
 
-  if (approving && approval.requestedBy === member.userId) {
-    throw fail('OWN_REQUEST', 'Another member approves your request');
+  if (approving && approval.requestedBy === member.userId && !alone) {
+    throw fail('OWN_REQUEST', 'Another member who may decide approves your request');
   }
 
   return approval;
@@ -183,6 +207,7 @@ const decide = async (
       kind: approval.kind,
       amount: approval.amount,
       requestedBy: approval.requestedBy,
+      selfApproved: approval.requestedBy === member.userId,
       reason: decision.reason || approval.reason,
     },
   });
@@ -198,13 +223,18 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
   .use(ofRecord('approval'))
   .route({
     summary:
-      "Approve another member's pending request, which does the refund, void, discount or reopen it asks for",
+      "Approve another member's pending request, which does the refund, void, discount or reopen it asks for. One's own request only when nobody else in the property may decide it.",
   })
   .input(Within.extend({ id: Id }))
   .output(Approval)
   .handler(async ({ input, context: { member } }) => {
+    const alone = await decidesAlone(
+      member,
+      await withOrg(member.orgId, (tx) => loadApproval(tx, input.id)),
+    );
+
     const pending = await withOrg(member.orgId, async (tx) => {
-      const row = await decidable(tx, member, input.id, true);
+      const row = await decidable(tx, member, input.id, true, alone);
 
       if (row.status === 'processing') return { gateway: row };
       const requested = ApprovalAction.parse(row.action);
@@ -266,7 +296,7 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
     }
 
     return withOrg(member.orgId, async (tx) => {
-      const approval = await decidable(tx, member, input.id, true);
+      const approval = await decidable(tx, member, input.id, true, alone);
 
       return decide(tx, member, approval, { status: 'approved', reason: '' });
     });

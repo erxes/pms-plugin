@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { ALL, type Client, clientAs, daysFromNow, NIGHT, newOrg } from '#/test/helpers.ts';
 import { askToReopen, latestClose, missedArrival } from './fixtures.ts';
 
@@ -25,6 +26,8 @@ describe('reopening a closed day', () => {
     const manager = clientAs(org, ALL, 'manager');
     const { propertyId, reservation } = await missedArrival(desk, org, true);
     const folioId = (await desk.reservation.get({ id: reservation.id })).folio.id;
+
+    addMember(org, 'manager', 'manager', true, [PERMISSIONS.approvalDecide]);
 
     await desk.day.close({ propertyId, day: yesterday });
 
