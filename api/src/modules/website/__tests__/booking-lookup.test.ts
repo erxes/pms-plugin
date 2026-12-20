@@ -1,6 +1,6 @@
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { CANCELLED_ONLINE } from '#/modules/reservations/models/model.ts';
+import { CANCELLED_ONLINE } from '#/modules/reservations/rules/cancelled.ts';
 import { Booked, booker, depositPlan, guest } from '#/test/booking.ts';
 import { fakeCore } from '#/test/fake-core.ts';
 import { coreInvoice } from '#/test/fake-payments.ts';

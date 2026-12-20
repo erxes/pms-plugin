@@ -232,6 +232,7 @@ test('the desk cancels a booking without a fee and the room is free again', asyn
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Захиалга цуцлах' }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Цуцлагдсан');
+  await expect(detail).toContainText('Аялал хойшилсон');
 
   const search = await pms.availability.search({
     propertyId: hotel.property.id,
@@ -252,6 +253,8 @@ test('the desk marks a guest who never came as a no-show', async ({ page, pms, h
   await detail.getByRole('button', { name: 'Ирээгүй гэж тэмдэглэх' }).click();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Ирээгүй');
   await expect(action(detail, 'Бүртгэх')).toBeHidden();
+  await expect(detail.getByText('Шалтгаан', { exact: true })).toBeHidden();
+  await expectMongolian(detail);
 });
 
 test('the desk books the email customer when another customer owns the phone', async ({

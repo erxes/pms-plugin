@@ -2690,6 +2690,8 @@
   "Request key": "Хүсэлтийн түлхүүр",
   "Confirmed at": "Баталгаажсан огноо",
   "Cancelled at": "Цуцлагдсан огноо",
+  "Cancelled by the guest on the website": "Зочин вэб сайтаас цуцалсан",
+  "Cancelled on {{ota}}": "{{ota}} дээр цуцалсан",
   "Cancellation reason": "Цуцалсан шалтгаан",
   "Primary guest": "Үндсэн зочин",
   "Checked in by": "Бүртгэсэн ажилтан",

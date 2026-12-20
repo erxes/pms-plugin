@@ -1,7 +1,7 @@
 import type { Tx } from '#/db/client.ts';
 import type { CHANNELS } from '#/db/schema/reservations.ts';
 import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
-import { CANCELLED_ONLINE } from '#/modules/reservations/models/model.ts';
+import { CANCELLED_ONLINE } from '#/modules/reservations/rules/cancelled.ts';
 import { amount, day, folioFacts, reservationFacts, stayLine } from '../queries/facts.ts';
 import { Facts, type Message, type NoticeEvent } from '../types/model.ts';
 import type { NoticeKey } from '../rules/notices.ts';
