@@ -1,0 +1,136 @@
+import { sql } from 'drizzle-orm';
+import { describe, expect, it } from 'vite-plus/test';
+import { withOrg } from '#/db/client.ts';
+import { clientAs, daysFromNow, NIGHT, newOrg } from '#/test/helpers.ts';
+import { nightHotel, unpostedNight } from './fixtures.ts';
+
+const yesterday = daysFromNow(-1);
+
+describe('room charges of the audited night', () => {
+  it('lists each occupied room with its charge, and posts a missing night once', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { place, propertyId, reservation } = await unpostedNight(client, org);
+
+    await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toEqual([
+      {
+        reservationId: reservation.id,
+        number: reservation.number,
+        guest: 'Bat Bold',
+        room: place.rooms[0]?.number,
+        rate: NIGHT,
+        posted: null,
+        status: 'missing',
+      },
+    ]);
+
+    const posted = await client.day.postNight({ reservationId: reservation.id, day: yesterday });
+
+    expect(posted).toEqual([
+      expect.objectContaining({
+        kind: 'room',
+        serviceDate: yesterday,
+        amount: NIGHT,
+        sourceType: 'room_night',
+        sourceId: `${reservation.id}:${yesterday}`,
+      }),
+    ]);
+    await expect(
+      client.day.postNight({ reservationId: reservation.id, day: yesterday }),
+    ).resolves.toEqual([]);
+    await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toMatchObject([
+      { reservationId: reservation.id, rate: NIGHT, posted: NIGHT, status: 'posted' },
+    ]);
+
+    const audit = await client.day.audit({ propertyId });
+
+    expect(audit.checks.find((check) => check.kind === 'missing_postings')?.count).toBe(0);
+    expect(audit.reconciliation.rooms).toEqual({ nights: 1, expected: NIGHT, posted: NIGHT });
+  });
+
+  it('marks a night charged at another amount, and posts nothing over it', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation, folioId } = await unpostedNight(client, org);
+
+    await client.folio.addCharge({
+      folioId,
+      kind: 'room',
+      description: 'Room',
+      unitPrice: NIGHT / 2,
+      serviceDate: yesterday,
+    });
+
+    await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toMatchObject([
+      { rate: NIGHT, posted: NIGHT / 2, status: 'differs' },
+    ]);
+    await expect(
+      client.day.postNight({ reservationId: reservation.id, day: yesterday }),
+    ).resolves.toEqual([]);
+  });
+
+  it('refuses a night outside the stay, a closed day and a member who may not charge', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation } = await unpostedNight(client, org);
+
+    await expect(
+      client.day.postNight({ reservationId: reservation.id, day: daysFromNow(-3) }),
+    ).rejects.toMatchObject({ code: 'NO_RATE' });
+    await expect(
+      clientAs(org, ['pms.property.view', 'pms.day.close']).day.postNight({
+        reservationId: reservation.id,
+        day: yesterday,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+
+    await client.day.postNight({ reservationId: reservation.id, day: yesterday });
+
+    const { exceptions } = await client.day.audit({ propertyId });
+
+    await client.day.close({
+      propertyId,
+      day: yesterday,
+      acknowledged: exceptions.map((exception) => exception.kind),
+    });
+
+    await expect(
+      client.day.postNight({ reservationId: reservation.id, day: yesterday }),
+    ).rejects.toMatchObject({ code: 'DAY_CLOSED' });
+  });
+});
+
+describe('restaurant checks left open', () => {
+  it('warns of checks opened before the day ended, until they are voided', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const propertyId = (await nightHotel(client)).property.id;
+    const outlet = await client.outlet.create({ propertyId, name: 'Restaurant' });
+    const tea = await client.outlet.addItem({ outletId: outlet.id, name: 'Tea', price: 3_000_00 });
+    const stale = await client.check.open({ outletId: outlet.id, covers: 1 });
+
+    await client.check.addLine({ checkId: stale.id, itemId: tea.id });
+    await client.check.open({ outletId: outlet.id, covers: 1 });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`
+        update pms_checks set created_at = now() - interval '3 days' where id = ${stale.id}`),
+    );
+
+    const audit = await client.day.audit({ propertyId, day: yesterday });
+    const open = audit.checks.find((check) => check.kind === 'open_checks');
+
+    expect(open).toMatchObject({
+      blocks: false,
+      count: 1,
+      items: [{ record: 'check', id: stale.id, label: stale.number, guest: null, room: null }],
+    });
+    expect(Date.now() - Date.parse(open?.items[0]?.since ?? '')).toBeGreaterThan(71 * 3600_000);
+    expect(audit.exceptions).toContainEqual({ kind: 'open_checks', count: 1, amount: null });
+
+    await client.check.void({ id: stale.id, reason: 'Left open' });
+
+    const after = await client.day.audit({ propertyId, day: yesterday });
+
+    expect(after.checks.find((check) => check.kind === 'open_checks')?.count).toBe(0);
+  });
+});

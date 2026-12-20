@@ -27,6 +27,7 @@ describe('night audit', () => {
           label: reservation.number,
           guest: 'Bat Bold',
           room: null,
+          since: null,
         },
       ],
     });
