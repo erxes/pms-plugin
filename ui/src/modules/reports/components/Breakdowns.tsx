@@ -21,7 +21,7 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
   return (
     <div className="grid items-start gap-3 @3xl:grid-cols-2 @6xl:grid-cols-3">
       <Donut
-        title={t('By channel')}
+        title={t('Arrivals by channel')}
         empty={{
           icon: FIELD_ICONS.reservation,
           title: t('report-no-arrivals', 'No arrivals in this period'),
@@ -45,17 +45,17 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
         }))}
       />
       <Donut
-        title={t('Reservations by status')}
+        title={t('Arrivals by status')}
         empty={{
           icon: FIELD_ICONS.status,
-          title: t('report-no-reservations', 'No reservations in this period'),
+          title: t('report-no-arrivals', 'No arrivals in this period'),
           hint: t(
             'report-no-statuses-hint',
             'Reservations that arrive in these dates show here by status.',
           ),
         }}
         formatValue={(count) => format.number(count)}
-        totalLabel={t('Reservations')}
+        totalLabel={t('Arrivals')}
         total={sum(statuses.map((status) => status.count))}
         slices={statuses.map((status) => ({
           key: status.key,

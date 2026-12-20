@@ -28,6 +28,7 @@ const DayFigures = ({ audit }: { audit: Audit }) => {
   return (
     <FigureGrid className="grid-cols-2 @3xl:grid-cols-4 @5xl:grid-cols-6">
       <Figure label={t('Sold')} value={`${figures.sold} / ${figures.rooms}`} />
+      <Figure label={t('Overstays')} value={figures.overstays} />
       <Figure label={t('Occupancy')} value={<Percent value={figures.occupancy} />} />
       <Figure label={t('ADR')} value={money(figures.adr)} />
       <Figure label={t('RevPAR')} value={money(figures.revPar)} />
@@ -105,7 +106,7 @@ const FailedClose = ({ propertyId, audit }: { propertyId: string; audit: Audit }
   const checkText = useCheckText();
   const [last] = audit.attempts;
 
-  if (audit.close || !last || last.closed) return null;
+  if (audit.locked || !last || last.closed) return null;
 
   const reasons = last.reasons.map((check) => checkText(check.kind).title).join(', ');
 
@@ -150,7 +151,7 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
           <FailedClose propertyId={property.id} audit={audit.data} />
           <div className="grid gap-4 items-start @4xl:grid-cols-3">
             <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
-              {!audit.data.close && <AuditChecks checks={audit.data.checks} />}
+              {!audit.data.locked && <AuditChecks checks={audit.data.checks} />}
               <AuditExceptions audit={audit.data} />
             </div>
             <AuditClose propertyId={property.id} audit={audit.data} />

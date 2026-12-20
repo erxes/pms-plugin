@@ -29,52 +29,12 @@ import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
 import { categorySales } from './categorySales.ts';
 import { readiness } from './readiness.ts';
+import { openWork, reservationsWhere } from '../queries/overview.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
 
 const amount = (column: Parameters<typeof sql>[1]) =>
   sql<number>`coalesce(sum(${column}), 0)::float8`;
-
-const reservationsWhere = (tx: Tx, propertyId: string, where: ReturnType<typeof and>) =>
-  tx
-    .select({ count: count() })
-    .from(reservations)
-    .where(and(eq(reservations.propertyId, propertyId), where))
-    .then((rows) => rows[0]?.count ?? 0);
-
-const openWork = async (tx: Tx, propertyId: string, today: string) => {
-  const [tasks] = await tx
-    .select({ count: count() })
-    .from(housekeepingTasks)
-    .where(
-      and(
-        eq(housekeepingTasks.propertyId, propertyId),
-        inArray(housekeepingTasks.status, ['open', 'in_progress', 'awaiting_inspection']),
-      ),
-    );
-
-  const [orders] = await tx
-    .select({
-      count: count(),
-      overdue:
-        sql<number>`count(*) filter (where ${maintenanceOrders.plannedEnd} < ${today}::date)`.mapWith(
-          Number,
-        ),
-    })
-    .from(maintenanceOrders)
-    .where(
-      and(
-        eq(maintenanceOrders.propertyId, propertyId),
-        inArray(maintenanceOrders.status, ['open', 'in_progress']),
-      ),
-    );
-
-  return {
-    housekeepingOpen: tasks?.count ?? 0,
-    maintenanceOpen: orders?.count ?? 0,
-    maintenanceOverdue: orders?.overdue ?? 0,
-  };
-};
 
 const overview = reads(PERMISSIONS.view)
   .use(inProperty())
@@ -127,6 +87,7 @@ const overview = reads(PERMISSIONS.view)
       outOfOrder: 0,
       available: 0,
       sold: 0,
+      overstays: 0,
       roomRevenue: 0,
       occupancy: null,
       adr: null,
@@ -286,7 +247,9 @@ const summary = reads(PERMISSIONS.reportView)
       currency: z.string(),
       days: z.array(Day),
       total: Day.omit({ day: true }),
+      /** The reservations arriving in the period, by channel: their count, nights and amount booked. */
       channels: z.array(Channel),
+      /** The reservations arriving in the period, by status. */
       statuses: z.array(Counted),
       revenue: z.array(Source),
       housekeeping: z.object({

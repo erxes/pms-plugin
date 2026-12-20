@@ -384,18 +384,23 @@ property's. A cash shift counts each currency on its own, at the open and the cl
 
 ### Reports
 
-Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pickup and cancellations show
-changes in the past seven days. Booking pace compares the bookings held now with those held
+Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pending reservations (drafts and
+those whose hold has not run out) show apart as tentative nights and stay out of occupancy.
+Pickup and cancellations show changes in the past seven days. Booking pace compares the bookings held now with those held
 at the same point a year earlier.
 
-Occupancy counts a room sold for each night its reservation keeps it, the same nights
-availability counts (`heldUntilDay`): check-in to check-out, and for a guest still in house past
-check-out, every night through tonight. That night has no room revenue until the desk extends
-the stay. A closed day never has such a guest, since the close waits for every departure due.
+Occupancy counts a room sold for each night a guest occupies it: check-in to check-out, and
+for a guest who stays past check-out, every night until they leave (through tonight while still
+in house, as `heldUntilDay` holds the room). Those nights are overstays: the reports and the
+night audit show their count, and they have no room revenue until the desk extends the stay.
+ADR divides room revenue by the sold nights less overstays, so an unpriced night does not lower
+it; RevPAR divides it by the nights available. A close keeps the overstays with the day's
+figures, and a day that closed before they were kept shows none.
 
 Sales groups posted charges by service date and the product's current core category. Room
-charges, delivered services and billed restaurant items each count once. Rows without a
-product category appear under No category. Outstanding balance lists open folios with a debit
+charges, delivered services and billed restaurant items each count once. Charges without a
+product category are grouped by kind: room nights, fees, discounts and adjustments each have a
+row, and other services appear under No category. Outstanding balance lists open folios with a debit
 or credit balance, oldest first, and requires permission to view folios.
 
 ### Automatic pricing
@@ -443,7 +448,8 @@ the first still open, and no later one. It shows how many days the business date
 behind, each open item with its guest and room and a link to fix it (a check left open opens or
 voids with `pms.check.work`), the day's occupancy, ADR, RevPAR and restaurant sales (checks closed
 that day), and the reconciliation. Room charges lists each occupied room with its guest, the
-charge posted for the night and its nightly rate, marking a missing or different charge. Check-in
+charge posted for the night and its nightly rate, marking a missing or different charge and a
+night stayed past check-out as an overstay, the same nights the reports count. Check-in
 posts every night; a member with `pms.folio.charge` posts a missing one here (`day.postNight`)
 under the same `room_night` source, so it never posts twice. A closed day's summary downloads as
 CSV or prints. Reopening the

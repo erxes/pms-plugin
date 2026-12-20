@@ -10,6 +10,7 @@ export const RoomTypeFigures = z.object({
   outOfOrder: z.int(),
   available: z.int(),
   sold: z.int(),
+  overstays: z.int(),
   roomRevenue: z.number(),
   occupancy: z.number().nullable(),
   adr: z.number().nullable(),
@@ -23,6 +24,7 @@ export const roomTypesOf = async (tx: Tx, period: Period) => {
     rooms: number;
     out_of_order: number;
     sold: number;
+    overstays: number;
     room_revenue: number;
   }>(sql`
     with nights as (${nightsOf(period)}),
@@ -34,13 +36,14 @@ export const roomTypesOf = async (tx: Tx, period: Period) => {
     ),
     sold as (
       select room_type_id, count(*)::int as sold,
+        (count(*) filter (where overstay))::int as overstays,
         coalesce(round(sum(revenue)), 0)::float8 as room_revenue
       from (${soldNightsOf(period.propertyId)}) s
       group by room_type_id
     )
     select t.id as room_type_id, t.name, coalesce(k.rooms, 0) as rooms,
       coalesce(k.out_of_order, 0) as out_of_order, coalesce(s.sold, 0) as sold,
-      coalesce(s.room_revenue, 0)::float8 as room_revenue
+      coalesce(s.overstays, 0) as overstays, coalesce(s.room_revenue, 0)::float8 as room_revenue
     from pms_room_types t
     left join stock k on k.room_type_id = t.id
     left join sold s on s.room_type_id = t.id
@@ -53,6 +56,7 @@ export const roomTypesOf = async (tx: Tx, period: Period) => {
       rooms: row.rooms,
       outOfOrder: row.out_of_order,
       sold: row.sold,
+      overstays: row.overstays,
       roomRevenue: row.room_revenue,
     };
 
@@ -64,6 +68,11 @@ export const roomTypesOf = async (tx: Tx, period: Period) => {
 
 export const Pace = z.object({
   day: z.string(),
+  /**
+   * Room nights on pending reservations not yet confirmed, a draft or one whose hold has not run
+   * out. They are not sold, so occupancy leaves them out.
+   */
+  tentative: z.int(),
   /** Room nights booked in the last 7 days and still held. */
   pickedUp: z.int(),
   /** Room nights cancelled in the last 7 days. */
@@ -73,13 +82,19 @@ export const Pace = z.object({
 });
 
 /**
- * Each night's pickup over the last 7 days and its pace against the same night a year earlier.
+ * Each night's tentative room nights, its pickup over the last 7 days and its pace against the
+ * same night a year earlier.
  * A reservation was on the books a year ago when it was made by then and not yet cancelled.
  */
 export const paceOf = async (tx: Tx, period: Pick<Period, 'propertyId' | 'from' | 'to'>) => {
   const { rows } = await tx.execute<z.infer<typeof Pace>>(sql`
     with nights as (${nightsOf(period)})
     select to_char(n.night, 'YYYY-MM-DD') as day,
+      (select count(*) from pms_reservations s
+        where s.property_id = ${period.propertyId}
+          and s.check_in <= n.night and n.night < s.check_out
+          and s.status = 'pending' and (s.held_until is null or s.held_until > now()))::int
+        as tentative,
       (select count(*) from pms_reservations s
         where s.property_id = ${period.propertyId}
           and s.check_in <= n.night and n.night < s.check_out
