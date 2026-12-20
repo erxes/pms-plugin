@@ -11,3 +11,6 @@ coverage/
 .DS_Store
 deploy/secrets/
 e2e/test-results/
+
+# Agent worktrees and scratch files of local tools.
+.claude/worktrees/

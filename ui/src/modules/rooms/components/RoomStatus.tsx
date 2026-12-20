@@ -2,9 +2,10 @@ import { addDays } from '@pms/api/dates';
 import { IconBarrierBlock } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, cn } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DayText } from '~/components/Cells.tsx';
-import { RowRange } from '~/components/DateRows.tsx';
+import { RowDate } from '~/components/DateRows.tsx';
 import { PanelForm, RowInput, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -56,6 +57,9 @@ export const StatusForm = ({ room, onDone }: { room: Room; onDone: () => void })
 export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) => {
   const { t } = useTranslation('pms');
   const today = useHotelToday(room.propertyId);
+  // Two pickers, not a range: a range picker with its start filled in takes the first click as
+  // the end.
+  const [fromDate, setFromDate] = useState(today);
   const block = useMutation(orpc.room.block.mutationOptions(useAfterSave(onDone)));
 
   const save = (form: FormData) =>
@@ -83,15 +87,20 @@ export const BlockForm = ({ room, onDone }: { room: Room; onDone: () => void }) 
         names={{ out_of_order: t('Out of order'), out_of_service: t('Out of service') }}
         defaultValue="out_of_order"
       />
-      <RowRange
-        label={t('Dates')}
-        nights
+      <RowDate
+        label={t('Start date')}
         icon={FIELD_ICONS.date}
-        names={['fromDate', 'toDate']}
+        name="fromDate"
         required
-        openEnded
+        value={fromDate}
+        onChange={setFromDate}
+      />
+      <RowDate
+        label={t('End date')}
+        icon={FIELD_ICONS.date}
+        name="toDate"
+        min={addDays(fromDate, 1)}
         hint={t('until-released-end', 'No end date: until released')}
-        defaultValue={{ from: today, to: '' }}
       />
       <RowTextarea label={t('Reason')} icon={FIELD_ICONS.note} name="reason" required rows={3} />
     </PanelForm>

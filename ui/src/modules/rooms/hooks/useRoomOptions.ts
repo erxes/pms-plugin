@@ -1,6 +1,7 @@
 import { skipToken, useQuery } from '@tanstack/react-query';
 import { useLabel } from '~/lib/format.ts';
 import { refetchAtHoldChange } from '~/lib/holdChange.ts';
+import { useHotelToday } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import type { RoomSelectProps } from '@/rooms/types/pickers.ts';
 import { roomChoicesOf } from '@/rooms/utils/roomChoices.ts';
@@ -20,6 +21,7 @@ export const useRoomOptions = ({
   picked,
 }: Omit<RoomSelectProps, 'name' | 'onChange' | 'noneLabel' | 'label'>) => {
   const valueName = useLabel();
+  const today = useHotelToday(propertyId);
 
   const rooms = useQuery(
     orpc.room.list.queryOptions({ input: propertyId ? { propertyId } : skipToken }),
@@ -49,9 +51,16 @@ export const useRoomOptions = ({
     readyOnly,
   });
 
-  // Every room is named, so a kept choice reads right while the offer cannot be worked out.
+  // Every room is named, so a kept choice reads right while the offer cannot be worked out. The
+  // room's state is today's, so it shows only for a stay under way or starting today: a later
+  // stay is offered only rooms free on its nights, whatever they are today.
+  const statedToday = !stay || stay.checkIn <= today;
+
   const names: Record<string, string> = Object.fromEntries(
-    (rooms.data?.items ?? []).map((room) => [room.id, `${room.number} · ${valueName(room.state)}`]),
+    (rooms.data?.items ?? []).map((room) => [
+      room.id,
+      statedToday ? `${room.number} · ${valueName(room.state)}` : room.number,
+    ]),
   );
 
   const numbers: Record<string, string> = Object.fromEntries(
