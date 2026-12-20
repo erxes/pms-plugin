@@ -47,6 +47,8 @@ export const services = table(
     weeklyHours: jsonb().$type<(ServiceWindow | null)[]>(),
     durationMinutes: integer(),
     price: money().notNull(),
+    /** The product is goods in erxes (`kind`): an order takes it from its kitchen outlet's stock. */
+    goods: boolean().notNull().default(false),
     active: boolean().notNull().default(true),
     syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
@@ -96,6 +98,9 @@ export const serviceOrders = table(
     cancelReason: text().notNull().default(''),
     folioItemId: text(),
     idempotencyKey: text(),
+    /** The place its goods leave in core, as its kitchen outlet's was when ordered. */
+    branchId: text(),
+    departmentId: text(),
     createdBy: text().notNull(),
   },
   (t) => [

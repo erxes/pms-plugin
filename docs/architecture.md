@@ -158,6 +158,24 @@ from core's plan with `access`.
   Undoing an import sends a cancellation for each of its vouchers. A foreign-currency voucher
   uses the rate for the document date. When that rate is missing, enter it in core and retry the
   document in Accounting.
+- **Goods leave core's stock.** PMS keeps no product or balance table: what it sells as goods
+  (a core product of kind `goods`) moves stock through core's `stockMoves.replace`
+  (`api/src/modules/stock`), once the owner approves `inventories:write`. Each outlet sells from
+  one place, core's branch and department pair; with neither it sells from the organisation's
+  only place, and once another outlet names a branch or department it waits for its own and
+  sells no goods (`NO_STOCK_PLACE`). Outlets may share a place. Each row that moves goods saves
+  the place its outlet had then, so moving an outlet moves only later goods. A check is one
+  document (its unvoided goods lines); a guest's QR order holds its goods while unpaid and gives
+  them back when it lapses; a service order holds them at its kitchen and takes them when done;
+  a goods charge on a folio names the outlet it came from (`STOCK_OUTLET_REQUIRED`). Adding a
+  line, a guest order or a service order asks core first and refuses what the place lacks free
+  (`NO_STOCK`: core leaves out reserved, expired and held lots); a minibar charge counts even
+  below zero, since the guest already took it. A give-back (a void, a lapsed order) is saved
+  first. Each change queues the whole document at a new version (`stock_sync`), so a retry
+  counts once; core's final refusals (a place it does not take) are logged, not retried. A
+  give-back sends the document again, so core returns the goods to the lots it took them from.
+  Accounting values the charges it gets as postings, each goods line at the place it left, and
+  moves no stock for them.
 - **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
   opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
   optionally for a payer customer. Each split folio claims routes: `room` (room nights at

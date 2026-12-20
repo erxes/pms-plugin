@@ -470,6 +470,20 @@
       "when": 1797781994833,
       "tag": "0066_folio_unapproved_reduction",
       "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797782054833,
+      "tag": "0067_core_stock",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797782114833,
+      "tag": "0068_stock_places",
+      "breakpoints": true
     }
   ]
 }

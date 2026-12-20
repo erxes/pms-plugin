@@ -1,4 +1,5 @@
 import { and, asc, eq, getTableColumns, inArray, sql } from 'drizzle-orm';
+import { waitsForPlace } from '#/modules/stock/places.ts';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -17,6 +18,9 @@ const { orgId: _itemOrg, syncedAt: _synced, ...itemColumns } = getTableColumns(o
 const { orgId: _checkOrg, ...checkColumns } = getTableColumns(checks);
 const { orgId: _lineOrg, ...lineColumns } = getTableColumns(checkLines);
 const { orgId: _tableOrg, ...tableColumns } = getTableColumns(outletTables);
+
+/** How many of a dish a check line holds. */
+export const LineQuantity = z.int().min(1).max(999);
 
 export { lineColumns };
 
@@ -51,6 +55,8 @@ export const Outlet = createSelectSchema(outlets, { translations: NamedTranslati
     currency: z.string(),
     timezone: z.string(),
     siteDomain: z.string(),
+    /** No branch or department while another outlet names one: it sells no goods until given one. */
+    needsPlace: z.boolean(),
   });
 
 export const selectOutlets = (tx: Tx) =>
@@ -61,6 +67,7 @@ export const selectOutlets = (tx: Tx) =>
       currency: properties.currency,
       timezone: properties.timezone,
       siteDomain: sql<string>`coalesce(${websiteAccess.domain}, '')`,
+      needsPlace: waitsForPlace,
     })
     .from(outlets)
     .innerJoin(properties, eq(properties.id, outlets.propertyId))

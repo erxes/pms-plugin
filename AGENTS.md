@@ -71,7 +71,9 @@ without line-by-line review.
   and need their customer token too. `/public/v1` and `/customer` are the old addresses, kept
   while sites move. `/api/openapi/portal.json` documents it and `docs/public-api.md` says how.
   Its outputs are their own schemas, so no internal field leaks.
+- Products and stock are core's: read products from core, send every record that moves goods
+  to core's `stockMoves.replace`, and never keep a product or balance table of your own (`stock` skill).
 - Skills in `.agents/skills/`: `endpoint` for a procedure, `schema-change` for a
-  table or column, `verify` before calling a change done.
+  table or column, `stock` for anything that sells or moves goods, `verify` before calling a change done.
 - What core promises plugins, and what counts as a breaking change, is core's
   `plugin-contract` skill (erxes repo, branch `postgre`).

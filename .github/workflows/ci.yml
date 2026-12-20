@@ -138,6 +138,8 @@ jobs:
       - name: Start core's stack with the plugin
         run: |
           deploy/make-secrets.sh
+          # A runner that is kept keeps its images: pull core's, or an old core is tested.
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env pull api ui
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
       - name: Smoke test
         run: deploy/smoke.sh "$APP_URL" "http://localhost:$PMS_PORT"
@@ -185,6 +187,8 @@ jobs:
         run: |
           [ ! -f pms-plugin.tar.gz ] || gunzip -c pms-plugin.tar.gz | docker load
           deploy/make-secrets.sh
+          # A runner that is kept keeps its images: pull core's, or an old core is tested.
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env pull api ui
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d
       - uses: ./.github/actions/setup
       - name: Chromium (headless shell) and its system libraries

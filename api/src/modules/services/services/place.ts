@@ -21,6 +21,19 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { servicePrices } from './price.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import { placeAt } from '#/modules/stock/places.ts';
+import type { StockDoc } from '#/modules/stock/lines.ts';
+
+/** Whether a menu service sells goods. */
+export const serviceSellsGoods = async (tx: Tx, serviceId: string) =>
+  (await tx.$count(services, and(eq(services.id, serviceId), eq(services.goods, true)))) > 0;
+
+/** A service order is one core stock document: open it holds its goods, done it took them. */
+export const serviceOrderDoc = (orderId: string): StockDoc => ({
+  docType: 'serviceOrder',
+  docId: orderId,
+});
 
 /** What the desk or a guest asks for; the guest's routes name the stay by its number. */
 export const OrderFields = z.object({
@@ -38,6 +51,8 @@ export const OrderFields = z.object({
 });
 
 interface OrderRequest extends z.infer<typeof OrderFields> {
+  /** The new order's id, so its stock document is named before it is saved. */
+  id: string;
   reservationId: string;
   channel: OrderRow['channel'];
   /** A guest's app sends one, so an order sent twice is one order. */
@@ -223,6 +238,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
   const [saved] = await tx
     .insert(serviceOrders)
     .values({
+      id: request.id,
       orgId: member.orgId,
       propertyId: reservation.propertyId,
       reservationId: reservation.id,
@@ -237,6 +253,9 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       note: request.note,
       channel: request.channel,
       idempotencyKey: request.idempotencyKey,
+      ...(service.kitchenOutletId
+        ? await placeAt(tx, service.kitchenOutletId, { goods: service.goods })
+        : {}),
       createdBy: member.userId,
     })
     .returning(orderColumns);
@@ -267,6 +286,9 @@ export const cancelOrder = async (
     cancelledAt: new Date(),
     cancelReason: reason,
   });
+
+  // The goods it held go back.
+  await touchDoc(tx, serviceOrderDoc(order.id));
 
   const { facts, ...event } = await eventOf(tx, member, cancelled);
 

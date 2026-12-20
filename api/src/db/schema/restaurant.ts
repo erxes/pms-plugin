@@ -20,7 +20,9 @@ import { properties } from './property.ts';
  * A restaurant or bar of a property. It is turned off, never deleted. `quickNotes` are the notes a
  * waiter adds to a line with a tap ("No onion"), in order. Tables are booked within its hours, local
  * times at the property; `closesAt` before `opensAt` closes after midnight, and the same time is open
- * round the clock. A booking lasts `bookingMinutes` unless staff set its end.
+ * round the clock. A booking lasts `bookingMinutes` unless staff set its end. Its goods leave
+ * core's stock at its place: a core branch and department pair (`branchId`, `departmentId`). With
+ * neither it sells from the organisation's only place, until another outlet names one.
  */
 export const outlets = table(
   'outlets',
@@ -34,6 +36,9 @@ export const outlets = table(
     opensAt: text().notNull().default('10:00'),
     closesAt: text().notNull().default('22:00'),
     bookingMinutes: integer().notNull().default(120),
+    /** Core's branch and department (org units), one place, whose stock the outlet sells from. */
+    branchId: text(),
+    departmentId: text(),
   },
   (t) => [
     index('pms_outlets_org_property_idx').on(t.orgId, t.propertyId),
@@ -195,6 +200,8 @@ export const outletItems = table(
     prepMinutes: integer(),
     dietary: text({ enum: DIETARY_TAGS }).array().notNull().default([]),
     price: money().notNull(),
+    /** The product is goods in erxes (`kind`), so selling it takes the outlet's stock. */
+    goods: boolean().notNull().default(false),
     active: boolean().notNull().default(true),
     syncedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

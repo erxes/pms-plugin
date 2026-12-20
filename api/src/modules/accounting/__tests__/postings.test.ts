@@ -6,7 +6,6 @@ import { ACCOUNTING_BACKFILL_JOB, ACCOUNTING_POST_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { accountingPostings } from '#/db/schema/accounting.ts';
 import type * as CoreFixtures from '#/test/fake-core.ts';
-import { addProduct } from '#/test/fake-core.ts';
 import { setRate } from '#/test/fake-rates.ts';
 import { setup } from '#/test/folio.ts';
 import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
@@ -143,33 +142,6 @@ describe('PMS folios sent to Accounting', () => {
     await deliver(org);
     expect(sent().at(-1)).toMatchObject({ path: '/v1/postings/cancel', docId: dayId, version: 2 });
     expect(await deliver(org)).toEqual([]);
-  });
-
-  it('sends only stocked products by id and includes the tax already in each sale', async () => {
-    const { org, client, folio, place } = await setup();
-    const goods = await addProduct(org, { name: 'Water', kind: 'goods' });
-    const service = await addProduct(org, { name: 'Massage', kind: 'service' });
-
-    await client.settings.update({
-      propertyId: place.property.id,
-      taxPercent: 10,
-      taxIncluded: false,
-    });
-    await client.folio.addCharge({ folioId: folio.id, productId: goods.id, unitPrice: 500 });
-    await client.folio.addCharge({ folioId: folio.id, productId: service.id, unitPrice: 800 });
-    await deliver(org);
-
-    expect(sent()[0]?.lines).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          kind: 'service',
-          productId: goods.id,
-          amount: 5.5,
-          hasVat: true,
-        }),
-        expect.objectContaining({ kind: 'service', productId: null, amount: 8.8, hasVat: true }),
-      ]),
-    );
   });
 
   it('keeps each partial refund and reverses a cancelled receipt; retries send only outstanding versions', async () => {

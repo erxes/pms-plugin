@@ -27,6 +27,8 @@ import {
 } from '../models/model.ts';
 import { openCheck, tableAt } from '../services/openCheck.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import { checkDoc } from '../services/stock.ts';
 import { chargedTotal } from '../queries/charged.ts';
 import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts';
 import { chargesOf, dueOf } from '../services/pricing.ts';
@@ -251,6 +253,9 @@ export const voidOpenCheck = async (
     .where(eq(checks.id, check.id));
 
   const voided = await loadCheck(tx, check.id);
+
+  // Its goods go back on the outlet's shelf.
+  await touchDoc(tx, checkDoc(check.id));
 
   // What a voided check held stays on record, with who voided it and why.
   await recordAudit(tx, {

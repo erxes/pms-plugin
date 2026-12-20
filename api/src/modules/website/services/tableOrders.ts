@@ -13,6 +13,9 @@ import { lockFolio, openFolio } from '#/modules/folios/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadPricing } from '#/modules/pricing/evaluate.ts';
 import { fulfilOrder } from '#/modules/restaurant/services/guestOrders.ts';
+import { anyGoods, guestOrderDoc } from '#/modules/restaurant/services/stock.ts';
+import { placeAt } from '#/modules/stock/places.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { priceBasket } from '#/modules/restaurant/services/menuPrices.ts';
 import { priced } from '#/modules/folios/procedures/charges.ts';
@@ -259,12 +262,16 @@ export const quoteOrder = async (
   return { table, lines, total: lines.reduce((sum, line) => sum + line.charge.amount, 0) };
 };
 
-/** The order as priced from the menu now, on a walk-in folio of its own. */
+/**
+ * The order as priced from the menu now, on a walk-in folio of its own, saved as `id`. Unpaid,
+ * it holds its goods for the guest until it lapses.
+ */
 export const placeOrder = async (
   tx: Tx,
   member: PluginMember,
   current: Site,
   input: z.infer<typeof OrderInput>,
+  id: string,
 ) => {
   const key = input.idempotencyKey;
 
@@ -294,6 +301,7 @@ export const placeOrder = async (
   const [saved] = await tx
     .insert(guestOrders)
     .values({
+      id,
       orgId: member.orgId,
       propertyId: table.propertyId,
       outletId: table.outletId,
@@ -304,10 +312,21 @@ export const placeOrder = async (
       note: input.note,
       idempotencyKey: key,
       expiresAt: new Date(Date.now() + PAY_MINUTES * 60_000),
+      ...(await placeAt(tx, table.outletId, {
+        goods: await anyGoods(
+          tx,
+          lines.map((line) => line.itemId),
+        ),
+      })),
     })
     .returning();
 
   const order = found(saved, 'check');
 
-  return total === 0 ? fulfilOrder(tx, member, order) : order;
+  if (total === 0) return fulfilOrder(tx, member, order);
+
+  // A minute after it lapses, the goods it held go back.
+  await touchDoc(tx, guestOrderDoc(order.id), new Date(order.expiresAt.getTime() + 60_000));
+
+  return order;
 };

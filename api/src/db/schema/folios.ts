@@ -13,6 +13,7 @@ import {
 import { base, money, quantity, table } from '../table.ts';
 import { PAYMENT_METHODS, properties } from './property.ts';
 import { reservations } from './reservations.ts';
+import { outlets } from './restaurant.ts';
 
 /** How a folio was paid: the desk's methods, and `ota` for money an OTA took and pays on. */
 export const FOLIO_PAYMENT_METHODS = [...PAYMENT_METHODS, 'ota'] as const;
@@ -91,6 +92,11 @@ export const folioItems = table(
     productId: text(),
     sourceType: text(),
     sourceId: text(),
+    /** A charge for goods took them from this outlet's stock in core (its own stock document). */
+    stockOutletId: text(),
+    /** That outlet's place in core when charged, which the goods left: the outlet may move. */
+    stockBranchId: text(),
+    stockDepartmentId: text(),
     voidedAt: timestamp({ withTimezone: true }),
     voidedBy: text(),
     voidReason: text(),
@@ -107,6 +113,11 @@ export const folioItems = table(
       name: 'pms_folio_items_folio_fk',
       columns: [t.orgId, t.folioId],
       foreignColumns: [folios.orgId, folios.id],
+    }),
+    foreignKey({
+      name: 'pms_folio_items_stock_outlet_fk',
+      columns: [t.orgId, t.stockOutletId],
+      foreignColumns: [outlets.orgId, outlets.id],
     }),
   ],
 );

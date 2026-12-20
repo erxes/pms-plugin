@@ -8,7 +8,6 @@ import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { Section } from '@/settings/components/form/Section.tsx';
-import { useRoles } from '@/settings/hooks/useRoles.ts';
 import { useStaff } from '@/settings/hooks/useStaff.ts';
 import type { StaffRow } from '@/settings/utils/staff.ts';
 
@@ -17,13 +16,11 @@ const NONE = 'none';
 
 const StaffLine = ({
   row,
-  role,
   properties,
   disabled,
   onAssign,
 }: {
   row: StaffRow;
-  role: string | undefined;
   properties: { id: string; name: string; status: string }[];
   disabled: boolean;
   onAssign: (propertyId: string | null) => void;
@@ -37,9 +34,9 @@ const StaffLine = ({
     <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate text-sm font-medium">{row.name}</span>
-        {role && (
+        {row.role && (
           <Badge variant="secondary" translate="no">
-            {t(role)}
+            {t(row.role)}
           </Badge>
         )}
       </div>
@@ -87,7 +84,6 @@ export const StaffAssignments = () => {
   const { readOnly } = useAccess();
 
   const { members, rows, properties, error, loading } = useStaff();
-  const roles = useRoles();
   const assign = useMutation(orpc.staff.assign.mutationOptions(useAfterChange()));
 
   return (
@@ -120,7 +116,6 @@ export const StaffAssignments = () => {
             <StaffLine
               key={row.userId}
               row={row}
-              role={roles.find(({ key }) => key === row.role)?.name}
               properties={properties}
               disabled={readOnly || assign.isPending}
               onAssign={(propertyId) => assign.mutate({ userId: row.userId, propertyId })}

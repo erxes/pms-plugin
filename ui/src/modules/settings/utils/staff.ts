@@ -7,6 +7,7 @@ export type TeamMember = Pick<Member, 'id' | 'fullName' | 'username' | 'email'> 
 export interface StaffRow {
   userId: string;
   name: string;
+  /** The role's name as core's roles list it; its key until that list loads. */
   role: string;
   access: 'all' | 'one' | 'none';
   propertyId: string | null;
@@ -17,12 +18,14 @@ const EVERY_PROPERTY_ROLES = new Set(['owner', 'admin']);
 
 /**
  * Each member with the property they work in. Owners, admins and `allUserIds` (custom roles with
- * `pms.property.all`) work in every property, whatever an assignment says.
+ * `pms.property.all`) work in every property, whatever an assignment says. `roleNames` maps a
+ * role's key (`r_…` for a custom role) to its name.
  */
 export const staffRows = (
   members: TeamMember[],
   assignments: { userId: string; propertyId: string | null }[],
   allUserIds: ReadonlySet<string>,
+  roleNames: ReadonlyMap<string, string>,
 ): StaffRow[] => {
   const assigned = new Map(assignments.map(({ userId, propertyId }) => [userId, propertyId]));
 
@@ -33,7 +36,7 @@ export const staffRows = (
     return {
       userId: member.id,
       name: memberName(member),
-      role: member.role,
+      role: roleNames.get(member.role) ?? member.role,
       access: all ? 'all' : propertyId ? 'one' : 'none',
       propertyId,
     };

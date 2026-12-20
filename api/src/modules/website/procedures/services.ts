@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
@@ -12,11 +13,18 @@ import {
   selectServices,
 } from '#/modules/services/models/model.ts';
 import { servicePrices } from '#/modules/services/services/price.ts';
-import { cancelOrder, OrderFields, placeOrder } from '#/modules/services/services/place.ts';
+import {
+  cancelOrder,
+  OrderFields,
+  placeOrder,
+  serviceOrderDoc,
+  serviceSellsGoods,
+} from '#/modules/services/services/place.ts';
+import { takeFirst } from '#/modules/stock/take.ts';
 import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { ByNumber, ownReservation } from '../rules/own.ts';
-import { guest } from '../middleware/site.ts';
+import { guest, guestCallsCore } from '../middleware/site.ts';
 
 /** How to read a price: its currency, and whether the property's tax is in it or comes on top. */
 const Pricing = z.object({
@@ -163,7 +171,7 @@ const orders = guest()
     );
   });
 
-const order = guest(undefined, true)
+const order = guestCallsCore()
   .route({
     method: 'POST',
     path: '/me/reservations/{number}/orders',
@@ -177,19 +185,27 @@ const order = guest(undefined, true)
     }),
   )
   .output(GuestOrder)
-  .handler(
-    async ({ input: { number, ...request }, context: { tx, customer, member, propertyId } }) => {
-      const reservation = await ownReservation(tx, customer, propertyId, number);
+  .handler(({ input: { number, ...request }, context: { customer, member, propertyId } }) => {
+    const id = randomUUID();
 
-      const placed = await placeOrder(tx, member, {
-        ...request,
-        reservationId: reservation.id,
-        channel: 'guest',
-      });
+    // Goods are held at the service's outlet first: one it has too few of is NO_STOCK.
+    return takeFirst(member.orgId, serviceOrderDoc(id), {
+      at: 'online',
+      goods: (tx) => serviceSellsGoods(tx, request.serviceId),
+      change: async (tx) => {
+        const reservation = await ownReservation(tx, customer, propertyId, number);
 
-      return shown(placed, await pricingOf(tx, reservation));
-    },
-  );
+        const placed = await placeOrder(tx, member, {
+          ...request,
+          id,
+          reservationId: reservation.id,
+          channel: 'guest',
+        });
+
+        return shown(placed, await pricingOf(tx, reservation));
+      },
+    });
+  });
 
 /** A guest takes back an order staff have not taken on yet; after that, they ask the hotel. */
 const cancelOne = guest(undefined, true)

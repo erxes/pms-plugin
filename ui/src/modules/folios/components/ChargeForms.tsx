@@ -31,6 +31,27 @@ const useRoomProducts = (propertyId: string) => {
   return (roomTypes.data?.items ?? []).flatMap((type) => type.productId ?? []);
 };
 
+/** The outlet a goods charge takes its stock from: the minibar, a bar. */
+const StockOutletRow = ({ propertyId }: { propertyId: string }) => {
+  const { t } = useTranslation('pms');
+  const outlets = useQuery(orpc.outlet.list.queryOptions({ input: { propertyId, active: true } }));
+  const rows = outlets.data ?? [];
+
+  return (
+    <RowSelect
+      label={t('Taken from')}
+      icon={FIELD_ICONS.address}
+      name="outletId"
+      options={rows.map((outlet) => outlet.id)}
+      names={Object.fromEntries(rows.map((outlet) => [outlet.id, outlet.name]))}
+      loading={outlets.isPending}
+      placeholder={t('Pick an outlet')}
+      hint={t('stock-outlet-hint', 'Goods leave this outlet’s stock in erxes.')}
+      required
+    />
+  );
+};
+
 export const AddChargeForm = ({ folio, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const add = useMutation(orpc.folio.addCharge.mutationOptions(useAfterSave(done)));
@@ -38,6 +59,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
   const [product, setProduct] = useState<ProductPick | null>(null);
   const listed = product?.currency === folio.currency ? product.price : null;
   const rooms = useRoomProducts(folio.propertyId);
+  const goods = kind === 'service' && product?.kind === 'goods';
 
   const save = (form: FormData) => {
     const price = text(form, 'unitPrice');
@@ -46,6 +68,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
       folioId: folio.id,
       kind,
       productId: kind === 'service' ? (product?.id ?? null) : null,
+      outletId: goods ? optional(form, 'outletId') : null,
       description: kind === 'service' ? undefined : text(form, 'description'),
       quantity: Number(text(form, 'quantity') || '1'),
       unitPrice: price ? fromAmountInput(price, folio.currency) : undefined,
@@ -85,6 +108,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
           required
         />
       )}
+      {goods && <StockOutletRow propertyId={folio.propertyId} />}
       <RowInput
         label={t('Quantity')}
         icon={FIELD_ICONS.number}

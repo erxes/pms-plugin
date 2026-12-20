@@ -5,6 +5,8 @@ export interface ProductPick {
   name: string;
   price: number;
   currency: string | null;
+  /** Goods leave an outlet's stock when sold; services don't. */
+  kind: 'goods' | 'service';
 }
 
 export interface ProductListProps {

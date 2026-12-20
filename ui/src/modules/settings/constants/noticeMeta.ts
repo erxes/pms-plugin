@@ -102,6 +102,11 @@ export const META: Record<NoticeKey, Meta> = {
     label: 'Rooms oversold',
     hint: 'An OTA sold a room that was not free. Move a guest before they arrive.',
   },
+  'pms.stock.below_zero': {
+    label: 'Stock below zero',
+    hint: 'A sale left an outlet with less than none of a product in erxes, as when it sold while erxes could not be reached.',
+    responsible: 'Who manages the outlet',
+  },
   'pms.reminder.today': {
     label: 'Today at the hotel',
     hint: 'At 7:00 hotel time: arrivals, departures and rooms to clean.',
@@ -151,6 +156,7 @@ export const GROUPS: { title: string; notices: NoticeKey[] }[] = [
     title: 'Channels',
     notices: ['pms.channel.failing', 'pms.channel.needs_attention', 'pms.channel.oversold'],
   },
+  { title: 'Stock', notices: ['pms.stock.below_zero'] },
   {
     title: 'Reminders',
     notices: [

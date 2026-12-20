@@ -20,7 +20,8 @@ import {
   lockFolio,
   SYSTEM_SOURCES,
 } from '../models/model.ts';
-import { audit, changed, loadItem } from './charges.ts';
+import { audit, changed, chargeDoc, loadItem } from './charges.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
 
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { folioReason } from '#/manifest/summaries.ts';
@@ -231,11 +232,22 @@ const movePart = async (
       productId: item.productId,
       sourceType: linked ? item.sourceType : null,
       sourceId: linked ? `${item.sourceId}:part:${randomUUID()}` : null,
+      stockOutletId: item.stockOutletId,
+      stockBranchId: item.stockBranchId,
+      stockDepartmentId: item.stockDepartmentId,
       createdBy: member.userId,
     })
     .returning(itemColumns);
 
-  return found(part, 'charge');
+  const moved = found(part, 'charge');
+
+  // Goods split in two leave stock as two documents, the part's and what is left.
+  if (item.stockOutletId) {
+    await touchDoc(tx, chargeDoc(item.id));
+    await touchDoc(tx, chargeDoc(moved.id));
+  }
+
+  return moved;
 };
 
 const transfer = writes(PERMISSIONS.folioAdjust)

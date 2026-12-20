@@ -177,6 +177,13 @@ export const ERRORS = {
   ORDERS_OPEN: { status: 409, data: z.object({ count: z.int() }) },
   KITCHEN_IN_USE: { status: 409, data: z.object({ services: z.int(), orders: z.int() }) },
   EMPTY_CHECK: { status: 409 },
+
+  // Goods: core keeps their stock at each outlet's branch and department.
+  NO_STOCK: { status: 409, data: z.object({ productId: z.string(), name: z.string() }) },
+  NO_STOCK_PLACE: { status: 409, data: z.object({ outletId: z.string(), outlet: z.string() }) },
+  STOCK_OUTLET_REQUIRED: { status: 400 },
+  STOCK_ACCESS: { status: 403 },
+  CHANGED_MEANWHILE: { status: 409 },
   NOTHING_TO_SEND: { status: 409 },
   REASON_REQUIRED: { status: 400 },
   QUANTITY_TOO_BIG: { status: 400, data: z.object({ max: z.int() }) },

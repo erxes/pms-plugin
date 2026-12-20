@@ -10,6 +10,8 @@ import { found } from '#/lib/errors.ts';
 import { websiteMember } from '#/modules/website/middleware/site.ts';
 import { openCheck } from './openCheck.ts';
 import { closeOn } from './settle.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import { guestOrderDoc } from './stock.ts';
 
 /**
  * A paid order becomes a check at its table: its dishes go straight to the kitchen and its
@@ -37,6 +39,9 @@ export const fulfilOrder = async (
       checkId,
       status: 'sent' as const,
       sentAt: now,
+      // Its goods leave where the order held them.
+      branchId: order.branchId,
+      departmentId: order.departmentId,
     })),
   );
 
@@ -51,6 +56,9 @@ export const fulfilOrder = async (
     .set({ status: 'paid', paidAt: order.total > 0 ? now : null, checkId })
     .where(eq(guestOrders.id, order.id))
     .returning();
+
+  // The check takes the goods the order held for the guest: a sale made, so it counts.
+  await touchDoc(tx, guestOrderDoc(order.id));
 
   return found(fulfilled, 'check');
 };

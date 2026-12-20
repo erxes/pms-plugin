@@ -161,6 +161,7 @@ const mn = {
   'Today at the hotel': 'Өнөөдөр буудалд',
   'Not arrived yet': 'Ирээгүй байна',
   'Cleaning overdue': 'Цэвэрлэгээ хоцорсон',
+  'Stock below zero': 'Үлдэгдэл хасах',
 
   ...PERMISSION_TEXTS,
 
@@ -248,6 +249,10 @@ export const NOTICE_TEXTS = {
     '{{ota}}-ийн {{reference}} захиалгад анхаарал хэрэгтэй',
   '{{roomType}} oversold by {{short}}: {{dates}}':
     '{{roomType}} {{short}} өрөөгөөр илүү зарагдлаа: {{dates}}',
+  'Stock below zero: {{product}} at {{outlet}}, {{short}} short':
+    'Үлдэгдэл хасах боллоо: {{product}}, {{outlet}}, {{short}} дутуу',
+  'A sale took more than erxes had. Count the shelf and receive what is there.':
+    'Борлуулалт erxes-д байснаас илүүг авлаа. Тавиураа тоолж, байгааг нь орлогод аваарай.',
 };
 
 export const TRANSLATIONS = {

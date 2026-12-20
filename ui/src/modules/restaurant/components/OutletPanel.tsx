@@ -1,4 +1,6 @@
+import { IconBuildingWarehouse } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
+import { Alert } from 'erxes-ui';
 import type { TRecordDraftProps, TRecordSlotProps } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import {
@@ -22,6 +24,7 @@ import { orpc } from '~/orpc.ts';
 import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
+import { OutletStockRows, stockPlaceOf } from './OutletStockRows.tsx';
 
 export { OutletMenu } from './OutletMenu.tsx';
 
@@ -80,6 +83,7 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
           opensAt: timeOf(form, 'opensAt') ?? outlet.opensAt,
           closesAt: timeOf(form, 'closesAt') ?? outlet.closesAt,
           bookingMinutes: Number(text(form, 'bookingMinutes')) || outlet.bookingMinutes,
+          ...stockPlaceOf(form),
         })
       }
       pending={update.isPending}
@@ -121,6 +125,7 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
         unit={t('min')}
         defaultValue={outlet.bookingMinutes}
       />
+      <OutletStockRows outlet={outlet} />
       <RowSwitch
         label={t('Active')}
         icon={FIELD_ICONS.status}
@@ -132,11 +137,32 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
   );
 };
 
+/** Goods are refused here until the outlet names its own branch or department. */
+const WaitsForPlace = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Alert>
+      <IconBuildingWarehouse aria-hidden />
+      <Alert.Title>
+        {t('outlet-needs-place', 'Pick this outlet’s branch or department')}
+      </Alert.Title>
+      <Alert.Description>
+        {t(
+          'outlet-needs-place-hint',
+          'Another outlet keeps its stock at a branch or department, so this one sells no goods until it names its own.',
+        )}
+      </Alert.Description>
+    </Alert>
+  );
+};
+
 export const OutletDetail = ({ contentId }: TRecordSlotProps) => (
   <Loaded query={useOutlet(contentId)}>
     {(outlet) => (
       <>
         <RecordNotes subject={{ type: 'outlet', id: outlet.id }} propertyId={outlet.propertyId} />
+        {outlet.needsPlace && <WaitsForPlace />}
         <OutletForm key={outlet.updatedAt.toString()} outlet={outlet} />
       </>
     )}
@@ -164,6 +190,7 @@ export const OutletNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
               propertyId: property.id,
               name: text(form, 'name'),
               quickNotes: notesOf(text(form, 'quickNotes')),
+              ...stockPlaceOf(form),
             },
             {
               onSuccess: (outlet) => {
@@ -201,6 +228,7 @@ export const OutletNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
         hint={t('outlet-tables-hint', 'Separate them with commas; 1-12 is tables 1 to 12.')}
       />
       <QuickNotesRow />
+      <OutletStockRows />
     </PanelForm>
   );
 };

@@ -112,6 +112,9 @@ export const checkLines = table(
     sentBy: text(),
     readyAt: timestamp({ withTimezone: true }),
     servedAt: timestamp({ withTimezone: true }),
+    /** The place its goods leave in core, as its outlet's was when added: the outlet may move. */
+    branchId: text(),
+    departmentId: text(),
   },
   (t) => [
     index('pms_check_lines_org_check_idx').on(t.orgId, t.checkId, t.createdAt),

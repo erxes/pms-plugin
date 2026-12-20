@@ -15,7 +15,9 @@ import {
   MTO_PUSH_JOB,
   NOTIFY_JOB,
   PAYMENT_RECEIPT_JOB,
+  PRODUCTS_REFRESH_JOB,
   REMIND_JOB,
+  STOCK_SYNC_JOB,
   VOID_INVOICES_JOB,
 } from '#/core.ts';
 import { asActor } from '#/db/actor.ts';
@@ -47,6 +49,8 @@ import {
 } from '#/modules/sync/copies.ts';
 import { confirmPaidDeposit } from '#/modules/website/services/deposits.ts';
 import { fulfilPaidOrder } from '#/modules/restaurant/services/guestOrders.ts';
+import { sendDoc } from '#/modules/stock/documents.ts';
+import { refreshProducts } from '#/modules/sync/refresh.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),
@@ -252,4 +256,6 @@ const JOBS: Record<
   [CHANNEL_BOOKING_JOB]: takeBooking,
   [CHANNEL_RECONCILE_JOB]: reconcileChannels,
   [MTO_PUSH_JOB]: (orgId) => syncMto(orgId),
+  [STOCK_SYNC_JOB]: sendDoc,
+  [PRODUCTS_REFRESH_JOB]: refreshProducts,
 };
