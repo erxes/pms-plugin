@@ -2,7 +2,9 @@ import { stayingFolio } from './ebarimt.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible } from './screenChecks.ts';
 
-test('a requester can read a pending refund after reload but cannot approve it', async ({
+// The e2e organisation has one member, its owner, so nobody else may decide: the requester
+// approves their own refund, and the record says so.
+test('a requester can read a pending refund after reload and, deciding alone, approve it', async ({
   page,
   pms,
   hotel,
@@ -21,6 +23,11 @@ test('a requester can read a pending refund after reload but cannot approve it',
     action: { type: 'payment.refund', paymentId: payment.id, amount: 3000 },
   });
 
+  await expect(pms.approval.get({ id: request.id })).resolves.toMatchObject({
+    status: 'pending',
+    selfApprovable: true,
+  });
+
   await page.goto(`/pms/approvals?property=${propertyId}`);
   const row = page.getByRole('main').getByRole('row').filter({ hasText: reason });
   await expect(row).toBeVisible();
@@ -31,10 +38,15 @@ test('a requester can read a pending refund after reload but cannot approve it',
   await row.getByText(request.label).click();
   const panel = page.getByRole('complementary').filter({ hasText: reason });
   await expect(panel).toContainText('Хүлээгдэж буй');
-  await expect(panel.getByRole('button', { name: 'Зөвшөөрч гүйцэтгэх' })).toHaveCount(0);
   await expectAccessible(page);
-  await expect(pms.approval.approve({ id: request.id })).rejects.toMatchObject({
-    code: 'OWN_REQUEST',
+  await panel.getByRole('button', { name: 'Зөвшөөрч гүйцэтгэх' }).click();
+  await expect(panel).toContainText('Зөвшөөрсөн');
+  await expect(pms.approval.get({ id: request.id })).resolves.toMatchObject({
+    status: 'approved',
+    requestedBy: request.requestedBy,
+    decidedBy: request.requestedBy,
   });
-  await expect(pms.approval.get({ id: request.id })).resolves.toMatchObject({ status: 'pending' });
+  await expect(pms.folio.get({ id: folio.id })).resolves.toMatchObject({
+    totals: { refunded: 3000 },
+  });
 });

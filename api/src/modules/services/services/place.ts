@@ -11,7 +11,7 @@ import { lockInHouse } from '#/modules/reservations/models/model.ts';
 import { Id, Money, Text } from '#/lib/validation.ts';
 import {
   DurationMinutes,
-  labelOf,
+  summaryOf,
   openOrders,
   orderColumns,
   type OrderRow,
@@ -267,7 +267,7 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
     ...event,
     type: 'pms.service.ordered',
     payload: { ...facts, wantedAt: order.wantedAt?.toISOString() ?? null, note: order.note },
-    summary: labelOf(order),
+    summary: summaryOf(order),
   });
 
   return order;
@@ -296,7 +296,7 @@ export const cancelOrder = async (
     ...event,
     type: 'pms.service.cancelled',
     payload: { ...facts, reason, by },
-    summary: labelOf(cancelled),
+    summary: summaryOf(cancelled),
   });
 
   return cancelled;

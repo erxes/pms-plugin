@@ -33,6 +33,7 @@ import { chargeShortening } from '../services/shorten.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { depositOf } from '../rules/deposit.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { reservationChange } from '#/manifest/summaries.ts';
 
 const ModifyInput = z.object({
   id: Id,
@@ -199,7 +200,12 @@ const modify = writes(PERMISSIONS.reservationManage)
       if (restayed) {
         const { after, fee } = await restay(tx, member, before, { ...changes, waiveFee });
 
-        await announceUpdated(tx, member, { before, after, what: 'stay changed', fee });
+        await announceUpdated(tx, member, {
+          before,
+          after,
+          what: reservationChange('stay changed', {}),
+          fee,
+        });
 
         return after;
       }
@@ -214,7 +220,11 @@ const modify = writes(PERMISSIONS.reservationManage)
 
       const after = found(saved, 'reservation');
 
-      await announceUpdated(tx, member, { before, after, what: 'details changed' });
+      await announceUpdated(tx, member, {
+        before,
+        after,
+        what: reservationChange('details changed', {}),
+      });
 
       return after;
     },
@@ -240,7 +250,12 @@ export const approvedDiscount = async (
     approved: true,
   });
 
-  await announceUpdated(tx, member, { before, after, what: 'discount changed', fee });
+  await announceUpdated(tx, member, {
+    before,
+    after,
+    what: reservationChange('discount changed', {}),
+    fee,
+  });
 
   return after;
 };
@@ -274,7 +289,9 @@ const assignRoom = writes(PERMISSIONS.reservationManage)
     await announceUpdated(tx, member, {
       before,
       after,
-      what: place.room ? `room ${place.room.number} assigned` : 'room unassigned',
+      what: place.room
+        ? reservationChange('room {{room}} assigned', { room: place.room.number })
+        : reservationChange('room unassigned', {}),
     });
 
     return after;

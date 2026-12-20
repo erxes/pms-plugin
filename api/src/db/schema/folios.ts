@@ -51,6 +51,9 @@ export const folios = table(
     status: text({ enum: FOLIO_STATUSES }).notNull().default('open'),
     closedAt: timestamp({ withTimezone: true }),
     closedBy: text(),
+    // What members took off it without an approval: discounts, voids and refunds, which
+    // together stay within the property's approval limit, so splitting one does not pass it.
+    unapprovedReduction: money().notNull().default(0),
   },
   (t) => [
     uniqueIndex('pms_folios_org_property_number_key').on(t.orgId, t.propertyId, t.number),

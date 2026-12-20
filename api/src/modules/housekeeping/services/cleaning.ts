@@ -19,6 +19,7 @@ import {
   Task,
   type TaskRow,
 } from '../models/model.ts';
+import { roomCause, type RoomCause, summary } from '#/manifest/summaries.ts';
 
 /**
  * Moves a room's status for cleaning work, only from the statuses that work may leave: a room a
@@ -27,7 +28,7 @@ import {
 const setRoom = async (
   tx: Tx,
   member: PluginMember,
-  change: { roomId: string; from: RoomStatus[]; status: RoomStatus; reason: string },
+  change: { roomId: string; from: RoomStatus[]; status: RoomStatus; cause: RoomCause },
 ) => {
   const room = await lockRoom(tx, change.roomId);
 
@@ -82,7 +83,7 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
         roomId: task.roomId,
         from: ['vacant_dirty'],
         status: 'vacant_clean',
-        reason: 'Cleaned',
+        cause: roomCause('is vacant and clean: Cleaned', {}),
       });
     }
 
@@ -101,7 +102,7 @@ export const complete = writes(PERMISSIONS.housekeepingWork)
         awaitingInspection: requireInspection,
         completedAt: done.completedAt?.toISOString() ?? null,
       },
-      summary: requireInspection ? 'Cleaned: waiting for inspection' : 'Cleaned',
+      summary: summary(requireInspection ? 'Cleaned: waiting for inspection' : 'Cleaned', {}),
       actorUserId: member.userId,
     });
 
@@ -139,7 +140,7 @@ export const inspect = writes(PERMISSIONS.housekeepingInspect)
       roomId: task.roomId,
       from: ['vacant_dirty', 'vacant_clean'],
       status: 'inspected',
-      reason: 'Cleaned and inspected',
+      cause: roomCause('is inspected: Cleaned and inspected', {}),
     });
 
     return saveTask(tx, task.id, {
@@ -169,7 +170,7 @@ export const reopen = writes(PERMISSIONS.housekeepingInspect)
         roomId: task.roomId,
         from: ['vacant_clean', 'inspected'],
         status: 'vacant_dirty',
-        reason: 'Cleaning reopened',
+        cause: roomCause('is vacant and dirty: Cleaning reopened', {}),
       });
     }
 

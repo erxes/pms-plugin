@@ -25,12 +25,10 @@ serveApi();
 const NO_CONFIG = 'Set up an eBarimt config for this property';
 
 describe('where the payments of a folio are with their eBarimt receipts', () => {
-  it('says at once why a receipt was held back, with the server time', async () => {
+  it('says when a receipt was asked for, with the server time', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const folio = await stayingFolio(client);
-
-    setEbarimtConfigs(org, []);
 
     const payment = await client.payment.record({
       folioId: folio.id,
@@ -52,12 +50,37 @@ describe('where the payments of a folio are with their eBarimt receipts', () => 
     expect(asked.now.getTime()).toBeGreaterThanOrEqual(
       asked.payments[0]?.receiptRequestedAt?.getTime() ?? Infinity,
     );
+  });
+
+  it('says at once that no eBarimt config is on, and asks core for no receipt', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const folio = await stayingFolio(client);
+
+    setEbarimtConfigs(org, []);
+
+    const payment = await client.payment.record({
+      folioId: folio.id,
+      method: 'cash',
+      amount: AMOUNT,
+    });
+
+    const held = {
+      payments: [
+        {
+          id: payment.id,
+          receiptRequestedAt: null,
+          receiptInvoiceId: null,
+          receiptError: NO_CONFIG,
+        },
+      ],
+    };
+
+    await expect(client.receipt.states({ folioId: folio.id })).resolves.toMatchObject(held);
 
     await runQueuedJobs(org);
 
-    await expect(client.receipt.states({ folioId: folio.id })).resolves.toMatchObject({
-      payments: [{ id: payment.id, receiptInvoiceId: null, receiptError: NO_CONFIG }],
-    });
+    await expect(client.receipt.states({ folioId: folio.id })).resolves.toMatchObject(held);
   });
 
   it('is not read in another organisation or without the folio permission', async () => {
@@ -88,17 +111,16 @@ describe('asking for a payment receipt again', () => {
       amount: AMOUNT,
     });
 
-    await runQueuedJobs(org);
-
-    const refused = await paymentOf(client, folio.id, payment.id);
+    expect(await paymentOf(client, folio.id, payment.id)).toMatchObject({
+      receiptRequestedAt: null,
+      receiptError: NO_CONFIG,
+    });
 
     // Still no config: the new ask is stamped and comes back with the same reason.
     const again = await client.receipt.issue({ paymentId: payment.id });
 
     expect(again.receiptError).toBe(NO_CONFIG);
-    expect(again.receiptRequestedAt?.getTime()).toBeGreaterThan(
-      refused?.receiptRequestedAt?.getTime() ?? Infinity,
-    );
+    expect(again.receiptRequestedAt).toBeInstanceOf(Date);
 
     setEbarimtConfigs(org);
 

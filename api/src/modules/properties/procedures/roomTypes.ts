@@ -27,10 +27,12 @@ import { inOrder } from '#/lib/sequence.ts';
 import { productCopy } from '#/modules/sync/copies.ts';
 import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/core-products.ts';
 import { loadProperty } from './properties.ts';
+import { assertOccupancy } from '../rules/guards.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { addRooms, RoomNumbers } from '#/modules/rooms/services/addRooms.ts';
 import { addOpeningPrice } from '#/modules/rates/services/openingPrice.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 export const RoomType = createSelectSchema(roomTypes, { translations: RoomTypeTranslations }).omit({
   orgId: true,
@@ -65,19 +67,6 @@ const codeTaken = (code: string) => (error: unknown) => {
   }
 
   throw error;
-};
-
-const assertOccupancy = (type: {
-  baseOccupancy: number;
-  maxAdults: number;
-  maxOccupancy: number;
-}) => {
-  if (type.baseOccupancy > type.maxOccupancy || type.maxAdults > type.maxOccupancy) {
-    throw fail(
-      'OCCUPANCY_LIMITS',
-      'The base occupancy and the adults must fit in the maximum occupancy',
-    );
-  }
 };
 
 const list = reads(PERMISSIONS.view)
@@ -139,7 +128,7 @@ const insertRoomTypes = async (
     await publishChange(tx, member, {
       entityType: 'room_type',
       entityId: type.id,
-      summary: `${type.name} was added`,
+      summary: summary('{{name}} was added', { name: type.name }),
     });
 
     if (opening?.rooms) await addRooms(tx, member, place, opening.rooms);
@@ -298,7 +287,7 @@ const update = callsCore(PERMISSIONS.propertyManage)
       await publishChange(tx, member, {
         entityType: 'room_type',
         entityId: type.id,
-        summary: `${type.name} was changed`,
+        summary: summary('{{name}} was changed', { name: type.name }),
         changes: fields,
       });
 

@@ -9,6 +9,7 @@ import { roomFolioOf } from '#/modules/folios/services/groups.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { nightCharged } from '../queries/nights.ts';
 import { assertDayOpen } from './close.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 /**
  * Posts a guest's room charge for one night of their stay that has none, at the night's rate, as
@@ -64,7 +65,7 @@ export const postNight = async (
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Room night of ${day} posted`,
+    reason: folioReason('Room night of {{date}} posted', { date: day }),
     actorUserId: member.userId,
   });
 

@@ -3,7 +3,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { properties, roomBlocks, rooms } from '#/db/schema/property.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { announce, blockColumns, orderLetGo, releaseBlock } from '../procedures/blocks.ts';
+import {
+  announce,
+  blockColumns,
+  blockedCause,
+  orderLetGo,
+  releaseBlock,
+} from '../procedures/blocks.ts';
 import { roomColumns } from './status.ts';
 
 const MOST = 200;
@@ -35,7 +41,13 @@ const startDue = async (tx: Tx, orgId: string, property: Property, today: string
     await announce(
       tx,
       { orgId, userId: null },
-      { room, from: room.status, to: block.kind, reason: block.reason || 'Blocked' },
+      {
+        room,
+        from: room.status,
+        to: block.kind,
+        cause: blockedCause(block),
+        reason: block.reason,
+      },
     );
   });
 

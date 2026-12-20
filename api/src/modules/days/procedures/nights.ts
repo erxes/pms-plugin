@@ -11,7 +11,7 @@ const nights = reads(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
     summary:
-      'The rooms guests stayed in on a property’s YYYY-MM-DD, by room: the guest, what the rate charges for the night and the room charge posted for it in minor units (null: none), and whether it is posted, differs or missing',
+      'The rooms guests stayed in on a property’s YYYY-MM-DD, by room: the guest, what the rate charges for the night and the room charge posted for it in minor units (null: none), and whether it is posted, differs, missing or an overstay (a night past check-out, with no rate)',
   })
   .input(z.object({ propertyId: Id, day: Day }))
   .output(z.array(NightPosting))

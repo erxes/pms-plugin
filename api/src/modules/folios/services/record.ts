@@ -14,13 +14,14 @@ import {
   type FolioRow,
   paymentColumns,
 } from '../models/model.ts';
-import { closeAfterPayment } from './groups.ts';
+import { closeIfFinished } from './groups.ts';
 import { announcePayment } from './announce.ts';
 import { balanceChanged } from './balances.ts';
 import { voidPendingInvoices } from './invoices.ts';
 import { queuePaymentReceipt } from './paymentReceipts.ts';
 import { refundShare } from './refundShare.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
 
@@ -65,6 +66,14 @@ export interface Saved extends Omit<Recorded, 'method'> {
   foreign?: Foreign;
 }
 
+const RECORDED = {
+  cash: 'Payment recorded (cash)',
+  card: 'Payment recorded (card)',
+  bank_transfer: 'Payment recorded (bank transfer)',
+  other: 'Payment recorded (other)',
+  ota: 'Payment recorded (ota)',
+} as const satisfies Record<Saved['method'], string>;
+
 /** The payment one idempotency key already recorded on a folio, if any. */
 export const recordedFor = async (tx: Tx, folioId: string, idempotencyKey: string | undefined) => {
   if (!idempotencyKey) return undefined;
@@ -86,6 +95,8 @@ export const recordedFor = async (tx: Tx, folioId: string, idempotencyKey: strin
 export interface ReceiptOptions {
   receiptGroupId?: string | undefined;
   queueReceipt?: boolean;
+  /** False when core issues no receipt for the folio: the row says why and nothing is queued. */
+  issues?: boolean;
   /** The cash shift the money lands on, when the property uses shifts. */
   shift?: ShiftRef | null;
 }
@@ -148,7 +159,7 @@ export const savePayment = async (
   member: PluginMember,
   folio: FolioRow,
   input: Saved,
-  { receiptGroupId, queueReceipt = true, shift }: ReceiptOptions = {},
+  { receiptGroupId, queueReceipt = true, issues = true, shift }: ReceiptOptions = {},
 ) => {
   assertOpen(folio);
 
@@ -179,12 +190,12 @@ export const savePayment = async (
   if (shift) await moveTakings(tx, member, shift, input, payment.id);
 
   if (queueReceipt) {
-    await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId);
+    await queuePaymentReceipt(tx, member.orgId, payment.receiptGroupId, issues);
   }
 
   const { balance } = await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Payment recorded (${input.method.replace('_', ' ')})`,
+    reason: folioReason(RECORDED[input.method], {}),
     actorUserId: member.userId,
   });
 
@@ -193,7 +204,7 @@ export const savePayment = async (
   // A website booking's deposit sent by bank transfer, now recorded: it is booked, as when paid online.
   await confirmIfDepositPaid(tx, member.orgId, folio.id);
 
-  await closeAfterPayment(tx, folio, member.userId);
+  await closeIfFinished(tx, folio, member.userId);
 
   await announcePayment(tx, folio, payment, {
     orgId: member.orgId,
@@ -259,9 +270,11 @@ export const refundPayment = async (
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Payment refunded: ${input.reason}`,
+    reason: folioReason('Payment refunded: {{reason}}', { reason: input.reason }),
     actorUserId: member.userId,
   });
+  // Paid back to zero, as a payment that settles it: a walk-in bill or an ended stay's folio closes.
+  await closeIfFinished(tx, folio, member.userId);
   await announcePayment(tx, folio, refunded, {
     orgId: member.orgId,
     receivedBy: payment.createdBy,

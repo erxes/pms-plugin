@@ -18,6 +18,7 @@ const STATUS_BADGES = {
   posted: 'secondary',
   differs: 'warning',
   missing: 'destructive',
+  overstay: 'warning',
 } as const;
 
 const useStatusText = () => {
@@ -28,6 +29,7 @@ const useStatusText = () => {
       posted: t('Posted'),
       differs: t('night-differs', 'Not the rate'),
       missing: t('night-missing', 'Not posted'),
+      overstay: t('Overstay'),
     })[status];
 };
 
@@ -95,15 +97,19 @@ const NightRow = ({
 
 /**
  * The room charges of the audited night: each occupied room with the charge posted for it and
- * its rate, the missing and the differing first marked. A missing night is posted here once.
+ * its rate, the missing and the differing marked. A missing night is posted here once. A night
+ * stayed past check-out is marked an overstay: it has no rate to post until the stay is extended.
  */
 export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const nights = useQuery(orpc.day.nights.queryOptions({ input: { propertyId, day: audit.day } }));
   const rows = nights.data ?? [];
-  const wrong = rows.filter((night) => night.status !== 'posted').length;
-  const canPost = !audit.close && can('pms.folio.charge');
+  const canPost = !audit.locked && can('pms.folio.charge');
+
+  const wrong = rows.filter(
+    (night) => night.status === 'missing' || night.status === 'differs',
+  ).length;
 
   const overstayed = audit.checks.some(
     (check) => check.kind === 'pending_departures' && check.count > 0,

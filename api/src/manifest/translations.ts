@@ -1,5 +1,6 @@
 import type { PluginTranslations } from '@erxes/core-contract';
 import { PERMISSION_TEXTS } from './permissionTexts.ts';
+import { SUMMARY_TEXTS } from './summaries.ts';
 
 /**
  * The manifest's words in Mongolian, keyed by their English (the manifest's `translations`):
@@ -12,7 +13,7 @@ const mn = {
   PMS: 'PMS',
   'Property management': 'Зочид буудлын удирдлага',
   'Post folio sales, payments and refunds to the ledger':
-    'Фолионы борлуулалт, төлбөр, буцаалтыг нягтлан бодох бүртгэлд тусгах',
+    'Фолиогийн борлуулалт, төлбөр, буцаалтыг нягтлан бодох бүртгэлд тусгах',
   'Properties, rooms, rates, reservations, stays, housekeeping, maintenance and folios':
     'Буудал, өрөө, үнэ, захиалга, байрлалт, өрөө цэвэрлэгээ, засвар үйлчилгээ ба фолио',
   Reservation: 'Захиалга',
@@ -149,7 +150,7 @@ const mn = {
   'New reservation': 'Шинэ захиалга',
   'Reservation changed': 'Захиалга өөрчлөгдсөн',
   'Paid, but no room free': 'Төлсөн ч сул өрөө алга',
-  'Rooms running out': 'Өрөө дуусч байна',
+  'Rooms running out': 'Өрөө дуусаж байна',
   'Sold out': 'Бүх өрөө зарагдсан',
   'Cleaning task given': 'Цэвэрлэгээний даалгавар өгсөн',
   'Room ready to inspect': 'Өрөө шалгалтад бэлэн',
@@ -249,4 +250,6 @@ export const NOTICE_TEXTS = {
     '{{roomType}} {{short}} өрөөгөөр илүү зарагдлаа: {{dates}}',
 };
 
-export const TRANSLATIONS = { mn: { ...mn, ...NOTICE_TEXTS } } satisfies PluginTranslations;
+export const TRANSLATIONS = {
+  mn: { ...mn, ...NOTICE_TEXTS, ...SUMMARY_TEXTS },
+} satisfies PluginTranslations;

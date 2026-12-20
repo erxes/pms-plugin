@@ -314,7 +314,7 @@ export const manifest = {
     permission(
       P.approvalDecide,
       'Approve or reject refunds, voids and discounts above the property’s limit',
-      'Approving one does it; a member never approves their own request',
+      'Approving one does it; a member approves their own request only when nobody else in the property may',
     ),
     permission(P.folioClose, 'Close and reopen folios'),
     permission(P.paymentManage, 'Ask for payments, record and refund them'),

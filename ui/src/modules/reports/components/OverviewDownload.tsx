@@ -23,16 +23,16 @@ export const OverviewDownload = ({ summary }: { summary: Summary }) => {
     [room, t('RevPAR'), reportAmount(total.revPar, currency), currency],
     [room, t('Room revenue'), reportAmount(total.roomRevenue, currency), currency],
     ...summary.channels.flatMap((channel) => [
-      [label(channel.channel), t('Reservations'), channel.reservations, null],
+      [label(channel.channel), t('Arrivals'), channel.reservations, null],
       [label(channel.channel), t('Nights'), channel.nights, null],
-      [label(channel.channel), t('Room revenue'), reportAmount(channel.amount, currency), currency],
+      [
+        label(channel.channel),
+        t('report-channel-total', 'Booked for arrivals'),
+        reportAmount(channel.amount, currency),
+        currency,
+      ],
     ]),
-    ...summary.statuses.map(({ key, count }) => [
-      t('Reservations by status'),
-      label(key),
-      count,
-      null,
-    ]),
+    ...summary.statuses.map(({ key, count }) => [t('Arrivals by status'), label(key), count, null]),
     ...summary.revenue.map(({ source, amount }) => [
       t('Revenue by source'),
       label(source),

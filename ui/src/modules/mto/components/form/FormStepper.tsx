@@ -36,7 +36,7 @@ const StepDot = ({ index, state }: { index: number; state: StepState }) => (
       state === 'done' && 'border-success bg-success text-white',
       state === 'current' &&
         'border-primary bg-primary text-primary-foreground ring-4 ring-primary/20',
-      state === 'issue' && 'border-destructive bg-background text-destructive',
+      state === 'issue' && 'border-destructive bg-background text-destructive-text',
       state === 'idle' &&
         'border-border bg-background text-muted-foreground group-hover:border-primary/50',
     )}
@@ -79,7 +79,7 @@ const StepItem = ({
             'line-clamp-2 text-xs leading-tight',
             state === 'done' && 'font-medium text-success-text',
             state === 'current' && 'font-semibold text-foreground',
-            state === 'issue' && 'font-medium text-destructive',
+            state === 'issue' && 'font-medium text-destructive-text',
             state === 'idle' && 'text-muted-foreground',
           )}
         >

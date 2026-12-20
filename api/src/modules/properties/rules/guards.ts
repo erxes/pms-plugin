@@ -147,3 +147,17 @@ export const assertNoHistory = async (tx: Tx, property: Place) => {
     );
   }
 };
+
+/** A room type's base occupancy and adults fit in its maximum occupancy. */
+export const assertOccupancy = (type: {
+  baseOccupancy: number;
+  maxAdults: number;
+  maxOccupancy: number;
+}) => {
+  if (type.baseOccupancy > type.maxOccupancy || type.maxAdults > type.maxOccupancy) {
+    throw fail(
+      'OCCUPANCY_LIMITS',
+      'The base occupancy and the adults must fit in the maximum occupancy',
+    );
+  }
+};

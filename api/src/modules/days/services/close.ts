@@ -150,6 +150,7 @@ export const figuresOf = async (tx: Tx, property: Property, day: string, rules: 
   return {
     rooms: rooms?.available ?? 0,
     sold: rooms?.sold ?? 0,
+    overstays: rooms?.overstays ?? 0,
     roomRevenue: Math.round(rooms?.roomRevenue ?? 0),
     revenue: charged?.amount ?? 0,
     paid: paid?.amount ?? 0,

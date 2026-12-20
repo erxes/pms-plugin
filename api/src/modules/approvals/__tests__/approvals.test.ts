@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { auditsOf } from '#/test/folio.ts';
+import { addMember } from '#/test/fake-team.ts';
 import {
   ALL,
   type Client,
@@ -166,10 +168,12 @@ describe('approvals', () => {
     expect(items.find((item) => item.id === charge.id)?.voidedAt).toBeInstanceOf(Date);
   });
 
-  it('refuses to approve one’s own request', async () => {
+  it('refuses to approve one’s own request while another member here may', async () => {
     const org = newOrg();
     const desk = clientAs(org, ALL, 'desk');
     const { propertyId, folioId, payment } = await paidStay(desk);
+
+    addMember(org, 'manager', 'manager', true, [PERMISSIONS.approvalDecide]);
 
     const asked = await desk.approval.request({
       requestId: crypto.randomUUID(),
@@ -178,10 +182,79 @@ describe('approvals', () => {
       action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
     });
 
+    await expect(desk.approval.get({ id: asked.id })).resolves.toMatchObject({
+      selfApprovable: false,
+    });
     await expect(desk.approval.approve({ id: asked.id })).rejects.toMatchObject({
       code: 'OWN_REQUEST',
     });
     expect(await refunded(desk, folioId)).toBe(0);
+  });
+
+  it('lets the only member here who may decide approve their own request, on record', async () => {
+    const org = newOrg();
+    const desk = clientAs(org, ALL, 'desk');
+    const { propertyId, folioId, payment } = await paidStay(desk);
+
+    // Neither decides here: one has left, the other works in another property.
+    addMember(org, 'former', 'manager', false, [PERMISSIONS.approvalDecide]);
+    addMember(org, 'elsewhere', 'member', true, [PERMISSIONS.approvalDecide]);
+    await desk.staff.assign({ userId: 'elsewhere', propertyId: (await hotel(desk)).property.id });
+
+    const asked = await desk.approval.request({
+      requestId: crypto.randomUUID(),
+      propertyId,
+      reason: 'Paid twice',
+      action: { type: 'payment.refund', paymentId: payment.id, amount: NIGHT },
+    });
+
+    await expect(desk.approval.get({ id: asked.id })).resolves.toMatchObject({
+      selfApprovable: true,
+    });
+    await expect(desk.approval.approve({ id: asked.id })).resolves.toMatchObject({
+      status: 'approved',
+      requestedBy: 'desk',
+      decidedBy: 'desk',
+    });
+    expect(await refunded(desk, folioId)).toBe(NIGHT);
+    await expect(auditsOf(org, 'pms.approval.approved')).resolves.toMatchObject([
+      { changes: { requestedBy: 'desk', selfApproved: true, reason: 'Paid twice' } },
+    ]);
+  });
+
+  it('counts what was taken off a folio, so splitting it still asks', async () => {
+    const client = clientAs(newOrg());
+    const { folioId, payment } = await paidStay(client);
+    const part = LIMIT / 2;
+
+    await client.payment.refundRecorded({
+      paymentId: payment.id,
+      amount: part,
+      reason: 'Paid twice',
+    });
+    await client.folio.adjust({ folioId, kind: 'discount', description: 'Noise', amount: part });
+
+    await expect(
+      client.folio.adjust({ folioId, kind: 'discount', description: 'Noise', amount: 1 }),
+    ).rejects.toMatchObject({
+      code: 'APPROVAL_REQUIRED',
+      data: { limit: LIMIT, amount: LIMIT + 1 },
+    });
+    await expect(
+      client.payment.refundRecorded({ paymentId: payment.id, amount: 1, reason: 'Paid twice' }),
+    ).rejects.toMatchObject({ code: 'APPROVAL_REQUIRED' });
+
+    // Another folio starts from nothing, and a charge put back on this one takes nothing off.
+    const other = await paidStay(client);
+
+    await client.folio.adjust({
+      folioId: other.folioId,
+      kind: 'discount',
+      description: 'Noise',
+      amount: LIMIT,
+    });
+    await client.folio.adjust({ folioId, description: 'Minibar missed', amount: 5_000 });
+    expect(await refunded(client, folioId)).toBe(part);
   });
 
   it('needs pms.approval.decide to approve', async () => {

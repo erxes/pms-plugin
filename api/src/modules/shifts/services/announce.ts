@@ -8,6 +8,7 @@ import type { ForeignCount } from '#/db/schema/shifts.ts';
 import { found } from '#/lib/errors.ts';
 import { majorAmount } from '#/lib/money.ts';
 import type { Shift } from '../models/model.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 type DescribedShift = z.infer<typeof Shift>;
 
@@ -51,7 +52,7 @@ export const announceOpened = async (tx: Tx, member: PluginMember, shift: Descri
   await publishEvent(tx, {
     ...event,
     type: 'pms.cash_shift.opened',
-    summary: `Shift opened on ${shift.drawerName}`,
+    summary: summary('Shift opened on {{drawer}}', { drawer: shift.drawerName }),
     payload: {
       ...payload,
       expected: shift.openingExpected,
@@ -74,7 +75,10 @@ export const announceCashMoved = async (
   await publishEvent(tx, {
     ...event,
     type: 'pms.cash_shift.cash_moved',
-    summary: `Cash ${move.direction === 'in' ? 'put into' : 'taken out of'} ${shift.drawerName}`,
+    summary: summary(
+      move.direction === 'in' ? 'Cash put into {{drawer}}' : 'Cash taken out of {{drawer}}',
+      { drawer: shift.drawerName },
+    ),
     payload: { ...payload, ...move, currency: move.currency ?? payload.currency },
   });
 };
@@ -87,7 +91,7 @@ export const announceClosed = async (tx: Tx, member: PluginMember, shift: Descri
   await publishEvent(tx, {
     ...event,
     type: 'pms.cash_shift.closed',
-    summary: `Shift closed on ${shift.drawerName}`,
+    summary: summary('Shift closed on {{drawer}}', { drawer: shift.drawerName }),
     payload: {
       ...payload,
       expected,

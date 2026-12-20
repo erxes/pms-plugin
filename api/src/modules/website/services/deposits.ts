@@ -8,6 +8,7 @@ import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { confirmReservation, payloadOf, placeOf } from '#/modules/reservations/services/place.ts';
 import { websiteMember } from '../middleware/site.ts';
 import { isConflict } from '#/lib/errors.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 /**
  * A website booking waits, pending, for its deposit. Once the folio has it, the
@@ -50,7 +51,9 @@ export const confirmIfDepositPaid = async (tx: Tx, orgId: string, folioId: strin
       entityId: reservation.id,
       customerId: reservation.customerId,
       payload: payloadOf(reservation),
-      summary: `Reservation ${reservation.number}: deposit paid, but no room is free`,
+      summary: summary('Reservation {{number}}: deposit paid, but no room is free', {
+        number: reservation.number,
+      }),
       actorUserId: WEBSITE_ACTOR,
       dedupeKey: `unplaced:${reservation.id}`,
     });

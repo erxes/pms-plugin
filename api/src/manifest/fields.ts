@@ -59,12 +59,12 @@ export const CONFIRMED_FIELDS = [
   field('nightCount', 'Nights', 'number'),
 ];
 
-export const ENDED_FIELDS = [
-  ...RESERVATION_FIELDS,
-  REASON,
-  field('fee', 'Fee', 'number'),
-  field('refundDue', 'Refund due', 'number'),
-];
+const ENDED_MONEY = [field('fee', 'Fee', 'number'), field('refundDue', 'Refund due', 'number')];
+
+// A no-show has no reason to give: the guest did not come.
+export const NO_SHOW_FIELDS = [...RESERVATION_FIELDS, ...ENDED_MONEY];
+
+export const CANCELLED_FIELDS = [...RESERVATION_FIELDS, REASON, ...ENDED_MONEY];
 
 export const HOLD_FIELDS = [
   field('holdId', 'Hold'),

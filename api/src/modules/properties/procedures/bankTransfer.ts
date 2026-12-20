@@ -7,6 +7,7 @@ import { found } from '#/lib/errors.ts';
 import { writes } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { BankTransferInput } from '../rules/bankTransfer.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const accountColumns = {
   on: properties.bankTransferOn,
@@ -66,7 +67,7 @@ const setBankTransfer = writes(PERMISSIONS.settingsManage)
     await publishChange(tx, member, {
       entityType: 'property',
       entityId: propertyId,
-      summary: `${name}'s bank transfer account was changed`,
+      summary: summary("{{name}}'s bank transfer account was changed", { name }),
       changes: after,
     });
 

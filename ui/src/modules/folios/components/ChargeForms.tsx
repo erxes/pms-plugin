@@ -13,6 +13,7 @@ import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useChargeName } from '@/folios/hooks/useChargeName.ts';
 import { useFolioName } from './StayFolios.tsx';
+import { transferTargets } from '@/folios/utils/transferTargets.ts';
 import { ProductField } from '@/folios/ProductField.tsx';
 import type { ProductPick } from '@/folios/types/productPicker.ts';
 import type { Item } from '@/folios/types/folio.ts';
@@ -265,15 +266,15 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
     }),
   );
 
-  // The stay's own folios come first, by the names the desk gave them.
-  const stay = folio.stayFolios.filter((other) => other.id !== folio.id && !other.closedAt);
-  const names = new Map(stay.map((other) => [other.id, folioName(other)]));
+  const targets = transferTargets(folio, folios.data?.items ?? [], {
+    stayName: folioName,
+    room: (number) => t('Room {{number}}', { number }),
+    master: t('Master folio'),
+    walkIn: t('Walk-in'),
+  });
 
-  for (const other of folios.data?.items ?? []) {
-    if (other.id !== folio.id && other.currency === folio.currency && !names.has(other.id)) {
-      names.set(other.id, `${other.number} · ${other.customerName ?? other.groupName ?? ''}`);
-    }
-  }
+  // The stay's own folio leads when there is one; another guest's is never picked for the desk.
+  const stayTarget = targets.find(([id]) => folio.stayFolios.some((other) => other.id === id));
 
   return (
     <PanelForm
@@ -299,9 +300,9 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         label={t('To folio')}
         icon={FIELD_ICONS.folio}
         name="toFolioId"
-        options={[...names.keys()]}
-        names={Object.fromEntries(names)}
-        defaultValue={stay[0]?.id}
+        options={targets.map(([id]) => id)}
+        names={Object.fromEntries(targets)}
+        defaultValue={stayTarget?.[0]}
         loading={folios.isPending}
         required
       />

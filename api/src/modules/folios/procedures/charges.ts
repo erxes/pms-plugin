@@ -32,7 +32,9 @@ import { type ChargeRoute, routed } from '../services/routing.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
-import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { type FolioReason, folioReason } from '#/manifest/summaries.ts';
+import { lineChanged } from '../services/reasons.ts';
 
 /** A charge for goods is one core stock document: what it took from its outlet. */
 export const chargeDoc = (itemId: string): StockDoc => ({ docType: 'folioCharge', docId: itemId });
@@ -54,7 +56,7 @@ export const audit = (
     changes: entry.changes,
   });
 
-export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
+export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: FolioReason) =>
   balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 
 const ChargeInput = Within.extend({
@@ -186,7 +188,7 @@ export const postCharge = async (
   // minibar at check-out).
   if (posted.stockOutletId) await touchDoc(tx, chargeDoc(posted.id));
 
-  await changed(tx, member, folio, `${charge.description} added`);
+  await changed(tx, member, folio, folioReason('{{line}} added', { line: charge.description }));
 
   return posted;
 };
@@ -238,6 +240,22 @@ type AdjustInput = z.infer<typeof AdjustInput>;
 export const adjustmentOf = (input: Pick<AdjustInput, 'kind' | 'amount'>) =>
   input.kind === 'discount' ? -Math.abs(input.amount) : input.amount;
 
+/**
+ * An adjustment's line at the property's tax, as the charge it corrects was priced: one that
+ * lowers the balance takes the tax off with it.
+ */
+export const adjustmentLine = (
+  rules: Pick<Rules, 'taxPercent' | 'taxIncluded'>,
+  input: Pick<AdjustInput, 'kind' | 'amount'>,
+) => {
+  const signed = adjustmentOf(input);
+  const { taxAmount, amount } = priced(rules, 1, Math.abs(signed));
+
+  return signed < 0
+    ? { unitPrice: signed, taxAmount: -taxAmount, amount: -amount }
+    : { unitPrice: signed, taxAmount, amount };
+};
+
 /** Posts an adjustment line; `approved` skips the approval limit, as approving one does. */
 export const postAdjustment = async (
   tx: Tx,
@@ -246,26 +264,25 @@ export const postAdjustment = async (
   approved = false,
 ) => {
   const folio = await lockFolio(tx, input.folioId);
-  const { today } = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
-  const amount = adjustmentOf(input);
+  const rules = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
+  const line = adjustmentLine(rules, input);
 
-  if (!approved && amount < 0) await assertWithinLimit(tx, folio.propertyId, -amount);
+  if (!approved && line.amount < 0) await takeOffWithinLimit(tx, folio, -line.amount);
 
   const [item] = await postItems(tx, member, folio, [
-    {
-      kind: input.kind,
-      description: input.description,
-      serviceDate: today,
-      unitPrice: amount,
-      amount,
-    },
+    { kind: input.kind, description: input.description, serviceDate: rules.today, ...line },
   ]);
 
-  await changed(tx, member, folio, `${input.description} (${input.kind})`);
+  await changed(
+    tx,
+    member,
+    folio,
+    folioReason(`{{line}} (${input.kind})`, { line: input.description }),
+  );
   await audit(tx, member, {
     folio,
     action: 'pms.folio.adjusted',
-    changes: { kind: input.kind, description: input.description, amount },
+    changes: { kind: input.kind, description: input.description, amount: line.amount },
   });
 
   return found(item, 'charge');
@@ -314,7 +331,7 @@ export const voidCharge = async (
 
   if (item.voidedAt) return item;
 
-  if (!approved && item.amount > 0) await assertWithinLimit(tx, folio.propertyId, item.amount);
+  if (!approved && item.amount > 0) await takeOffWithinLimit(tx, folio, item.amount);
 
   await assertDayOpen(tx, folio.propertyId, item.serviceDate);
 
@@ -323,7 +340,7 @@ export const voidCharge = async (
   // Goods charged by mistake go back on their outlet's shelf.
   if (item.stockOutletId) await touchDoc(tx, chargeDoc(item.id));
 
-  await changed(tx, member, folio, `${item.description} voided`);
+  await changed(tx, member, folio, lineChanged(item, ' voided'));
   await audit(tx, member, {
     folio,
     action: 'pms.folio.item_voided',

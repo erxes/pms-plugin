@@ -1,4 +1,3 @@
-import { foreignLeft } from '@pms/api/foreign-cash';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
 import { fromAmountInput, toAmountInput } from 'erxes-ui';
@@ -15,7 +14,7 @@ import { orpc } from '~/orpc.ts';
 import { ReasonRow } from './ChargeForms.tsx';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { FormProps } from '@/folios/types/paymentForm.ts';
-import { amountOf } from '@/folios/utils/paymentValues.ts';
+import { amountOf, refundOffer } from '@/folios/utils/paymentValues.ts';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
 
 const PaymentRow = ({ payment, currency }: { payment: Payment; currency: string }) => {
@@ -80,12 +79,7 @@ const refundValues = (payment: Payment, folio: FormProps['folio']) => {
   const currency = foreign?.currency ?? folio.currency;
   // Money taken at the desk goes back at the desk: the refund is recorded, not sent anywhere.
   const recorded = payment.method !== 'invoice';
-
-  const left = foreign ? foreignLeft(foreign) : payment.paidAmount - payment.refundedAmount;
-
-  // A guest who overpaid is offered what they are owed, else what the payment still holds.
-  const owed = -folio.totals.balance;
-  const offered = recorded && !foreign && owed > 0 ? Math.min(left, owed) : left;
+  const { left, offered } = refundOffer(payment, folio.totals.balance);
   const paidBy = pick(RECORDED_METHODS, payment.method, 'cash');
 
   return { recorded, currency, foreign, left, offered, paidBy };
@@ -144,7 +138,7 @@ export const RefundForm = ({ payment, folio, done }: RefundProps) => {
         name="amount"
         required={recorded}
         max={toAmountInput(left, currency)}
-        defaultValue={toAmountInput(offered, currency)}
+        defaultValue={offered > 0 ? toAmountInput(offered, currency) : undefined}
         hint={
           recorded
             ? t(

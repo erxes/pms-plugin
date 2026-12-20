@@ -16,7 +16,7 @@ import type { Column } from '@/reports/types/table.ts';
 import { sumOf, shareOf } from '@/reports/utils/totals.ts';
 import { DataList, shareColumn } from './DataList.tsx';
 import { RoomFigures } from './ReportFigures.tsx';
-import { columnsOf, Count, type Row, Tone } from './ReportTables.tsx';
+import { columnsOf, Count, countCell, type Row } from './ReportTables.tsx';
 
 const Trend = lazy(() =>
   import('./DailyTrend.tsx').then(({ DailyTrend }) => ({ default: DailyTrend })),
@@ -84,15 +84,19 @@ const Demand = ({ row }: { row: ForecastRow }) => {
 };
 
 const dayColumnsOf = (currency: string, t: (key: string) => string): Column<ForecastRow>[] => {
-  const count = (pick: (row: ForecastRow) => number) => (row: ForecastRow) => (
-    <Tone row={row}>
-      <Count value={pick(row)} />
-    </Tone>
-  );
-
   // A night's RevPAR is its occupancy times its ADR, so the nights leave it to the headline.
+  // The nights ahead have no guest staying past check-out yet.
   return [
-    ...columnsOf<ForecastRow>(currency, t('Total')).filter((column) => column.header !== 'RevPAR'),
+    ...columnsOf<ForecastRow>(currency, t('Total')).filter(
+      (column) => column.header !== 'RevPAR' && column.header !== 'Overstays',
+    ),
+    {
+      header: 'Tentative',
+      align: 'end',
+      size: 112,
+      csv: (row) => row.tentative,
+      cell: countCell((row: ForecastRow) => row.tentative),
+    },
     {
       header: 'Demand',
       csv: (row) => {
@@ -108,21 +112,21 @@ const dayColumnsOf = (currency: string, t: (key: string) => string): Column<Fore
       align: 'end',
       size: 96,
       csv: (row) => row.pickedUp,
-      cell: count((row) => row.pickedUp),
+      cell: countCell((row: ForecastRow) => row.pickedUp),
     },
     {
       header: 'Cancelled this week',
       align: 'end',
       size: 96,
       csv: (row) => row.cancelled,
-      cell: count((row) => row.cancelled),
+      cell: countCell((row: ForecastRow) => row.cancelled),
     },
     {
       header: 'Same night last year',
       align: 'end',
       size: 104,
       csv: (row) => row.lastYear,
-      cell: count((row) => row.lastYear),
+      cell: countCell((row: ForecastRow) => row.lastYear),
     },
   ];
 };
@@ -131,6 +135,7 @@ const dayColumnsOf = (currency: string, t: (key: string) => string): Column<Fore
 export const roomTypeTotal = (rows: RoomTypeRow[]): RoomTypeRow => {
   const available = sumOf(rows, (row) => row.available);
   const sold = sumOf(rows, (row) => row.sold);
+  const overstays = sumOf(rows, (row) => row.overstays);
   const roomRevenue = sumOf(rows, (row) => row.roomRevenue);
 
   return {
@@ -140,9 +145,10 @@ export const roomTypeTotal = (rows: RoomTypeRow[]): RoomTypeRow => {
     outOfOrder: sumOf(rows, (row) => row.outOfOrder),
     available,
     sold,
+    overstays,
     roomRevenue,
     occupancy: shareOf(sold, available),
-    adr: sold > 0 ? Math.round(roomRevenue / sold) : null,
+    adr: sold > overstays ? Math.round(roomRevenue / (sold - overstays)) : null,
   };
 };
 
@@ -263,7 +269,9 @@ export const ForecastReport = ({ propertyId, days }: { propertyId: string; days:
   }
 
   const { total } = forecast.data;
-  const booked = total.sold + total.pickedUp + total.cancelled + total.lastYear > 0;
+
+  const booked =
+    total.sold + total.tentative + total.pickedUp + total.cancelled + total.lastYear > 0;
 
   return (
     <div className="flex flex-col gap-4">

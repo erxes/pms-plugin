@@ -41,6 +41,8 @@ const Facts = z
     checkIn: z.string(),
     checkOut: z.string(),
     nights: z.array(z.string()),
+    closedThrough: z.string().nullable(),
+    reservations: z.number(),
     shortages: z.array(
       z.object({
         roomTypeName: z.string(),
@@ -82,6 +84,7 @@ export const useRefusalText = () => {
       checkIn: day(facts.checkIn),
       checkOut: day(facts.checkOut),
       nights: facts.nights?.map(day).join(', '),
+      closedThrough: day(facts.closedThrough ?? undefined),
       shortages: facts.shortages
         ?.map((shortage) =>
           t('group-shortage', '{{roomType}} on {{night}}: {{available}} free, {{needed}} needed', {

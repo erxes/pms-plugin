@@ -8,6 +8,7 @@ import {
   publishEvent,
   WEBSITE_ACTOR,
 } from '#/db/outbox.ts';
+import { summary } from '#/manifest/summaries.ts';
 import { newOrg } from '#/test/helpers.ts';
 
 const publish = (orgId: string, entityType: EntityType, actorUserId?: string | null) =>
@@ -17,7 +18,7 @@ const publish = (orgId: string, entityType: EntityType, actorUserId?: string | n
       propertyId: null,
       type: 'pms.property.changed',
       payload: { propertyId: 'p', changed: ['name'] },
-      summary: 'Changed',
+      summary: summary('{{name}} was changed', { name: 'Seaside' }),
       entityType,
       entityId: `${entityType}-1`,
       actorUserId,

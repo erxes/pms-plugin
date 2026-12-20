@@ -21,8 +21,8 @@ import { paymentChoiceOf, routeInvoice } from '#/modules/folios/services/gateway
 import { assertMethodOn } from '#/modules/folios/services/record.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { cancelReservation } from '#/modules/reservations/procedures/lifecycle.ts';
+import { CANCELLED_ONLINE } from '#/modules/reservations/rules/cancelled.ts';
 import {
-  CANCELLED_ONLINE,
   penaltyOf,
   reservationColumns,
   type ReservationRow,

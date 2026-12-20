@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { soldNightsOf } from '#/modules/reports/queries/daily.ts';
 
 /** Reservation `r` had a guest in its room the night of `day`. */
 export const stayedOn = (day: string) => sql`
@@ -30,11 +31,11 @@ export const nightRate = (day: string) => sql`(
   from jsonb_array_elements(r.price -> 'nights') n
   where n ->> 'date' = ${day})`;
 
-const NIGHT_STATUSES = ['posted', 'differs', 'missing'] as const;
+const NIGHT_STATUSES = ['posted', 'differs', 'missing', 'overstay'] as const;
 
 const Amount = z.number().int().nullable();
 
-const Row = z.object({
+const Posting = z.object({
   reservationId: z.string(),
   number: z.string(),
   guest: z.string().nullable(),
@@ -43,39 +44,50 @@ const Row = z.object({
   posted: Amount,
 });
 
+const Row = Posting.extend({ overstay: z.boolean() });
+
 /**
  * One occupied room on the night: its guest, what the rate says, what was posted for the night
- * (null: nothing), and whether the two agree.
+ * (null: nothing), and whether the two agree. A night stayed past check-out is an overstay: it
+ * has no rate until the desk extends the stay.
  */
-export const NightPosting = Row.extend({ status: z.enum(NIGHT_STATUSES) });
+export const NightPosting = Posting.extend({ status: z.enum(NIGHT_STATUSES) });
 
 export type NightPosting = z.infer<typeof NightPosting>;
 
-const statusOf = ({ rate, posted }: z.infer<typeof Row>) =>
-  posted === null ? 'missing' : posted === rate ? 'posted' : 'differs';
+const statusOf = ({ rate, posted, overstay }: z.infer<typeof Row>) => {
+  if (overstay) return 'overstay';
 
-/** Each room a guest stayed in the night of `day`, with its room charge, by room number. */
+  return posted === null ? 'missing' : posted === rate ? 'posted' : 'differs';
+};
+
+/**
+ * Each room a guest stayed in the night of `day`, with its room charge, by room number: the
+ * nights the reports count as sold, overstays among them, of the guests who came.
+ */
 export const nightPostings = async (
   tx: Tx,
   { propertyId, day }: { propertyId: string; day: string },
 ): Promise<NightPosting[]> => {
   const { rows } = await tx.execute(sql`
+    with nights as (select ${day}::date as night)
     select r.id as "reservationId", r.number, nullif(cu.name, '') as guest, rm.number as room,
-      ${nightRate(day)}::float8 as rate, c.posted::float8 as posted
-    from pms_reservations r
+      ${nightRate(day)}::float8 as rate, c.posted::float8 as posted, s.overstay
+    from (${soldNightsOf(propertyId)}) s
+    join pms_reservations r on r.id = s.reservation_id
     left join pms_customers cu on cu.customer_id = r.customer_id
     left join pms_rooms rm on rm.id = r.room_id
     left join (
       select reservation_id, sum(amount) as posted
       from ${nightCharges({ propertyId, day })} n group by reservation_id
     ) c on c.reservation_id = r.id
-    where r.property_id = ${propertyId} and ${stayedOn(day)}
+    where r.status in ('checked_in', 'checked_out')
     order by rm.number nulls last, r.number`);
 
   return z
     .array(Row)
     .parse(rows)
-    .map((row) => ({ ...row, status: statusOf(row) }));
+    .map(({ overstay, ...row }) => ({ ...row, status: statusOf({ ...row, overstay }) }));
 };
 
 /** Reservation `reservationId`'s night of `day` has a room charge. */

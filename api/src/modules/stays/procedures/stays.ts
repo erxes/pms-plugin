@@ -28,6 +28,7 @@ import {
 import { fail, found } from '#/lib/errors.ts';
 import { board } from './board.ts';
 import { checkInRooms } from './checkInRooms.ts';
+import { roomCause, summary, folioReason } from '#/manifest/summaries.ts';
 
 const inHouse = (stay: StayRow) => {
   if (stay.status !== 'in_house')
@@ -85,10 +86,16 @@ const move = writes(PERMISSIONS.stayManage)
       .where(eq(stays.id, stay.id))
       .returning(stayColumns);
 
-    const reason = `Room move ${reservation.number}`;
+    const { number } = reservation;
 
-    await changeRoomStatus(tx, member, previous, { status: 'vacant_dirty', reason });
-    await changeRoomStatus(tx, member, room, { status: 'occupied', reason });
+    await changeRoomStatus(tx, member, previous, {
+      status: 'vacant_dirty',
+      cause: roomCause('is vacant and dirty: {{number}} moved out', { number }),
+    });
+    await changeRoomStatus(tx, member, room, {
+      status: 'occupied',
+      cause: roomCause('is occupied: {{number}} moved in', { number }),
+    });
     await cleanAfterDeparture(tx, member, { room: previous, stayId: stay.id });
     await publishEvent(tx, {
       orgId: member.orgId,
@@ -108,7 +115,11 @@ const move = writes(PERMISSIONS.stayManage)
         toRoomNumber: room.number,
         reason: input.reason,
       },
-      summary: `Moved from room ${previous.number} to ${room.number} (${reservation.number})`,
+      summary: summary('Moved from room {{from}} to {{to}} ({{number}})', {
+        from: previous.number,
+        to: room.number,
+        number: reservation.number,
+      }),
       actorUserId: member.userId,
     });
 
@@ -176,7 +187,7 @@ const extend = writes(PERMISSIONS.stayManage)
     );
     await balanceChanged(tx, folio, {
       orgId: member.orgId,
-      reason: `Stay extended to ${input.checkOut}`,
+      reason: folioReason('Stay extended to {{checkOut}}', { checkOut: input.checkOut }),
       actorUserId: member.userId,
     });
     await publishEvent(tx, {
@@ -192,7 +203,10 @@ const extend = writes(PERMISSIONS.stayManage)
         change: 'stay extended',
         fee: 0,
       },
-      summary: `Reservation ${extended.number}: stay extended to ${input.checkOut}`,
+      summary: summary('Reservation {{number}}: stay extended to {{checkOut}}', {
+        number: extended.number,
+        checkOut: input.checkOut,
+      }),
       actorUserId: member.userId,
     });
 

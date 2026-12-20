@@ -39,6 +39,7 @@ import { found } from '#/lib/errors.ts';
 import { Tag, tagsByReservation } from '../models/tags.ts';
 import { reservationTagProcedures } from './tags.ts';
 import { RESERVATION_FILTER, RESERVATION_SEARCH } from '../queries/filter.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const guestsOf = (tx: Tx, reservationId: string) =>
   tx
@@ -309,7 +310,7 @@ const setCustomer = callsCore(PERMISSIONS.reservationManage)
             change: 'customer changed',
             fee: 0,
           },
-          summary: `Reservation ${after.number}: customer changed`,
+          summary: summary('Reservation {{number}}: customer changed', { number: after.number }),
           actorUserId: member.userId,
         });
       }

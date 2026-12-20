@@ -1,4 +1,4 @@
-import { DrizzleQueryError, sql } from 'drizzle-orm';
+import { DrizzleQueryError, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseError, Pool } from 'pg';
 import { config, PLUGIN } from '#/config.ts';
@@ -59,3 +59,22 @@ export const withOrg = <T>(orgId: string, fn: (tx: Tx) => Promise<T>) =>
 
     return fn(tx);
   });
+
+/**
+ * Runs `fn` in a savepoint and rolls it back, so a change can be tried for what it would do and
+ * leave nothing behind. Returns what `fn` returned.
+ */
+export const rolledBack = async <T>(tx: Tx, fn: (inner: Tx) => Promise<T>) => {
+  const outcome = Promise.withResolvers<T>();
+
+  try {
+    await tx.transaction(async (inner) => {
+      outcome.resolve(await fn(inner));
+      inner.rollback();
+    });
+  } catch (error) {
+    if (!(error instanceof TransactionRollbackError)) throw error;
+  }
+
+  return outcome.promise;
+};

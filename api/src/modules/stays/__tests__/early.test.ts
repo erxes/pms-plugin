@@ -204,6 +204,56 @@ describe('leaving before the booked day', () => {
     expect(left?.payload).toMatchObject({ earlyDepartureFee: 0, feeWaived: 2 * NIGHT });
   });
 
+  it('quotes what the early departure leaves on the folio before the guest goes', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+    const { reservation, stay, folio } = await inHouse(client, place, 50);
+
+    await expect(client.stay.checkOutQuote({ id: stay.id })).resolves.toEqual({
+      bills: [{ folioId: folio.id, balance: -NIGHT }],
+      master: null,
+      fee: NIGHT,
+    });
+    await expect(client.stay.checkOutQuote({ id: stay.id, waiveFee: true })).resolves.toEqual({
+      bills: [{ folioId: folio.id, balance: -2 * NIGHT }],
+      master: null,
+      fee: 0,
+    });
+
+    // The quote changed nothing: the nights are still booked and charged.
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      checkOut: daysFromNow(3),
+      status: 'checked_in',
+    });
+    await expect(client.folio.get({ id: folio.id })).resolves.toMatchObject({
+      totals: { charges: 3 * NIGHT, balance: 0 },
+    });
+    await expect(feesOf(client, folio.id)).resolves.toEqual([]);
+
+    const frontDesk = clientAs(
+      org,
+      ALL.filter((action) => action !== PERMISSIONS.priceOverride),
+    );
+
+    const viewer = clientAs(org, [PERMISSIONS.reservationView]);
+
+    await expect(
+      frontDesk.stay.checkOutQuote({ id: stay.id, waiveFee: true }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(viewer.stay.checkOutQuote({ id: stay.id })).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+    });
+    await expect(clientAs(newOrg()).stay.checkOutQuote({ id: stay.id })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+
+    await client.stay.checkOut({ id: stay.id });
+    await expect(client.folio.get({ id: folio.id })).resolves.toMatchObject({
+      totals: { balance: -NIGHT },
+    });
+  });
+
   it('asks for the fee before the guest goes when it is not paid yet', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

@@ -1,7 +1,7 @@
 import { orpc as core } from '@erxes/core-contract/client';
 import { IconCheck, IconExternalLink, IconShieldLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Skeleton } from 'erxes-ui';
+import { ScrollArea, Skeleton } from 'erxes-ui';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -26,7 +26,9 @@ const RoleHead = ({ role, total }: { role: Column; total: number }) => {
       scope="col"
       className="sticky top-0 z-10 min-w-28 border-b border-l bg-sidebar px-3 py-2 text-center align-bottom"
     >
-      <span className="block truncate text-xs font-semibold">{t(role.name)}</span>
+      <span translate="no" className="block truncate text-xs font-semibold">
+        {t(role.name)}
+      </span>
       <span className="block text-xs font-normal text-muted-foreground tabular-nums">
         {role.count === total
           ? t('permissions-all', 'Every permission')
@@ -88,41 +90,51 @@ const PermissionTable = ({
   const { t } = useTranslation('pms');
 
   return (
-    <div className="max-h-160 overflow-auto rounded-lg border">
-      <table className="w-full border-separate border-spacing-0 text-sm">
-        <caption className="sr-only">{t('Permissions')}</caption>
-        <thead>
-          <tr>
-            <th
-              scope="col"
-              className="sticky top-0 left-0 z-20 min-w-64 border-b bg-sidebar px-3 py-2 text-left text-xs font-medium text-muted-foreground"
-            >
-              {t('Permission')}
-            </th>
-            {columns.map((role) => (
-              <RoleHead key={role.key} role={role} total={total} />
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {areas.map((area) => (
-            <Fragment key={area.name}>
+    <div className="flex max-h-160 flex-col rounded-lg border">
+      <ScrollArea.Root className="min-h-0">
+        <ScrollArea.Viewport render={<section />} aria-label={t('Permissions')} tabIndex={0}>
+          <table className="w-full border-separate border-spacing-0 text-sm">
+            <caption className="sr-only">{t('Permissions')}</caption>
+            <thead>
               <tr>
                 <th
-                  scope="colgroup"
-                  colSpan={columns.length + 1}
-                  className="sticky left-0 border-b bg-muted/60 px-3 py-1.5 text-left text-xs font-semibold text-muted-foreground"
+                  scope="col"
+                  className="sticky top-0 left-0 z-20 min-w-64 border-b bg-sidebar px-3 py-2 text-left text-xs font-medium text-muted-foreground"
                 >
-                  {t(area.name)}
+                  {t('Permission')}
                 </th>
+                {columns.map((role) => (
+                  <RoleHead key={role.key} role={role} total={total} />
+                ))}
               </tr>
-              {area.permissions.map((permission) => (
-                <PermissionRow key={permission.action} permission={permission} columns={columns} />
+            </thead>
+            <tbody>
+              {areas.map((area) => (
+                <Fragment key={area.name}>
+                  <tr>
+                    <th
+                      scope="colgroup"
+                      colSpan={columns.length + 1}
+                      className="sticky left-0 border-b bg-muted/60 px-3 py-1.5 text-left text-xs font-semibold text-muted-foreground"
+                    >
+                      {t(area.name)}
+                    </th>
+                  </tr>
+                  {area.permissions.map((permission) => (
+                    <PermissionRow
+                      key={permission.action}
+                      permission={permission}
+                      columns={columns}
+                    />
+                  ))}
+                </Fragment>
               ))}
-            </Fragment>
-          ))}
-        </tbody>
-      </table>
+            </tbody>
+          </table>
+        </ScrollArea.Viewport>
+        <ScrollArea.Bar orientation="horizontal" />
+        <ScrollArea.Bar />
+      </ScrollArea.Root>
     </div>
   );
 };

@@ -41,3 +41,23 @@ it('allows rejection after a definite gateway refusal', async () => {
     status: 'rejected',
   });
 });
+
+it('gives back to the limit what a refund core refused had taken', async () => {
+  const { org, client, folio, place } = await setup();
+  await client.settings.update({ propertyId: place.property.id, approvalLimit: NIGHT * 2 });
+  const payment = await client.payment.request({ folioId: folio.id });
+  payInvoice(org, payment.invoiceId ?? '');
+  await client.payment.refresh({ paymentId: payment.id });
+
+  await expect(
+    client.payment.refund({ paymentId: payment.id, amount: NIGHT * 2, reason: 'Overpayment' }),
+  ).rejects.toMatchObject({ code: 'NOT_REFUNDABLE' });
+  await expect(
+    client.folio.adjust({
+      folioId: folio.id,
+      kind: 'discount',
+      description: 'Noise',
+      amount: NIGHT * 2,
+    }),
+  ).resolves.toMatchObject({ amount: -NIGHT * 2 });
+});

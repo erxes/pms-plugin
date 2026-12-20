@@ -85,11 +85,11 @@ const ReopenAsked = ({ asked }: { asked: NonNullable<Audit['reopenAsked']> }) =>
   const { t } = useTranslation('pms');
 
   return (
-    <p className="text-sm text-muted-foreground">
+    <div className="text-sm text-muted-foreground">
       {t('audit-reopen-asked', 'Reopen waits for approval:')} <MemberName id={asked.requestedBy} />
       {' · '}
       {asked.reason}
-    </p>
+    </div>
   );
 };
 
@@ -157,28 +157,41 @@ const RunAudit = ({ propertyId, audit }: { propertyId: string; audit: Audit }) =
   );
 };
 
-const ClosedBy = ({
-  propertyId,
-  audit,
-  close,
-}: {
-  propertyId: string;
-  audit: Audit;
-  close: Close;
-}) => {
+/** Who closed the day, or that it closed on its own, and when it did. */
+const ClosedBy = ({ propertyId, close }: { propertyId: string; close: Close }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <p className="text-sm">
+    <div className="text-sm">
       {close.closedBy ? (
         <MemberName id={close.closedBy} />
       ) : (
-        t('audit-closed-automatically', 'Closed on its own at {{time}}', {
-          time: audit.dayClosesAt,
-        })
+        t('audit-closed-automatically', 'Closed on its own')
       )}
       {' · '}
       <DateTimeText value={close.createdAt} propertyId={propertyId} />
+    </div>
+  );
+};
+
+/** The open day's hint, or why a locked day has no close of its own. */
+const Status = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
+  const { t } = useTranslation('pms');
+
+  if (audit.close) return <ClosedBy propertyId={propertyId} close={audit.close} />;
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      {audit.locked
+        ? t(
+            'audit-locked-before-first',
+            'Days before the first night audit locked with it, so this day has no audit of its own.',
+          )
+        : t(
+            'audit-open-hint',
+            'Run the night audit once the mandatory checks are clear. A day nobody closes closes on its own at {{time}} when its checks pass, unless it was reopened.',
+            { time: audit.dayClosesAt },
+          )}
     </p>
   );
 };
@@ -191,27 +204,18 @@ export const AuditClose = ({ propertyId, audit }: { propertyId: string; audit: A
   const latest = close !== null && close.day === audit.closedThrough;
 
   return (
-    <Group title={close ? t('Day closed') : t('Day open')} icon={close ? IconLock : IconLockOpen}>
+    <Group
+      title={audit.locked ? t('Day closed') : t('Day open')}
+      icon={audit.locked ? IconLock : IconLockOpen}
+    >
       <div className="flex flex-col gap-3 p-4">
-        {close ? (
-          <ClosedBy propertyId={propertyId} audit={audit} close={close} />
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            {t(
-              'audit-open-hint',
-              'Run the night audit once the mandatory checks are clear. A day nobody closes closes on its own at {{time}} when its checks pass, unless it was reopened.',
-              { time: audit.dayClosesAt },
-            )}
-          </p>
-        )}
+        <Status propertyId={propertyId} audit={audit} />
         {reopenAsked && <ReopenAsked asked={reopenAsked} />}
-        {close ? (
-          latest &&
-          !reopenAsked &&
-          can('pms.day.reopen') && <ReopenForm propertyId={propertyId} close={close} />
-        ) : (
-          <RunAudit propertyId={propertyId} audit={audit} />
-        )}
+        {close
+          ? latest &&
+            !reopenAsked &&
+            can('pms.day.reopen') && <ReopenForm propertyId={propertyId} close={close} />
+          : !audit.locked && <RunAudit propertyId={propertyId} audit={audit} />}
       </div>
     </Group>
   );

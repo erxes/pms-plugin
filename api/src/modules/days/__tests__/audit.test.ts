@@ -61,7 +61,7 @@ describe('night audit', () => {
     });
   });
 
-  it('lists no checks for a closed day, so what stands open shows on the next one', async () => {
+  it('lists no checks for a locked day, so what stands open shows on the next one', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const { propertyId, reservation } = await missedArrival(client, org, false);
@@ -84,11 +84,20 @@ describe('night audit', () => {
 
     await expect(client.day.audit({ propertyId, day: yesterday })).resolves.toMatchObject({
       close: { closedBy: null },
+      locked: true,
       checks: [],
+    });
+    // The day before the first close locked with it, though it has no close of its own.
+    await expect(client.day.audit({ propertyId, day: daysFromNow(-2) })).resolves.toMatchObject({
+      close: null,
+      locked: true,
+      checks: [],
+      exceptions: [],
     });
 
     const next = await client.day.audit({ propertyId, day: daysFromNow(0) });
 
+    expect(next.locked).toBe(false);
     expect(next.checks.find((check) => check.kind === 'pending_arrivals')?.items).toEqual([
       expect.objectContaining({ id: reservation.id }),
     ]);

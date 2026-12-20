@@ -17,7 +17,7 @@ import { CashCurrencyRow, ForeignCashRows } from './ForeignCashRows.tsx';
 import { PaymentRecorded, RequestedReceipt } from './PaymentDone.tsx';
 import { receiptOf } from '@/folios/utils/receiptValues.ts';
 import type { FormProps, Requested } from '@/folios/types/paymentForm.ts';
-import { dueOf, amountOf, imageOf } from '@/folios/utils/paymentValues.ts';
+import { dueOf, amountOf, atTestGateway, imageOf } from '@/folios/utils/paymentValues.ts';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
 
 /** The amount in the folio's currency, and how much over the balance it is. */
@@ -146,9 +146,20 @@ export const RecordPaymentForm = ({ folio, amountDue, depositOwed, done }: FormP
   );
 };
 
-const PaymentLink = ({ requested, done }: { requested: Requested; done: () => void }) => {
+const PaymentLink = ({
+  requested,
+  test,
+  done,
+}: {
+  requested: Requested;
+  /** Made at core's test gateway, which sends no link: the desk pays it itself. */
+  test: boolean;
+  done: () => void;
+}) => {
   const { t } = useTranslation('pms');
-  const nothingToShow = !requested.qrImage && !requested.shortUrl && !requested.links.length;
+
+  const nothingToShow =
+    !test && !requested.qrImage && !requested.shortUrl && !requested.links.length;
 
   return (
     <div className="flex flex-col items-start gap-3 p-3 text-xs">
@@ -173,7 +184,7 @@ const PaymentLink = ({ requested, done }: { requested: Requested; done: () => vo
           {link.name}
         </a>
       ))}
-      <RequestedReceipt requested={requested} />
+      <RequestedReceipt requested={requested} test={test} />
       <Button variant="outline" size="sm" onClick={done}>
         {t('Done')}
       </Button>
@@ -215,7 +226,15 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
       ...receiptOf(form),
     });
 
-  if (request.data) return <PaymentLink requested={request.data} done={done} />;
+  if (request.data) {
+    return (
+      <PaymentLink
+        requested={request.data}
+        test={atTestGateway(live, request.data.gatewayId)}
+        done={done}
+      />
+    );
+  }
 
   return (
     <PanelForm

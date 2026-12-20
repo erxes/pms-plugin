@@ -112,14 +112,17 @@ const textsOf = (area: Locator) =>
       ({ element, text }) =>
         text.trim() &&
         element.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
-        !element.closest('[aria-hidden="true"], [id^="DndDescribedBy"], [id^="DndLiveRegion"]'),
+        !element.closest(
+          '[aria-hidden="true"], [translate="no"], [id^="DndDescribedBy"], [id^="DndLiveRegion"]',
+        ),
     );
 
     return [...new Set(shown.map(({ text }) => text.trim()))];
   });
 
 /**
- * Fails on any English word a Mongolian member sees, apart from core's own: on the whole
+ * Fails on any English word a Mongolian member sees, apart from core's own and names members
+ * typed, which the page marks `translate="no"` (a role's name): on the whole
  * of web's main area (the plugin's pages and panels), or only in `target` when it is a
  * part of the page.
  */

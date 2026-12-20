@@ -1,4 +1,5 @@
 import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
+import { CANCELLED_ONLINE, otaOfReason } from '@pms/api/cancel-reasons';
 import { daysBetween } from '@pms/api/dates';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Collapsible, useFormat, useOpenRecord } from 'erxes-ui';
@@ -23,6 +24,16 @@ const usePropertyName = (id: string) => {
   const { data } = useQuery(orpc.property.list.queryOptions());
 
   return data?.items.find((property) => property.id === id)?.name ?? '';
+};
+
+/** Why a reservation was cancelled: PMS's own reasons in the member's language, a typed one as typed. */
+const CancelReason = ({ reason }: { reason: string }) => {
+  const { t } = useTranslation('pms');
+  const ota = otaOfReason(reason);
+
+  if (reason === CANCELLED_ONLINE) return t('Cancelled by the guest on the website');
+
+  return ota ? t('Cancelled on {{ota}}', { ota }) : reason;
 };
 
 const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
@@ -89,9 +100,9 @@ const Booking = ({ reservation }: { reservation: ReservationDetail }) => {
           )}
         </DetailRow>
       )}
-      {reservation.cancelReason && (
+      {reservation.status === 'cancelled' && reservation.cancelReason && (
         <DetailRow label={t('Reason')} icon={FIELD_ICONS.note}>
-          {reservation.cancelReason}
+          <CancelReason reason={reservation.cancelReason} />
         </DetailRow>
       )}
     </DetailSection>

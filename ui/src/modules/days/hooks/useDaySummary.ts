@@ -27,6 +27,7 @@ export const useDaySummary = () => {
       [t('Section'), t('Metric'), t('Value'), t('Currency')],
       [rooms, t('Rooms available'), figures.rooms, null],
       [rooms, t('Rooms sold'), figures.sold, null],
+      [rooms, t('Overstays'), figures.overstays, null],
       [rooms, t('Occupancy'), figures.occupancy, '%'],
       [rooms, t('ADR'), amount(figures.adr), currency],
       [rooms, t('RevPAR'), amount(figures.revPar), currency],

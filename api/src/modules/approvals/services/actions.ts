@@ -8,7 +8,7 @@ import { fail } from '#/lib/errors.ts';
 import { Id, Money, Short } from '#/lib/validation.ts';
 import { loadFolio, loadPayment } from '#/modules/folios/models/model.ts';
 import {
-  adjustmentOf,
+  adjustmentLine,
   loadItem,
   postAdjustment,
   voidCharge,
@@ -17,7 +17,7 @@ import { gatewayRefundOf } from '#/modules/folios/procedures/invoicePayments.ts'
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { refundAtDesk } from '#/modules/folios/procedures/payments.ts';
 import { latestClose, reopenDay } from '#/modules/days/services/audit.ts';
-import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadCheck } from '#/modules/restaurant/models/model.ts';
 import { voidOpenCheck } from '#/modules/restaurant/procedures/checks.ts';
 import { discountCheck, checkReduction } from '#/modules/restaurant/procedures/settle.ts';
@@ -127,13 +127,14 @@ const describeFolioAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
 
     case 'folio.adjust': {
       const folio = await loadFolio(tx, action.folioId);
+      const rules = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
 
       return {
         kind: 'discount',
         recordId: folio.id,
         propertyId: folio.propertyId,
         label: `${folio.number} · ${action.description}`,
-        amount: -adjustmentOf(action),
+        amount: -adjustmentLine(rules, action).amount,
         currency: folio.currency,
       };
     }

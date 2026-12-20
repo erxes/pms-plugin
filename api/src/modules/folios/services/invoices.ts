@@ -7,12 +7,13 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { CORE_ACTOR } from '#/db/outbox.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { logger } from '#/runtime/logger.ts';
-import { closeAfterPayment } from './groups.ts';
+import { closeIfFinished } from './groups.ts';
 import { announcePayment } from './announce.ts';
 import { folioColumns, type FolioRow, lockFolio, paymentColumns } from '../models/model.ts';
 import { balanceChanged, totalOf } from './balances.ts';
 import { found } from '#/lib/errors.ts';
 import { countGatewayChange } from '#/modules/shifts/services/shifts.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
 
@@ -148,7 +149,7 @@ export const syncInvoice = async (
 
     const { balance } = await balanceChanged(tx, folio, {
       orgId: orgOf,
-      reason: `Payment ${payment.status}`,
+      reason: folioReason(`Payment ${payment.status}`, {}),
       actorUserId,
       dedupeKey: `payment:${payment.id}:${payment.status}:${payment.paidAmount}:${payment.refundedAmount}`,
     });
@@ -156,8 +157,8 @@ export const syncInvoice = async (
     // Paid in full: any other invoice asked for the same debt must stop taking money.
     if (payment.status === 'paid' && balance <= 0) await voidPendingInvoices(tx, orgOf, folio.id);
 
-    // A walk-in bill has no stay to end: it closes once it is paid.
-    await closeAfterPayment(tx, folio, actorUserId);
+    // Paid or paid back to zero, a walk-in bill or an ended stay's folio closes.
+    await closeIfFinished(tx, folio, actorUserId);
 
     await announcePayment(tx, folio, payment, {
       orgId: orgOf,

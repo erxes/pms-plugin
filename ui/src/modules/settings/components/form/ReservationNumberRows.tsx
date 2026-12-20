@@ -69,7 +69,7 @@ const FormatSelect = ({
           if (isPreset(value)) setValue('reservationNumberFormat', value, { shouldDirty: true });
         }}
       >
-        <Select.Trigger>
+        <Select.Trigger aria-label={t('Reservation number')}>
           <Select.Value>{nameOf}</Select.Value>
         </Select.Trigger>
         <Select.Content>

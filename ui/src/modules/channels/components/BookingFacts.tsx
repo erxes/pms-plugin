@@ -98,7 +98,7 @@ const Issue = ({ booking }: Props) => {
 
   return (
     <DetailSection title={t('Needs attention')} icon={IconAlertTriangle}>
-      <p className="px-2 text-sm text-destructive">{text}</p>
+      <p className="px-2 text-sm text-destructive-text">{text}</p>
     </DetailSection>
   );
 };

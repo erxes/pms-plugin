@@ -184,6 +184,53 @@ describe('refunds of recorded payments', () => {
     });
   });
 
+  it('closes a departed guest’s folio once a refund or a payment brings it to zero', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client);
+
+    const departed = async (room: number) => {
+      const reservation = await client.reservation.create({
+        ...stayOf(place, 0, 1),
+        roomId: place.rooms[room]?.id,
+        guests: [guest],
+        confirm: true,
+      });
+
+      const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+      return { stay, folioId: (await client.reservation.get({ id: reservation.id })).folio.id };
+    };
+
+    const credit = await departed(0);
+
+    const cash = await client.payment.record({
+      folioId: credit.folioId,
+      method: 'cash',
+      amount: 2 * NIGHT,
+    });
+
+    await client.stay.checkOut({ id: credit.stay.id });
+    await expect(client.folio.get({ id: credit.folioId })).resolves.toMatchObject({
+      status: 'open',
+      totals: { balance: -NIGHT },
+    });
+
+    await client.payment.refundRecorded({ paymentId: cash.id, amount: NIGHT, reason: 'Overpaid' });
+    await expect(client.folio.get({ id: credit.folioId })).resolves.toMatchObject({
+      status: 'closed',
+      totals: { balance: 0 },
+    });
+
+    const owing = await departed(1);
+
+    await client.stay.checkOut({ id: owing.stay.id, leaveBalance: true });
+    await client.payment.record({ folioId: owing.folioId, method: 'cash', amount: NIGHT });
+    await expect(client.folio.get({ id: owing.folioId })).resolves.toMatchObject({
+      status: 'closed',
+      totals: { balance: 0 },
+    });
+  });
+
   it('leaves a gateway payment to the gateway, another organisation and a viewer out', async () => {
     const org = newOrg();
     const client = clientAs(org);

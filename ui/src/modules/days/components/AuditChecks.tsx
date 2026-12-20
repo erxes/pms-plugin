@@ -78,7 +78,12 @@ const CheckRow = ({ check }: { check: Check }) => {
   const text = useCheckText()(check.kind);
   const clear = check.count === 0;
   const Icon = clear ? IconCircleCheck : check.blocks ? IconLock : IconAlertTriangle;
-  const tone = clear ? 'text-success' : check.blocks ? 'text-destructive' : 'text-warning-text';
+
+  const tone = clear
+    ? 'text-success'
+    : check.blocks
+      ? 'text-destructive-text'
+      : 'text-warning-text';
 
   return (
     <li className="flex gap-3 px-4 py-3">
@@ -91,7 +96,7 @@ const CheckRow = ({ check }: { check: Check }) => {
           </Badge>
           {!clear && (
             <span
-              className={`text-sm ${check.blocks ? 'text-destructive' : 'text-muted-foreground'}`}
+              className={`text-sm ${check.blocks ? 'text-destructive-text' : 'text-muted-foreground'}`}
             >
               {check.blocks ? t('Must clear') : t('audit-warns', 'Does not block the close')}
             </span>

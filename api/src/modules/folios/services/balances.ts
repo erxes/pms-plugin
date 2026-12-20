@@ -3,6 +3,8 @@ import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import { folioItems, folioPayments, folios } from '#/db/schema/folios.ts';
+import { filled } from '#/lib/sentences.ts';
+import type { FolioReason } from '#/manifest/summaries.ts';
 import { queueFolio } from '#/modules/accounting/queue.ts';
 import type { FolioRow } from '../models/model.ts';
 
@@ -98,7 +100,7 @@ export const stayBalancesOf = async (tx: Tx, reservationIds: string[]) => {
 export const balanceChanged = async (
   tx: Tx,
   folio: FolioRow,
-  change: { orgId: string; reason: string; actorUserId: string | null; dedupeKey?: string },
+  change: { orgId: string; reason: FolioReason; actorUserId: string | null; dedupeKey?: string },
 ) => {
   const totals = await totalOf(tx, folio.id);
 
@@ -115,10 +117,13 @@ export const balanceChanged = async (
       number: folio.number,
       reservationId: folio.reservationId,
       currency: folio.currency,
-      reason: change.reason,
+      reason: filled(change.reason.text, change.reason.values),
       ...totals,
     },
-    summary: `Folio ${folio.number}: ${change.reason}`,
+    summary: {
+      text: `Folio {{folio}}: ${change.reason.text}`,
+      values: { ...change.reason.values, folio: folio.number },
+    },
     actorUserId: change.actorUserId,
     dedupeKey: change.dedupeKey,
   });

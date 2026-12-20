@@ -2,6 +2,7 @@ import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { publishEvent } from '#/db/outbox.ts';
 import type { FolioPayment, FolioRow } from '../models/model.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 type PaymentRow = z.infer<typeof FolioPayment>;
 
@@ -38,7 +39,7 @@ export const announcePayment = async (
       type: 'pms.folio.payment_received',
       actorUserId: change.receivedBy,
       payload,
-      summary: `Payment received on folio ${folio.number}`,
+      summary: summary('Payment received on folio {{folio}}', { folio: folio.number }),
       dedupeKey: `payment:${payment.id}:paid`,
     });
   }
@@ -49,7 +50,7 @@ export const announcePayment = async (
       type: 'pms.folio.payment_refunded',
       actorUserId: change.refundedBy,
       payload: { ...payload, refunded: payment.refundedAmount - change.refundedBefore },
-      summary: `Payment refunded on folio ${folio.number}`,
+      summary: summary('Payment refunded on folio {{folio}}', { folio: folio.number }),
       dedupeKey: `payment:${payment.id}:refunded:${payment.refundedAmount}`,
     });
   }

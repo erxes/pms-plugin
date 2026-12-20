@@ -1,5 +1,5 @@
 {
-  "id": "26fd904e-ad39-440d-b983-b4bd54e73611",
+  "id": "6b0a55a0-5fba-443c-b924-eb94950cc710",
   "prevId": "8d3d7b43-5f3d-46f2-a228-ce874189ead9",
   "version": "7",
   "dialect": "postgresql",
@@ -2317,6 +2317,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "room_reservation_id": {
+          "name": "room_reservation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
         "discount_kind": {
           "name": "discount_kind",
           "type": "text",
@@ -2387,12 +2393,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
-        },
-        "room_reservation_id": {
-          "name": "room_reservation_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -2539,13 +2539,13 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "pms_checks_folio_fk": {
-          "name": "pms_checks_folio_fk",
+        "pms_checks_room_reservation_fk": {
+          "name": "pms_checks_room_reservation_fk",
           "tableFrom": "pms_checks",
-          "tableTo": "pms_folios",
+          "tableTo": "pms_reservations",
           "columnsFrom": [
             "org_id",
-            "folio_id"
+            "room_reservation_id"
           ],
           "columnsTo": [
             "org_id",
@@ -2554,13 +2554,13 @@
           "onDelete": "no action",
           "onUpdate": "no action"
         },
-        "pms_checks_room_reservation_fk": {
-          "name": "pms_checks_room_reservation_fk",
+        "pms_checks_folio_fk": {
+          "name": "pms_checks_folio_fk",
           "tableFrom": "pms_checks",
-          "tableTo": "pms_reservations",
+          "tableTo": "pms_folios",
           "columnsFrom": [
             "org_id",
-            "room_reservation_id"
+            "folio_id"
           ],
           "columnsTo": [
             "org_id",
@@ -2916,6 +2916,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "overstays": {
+          "name": "overstays",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "room_revenue": {
           "name": "room_revenue",
           "type": "bigint",
@@ -3148,12 +3155,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "stock_outlet_id": {
-          "name": "stock_outlet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
         "voided_at": {
           "name": "voided_at",
           "type": "timestamp with time zone",
@@ -3244,21 +3245,6 @@
           "columnsFrom": [
             "org_id",
             "folio_id"
-          ],
-          "columnsTo": [
-            "org_id",
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
-        "pms_folio_items_stock_outlet_fk": {
-          "name": "pms_folio_items_stock_outlet_fk",
-          "tableFrom": "pms_folio_items",
-          "tableTo": "pms_outlets",
-          "columnsFrom": [
-            "org_id",
-            "stock_outlet_id"
           ],
           "columnsTo": [
             "org_id",
@@ -9002,13 +8988,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "goods": {
-          "name": "goods",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
         "active": {
           "name": "active",
           "type": "boolean",
@@ -9388,18 +9367,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": 120
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "department_id": {
-          "name": "department_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -9916,13 +9883,6 @@
           "type": "bigint",
           "primaryKey": false,
           "notNull": true
-        },
-        "goods": {
-          "name": "goods",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
         },
         "active": {
           "name": "active",
