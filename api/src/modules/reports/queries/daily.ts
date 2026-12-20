@@ -132,7 +132,7 @@ const occupiedUntil = sql`case
  * An overstay night has no price until the desk extends the stay.
  */
 export const soldNightsOf = (propertyId: string, booker: Booker = 'all') => sql`
-  select n.night, ${reservations.roomTypeId} as room_type_id,
+  select n.night, ${reservations.id} as reservation_id, ${reservations.roomTypeId} as room_type_id,
     n.night >= ${reservations.checkOut} as overstay,
     priced.price * (1 - coalesce(
       (${reservations.price}->>'discount')::numeric

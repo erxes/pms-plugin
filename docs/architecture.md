@@ -436,7 +436,8 @@ the first still open, and no later one. It shows how many days the business date
 behind, each open item with its guest and room and a link to fix it (a check left open opens or
 voids with `pms.check.work`), the day's occupancy, ADR, RevPAR and restaurant sales (checks closed
 that day), and the reconciliation. Room charges lists each occupied room with its guest, the
-charge posted for the night and its nightly rate, marking a missing or different charge. Check-in
+charge posted for the night and its nightly rate, marking a missing or different charge and a
+night stayed past check-out as an overstay, the same nights the reports count. Check-in
 posts every night; a member with `pms.folio.charge` posts a missing one here (`day.postNight`)
 under the same `room_night` source, so it never posts twice. A closed day's summary downloads as
 CSV or prints. Reopening the

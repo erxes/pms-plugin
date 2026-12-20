@@ -34,6 +34,22 @@ describe('guests who stay past their check-out day', () => {
       total: { sold: 3, overstays: 2, roomRevenue: NIGHT, adr: NIGHT },
     });
 
+    // The night audit lists the room for each night the report counts, flagged with no rate.
+    const overstay = {
+      reservationId: reservation.id,
+      room: place.rooms[0]?.number,
+      rate: null,
+      posted: null,
+      status: 'overstay',
+    };
+
+    await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toMatchObject([
+      overstay,
+    ]);
+    await expect(client.day.nights({ propertyId, day: today })).resolves.toMatchObject([
+      { reservationId: reservation.id, rate: null, status: 'overstay' },
+    ]);
+
     await client.stay.checkOut({ id: stay.id, leaveBalance: true });
 
     // Left this morning: the night stayed over is still sold, tonight is not.
@@ -45,6 +61,10 @@ describe('guests who stay past their check-out day', () => {
       ],
       total: { sold: 2, overstays: 1, roomRevenue: NIGHT, adr: NIGHT },
     });
+    await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toMatchObject([
+      overstay,
+    ]);
+    await expect(client.day.nights({ propertyId, day: today })).resolves.toEqual([]);
 
     const open = await client.day.audit({ propertyId, day: yesterday });
 
