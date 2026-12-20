@@ -286,7 +286,9 @@ const summary = reads(PERMISSIONS.reportView)
       currency: z.string(),
       days: z.array(Day),
       total: Day.omit({ day: true }),
+      /** The reservations arriving in the period, by channel: their count, nights and amount booked. */
       channels: z.array(Channel),
+      /** The reservations arriving in the period, by status. */
       statuses: z.array(Counted),
       revenue: z.array(Source),
       housekeeping: z.object({

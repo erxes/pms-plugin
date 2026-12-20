@@ -89,8 +89,8 @@ test('the report counts a night sold in its period and none outside it', async (
 
   // The overview also shows where the reservations came from and the housekeeping work.
   for (const name of [
-    'Сувгаар',
-    'Захиалга төлөвөөр',
+    'Ирэлт сувгаар',
+    'Ирэлт төлөвөөр',
     'Орлого эх үүсвэрээр',
     'Өрөө цэвэрлэгээ',
     'Засвар үйлчилгээ',
