@@ -36,6 +36,7 @@ import {
 } from '#/modules/website/services/corePortal.ts';
 import { assertCurrencyFree, assertNothingAhead } from '../rules/guards.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { roomCounts } from '#/modules/properties/queries/roomCounts.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -153,8 +154,7 @@ const list = reads(PERMISSIONS.view)
     const query = tx
       .select({
         ...columns,
-        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id" and r.archived_at is null)`,
-        sellableRooms: sql<number>`(select count(*)::int from pms_rooms r where r.property_id = "pms_properties"."id" and r.sellable)`,
+        ...roomCounts(sql`r.property_id = "pms_properties"."id"`),
       })
       .from(properties)
       .where(

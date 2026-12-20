@@ -6,9 +6,10 @@ type Skill = z.input<typeof PluginAssistantSkill>;
 export const ASSISTANT_SKILLS = [
   {
     name: 'book-room',
-    description: 'Find a free room type and rate for dates and book it for a guest',
+    description:
+      'Find free rooms for dates and guests, with breakfast or other meals, and book one for a guest',
     instructions: `1. \`pms:property.list\` for the property. Ask which one when there are several and the member names none.
-2. \`pms:availability.search\` with \`propertyId\`, \`checkIn\` and \`checkOut\` as \`YYYY-MM-DD\` (check-out is the departure day), \`adults\` and \`children\`. Each room type lists \`available\` rooms and its rate plans' \`offers\`; an offer with \`unavailable\` set cannot be sold. Prices are in the currency's smallest unit.
+2. \`pms:availability.search\` with \`propertyId\`, \`checkIn\` and \`checkOut\` as \`YYYY-MM-DD\` (check-out is the departure day), \`adults\` and \`children\`. Each room type lists \`available\` rooms and its rate plans' \`offers\`, each with its \`mealPlan\`; an offer with \`unavailable\` set cannot be sold, and the text says why. A guest who wants breakfast (or more meals) adds \`mealPlan: "breakfast"\`: it keeps the plans with breakfast, half board, full board or all inclusive. Prices are in the currency's smallest unit. To only answer whether rooms are free, stop here.
 3. Find the guest: \`pms:guest.list\` with \`search\` (name, email or phone). Use their \`customerId\`, or send a new guest's \`firstName\` (and \`lastName\`, \`email\`, \`phone\`) in \`guests\`.
 4. Show the member the room type, rate, nights and total, and wait for their OK.
 5. \`pms:reservation.create\` with \`propertyId\`, \`roomTypeId\`, \`ratePlanId\`, the dates, the guest and an \`idempotencyKey\`. It starts \`pending\` and keeps the room until \`heldUntil\`; \`confirm: true\` confirms it now. A room number is optional: assign it later with \`pms:reservation.assignRoom\`.`,
