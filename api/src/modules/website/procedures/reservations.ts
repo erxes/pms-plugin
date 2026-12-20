@@ -132,7 +132,12 @@ const reservationOf = async (
 };
 
 const lookUp = site('booking')
-  .route({ method: 'POST', path: '/reservations/lookup', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/lookup',
+    tags: ['Booking'],
+    summary: 'Find a booking by its code and the email it was made with',
+  })
   .input(Lookup)
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, site: current } }) =>
@@ -157,7 +162,12 @@ export const cancelOnline = async (
   );
 
 const cancel = site('booking', true)
-  .route({ method: 'POST', path: '/reservations/cancel', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/cancel',
+    tags: ['Booking'],
+    summary: 'Cancel a booking, charging what its rate plan says',
+  })
   .input(Lookup.extend({ reason: Short.default('') }))
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, site: current, member } }) =>
@@ -283,7 +293,12 @@ export const payOnline = (member: PluginMember, bookingOf: (tx: Tx) => Promise<R
   payDue(member, async (tx) => dueOnline(tx, member, await bookingOf(tx)));
 
 const pay = siteCallsCore('booking')
-  .route({ method: 'POST', path: '/reservations/pay', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/pay',
+    tags: ['Booking'],
+    summary: 'Get a payment invoice (QR code or links) for what a booking still owes',
+  })
   .input(Lookup)
   .output(Payment)
   .handler(({ input, context: { site: current, member } }) =>

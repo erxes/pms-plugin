@@ -53,7 +53,12 @@ const PublicOrder = z.object({
 });
 
 const menu = site('restaurant')
-  .route({ method: 'GET', path: '/tables/{tableId}', tags: ['Restaurant'] })
+  .route({
+    method: 'GET',
+    path: '/tables/{tableId}',
+    tags: ['Restaurant'],
+    summary: "Get a table's restaurant menu for ordering from its QR code",
+  })
   .input(InLanguage.extend({ tableId: Id }))
   .output(PublicTable)
   .handler(async ({ input, context: { tx, site: current } }) => {
@@ -81,7 +86,12 @@ const menu = site('restaurant')
   });
 
 const quote = site('restaurant')
-  .route({ method: 'POST', path: '/tables/{tableId}/quote', tags: ['Restaurant'] })
+  .route({
+    method: 'POST',
+    path: '/tables/{tableId}/quote',
+    tags: ['Restaurant'],
+    summary: 'Price a basket of dishes for a table before ordering',
+  })
   .input(BasketInput)
   .output(PublicOrder.pick({ lines: true, total: true, currency: true }))
   .handler(async ({ input, context: { tx, member, site: current } }) => {
@@ -95,7 +105,12 @@ const quote = site('restaurant')
  * and an invoice to pay them by. Staff and the kitchen see the order once it is paid.
  */
 const order = siteCallsCore('restaurant')
-  .route({ method: 'POST', path: '/tables/{tableId}/orders', tags: ['Restaurant'] })
+  .route({
+    method: 'POST',
+    path: '/tables/{tableId}/orders',
+    tags: ['Restaurant'],
+    summary: 'Order dishes for a table and get the invoice to pay them',
+  })
   .input(OrderInput)
   .output(PublicOrder.extend({ payment: Payment.nullable() }))
   .handler(async ({ input, context: { site: current, member } }) => {
@@ -110,7 +125,12 @@ const order = siteCallsCore('restaurant')
   });
 
 const recover = site('restaurant')
-  .route({ method: 'POST', path: '/tables/{tableId}/orders/recover', tags: ['Restaurant'] })
+  .route({
+    method: 'POST',
+    path: '/tables/{tableId}/orders/recover',
+    tags: ['Restaurant'],
+    summary: 'Find the order a table placed with an idempotency key, after a lost reply',
+  })
   .input(InLanguage.extend({ tableId: Id, idempotencyKey: IdempotencyKey }))
   .output(PublicOrder.nullable())
   .handler(async ({ input, context: { tx, site: current } }) => {
@@ -124,7 +144,12 @@ const recover = site('restaurant')
   });
 
 const get = site('restaurant')
-  .route({ method: 'GET', path: '/orders/{id}', tags: ['Restaurant'] })
+  .route({
+    method: 'GET',
+    path: '/orders/{id}',
+    tags: ['Restaurant'],
+    summary: 'Get a restaurant order and whether it is paid',
+  })
   .input(InLanguage.extend({ id: Id }))
   .output(PublicOrder)
   .handler(async ({ input, context: { tx, site: current } }) =>
@@ -136,7 +161,12 @@ const get = site('restaurant')
  * past its fifteen minutes is not paid any more: the guest orders again.
  */
 const pay = siteCallsCore('restaurant')
-  .route({ method: 'POST', path: '/orders/{id}/pay', tags: ['Restaurant'] })
+  .route({
+    method: 'POST',
+    path: '/orders/{id}/pay',
+    tags: ['Restaurant'],
+    summary: 'Get a payment invoice for an unpaid restaurant order',
+  })
   .input(z.object({ id: Id }))
   .output(Payment)
   .handler(({ input, context: { site: current, member } }) =>
