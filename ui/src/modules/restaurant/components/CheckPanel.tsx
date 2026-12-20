@@ -20,6 +20,7 @@ import { MemberName } from '~/components/MemberField.tsx';
 import { DetailRow, DetailSection, Loaded, PanelTitle } from '~/components/Panel.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
+import { useRequestedAction } from '~/lib/recordAction.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { RECORDS } from '~/lib/records.ts';
@@ -240,10 +241,13 @@ const Facts = ({ check }: { check: CheckRecord }) => {
 const CheckDetailOf = ({ check }: { check: CheckRecord }) => {
   const { can } = useAccess();
   const editable = check.status === 'open' && can('pms.check.work');
+  const requested = useRequestedAction(check.id);
 
   return (
     <WithActions
       actions={useCheckActions(check)}
+      openAction={requested.action}
+      onActionClosed={requested.clear}
       top={<RecordNotes subject={{ type: 'check', id: check.id }} propertyId={check.propertyId} />}
     >
       <Facts check={check} />

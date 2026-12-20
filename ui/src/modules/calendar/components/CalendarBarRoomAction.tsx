@@ -2,7 +2,8 @@ import { IconArrowsExchange, IconBed } from '@tabler/icons-react';
 import { Button, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { Bar } from '@/calendar/types/grid.ts';
-import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
+import { useOpenRecordAction } from '~/lib/recordAction.ts';
+import { RECORDS } from '~/lib/records.ts';
 
 /** The bar's room button: assign, change or move the room, opening the reservation's form. */
 export const CalendarBarRoomAction = ({
@@ -15,7 +16,7 @@ export const CalendarBarRoomAction = ({
   roomAction: NonNullable<Bar['roomAction']>;
 }) => {
   const { canOpen } = useOpenRecord();
-  const openAction = useOpenReservationAction();
+  const openAction = useOpenRecordAction(RECORDS.reservation);
   const { t } = useTranslation('pms');
 
   if (!canOpen) return null;

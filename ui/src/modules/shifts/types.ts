@@ -7,6 +7,3 @@ export type Shift = Outputs['shift']['list']['items'][number];
 export type ShiftDetail = Outputs['shift']['get'];
 
 export type Movement = ShiftDetail['movements'][number];
-
-/** What a shift's panel opens straight onto, from the shift bar. */
-export type ShiftAction = 'cash' | 'close';
