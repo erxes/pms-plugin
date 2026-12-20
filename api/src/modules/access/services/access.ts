@@ -233,7 +233,7 @@ type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']
 export const membersIn = async (
   orgId: string,
   propertyId: string,
-  query: { ids?: string; role?: string; permission?: string },
+  query: { ids?: string; role?: string; permission?: string; kind?: 'member' },
 ): Promise<Listed> => {
   const workplace = await workplaces(orgId);
 
