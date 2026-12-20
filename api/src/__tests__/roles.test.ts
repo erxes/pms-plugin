@@ -79,8 +79,8 @@ describe('the preset roles', () => {
   it('the accountant reads the audit log', async () => {
     const { place, member } = await staffed('accountant');
 
-    await expect(member.audit.list({ propertyId: place.property.id })).resolves.toMatchObject({
-      items: expect.any(Array),
-    });
+    const { items } = await member.audit.list({ propertyId: place.property.id });
+
+    expect(items).not.toHaveLength(0);
   });
 });

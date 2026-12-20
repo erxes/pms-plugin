@@ -98,6 +98,7 @@ export const teamFor = (orgId: string) => {
         role?: string;
         permission?: string;
         isActive?: boolean;
+        status?: 'active' | 'disabled' | 'invited';
         limit?: number;
         cursor?: string;
       }) => {
@@ -112,7 +113,8 @@ export const teamFor = (orgId: string) => {
                 (!query.permission ||
                   EVERYTHING.includes(member.role) ||
                   member.permissions.includes(query.permission)) &&
-                (query.isActive === undefined || member.isActive === query.isActive),
+                (query.isActive === undefined || member.isActive === query.isActive) &&
+                (!query.status || (query.status === 'active') === member.isActive),
             )
             .map(({ id, role, isActive }) => ({
               id,

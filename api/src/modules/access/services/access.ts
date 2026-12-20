@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { type Column, eq, inArray, type SQL, sql } from 'drizzle-orm';
-import { core, PERMISSIONS } from '#/core.ts';
+import { z } from 'zod';
+import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
@@ -111,13 +112,16 @@ export const colleagueOf = async (orgId: string, userId: string): Promise<Collea
   };
 };
 
-/** The work a member is given, by the permission that lets them do it. */
-export const WORK = {
+/** The kinds of work a member is given. */
+export const Work = z.enum(['housekeeping', 'maintenance']);
+
+export type Work = z.infer<typeof Work>;
+
+/** The permission that lets a member do each kind of work. */
+export const WORK: Record<Work, Permission> = {
   housekeeping: PERMISSIONS.housekeepingWork,
   maintenance: PERMISSIONS.maintenanceWork,
-} as const;
-
-export type Work = keyof typeof WORK;
+};
 
 /** A colleague given work, and whether core says their role lets them do it. */
 export interface Assignee extends Colleague {
@@ -192,14 +196,14 @@ const workingIn = async (tx: Tx, userIds: string[], propertyId: string) => {
  * Of members as core lists them (at most a page), the ones who may work in the property, by the
  * rule the guard applies: managers and `pms.property.all` holders anywhere, others where they work.
  */
-export const colleaguesIn = async (
+export const colleaguesIn = async <Person extends { id: string; role: string }>(
   orgId: string,
-  people: { id: string; role: string }[],
+  people: Person[],
   propertyId: string,
 ) => {
   const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
 
-  if (!others.length) return people.map((person) => person.id);
+  if (!others.length) return people;
 
   const granted = await core.forOrg(orgId).users.list({
     ids: others.join(','),
@@ -217,7 +221,35 @@ export const colleaguesIn = async (
     ),
   );
 
-  return people
-    .filter(({ id, role }) => isManager(role) || everywhere.has(id) || here.has(id))
-    .map((person) => person.id);
+  return people.filter(({ id, role }) => isManager(role) || everywhere.has(id) || here.has(id));
+};
+
+/** The most members listed for one property. */
+export const MAX_MEMBERS = 500;
+
+/** How many members core lists a page. */
+export const MEMBER_PAGE = 100;
+
+type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']>>['data'];
+
+/**
+ * The active members core lists for the query who may work in the property, page by page, until
+ * `MAX_MEMBERS` of them are found. Filtering each page first keeps members of this property
+ * that core lists late.
+ */
+export const membersIn = async (
+  orgId: string,
+  propertyId: string,
+  query: { ids?: string; role?: string; permission?: string },
+  cursor?: string,
+  found: Listed = [],
+): Promise<Listed> => {
+  const page = await core
+    .forOrg(orgId)
+    .users.list({ ...query, isActive: true, limit: MEMBER_PAGE, cursor });
+
+  const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId))];
+  const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+
+  return next && all.length < MAX_MEMBERS ? membersIn(orgId, propertyId, query, next, all) : all;
 };
