@@ -67,7 +67,9 @@ const MessageLine = ({
           <span className="font-mono select-all wrap-anywhere">{message.externalId}</span>
         </span>
       )}
-      {message.error && <span className="wrap-anywhere text-destructive">{message.error}</span>}
+      {message.error && (
+        <span className="wrap-anywhere text-destructive-text">{message.error}</span>
+      )}
       {message.result === 'dead' &&
         message.kind === 'bookings' &&
         revisionId &&

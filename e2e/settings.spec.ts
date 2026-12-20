@@ -279,3 +279,17 @@ test('a property’s bank transfer account is picked from the bank list and kept
   await expect(accountNumber).toHaveValue('5012345678');
   await expect(recipient).toHaveValue('Хаан Зочид Буудал ХХК');
 });
+
+for (const section of ['numbering', 'permissions']) {
+  test(`${section} settings pass axe: every field is named and the scrolling table takes the keyboard`, async ({
+    page,
+  }) => {
+    await page.goto(`/pms/settings/${section}`);
+    await expect(page.locator('header').nth(1)).not.toBeEmpty();
+    await expect(
+      page.getByRole('main').getByRole('combobox').or(page.getByRole('table')).first(),
+    ).toBeVisible();
+    await expectAccessible(page);
+    await expectMongolian(page);
+  });
+}
