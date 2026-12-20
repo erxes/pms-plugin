@@ -11,7 +11,7 @@ import {
 import { balanceChanged, closeIfSettled } from '#/modules/folios/services/balances.ts';
 import { routed } from '#/modules/folios/services/routing.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
-import { lockReservation } from '#/modules/reservations/models/model.ts';
+import { lockInHouse } from '#/modules/reservations/models/model.ts';
 import { fail } from '#/lib/errors.ts';
 import { loadCheck, lockOpenCheck } from '../models/model.ts';
 import { refreshCheckPrices } from './checkPrices.ts';
@@ -85,11 +85,7 @@ export const chargeCheckToRoom = async (
 ) => {
   const check = await lockOpenCheck(tx, input.id);
   // A reservation at another property is not found, so its number and status stay hidden.
-  const reservation = await lockReservation(tx, input.reservationId, check.propertyId);
-
-  if (reservation.status !== 'checked_in') {
-    throw fail('NOT_IN_HOUSE', `Reservation ${reservation.number} is not checked in`);
-  }
+  const reservation = await lockInHouse(tx, input.reservationId, check.propertyId);
 
   const lines = await refreshCheckPrices(tx, check);
   const folio = await routed(tx, await folioOfReservation(tx, reservation.id), 'restaurant');

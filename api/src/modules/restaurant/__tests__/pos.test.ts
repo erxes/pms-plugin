@@ -92,7 +92,7 @@ describe('the kitchen', () => {
 
     expect(served.ids.toSorted()).toEqual(firstIds.toSorted());
     await expect(
-      cook.kitchen.mark({ outletId: outlet.id, lineIds: firstIds, status: 'ready' }),
+      cook.kitchen.mark({ outletId: outlet.id, lineIds: firstIds, status: 'sent' }),
     ).rejects.toMatchObject({
       code: 'WRONG_STATUS',
       data: { status: 'served' },

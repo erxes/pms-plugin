@@ -7,7 +7,7 @@ import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders, services, type ServiceWindow } from '#/db/schema/services.ts';
 import { dayIn, timeIn, weekdayOf } from '#/lib/dates.ts';
-import { lockReservation } from '#/modules/reservations/models/model.ts';
+import { lockInHouse } from '#/modules/reservations/models/model.ts';
 import { Id, Money, Text } from '#/lib/validation.ts';
 import {
   DurationMinutes,
@@ -175,11 +175,7 @@ const assertWanted = (
  * keeps a check-out from passing the order.
  */
 export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderRequest) => {
-  const reservation = await lockReservation(tx, request.reservationId);
-
-  if (reservation.status !== 'checked_in') {
-    throw fail('NOT_IN_HOUSE', `Reservation ${reservation.number} is not checked in`);
-  }
+  const reservation = await lockInHouse(tx, request.reservationId);
 
   const repeated = await sentBefore(tx, request);
 
