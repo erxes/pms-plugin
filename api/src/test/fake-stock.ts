@@ -167,7 +167,6 @@ const balancesOf = (stock: Stock, lines: Line[]) =>
       branchId: branchId || null,
       departmentId: departmentId || null,
       remainder,
-      cost: 0,
       soonIn: 0,
       soonOut,
       updatedAt: new Date().toISOString(),
