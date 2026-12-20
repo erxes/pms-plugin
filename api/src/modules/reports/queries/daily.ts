@@ -5,7 +5,7 @@ import { reservations, stays } from '#/db/schema/reservations.ts';
 import { properties, type OCCUPANCY_BASES } from '#/db/schema/property.ts';
 import { addDays, daysBetween } from '#/lib/dates.ts';
 import { fail } from '#/lib/errors.ts';
-import { heldUntilDay } from '#/modules/inventory/queries/availability.ts';
+import { heldUntil } from '#/modules/inventory/queries/availability.ts';
 
 /**
  * Room nights over a day or a period. `available` is the occupancy base's denominator:
@@ -116,7 +116,7 @@ export const roomNightsOf = (propertyId: string) => sql`
 `;
 
 /**
- * The day a reservation stopped occupying its room: `heldUntilDay`, which runs through tonight
+ * The day a reservation stopped occupying its room: `heldUntil`, which runs through tonight
  * for a guest still in house after the check-out day, or the day a guest who left late checked
  * out. Its nights from the check-out day on are overstays.
  */
@@ -124,7 +124,7 @@ const occupiedUntil = sql`case
   when ${reservations.status} = 'checked_out' then greatest(
     ${reservations.checkOut},
     (${stays.checkedOutAt} at time zone ${properties.timezone})::date)
-  else ${heldUntilDay} end`;
+  else ${heldUntil(sql`(now() at time zone ${properties.timezone})::date`)} end`;
 
 /**
  * One row per sold reservation and night (the `nights` CTE): the night's stored price less
