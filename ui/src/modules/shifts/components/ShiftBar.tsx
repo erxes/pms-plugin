@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { useCurrentShift, useShiftsOn } from '@/shifts/hooks/useShift.ts';
-import { useOpenShiftAction } from '@/shifts/hooks/useShiftAction.ts';
+import { useOpenRecordAction } from '~/lib/recordAction.ts';
 import type { Shift } from '@/shifts/types.ts';
 
 /**
@@ -64,7 +64,7 @@ export const ShiftBar = ({ propertyId, currency }: { propertyId: string; currenc
   const on = useShiftsOn(propertyId);
   const current = useCurrentShift(propertyId);
   const { open, openNew } = useOpenRecord();
-  const openAction = useOpenShiftAction();
+  const openAction = useOpenRecordAction(RECORDS.shift);
 
   if (!on || current.data === undefined) return null;
 

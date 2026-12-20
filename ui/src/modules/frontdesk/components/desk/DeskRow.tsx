@@ -11,7 +11,7 @@ import { useTranslation } from 'react-i18next';
 import type { Board } from '@/frontdesk/types/board.ts';
 import { OtaBadge } from '@/channels/components/OtaBadge.tsx';
 import { CustomerName } from '@/guests/components/CustomerName.tsx';
-import { useOpenReservationAction } from '@/reservations/hooks/useReservationAction.ts';
+import { useOpenRecordAction } from '~/lib/recordAction.ts';
 import { READY } from '@/rooms/constants/pickers.ts';
 import { DayText, Money, RowButton } from '~/components/Cells.tsx';
 import { NoteMark } from '~/components/NoteMark.tsx';
@@ -115,7 +115,7 @@ export const DeskRow = ({
 }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
-  const openAction = useOpenReservationAction();
+  const openAction = useOpenRecordAction(RECORDS.reservation);
 
   const show = (tab?: string) =>
     open({ contentType: RECORDS.reservation.type, contentId: row.id, tab });

@@ -48,12 +48,20 @@ export const totalsOn = async (tx: Tx, place: Place, day: string) => {
   return totals ?? { sales: 0, discounts: 0, checks: 0, covers: 0, toRooms: 0, voided: 0 };
 };
 
+/** The property's checks still open, or only those of them opened before `before`. */
+export const stillOpen = (propertyId: string, before?: SQL) =>
+  and(
+    eq(checks.propertyId, propertyId),
+    eq(checks.status, 'open'),
+    before && sql`${checks.createdAt} < ${before}`,
+  );
+
 /** The checks open at the property now, and what they add up to. */
 export const openNow = async (tx: Tx, place: Place) => {
   const [open] = await tx
     .select({ count: int(sql`count(*)`), total: int(sql`coalesce(sum(${total}), 0)`) })
     .from(checks)
-    .where(and(eq(checks.propertyId, place.id), eq(checks.status, 'open')));
+    .where(stillOpen(place.id));
 
   return open ?? { count: 0, total: 0 };
 };

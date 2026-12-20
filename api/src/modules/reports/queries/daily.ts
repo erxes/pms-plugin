@@ -63,19 +63,31 @@ const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null)
 const rounded = (value: number | null, places = 0) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
 
+/**
+ * Occupancy in percent, ADR and RevPAR of rooms to sell, rooms sold and their revenue; each is
+ * null when there is nothing to divide by.
+ */
+export const ratesOf = ({
+  available,
+  sold,
+  roomRevenue,
+}: Pick<Day, 'available' | 'sold' | 'roomRevenue'>) => {
+  const occupancy = ratio(sold, available);
+
+  return {
+    occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
+    adr: rounded(ratio(roomRevenue, sold)),
+    revPar: rounded(ratio(roomRevenue, available)),
+  };
+};
+
 export const figuresOf = (
   day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'roomRevenue'>,
   base: Period['base'],
 ) => {
   const available = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
-  const occupancy = ratio(day.sold, available);
 
-  return {
-    available,
-    occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
-    adr: rounded(ratio(day.roomRevenue, day.sold)),
-    revPar: rounded(ratio(day.roomRevenue, available)),
-  };
+  return { available, ...ratesOf({ available, sold: day.sold, roomRevenue: day.roomRevenue }) };
 };
 
 /** One row per night of `period`: from..to with `to` excluded. */

@@ -9,12 +9,14 @@ type DayBarProps = {
   day: string;
   today: string;
   setDay: (day: string) => void;
-  /** Stop at today: sales have no future, bookings do. */
-  upToToday?: boolean;
+  /** The last day to pick, if any: sales have no future, bookings do. */
+  last?: string | undefined;
+  /** What the button that goes back to `today` says, when not Today. */
+  todayLabel?: string | undefined;
 };
 
 /** The day as a button that opens a calendar to pick another. */
-const DayButton = ({ day, today, setDay, upToToday }: DayBarProps) => {
+const DayButton = ({ day, setDay, last }: DayBarProps) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
   const [open, setOpen] = useState(false);
@@ -32,7 +34,7 @@ const DayButton = ({ day, today, setDay, upToToday }: DayBarProps) => {
           inline
           clearable={false}
           value={day}
-          {...(upToToday && { maxDate: new Date(`${today}T00:00:00`) })}
+          {...(last && { maxDate: new Date(`${last}T00:00:00`) })}
           onChange={(picked) => {
             if (picked instanceof Date) {
               setDay(toIsoDay(picked));
@@ -47,9 +49,8 @@ const DayButton = ({ day, today, setDay, upToToday }: DayBarProps) => {
 
 /** Back a day, today, forward a day, and any day picked. */
 export const DayBar = (props: DayBarProps) => {
-  const { day, today, setDay, upToToday } = props;
+  const { day, today, setDay, last, todayLabel } = props;
   const { t } = useTranslation('pms');
-  const last = upToToday && day >= today;
 
   return (
     <div className="flex items-center gap-1">
@@ -62,13 +63,13 @@ export const DayBar = (props: DayBarProps) => {
         <IconChevronLeft />
       </Button>
       <Button variant="outline" size="sm" disabled={day === today} onClick={() => setDay(today)}>
-        {t('Today')}
+        {todayLabel ?? t('Today')}
       </Button>
       <Button
         variant="ghost"
         size="icon"
         aria-label={t('Next day')}
-        disabled={last}
+        disabled={last !== undefined && day >= last}
         onClick={() => setDay(addDays(day, 1))}
       >
         <IconChevronRight />

@@ -12,7 +12,7 @@ import { usePropertyCurrency } from '~/lib/property.tsx';
 import { CashForm } from '@/shifts/components/CashPanel.tsx';
 import { CloseShiftForm, Difference, ShiftTotals } from '@/shifts/components/CloseShiftPanel.tsx';
 import { useShift } from '@/shifts/hooks/useShift.ts';
-import { useRequestedShiftAction } from '@/shifts/hooks/useShiftAction.ts';
+import { useRequestedAction } from '~/lib/recordAction.ts';
 import type { ShiftDetail as ShiftRecord } from '@/shifts/types.ts';
 
 const statusOf = (shift: ShiftRecord) => {
@@ -165,7 +165,7 @@ const useDetailActions = (shift: ShiftRecord, currency: string): DetailAction[] 
 };
 
 const ShiftDetailOf = ({ shift, currency }: { shift: ShiftRecord; currency: string }) => {
-  const requested = useRequestedShiftAction(shift.id);
+  const requested = useRequestedAction(shift.id);
 
   return (
     <WithActions

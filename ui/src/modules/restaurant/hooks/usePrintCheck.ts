@@ -4,7 +4,8 @@ import { toast, useFormat } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
-import { escapeHtml, rowsHtml, slipHtml } from '@/restaurant/utils/print.ts';
+import { escapeHtml } from '~/lib/html.ts';
+import { rowsHtml, slipHtml } from '@/restaurant/utils/print.ts';
 
 /** Prints a check as the table's bill, or what was sent as the kitchen's ticket. */
 export const usePrintCheck = () => {

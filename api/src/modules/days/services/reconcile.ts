@@ -9,6 +9,7 @@ import {
 } from '#/db/schema/dayCloses.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { nightRate, stayedOn } from '../queries/nights.ts';
 import { endOf } from './checks.ts';
 
 interface Scope {
@@ -46,22 +47,13 @@ const roomsOf = (tx: Tx, { propertyId, day }: Scope) =>
     tx,
     Rooms,
     sql`
-      select
-        (select count(*) from pms_reservations r
-          where r.property_id = ${propertyId} and r.status in ('checked_in', 'checked_out')
-            and r.check_in <= ${day} and r.check_out > ${day}) as nights,
-        (select coalesce(sum((n ->> 'price')::bigint
-            + case when (r.price ->> 'taxIncluded')::boolean then 0
-              else coalesce((n ->> 'tax')::bigint, 0) end), 0)
-          from pms_reservations r
-          cross join lateral jsonb_array_elements(r.price -> 'nights') n
-          where r.property_id = ${propertyId} and r.status in ('checked_in', 'checked_out')
-            and r.check_in <= ${day} and r.check_out > ${day}
-            and n ->> 'date' = ${day}) as expected,
+      select count(*) as nights, coalesce(sum(${nightRate(day)}), 0) as expected,
         (select coalesce(sum(i.amount), 0) from pms_folio_items i
           join pms_folios f on f.id = i.folio_id
           where f.property_id = ${propertyId} and i.kind = 'room' and i.service_date = ${day}
-            and i.voided_at is null) as posted`,
+            and i.voided_at is null) as posted
+      from pms_reservations r
+      where r.property_id = ${propertyId} and ${stayedOn(day)}`,
   );
 
 /**
@@ -147,7 +139,7 @@ export const reconcile = async (tx: Tx, scope: Scope): Promise<Reconciliation> =
   });
 
 /** The checks that only warn: the close goes on once the member has seen them. */
-const WARNINGS = ['pending_payments', 'unsettled_folios', 'receipt_errors'] as const;
+const WARNINGS = ['pending_payments', 'unsettled_folios', 'receipt_errors', 'open_checks'] as const;
 
 const warns = (kind: AuditCheck['kind']): kind is (typeof WARNINGS)[number] =>
   WARNINGS.some((warning) => warning === kind);

@@ -49,6 +49,14 @@ export const useCheckText = () => {
         hint: t('audit-receipt_errors-hint', 'eBarimt receipts that failed; send them again.'),
         fix: t('Open folio'),
       },
+      open_checks: {
+        title: t('audit-open_checks', 'Restaurant checks left open'),
+        hint: t(
+          'audit-open_checks-hint',
+          'Checks opened before the day ended and still open. Settle or void them.',
+        ),
+        fix: t('Open check'),
+      },
     })[kind];
 };
 
@@ -62,6 +70,7 @@ export const useExceptionText = () => {
       case 'pending_payments':
       case 'unsettled_folios':
       case 'receipt_errors':
+      case 'open_checks':
         return checkText(kind);
       case 'room_revenue':
         return {

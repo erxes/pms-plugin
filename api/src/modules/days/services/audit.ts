@@ -6,6 +6,7 @@ import { dayCloseAttempts, dayCloses, type EXCEPTION_KINDS } from '#/db/schema/d
 import { addDays, daysBetween, todayIn } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { ratesOf } from '#/modules/reports/queries/daily.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { checksOf } from './checks.ts';
 import { closeDay, closedThrough, figuresOf, lastClosable, reopenedAfter } from './close.ts';
@@ -106,6 +107,8 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
   // A closed day is locked: what still stands open shows on the next day to close.
   const checks = close ? [] : await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
   const reconciliation = close?.reconciliation ?? (await reconcile(tx, scope));
+  const figures = close ?? (await figuresOf(tx, property, day, rules));
+  const { restaurant } = reconciliation;
 
   return {
     currency: property.currency,
@@ -118,7 +121,15 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
     dayClosesAt: rules.dayClosesAt,
     autoNoShow: rules.autoNoShow,
     close: close ?? null,
-    figures: close ?? (await figuresOf(tx, property, day, rules)),
+    figures: {
+      ...figures,
+      ...ratesOf({
+        available: figures.rooms,
+        sold: figures.sold,
+        roomRevenue: figures.roomRevenue,
+      }),
+      restaurant: restaurant.toRooms + restaurant.billed,
+    },
     checks,
     reconciliation,
     exceptions: close?.exceptions ?? exceptionsOf(checks, reconciliation, rules.cashShifts),

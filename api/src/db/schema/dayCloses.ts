@@ -24,16 +24,19 @@ export const CHECK_KINDS = [
   'pending_payments',
   'unsettled_folios',
   'receipt_errors',
+  'open_checks',
 ] as const;
 
 const CheckItem = z.object({
-  record: z.enum(['shift', 'reservation', 'folio']),
+  record: z.enum(['shift', 'reservation', 'folio', 'check']),
   id: z.string(),
   label: z.string(),
   /** The guest a reservation or folio is for, when it names one. */
   guest: z.string().nullable(),
   /** The room a reservation is in, when it has one. */
   room: z.string().nullable(),
+  /** When a restaurant check was opened, to tell how long it has stood open. */
+  since: z.iso.datetime().nullable().default(null),
 });
 
 export const AuditCheck = z.object({
@@ -69,6 +72,7 @@ export const EXCEPTION_KINDS = [
   'pending_payments',
   'unsettled_folios',
   'receipt_errors',
+  'open_checks',
   'room_revenue',
   'restaurant_unpaid',
   'cash_count',

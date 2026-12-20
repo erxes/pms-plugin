@@ -17,10 +17,11 @@ import { Day, Id } from '#/lib/validation.ts';
 import { callsCore, reads } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
-import { periodEnd } from '#/modules/reports/queries/daily.ts';
+import { Day as DailyFigures, periodEnd } from '#/modules/reports/queries/daily.ts';
 import { Shift } from '#/modules/shifts/models/model.ts';
 import { describeShifts } from '#/modules/shifts/services/shifts.ts';
 import { auditOf, closeByHand } from '../services/audit.ts';
+import { nightProcedures } from './nights.ts';
 
 const { orgId: _org, updatedAt: _updated, ...columns } = getTableColumns(dayCloses);
 
@@ -57,6 +58,10 @@ const list = reads(PERMISSIONS.reportView)
     };
   });
 
+/**
+ * The day's figures: rooms to sell and sold, their revenue and its ratios, all the day charged and
+ * was paid, the restaurant's sales charged on folios, and the guests who came, went or never came.
+ */
 const Figures = ClosedDay.pick({
   rooms: true,
   sold: true,
@@ -66,7 +71,9 @@ const Figures = ClosedDay.pick({
   arrivals: true,
   departures: true,
   noShows: true,
-});
+})
+  .extend(DailyFigures.pick({ occupancy: true, adr: true, revPar: true }).shape)
+  .extend({ restaurant: z.number() });
 
 const Attempt = createSelectSchema(dayCloseAttempts, { reasons: z.array(AuditCheck) }).pick({
   id: true,
@@ -159,4 +166,4 @@ const shifts = reads([PERMISSIONS.reportView, PERMISSIONS.dayClose])
     return { currency: property.currency, shifts: await describeShifts(tx, rows) };
   });
 
-export const dayProcedures = { list, shifts, audit, close };
+export const dayProcedures = { list, shifts, audit, close, ...nightProcedures };
