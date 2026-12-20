@@ -37,4 +37,6 @@ export const SHARED: ReadonlySet<string> = new Set([
   'mto.jobApplications',
   // Whether that membership is active, which unlocks MTO's member pages: the organisation's too.
   'mto.membership',
+  // Colleagues' names, shown on records from any property the member may see.
+  'member.list',
 ]);

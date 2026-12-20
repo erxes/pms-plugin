@@ -90,7 +90,13 @@ const GroupBody = ({
 
   if (action)
     return (
-      <GroupStayForm group={group} currency={currency} arriving={action === 'in'} done={done} />
+      <GroupStayForm
+        group={group}
+        data={data}
+        currency={currency}
+        arriving={action === 'in'}
+        done={done}
+      />
     );
 
   return (

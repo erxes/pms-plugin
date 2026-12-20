@@ -70,7 +70,7 @@ describe('what is free to book', () => {
       { name: 'T1', free: true, fits: true },
     ]);
     expect(six.halls.map(({ name, seats, free, fits }) => ({ name, seats, free, fits }))).toEqual([
-      { name: 'Main hall', seats: 8, free: false, fits: true },
+      { name: 'Restaurant', seats: 8, free: false, fits: true },
       { name: 'Terrace', seats: 6, free: true, fits: true },
     ]);
 
@@ -107,7 +107,7 @@ describe('an outlet’s halls and outlets listed', () => {
     const halls = await client.outlet.halls({ propertyId: outlet.propertyId, outletId: outlet.id });
 
     expect(halls.map(({ name, sort }) => ({ name, sort }))).toEqual([
-      { name: 'Main hall', sort: 0 },
+      { name: 'Restaurant', sort: 0 },
       { name: 'Terrace', sort: 1 },
     ]);
     await expect(
@@ -117,9 +117,9 @@ describe('an outlet’s halls and outlets listed', () => {
       client.outlet.halls({
         propertyId: outlet.propertyId,
         outletId: outlet.id,
-        filter: filter('subject.name', 'eq', 'Main hall'),
+        filter: filter('subject.name', 'eq', 'Restaurant'),
       }),
-    ).resolves.toEqual([expect.objectContaining({ name: 'Main hall' })]);
+    ).resolves.toEqual([expect.objectContaining({ name: 'Restaurant' })]);
   });
 
   it('lists outlets by name, in use or not, and narrows them', async () => {

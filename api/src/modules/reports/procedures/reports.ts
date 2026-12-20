@@ -81,6 +81,7 @@ const overview = reads(PERMISSIONS.view)
   .route({
     summary:
       "Today's snapshot of a property: occupancy, arrivals, departures, room states, open work; money in minor units",
+    description: '`day` and `roomTypes` count sellable rooms; `roomStates` counts every room.',
   })
   .input(z.object({ propertyId: Id }))
   .output(
@@ -223,7 +224,9 @@ const workOf = async (
   const [cleaning] = await tx
     .select({
       done: count(),
-      minutes: sql<number>`coalesce(avg(extract(epoch from (${housekeepingTasks.completedAt} - ${housekeepingTasks.startedAt})) / 60), 0)::float8`,
+      minutes: sql<
+        number | null
+      >`(avg(extract(epoch from (${housekeepingTasks.completedAt} - ${housekeepingTasks.startedAt})) / 60))::float8`,
       reopened: sql<number>`coalesce(sum(${housekeepingTasks.reopenedCount}), 0)::int`,
     })
     .from(housekeepingTasks)
@@ -251,7 +254,8 @@ const workOf = async (
   return {
     housekeeping: {
       done: cleaning?.done ?? 0,
-      averageMinutes: Math.round(cleaning?.minutes ?? 0),
+      // No cleaning with a known start leaves the average unknown, not zero.
+      averageMinutes: cleaning?.minutes == null ? null : Math.round(cleaning.minutes),
       reopened: cleaning?.reopened ?? 0,
     },
     maintenance: {
@@ -285,7 +289,11 @@ const summary = reads(PERMISSIONS.reportView)
       channels: z.array(Channel),
       statuses: z.array(Counted),
       revenue: z.array(Source),
-      housekeeping: z.object({ done: z.int(), averageMinutes: z.int(), reopened: z.int() }),
+      housekeeping: z.object({
+        done: z.int(),
+        averageMinutes: z.int().nullable(),
+        reopened: z.int(),
+      }),
       maintenance: z.object({ opened: z.int(), completed: z.int(), cost: z.number() }),
     }),
   )

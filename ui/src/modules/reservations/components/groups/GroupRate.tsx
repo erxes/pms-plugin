@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useMoney } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowInput, RowSelect } from '~/components/Panel.tsx';
@@ -143,7 +143,7 @@ export const GroupRate = ({
   shownTypeId,
 }: GroupRateProps) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const { adults, children } = room;
   const [selected, setSelected] = useState(room.roomTypeId ?? '');
   const [rate, setRate] = useState(room.ratePlanId ?? '');

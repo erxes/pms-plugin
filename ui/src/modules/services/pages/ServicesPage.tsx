@@ -39,9 +39,17 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<MenuLine>[] => {
+/** Service hours show only when a listed service has them, so no column sits empty. */
+const useColumns = (
+  rows: MenuLine[],
+  onOpen: (id: string) => void,
+): RecordTableColumnDef<MenuLine>[] => {
   const { t } = useTranslation('pms');
   const hoursText = useServiceHoursText();
+
+  const hours = column<MenuLine>('hours', t('Service hours'), FIELD_ICONS.time, 200, (row) => (
+    <TextCell>{hoursText(row) || '—'}</TextCell>
+  ));
 
   return [
     moreColumn<MenuLine>(onOpen),
@@ -53,9 +61,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<MenuLine
         <Money amount={row.price} currency={row.currency} />
       </TextCell>
     )),
-    column<MenuLine>('hours', t('Service hours'), FIELD_ICONS.time, 200, (row) => (
-      <TextCell>{hoursText(row) || '—'}</TextCell>
-    )),
+    ...(rows.some((row) => hoursText(row)) ? [hours] : []),
     column<MenuLine>('description', t('Description'), FIELD_ICONS.description, 260, (row) => (
       <TextCell>{editorText(row.description)}</TextCell>
     )),
@@ -98,7 +104,7 @@ export const ServicesPage = () => {
     >
       <CursorTable
         tableId="pms_service_menu"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
+        columns={useColumns(rows, (id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={services.isPending}
         error={scopeError ?? services.error}

@@ -33,7 +33,7 @@ import { ReservationFacts } from './ReservationFacts.tsx';
 import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { CancelForm, DetailsForm, NoShowForm, RoomForm, StayForm } from './ReservationForms.tsx';
 import { useAllowed, useReservation } from '@/reservations/hooks/useReservation.ts';
-import { useRequestedReservationAction } from '@/reservations/hooks/useReservationAction.ts';
+import { useRequestedAction } from '~/lib/recordAction.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 
 export const ReservationTitle = ({ contentId }: TRecordSlotProps) => {
@@ -210,7 +210,7 @@ const useDetailActions = (reservation: Reservation): DetailAction[] => {
 
 const ReservationBody = ({ reservation }: { reservation: Reservation }) => {
   const actions = useDetailActions(reservation);
-  const { action, clear } = useRequestedReservationAction(reservation.id);
+  const { action, clear } = useRequestedAction(reservation.id);
 
   return (
     <WithActions

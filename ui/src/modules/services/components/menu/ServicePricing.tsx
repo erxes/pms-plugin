@@ -5,8 +5,8 @@ import {
   Switch,
   toAmountInput,
   fromAmountInput,
-  useMoney,
 } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DetailSection } from '~/components/Panel.tsx';
@@ -24,7 +24,7 @@ export const ServicePricing = ({
   activeHint?: string;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const switchId = useId();
   const { currency } = service;
 

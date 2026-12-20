@@ -22,7 +22,7 @@ import { filtersBooker, readsSummary } from '@/reports/states/reportParams.ts';
 
 export const ReportsPage = () => {
   const { t } = useTranslation('pms');
-  const { scope, today, params, setParams, range, summary } = useReportSummary();
+  const { scope, today, params, setParams, range, summary, previous } = useReportSummary();
   const selection = usePeriodSelection((next) => void setParams(next));
 
   return (
@@ -85,6 +85,7 @@ export const ReportsPage = () => {
                   <ReportContent
                     section={params.section}
                     summary={summary.data}
+                    previous={previous.data?.total}
                     onChangePeriod={() => selection.changeOpen(true)}
                   />
                 )}

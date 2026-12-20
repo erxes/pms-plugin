@@ -1,4 +1,5 @@
-import { and, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, notInArray, type SQL, sql } from 'drizzle-orm';
+import { alias, type AnyPgColumn } from 'drizzle-orm/pg-core';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
@@ -6,7 +7,7 @@ import { housekeepingTasks, TASK_STATUSES } from '#/db/schema/operations.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
 import { found } from '#/lib/errors.ts';
 import { reads } from '#/orpc.ts';
-import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
+import { type FilterFields, Narrow, narrowed, usesFilterField } from '#/modules/listFilter.ts';
 import { Id } from '#/lib/validation.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
@@ -23,6 +24,32 @@ const FILTER: FilterFields = {
   'subject.dueAt': { expr: housekeepingTasks.dueAt, type: 'date' },
   'subject.createdAt': { expr: housekeepingTasks.createdAt, type: 'date' },
 };
+
+/** Done and cancelled tasks: the list hides them unless it is asked for a status. */
+const CLOSED = ['done', 'cancelled'] as const;
+
+/**
+ * Where a task sorts, every key ascending: open work first, the most urgent and the soonest due
+ * first, then the newest; done and cancelled tasks after it, newest first.
+ */
+const sortKey = (
+  task: Record<'status' | 'priority' | 'dueAt' | 'createdAt' | 'id', AnyPgColumn>,
+): SQL => {
+  const closed = inArray(task.status, [...CLOSED]);
+
+  return sql.join(
+    [
+      sql`case when ${closed} then 1 else 0 end`,
+      sql`case when ${closed} then 0 else case ${task.priority} when 'urgent' then 0 when 'high' then 1 when 'normal' then 2 else 3 end end`,
+      sql`case when ${closed} then 'infinity'::timestamptz else coalesce(${task.dueAt}, 'infinity'::timestamptz) end`,
+      sql`-extract(epoch from ${task.createdAt})`,
+      task.id,
+    ],
+    sql`, `,
+  );
+};
+
+const atCursor = alias(housekeepingTasks, 'at_cursor');
 
 const selectListed = (tx: Tx) =>
   tx
@@ -44,7 +71,7 @@ export const list = reads(PERMISSIONS.housekeepingView)
   .use(inProperty())
   .route({
     summary:
-      'List a property’s housekeeping tasks, newest first; filter by room, statuses, assignee or search',
+      'List a property’s housekeeping tasks, open ones first by priority then deadline; done and cancelled ones only when a status is asked for. Filter by room, statuses, assignee or search',
   })
   .input(
     Page.extend(Narrow.shape).extend({
@@ -64,20 +91,22 @@ export const list = reads(PERMISSIONS.housekeepingView)
           search: [rooms.number, housekeepingTasks.notes],
           userId: member.userId,
         }),
-        input.statuses?.length ? inArray(housekeepingTasks.status, input.statuses) : undefined,
+        input.statuses?.length
+          ? inArray(housekeepingTasks.status, input.statuses)
+          : usesFilterField(input.filter, 'subject.status')
+            ? undefined
+            : notInArray(housekeepingTasks.status, [...CLOSED]),
         input.assigneeId ? eq(housekeepingTasks.assigneeId, input.assigneeId) : undefined,
         input.roomId ? eq(housekeepingTasks.roomId, input.roomId) : undefined,
         input.cursor
-          ? sql`(${housekeepingTasks.createdAt}, ${housekeepingTasks.id}) < (select t.created_at, t.id from pms_housekeeping_tasks t where t.id = ${input.cursor})`
+          ? sql`(${sortKey(housekeepingTasks)}) > (select ${sortKey(atCursor)} from ${housekeepingTasks} as ${atCursor} where ${atCursor.id} = ${input.cursor})`
           : undefined,
       ),
     );
 
     const total = await firstPageTotal(tx, input.cursor, query);
 
-    const rows = await query
-      .orderBy(desc(housekeepingTasks.createdAt), desc(housekeepingTasks.id))
-      .limit(input.limit + 1);
+    const rows = await query.orderBy(sortKey(housekeepingTasks)).limit(input.limit + 1);
 
     return { ...pageOf(rows, input.limit), ...total };
   });

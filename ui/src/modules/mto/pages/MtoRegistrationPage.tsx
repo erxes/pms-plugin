@@ -3,7 +3,8 @@ import { Spinner } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Page, PageContent } from '~/components/Page.tsx';
-import { MtoFailure } from '@/mto/components/MtoNotice.tsx';
+import { useAccess } from '~/lib/access.tsx';
+import { MtoFailure, MtoNotConnected } from '@/mto/components/MtoNotice.tsx';
 import { RegistrationForm } from '@/mto/components/form/RegistrationForm.tsx';
 import { RegistrationStatus } from '@/mto/components/RegistrationStatus.tsx';
 import { type MtoRegistration, useMtoRegistration } from '@/mto/hooks/useMto.ts';
@@ -16,8 +17,13 @@ const formOf = ({ registration, review, form, renewalForm }: MtoRegistration) =>
   return renewalForm ? { form: renewalForm, renewal: true } : null;
 };
 
-/** The company's MTO membership registration, filled here and never on MTO's website. */
-export const MtoRegistrationPage = () => {
+const Waiting = () => (
+  <div className="flex flex-1 items-center justify-center">
+    <Spinner />
+  </div>
+);
+
+const Registration = () => {
   const { t } = useTranslation('pms');
   const registration = useMtoRegistration();
   const formRef = useRef<HTMLDivElement>(null);
@@ -25,12 +31,8 @@ export const MtoRegistrationPage = () => {
   const open = page && formOf(page);
 
   return (
-    <Page icon={IconFileCertificate} crumbs={[{ label: t('Membership registration') }]}>
-      {registration.isPending && (
-        <div className="flex flex-1 items-center justify-center">
-          <Spinner />
-        </div>
-      )}
+    <>
+      {registration.isPending && <Waiting />}
       {registration.isError && !page && (
         <MtoFailure
           error={registration.error}
@@ -69,6 +71,19 @@ export const MtoRegistrationPage = () => {
           )}
         </PageContent>
       )}
+    </>
+  );
+};
+
+/** The company's MTO membership registration, filled here and never on MTO's website. */
+export const MtoRegistrationPage = () => {
+  const { t } = useTranslation('pms');
+  const { loading, mtoConnected } = useAccess();
+
+  return (
+    <Page icon={IconFileCertificate} crumbs={[{ label: t('Membership registration') }]}>
+      {loading && <Waiting />}
+      {!loading && (mtoConnected ? <Registration /> : <MtoNotConnected />)}
     </Page>
   );
 };

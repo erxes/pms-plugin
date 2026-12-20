@@ -71,7 +71,6 @@ const BOUND_TO_PROPERTY = [
   'hall',
   'posView',
   'queue',
-  'rooms',
 ];
 
 const PROPERTY_PARAM = 'property';

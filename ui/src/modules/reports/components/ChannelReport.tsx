@@ -8,11 +8,34 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { orpc } from '~/orpc.ts';
 import { otaName } from '@/channels/utils/otaNames.ts';
-import { DataList } from '@/reports/components/DataList.tsx';
+import { DataList, shareColumn } from '@/reports/components/DataList.tsx';
+import { perNight, sumOf } from '@/reports/utils/totals.ts';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 
-type Row = Outputs['report']['channels']['channels'][number];
+/** A channel's figures; the total row's channel is `total`. */
+type Row = Omit<Outputs['report']['channels']['channels'][number], 'channel'> & { channel: string };
+
+/** The channels added up, for the row that leads the table. */
+const totalOf = (rows: Row[]): Row => {
+  const nights = sumOf(rows, (row) => row.nights);
+  const revenue = sumOf(rows, (row) => row.revenue);
+  const commission = sumOf(rows, (row) => row.commission);
+
+  return {
+    channel: 'total',
+    ota: null,
+    otaName: null,
+    reservations: sumOf(rows, (row) => row.reservations),
+    nights,
+    revenue,
+    commission,
+    adr: perNight(revenue, nights),
+    netAdr: perNight(revenue - commission, nights),
+    cancelled: sumOf(rows, (row) => row.cancelled),
+    noShows: sumOf(rows, (row) => row.noShows),
+  };
+};
 
 const Count = ({ value }: { value: number }) => useFormat().number(value);
 
@@ -23,12 +46,24 @@ const ChannelName = ({ row }: { row: Row }) => {
   return row.ota ? otaName(row.ota, row.otaName ?? '') : valueName(row.channel);
 };
 
-const columnsOf = (currency: string, label: (value: string) => string): Column<Row>[] => {
+const columnsOf = (
+  currency: string,
+  label: (value: string) => string,
+  total: Row,
+): Column<Row>[] => {
   const money = (pick: (row: Row) => number) => (row: Row) => (
     <Money amount={pick(row)} currency={currency} />
   );
 
   const count = (pick: (row: Row) => number) => (row: Row) => <Count value={pick(row)} />;
+
+  const amount = (header: string, pick: (row: Row) => number, size = 124): Column<Row> => ({
+    header,
+    align: 'end',
+    size,
+    csv: (row) => reportAmount(pick(row), currency),
+    cell: money(pick),
+  });
 
   return [
     {
@@ -44,34 +79,13 @@ const columnsOf = (currency: string, label: (value: string) => string): Column<R
       cell: count((row) => row.reservations),
     },
     { header: 'Nights', align: 'end', csv: (row) => row.nights, cell: count((row) => row.nights) },
-    {
-      header: 'Room revenue',
-      align: 'end',
-      size: 140,
-      csv: (row) => reportAmount(row.revenue, currency),
-      cell: money((row) => row.revenue),
-    },
-    {
-      header: 'ADR',
-      align: 'end',
-      size: 124,
-      csv: (row) => reportAmount(row.adr, currency),
-      cell: money((row) => row.adr),
-    },
-    {
-      header: 'Commission',
-      align: 'end',
-      size: 124,
-      csv: (row) => reportAmount(row.commission, currency),
-      cell: money((row) => row.commission),
-    },
-    {
-      header: 'Net ADR',
-      align: 'end',
-      size: 124,
-      csv: (row) => reportAmount(row.netAdr, currency),
-      cell: money((row) => row.netAdr),
-    },
+    amount('Room revenue', (row) => row.revenue, 140),
+    shareColumn((row) => row.revenue, total.revenue),
+    amount('ADR', (row) => row.adr),
+    // Without an OTA's commission the net ADR is the ADR again, so both columns stay out.
+    ...(total.commission > 0
+      ? [amount('Commission', (row) => row.commission), amount('Net ADR', (row) => row.netAdr)]
+      : []),
     {
       header: 'Cancelled',
       align: 'end',
@@ -101,10 +115,13 @@ export const ChannelReport = ({ input }: { input: Inputs['report']['channels'] }
     );
   }
 
+  const total = totalOf(report.data.channels);
+
   return (
     <DataList
       rows={report.data.channels}
-      columns={columnsOf(report.data.currency, label)}
+      total={total}
+      columns={columnsOf(report.data.currency, label, total)}
       exportName={`channels-${input.booker ?? 'all'}`}
       exportPeriod={input}
       currency={report.data.currency}

@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { sql } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
-import { PERMISSIONS } from '#/core.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { ALL, clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const filter = (...rules: { path: string; op: string; value?: unknown }[]) =>
   JSON.stringify({ match: 'all', rules });
@@ -279,7 +278,7 @@ describe('every list takes the filter bar', () => {
     const room = first.rooms[0]?.id ?? '';
 
     // Core lists the cleaner as it signs them in: with every permission, so in every property.
-    addMember(org, 'cleaner-1', 'member', true, [PERMISSIONS.propertyAll]);
+    addMember(org, 'cleaner-1', 'member', true, ALL);
 
     await client.room.block({ roomId: room, reason: 'Leak' });
 

@@ -20,7 +20,7 @@ import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-const NO_CONFIG = 'Энэ буудлын баримт гаргахын тулд eBarimt тохиргоо нэмнэ үү.';
+const NO_CONFIG = 'Энэ буудлын баримт гаргахын тулд И-баримт тохиргоо нэмнэ үү.';
 
 test('folio payment row shows Print eBarimt after a cash payment', async ({
   page,
@@ -45,7 +45,7 @@ test('folio payment row shows Print eBarimt after a cash payment', async ({
     // On the row itself, one press away: no menu to open first.
     await expect(print).toBeVisible(JOB);
     // The receipt is the row's: it is not listed again below with a second set of actions.
-    await expect(payments.getByRole('region', { name: 'eBarimt баримт' })).toHaveCount(0);
+    await expect(payments.getByRole('region', { name: 'И-баримт' })).toHaveCount(0);
     expect(posApi.issued).toHaveLength(1);
     await expectMongolian(payments);
     await expectAccessible(page);
@@ -177,7 +177,7 @@ test('money taken another way gets no eBarimt action on its row', async ({ page,
 
   // Money taken another way gets no receipt: no Issue, Retry or Print on its row.
   await expect(row).toBeVisible();
-  await expect(row.getByRole('button', { name: /eBarimt/u })).toHaveCount(0);
+  await expect(row.getByRole('button', { name: /И-баримт/u })).toHaveCount(0);
   await expectMongolian(payments);
   await expectAccessible(page);
 });

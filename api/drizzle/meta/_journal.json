@@ -446,8 +446,15 @@
     {
       "idx": 63,
       "version": "7",
-      "when": 1797762587460,
-      "tag": "0063_core_stock",
+      "when": 1797696431402,
+      "tag": "0063_night_audit_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797775628562,
+      "tag": "0064_core_stock",
       "breakpoints": true
     }
   ]

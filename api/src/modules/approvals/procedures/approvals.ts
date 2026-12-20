@@ -11,11 +11,20 @@ import { fail, found } from '#/lib/errors.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
+import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { refundThroughCore } from '#/modules/folios/procedures/invoicePayments.ts';
 import { targetRevision } from '../services/target.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { Approval, approvalColumns, type ApprovalRow, lockApproval } from '../models/model.ts';
 import { ApprovalAction, describe, perform } from '../services/actions.ts';
+
+const FILTER: FilterFields = {
+  'subject.status': { expr: approvals.status, type: 'select' },
+  'subject.kind': { expr: approvals.kind, type: 'select' },
+  'subject.requestedBy': { expr: approvals.requestedBy, type: 'member' },
+  'subject.decidedBy': { expr: approvals.decidedBy, type: 'member' },
+  'subject.createdAt': { expr: approvals.createdAt, type: 'date' },
+};
 
 const list = reads(PERMISSIONS.view)
   .use(inProperty())
@@ -23,9 +32,14 @@ const list = reads(PERMISSIONS.view)
     summary:
       "List a property's approval requests, newest first; amounts in minor units. Filter by status.",
   })
-  .input(Page.extend({ propertyId: Id, status: z.enum(APPROVAL_STATUSES).optional() }))
+  .input(
+    Page.extend(Narrow.shape).extend({
+      propertyId: Id,
+      status: z.enum(APPROVAL_STATUSES).optional(),
+    }),
+  )
   .output(pageOutput(Approval))
-  .handler(async ({ input, context: { tx, property } }) => {
+  .handler(async ({ input, context: { tx, member, property } }) => {
     const query = tx
       .select(approvalColumns)
       .from(approvals)
@@ -33,6 +47,11 @@ const list = reads(PERMISSIONS.view)
         and(
           eq(approvals.propertyId, property.id),
           input.status ? eq(approvals.status, input.status) : undefined,
+          narrowed(input, {
+            fields: FILTER,
+            search: [approvals.label, approvals.reason],
+            userId: member.userId,
+          }),
           input.cursor
             ? sql`(${approvals.createdAt}, ${approvals.id}) < (select a.created_at, a.id from pms_approvals a where a.id = ${input.cursor})`
             : undefined,
@@ -66,7 +85,7 @@ const request = writes(PERMISSIONS.view)
   .use(inProperty())
   .route({
     summary:
-      'Ask another member to approve a refund, void or discount above the approval limit; approving it does it',
+      "Ask another member to approve a refund, void or discount above the approval limit, or a closed day's reopen; approving it does it",
   })
   .input(
     z.object({
@@ -179,7 +198,7 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
   .use(ofRecord('approval'))
   .route({
     summary:
-      "Approve another member's pending request, which does the refund, void or discount it asks for",
+      "Approve another member's pending request, which does the refund, void, discount or reopen it asks for",
   })
   .input(Within.extend({ id: Id }))
   .output(Approval)
@@ -211,7 +230,11 @@ const approve = callsCore(PERMISSIONS.approvalDecide)
         return { gateway: row };
       }
 
-      await perform(tx, member, { action: requested, reason: row.reason });
+      await perform(tx, member, {
+        action: requested,
+        reason: row.reason,
+        requestedBy: row.requestedBy,
+      });
 
       return { done: await decide(tx, member, row, { status: 'approved', reason: '' }) };
     });

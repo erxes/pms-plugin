@@ -1,4 +1,4 @@
-import { AUDIT_ACTIONS, AUDITED_RECORDS } from '@pms/api/audit-records';
+import { AUDIT_ACTIONS, AUDIT_ORIGINS, AUDITED_RECORDS } from '@pms/api/audit-records';
 import { IconHistory } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
@@ -7,37 +7,14 @@ import { DateTimeText } from '~/components/Cells.tsx';
 import { ListPage, totalOf } from '~/components/ListPage.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { column, CursorTable, TextCell } from '~/components/RecordList.tsx';
-import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-
-type AuditEntry = Outputs['audit']['list']['items'][number];
+import { AuditChanges } from '@/audit/components/AuditChanges.tsx';
+import { AuditRecord } from '@/audit/components/AuditRecord.tsx';
+import type { AuditEntry } from '@/audit/components/changeLines.ts';
 
 const TYPE = 'pms:audit_entry';
-
-/** A field's value as text: empty for none, JSON for a list or an object. */
-const shown = (value: unknown) => {
-  if (value === undefined || value === null || value === '') return '—';
-
-  return typeof value === 'string' ? value : JSON.stringify(value);
-};
-
-const Changes = ({ entry }: { entry: AuditEntry }) => (
-  <ul className="flex flex-col gap-0.5 py-1 text-xs">
-    {Object.entries(entry.changes).map(([field, change]) => (
-      <li key={field}>
-        <span className="font-medium">{field}</span>
-        {': '}
-        {entry.action !== 'created' && (
-          <span className="text-muted-foreground line-through">{shown(change.from)}</span>
-        )}
-        {entry.action === 'updated' && ' → '}
-        {entry.action !== 'deleted' && <span>{shown(change.to)}</span>}
-      </li>
-    ))}
-  </ul>
-);
 
 const useColumns = (): RecordTableColumnDef<AuditEntry>[] => {
   const { t } = useTranslation('pms');
@@ -49,31 +26,31 @@ const useColumns = (): RecordTableColumnDef<AuditEntry>[] => {
   };
 
   return [
-    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 170, (entry) => (
+    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 200, (entry) => (
       <TextCell>
         <DateTimeText propertyId={entry.propertyId ?? undefined} value={entry.createdAt} />
       </TextCell>
     )),
-    column<AuditEntry>('actorId', t('Who'), FIELD_ICONS.member, 170, (entry) => (
+    column<AuditEntry>('actorId', t('Who'), FIELD_ICONS.member, 160, (entry) => (
       <TextCell>
         {entry.actorId ? <MemberName id={entry.actorId} /> : t('audit-system', 'System')}
       </TextCell>
     )),
-    column<AuditEntry>('record', t('audit-record', 'Record'), FIELD_ICONS.type, 200, (entry) => (
+    column<AuditEntry>('record', t('audit-record', 'Record'), FIELD_ICONS.type, 160, (entry) => (
       <TextCell>
-        {t(`audit-record-${entry.recordType}`, entry.recordType)} · {entry.recordId.slice(0, 8)}
+        <AuditRecord entry={entry} />
       </TextCell>
     )),
-    column<AuditEntry>('action', t('Action'), FIELD_ICONS.status, 110, (entry) => (
+    column<AuditEntry>('action', t('Action'), FIELD_ICONS.status, 120, (entry) => (
       <TextCell>{actions[entry.action]}</TextCell>
     )),
-    column<AuditEntry>('changes', t('Before and after'), FIELD_ICONS.name, 420, (entry) => (
+    column<AuditEntry>('changes', t('Before and after'), FIELD_ICONS.name, 320, (entry) => (
       <TextCell>
-        <Changes entry={entry} />
+        <AuditChanges entry={entry} />
       </TextCell>
     )),
-    column<AuditEntry>('source', t('From'), FIELD_ICONS.code, 180, (entry) => (
-      <TextCell>{entry.source ?? '—'}</TextCell>
+    column<AuditEntry>('origin', t('From'), FIELD_ICONS.code, 160, (entry) => (
+      <TextCell>{t(`audit-origin-${entry.origin}`, entry.origin)}</TextCell>
     )),
   ];
 };
@@ -100,7 +77,13 @@ const useFields = (): TListFilterField[] => {
       options: options(AUDIT_ACTIONS, 'audit'),
     },
     { path: 'subject.actorId', label: t('Who'), type: 'member', icon: FIELD_ICONS.member },
-    { path: 'subject.source', label: t('From'), type: 'text', icon: FIELD_ICONS.code },
+    {
+      path: 'subject.origin',
+      label: t('From'),
+      type: 'select',
+      icon: FIELD_ICONS.code,
+      options: options(AUDIT_ORIGINS, 'audit-origin'),
+    },
     { path: 'subject.createdAt', label: t('When'), type: 'date', icon: FIELD_ICONS.date },
   ];
 };
@@ -143,7 +126,7 @@ export const AuditPage = () => {
           title: t('no-audit', 'No changes yet'),
           hint: t(
             'no-audit-hint',
-            'Every change to reservations, stays, folios, rates, rooms and settings shows here, with who made it and each field before and after.',
+            'Recording started with this release, so earlier changes are not here. From now on every change to reservations, stays, folios, rates, rooms and settings shows here, with who made it and each field before and after.',
           ),
         }}
       />

@@ -58,7 +58,7 @@ export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: s
 
 const ChargeInput = Within.extend({
   folioId: Id,
-  kind: z.enum(['service', 'fee']).default('service'),
+  kind: z.enum(['service', 'fee', 'room']).default('service'),
   productId: Id.nullable().default(null),
   /** For goods: the outlet whose stock they came from (a minibar, a bar). */
   outletId: Id.nullable().default(null),

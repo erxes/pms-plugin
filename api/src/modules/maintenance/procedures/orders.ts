@@ -71,7 +71,7 @@ const create = callsCore(PERMISSIONS.maintenanceManage)
   .input(OrderInput)
   .output(Order)
   .handler(async ({ input, context: { member } }) => {
-    const assignee = await assigneeOf(member.orgId, input.assigneeId);
+    const assignee = await assigneeOf(member.orgId, input.assigneeId, 'maintenance');
 
     return withOrg(member.orgId, (tx) => createOrder(tx, member, input, assignee));
   });
@@ -91,7 +91,7 @@ const update = callsCore(PERMISSIONS.maintenanceManage)
   )
   .output(Order)
   .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { member } }) => {
-    const assignee = await assigneeOf(member.orgId, fields.assigneeId);
+    const assignee = await assigneeOf(member.orgId, fields.assigneeId, 'maintenance');
 
     return withOrg(member.orgId, async (tx) => {
       const before = await lockOrder(tx, id);

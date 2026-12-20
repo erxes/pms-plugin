@@ -11,6 +11,8 @@ import {
   IconReceipt,
   IconSettings,
   IconSparkles,
+  IconAdjustmentsDollar,
+  IconCalendarDollar,
   IconTag,
   IconTags,
   IconTool,
@@ -25,6 +27,7 @@ import { CHANNEL_INTEGRATIONS, CHANNEL_RECORDS } from '@/channels/records/channe
 import { MTO_INTEGRATIONS, MTO_RECORDS } from '@/mto/records/mtoRecords.ts';
 import { RESTRICTION_RECORDS } from '@/rates/records/restrictionRecords.ts';
 import { SHIFT_RECORDS } from '@/shifts/records/shiftRecords.ts';
+import { APPROVAL_RECORDS } from '@/approvals/records/approvalRecords.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
@@ -169,7 +172,7 @@ export const CONFIG: IUIConfig = {
     {
       contentType: RECORDS.pricingRule.type,
       title: 'Pricing rule',
-      icon: IconTags,
+      icon: IconAdjustmentsDollar,
       detailPath: RECORDS.pricingRule.path,
       Title: slot(pricingRule, (module) => module.RuleTitle),
       Detail: slot(pricingRule, (module) => module.RuleDetail),
@@ -191,12 +194,13 @@ export const CONFIG: IUIConfig = {
     ...RESTAURANT_RECORDS,
     ...RESTRICTION_RECORDS,
     ...SHIFT_RECORDS,
+    ...APPROVAL_RECORDS,
     ...CHANNEL_RECORDS,
     ...MTO_RECORDS,
     {
       contentType: RECORDS.ratePlan.type,
       title: 'Rate plan',
-      icon: IconTag,
+      icon: IconCalendarDollar,
       detailPath: RECORDS.ratePlan.path,
       Title: slot(ratePlan, (loaded) => loaded.RatePlanTitle),
       Actions: slot(ratePlan, (loaded) => loaded.RatePlanActions),

@@ -38,7 +38,12 @@ const shownHold = (hold: Awaited<ReturnType<typeof loadHold>>) => ({
 const ownKey = (key: string) => `website:${key}`;
 
 const createHold = site('booking', true)
-  .route({ method: 'POST', path: '/holds', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/holds',
+    tags: ['Booking'],
+    summary: 'Hold a room of a type for YYYY-MM-DD dates while the guest books',
+  })
   .input(
     z.object({
       propertyId: Id,
@@ -90,7 +95,12 @@ const holdOfSite = async (
 };
 
 const getHold = site('booking')
-  .route({ method: 'GET', path: '/holds/{id}', tags: ['Booking'] })
+  .route({
+    method: 'GET',
+    path: '/holds/{id}',
+    tags: ['Booking'],
+    summary: 'Get a hold and when it runs out',
+  })
   .input(z.object({ id: Id }))
   .output(PublicHold)
   .handler(async ({ input, context: { tx, site: current } }) =>
@@ -98,7 +108,12 @@ const getHold = site('booking')
   );
 
 const releaseOwnHold = site('booking', true)
-  .route({ method: 'POST', path: '/holds/{id}/release', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/holds/{id}/release',
+    tags: ['Booking'],
+    summary: 'Release a hold the guest no longer needs',
+  })
   .input(z.object({ id: Id }))
   .output(PublicHold)
   .handler(async ({ input, context: { tx, site: current, member } }) => {
@@ -135,7 +150,12 @@ const transferAccount = async (tx: Tx, current: Site, propertyId: string) => {
 const Transfer = PublicBankAccount.extend({ amount: z.int(), reference: z.string() });
 
 const reserve = siteCallsCore('booking')
-  .route({ method: 'POST', path: '/reservations', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations',
+    tags: ['Booking'],
+    summary: 'Book a held room for a guest with a rate plan, to pay online or by bank transfer',
+  })
   .input(
     z.object({
       holdId: Id,

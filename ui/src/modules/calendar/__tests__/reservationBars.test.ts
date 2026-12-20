@@ -130,6 +130,25 @@ describe('calendar reservation bars', () => {
     },
   );
 
+  it('runs a guest still in house after check-out to tonight, marked as past check-out', () => {
+    const view = calendar(
+      [
+        booking({
+          id: 'in-house',
+          roomId: '101',
+          status: 'checked_in',
+          checkIn: '2026-11-18',
+          checkOut: '2026-11-20',
+        }),
+      ],
+      { canAssign: true, canMove: true },
+    );
+
+    expect(reservationBars(view, '101', 'standard')).toMatchObject([
+      { id: 'in-house', tone: 'overstay', start: 0, span: 1 },
+    ]);
+  });
+
   it('shows an upgraded booking in its assigned room and clips it to the visible nights', () => {
     const view = calendar(
       [

@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { HORIZON_DAYS } from '#/modules/channels/adapter.ts';
 import { PERMISSIONS } from '#/core.ts';
@@ -17,6 +17,7 @@ import {
   ReservationListed,
   selectListed,
 } from '#/modules/reservations/models/model.ts';
+import { heldUntilDay } from '../queries/availability.ts';
 import { oversoldNights } from '../queries/oversold.ts';
 
 const Short = z.object({ roomTypeId: z.string(), night: z.string(), short: z.int() });
@@ -27,7 +28,7 @@ type Short = z.infer<typeof Short>;
  * The reservations holding a room of an oversold type on an oversold night: the room's type
  * once one is assigned, else the type booked. A guest in house past check-out holds tonight.
  */
-const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: string) => {
+const involvedIn = async (tx: Tx, propertyId: string, nights: Short[]) => {
   const first = nights[0];
   const last = nights.at(-1);
 
@@ -39,7 +40,7 @@ const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: st
       status: reservations.status,
       heldUntil: reservations.heldUntil,
       checkIn: reservations.checkIn,
-      checkOut: reservations.checkOut,
+      until: sql<string>`to_char(${heldUntilDay}, 'YYYY-MM-DD')`,
       roomTypeId: sql<string>`coalesce(${rooms.roomTypeId}, ${reservations.roomTypeId})`,
     })
     .from(reservations)
@@ -49,29 +50,23 @@ const involvedIn = async (tx: Tx, propertyId: string, nights: Short[], today: st
         eq(reservations.propertyId, propertyId),
         inArray(reservations.status, ['pending', 'confirmed', 'checked_in']),
         lt(reservations.checkIn, addDays(last.night, 1)),
-        or(gt(reservations.checkOut, first.night), eq(reservations.status, 'checked_in')),
+        gt(heldUntilDay, first.night),
       ),
     );
 
   const now = await databaseNow(tx);
 
   const ids = sellers
-    .filter((seller) => {
-      const end =
-        seller.status === 'checked_in' && seller.checkOut < today
-          ? addDays(today, 1)
-          : seller.checkOut;
-
-      return (
+    .filter(
+      (seller) =>
         keepsItsRoom(seller, now) &&
         nights.some(
           (night) =>
             night.roomTypeId === seller.roomTypeId &&
             seller.checkIn <= night.night &&
-            night.night < end,
-        )
-      );
-    })
+            night.night < seller.until,
+        ),
+    )
     .map((seller) => seller.id);
 
   if (!ids.length) return [];
@@ -104,7 +99,7 @@ const oversold = reads(PERMISSIONS.reservationView)
       (a, b) => a.night.localeCompare(b.night),
     );
 
-    return { nights, reservations: await involvedIn(tx, property.id, nights, today) };
+    return { nights, reservations: await involvedIn(tx, property.id, nights) };
   });
 
 export const oversoldProcedures = { oversold };

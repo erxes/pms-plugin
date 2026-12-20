@@ -1,6 +1,6 @@
 import { IconLock, IconLockOpen } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Textarea, useConfirm, useFormat } from 'erxes-ui';
+import { Button, Textarea, toast, useConfirm, useFormat } from 'erxes-ui';
 import { type SyntheticEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
@@ -10,16 +10,25 @@ import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { useCheckText } from '@/days/hooks/useAuditText.ts';
 import type { Audit } from '@/days/types.ts';
 
-const ReopenForm = ({ propertyId, day }: { propertyId: string; day: string }) => {
+type Close = NonNullable<Audit['close']>;
+
+/** Asks another member to approve reopening the day; it reopens once they do. */
+const ReopenForm = ({ propertyId, close }: { propertyId: string; close: Close }) => {
   const { t } = useTranslation('pms');
   const id = useId();
   const [reason, setReason] = useState('');
   const [editing, setEditing] = useState(false);
 
-  const reopen = useMutation(
-    orpc.day.reopen.mutationOptions(useAfterChange(() => setEditing(false))),
+  const ask = useMutation(
+    orpc.approval.request.mutationOptions(
+      useAfterChange(() => {
+        setEditing(false);
+        toast({ title: t('approval-sent', 'Sent for approval') });
+      }),
+    ),
   );
 
   if (!editing) {
@@ -33,7 +42,12 @@ const ReopenForm = ({ propertyId, day }: { propertyId: string; day: string }) =>
 
   const submit = (event: SyntheticEvent<HTMLFormElement>) => {
     event.preventDefault();
-    reopen.mutate({ propertyId, day, reason: reason.trim() });
+    ask.mutate({
+      propertyId,
+      requestId: crypto.randomUUID(),
+      reason: reason.trim(),
+      action: { type: 'day.reopen', closeId: close.id },
+    });
   };
 
   return (
@@ -49,9 +63,15 @@ const ReopenForm = ({ propertyId, day }: { propertyId: string; day: string }) =>
         onChange={(event) => setReason(event.target.value)}
         className="field-sizing-content max-h-48 resize-none"
       />
+      <p className="text-sm text-muted-foreground">
+        {t(
+          'audit-reopen-approval',
+          'Another member approves it in Approvals; then the day reopens.',
+        )}
+      </p>
       <div className="flex gap-2">
-        <Button type="submit" disabled={!reason.trim() || reopen.isPending}>
-          {t('Reopen')}
+        <Button type="submit" disabled={!reason.trim() || ask.isPending}>
+          {t('Ask for approval')}
         </Button>
         <Button type="button" variant="ghost" onClick={() => setEditing(false)}>
           {t('dismiss', 'Never mind')}
@@ -61,44 +81,105 @@ const ReopenForm = ({ propertyId, day }: { propertyId: string; day: string }) =>
   );
 };
 
+const ReopenAsked = ({ asked }: { asked: NonNullable<Audit['reopenAsked']> }) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <p className="text-sm text-muted-foreground">
+      {t('audit-reopen-asked', 'Reopen waits for approval:')} <MemberName id={asked.requestedBy} />
+      {' · '}
+      {asked.reason}
+    </p>
+  );
+};
+
+/** Why the day cannot close now, or null when it can. */
+const useBlocker = (audit: Audit) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const checkText = useCheckText();
+  const failing = audit.checks.filter((check) => check.blocks && check.count > 0);
+
+  if (audit.day > audit.lastClosable) return t('audit-not-ended', 'The day has not ended yet.');
+
+  if (audit.day !== audit.nextDay) {
+    return t('audit-out-of-turn', 'Close {{day}} first.', {
+      day: format.date(`${audit.nextDay}T00:00:00`),
+    });
+  }
+
+  if (failing.length === 0) return null;
+
+  return t('audit-blocked', 'Clear the mandatory checks first: {{checks}}.', {
+    checks: failing.map((check) => checkText(check.kind).title).join(', '),
+  });
+};
+
 const RunAudit = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
   const format = useFormat();
-  const dayText = (day: string) => format.date(`${day}T00:00:00`);
   const close = useMutation(orpc.day.close.mutationOptions(useAfterChange()));
-  const next = audit.nextDay;
-  const blocked = audit.checks.some((check) => check.blocks && check.count > 0);
-  const ended = audit.day <= audit.lastClosable;
-  const inTurn = audit.day === next;
+  const blocker = useBlocker(audit);
+  const day = format.date(`${audit.day}T00:00:00`);
 
-  const reason = !ended
-    ? t('audit-not-ended', 'The day has not ended yet.')
-    : !inTurn
-      ? t('audit-out-of-turn', 'Close {{day}} first.', { day: dayText(next) })
-      : blocked
-        ? t('audit-blocked', 'Close the open cash shifts first.')
-        : null;
+  const message =
+    audit.exceptions.length > 0
+      ? t(
+          'audit-confirm-exceptions',
+          'Close {{day}} with {{count}} exceptions? They are kept with the close; its charges lock and its figures are kept as they stand.',
+          { day, count: audit.exceptions.length },
+        )
+      : t(
+          'audit-confirm',
+          'Close {{day}}? Its charges lock and its figures are kept as they stand.',
+          { day },
+        );
 
   const run = () =>
-    void confirm({
-      message: t(
-        'audit-confirm',
-        'Close {{day}}? Its charges lock and its figures are kept as they stand.',
-        { day: dayText(audit.day) },
-      ),
-      options: confirmLabels,
-    }).then(() => close.mutate({ propertyId, day: audit.day }));
+    void confirm({ message, options: confirmLabels }).then(() =>
+      close.mutate({
+        propertyId,
+        day: audit.day,
+        acknowledged: audit.exceptions.map((exception) => exception.kind),
+      }),
+    );
 
   return (
     <div className="flex flex-col items-start gap-2">
-      <Button disabled={reason !== null || close.isPending} onClick={run}>
+      <Button disabled={blocker !== null || close.isPending} onClick={run}>
         <IconLock aria-hidden />
         {t('Run night audit')}
       </Button>
-      {reason && <p className="text-sm text-muted-foreground">{reason}</p>}
+      {blocker && <p className="text-sm text-muted-foreground">{blocker}</p>}
     </div>
+  );
+};
+
+const ClosedBy = ({
+  propertyId,
+  audit,
+  close,
+}: {
+  propertyId: string;
+  audit: Audit;
+  close: Close;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <p className="text-sm">
+      {close.closedBy ? (
+        <MemberName id={close.closedBy} />
+      ) : (
+        t('audit-closed-automatically', 'Closed on its own at {{time}}', {
+          time: audit.dayClosesAt,
+        })
+      )}
+      {' · '}
+      <DateTimeText value={close.createdAt} propertyId={propertyId} />
+    </p>
   );
 };
 
@@ -106,35 +187,28 @@ const RunAudit = ({ propertyId, audit }: { propertyId: string; audit: Audit }) =
 export const AuditClose = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
-  const { close } = audit;
+  const { close, reopenAsked } = audit;
   const latest = close !== null && close.day === audit.closedThrough;
 
   return (
     <Group title={close ? t('Day closed') : t('Day open')} icon={close ? IconLock : IconLockOpen}>
       <div className="flex flex-col gap-3 p-4">
         {close ? (
-          <p className="text-sm">
-            {close.closedBy ? (
-              <MemberName id={close.closedBy} />
-            ) : (
-              t('audit-closed-automatically', 'Closed on its own at {{time}}', {
-                time: audit.dayClosesAt,
-              })
-            )}
-            {' · '}
-            <DateTimeText value={close.createdAt} propertyId={propertyId} />
-          </p>
+          <ClosedBy propertyId={propertyId} audit={audit} close={close} />
         ) : (
           <p className="text-sm text-muted-foreground">
             {t(
               'audit-open-hint',
-              'Run the night audit once the checks are clear. A day nobody closes closes on its own at {{time}}, unless it was reopened.',
+              'Run the night audit once the mandatory checks are clear. A day nobody closes closes on its own at {{time}} when its checks pass, unless it was reopened.',
               { time: audit.dayClosesAt },
             )}
           </p>
         )}
+        {reopenAsked && <ReopenAsked asked={reopenAsked} />}
         {close ? (
-          latest && can('pms.day.reopen') && <ReopenForm propertyId={propertyId} day={close.day} />
+          latest &&
+          !reopenAsked &&
+          can('pms.day.reopen') && <ReopenForm propertyId={propertyId} close={close} />
         ) : (
           <RunAudit propertyId={propertyId} audit={audit} />
         )}

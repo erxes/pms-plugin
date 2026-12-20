@@ -16,6 +16,8 @@ import {
 import { gatewayRefundOf } from '#/modules/folios/procedures/invoicePayments.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { refundAtDesk } from '#/modules/folios/procedures/payments.ts';
+import { latestClose, reopenDay } from '#/modules/days/services/audit.ts';
+import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadCheck } from '#/modules/restaurant/models/model.ts';
 import { voidOpenCheck } from '#/modules/restaurant/procedures/checks.ts';
 import { discountCheck, checkReduction } from '#/modules/restaurant/procedures/settle.ts';
@@ -66,6 +68,7 @@ export const ApprovalAction = z.discriminatedUnion('type', [
     discount: Money,
     stay: ApprovedStay.optional(),
   }),
+  z.object({ type: z.literal('day.reopen'), closeId: Id }),
 ]);
 
 export type ApprovalAction = z.infer<typeof ApprovalAction>;
@@ -175,11 +178,28 @@ const describeOtherAction = async (tx: Tx, action: ApprovalAction): Promise<Desc
   }
 };
 
+/** A reopen takes nothing off: it names the closed day, the property's latest. */
+const describeReopen = async (tx: Tx, closeId: string): Promise<Described> => {
+  const close = await latestClose(tx, closeId);
+  const property = await loadProperty(tx, close.propertyId);
+
+  return {
+    kind: 'day_reopen',
+    recordId: close.id,
+    propertyId: close.propertyId,
+    label: close.day,
+    amount: 0,
+    currency: property.currency,
+  };
+};
+
 /**
- * The record an authorized action changes and what it takes off. One that takes nothing
- * off is refused with `NOTHING_TO_APPROVE`.
+ * The record an authorized action changes and what it takes off. A reopen takes nothing off;
+ * any other action that takes nothing off is refused with `NOTHING_TO_APPROVE`.
  */
 export const describe = async (tx: Tx, action: ApprovalAction) => {
+  if (action.type === 'day.reopen') return describeReopen(tx, action.closeId);
+
   const described =
     (await describeFolioAction(tx, action)) ?? (await describeOtherAction(tx, action));
 
@@ -188,13 +208,18 @@ export const describe = async (tx: Tx, action: ApprovalAction) => {
   return described;
 };
 
-type Approved = { action: ApprovalAction; reason: string };
+type Approved = { action: ApprovalAction; reason: string; requestedBy: string };
 
 /**
- * Does an approved action in the approver's transaction, past the limit. A gateway refund is not
+ * Does an approved action in the approver's transaction, past the limit or the permission it
+ * needed. A gateway refund is not
  * one of these: it goes through core, outside the transaction.
  */
-export const perform = async (tx: Tx, member: PluginMember, { action, reason }: Approved) => {
+export const perform = async (
+  tx: Tx,
+  member: PluginMember,
+  { action, reason, requestedBy }: Approved,
+) => {
   switch (action.type) {
     case 'payment.refund':
       return void (await refundAtDesk(tx, member, { ...action, reason }, true));
@@ -212,6 +237,8 @@ export const perform = async (tx: Tx, member: PluginMember, { action, reason }: 
         discount: action.discount,
         stay: action.stay,
       }));
+    case 'day.reopen':
+      return void (await reopenDay(tx, member, { closeId: action.closeId, reason, requestedBy }));
     case 'payment.gatewayRefund':
       return undefined;
   }

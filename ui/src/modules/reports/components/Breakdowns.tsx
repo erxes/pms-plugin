@@ -1,4 +1,5 @@
-import { useFormat, useMoney } from 'erxes-ui';
+import { useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
@@ -12,7 +13,7 @@ const sum = (values: number[]) => values.reduce((total, value) => total + value,
 export const Breakdowns = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const money = useMoney();
+  const money = useMoneyText();
   const name = useLabel();
   const { channels, statuses, revenue, currency } = summary;
   const amount = (value: number) => money(value, currency);
@@ -30,6 +31,7 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
           ),
         }}
         formatValue={amount}
+        totalLabel={t('report-channel-total', 'Booked for arrivals')}
         total={sum(channels.map((channel) => channel.amount))}
         slices={channels.map((channel) => ({
           key: channel.channel,
@@ -53,6 +55,7 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
           ),
         }}
         formatValue={(count) => format.number(count)}
+        totalLabel={t('Reservations')}
         total={sum(statuses.map((status) => status.count))}
         slices={statuses.map((status) => ({
           key: status.key,
@@ -68,10 +71,11 @@ export const Breakdowns = ({ summary }: { summary: Summary }) => {
           title: t('report-no-charges', 'No charges in this period'),
           hint: t(
             'report-no-charges-hint',
-            'Folio charges dated in this period show here by source: rooms, restaurant, services.',
+            'Folio charges dated in this period show here by source. Room nights post when the guest checks in.',
           ),
         }}
         formatValue={amount}
+        totalLabel={t('report-posted-total', 'Posted to folios')}
         total={sum(revenue.map((row) => row.amount))}
         slices={revenue.map((row) => ({
           key: row.source,

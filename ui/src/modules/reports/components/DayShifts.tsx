@@ -1,4 +1,3 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import { useQuery } from '@tanstack/react-query';
 import { memberName, Skeleton, useFormat, useMembersById } from 'erxes-ui';
 import { Fragment } from 'react';
@@ -14,6 +13,7 @@ import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { Difference } from '@/shifts/components/CloseShiftPanel.tsx';
 import type { Shift } from '@/shifts/types.ts';
+import { pmsMembers } from '~/lib/members.ts';
 
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : '');
 
@@ -196,7 +196,7 @@ export const DayShifts = ({ propertyId, day }: { propertyId: string; day: string
 
   const members = useMembersById(
     report.data?.shifts.map((shift) => shift.holderId) ?? [],
-    memberQueries,
+    pmsMembers,
   );
 
   const nameOf = (id: string) => {
@@ -209,7 +209,7 @@ export const DayShifts = ({ propertyId, day }: { propertyId: string; day: string
     <section className="flex flex-col gap-2 pt-4">
       <h3 className="text-sm font-medium">
         {t('day-shifts', 'Cash shifts opened on {{day}}', {
-          day: format.date(`${day}T00:00:00`, 'EEE, MMM d'),
+          day: format.date(`${day}T00:00:00`),
         })}
       </h3>
       {report.data ? (

@@ -10,9 +10,9 @@ import { CalendarBarRoomAction } from './CalendarBarRoomAction.tsx';
 export const CalendarBar = ({ bar: placed, drag }: CalendarBarProps) => {
   const valueName = useLabel();
 
-  // An expired hold says so, beside the colour, for screen readers and tooltips.
+  // An expired hold and a guest past check-out say so, beside the colour, for screen readers and tooltips.
   const bar =
-    placed.tone === 'hold_expired'
+    placed.tone === 'hold_expired' || placed.tone === 'overstay'
       ? { ...placed, title: `${placed.title} · ${valueName(placed.tone)}` }
       : placed;
 

@@ -1,4 +1,4 @@
-import { addDays } from '@pms/api/dates';
+import { addDays, daysBetween } from '@pms/api/dates';
 import { z } from 'zod';
 import type { DayRange } from '~/components/DateRows.tsx';
 
@@ -14,3 +14,10 @@ export const daysThrough = (to: string, days: number): DayRange => ({
 
 export const reportRange = (params: { from: string | null; to: string | null }, today: string) =>
   Period.safeParse(params).data ?? daysThrough(today, 30);
+
+/** The same number of days just before a period, to compare the period with. */
+export const previousRange = ({ from, to }: DayRange): DayRange => {
+  const days = daysBetween(from, to) + 1;
+
+  return { from: addDays(from, -days), to: addDays(from, -1) };
+};

@@ -13,7 +13,7 @@ import { OversoldNotice } from '@/channels/components/OversoldNotice.tsx';
 import { useChannelAccount } from '@/channels/hooks/useChannelAccount.ts';
 import { KEY_PAGE } from '@/channels/utils/paths.ts';
 
-/** Without a channel manager key there is nothing to connect, so the page leads to it. */
+/** Before the channel manager is set up there is nothing to connect, so the page leads to it. */
 const NoKey = () => {
   const { t } = useTranslation('pms');
   // The key is the workspace's, and saving it needs every property.
@@ -23,19 +23,19 @@ const NoKey = () => {
   return (
     <AreaEmpty
       icon={IconKey}
-      title={t('no-channel-key', 'Add your Channex key first')}
+      title={t('no-channel-key', 'Connect your online channels (Trip.com, Booking.com…)')}
       hint={
         manages
           ? t(
               'no-channel-key-hint',
-              'Channex sends your prices and rooms to Trip.com and other OTAs, and their bookings back.',
+              'Your prices and free rooms go to the booking sites, and their bookings come back here.',
             )
           : t('setup-ask-manager', 'A manager sets this up in Settings.')
       }
       action={
         manages && (
           <Link to={KEY_PAGE} className={buttonVariants({ variant: 'default' })}>
-            {t('Add key')}
+            {t('Connect')}
           </Link>
         )
       }

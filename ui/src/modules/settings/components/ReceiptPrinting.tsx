@@ -9,15 +9,16 @@ import { Section } from '@/settings/components/form/Section.tsx';
 const EBARIMT_PATH = '/settings/integrations/ebarimt';
 
 /**
- * Settings › Tax and receipts: how the folios' eBarimt receipts print, with core's editor and a
- * live preview. Outside the settings form, as the editor saves on its own.
+ * Settings › Receipt printing: how the folios' eBarimt receipts print, with core's editor and a
+ * live preview. Its own page, as the editor saves on its own. The link to eBarimt's setup stays
+ * once it is set up, so its numbers and tax codes can still be changed from here.
  */
 export const ReceiptPrinting = () => {
   const { t } = useTranslation('pms');
 
   return (
     <Section
-      id="tax"
+      id="receipts"
       title={t('Printing')}
       description={t(
         'printing-hint',

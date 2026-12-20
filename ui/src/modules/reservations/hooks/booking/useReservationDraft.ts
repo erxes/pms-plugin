@@ -7,7 +7,7 @@ import { orpc } from '~/orpc.ts';
 import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { given } from '@/reservations/utils/bookingDefaults.ts';
 import { firstOffer, isBookable } from '@/reservations/utils/offerSelection.ts';
-import type { Choice, Search } from '@/reservations/types/booking.ts';
+import type { Choice, Opened, Search } from '@/reservations/types/booking.ts';
 
 export const useReservationDraft = (defaults: Record<string, unknown>, propertyId: string) => {
   const customerId = given(defaults.customerId);
@@ -21,7 +21,7 @@ export const useReservationDraft = (defaults: Record<string, unknown>, propertyI
     children: 0,
   });
 
-  const [choice, setChoice] = useState<Choice | null>(null);
+  const [opened, setOpened] = useState<Opened | null>(null);
   const [guest, setGuest] = useState<GuestPick | undefined>(undefined);
 
   const booker = useQuery({
@@ -41,22 +41,29 @@ export const useReservationDraft = (defaults: Record<string, unknown>, propertyI
     ? { kind: 'existing', id: customerId, name: booker.data?.name ?? '' }
     : null;
 
-  const reset = () => setChoice(null);
+  // One choice: the room type open is the one booked, and new dates keep it, so the rooms offered
+  // and the reservation made follow what the desk sees. Until the desk opens one, the cheapest.
+  const open: Opened | null = opened ?? firstOffer(availability.data, given(defaults.roomTypeId));
+
+  const chosen = open?.ratePlanId
+    ? { roomTypeId: open.roomTypeId, ratePlanId: open.ratePlanId }
+    : null;
+
+  // A type opened without a rate, or whose rate the dates no longer sell, takes its cheapest.
+  const choice: Choice | null =
+    chosen && isBookable(availability.data, chosen)
+      ? chosen
+      : open && firstOffer(availability.data, open.roomTypeId);
 
   return {
     search,
     availability,
-    choice: choice
-      ? isBookable(availability.data, choice)
-        ? choice
-        : null
-      : firstOffer(availability.data, given(defaults.roomTypeId)),
+    roomTypeId: open?.roomTypeId,
+    choice,
     guest: guest === undefined ? fallback : guest,
-    setSearch: (next: Search) => {
-      setSearch(next);
-      reset();
-    },
-    setChoice,
+    setSearch,
+    openRoomType: (roomTypeId: string) => setOpened({ roomTypeId }),
+    setChoice: setOpened,
     setGuest,
   };
 };

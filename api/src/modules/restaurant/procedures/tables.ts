@@ -44,7 +44,8 @@ const hallFor = async (tx: Tx, orgId: string, outletId: string, name: string, co
 
 /**
  * Adds tables in a go, "1" to "12", as squares on a hall's free floor: the hall given, else the
- * outlet's first, else a new one sized for them. The floor plan editor moves them after.
+ * outlet's first, else a new one sized for them, named `hallName` or after the outlet. The floor
+ * plan editor moves them after.
  */
 const addTables = writes(PERMISSIONS.hallManage)
   .use(ofRecord('outlet', 'outletId'))
@@ -53,7 +54,7 @@ const addTables = writes(PERMISSIONS.hallManage)
     Within.extend({
       outletId: Id,
       hallId: Id.optional(),
-      hallName: z.string().trim().min(1).max(100).default('Main hall'),
+      hallName: z.string().trim().min(1).max(100).optional(),
       names: z
         .array(TableName)
         .min(1)
@@ -64,11 +65,17 @@ const addTables = writes(PERMISSIONS.hallManage)
   )
   .output(z.array(OutletTable))
   .handler(async ({ input, context: { tx, member } }) => {
-    await loadOutlet(tx, input.outletId);
+    const outlet = await loadOutlet(tx, input.outletId);
 
     const room = input.hallId
       ? await loadHall(tx, input.hallId)
-      : await hallFor(tx, member.orgId, input.outletId, input.hallName, input.names.length);
+      : await hallFor(
+          tx,
+          member.orgId,
+          input.outletId,
+          input.hallName ?? outlet.name,
+          input.names.length,
+        );
 
     if (room.outletId !== input.outletId) {
       throw fail('NOT_FOUND', 'No such hall at this outlet', { record: 'outlet_hall' });

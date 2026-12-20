@@ -1,6 +1,7 @@
 import { Button, Select, useFormat } from 'erxes-ui';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Stay } from '~/components/Cells.tsx';
 import { StatusCell } from '~/components/RecordList.tsx';
 import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import { RECORDS } from '~/lib/records.ts';
@@ -19,9 +20,7 @@ export const CalendarBookingList = ({
   renderAction?: (reservation: GridReservation) => ReactNode;
 }) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
   const roomNumbers = new Map(grid.rooms.map((room) => [room.id, room.number]));
-  const date = (day: string) => format.date(`${day}T00:00:00`, 'MMM d');
 
   if (!reservations.length) return <p className="p-3 text-sm text-muted-foreground">{empty}</p>;
 
@@ -45,7 +44,8 @@ export const CalendarBookingList = ({
                 wrap
               />
               <div className="pl-1 text-xs text-muted-foreground">
-                {date(booking.checkIn)} – {date(booking.checkOut)} · {room ?? t('Unassigned')}
+                <Stay checkIn={booking.checkIn} checkOut={booking.checkOut} /> ·{' '}
+                {room ?? t('Unassigned')}
               </div>
             </div>
             {renderAction ? renderAction(booking) : <StatusCell status={shownStatus(booking)} />}

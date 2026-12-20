@@ -36,7 +36,7 @@ export const OrderFacts = ({ order }: OrderDetailsProps) => {
         </DetailRow>
       )}
       <DetailRow label={t('Requested start')} icon={FIELD_ICONS.time}>
-        <DateTimeText value={order.wantedAt} timezone={order.timezone} />
+        {order.wantedAt && <DateTimeText value={order.wantedAt} timezone={order.timezone} />}
       </DetailRow>
       <DetailRow label={t('Duration')} icon={FIELD_ICONS.time}>
         {duration(order.durationMinutes)}

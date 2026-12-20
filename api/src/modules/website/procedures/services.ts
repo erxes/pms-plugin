@@ -88,7 +88,12 @@ const shown = (order: OrderRow, pricing: Pricing): z.infer<typeof GuestOrder> =>
 });
 
 const menu = guest()
-  .route({ method: 'GET', path: '/me/reservations/{number}/services', tags: ['Customer'] })
+  .route({
+    method: 'GET',
+    path: '/me/reservations/{number}/services',
+    tags: ['Customer'],
+    summary: 'List the services (room service, extras) a guest can order during their stay',
+  })
   .input(
     ByNumber.extend({
       ...InLanguage.shape,
@@ -128,7 +133,12 @@ const menu = guest()
   });
 
 const orders = guest()
-  .route({ method: 'GET', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
+  .route({
+    method: 'GET',
+    path: '/me/reservations/{number}/orders',
+    tags: ['Customer'],
+    summary: "List the service orders of the signed-in guest's booking",
+  })
   .input(ByNumber.extend(InLanguage.shape))
   .output(z.array(GuestOrder))
   .handler(async ({ input, context: { tx, customer, propertyId } }) => {
@@ -162,7 +172,12 @@ const orders = guest()
   });
 
 const order = guestCallsCore()
-  .route({ method: 'POST', path: '/me/reservations/{number}/orders', tags: ['Customer'] })
+  .route({
+    method: 'POST',
+    path: '/me/reservations/{number}/orders',
+    tags: ['Customer'],
+    summary: "Order services (room service, extras) for the signed-in guest's stay",
+  })
   // A guest asks for the menu's own duration: only the desk overrides it.
   .input(
     ByNumber.extend(OrderFields.omit({ durationMinutes: true }).shape).extend({
@@ -196,6 +211,7 @@ const cancelOne = guest(undefined, true)
   .route({
     method: 'POST',
     path: '/me/reservations/{number}/orders/{id}/cancel',
+    summary: 'Cancel a service order staff have not started yet',
     tags: ['Customer'],
   })
   .input(ByNumber.extend({ id: Id, reason: Short.default('') }))

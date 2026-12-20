@@ -1,4 +1,5 @@
 import type { RouterClient } from '@orpc/server';
+import { memberProcedures } from '#/modules/access/procedures/members.ts';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
 import { approvalProcedures } from '#/modules/approvals/procedures/approvals.ts';
 import { auditProcedures } from '#/modules/audit/procedures/audit.ts';
@@ -52,6 +53,7 @@ import { historyProcedures } from '#/modules/reservations/procedures/history.ts'
 import { importProcedures } from '#/modules/reservations/procedures/import.ts';
 import { archiveProcedures } from '#/modules/reservations/procedures/archive.ts';
 import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
+import { noShowProcedures } from '#/modules/reservations/procedures/noShow.ts';
 import { modifyProcedures } from '#/modules/reservations/procedures/modify.ts';
 import { reservationProcedures } from '#/modules/reservations/procedures/reservations.ts';
 import { checkProcedures } from '#/modules/restaurant/procedures/checks.ts';
@@ -78,6 +80,7 @@ import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts'
 export const router = {
   settings: settingsProcedures,
   staff: staffProcedures,
+  member: memberProcedures,
   website: websiteAccessProcedures,
   property: {
     ...propertyProcedures,
@@ -111,6 +114,7 @@ export const router = {
     ...createProcedures,
     ...groupProcedures,
     ...lifecycleProcedures,
+    ...noShowProcedures,
     ...archiveProcedures,
     ...modifyProcedures,
     ...importProcedures,

@@ -10,7 +10,7 @@ import {
   RowSwitch,
   RowTextarea,
 } from '~/components/Panel.tsx';
-import { RowRange } from '~/components/DateRows.tsx';
+import { RowDate } from '~/components/DateRows.tsx';
 import { MemberField } from '~/components/MemberField.tsx';
 import { CATEGORIES } from '@/maintenance/constants/categories.ts';
 import { PRIORITIES } from '@/housekeeping/constants/tasks.ts';
@@ -25,7 +25,33 @@ import { roomOf } from '@/rooms/utils/roomOf.ts';
 import type { OrderRecord } from '@/maintenance/types/order.ts';
 import { fieldsOf } from '@/maintenance/utils/orderValues.ts';
 
-const Fields = ({ order }: { order?: OrderRecord }) => {
+/** When the work should happen, as two rows in the form's grid; the end can't come first. */
+const PlannedRows = ({ order }: { order?: OrderRecord }) => {
+  const { t } = useTranslation('pms');
+  const [start, setStart] = useState(order?.plannedStart ?? '');
+
+  return (
+    <>
+      <RowDate
+        label={t('Planned start')}
+        hint={t('planned-hint', 'Leave empty until the day is known.')}
+        icon={FIELD_ICONS.date}
+        name="plannedStart"
+        value={start}
+        onChange={setStart}
+      />
+      <RowDate
+        label={t('Planned end')}
+        icon={FIELD_ICONS.date}
+        name="plannedEnd"
+        defaultValue={order?.plannedEnd ?? ''}
+        min={start || undefined}
+      />
+    </>
+  );
+};
+
+const Fields = ({ order, propertyId }: { order?: OrderRecord; propertyId: string | undefined }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -40,7 +66,7 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
       />
       <RowInput
         label={t('Asset')}
-        icon={FIELD_ICONS.category}
+        icon={FIELD_ICONS.asset}
         name="asset"
         defaultValue={order?.asset}
       />
@@ -58,14 +84,14 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
         options={PRIORITIES}
         defaultValue={order?.priority ?? 'normal'}
       />
-      <MemberField label={t('Assignee')} name="assigneeId" defaultValue={order?.assigneeId} />
-      <RowRange
-        label={t('Planned')}
-        hint={t('planned-hint', 'When the work should happen, if known')}
-        icon={FIELD_ICONS.date}
-        names={['plannedStart', 'plannedEnd']}
-        defaultValue={{ from: order?.plannedStart ?? '', to: order?.plannedEnd ?? '' }}
+      <MemberField
+        label={t('Assignee')}
+        name="assigneeId"
+        defaultValue={order?.assigneeId}
+        propertyId={propertyId}
+        work="maintenance"
       />
+      <PlannedRows order={order} />
     </>
   );
 };
@@ -80,7 +106,7 @@ export const ChangeForm = ({ order, done }: { order: OrderRecord; done: () => vo
       pending={update.isPending}
       error={update.error}
     >
-      <Fields order={order} />
+      <Fields order={order} propertyId={order.propertyId} />
     </PanelForm>
   );
 };
@@ -131,7 +157,7 @@ const NewOrderForm = ({
           onChange={setRoom}
         />
       )}
-      <Fields />
+      <Fields propertyId={current} />
       {room && (
         <RowSwitch
           label={t('maintenance-block-bookings', 'Block room bookings')}

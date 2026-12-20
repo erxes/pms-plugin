@@ -1,7 +1,7 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
-import { REMIND_JOB } from '#/core.ts';
+import { PERMISSIONS, REMIND_JOB } from '#/core.ts';
 import { addMember, sentNotifications, sentToGuests } from '#/test/fake-team.ts';
 import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
@@ -37,7 +37,7 @@ const remind = async (org: string) => {
 const managers = (org: string) => {
   addMember(org, `owner-${org}`, 'owner');
   addMember(org, `admin-${org}`, 'admin');
-  addMember(org, `maid-${org}`);
+  addMember(org, `maid-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
 
   return [`owner-${org}`, `admin-${org}`];
 };

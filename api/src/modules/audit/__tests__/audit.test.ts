@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { ALL, clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import type { AUDITED_RECORDS } from '../rules/records.ts';
 
 const withoutAudit = ALL.filter((action) => action !== PERMISSIONS.auditView);
 
@@ -183,5 +184,56 @@ it('keeps a deleted rate plan’s cascading rate history in the same property', 
     action: 'deleted',
     source: 'database',
     changes: { rate_plan_id: { from: place.plan.id } },
+  });
+});
+
+it('records day closes, reopen approvals, cash drawers and shifts', async () => {
+  const org = newOrg();
+  const desk = clientAs(org, ALL, 'desk');
+  const manager = clientAs(org, ALL, 'manager');
+  const place = await hotel(desk, 1);
+  const propertyId = place.property.id;
+
+  await desk.settings.update({ propertyId, dayClosesAt: '00:00', cashShifts: true });
+
+  const drawer = await desk.drawer.add({ propertyId, name: 'Front desk' });
+  const shift = await desk.shift.open({ propertyId, drawerId: drawer.id, counted: 0 });
+
+  await desk.shift.close({ shiftId: shift.id, counted: 0, leftInDrawer: 0 });
+
+  const closed = await desk.day.close({ propertyId, day: daysFromNow(-1) });
+
+  const asked = await desk.approval.request({
+    propertyId,
+    requestId: crypto.randomUUID(),
+    reason: 'Correction',
+    action: { type: 'day.reopen', closeId: closed.id },
+  });
+
+  await manager.approval.approve({ id: asked.id });
+
+  const entries = async (recordType: (typeof AUDITED_RECORDS)[number], recordId: string) =>
+    (await manager.audit.list({ propertyId, recordType, recordId })).items;
+
+  expect(await entries('cash_drawer', drawer.id)).toMatchObject([
+    { action: 'created', actorId: 'desk', source: 'drawer.add' },
+  ]);
+  expect(await entries('shift', shift.id)).toMatchObject([
+    { action: 'updated', actorId: 'desk', source: 'shift.close' },
+    { action: 'created', actorId: 'desk', source: 'shift.open' },
+  ]);
+  expect(await entries('day_close', closed.id)).toMatchObject([
+    {
+      action: 'updated',
+      actorId: 'manager',
+      source: 'approval.approve',
+      changes: { reopen_approved_by: { from: null, to: 'manager' } },
+    },
+    { action: 'created', actorId: 'desk', source: 'day.close' },
+  ]);
+  expect((await entries('approval', asked.id))[0]).toMatchObject({
+    action: 'updated',
+    actorId: 'manager',
+    changes: { status: { to: 'approved' } },
   });
 });

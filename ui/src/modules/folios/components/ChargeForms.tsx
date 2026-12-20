@@ -67,7 +67,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
       kind,
       productId: kind === 'service' ? (product?.id ?? null) : null,
       outletId: goods ? optional(form, 'outletId') : null,
-      description: kind === 'fee' ? text(form, 'description') : undefined,
+      description: kind === 'service' ? undefined : text(form, 'description'),
       quantity: Number(text(form, 'quantity') || '1'),
       unitPrice: price ? fromAmountInput(price, folio.currency) : undefined,
       serviceDate: optional(form, 'serviceDate') ?? undefined,
@@ -123,7 +123,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
         currency={folio.currency}
         name="unitPrice"
         defaultValue={listed === null ? undefined : toAmountInput(listed, folio.currency)}
-        required={kind === 'fee' || listed === null}
+        required={kind !== 'service' || listed === null}
       />
       <RowDate label={t('Service date')} icon={FIELD_ICONS.date} name="serviceDate" />
     </PanelForm>

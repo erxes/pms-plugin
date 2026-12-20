@@ -219,6 +219,24 @@ describe('marking kitchen lines', () => {
     });
   });
 
+  it('clears a line still cooking off the screen without a ready time', async () => {
+    const { org, cook, outlet, sentCheck } = await kitchen();
+    const { line } = await sentCheck();
+
+    await expect(
+      cook.kitchen.mark({ outletId: outlet.id, lineIds: [line.id], status: 'served' }),
+    ).resolves.toEqual({ ids: [line.id] });
+    await expect(cook.kitchen.tickets({ outletId: outlet.id })).resolves.toEqual([]);
+    await expect(
+      withOrg(org, (tx) =>
+        tx
+          .select({ status: checkLines.status, readyAt: checkLines.readyAt })
+          .from(checkLines)
+          .where(eq(checkLines.id, line.id)),
+      ),
+    ).resolves.toEqual([{ status: 'served', readyAt: null }]);
+  });
+
   it('refuses a line not sent yet, of a voided check or of another outlet', async () => {
     const { client, cook, place, outlet, soup, sentCheck } = await kitchen();
     const check = await client.check.open({ outletId: outlet.id });

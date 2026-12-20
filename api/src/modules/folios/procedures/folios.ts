@@ -36,6 +36,9 @@ const Listed = Folio.extend({
   groupName: z.string().nullable(),
   customerId: z.string().nullable(),
   customerName: z.string().nullable(),
+  /** The reservation's room and departure; null for a group's master folio. */
+  roomNumber: z.string().nullable(),
+  checkOut: z.string().nullable(),
   totals: Totals,
 });
 
@@ -56,6 +59,10 @@ const listed = {
     order by g.number, g.id limit 1)`,
   customerId: PAYER,
   customerName: customers.name,
+  roomNumber: sql<
+    string | null
+  >`(select r.number from pms_rooms r where r.id = ${reservations.roomId})`,
+  checkOut: reservations.checkOut,
 };
 
 const FILTER: FilterFields = {

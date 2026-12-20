@@ -41,7 +41,7 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
       pending={create.isPending}
       error={create.error}
       submit={t('Create task')}
-      next={t('task-next', 'It shows on the Housekeeping board for the assignee.')}
+      next={t('task-next', 'The assignee sees it under My rooms.')}
     >
       <RoomSelect propertyId={propertyId} defaultValue={stringOf(defaults.roomId)} />
       <RowSelect
@@ -58,7 +58,12 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         options={PRIORITIES}
         defaultValue="normal"
       />
-      <MemberField label={t('Assignee')} name="assigneeId" />
+      <MemberField
+        label={t('Assignee')}
+        name="assigneeId"
+        propertyId={propertyId}
+        work="housekeeping"
+      />
       <RowDateTime
         label={t('cleaning-deadline', 'Cleaning deadline')}
         icon={FIELD_ICONS.date}

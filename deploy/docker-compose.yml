@@ -123,7 +123,8 @@ services:
       # Proxies in front of the plugin (a load balancer, nginx): 0 when it is reached directly.
       # Wrong-key limits count by the caller's address, read past this many proxies.
       TRUST_PROXY: ${PMS_TRUST_PROXY:-loopback, linklocal, uniquelocal}
-      # The MTO addresses PMS sends tourist counts to, comma separated; none when empty.
+      # The MTO addresses PMS sends tourist counts to, comma separated https, as the MTO
+      # gives them (PMS_MTO_URLS=https://mto.example.com/api). Empty: none, and the API warns at start.
       MTO_URLS: ${PMS_MTO_URLS:-}
       # Expo's access token for staff phone pushes; unset sends without one.
       EXPO_ACCESS_TOKEN: ${PMS_EXPO_ACCESS_TOKEN:-}

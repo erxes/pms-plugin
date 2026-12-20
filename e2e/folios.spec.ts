@@ -22,7 +22,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
 
   const detail = await openFolio(page, reservation.id);
 
-  await balanceIs(detail, 'MNT 150,000.00');
+  await balanceIs(detail, '150,000 ₮');
 
   // A minibar fee: two at ₮25,000.
   await detail.getByRole('button', { name: 'Тооцоо нэмэх', exact: true }).click();
@@ -34,7 +34,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('spinbutton', { name: 'Нэгжийн үнэ' }).fill('25000');
   await expectAccessible(page);
   await detail.getByRole('button', { name: 'Тооцоо нэмэх', exact: true }).click();
-  await balanceIs(detail, 'MNT 200,000.00');
+  await balanceIs(detail, '200,000 ₮');
 
   // A ₮10,000 discount.
   await detail.getByRole('button', { name: 'Залруулга эсвэл хөнгөлөлт' }).click();
@@ -44,7 +44,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('textbox', { name: 'Тайлбар' }).fill('Байнгын зочин');
   await detail.getByRole('spinbutton', { name: 'Дүн' }).fill('10000');
   await detail.getByRole('button', { name: 'Хадгалах' }).click();
-  await balanceIs(detail, 'MNT 190,000.00');
+  await balanceIs(detail, '190,000 ₮');
 
   // The minibar was a mistake: void it with a reason.
   await page.getByRole('tab', { name: 'Тооцоо' }).click();
@@ -65,14 +65,14 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
 
   // The guest pays the rest in cash; the form offers the balance.
   await page.getByRole('tab', { name: 'Дэлгэрэнгүй' }).last().click();
-  await balanceIs(detail, 'MNT 140,000.00');
+  await balanceIs(detail, '140,000 ₮');
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   const amount = detail.getByRole('spinbutton', { name: 'Дүн' });
 
   await expect(amount).toHaveValue('140000.00');
 
   // More than the balance is taken, as a deposit is, but the form says what the guest is owed.
-  const overpaid = detail.getByText('Үлдэгдлээс MNT 10,000.00 илүү байна');
+  const overpaid = detail.getByText('Үлдэгдлээс 10,000 ₮ илүү байна');
 
   await amount.fill('140000');
   await expect(overpaid).toBeHidden();
@@ -82,33 +82,33 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх', exact: true }).click();
   // The payment's confirmation, with its eBarimt: Done closes it.
   await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();
-  await expect(detail).toContainText(/Илүү төлсөн\s*MNT\s10,000\.00/);
+  await expect(detail).toContainText(/Илүү төлсөн\s*10,000\s*₮/);
 
   // The desk hands the change back in cash and records it on the payment: the folio is settled.
   await page.getByRole('tab', { name: 'Төлбөр', exact: true }).click();
 
   const payments = page.getByRole('tabpanel', { name: 'Төлбөр', exact: true });
 
-  await expect(payments).toContainText('MNT 150,000.00');
+  await expect(payments).toContainText('150,000 ₮');
   await payments.getByRole('button', { name: 'Төлбөрийн үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Буцаан олголт' }).click();
   await expect(payments.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('10000.00');
   await payments.getByRole('textbox', { name: 'Шалтгаан' }).fill('Хариулт бэлнээр өгсөн');
   await expectMongolian(page);
   await payments.getByRole('button', { name: 'Буцаан олголт' }).click();
-  await expect(payments).toContainText(/Буцаан олгосон\s*MNT\s10,000\.00/);
+  await expect(payments).toContainText(/Буцаан олгосон\s*10,000\s*₮/);
   await expectAccessible(page);
   await expectMongolian(page);
 
   await page.getByRole('tab', { name: 'Дэлгэрэнгүй' }).last().click();
-  await balanceIs(detail, 'MNT 0.00');
+  await balanceIs(detail, '0 ₮');
 });
 
 const requestTestInvoice = async (detail: Locator, withoutReceipt: boolean) => {
   await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
   await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
 
-  if (withoutReceipt) await detail.getByRole('switch', { name: /eBarimt баримтгүй/ }).click();
+  if (withoutReceipt) await detail.getByRole('switch', { name: /И-баримтгүй/ }).click();
   await expectMongolian(detail.page());
   await detail.getByRole('button', { name: 'Хүсэлт', exact: true }).click();
   await expect(detail).toContainText('Төлбөрийн хүсэлт илгээгдлээ');
@@ -135,10 +135,10 @@ test('a property picks payment accounts in place and the desk asks for an online
   const list = page.getByRole('list', { name: 'Төлбөрийн данс' });
   const row = (gateway: string) => list.getByRole('listitem').filter({ hasText: gateway });
   const box = (gateway: string) => list.getByRole('checkbox', { name: new RegExp(gateway) });
-  const alternates = page.getByRole('list', { name: 'eBarimt-гүй төлбөр' });
 
+  // Each account is listed once; its second box sends the payments with no receipt to it.
   const alternate = (gateway: string) =>
-    alternates.getByRole('checkbox', { name: new RegExp(gateway) });
+    row(gateway).getByRole('checkbox', { name: 'И-баримтгүй', exact: true });
 
   const rowOrder = () =>
     list

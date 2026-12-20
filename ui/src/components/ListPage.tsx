@@ -1,4 +1,3 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import { IconPlus, IconSettings } from '@tabler/icons-react';
 import {
   Button,
@@ -16,6 +15,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router-dom';
 import { Header } from './Page.tsx';
 import { ListPageContext } from './RecordList.tsx';
+import { pmsMembers } from '~/lib/members.ts';
 
 export const ListPage = <const T extends string>({
   icon,
@@ -72,7 +72,7 @@ export const ListPage = <const T extends string>({
           id={id}
           recordType={recordType}
           fields={fields}
-          members={memberQueries}
+          members={pmsMembers}
           tags={tags}
           totalCount={count}
         >

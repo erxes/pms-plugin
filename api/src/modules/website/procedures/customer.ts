@@ -36,7 +36,12 @@ const bookedOnline = async (
 };
 
 const me = guest()
-  .route({ method: 'GET', path: '/me', tags: ['Customer'] })
+  .route({
+    method: 'GET',
+    path: '/me',
+    tags: ['Customer'],
+    summary: "Get the signed-in guest's name, email and phone",
+  })
   .output(
     z.object({
       id: z.string(),
@@ -55,7 +60,12 @@ const me = guest()
   });
 
 const list = guest()
-  .route({ method: 'GET', path: '/me/reservations', tags: ['Customer'] })
+  .route({
+    method: 'GET',
+    path: '/me/reservations',
+    tags: ['Customer'],
+    summary: "List the signed-in guest's bookings",
+  })
   // Newest stay first, 100 at a time: `offset` reaches the older ones.
   .input(
     z.object({
@@ -83,7 +93,12 @@ const list = guest()
   });
 
 const get = guest()
-  .route({ method: 'GET', path: '/me/reservations/{number}', tags: ['Customer'] })
+  .route({
+    method: 'GET',
+    path: '/me/reservations/{number}',
+    tags: ['Customer'],
+    summary: "Get one of the signed-in guest's bookings by its number",
+  })
   .input(ByNumber)
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, customer, propertyId } }) =>
@@ -95,7 +110,12 @@ const get = guest()
   );
 
 const pay = guestCallsCore('booking')
-  .route({ method: 'POST', path: '/me/reservations/{number}/pay', tags: ['Customer'] })
+  .route({
+    method: 'POST',
+    path: '/me/reservations/{number}/pay',
+    tags: ['Customer'],
+    summary: "Get a payment invoice (QR code or links) for what the guest's booking still owes",
+  })
   .input(ByNumber)
   .output(Payment)
   .handler(({ input, context: { customer, member, propertyId } }) =>
@@ -103,7 +123,12 @@ const pay = guestCallsCore('booking')
   );
 
 const cancel = guest('booking', true)
-  .route({ method: 'POST', path: '/me/reservations/{number}/cancel', tags: ['Customer'] })
+  .route({
+    method: 'POST',
+    path: '/me/reservations/{number}/cancel',
+    tags: ['Customer'],
+    summary: "Cancel the signed-in guest's booking, charging what its rate plan says",
+  })
   .input(ByNumber.extend({ reason: Short.default('') }))
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, customer, member, propertyId } }) =>

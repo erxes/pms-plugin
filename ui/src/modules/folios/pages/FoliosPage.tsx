@@ -19,6 +19,7 @@ import { useOptions } from '~/lib/format.ts';
 import { usePropertyListParams } from '~/lib/property.tsx';
 import { CUSTOMER_TYPE, RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
+import { BalanceAmount } from '@/folios/components/BalanceAmount.tsx';
 import { STATUSES } from '@/folios/constants/folioStatuses.ts';
 
 const TYPE = RECORDS.folio.type;
@@ -37,7 +38,7 @@ const useFields = (): TListFilterField[] => {
     },
     {
       path: 'subject.customerName',
-      label: t('Customer'),
+      label: t('Guest'),
       type: 'text',
       icon: FIELD_ICONS.customer,
     },
@@ -67,7 +68,7 @@ const CustomerCell = ({ row }: { row: FolioListed }) => {
 
   return customerId ? (
     <NameCell onOpen={() => open({ contentType: CUSTOMER_TYPE, contentId: customerId })}>
-      {customerName ?? t('Customer')}
+      {customerName ?? t('Guest')}
     </NameCell>
   ) : (
     <TextCell>{customerName}</TextCell>
@@ -89,6 +90,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     column<FolioListed>('name', t('Folio'), FIELD_ICONS.number, 120, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
+    // Beside the number, so it still shows while a folio's panel narrows the list.
+    column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 130, (row) => (
+      <TextCell align="end">
+        <BalanceAmount balance={row.totals.balance} currency={row.currency} />
+      </TextCell>
+    )),
     column<FolioListed>('reservation', t('Reservation'), FIELD_ICONS.reservation, 120, (row) => {
       const { reservationId } = row;
 
@@ -104,10 +111,10 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
         </NameCell>
       );
     }),
-    column<FolioListed>('customer', t('Customer'), FIELD_ICONS.customer, 160, (row) => (
+    column<FolioListed>('customer', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
       <CustomerCell row={row} />
     )),
-    column<FolioListed>('status', t('Status'), FIELD_ICONS.status, 100, (row) => (
+    column<FolioListed>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
     column<FolioListed>('charges', t('Charges'), FIELD_ICONS.amount, 130, (row) =>
@@ -115,9 +122,6 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<FolioLis
     ),
     column<FolioListed>('paid', t('Paid less refunds'), FIELD_ICONS.amount, 130, (row) =>
       money(row.totals.paid - row.totals.refunded, row),
-    ),
-    column<FolioListed>('balance', t('Balance'), FIELD_ICONS.amount, 140, (row) =>
-      money(row.totals.balance, row),
     ),
     column<FolioListed>('createdAt', t('Created'), FIELD_ICONS.date, 170, (row) => (
       <TextCell>
@@ -162,6 +166,7 @@ export const FoliosPage = () => {
         hasNextPage={folios.hasNextPage}
         fetchNextPage={() => void folios.fetchNextPage()}
         records={t('records-folios', 'folios')}
+        minor={['reservation', 'charges', 'paid', 'createdAt']}
         empty={{
           title: t('no-folios', 'No folios yet'),
           hint: t('no-folios-hint', 'Each reservation gets a folio for its charges and payments.'),

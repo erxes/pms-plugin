@@ -1,4 +1,4 @@
-import { memberQueries, orpc as coreOrpc } from '@erxes/core-contract/client';
+import { orpc as coreOrpc } from '@erxes/core-contract/client';
 import { IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -18,17 +18,18 @@ import { Section } from '@/settings/components/form/Section.tsx';
 import { GuestMessages } from './GuestMessages.tsx';
 import { GROUPS, META } from '@/settings/constants/noticeMeta.ts';
 import type { NoticeRule, SettingsValues } from '@/settings/types/settings.ts';
+import { pmsMembers } from '~/lib/members.ts';
 
 const useRoles = () => useQuery(coreOrpc.roles.list.queryOptions()).data?.data ?? [];
 
 const useSummary = (rule: NoticeRule) => {
   const { t } = useTranslation('pms');
   const roles = useRoles();
-  const members = useMembersById(rule.userIds, memberQueries);
+  const members = useMembersById(rule.userIds, pmsMembers);
   const meta = META[rule.notice];
 
   const parts = [
-    ...rule.roles.map((key) => roles.find((role) => role.key === key)?.name ?? key),
+    ...rule.roles.map((key) => t(roles.find((role) => role.key === key)?.name ?? key)),
     ...rule.userIds.map((id) => {
       const member = members.get(id);
 
@@ -53,7 +54,7 @@ const Recipients = ({
 }) => {
   const { t } = useTranslation('pms');
   const roles = useRoles();
-  const members = useMemberOptions(memberQueries, true, rule.userIds);
+  const members = useMemberOptions(pmsMembers, true, rule.userIds);
   const summary = useSummary(rule);
   const meta = META[rule.notice];
 
@@ -95,7 +96,7 @@ const Recipients = ({
                     })
                   }
                 />
-                {role.name}
+                {t(role.name)}
               </label>
             ))}
           </div>
@@ -130,24 +131,17 @@ const Row = ({ rule, onChange }: { rule: NoticeRule; onChange: Change }) => {
   const id = useId();
 
   return (
-    <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:gap-4">
-      <div className="flex min-w-0 flex-1 items-start gap-3">
-        <Switch
-          id={id}
-          checked={rule.on}
-          onCheckedChange={(on) => onChange({ ...rule, on })}
-          className="mt-0.5"
-        />
-        <div className="flex min-w-0 flex-col">
+    <li className="flex items-start gap-4 py-3 sm:items-center">
+      <div className="flex min-w-0 flex-1 flex-col gap-2 sm:flex-row sm:items-center sm:gap-4">
+        <div className="flex min-w-0 flex-1 flex-col">
           <label htmlFor={id} className="text-sm font-medium">
             {t(meta.label)}
           </label>
           <span className="text-xs text-muted-foreground">{t(meta.hint)}</span>
         </div>
-      </div>
-      <div className="pl-12 sm:pl-0">
         <Recipients rule={rule} disabled={!rule.on} onChange={onChange} />
       </div>
+      <Switch id={id} checked={rule.on} onCheckedChange={(on) => onChange({ ...rule, on })} />
     </li>
   );
 };

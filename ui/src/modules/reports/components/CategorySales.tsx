@@ -1,3 +1,4 @@
+import { IconReceipt2 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -5,7 +6,6 @@ import { Money } from '~/components/Cells.tsx';
 import { Group } from '~/components/Figures.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
-import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
@@ -58,7 +58,7 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
           currency={data.currency}
           exportLabel={t('Sales by product category')}
           empty={{
-            icon: FIELD_ICONS.category,
+            icon: IconReceipt2,
             title: t('No sales in this period'),
             hint: t('Posted charges appear on their service date.'),
           }}

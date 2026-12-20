@@ -56,14 +56,24 @@ const useFields = (categories: ProductCategory[], propertyId?: string): TListFil
   ];
 };
 
+/** Prep time and dietary tags show only when a listed dish has them, so no column sits empty. */
 const useColumns = (
   categories: ProductCategory[],
+  rows: OutletItem[],
   onOpen: (id: string) => void,
 ): RecordTableColumnDef<OutletItem>[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const editable = can('pms.outlet.manage');
   const category = (id: string | null) => categories.find((one) => one.id === id);
+
+  const prep = column<OutletItem>('prep', t('Prep time'), FIELD_ICONS.time, 110, (row) => (
+    <TextCell>{row.prepMinutes ? t('{{count}} min', { count: row.prepMinutes }) : '—'}</TextCell>
+  ));
+
+  const dietary = column<OutletItem>('dietary', t('Dietary'), FIELD_ICONS.note, 170, (row) => (
+    <DietaryCell item={row} />
+  ));
 
   return [
     ...(editable ? [RecordTable.checkboxColumnOf<OutletItem>()] : []),
@@ -82,12 +92,8 @@ const useColumns = (
     column<OutletItem>('outlet', t('Outlet'), FIELD_ICONS.property, 140, (row) => (
       <TextCell>{row.outletName}</TextCell>
     )),
-    column<OutletItem>('prep', t('Prep time'), FIELD_ICONS.time, 110, (row) => (
-      <TextCell>{row.prepMinutes ? t('{{count}} min', { count: row.prepMinutes }) : '—'}</TextCell>
-    )),
-    column<OutletItem>('dietary', t('Dietary'), FIELD_ICONS.note, 170, (row) => (
-      <DietaryCell item={row} />
-    )),
+    ...(rows.some((row) => row.prepMinutes) ? [prep] : []),
+    ...(rows.some((row) => row.dietary.length > 0) ? [dietary] : []),
     column<OutletItem>('active', t('On sale'), FIELD_ICONS.status, 130, (row) => (
       <SaleCell item={row} editable={editable} />
     )),
@@ -136,7 +142,7 @@ export const MenuPage = () => {
     >
       <CursorTable
         tableId="pms_menu"
-        columns={useColumns(categories, (id) => open({ contentType: TYPE, contentId: id }))}
+        columns={useColumns(categories, rows, (id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={menu.isPending}
         error={scopeError ?? menu.error}

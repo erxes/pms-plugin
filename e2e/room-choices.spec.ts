@@ -33,17 +33,22 @@ test('a room one line of the group draft took leaves the other line, and comes b
 
   const form = await twoRoomDraft(page);
   const rooms = form.getByRole('combobox', { name: /^Өрөө(?:\s|$)/u });
+  // A room list fades out once closed; the next one is read after it is gone, as the desk sees it.
+  const closed = () => expect(page.getByRole('listbox')).toBeHidden();
 
   await rooms.nth(0).click();
   await page.getByRole('option', { name: /^202 ·/u }).click();
+  await closed();
 
   await rooms.nth(1).click();
   await expect(page.getByRole('option', { name: /^201 ·/u })).toBeVisible();
   await expect(page.getByRole('option', { name: /^202 ·/u })).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await closed();
 
   await rooms.nth(0).click();
   await page.getByRole('option', { name: /^203 ·/u }).click();
+  await closed();
 
   await rooms.nth(1).click();
   await expect(page.getByRole('option', { name: /^202 ·/u })).toBeVisible();

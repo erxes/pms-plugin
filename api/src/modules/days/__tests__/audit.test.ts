@@ -1,102 +1,121 @@
-import { PluginJobDelivery } from '@erxes/core-contract';
-import type * as Sdk from '@erxes/plugin-sdk';
 import { sql } from 'drizzle-orm';
-import { describe, expect, it, vi } from 'vite-plus/test';
-import { DAY_CLOSE_JOB, PERMISSIONS } from '#/core.ts';
+import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
-import {
-  ALL,
-  type Client,
-  clientAs,
-  daysFromNow,
-  guest,
-  hotel,
-  newOrg,
-  stayOf,
-} from '#/test/helpers.ts';
-import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
+import { dayCloses } from '#/db/schema/dayCloses.ts';
+import { clientAs, daysFromNow, guest, NIGHT, newOrg, stayOf } from '#/test/helpers.ts';
+import { missedArrival, moveStay, nightHotel, unpostedNight } from './fixtures.ts';
 
-vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
-  ...(await importOriginal<typeof Sdk>()),
-  verifyCoreJob: async (authorization: string | undefined, body: string) => {
-    if (authorization !== `Bearer ${JOB_TOKEN}`) throw new Error('invalid signature');
-
-    return PluginJobDelivery.parse(JSON.parse(body));
-  },
-}));
-
-serveApi();
-
-/** A hotel whose day closes at midnight, with a guest due yesterday the desk never checked in. */
-const deskWithMissedArrival = async (client: Client, org: string) => {
-  const place = await hotel(client, 1);
-  const propertyId = place.property.id;
-
-  await client.settings.update({ propertyId, dayClosesAt: '00:00', autoNoShow: false });
-
-  const reservation = await client.reservation.create({
-    ...stayOf(place, 1, 3),
-    guests: [guest],
-    confirm: true,
-  });
-
-  await withOrg(org, (tx) =>
-    tx.execute(
-      sql`update pms_reservations set check_in = ${daysFromNow(-1)}, check_out = ${daysFromNow(1)} where id = ${reservation.id}`,
-    ),
-  );
-
-  return { propertyId, reservation };
-};
-
-const closesOf = async (client: Client, propertyId: string) =>
-  (await client.day.list({ propertyId, from: daysFromNow(-7), to: daysFromNow(0) })).days;
-
-const lateMinibar = (client: Client, folioId: string, sourceId: string) =>
-  client.folio.addCharge({
-    folioId,
-    description: 'Minibar',
-    unitPrice: 5_000,
-    sourceType: 'pos',
-    sourceId,
-    serviceDate: daysFromNow(-1),
-  });
+const yesterday = daysFromNow(-1);
 
 describe('night audit', () => {
-  it('shows what is open at the end of yesterday and closes it by hand', async () => {
+  it('refuses the close while a guest due yesterday is not checked in, and keeps the attempt', async () => {
     const org = newOrg();
     const client = clientAs(org);
-    const { propertyId, reservation } = await deskWithMissedArrival(client, org);
-    const yesterday = daysFromNow(-1);
+    const { propertyId, reservation } = await missedArrival(client, org, false);
 
     const audit = await client.day.audit({ propertyId });
 
-    expect(audit).toMatchObject({ day: yesterday, today: daysFromNow(0), close: null });
+    expect(audit).toMatchObject({ day: yesterday, today: daysFromNow(0), close: null, behind: 1 });
     expect(audit.checks.find((check) => check.kind === 'pending_arrivals')).toEqual({
       kind: 'pending_arrivals',
-      blocks: false,
+      blocks: true,
       count: 1,
-      items: [{ record: 'reservation', id: reservation.id, label: reservation.number }],
+      items: [
+        {
+          record: 'reservation',
+          id: reservation.id,
+          label: reservation.number,
+          guest: 'Bat Bold',
+          room: null,
+          since: null,
+        },
+      ],
     });
+
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'DAY_NOT_READY',
+      data: { checks: ['pending_arrivals'] },
+    });
+    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+      close: null,
+      attempts: [
+        {
+          attemptedBy: `user-${org}`,
+          closed: false,
+          reasons: [{ kind: 'pending_arrivals', count: 1 }],
+        },
+      ],
+    });
+
+    await client.reservation.noShow({ id: reservation.id });
 
     await expect(client.day.close({ propertyId, day: yesterday })).resolves.toMatchObject({
       day: yesterday,
       closedBy: `user-${org}`,
     });
-    await runJob(org, DAY_CLOSE_JOB);
-
-    expect(await closesOf(client, propertyId)).toMatchObject([
-      { day: yesterday, closedBy: `user-${org}`, reopenedAt: null },
-    ]);
     await expect(client.day.audit({ propertyId, day: yesterday })).resolves.toMatchObject({
+      behind: 0,
       close: { closedBy: `user-${org}` },
+      checks: [],
+      attempts: [{ closed: true, reasons: [] }, { closed: false }],
+    });
+  });
+
+  it('lists no checks for a closed day, so what stands open shows on the next one', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation } = await missedArrival(client, org, false);
+
+    await withOrg(org, (tx) =>
+      tx.insert(dayCloses).values({
+        orgId: org,
+        propertyId,
+        day: yesterday,
+        rooms: 1,
+        sold: 0,
+        roomRevenue: 0,
+        revenue: 0,
+        paid: 0,
+        arrivals: 1,
+        departures: 0,
+        noShows: 0,
+      }),
+    );
+
+    await expect(client.day.audit({ propertyId, day: yesterday })).resolves.toMatchObject({
+      close: { closedBy: null },
+      checks: [],
+    });
+
+    const next = await client.day.audit({ propertyId, day: daysFromNow(0) });
+
+    expect(next.checks.find((check) => check.kind === 'pending_arrivals')?.items).toEqual([
+      expect.objectContaining({ id: reservation.id }),
+    ]);
+  });
+
+  it('lets an unchecked arrival through when the close marks no-shows', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation } = await missedArrival(client, org, true);
+
+    const { checks } = await client.day.audit({ propertyId });
+
+    expect(checks.find((check) => check.kind === 'pending_arrivals')).toMatchObject({
+      blocks: false,
+      count: 1,
+    });
+    await expect(client.day.close({ propertyId, day: yesterday })).resolves.toMatchObject({
+      noShows: 1,
+    });
+    await expect(client.reservation.get({ id: reservation.id })).resolves.toMatchObject({
+      status: 'no_show',
     });
   });
 
   it('closes only the next day that has ended', async () => {
-    const org = newOrg();
-    const client = clientAs(org);
-    const { propertyId } = await deskWithMissedArrival(client, org);
+    const client = clientAs(newOrg());
+    const propertyId = (await nightHotel(client)).property.id;
 
     await expect(client.day.close({ propertyId, day: daysFromNow(0) })).rejects.toMatchObject({
       code: 'DAY_CLOSED',
@@ -106,18 +125,18 @@ describe('night audit', () => {
       code: 'DAY_CLOSED',
     });
 
-    await client.day.close({ propertyId, day: daysFromNow(-1) });
+    await client.day.close({ propertyId, day: yesterday });
 
-    await expect(client.day.close({ propertyId, day: daysFromNow(-1) })).rejects.toMatchObject({
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
       code: 'DAY_CLOSED',
-      data: { closedThrough: daysFromNow(-1) },
+      data: { closedThrough: yesterday },
     });
   });
 
   it('waits for the cash shifts open in the day to close', async () => {
     const org = newOrg();
     const client = clientAs(org);
-    const { propertyId } = await deskWithMissedArrival(client, org);
+    const propertyId = (await nightHotel(client)).property.id;
 
     await client.settings.update({ propertyId, cashShifts: true });
     const drawer = await client.drawer.add({ propertyId, name: 'Front desk' });
@@ -136,74 +155,134 @@ describe('night audit', () => {
       count: 1,
       items: [{ record: 'shift', id: shift.id, label: 'Front desk' }],
     });
-    await expect(client.day.close({ propertyId, day: daysFromNow(-1) })).rejects.toMatchObject({
-      code: 'SHIFTS_IN_USE',
-      data: { drawers: ['Front desk'] },
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'DAY_NOT_READY',
+      data: { checks: ['open_shifts'] },
     });
 
     await client.shift.close({ shiftId: shift.id, counted: 0, leftInDrawer: 0 });
 
-    await expect(client.day.close({ propertyId, day: daysFromNow(-1) })).resolves.toMatchObject({
-      day: daysFromNow(-1),
+    await expect(client.day.close({ propertyId, day: yesterday })).resolves.toMatchObject({
+      day: yesterday,
     });
   });
 
-  it('reopens the latest day with a reason, and only a member closes it again', async () => {
+  it('waits for a guest due out to leave or stay longer', async () => {
     const org = newOrg();
     const client = clientAs(org);
-    const { propertyId, reservation } = await deskWithMissedArrival(client, org);
-    const yesterday = daysFromNow(-1);
-    const folioId = (await client.reservation.get({ id: reservation.id })).folio.id;
+    const place = await nightHotel(client);
+    const propertyId = place.property.id;
 
-    await runJob(org, DAY_CLOSE_JOB);
-    await expect(lateMinibar(client, folioId, 'minibar-1')).rejects.toMatchObject({
-      code: 'DAY_CLOSED',
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
     });
+
+    const stay = await client.stay.checkIn({ reservationId: reservation.id });
+
+    await moveStay(org, reservation.id, -2);
+
+    const { checks } = await client.day.audit({ propertyId });
+
+    expect(checks.find((check) => check.kind === 'pending_departures')).toMatchObject({
+      blocks: true,
+      items: [{ id: reservation.id, guest: 'Bat Bold', room: place.rooms[0]?.number }],
+    });
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'DAY_NOT_READY',
+      data: { checks: ['pending_departures'] },
+    });
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    const { exceptions } = await client.day.audit({ propertyId });
 
     await expect(
-      client.day.reopen({ propertyId, day: daysFromNow(-2), reason: 'Missed minibar' }),
-    ).rejects.toMatchObject({ code: 'DAY_CLOSED', data: { closedThrough: yesterday } });
-    await expect(
-      client.day.reopen({ propertyId, day: yesterday, reason: 'Missed minibar' }),
-    ).resolves.toMatchObject({ reopenedBy: `user-${org}`, reopenReason: 'Missed minibar' });
-
-    await runJob(org, DAY_CLOSE_JOB);
-    await expect(lateMinibar(client, folioId, 'minibar-2')).resolves.toMatchObject({
-      serviceDate: yesterday,
-    });
-    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
-      day: yesterday,
-      close: null,
-    });
-
-    await client.day.close({ propertyId, day: yesterday });
-
-    expect(await closesOf(client, propertyId)).toMatchObject([
-      { day: yesterday, closedBy: `user-${org}`, reopenedAt: null, revenue: 5_000 },
-      { day: yesterday, closedBy: null, reopenReason: 'Missed minibar' },
-    ]);
+      client.day.close({
+        propertyId,
+        day: yesterday,
+        acknowledged: exceptions.map((exception) => exception.kind),
+      }),
+    ).resolves.toMatchObject({ day: yesterday });
   });
 
-  it('needs its own permissions and keeps to the member’s organisation', async () => {
+  it('finds a night stayed with no room charge, and keeps the difference once acknowledged', async () => {
     const org = newOrg();
-    const owner = clientAs(org);
-    const { propertyId } = await deskWithMissedArrival(owner, org);
+    const client = clientAs(org);
+    const { propertyId, reservation, folioId } = await unpostedNight(client, org);
 
-    const desk = clientAs(
-      org,
-      ALL.filter((action) => action !== PERMISSIONS.dayReopen),
+    const audit = await client.day.audit({ propertyId });
+
+    expect(audit.checks.find((check) => check.kind === 'missing_postings')).toMatchObject({
+      blocks: true,
+      count: 1,
+      items: [{ record: 'reservation', id: reservation.id, guest: 'Bat Bold' }],
+    });
+    expect(audit.reconciliation?.rooms).toEqual({ nights: 1, expected: NIGHT, posted: 0 });
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'DAY_NOT_READY',
+      data: { checks: ['missing_postings'] },
+    });
+
+    await client.folio.addCharge({
+      folioId,
+      kind: 'room',
+      description: 'Room',
+      unitPrice: NIGHT / 2,
+      serviceDate: yesterday,
+    });
+
+    const posted = await client.day.audit({ propertyId });
+
+    expect(posted.checks.find((check) => check.kind === 'missing_postings')?.count).toBe(0);
+    expect(posted.exceptions).toEqual([{ kind: 'room_revenue', count: null, amount: -NIGHT / 2 }]);
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'EXCEPTIONS_NOT_ACKNOWLEDGED',
+      data: { exceptions: ['room_revenue'] },
+    });
+    await expect(
+      client.day.close({ propertyId, day: yesterday, acknowledged: ['room_revenue'] }),
+    ).resolves.toMatchObject({
+      exceptions: [{ kind: 'room_revenue', amount: -NIGHT / 2 }],
+      reconciliation: { rooms: { nights: 1, expected: NIGHT, posted: NIGHT / 2 } },
+    });
+  });
+
+  it('counts the days still open, oldest first', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const propertyId = (await nightHotel(client)).property.id;
+
+    await withOrg(org, (tx) =>
+      tx.insert(dayCloses).values({
+        orgId: org,
+        propertyId,
+        day: daysFromNow(-4),
+        rooms: 1,
+        sold: 0,
+        roomRevenue: 0,
+        revenue: 0,
+        paid: 0,
+        arrivals: 0,
+        departures: 0,
+        noShows: 0,
+      }),
     );
 
-    const reports = clientAs(org, [PERMISSIONS.view, PERMISSIONS.reportView]);
-
-    await desk.day.close({ propertyId, day: daysFromNow(-1) });
-
-    await expect(
-      desk.day.reopen({ propertyId, day: daysFromNow(-1), reason: 'Mistake' }),
-    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
-    await expect(reports.day.audit({ propertyId })).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
-    await expect(clientAs(newOrg()).day.audit({ propertyId })).rejects.toMatchObject({
-      code: 'NOT_FOUND',
+    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+      day: daysFromNow(-3),
+      nextDay: daysFromNow(-3),
+      behind: 3,
+    });
+    await expect(client.day.close({ propertyId, day: yesterday })).rejects.toMatchObject({
+      code: 'DAY_CLOSED',
+    });
+    await client.day.close({ propertyId, day: daysFromNow(-3) });
+    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+      day: daysFromNow(-2),
+      behind: 2,
     });
   });
 });
