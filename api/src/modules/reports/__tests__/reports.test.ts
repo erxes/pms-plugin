@@ -181,11 +181,11 @@ describe('overview', () => {
     expect(overview).not.toHaveProperty('outstandingBalance');
   });
 
-  it('shows the front desk what is owed and not the room rates', async () => {
+  it('shows restaurant staff what is owed and not the room rates', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
 
-    const overview = await clientAs(org, roleOf('front_desk')).report.overview({
+    const overview = await clientAs(org, roleOf('restaurant_staff')).report.overview({
       propertyId: place.property.id,
     });
 

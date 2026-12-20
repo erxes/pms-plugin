@@ -88,7 +88,7 @@ describe('forecast', () => {
     const place = await hotel(clientAs(org), 1);
 
     await expect(
-      clientAs(org, roleOf('front_desk')).report.forecast({
+      clientAs(org, roleOf('housekeeper')).report.forecast({
         propertyId: place.property.id,
         days: 7,
       }),

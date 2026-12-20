@@ -129,10 +129,10 @@ describe('sales report', () => {
     const place = await hotel(clientAs(org), 1);
     const input = { propertyId: place.property.id, from: daysFromNow(0), to: daysFromNow(0) };
 
-    await expect(clientAs(org, roleOf('front_desk')).report.sales(input)).rejects.toMatchObject({
+    await expect(clientAs(org, roleOf('housekeeper')).report.sales(input)).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });
-    await expect(clientAs(org, roleOf('front_desk')).report.staff(input)).rejects.toMatchObject({
+    await expect(clientAs(org, roleOf('housekeeper')).report.staff(input)).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });
     await expect(clientAs(newOrg()).report.sales(input)).rejects.toMatchObject({

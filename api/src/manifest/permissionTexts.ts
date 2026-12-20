@@ -60,14 +60,16 @@ export const PERMISSION_TEXTS = {
   'Front desk': 'Хүлээн авах',
   'Reservations, check-in, check-out and guest folios': 'Захиалга, бүртгэл, гаралт ба зочны фолио',
   Housekeeper: 'Өрөө цэвэрлэгч',
-  'Sees rooms and does cleaning tasks': 'Өрөө харж, цэвэрлэгээний даалгавар гүйцэтгэнэ',
+  'Sees rooms, does cleaning tasks and marks rooms clean or dirty':
+    'Өрөө харж, цэвэрлэгээний даалгавар гүйцэтгэж, өрөөг цэвэр, бохир гэж тэмдэглэнэ',
   'Housekeeping supervisor': 'Цэвэрлэгээний ахлах',
   'Assigns cleaning, inspects rooms and reports faults':
     'Цэвэрлэгээ оноож, өрөө шалгаж, эвдрэл мэдэгдэнэ',
   'Maintenance technician': 'Засварын техникч',
   'Sees and completes maintenance orders': 'Засварын захиалга харж, гүйцэтгэнэ',
   'Service staff': 'Үйлчилгээний ажилтан',
-  'Sees and completes the services guests order': 'Зочдын захиалсан үйлчилгээг харж, гүйцэтгэнэ',
+  'Does the services guests order and the cleaning tasks given to them':
+    'Зочдын захиалсан үйлчилгээ ба өөрт нь оноосон цэвэрлэгээг гүйцэтгэнэ',
   'Restaurant staff': 'Рестораны ажилтан',
   'Opens checks, charges them to rooms and takes payment for them':
     'Чек нээж, өрөөнд бичиж, төлбөрийг нь авна',
@@ -84,6 +86,9 @@ export const PERMISSION_TEXTS = {
     'Гал тогоонд ирсэн захиалгыг харж, бэлэн болсныг тэмдэглэнэ',
   'Revenue manager': 'Орлогын менежер',
   'Rates, channels, reports and price overrides': 'Үнэ, суваг, тайлан, үнийн өөрчлөлт',
+  Accountant: 'Нягтлан бодогч',
+  'Folios, payments, cash shifts, approvals, reports and the audit log':
+    'Фолио, төлбөр, кассын ээлж, зөвшөөрөл, тайлан ба аудитын бүртгэл',
   'View channel connections and the bookings OTAs send':
     'Сувгийн холболт, OTA-аас ирсэн захиалгыг харах',
   'Connect, map and run channel connections': 'Сувгийн холболт үүсгэх, тохируулах, ажиллуулах',
