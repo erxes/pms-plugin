@@ -3,6 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useUnsaved } from '~/lib/unsaved.ts';
@@ -18,9 +19,11 @@ const useMtoLanguage = () => {
   return i18n.language.startsWith('en') ? 'en' : 'mn';
 };
 
+/** The registration page's answers, asked of MTO only once PMS is connected to it. */
 export const useMtoRegistration = () =>
   useQuery({
     ...orpc.mto.registration.queryOptions({ input: { language: useMtoLanguage() } }),
+    enabled: useAccess().mtoConnected,
     retry: false,
   });
 
@@ -37,10 +40,14 @@ export const useStartMtoRegistration = () => {
 /** How often MTO is asked again whether the membership is active. */
 const MEMBERSHIP_EVERY = 5 * 60_000;
 
-/** Whether the company's MTO membership is active, for members who may open MTO's pages. */
+/**
+ * Whether the company's MTO membership is active, for members who may open MTO's pages. Asked
+ * only once PMS is connected to MTO.
+ */
 export const useMtoMembership = () =>
   useQuery({
     ...orpc.mto.membership.queryOptions(),
+    enabled: useAccess().mtoConnected,
     staleTime: MEMBERSHIP_EVERY,
     refetchInterval: MEMBERSHIP_EVERY,
     retry: false,

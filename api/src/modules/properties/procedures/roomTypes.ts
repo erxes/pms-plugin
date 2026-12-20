@@ -1,20 +1,14 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { publishChange } from '#/db/outbox.ts';
-import {
-  properties,
-  ROOM_TYPE_OCCUPANCY,
-  ROOM_TYPE_STATUSES,
-  roomTypes,
-} from '#/db/schema/property.ts';
+import { ROOM_TYPE_OCCUPANCY, ROOM_TYPE_STATUSES, roomTypes } from '#/db/schema/property.ts';
 import { callsCore, needs, reads } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { roomTypeColumns } from '#/modules/inventory/availability.ts';
-import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import {
   changesSomething,
   Code,
@@ -27,7 +21,8 @@ import {
   Text,
 } from '#/lib/validation.ts';
 import { RoomTypeTranslations } from '#/lib/translations.ts';
-import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
+import { pageOutput } from '#/lib/pagination.ts';
+import { listRoomTypes, RoomTypeList } from '#/modules/properties/queries/roomTypes.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { productCopy } from '#/modules/sync/copies.ts';
 import { createProduct, updateProduct, withdrawProduct } from '#/modules/sync/core-products.ts';
@@ -85,61 +80,19 @@ const assertOccupancy = (type: {
   }
 };
 
-const FILTER: FilterFields = {
-  'subject.name': { expr: roomTypes.name, type: 'text' },
-  'subject.code': { expr: roomTypes.code, type: 'text' },
-  'subject.status': { expr: roomTypes.status, type: 'select' },
-  'subject.bedConfiguration': { expr: roomTypes.bedConfiguration, type: 'text' },
-  'subject.maxOccupancy': { expr: roomTypes.maxOccupancy, type: 'number' },
-};
-
 const list = reads(PERMISSIONS.view)
   .use(inProperty())
   .route({
-    summary: "List a property's room types with their property name and sellable room count",
+    summary:
+      "List a property's room types with the number of rooms of each type: all rooms (rooms) and those for sale (sellableRooms)",
   })
-  .input(Narrow.extend({ propertyId: Id }).extend(OptionalPage.shape))
+  .input(RoomTypeList)
   .output(
-    pageOutput(RoomType.extend({ rooms: z.int(), propertyName: z.string() })).partial({
-      nextCursor: true,
-    }),
+    pageOutput(
+      RoomType.extend({ rooms: z.int(), sellableRooms: z.int(), propertyName: z.string() }),
+    ).partial({ nextCursor: true }),
   )
-  .handler(async ({ input, context: { tx, member } }) => {
-    const paged = input.limit !== undefined || input.cursor !== undefined;
-
-    const query = tx
-      .select({
-        ...roomTypeColumns,
-        propertyName: properties.name,
-        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.room_type_id = "pms_room_types"."id" and r.sellable)`,
-      })
-      .from(roomTypes)
-      .innerJoin(properties, eq(properties.id, roomTypes.propertyId))
-      .where(
-        and(
-          eq(roomTypes.propertyId, input.propertyId),
-          input.cursor
-            ? sql`(${roomTypes.createdAt}, ${roomTypes.id}) < (select r.created_at, r.id from pms_room_types r where r.id = ${input.cursor})`
-            : undefined,
-          narrowed(input, {
-            fields: FILTER,
-            search: [roomTypes.name, roomTypes.code],
-            userId: member.userId,
-          }),
-        ),
-      );
-
-    if (!paged) return { items: await query.orderBy(asc(properties.name), asc(roomTypes.name)) };
-
-    const limit = input.limit ?? 50;
-    const total = await firstPageTotal(tx, input.cursor, query);
-
-    const rows = await query
-      .orderBy(desc(roomTypes.createdAt), desc(roomTypes.id))
-      .limit(limit + 1);
-
-    return { ...pageOf(rows, limit), ...total };
-  });
+  .handler(({ input, context: { tx, member } }) => listRoomTypes(tx, input, member.userId));
 
 const get = reads(PERMISSIONS.view)
   .use(ofRecord('roomType'))

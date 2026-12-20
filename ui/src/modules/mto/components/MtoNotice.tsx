@@ -53,7 +53,8 @@ export const MtoLocked = ({ reason }: { reason: string }) => {
   );
 };
 
-const NotConnected = () => {
+/** PMS has no MTO connection code yet: who may paste it is sent to the integration. */
+export const MtoNotConnected = () => {
   const { t } = useTranslation('pms');
   const { can, allProperties } = useAccess();
   const manages = can('pms.settings.manage') && allProperties;
@@ -112,7 +113,7 @@ export const MtoFailure = ({
     </Button>
   );
 
-  if (refused('MTO_NOT_CONNECTED')) return <NotConnected />;
+  if (refused('MTO_NOT_CONNECTED')) return <MtoNotConnected />;
 
   if (refused('MTO_NOT_A_MEMBER')) {
     return (

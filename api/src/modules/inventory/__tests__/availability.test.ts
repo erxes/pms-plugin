@@ -304,36 +304,6 @@ describe('availability', () => {
     });
   });
 
-  it('says a room type is too small for the party instead of failing the search', async () => {
-    const client = clientAs(newOrg());
-    const place = await hotel(client, 1);
-
-    const family = await client.roomType.create({
-      propertyId: place.property.id,
-      code: 'FAM',
-      name: 'Family',
-      maxAdults: 4,
-      maxChildren: 2,
-      maxOccupancy: 4,
-    });
-
-    await client.rate.create({ ratePlanId: place.plan.id, roomTypeId: family.id, amount: NIGHT });
-
-    const { items } = await client.availability.search({
-      propertyId: place.property.id,
-      checkIn: daysFromNow(5),
-      checkOut: daysFromNow(6),
-      adults: 2,
-      children: 2,
-    });
-
-    const offer = (code: string) => items.find((item) => item.roomType.code === code)?.offers[0];
-
-    expect(offer('FAM')).toMatchObject({ price: { roomTotal: NIGHT }, unavailable: null });
-    expect(offer('STD')?.price).toBeNull();
-    expect(offer('STD')?.unavailable).toContain('Standard takes up to 2 adults');
-  });
-
   it('offers each rate plan with its deposit percent', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 1);

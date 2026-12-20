@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { manifest } from '#/core.ts';
 import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
-import { refuseInvoices } from '#/test/fake-payments.ts';
+import { giveNoInstructions, payableInvoices, refuseInvoices } from '#/test/fake-payments.ts';
 import { clientAs, guest as deskGuest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
@@ -27,6 +27,36 @@ describe('what a website is told, and who may do what', () => {
 
     expect(refused).toMatchObject({ status: 409, body: { code: 'CONTACT_HOTEL' } });
     expect(JSON.stringify(refused.body)).not.toContain('4471');
+  });
+
+  it('tells the guest the hotel takes no online payment when its gateway gives nothing to pay by', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 2);
+    const plan = await depositPlan(client, place, 30);
+    const key = await websiteKey(client, place.property.id);
+    const booked = Booked.parse((await book(key, place, plan.id, 'transfer-only')).body);
+    const lookup = { code: booked.code, email: guest.email };
+
+    giveNoInstructions(org, true);
+
+    const refused = await call('/reservations/pay', key, lookup);
+
+    expect(refused).toMatchObject({ status: 409, body: { code: 'NO_ONLINE_PAYMENT' } });
+    expect(payableInvoices(org)).toEqual([]);
+
+    const [folio] = (await client.folio.list({ propertyId: place.property.id })).items;
+
+    expect((await client.folio.get({ id: folio?.id ?? '' })).payments).toMatchObject([
+      { method: 'invoice', status: 'cancelled' },
+    ]);
+
+    giveNoInstructions(org, false);
+
+    const paid = await call('/reservations/pay', key, lookup);
+
+    expect(paid.status).toBe(200);
+    expect(paid.body).toHaveProperty('qrText', expect.stringContaining('TEST:'));
   });
 
   it('confirms at once a booking whose deposit comes to nothing', async () => {
