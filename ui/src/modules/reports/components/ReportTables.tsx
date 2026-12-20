@@ -13,7 +13,7 @@ import type { Summary } from '@/reports/types/summary.ts';
 export type Row = Summary['total'] & { day: string; isTotal: boolean };
 
 /** The total stands out; a day that sold nothing steps back. */
-export const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
+const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
   <span
     className={cn(
       row.isTotal && 'font-semibold',
@@ -25,6 +25,15 @@ export const Tone = ({ row, children }: { row: Row; children: ReactNode }) => (
 );
 
 export const Count = ({ value }: { value: number }) => useFormat().number(value);
+
+/** A count in a day table, toned like its row. */
+export const countCell =
+  <T extends Row>(pick: (row: T) => number) =>
+  (row: T) => (
+    <Tone row={row}>
+      <Count value={pick(row)} />
+    </Tone>
+  );
 
 const DayCell = ({ row }: { row: Row }) => {
   const { t } = useTranslation('pms');
@@ -92,11 +101,14 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
       csv: (row) => row.sold,
       align: 'end',
       size: 88,
-      cell: (row) => (
-        <Tone row={row}>
-          <Count value={row.sold} />
-        </Tone>
-      ),
+      cell: countCell((row: T) => row.sold),
+    },
+    {
+      header: 'Overstays',
+      csv: (row) => row.overstays,
+      align: 'end',
+      size: 112,
+      cell: countCell((row: T) => row.overstays),
     },
     {
       header: 'Occupancy',
@@ -134,12 +146,12 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
 };
 
 /**
- * Each day's figures, newest first, under the period's total. The box scrolls, so a long
- * period keeps the page short.
+ * Each day's figures in date order, under the period's total, as the forecast lists its
+ * nights. The box scrolls, so a long period keeps the page short.
  */
 export const DayTable = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
-  const days = summary.days.toReversed().map((day) => ({ ...day, isTotal: false }));
+  const days = summary.days.map((day) => ({ ...day, isTotal: false }));
   const rows = days.length ? [{ ...summary.total, day: 'total', isTotal: true }, ...days] : [];
 
   return (

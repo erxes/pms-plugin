@@ -1,5 +1,5 @@
 {
-  "id": "c5f520ac-92b9-48c5-b575-98a8636a5fff",
+  "id": "6b0a55a0-5fba-443c-b924-eb94950cc710",
   "prevId": "8d3d7b43-5f3d-46f2-a228-ce874189ead9",
   "version": "7",
   "dialect": "postgresql",
@@ -2916,6 +2916,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "overstays": {
+          "name": "overstays",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "room_revenue": {
           "name": "room_revenue",
           "type": "bigint",
@@ -3623,13 +3630,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "unapproved_reduction": {
-          "name": "unapproved_reduction",
-          "type": "bigint",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         }
       },
       "indexes": {

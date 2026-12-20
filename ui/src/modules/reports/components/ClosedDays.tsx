@@ -69,6 +69,13 @@ const columnsOf = (currency: string, dayCell: (row: Row) => ReactNode): Column<R
       cell: count((row) => row.sold),
     },
     {
+      header: 'Overstays',
+      align: 'end',
+      size: 112,
+      csv: (row) => row.overstays,
+      cell: count((row) => row.overstays),
+    },
+    {
       header: 'Sellable rooms',
       align: 'end',
       size: 112,

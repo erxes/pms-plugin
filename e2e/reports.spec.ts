@@ -19,6 +19,7 @@ test('the closed-day report keeps translated headers inside their columns', asyn
               day,
               rooms: 3,
               sold: 1,
+              overstays: 0,
               roomRevenue: 0,
               revenue: 0,
               paid: 0,
@@ -88,8 +89,8 @@ test('the report counts a night sold in its period and none outside it', async (
 
   // The overview also shows where the reservations came from and the housekeeping work.
   for (const name of [
-    'Сувгаар',
-    'Захиалга төлөвөөр',
+    'Ирэлт сувгаар',
+    'Ирэлт төлөвөөр',
     'Орлого эх үүсвэрээр',
     'Өрөө цэвэрлэгээ',
     'Засвар үйлчилгээ',
@@ -104,7 +105,7 @@ test('the report counts a night sold in its period and none outside it', async (
   await expectMongolian(page);
   await expectAccessible(page);
 
-  // The daily table leads with the period's total, then the newest day.
+  // The daily table leads with the period's total, then the oldest day, which sold nothing.
   await section('Өдрөөр').click();
   const daily = main.getByRole('table');
 
@@ -113,6 +114,8 @@ test('the report counts a night sold in its period and none outside it', async (
 
   await expect(total.getByRole('cell', { name: 'Нийт', exact: true })).toBeVisible();
   await expect(total.getByRole('cell', { name: '150,000 ₮', exact: true }).first()).toBeVisible();
+  await expect(daily.getByRole('row').nth(2)).toBeVisible();
+  await expect(daily.getByRole('row').nth(2)).not.toContainText('150,000 ₮');
   await expectAccessible(page);
 
   await section('Тойм').click();

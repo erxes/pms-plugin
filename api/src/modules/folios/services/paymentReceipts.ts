@@ -24,14 +24,26 @@ const Payload = z.object({ receiptGroupId: z.string() });
 /**
  * Asks for the receipt of payments taken together, once the transaction that took them commits,
  * and again when one of them is refunded or removed, so core's receipt follows. A group with
- * nothing receiptable that was never asked for asks for nothing.
+ * nothing receiptable that was never asked for asks for nothing. When the caller knows core
+ * issues none (`issues` false: no eBarimt config on), the rows say so at once and nothing is asked.
  */
-export const queuePaymentReceipt = async (tx: Tx, orgId: string, receiptGroupId: string) => {
+export const queuePaymentReceipt = async (
+  tx: Tx,
+  orgId: string,
+  receiptGroupId: string,
+  issues = true,
+) => {
   const rows = await rowsOf(tx, receiptGroupId);
   const ids = rows.filter((row) => receiptable(row, row)).map(({ id }) => id);
 
   if (ids.length) {
     const group = inArray(folioPayments.id, ids);
+
+    if (!issues) {
+      await tx.update(folioPayments).set({ receiptError: NO_EBARIMT_CONFIG }).where(group);
+
+      return;
+    }
 
     await tx
       .update(folioPayments)

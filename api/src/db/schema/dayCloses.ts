@@ -106,6 +106,8 @@ export const dayCloses = table(
     day: date({ mode: 'string' }).notNull(),
     rooms: integer().notNull(),
     sold: integer().notNull(),
+    /** Of `sold`, the nights guests stayed past their check-out day, which have no rate. */
+    overstays: integer().notNull().default(0),
     roomRevenue: money().notNull(),
     revenue: money().notNull(),
     paid: money().notNull(),

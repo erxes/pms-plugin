@@ -78,6 +78,7 @@ describe('stays scoped to a property', () => {
       a.staff.stay.extend({ id: stay.id, checkOut: stayOf(b, 0, 3).checkOut }),
     ).rejects.toMatchObject(no);
     await expect(a.staff.stay.checkOut({ id: stay.id })).rejects.toMatchObject(no);
+    await expect(a.staff.stay.checkOutQuote({ id: stay.id })).rejects.toMatchObject(no);
     await expect(a.staff.stay.checkInRooms({ reservationId: booked.id })).rejects.toMatchObject(no);
     await expect(owner.stay.get({ id: stay.id })).resolves.toMatchObject({ status: 'in_house' });
   });

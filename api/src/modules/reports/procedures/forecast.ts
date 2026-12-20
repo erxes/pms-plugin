@@ -16,7 +16,7 @@ export const forecast = reads(PERMISSIONS.reportView)
   .use(inProperty())
   .route({
     summary:
-      'Forecast a property for the next 7, 14, 30 or 90 nights from tomorrow, from the reservations on the books: occupancy, room revenue in minor units, pickup over the last 7 days and pace against a year earlier',
+      'Forecast a property for the next 7, 14, 30 or 90 nights from tomorrow, from the reservations on the books: occupancy, room revenue in minor units, tentative room nights on pending reservations, pickup over the last 7 days and pace against a year earlier',
   })
   .input(z.object({ propertyId: Id, days: z.literal(FORECAST_DAYS) }))
   .output(
@@ -40,6 +40,7 @@ export const forecast = reads(PERMISSIONS.reportView)
 
     const days = nights.map((night) => ({
       ...night,
+      tentative: paceOn.get(night.day)?.tentative ?? 0,
       pickedUp: paceOn.get(night.day)?.pickedUp ?? 0,
       cancelled: paceOn.get(night.day)?.cancelled ?? 0,
       lastYear: paceOn.get(night.day)?.lastYear ?? 0,
@@ -52,6 +53,7 @@ export const forecast = reads(PERMISSIONS.reportView)
       days,
       total: {
         ...totalOf(nights, occupancyBase),
+        tentative: pace.reduce((sum, row) => sum + row.tentative, 0),
         pickedUp: pace.reduce((sum, row) => sum + row.pickedUp, 0),
         cancelled: pace.reduce((sum, row) => sum + row.cancelled, 0),
         lastYear: pace.reduce((sum, row) => sum + row.lastYear, 0),

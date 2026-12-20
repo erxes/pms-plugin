@@ -9,6 +9,7 @@ import {
   ne,
   notInArray,
   or,
+  type SQL,
   type SQLWrapper,
   sql,
 } from 'drizzle-orm';
@@ -37,10 +38,12 @@ const TODAY_THERE = sql`(select (now() at time zone p.timezone)::date from pms_p
  * sold under the guest. Availability, the room checks and the occupancy reports all count a
  * reservation's nights up to this day.
  */
-export const heldUntilDay = sql<string>`case
-  when ${reservations.status} = 'checked_in' and ${reservations.checkOut} < ${TODAY_THERE}
-    then ${TODAY_THERE} + 1
+export const heldUntil = (today: SQL) => sql<string>`case
+  when ${reservations.status} = 'checked_in' and ${reservations.checkOut} < ${today}
+    then ${today} + 1
   else ${reservations.checkOut} end`;
+
+export const heldUntilDay = heldUntil(TODAY_THERE);
 
 export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Night[]> => {
   const onlyTypes = query.roomTypeIds?.length ? sql`and t.id in ${query.roomTypeIds}` : sql``;
