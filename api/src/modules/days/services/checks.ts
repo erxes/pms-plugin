@@ -83,7 +83,9 @@ const QUERIES: Record<CheckKind, (scope: Scope, end: SQL) => SQL> = {
   missing_postings: ({ propertyId, day }) => sql`
     ${reservationRow}
     where r.property_id = ${propertyId} and ${stayedOn(day)}
-      and not exists (select 1 ${nightCharges(day)})
+      and not exists (
+        select 1 from ${nightCharges({ propertyId, day })} n where n.reservation_id = r.id
+      )
     order by r.number`,
   pending_payments: ({ propertyId }, end) => sql`
     ${folioRow}

@@ -50,7 +50,15 @@ export const postNight = async (
   await assertDayOpen(tx, reservation.propertyId, day);
   const folio = await roomFolioOf(tx, reservation);
 
-  if (await nightCharged(tx, reservation.id, day)) return [];
+  if (
+    await nightCharged(tx, {
+      propertyId: reservation.propertyId,
+      reservationId: reservation.id,
+      day,
+    })
+  ) {
+    return [];
+  }
 
   const items = await postItems(tx, member, folio, charges);
 

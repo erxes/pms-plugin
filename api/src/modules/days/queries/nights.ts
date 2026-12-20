@@ -8,18 +8,19 @@ export const stayedOn = (day: string) => sql`
   r.status in ('checked_in', 'checked_out') and r.check_in <= ${day} and r.check_out > ${day}`;
 
 /**
- * The folio lines that charge reservation `r` for the night of `day`: its room-night line, on
- * whichever folio it or a split part of it sits, or a room charge posted by hand on its folio.
+ * The room charges for the night of `day` at the property, one row per folio line with the
+ * reservation it charges: a room-night line names its reservation, on whichever folio it or a split
+ * part of it sits; a room charge posted by hand charges the reservation of its folio. Read in one
+ * pass over the day's lines, so a check over every guest in house does not rescan them per guest.
  */
-export const nightCharges = (day: string) => sql`
+export const nightCharges = ({ propertyId, day }: { propertyId: string; day: string }) => sql`(
+  select case when i.source_type = ${SYSTEM_SOURCES.roomNight}
+      then split_part(i.source_id, ':', 1) else f.reservation_id end as reservation_id,
+    i.amount
   from pms_folio_items i
   join pms_folios f on f.id = i.folio_id
-  where i.voided_at is null and f.property_id = r.property_id
-    and (
-      (i.source_type = ${SYSTEM_SOURCES.roomNight}
-        and split_part(i.source_id, ':part:', 1) = r.id || ':' || ${day})
-      or (i.kind = 'room' and i.service_date = ${day} and f.reservation_id = r.id)
-    )`;
+  where f.property_id = ${propertyId} and i.kind = 'room' and i.service_date = ${day}
+    and i.voided_at is null)`;
 
 /** What reservation `r`'s rate charges for the night of `day`, with tax unless it is included. */
 export const nightRate = (day: string) => sql`(
@@ -60,11 +61,14 @@ export const nightPostings = async (
 ): Promise<NightPosting[]> => {
   const { rows } = await tx.execute(sql`
     select r.id as "reservationId", r.number, nullif(cu.name, '') as guest, rm.number as room,
-      ${nightRate(day)}::float8 as rate,
-      (select sum(i.amount) ${nightCharges(day)})::float8 as posted
+      ${nightRate(day)}::float8 as rate, c.posted::float8 as posted
     from pms_reservations r
     left join pms_customers cu on cu.customer_id = r.customer_id
     left join pms_rooms rm on rm.id = r.room_id
+    left join (
+      select reservation_id, sum(amount) as posted
+      from ${nightCharges({ propertyId, day })} n group by reservation_id
+    ) c on c.reservation_id = r.id
     where r.property_id = ${propertyId} and ${stayedOn(day)}
     order by rm.number nulls last, r.number`);
 
@@ -75,10 +79,14 @@ export const nightPostings = async (
 };
 
 /** Reservation `reservationId`'s night of `day` has a room charge. */
-export const nightCharged = async (tx: Tx, reservationId: string, day: string) => {
+export const nightCharged = async (
+  tx: Tx,
+  { propertyId, reservationId, day }: { propertyId: string; reservationId: string; day: string },
+) => {
   const { rows } = await tx.execute(sql`
-    select exists (select 1 ${nightCharges(day)}) as charged
-    from pms_reservations r where r.id = ${reservationId}`);
+    select exists (
+      select 1 from ${nightCharges({ propertyId, day })} n where n.reservation_id = ${reservationId}
+    ) as charged`);
 
   return z.object({ charged: z.boolean() }).parse(rows[0]).charged;
 };
