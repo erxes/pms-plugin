@@ -70,7 +70,7 @@ const settleMaster = async (panel: Locator, screenshot: string) => {
   await page.screenshot({ path: screenshot });
   await panel.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   const payment = panel.locator('form');
-  await expect(payment.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('400000.00');
+  await expect(payment.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('400000');
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
   // The payment's confirmation, with its eBarimt: Done closes it.
   await panel.getByRole('button', { name: 'Дууссан', exact: true }).click();
@@ -186,7 +186,7 @@ test('the desk asks a group for a deposit, records part of it and keeps the figu
   await detail.getByRole('button', { name: 'Урьдчилгаа бүртгэх' }).click();
   const payment = detail.locator('form');
   const amount = payment.getByRole('spinbutton', { name: 'Дүн' });
-  await expect(amount).toHaveValue('200000.00');
+  await expect(amount).toHaveValue('200000');
   await amount.fill('75000');
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
   await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();

@@ -1,6 +1,4 @@
-import { orpc as coreOrpc } from '@erxes/core-contract/client';
 import { IconUsers } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
 import {
   Button,
   Checkbox,
@@ -15,12 +13,11 @@ import { useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Section } from '@/settings/components/form/Section.tsx';
+import { useRoles } from '@/settings/hooks/useRoles.ts';
 import { GuestMessages } from './GuestMessages.tsx';
 import { GROUPS, META } from '@/settings/constants/noticeMeta.ts';
 import type { NoticeRule, SettingsValues } from '@/settings/types/settings.ts';
 import { pmsMembers } from '~/lib/members.ts';
-
-const useRoles = () => useQuery(coreOrpc.roles.list.queryOptions()).data?.data ?? [];
 
 const useSummary = (rule: NoticeRule) => {
   const { t } = useTranslation('pms');
