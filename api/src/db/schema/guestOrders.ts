@@ -50,6 +50,9 @@ export const guestOrders = table(
     expiresAt: timestamp({ withTimezone: true }).notNull(),
     paidAt: timestamp({ withTimezone: true }),
     checkId: text(),
+    /** The place its goods are held at in core, as its outlet's was when ordered. */
+    branchId: text(),
+    departmentId: text(),
   },
   (t) => [
     uniqueIndex('pms_guest_orders_org_key_key').on(t.orgId, t.idempotencyKey),

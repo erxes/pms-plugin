@@ -91,6 +91,9 @@ export const folioItems = table(
     sourceId: text(),
     /** A charge for goods took them from this outlet's stock in core (its own stock document). */
     stockOutletId: text(),
+    /** That outlet's place in core when charged, which the goods left: the outlet may move. */
+    stockBranchId: text(),
+    stockDepartmentId: text(),
     voidedAt: timestamp({ withTimezone: true }),
     voidedBy: text(),
     voidReason: text(),

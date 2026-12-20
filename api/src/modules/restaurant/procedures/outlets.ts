@@ -31,7 +31,10 @@ const Hours = {
   bookingMinutes: z.int().min(15).max(720).optional(),
 };
 
-/** Core's branch and department whose stock the outlet sells goods from; none sells no goods. */
+/**
+ * Core's branch and department, one place, whose stock the outlet sells goods from. Neither is
+ * the organisation's only place, until another outlet names one. A field left out stays.
+ */
 const StockPlace = {
   branchId: Id.nullable().optional(),
   departmentId: Id.nullable().optional(),

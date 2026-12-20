@@ -22,6 +22,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { servicePrices } from './price.ts';
 import { touchDoc } from '#/modules/stock/documents.ts';
+import { placeAt } from '#/modules/stock/places.ts';
 import type { StockDoc } from '#/modules/stock/lines.ts';
 
 /** Whether a menu service sells goods. */
@@ -256,6 +257,9 @@ export const placeOrder = async (tx: Tx, member: PluginMember, request: OrderReq
       note: request.note,
       channel: request.channel,
       idempotencyKey: request.idempotencyKey,
+      ...(service.kitchenOutletId
+        ? await placeAt(tx, service.kitchenOutletId, { goods: service.goods })
+        : {}),
       createdBy: member.userId,
     })
     .returning(orderColumns);

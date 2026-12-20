@@ -13,7 +13,8 @@ import { lockFolio, openFolio } from '#/modules/folios/models/model.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadPricing } from '#/modules/pricing/evaluate.ts';
 import { fulfilOrder } from '#/modules/restaurant/services/guestOrders.ts';
-import { guestOrderDoc } from '#/modules/restaurant/services/stock.ts';
+import { anyGoods, guestOrderDoc } from '#/modules/restaurant/services/stock.ts';
+import { placeAt } from '#/modules/stock/places.ts';
 import { touchDoc } from '#/modules/stock/documents.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { priceBasket } from '#/modules/restaurant/services/menuPrices.ts';
@@ -311,6 +312,12 @@ export const placeOrder = async (
       note: input.note,
       idempotencyKey: key,
       expiresAt: new Date(Date.now() + PAY_MINUTES * 60_000),
+      ...(await placeAt(tx, table.outletId, {
+        goods: await anyGoods(
+          tx,
+          lines.map((line) => line.itemId),
+        ),
+      })),
     })
     .returning();
 

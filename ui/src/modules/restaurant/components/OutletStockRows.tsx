@@ -6,7 +6,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { text } from '~/lib/form.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 
-/** The option that clears the row: the outlet takes no stock from a unit. */
+/** The option that clears the row: the place names no unit of this kind. */
 const NONE = 'none';
 
 const UnitRow = ({
@@ -53,14 +53,14 @@ export const OutletStockRows = ({ outlet }: { outlet?: Outlet }) => {
         value={outlet?.branchId}
         hint={t(
           'outlet-branch-hint',
-          'Goods sold here leave this branch’s stock in erxes. None: the outlet sells no goods.',
+          'Goods sold here leave the stock of this branch and department in erxes. With neither, they leave the organisation’s only stock, until another outlet names one.',
         )}
       />
       <UnitRow
         kind="department"
         label={t('Stock department')}
         value={outlet?.departmentId}
-        hint={t('outlet-department-hint', 'Optional: the department within the branch.')}
+        hint={t('outlet-department-hint', 'Alone or with the branch: together they are one place.')}
       />
     </>
   );

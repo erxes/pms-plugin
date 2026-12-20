@@ -231,6 +231,8 @@ const movePart = async (
       sourceType: linked ? item.sourceType : null,
       sourceId: linked ? `${item.sourceId}:part:${randomUUID()}` : null,
       stockOutletId: item.stockOutletId,
+      stockBranchId: item.stockBranchId,
+      stockDepartmentId: item.stockDepartmentId,
       createdBy: member.userId,
     })
     .returning(itemColumns);

@@ -6,10 +6,12 @@ import { folioItems } from '#/db/schema/folios.ts';
 import { guestOrders } from '#/db/schema/guestOrders.ts';
 import { outletItems, outlets } from '#/db/schema/restaurant.ts';
 import { OPEN_ORDER_STATUSES, serviceOrders, services } from '#/db/schema/services.ts';
+import type { Place } from './places.ts';
 
 // What each PMS record that sells goods moves in core's stock, as its saved rows make it now.
 // Only products that are goods in erxes move stock (`goods` on the menu and service lines,
-// `stockOutletId` on a charge); dishes, services and room nights don't.
+// `stockOutletId` on a charge); dishes, services and room nights don't. Each row moves its goods
+// at the place it saved (`places.ts`), never its outlet's place now.
 
 /** The records that are core stock documents, by the `docType` core files them under. */
 export const STOCK_DOC_TYPES = ['check', 'guestOrder', 'serviceOrder', 'folioCharge'] as const;
@@ -19,26 +21,20 @@ export const StockDoc = z.object({ docType: z.enum(STOCK_DOC_TYPES), docId: z.st
 export type StockDoc = z.infer<typeof StockDoc>;
 
 /**
- * Goods a document takes from an outlet: `reserved` is promised to an order not served yet
- * (core's `soonOut`), else it left the shelf. No outlet: the service it sells has none.
+ * Goods a document takes from an outlet, at the place the row saved: `reserved` is promised to
+ * an order not served yet (core's `soonOut`), else it left the shelf. No outlet: the service it
+ * sells has none.
  */
-export interface Line {
+export interface Line extends Place {
   productId: string;
   name: string;
   outletId: string | null;
   outlet: string | null;
-  branchId: string | null;
-  departmentId: string | null;
   quantity: number;
   reserved: boolean;
 }
 
-const place = {
-  outletId: outlets.id,
-  outlet: outlets.name,
-  branchId: outlets.branchId,
-  departmentId: outlets.departmentId,
-};
+const outlet = { outletId: outlets.id, outlet: outlets.name };
 
 /** A check's goods, while it is not voided: what is on it was sold, sent to the kitchen or not. */
 const checkLinesOf = async (tx: Tx, checkId: string): Promise<Line[]> => {
@@ -46,7 +42,9 @@ const checkLinesOf = async (tx: Tx, checkId: string): Promise<Line[]> => {
     .select({
       productId: checkLines.productId,
       name: sql<string>`max(${checkLines.name})`,
-      ...place,
+      ...outlet,
+      branchId: checkLines.branchId,
+      departmentId: checkLines.departmentId,
       quantity: sql<number>`sum(${checkLines.quantity})`.mapWith(Number),
     })
     .from(checkLines)
@@ -54,7 +52,7 @@ const checkLinesOf = async (tx: Tx, checkId: string): Promise<Line[]> => {
     .innerJoin(outletItems, eq(outletItems.id, checkLines.itemId))
     .innerJoin(outlets, eq(outlets.id, checks.outletId))
     .where(and(eq(checks.id, checkId), ne(checks.status, 'voided'), eq(outletItems.goods, true)))
-    .groupBy(checkLines.productId, outlets.id)
+    .groupBy(checkLines.productId, outlets.id, checkLines.branchId, checkLines.departmentId)
     .orderBy(checkLines.productId);
 
   return rows.map((row) => ({ ...row, reserved: false }));
@@ -66,7 +64,12 @@ const checkLinesOf = async (tx: Tx, checkId: string): Promise<Line[]> => {
  */
 const guestOrderLinesOf = async (tx: Tx, orderId: string): Promise<Line[]> => {
   const [order] = await tx
-    .select({ lines: guestOrders.lines, ...place })
+    .select({
+      lines: guestOrders.lines,
+      ...outlet,
+      branchId: guestOrders.branchId,
+      departmentId: guestOrders.departmentId,
+    })
     .from(guestOrders)
     .innerJoin(outlets, eq(outlets.id, guestOrders.outletId))
     .where(
@@ -116,8 +119,8 @@ const serviceOrderLinesOf = async (tx: Tx, orderId: string): Promise<Line[]> => 
       quantity: serviceOrders.quantity,
       outletId: serviceOrders.kitchenOutletId,
       outlet: outlets.name,
-      branchId: outlets.branchId,
-      departmentId: outlets.departmentId,
+      branchId: serviceOrders.branchId,
+      departmentId: serviceOrders.departmentId,
     })
     .from(serviceOrders)
     .innerJoin(services, eq(services.id, serviceOrders.serviceId))
@@ -142,7 +145,9 @@ const chargeLinesOf = async (tx: Tx, itemId: string): Promise<Line[]> => {
     .select({
       productId: sql<string>`${folioItems.productId}`,
       name: folioItems.description,
-      ...place,
+      ...outlet,
+      branchId: folioItems.stockBranchId,
+      departmentId: folioItems.stockDepartmentId,
       quantity: folioItems.quantity,
     })
     .from(folioItems)

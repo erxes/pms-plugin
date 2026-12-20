@@ -160,15 +160,21 @@ from core's plan with `access`.
   document in Accounting.
 - **Goods leave core's stock.** PMS keeps no product or balance table: what it sells as goods
   (a core product of kind `goods`) moves stock through core's `stockMoves.replace`
-  (`api/src/modules/stock`), once the owner approves `inventories:write`. Each outlet names the
-  core branch and, optionally, department it sells from; one without a branch sells no goods
-  (`NO_STOCK_PLACE`). A check is one document (its unvoided goods lines); a guest's QR order holds
-  its goods while unpaid and gives them back when it lapses; a service order holds them at its
-  kitchen and takes them when done; a goods charge on a folio names the outlet it came from
-  (`STOCK_OUTLET_REQUIRED`). Adding a line, a guest order or a service order checks the stock
-  first and refuses what the outlet lacks (`NO_STOCK`); a minibar charge counts even below zero,
-  since the guest already took it. Each change queues the whole document at a new version
-  (`stock_sync`), so a retry counts once. Accounting values the charges it gets as postings and
+  (`api/src/modules/stock`), once the owner approves `inventories:write`. Each outlet sells from
+  one place, core's branch and department pair; with neither it sells from the organisation's
+  only place, and once another outlet names a branch or department it waits for its own and
+  sells no goods (`NO_STOCK_PLACE`). Outlets may share a place. Each row that moves goods saves
+  the place its outlet had then, so moving an outlet moves only later goods. A check is one
+  document (its unvoided goods lines); a guest's QR order holds its goods while unpaid and gives
+  them back when it lapses; a service order holds them at its kitchen and takes them when done;
+  a goods charge on a folio names the outlet it came from (`STOCK_OUTLET_REQUIRED`). Adding a
+  line, a guest order or a service order asks core first and refuses what the place lacks free
+  (`NO_STOCK`: core leaves out reserved, expired and held lots); a minibar charge counts even
+  below zero, since the guest already took it. A give-back (a void, a lapsed order) is saved
+  first. Each change queues the whole document at a new version (`stock_sync`), so a retry
+  counts once; core's final refusals (a place it does not take) are logged, not retried. A
+  give-back sends the document again, so core returns the goods to the lots it took them from.
+  Accounting values the charges it gets as postings, each goods line at the place it left, and
   moves no stock for them.
 - **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
   opens another folio on the same stay, named for who pays it (a company, the guest's extras) and

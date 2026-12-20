@@ -14,8 +14,9 @@ import { Day, hasDecimals, Id, MAX_MONEY, Money, Short } from '#/lib/validation.
 import { getProduct, markUsed, productPriceIn } from '#/modules/sync/core-products.ts';
 import { isGoods } from '#/modules/sync/copies.ts';
 import { outlets } from '#/db/schema/restaurant.ts';
-import { placedOrRefuse, touchDoc } from '#/modules/stock/documents.ts';
-import { linesOf, type StockDoc } from '#/modules/stock/lines.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import type { StockDoc } from '#/modules/stock/lines.ts';
+import { placeAt } from '#/modules/stock/places.ts';
 import {
   assertOpen,
   FolioItem,
@@ -173,36 +174,33 @@ export const postCharge = async (
 
   await assertDayOpen(tx, folio.propertyId, serviceDate);
 
+  const place = charge.stockOutletId ? await stockPlace(tx, folio, charge.stockOutletId) : {};
+
   const [item] = await postItems(tx, member, folio, [
-    { ...charge, ...priced(rules, quantity, priceIn(folio)), serviceDate },
+    { ...charge, ...place, ...priced(rules, quantity, priceIn(folio)), serviceDate },
   ]);
 
   const posted = found(item, 'charge');
 
-  if (posted.stockOutletId) await takeStock(tx, folio, posted);
+  // Goods take their outlet's stock in core, even below 0: the guest had them already (the
+  // minibar at check-out).
+  if (posted.stockOutletId) await touchDoc(tx, chargeDoc(posted.id));
 
   await changed(tx, member, folio, `${charge.description} added`);
 
   return posted;
 };
 
-/**
- * A charge for goods takes them from its outlet's stock in core, even below 0: the guest had
- * them already (the minibar at check-out). The outlet is the folio's property's, with a branch.
- */
-const takeStock = async (
-  tx: Tx,
-  folio: FolioRow,
-  item: { id: string; stockOutletId: string | null },
-) => {
+/** The place in core a charge's goods leave: its outlet's, one of the folio's property. */
+const stockPlace = async (tx: Tx, folio: FolioRow, outletId: string) => {
   const [outlet] = await tx
     .select({ id: outlets.id })
     .from(outlets)
-    .where(and(eq(outlets.id, item.stockOutletId ?? ''), eq(outlets.propertyId, folio.propertyId)));
+    .where(and(eq(outlets.id, outletId), eq(outlets.propertyId, folio.propertyId)));
 
-  found(outlet, 'outlet');
-  placedOrRefuse(await linesOf(tx, chargeDoc(item.id)));
-  await touchDoc(tx, chargeDoc(item.id));
+  const place = await placeAt(tx, found(outlet, 'outlet').id, { goods: true });
+
+  return { stockBranchId: place.branchId, stockDepartmentId: place.departmentId };
 };
 
 const addCharge = callsCore(PERMISSIONS.folioCharge)

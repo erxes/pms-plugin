@@ -20,8 +20,9 @@ import { properties } from './property.ts';
  * A restaurant or bar of a property. It is turned off, never deleted. `quickNotes` are the notes a
  * waiter adds to a line with a tap ("No onion"), in order. Tables are booked within its hours, local
  * times at the property; `closesAt` before `opensAt` closes after midnight, and the same time is open
- * round the clock. A booking lasts `bookingMinutes` unless staff set its end. Its goods are kept in
- * core's stock at a core branch (`branchId`) and department; without a branch it sells no goods.
+ * round the clock. A booking lasts `bookingMinutes` unless staff set its end. Its goods leave
+ * core's stock at its place: a core branch and department pair (`branchId`, `departmentId`). With
+ * neither it sells from the organisation's only place, until another outlet names one.
  */
 export const outlets = table(
   'outlets',
@@ -35,7 +36,7 @@ export const outlets = table(
     opensAt: text().notNull().default('10:00'),
     closesAt: text().notNull().default('22:00'),
     bookingMinutes: integer().notNull().default(120),
-    /** Core's branch and department (org units) whose stock the outlet sells goods from. */
+    /** Core's branch and department (org units), one place, whose stock the outlet sells from. */
     branchId: text(),
     departmentId: text(),
   },

@@ -75,7 +75,7 @@ describe('a guest’s table order', () => {
 
     const placed = Order.parse((await order(2, 'order-key-1')).body);
 
-    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 2 });
+    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 2, unavailable: 0 });
     await expect(order(2, 'order-key-2')).resolves.toMatchObject({
       status: 409,
       body: { code: 'NO_STOCK' },
@@ -86,7 +86,7 @@ describe('a guest’s table order', () => {
     await paidInCore(org, invoice?.id ?? '');
     await runQueuedJobs(org);
     expect(coreStockDoc(org, 'guestOrder', placed.id)).toEqual([]);
-    expect(stockOf(org, product.id)).toEqual({ remainder: 1, soonOut: 0 });
+    expect(stockOf(org, product.id)).toEqual({ remainder: 1, soonOut: 0, unavailable: 0 });
   });
 
   it('gives back what an order held once it lapses unpaid', async () => {
@@ -103,7 +103,7 @@ describe('a guest’s table order', () => {
       tx.execute(sql`update pms_guest_orders set expires_at = now() - interval '1 minute'`),
     );
     await runQueuedJobs(org);
-    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 0 });
+    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 0, unavailable: 0 });
   });
 });
 
@@ -122,7 +122,7 @@ describe('a room service order for goods', () => {
 
     const first = await client.serviceOrder.create({ ...stay, quantity: 2 });
 
-    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 2 });
+    expect(stockOf(org, product.id)).toEqual({ remainder: 3, soonOut: 2, unavailable: 0 });
     await expect(client.serviceOrder.create({ ...stay, quantity: 2 })).rejects.toMatchObject({
       code: 'NO_STOCK',
     });
@@ -136,7 +136,7 @@ describe('a room service order for goods', () => {
 
     await client.serviceOrder.cancel({ id: second.id, reason: 'Changed their mind' });
     await runQueuedJobs(org);
-    expect(stockOf(org, product.id)).toEqual({ remainder: 1, soonOut: 0 });
+    expect(stockOf(org, product.id)).toEqual({ remainder: 1, soonOut: 0, unavailable: 0 });
   });
 
   it('refuses goods a service sells from no outlet', async () => {

@@ -39,6 +39,9 @@ export const fulfilOrder = async (
       checkId,
       status: 'sent' as const,
       sentAt: now,
+      // Its goods leave where the order held them.
+      branchId: order.branchId,
+      departmentId: order.departmentId,
     })),
   );
 

@@ -4,10 +4,11 @@ import { ORPCError } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, STOCK_SYNC_JOB } from '#/core.ts';
-import { type Tx, withOrg } from '#/db/client.ts';
+import { db, type Tx, withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
 import { type Line, linesOf, StockDoc } from './lines.ts';
+import { waitingRefusal } from './places.ts';
 
 // Core keeps the stock (`stockMoves.replace`, core's decision 63). Each PMS record that sells
 // goods is one document there, sent whole with a version that only grows: the database's clock
@@ -15,44 +16,37 @@ import { type Line, linesOf, StockDoc } from './lines.ts';
 // queues the `stock_sync` job in its own transaction, which sends the document as saved until
 // core has it.
 
-/** A line with its place in core: its outlet's branch, and department or none. */
-type Placed = Line & { outletId: string; branchId: string };
+/** A line that names the outlet its goods come from. */
+type Sold = Line & { outletId: string };
 
-const isPlaced = (line: Line): line is Placed => line.outletId !== null && line.branchId !== null;
+const sold = (line: Line): line is Sold => line.outletId !== null;
 
-/** Refuses goods that have no place in core: no outlet, or an outlet without a branch. */
-export const placedOrRefuse = (lines: Line[]): Placed[] =>
+/** Refuses goods that name no outlet to take them from (a service with no kitchen outlet). */
+export const fromOutlets = (lines: Line[]): Sold[] =>
   lines.map((line) => {
-    if (line.outletId === null) {
+    if (!sold(line)) {
       throw fail(
         'STOCK_OUTLET_REQUIRED',
         `${line.name} is goods: pick the outlet it comes from, whose stock it takes`,
       );
     }
 
-    if (!isPlaced(line)) {
-      throw fail(
-        'NO_STOCK_PLACE',
-        `Pick a branch for ${line.outlet ?? ''} first: erxes keeps its stock there`,
-        { outletId: line.outletId, outlet: line.outlet ?? '' },
-      );
-    }
-
     return line;
   });
 
+/** The place as core takes it: a field core gets only when set, both always from one pair. */
+const placeOf = (line: Line) => ({
+  ...(line.branchId ? { branchId: line.branchId } : {}),
+  ...(line.departmentId ? { departmentId: line.departmentId } : {}),
+});
+
 /** The lines as core takes them: one per product and place, out below 0. */
-const toCore = (lines: Placed[]): StockMoveLine[] => {
+const toCore = (lines: Sold[]): StockMoveLine[] => {
   const sums = new Map<string, StockMoveLine>();
 
   for (const line of lines) {
-    const key = [line.productId, line.branchId, line.departmentId ?? ''].join('|');
-
-    const sum = sums.get(key) ?? {
-      productId: line.productId,
-      branchId: line.branchId,
-      ...(line.departmentId ? { departmentId: line.departmentId } : {}),
-    };
+    const key = [line.productId, line.branchId ?? '', line.departmentId ?? ''].join('|');
+    const sum = sums.get(key) ?? { productId: line.productId, ...placeOf(line) };
 
     sums.set(
       key,
@@ -67,79 +61,135 @@ const toCore = (lines: Placed[]): StockMoveLine[] => {
 
 const Clock = z.object({ version: z.coerce.number().int() });
 
+const clock = sql`select (extract(epoch from clock_timestamp()) * 1000000)::bigint as version`;
+
 /** The next version: the database's clock in microseconds. */
-const versionNow = async (tx: Tx) =>
-  Clock.parse(
-    (
-      await tx.execute(
-        sql`select (extract(epoch from clock_timestamp()) * 1000000)::bigint as version`,
-      )
-    ).rows[0],
-  ).version;
+const versionNow = async (tx: Tx | typeof db) =>
+  Clock.parse((await tx.execute(clock)).rows[0]).version;
 
 const Shortage = z.object({ productId: z.string() });
 
+const Unit = z.object({ id: z.string() });
+
+/** The outlet whose place core refused: the one naming the unit, else the first. */
+const refusedOutlet = (data: unknown, lines: Sold[]) => {
+  const id = Unit.safeParse(data).data?.id;
+
+  const line =
+    lines.find((one) => id !== undefined && (one.branchId === id || one.departmentId === id)) ??
+    lines[0];
+
+  return waitingRefusal(line?.outletId ?? '', line?.outlet ?? '');
+};
+
 /** Core's refusal as the member should hear it. */
-const refusalOf = (error: unknown, lines: Line[]) => {
-  if (error instanceof ORPCError && error.code === 'INSUFFICIENT_STOCK') {
+const refusalOf = (error: unknown, lines: Sold[]) => {
+  if (!(error instanceof ORPCError)) return passCoreError('stock')(error);
+
+  if (error.code === 'INSUFFICIENT_STOCK') {
     const productId = Shortage.safeParse(error.data).data?.productId ?? '';
     const name = lines.find((line) => line.productId === productId)?.name ?? '';
 
     return fail('NO_STOCK', `Not enough stock: ${name}`, { productId, name });
   }
 
-  if (error instanceof ORPCError && error.code === 'SCOPE_REQUIRED') {
+  if (error.code === 'EMPTY_STOCK_PLACE' || error.code === 'INVALID_STOCK_PLACE') {
+    return refusedOutlet(error.data, lines);
+  }
+
+  if (error.code === 'SCOPE_REQUIRED') {
     return fail('STOCK_ACCESS', 'Approve PMS’s access to stock in erxes, then try again');
   }
 
   return passCoreError('stock')(error);
 };
 
+/** How often lines made now try again after a newer send of the document got there first. */
+const STALE_TRIES = 3;
+
 /**
- * Sends core the document's lines at `version`. With `requireStock` core refuses the whole
- * document when it takes more than the outlet has free; the refusal names the goods.
+ * Sends core the document's lines, throwing core's own refusal. Lines read at `version` are as
+ * old as it: a newer send that got there first stands. Lines made now (no `version`) are the
+ * latest, so they go again at a newer version over a send that raced them.
+ */
+const send = async (
+  orgId: string,
+  doc: StockDoc,
+  input: { version?: number; lines: Sold[]; requireStock: boolean },
+  tries = 1,
+): Promise<void> => {
+  const answer = await core.forOrg(orgId).stockMoves.replace({
+    ...doc,
+    version: input.version ?? (await versionNow(db)),
+    requireStock: input.requireStock,
+    lines: toCore(input.lines),
+  });
+
+  if (answer.result === 'stale' && input.version === undefined && tries < STALE_TRIES) {
+    await send(orgId, doc, input, tries + 1);
+  }
+};
+
+/**
+ * Sends core the lines made now. With `requireStock` core refuses the whole document when it
+ * takes more than the place has free; the refusal names the goods.
  */
 export const replaceInCore = async (
   orgId: string,
   doc: StockDoc,
-  { version, lines, requireStock }: { version: number; lines: Placed[]; requireStock: boolean },
+  input: { lines: Sold[]; requireStock: boolean },
 ) => {
   try {
-    return await core.forOrg(orgId).stockMoves.replace({
-      ...doc,
-      version,
-      requireStock,
-      lines: toCore(lines),
-    });
+    await send(orgId, doc, input);
   } catch (error) {
-    throw refusalOf(error, lines);
+    throw refusalOf(error, input.lines);
   }
 };
 
 /** The document as saved now, with the version to send it at, read before its rows. */
-export const savedDoc = async (tx: Tx, doc: StockDoc) => {
+const savedDoc = async (tx: Tx, doc: StockDoc) => {
   const version = await versionNow(tx);
 
   return { version, lines: await linesOf(tx, doc) };
 };
 
+/** Core's refusals of a document as saved: no retry changes them. */
+const FINAL_REFUSALS = new Set([
+  'EMPTY_STOCK_PLACE',
+  'INVALID_STOCK_PLACE',
+  'INVALID_PRODUCT',
+  'INVALID_REFERENCE',
+  'SERIAL_IN_STOCK',
+  'SERIAL_NUMBER_REQUIRED',
+]);
+
 /**
- * The `stock_sync` job: sends the document as its rows make it now. Goods whose outlet lost its
- * branch since are left out and logged. Throws while core can't be reached, so core retries.
+ * The `stock_sync` job: sends the document as its rows make it now. Goods with no outlet never
+ * took stock, so they are left out and logged. Throws while core can't be reached, so core
+ * retries; a final refusal is logged once instead.
  */
 export const sendDoc = async (orgId: string, raw: Record<string, unknown>) => {
   const doc = StockDoc.parse(raw);
   const { version, lines } = await withOrg(orgId, (tx) => savedDoc(tx, doc));
-  const placed = lines.filter(isPlaced);
+  const kept = lines.filter(sold);
 
-  if (placed.length < lines.length) {
+  if (kept.length < lines.length) {
     logger.warn(
-      { orgId, doc, productIds: lines.filter((line) => !isPlaced(line)).map((l) => l.productId) },
-      'goods without a place in core left out of their stock document',
+      { orgId, doc, productIds: lines.filter((line) => !sold(line)).map((l) => l.productId) },
+      'goods with no outlet left out of their stock document',
     );
   }
 
-  await replaceInCore(orgId, doc, { version, lines: placed, requireStock: false });
+  try {
+    await send(orgId, doc, { version, lines: kept, requireStock: false });
+  } catch (error) {
+    if (!(error instanceof ORPCError && FINAL_REFUSALS.has(String(error.code)))) throw error;
+
+    logger.error(
+      { err: error, orgId, doc, version, lines: toCore(kept) },
+      'core refused the stock document; no retry changes it',
+    );
+  }
 
   return 1;
 };

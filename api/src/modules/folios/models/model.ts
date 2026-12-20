@@ -103,7 +103,14 @@ export type Charge = Pick<
   Partial<
     Pick<
       ItemRow,
-      'quantity' | 'taxAmount' | 'productId' | 'sourceType' | 'sourceId' | 'stockOutletId'
+      | 'quantity'
+      | 'taxAmount'
+      | 'productId'
+      | 'sourceType'
+      | 'sourceId'
+      | 'stockOutletId'
+      | 'stockBranchId'
+      | 'stockDepartmentId'
     >
   >;
 

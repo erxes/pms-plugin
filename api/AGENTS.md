@@ -34,6 +34,8 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `takeFirst` (`take.ts`), which asks core with `requireStock` before it writes; any other
   change to a stock document calls `touchDoc` (`documents.ts`) in its transaction, which
   queues the whole document for the `stock_sync` job. `lines.ts` reads each kind of document.
+  A row that moves goods saves its outlet's place (`placeAt`, `places.ts`): a branch and
+  department pair, taken whole, so moving an outlet never moves goods already sold.
 - `src/events.ts` takes the events core delivers (`POST /api/events`, verified
   with `verifyCoreEvent`): a paid, refunded or expired core invoice updates its
   folio payment, a changed, merged or deleted customer and a changed product

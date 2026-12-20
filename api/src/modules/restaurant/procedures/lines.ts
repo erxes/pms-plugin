@@ -9,6 +9,7 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { withOrg } from '#/db/client.ts';
 import { callsCore, writes } from '#/orpc.ts';
 import { touchDoc } from '#/modules/stock/documents.ts';
+import { placeAt } from '#/modules/stock/places.ts';
 import { takeFirst } from '#/modules/stock/take.ts';
 import { anyGoods, checkDoc, lineSellsGoods } from '../services/stock.ts';
 import { split } from './split.ts';
@@ -78,6 +79,7 @@ const addTo = async (
   );
 
   const item = found(line, 'outlet_item');
+  const place = await placeAt(tx, check.outletId, { goods: item.goods });
 
   if (!input.note) {
     const [same] = await tx
@@ -90,6 +92,9 @@ const addTo = async (
           sql`coalesce(${checkLines.baseUnitPrice}, ${checkLines.unitPrice}) = ${item.price}`,
           eq(checkLines.note, ''),
           eq(checkLines.status, 'new'),
+          // A line from before its outlet moved keeps its place: more goes on a new line.
+          sql`${checkLines.branchId} is not distinct from ${place.branchId}`,
+          sql`${checkLines.departmentId} is not distinct from ${place.departmentId}`,
         ),
       )
       .returning(lineColumns);
@@ -109,6 +114,7 @@ const addTo = async (
       baseUnitPrice: item.price,
       unitPrice: item.price,
       note: input.note,
+      ...place,
     })
     .returning(lineColumns);
 

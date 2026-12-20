@@ -1,6 +1,6 @@
 import { type Tx, withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
-import { placedOrRefuse, replaceInCore, restoreDoc, savedDoc, touchDoc } from './documents.ts';
+import { fromOutlets, replaceInCore, restoreDoc, touchDoc } from './documents.ts';
 import { type Line, linesOf, sameLines, type StockDoc } from './lines.ts';
 
 // A sale that must not oversell takes its goods in core before its own transaction commits, so
@@ -10,9 +10,9 @@ import { type Line, linesOf, sameLines, type StockDoc } from './lines.ts';
 
 class Planned extends Error {
   readonly before: Line[];
-  readonly after: { version: number; lines: Line[] };
+  readonly after: Line[];
 
-  constructor(before: Line[], after: { version: number; lines: Line[] }) {
+  constructor(before: Line[], after: Line[]) {
     super('planned');
     this.before = before;
     this.after = after;
@@ -30,7 +30,7 @@ const plan = async <T>(
 
       await change(tx);
 
-      throw new Planned(before, await savedDoc(tx, doc));
+      throw new Planned(before, await linesOf(tx, doc));
     });
   } catch (error) {
     if (error instanceof Planned) return error;
@@ -51,8 +51,9 @@ const changeAndTouch = <T>(orgId: string, doc: StockDoc, change: (tx: Tx) => Pro
 
 /**
  * Runs `change`, which may add goods to the document: core takes them first and refuses goods
- * the outlet does not have (`NO_STOCK`) or has no place for (`NO_STOCK_PLACE`). A change that
- * moves no goods never asks core, and one `goods` says adds none runs once.
+ * their place does not have free (`NO_STOCK`); an outlet waiting for its place refuses them
+ * first (`NO_STOCK_PLACE`). A change that moves no goods never asks core, and one `goods` says
+ * adds none runs once.
  */
 export const takeFirst = async <T>(
   orgId: string,
@@ -63,19 +64,15 @@ export const takeFirst = async <T>(
 
   const { before, after } = await plan(orgId, doc, change);
 
-  if (sameLines(before, after.lines)) return changeAndTouch(orgId, doc, change);
+  if (sameLines(before, after)) return changeAndTouch(orgId, doc, change);
 
-  await replaceInCore(orgId, doc, {
-    version: after.version,
-    lines: placedOrRefuse(after.lines),
-    requireStock: true,
-  });
+  await replaceInCore(orgId, doc, { lines: fromOutlets(after), requireStock: true });
 
   try {
     return await withOrg(orgId, async (tx) => {
       const result = await change(tx);
 
-      if (!sameLines(await linesOf(tx, doc), after.lines)) {
+      if (!sameLines(await linesOf(tx, doc), after)) {
         throw fail('CHANGED_MEANWHILE', 'Someone changed this just now. Try again.');
       }
 

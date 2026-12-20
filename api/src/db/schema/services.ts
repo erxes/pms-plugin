@@ -98,6 +98,9 @@ export const serviceOrders = table(
     cancelReason: text().notNull().default(''),
     folioItemId: text(),
     idempotencyKey: text(),
+    /** The place its goods leave in core, as its kitchen outlet's was when ordered. */
+    branchId: text(),
+    departmentId: text(),
     createdBy: text().notNull(),
   },
   (t) => [
