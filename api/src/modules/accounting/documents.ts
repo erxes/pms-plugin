@@ -1,6 +1,7 @@
 import type { accountingPostings, FolioPosting } from '#/db/schema/accounting.ts';
 import type { folioItems } from '#/db/schema/folios.ts';
 import { majorAmount } from '#/lib/money.ts';
+import type { Place } from '#/modules/stock/places.ts';
 import {
   type FolioPaymentRow,
   type FolioRow,
@@ -13,10 +14,12 @@ export type Posting = Pick<Entry, 'docType' | 'docId' | 'operation' | 'document'
 
 type Header = Omit<FolioPosting, 'date' | 'lines' | 'payments'>;
 
+/** A charge, with where its goods left core's stock when it sells goods. */
 type Charge = Pick<
   typeof folioItems.$inferSelect,
   'amount' | 'quantity' | 'productId' | 'kind' | 'sourceType' | 'serviceDate' | 'taxAmount'
->;
+> &
+  Place & { goods: boolean };
 
 export const postingHeader = (
   folio: FolioRow,
@@ -52,6 +55,8 @@ const saleLine = (item: Charge, currency: string) => {
     amount,
     hasVat: item.taxAmount !== 0,
     hasCtax: item.taxAmount !== 0,
+    // Goods sell at the place they left, both fields as one pair; the rest takes the rule's.
+    ...(item.goods ? { branchId: item.branchId, departmentId: item.departmentId } : {}),
   };
 };
 

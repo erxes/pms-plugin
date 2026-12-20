@@ -111,7 +111,7 @@ const dispatch = async (orgId: string, after: string | undefined) => {
   return page.length;
 };
 
-/** Accounting moves stock for each product id it receives. A core service only books revenue. */
+/** Accounting books goods at their cost by product id; a core service only books revenue. */
 const stockOnSale = async (orgId: string, document: FolioPosting | null) => {
   if (!document?.lines) return document;
 

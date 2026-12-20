@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { ACCOUNTING_POST_JOB } from '#/core.ts';
 import type * as CoreFixtures from '#/test/fake-core.ts';
 import { addProduct } from '#/test/fake-core.ts';
+import { receiveInCore } from '#/test/fake-stock.ts';
 import { setup } from '#/test/folio.ts';
 import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -58,6 +59,8 @@ const Body = z.object({
         amount: z.number(),
         discount: z.number(),
         hasVat: z.boolean(),
+        branchId: z.string().nullable().optional(),
+        departmentId: z.string().nullable().optional(),
       }),
     )
     .optional(),
@@ -123,6 +126,61 @@ describe('Accounting and the stock PMS keeps in core', () => {
         expect.objectContaining({ kind: 'service', productId: null, amount: 8.8, hasVat: true }),
       ]),
     );
+  });
+
+  it('posts goods at the place they left, as one pair, though their outlet moved since', async () => {
+    const { org, client, folio, place } = await setup();
+    const water = await addProduct(org, { name: 'Water', kind: 'goods' });
+    const service = await addProduct(org, { name: 'Massage', kind: 'service' });
+    const minibar = await client.outlet.create({ propertyId: place.property.id, name: 'Minibar' });
+
+    await client.folio.addCharge({
+      folioId: folio.id,
+      productId: water.id,
+      outletId: minibar.id,
+      unitPrice: 500,
+    });
+    await client.outlet.update({ id: minibar.id, departmentId: 'dept-rooms' });
+    await client.folio.addCharge({
+      folioId: folio.id,
+      productId: water.id,
+      outletId: minibar.id,
+      quantity: 2,
+      unitPrice: 500,
+    });
+    await client.folio.addCharge({ folioId: folio.id, productId: service.id, unitPrice: 800 });
+
+    // A bar's goods charged to the room post where the check line took them.
+    const bar = await client.outlet.create({
+      propertyId: place.property.id,
+      name: 'Bar',
+      branchId: 'b-bar',
+      departmentId: 'dept-rooms',
+    });
+
+    const beer = await client.outlet.addItem({ outletId: bar.id, productId: water.id });
+    const check = await client.check.open({ outletId: bar.id });
+
+    receiveInCore(org, water.id, 'b-bar', 3, 'dept-rooms');
+    await client.check.addLine({ checkId: check.id, itemId: beer.id, quantity: 3 });
+    await client.check.chargeToRoom({ id: check.id, reservationId: folio.reservationId ?? '' });
+    await deliver(org);
+
+    const lines = sent().findLast((doc) => doc.operation === 'sales')?.lines ?? [];
+
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ count: 1, branchId: null, departmentId: null }),
+        expect.objectContaining({ count: 2, branchId: null, departmentId: 'dept-rooms' }),
+        expect.objectContaining({
+          kind: 'restaurant',
+          count: 3,
+          branchId: 'b-bar',
+          departmentId: 'dept-rooms',
+        }),
+      ]),
+    );
+    expect(lines.find((line) => line.productId === null)).not.toHaveProperty('branchId');
   });
 
   it('posts an imported day’s charges and later ones on the same voucher', async () => {

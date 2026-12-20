@@ -20,6 +20,9 @@ export interface FolioPosting {
     amount: number;
     hasVat: boolean;
     hasCtax: boolean;
+    /** Goods: the place they left, one pair (null too); left out, the rule's place. */
+    branchId?: string | null;
+    departmentId?: string | null;
   }[];
   payments?: { type: string; amount: number }[];
 }

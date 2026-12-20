@@ -1,13 +1,57 @@
 import { isDeepStrictEqual } from 'node:util';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { accountingPostings } from '#/db/schema/accounting.ts';
+import { checkLines } from '#/db/schema/checks.ts';
 import { folioItems, folioPayments } from '#/db/schema/folios.ts';
+import { outletItems } from '#/db/schema/restaurant.ts';
+import { serviceOrders, services } from '#/db/schema/services.ts';
 import { reservations } from '#/db/schema/reservations.ts';
-import { type FolioRow, itemColumns, paymentColumns } from '#/modules/folios/models/model.ts';
+import {
+  type FolioRow,
+  itemColumns,
+  paymentColumns,
+  SYSTEM_SOURCES,
+} from '#/modules/folios/models/model.ts';
 import { type Posting, paymentsOf, postingHeader, salesOf } from './documents.ts';
 
 const keyOf = ({ docType, docId, operation }: Posting) => `${docType}:${docId}:${operation}`;
+
+/** The record a charge came from: a part moved to another folio names it before `:part:`. */
+const sourceOf = (type: string) =>
+  sql`${folioItems.sourceType} = ${type} and split_part(${folioItems.sourceId}, ':part:', 1)`;
+
+/** A goods charge's place from the row that moved its goods. */
+const placed = (charge: SQL, line: SQL, order: SQL) =>
+  sql<
+    string | null
+  >`case when ${folioItems.stockOutletId} is not null then ${charge} when ${outletItems.goods} then ${line} when ${services.goods} then ${order} end`;
+
+/**
+ * Folio items with where their goods left core's stock, as the moving row saved it: a goods
+ * charge's own place, a goods check line's or a goods service order's. Null for the rest.
+ */
+const withGoodsPlaces = (tx: Tx) =>
+  tx
+    .select({
+      ...itemColumns,
+      goods: sql<boolean>`(${folioItems.stockOutletId} is not null or coalesce(${outletItems.goods}, false) or coalesce(${services.goods}, false))`,
+      branchId: placed(
+        sql`${folioItems.stockBranchId}`,
+        sql`${checkLines.branchId}`,
+        sql`${serviceOrders.branchId}`,
+      ),
+      departmentId: placed(
+        sql`${folioItems.stockDepartmentId}`,
+        sql`${checkLines.departmentId}`,
+        sql`${serviceOrders.departmentId}`,
+      ),
+    })
+    .from(folioItems)
+    .leftJoin(checkLines, sql`${sourceOf(SYSTEM_SOURCES.checkLine)} = ${checkLines.id}`)
+    .leftJoin(outletItems, eq(outletItems.id, checkLines.itemId))
+    .leftJoin(serviceOrders, sql`${sourceOf(SYSTEM_SOURCES.serviceOrder)} = ${serviceOrders.id}`)
+    .leftJoin(services, eq(services.id, serviceOrders.serviceId));
 
 /** Called with the folio locked. Voids, removed payments and moved lines cancel their old vouchers. */
 export const queueFolio = async (tx: Tx, orgId: string, folio: FolioRow) => {
@@ -16,9 +60,7 @@ export const queueFolio = async (tx: Tx, orgId: string, folio: FolioRow) => {
     .from(accountingPostings)
     .where(eq(accountingPostings.folioId, folio.id));
 
-  const items = await tx
-    .select(itemColumns)
-    .from(folioItems)
+  const items = await withGoodsPlaces(tx)
     .where(and(eq(folioItems.folioId, folio.id), isNull(folioItems.voidedAt)))
     .orderBy(asc(folioItems.id));
 
