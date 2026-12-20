@@ -30,6 +30,7 @@ import { ImagesField } from '@/services/components/menu/ServiceImages.tsx';
 import { ServicePricing } from '@/services/components/menu/ServicePricing.tsx';
 import { ProductRows } from '@/services/components/menu/ServiceProductRows.tsx';
 import { useServiceProduct } from '@/services/hooks/menu/useServiceProduct.ts';
+import { useNoteAddedItem } from '@/restaurant/hooks/useAddedItem.ts';
 import { useMenuItem, useOutlet, useSaveMenuItem } from '@/restaurant/hooks/useRestaurant.ts';
 import type { DietaryTag, OutletItem } from '@/restaurant/types.ts';
 import { DishSection, NewDishRows, SoldAtSection } from './MenuItemDish.tsx';
@@ -112,6 +113,29 @@ const useOutletChoices = (preset: string | undefined) => {
   };
 };
 
+/**
+ * Adds the dish or drink. From an outlet's menu the panel goes back to that menu with the new row
+ * marked, ready for the next one; from the menu page it opens the new item.
+ */
+const useAddItem = (
+  outletId: string | undefined,
+  onCreated: (id: string) => void,
+  onCancel: () => void,
+) => {
+  const noteAdded = useNoteAddedItem();
+
+  return useMutation(
+    orpc.outlet.addItem.mutationOptions(
+      useAfterSave((item) => {
+        if (!outletId) return onCreated(item.id);
+
+        noteAdded(item.id);
+        onCancel();
+      }),
+    ),
+  );
+};
+
 /** A new dish or drink is named and priced here; erxes gets its product. */
 export const MenuItemNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
   const { t } = useTranslation('pms');
@@ -123,9 +147,7 @@ export const MenuItemNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps
   const uploader = useUpload();
   const choices = outlets.data ?? [];
 
-  const add = useMutation(
-    orpc.outlet.addItem.mutationOptions(useAfterSave((item) => onCreated(item.id))),
-  );
+  const add = useAddItem(preset, onCreated, onCancel);
 
   const save = (form: FormData) => {
     if (uploader.isLoading || add.isPending) return;

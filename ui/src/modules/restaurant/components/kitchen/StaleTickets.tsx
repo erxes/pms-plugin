@@ -8,6 +8,7 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { KitchenTicket } from '@/restaurant/types.ts';
+import { useTicketPlace } from './TicketCard.tsx';
 
 /** The most lines one `kitchen.mark` takes. */
 const MARK_LIMIT = 200;
@@ -49,6 +50,7 @@ export const StaleTickets = ({
 }) => {
   const { t } = useTranslation('pms');
   const wait = useWaitText();
+  const place = useTicketPlace();
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
   const clear = useClear(outletId);
@@ -87,11 +89,7 @@ export const StaleTickets = ({
             className="flex items-center gap-3 px-4 py-2 text-sm"
           >
             <span className="flex min-w-0 flex-1 flex-col">
-              <span className="font-medium wrap-anywhere">
-                {ticket.tableName
-                  ? t('Table {{table}}', { table: ticket.tableName })
-                  : ticket.number}
-              </span>
+              <span className="font-medium wrap-anywhere">{place(ticket)}</span>
               <span className="text-xs text-muted-foreground">
                 {t('{{count}} dishes', { count: dishesOf(ticket) })}
               </span>

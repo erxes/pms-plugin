@@ -30,7 +30,7 @@ const openPay = async (
 const tender = async (pay: Locator, method: string, amount?: string) => {
   await pay.getByRole('button', { name: method, exact: true }).click();
 
-  if (amount) await pay.getByRole('textbox', { name: 'Дүн' }).fill(amount);
+  if (amount) await pay.getByRole('spinbutton', { name: 'Дүн' }).fill(amount);
 
   await pay.getByRole('button', { name: 'Нэмэх', exact: true }).click();
 };

@@ -1,6 +1,6 @@
 import { footprintCorners } from '@pms/api/outline';
 import { cn } from 'erxes-ui';
-import type { ButtonHTMLAttributes } from 'react';
+import type { ButtonHTMLAttributes, ComponentProps, ReactNode } from 'react';
 import { centreOf, type Placement } from './geometry.ts';
 import { usePixel } from './usePixel.ts';
 
@@ -123,6 +123,38 @@ export const TableBadge = ({
   );
 };
 
+/** The table's area on the plan, turned with it: HTML inside the drawing, for what a tap opens. */
+export const TableFrame = ({
+  table,
+  children,
+}: {
+  table: Pick<Placement, 'x' | 'y' | 'width' | 'height' | 'rotation'>;
+  children: ReactNode;
+}) => {
+  const { cx, cy } = centreOf(table);
+
+  return (
+    <foreignObject
+      x={table.x}
+      y={table.y}
+      width={table.width}
+      height={table.height}
+      transform={`rotate(${table.rotation} ${cx} ${cy})`}
+    >
+      {children}
+    </foreignObject>
+  );
+};
+
+/** The tap target filling a table's frame; a menu's trigger renders it too. */
+export const TableTap = (props: ComponentProps<'button'>) => (
+  <button
+    type="button"
+    className="block size-full cursor-pointer rounded-none outline-none"
+    {...props}
+  />
+);
+
 /**
  * A table's click and keyboard target: a native button over its outline, turned with it, so
  * a table focuses, clicks and takes keys like any button. The outline shows its focus.
@@ -134,23 +166,8 @@ export const TableButton = ({
 }: {
   table: Pick<Placement, 'x' | 'y' | 'width' | 'height' | 'rotation'>;
   label: string;
-} & ButtonHTMLAttributes<HTMLButtonElement>) => {
-  const { cx, cy } = centreOf(table);
-
-  return (
-    <foreignObject
-      x={table.x}
-      y={table.y}
-      width={table.width}
-      height={table.height}
-      transform={`rotate(${table.rotation} ${cx} ${cy})`}
-    >
-      <button
-        type="button"
-        aria-label={label}
-        className="block size-full cursor-pointer rounded-none outline-none"
-        {...props}
-      />
-    </foreignObject>
-  );
-};
+} & ButtonHTMLAttributes<HTMLButtonElement>) => (
+  <TableFrame table={table}>
+    <TableTap aria-label={label} {...props} />
+  </TableFrame>
+);

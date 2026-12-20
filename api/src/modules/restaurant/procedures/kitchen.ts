@@ -1,140 +1,76 @@
-import { and, desc, eq, gt, inArray, ne, or } from 'drizzle-orm';
+import { and, eq, gt, inArray, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { outletItems } from '#/db/schema/restaurant.ts';
-import { checkLines, checks, LINE_STATUSES } from '#/db/schema/checks.ts';
-import { guestOrders } from '#/db/schema/guestOrders.ts';
+import type { LINE_STATUSES } from '#/db/schema/checks.ts';
+import { checkLines, checks } from '#/db/schema/checks.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { ticketsAt, Ticket } from '../queries/tickets.ts';
 import { roomOrderProcedures } from './roomOrders.ts';
-
-const CookLine = z.object({
-  id: z.string(),
-  name: z.string(),
-  quantity: z.int(),
-  note: z.string(),
-  status: z.enum(LINE_STATUSES),
-  readyAt: z.date().nullable(),
-  prepMinutes: z.int().nullable(),
-});
-
-/** One send of a check: what the kitchen got at once, for one table. */
-const Ticket = z.object({
-  checkId: z.string(),
-  number: z.string(),
-  tableName: z.string(),
-  covers: z.int().nullable(),
-  waiter: z.string(),
-  /** What the guest wrote for the whole order from the table's QR code, allergies and such. */
-  orderNote: z.string(),
-  sentAt: z.date(),
-  lines: z.array(CookLine),
-});
-
-/**
- * How long a closed check's lines stay on the kitchen screen. A guest's QR order closes as soon
- * as it is paid, before it is cooked; past this, what nobody marked served is not waited for.
- */
-const CLOSED_KEEP_MS = 4 * 60 * 60_000;
 
 /** The most lines the screen shows: the newest, so old ones never push new orders off. */
 const SCREEN_LINES = 500;
 
+/** How long what the kitchen handed over can be called back to the pass. */
+const RECALL_MS = 60 * 60_000;
+
+/** The most handed-over lines the recall list shows, the newest. */
+const RECALL_LINES = 100;
+
 /**
- * What the outlet's kitchen has to cook or hand over, oldest first, a ticket per send: the lines
- * of its open checks, and of checks closed in the last four hours. A voided check's lines are not
- * cooked.
+ * What the outlet's kitchen has to cook or hand over, oldest first, a ticket per send. A line
+ * stays until the kitchen hands it over, even once its check is paid: a guest's QR order is paid
+ * before it is cooked. A voided check's lines are not cooked.
  */
 const tickets = reads(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "List the kitchen's tickets, oldest first, with their lines" })
   .input(Within.extend({ outletId: Id }))
   .output(z.array(Ticket))
-  .handler(async ({ input, context: { tx } }) => {
-    const rows = await tx
-      .select({
-        id: checkLines.id,
-        name: checkLines.name,
-        quantity: checkLines.quantity,
-        note: checkLines.note,
-        status: checkLines.status,
-        sentAt: checkLines.sentAt,
-        readyAt: checkLines.readyAt,
-        sentBy: checkLines.sentBy,
-        prepMinutes: outletItems.prepMinutes,
-        checkId: checks.id,
-        number: checks.number,
-        tableName: checks.tableName,
-        covers: checks.covers,
-        orderNote: guestOrders.note,
-      })
-      .from(checkLines)
-      .innerJoin(checks, eq(checks.id, checkLines.checkId))
-      .innerJoin(outletItems, eq(outletItems.id, checkLines.itemId))
-      .leftJoin(guestOrders, eq(guestOrders.checkId, checks.id))
-      .where(
-        and(
-          eq(checks.outletId, input.outletId),
-          or(
-            eq(checks.status, 'open'),
-            and(
-              eq(checks.status, 'closed'),
-              gt(checks.closedAt, new Date(Date.now() - CLOSED_KEEP_MS)),
-            ),
-          ),
-          inArray(checkLines.status, ['sent', 'ready']),
+  .handler(({ input, context: { tx } }) =>
+    ticketsAt(tx, input.outletId, {
+      where: and(ne(checks.status, 'voided'), inArray(checkLines.status, ['sent', 'ready'])),
+      limit: SCREEN_LINES,
+    }),
+  );
+
+/**
+ * What the kitchen handed over in the last hour, newest first, so a line bumped by mistake can
+ * go back to the pass. A voided check's lines are gone.
+ */
+const served = reads(PERMISSIONS.kitchenWork)
+  .use(ofRecord('outlet', 'outletId'))
+  .route({ summary: 'List what the kitchen handed over in the last hour, newest first' })
+  .input(Within.extend({ outletId: Id }))
+  .output(z.array(Ticket))
+  .handler(async ({ input, context: { tx } }) =>
+    (
+      await ticketsAt(tx, input.outletId, {
+        where: and(
+          ne(checks.status, 'voided'),
+          eq(checkLines.status, 'served'),
+          gt(checkLines.servedAt, new Date(Date.now() - RECALL_MS)),
         ),
-      )
-      .orderBy(desc(checkLines.sentAt), desc(checkLines.createdAt), desc(checkLines.id))
-      .limit(SCREEN_LINES);
-
-    const byTicket = new Map<string, z.infer<typeof Ticket>>();
-
-    for (const {
-      checkId,
-      number,
-      tableName,
-      covers,
-      sentAt,
-      sentBy,
-      orderNote,
-      ...line
-    } of rows.toReversed()) {
-      const at = sentAt ?? new Date(0);
-      const key = `${checkId}:${at.toISOString()}`;
-
-      const ticket = byTicket.get(key) ?? {
-        checkId,
-        number,
-        tableName,
-        covers,
-        waiter: sentBy ?? '',
-        orderNote: orderNote ?? '',
-        sentAt: at,
-        lines: [],
-      };
-
-      ticket.lines.push(line);
-      byTicket.set(key, ticket);
-    }
-
-    return [...byTicket.values()];
-  });
+        limit: RECALL_LINES,
+      })
+    ).toReversed(),
+  );
 
 const NEXT: Record<(typeof LINE_STATUSES)[number], readonly string[]> = {
   new: [],
   sent: ['ready', 'served'],
   ready: ['served', 'sent'],
-  served: [],
+  served: ['ready'],
 };
 
 /**
  * Moves the outlet's lines on in the kitchen: cooked is `ready`, handed to the waiter is
- * `served`. A line marked ready by mistake goes back to `sent`. A line still cooking can go
- * straight to `served`, which clears a ticket left on the screen without timing it as cooked.
- * A line already at the status stays as it was, so a second press keeps when it was ready.
+ * `served`. A line marked ready by mistake goes back to `sent`, one handed over by mistake back
+ * to `ready`. A line still cooking can go straight to `served`, which clears a ticket left on the
+ * screen without timing it as cooked. A line already at the status stays as it was, so a second
+ * press keeps when it was ready. What was served without the kitchen never comes back to it.
  */
 const mark = writes(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
@@ -149,7 +85,12 @@ const mark = writes(PERMISSIONS.kitchenWork)
   .output(z.object({ ids: z.array(z.string()) }))
   .handler(async ({ input, context: { tx } }) => {
     const lines = await tx
-      .select({ id: checkLines.id, name: checkLines.name, status: checkLines.status })
+      .select({
+        id: checkLines.id,
+        name: checkLines.name,
+        status: checkLines.status,
+        servedAt: checkLines.servedAt,
+      })
       .from(checkLines)
       .innerJoin(checks, eq(checks.id, checkLines.checkId))
       .where(
@@ -162,7 +103,9 @@ const mark = writes(PERMISSIONS.kitchenWork)
       .for('update', { of: checkLines });
 
     const stuck = lines.find(
-      (line) => line.status !== input.status && !NEXT[line.status].includes(input.status),
+      (line) =>
+        line.status !== input.status &&
+        (!NEXT[line.status].includes(input.status) || (line.status === 'served' && !line.servedAt)),
     );
 
     if (lines.length !== new Set(input.lineIds).size) found(undefined, 'check_line');
@@ -173,12 +116,15 @@ const mark = writes(PERMISSIONS.kitchenWork)
 
     await tx
       .update(checkLines)
-      .set({
-        status: input.status,
-        ...(input.status === 'served'
-          ? {}
-          : { readyAt: input.status === 'ready' ? new Date() : null }),
-      })
+      .set(
+        input.status === 'served'
+          ? { status: input.status, servedAt: new Date() }
+          : {
+              status: input.status,
+              readyAt: input.status === 'ready' ? new Date() : null,
+              servedAt: null,
+            },
+      )
       .where(
         inArray(
           checkLines.id,
@@ -189,4 +135,4 @@ const mark = writes(PERMISSIONS.kitchenWork)
     return { ids: lines.map((line) => line.id) };
   });
 
-export const kitchenProcedures = { tickets, mark, ...roomOrderProcedures };
+export const kitchenProcedures = { tickets, served, mark, ...roomOrderProcedures };

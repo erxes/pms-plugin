@@ -106,6 +106,7 @@ const RegisterBar = ({
   paying,
   onTables,
   onNew,
+  onPick,
 }: {
   outlet: Outlet;
   checkId: string;
@@ -113,6 +114,7 @@ const RegisterBar = ({
   paying: boolean;
   onTables: () => void;
   onNew: () => void;
+  onPick: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -122,7 +124,7 @@ const RegisterBar = ({
         <IconListDetails />
         {t('pos-tables-checks', 'Tables and open checks')}
       </Button>
-      <RoomOrderButton outlet={outlet} disabled={paying || busy} />
+      <RoomOrderButton outlet={outlet} disabled={paying || busy} onPick={onPick} />
       {checkId && !paying && (
         <Button variant="ghost" className="ms-auto" onClick={onNew} disabled={busy}>
           <IconPlus />
@@ -165,6 +167,7 @@ export const PosRegister = ({ outlet, checkId, onPick, onNew, onTables }: Regist
         paying={paying}
         onTables={onTables}
         onNew={reset}
+        onPick={onPick}
       />
       <ErrorText error={check.error} />
       <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
