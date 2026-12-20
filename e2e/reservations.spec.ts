@@ -59,9 +59,9 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
   await expect(form.getByRole('textbox', { name: 'Утас' })).toHaveValue('99112233');
   await form.getByRole('combobox', { name: /^Өрөө/ }).click();
-  await page.getByRole('option', { name: /^201/ }).click();
-  await form.getByRole('combobox', { name: /^Хадгалах төлөв/ }).click();
-  await page.getByRole('option', { name: 'Баталгаажсан' }).click();
+  await page.getByRole('option', { name: /^201 · /u }).click();
+  // The desk's bookings are confirmed unless it saves one as pending.
+  await expect(form.getByRole('combobox', { name: /^Хадгалах төлөв/ })).toHaveText('Баталгаажсан');
   const optional = form.getByRole('button', { name: 'Нэмэлт мэдээлэл' });
 
   await optional.click();
