@@ -1,4 +1,4 @@
-import { daysFromNow, pickDays } from './desk.ts';
+import { daysFromNow, pickDays, shownDay } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian, expectRefused } from './screenChecks.ts';
 
@@ -223,11 +223,11 @@ test('a block for later days starts on the first day picked and ends on the seco
   const from = detail.getByPlaceholder('Огноо сонгох').first();
   const to = detail.getByPlaceholder('Огноо сонгох').last();
 
-  await expect(from).toHaveValue(daysFromNow(0));
+  await expect(from).toHaveValue(shownDay(daysFromNow(0)));
   await pickDays(page, from, daysFromNow(3));
   await pickDays(page, to, daysFromNow(5));
-  await expect(from).toHaveValue(daysFromNow(3));
-  await expect(to).toHaveValue(daysFromNow(5));
+  await expect(from).toHaveValue(shownDay(daysFromNow(3)));
+  await expect(to).toHaveValue(shownDay(daysFromNow(5)));
   await detail.getByRole('textbox', { name: /^Шалтгаан/ }).fill('Хивс солино');
   await expectMongolian(detail);
   await detail.getByRole('button', { name: 'Ашиглалтаас гаргах', exact: true }).click();
