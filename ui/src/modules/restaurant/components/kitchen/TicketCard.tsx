@@ -56,12 +56,17 @@ const LineRow = ({
           onCheckedChange={() => onToggle?.()}
         />
         <span className="w-5 flex-none font-semibold tabular-nums">{line.quantity}</span>
-        <span className={`flex min-w-0 flex-1 flex-col ${ready ? 'opacity-50' : ''}`}>
+        {/* A cooked dish is struck through and muted, not faded, so it stays readable. */}
+        <span className={`flex min-w-0 flex-1 flex-col ${ready ? 'text-muted-foreground' : ''}`}>
           <span className={`font-medium wrap-anywhere ${ready ? 'line-through' : ''}`}>
             {line.name}
           </span>
           {line.note && (
-            <span className="text-xs font-medium text-warning-text wrap-anywhere">{line.note}</span>
+            <span
+              className={`text-xs font-medium wrap-anywhere ${ready ? '' : 'text-warning-text'}`}
+            >
+              {line.note}
+            </span>
           )}
         </span>
       </label>
