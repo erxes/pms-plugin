@@ -90,7 +90,12 @@ export const TagColorPicker = ({
       open={open}
       onOpenChange={toggle}
     >
-      <ColorPicker.Trigger aria-label={t('Tag colour')} disabled={disabled}>
+      <ColorPicker.Trigger
+        aria-label={t('Tag colour')}
+        disabled={disabled}
+        // The trigger fills its row by default, which would leave the tag's name no room.
+        className="w-auto shrink-0"
+      >
         <TagDot color={open && HEX.test(draft) ? draft : color} className="size-3" />
         <IconChevronDown className="size-3 text-muted-foreground" aria-hidden />
       </ColorPicker.Trigger>
