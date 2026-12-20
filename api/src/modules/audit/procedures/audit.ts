@@ -8,7 +8,7 @@ import { inProperty } from '#/modules/access/scope.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { reads } from '#/orpc.ts';
 import { AuditEntry } from '../models/model.ts';
-import { origin, recordName } from '../queries/describe.ts';
+import { origin, recordName, recordNameLike } from '../queries/describe.ts';
 import { AUDITED_RECORDS } from '../rules/records.ts';
 
 const columns = {
@@ -65,7 +65,7 @@ const list = reads(PERMISSIONS.auditView)
           input.to ? lt(auditLog.createdAt, input.to) : undefined,
           narrowed(input, {
             fields: FILTER,
-            search: [recordName, auditLog.recordId, auditLog.source],
+            search: [recordNameLike, auditLog.recordId, auditLog.source],
             userId: member.userId,
           }),
           input.cursor

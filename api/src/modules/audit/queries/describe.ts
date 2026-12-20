@@ -19,58 +19,129 @@ export const origin = sql<(typeof AUDIT_ORIGINS)[number]>`case
   when ${source} is null or ${source} = 'database' then 'database'
   else 'staff' end`;
 
-/** A column of the record itself, or the value the entry kept once the record is deleted. */
-const own = (table: string, column: string) =>
-  sql`coalesce(
-    (select ${sql.identifier(column)}::text from ${sql.identifier(table)} where id = ${auditLog.recordId}),
-    ${auditLog.changes} -> ${column}::text ->> 'from',
-    ${auditLog.changes} -> ${column}::text ->> 'to'
-  )`;
+/** A row named by its own `column`, or by the name of the row its `via` column points at. */
+type RowName = { table: string; column: string } | { table: string; via: string; parent: RowName };
 
-/** A column of the row with id `id`, such as the reservation a stay belongs to. */
-const of = (table: string, column: string, id: SQLWrapper) =>
-  sql`(select ${sql.identifier(column)}::text from ${sql.identifier(table)} where id = ${id})`;
+/** What names an entry's record: its row, the rows it points at joined, or its property. */
+type EntryName = RowName | { parts: RowName[] } | { property: RowName };
 
-const reservationNumber = (table: string) =>
-  of('pms_reservations', 'number', own(table, 'reservation_id'));
+const own = (table: string, column: string): RowName => ({ table, column });
 
-const folioNumber = (table: string) => of('pms_folios', 'number', own(table, 'folio_id'));
+const via = (table: string, column: string, parent: RowName): RowName => ({
+  table,
+  via: column,
+  parent,
+});
 
-const joined = (...parts: SQL[]) => sql`nullif(concat_ws(' · ', ${sql.join(parts, sql`, `)}), '')`;
+const reservation = own('pms_reservations', 'number');
+const folio = own('pms_folios', 'number');
+const ratePlan = own('pms_rate_plans', 'name');
+const roomType = own('pms_room_types', 'name');
+const drawer = own('pms_cash_drawers', 'name');
 
-const NAMES: Partial<Record<(typeof AUDITED_RECORDS)[number], SQL>> = {
+const NAMES: Partial<Record<(typeof AUDITED_RECORDS)[number], EntryName>> = {
   property: own('pms_properties', 'name'),
-  property_settings: of('pms_properties', 'name', auditLog.propertyId),
-  room_type: own('pms_room_types', 'name'),
+  property_settings: { property: own('pms_properties', 'name') },
+  room_type: roomType,
   room: own('pms_rooms', 'number'),
-  rate_plan: own('pms_rate_plans', 'name'),
-  rate: joined(
-    of('pms_rate_plans', 'name', own('pms_rates', 'rate_plan_id')),
-    of('pms_room_types', 'name', own('pms_rates', 'room_type_id')),
-  ),
-  restriction: joined(
-    of('pms_rate_plans', 'name', own('pms_rate_restrictions', 'rate_plan_id')),
-    of('pms_room_types', 'name', own('pms_rate_restrictions', 'room_type_id')),
-  ),
-  reservation: own('pms_reservations', 'number'),
-  reservation_guest: reservationNumber('pms_reservation_guests'),
-  stay: reservationNumber('pms_stays'),
-  folio: own('pms_folios', 'number'),
-  charge: folioNumber('pms_folio_items'),
-  payment: folioNumber('pms_folio_payments'),
+  rate_plan: ratePlan,
+  rate: {
+    parts: [via('pms_rates', 'rate_plan_id', ratePlan), via('pms_rates', 'room_type_id', roomType)],
+  },
+  restriction: {
+    parts: [
+      via('pms_rate_restrictions', 'rate_plan_id', ratePlan),
+      via('pms_rate_restrictions', 'room_type_id', roomType),
+    ],
+  },
+  reservation,
+  reservation_guest: via('pms_reservation_guests', 'reservation_id', reservation),
+  stay: via('pms_stays', 'reservation_id', reservation),
+  folio,
+  charge: via('pms_folio_items', 'folio_id', folio),
+  payment: via('pms_folio_payments', 'folio_id', folio),
   channel_booking: own('pms_channel_bookings', 'ota_reference'),
   day_close: own('pms_day_closes', 'day'),
   approval: own('pms_approvals', 'label'),
   check: own('pms_checks', 'number'),
-  check_line: of('pms_checks', 'number', own('pms_check_lines', 'check_id')),
-  cash_drawer: own('pms_cash_drawers', 'name'),
-  shift: of('pms_cash_drawers', 'name', own('pms_drawer_shifts', 'drawer_id')),
-  drawer_movement: of(
-    'pms_cash_drawers',
-    'name',
-    of('pms_drawer_shifts', 'drawer_id', own('pms_drawer_movements', 'shift_id')),
+  check_line: via('pms_check_lines', 'check_id', own('pms_checks', 'number')),
+  cash_drawer: drawer,
+  shift: via('pms_drawer_shifts', 'drawer_id', drawer),
+  drawer_movement: via(
+    'pms_drawer_movements',
+    'shift_id',
+    via('pms_drawer_shifts', 'drawer_id', drawer),
   ),
 };
+
+const kept = (column: string, side: 'from' | 'to') =>
+  sql`${auditLog.changes} -> ${column}::text ->> ${side}::text`;
+
+/** A column of the entry's record, or the value the entry kept once the record is deleted. */
+const recordColumn = (table: string, column: string) =>
+  sql`coalesce(
+    (select ${sql.identifier(column)}::text from ${sql.identifier(table)} where id = ${auditLog.recordId}),
+    ${kept(column, 'from')},
+    ${kept(column, 'to')}
+  )`;
+
+/** The name of the `name` row with id `id`. */
+const rowName = (name: RowName, id: SQLWrapper): SQL =>
+  'column' in name
+    ? sql`(select ${sql.identifier(name.column)}::text from ${sql.identifier(name.table)} where id = ${id})`
+    : rowName(
+        name.parent,
+        sql`(select ${sql.identifier(name.via)} from ${sql.identifier(name.table)} where id = ${id})`,
+      );
+
+const recordNameOf = (name: RowName): SQL =>
+  'column' in name
+    ? recordColumn(name.table, name.column)
+    : rowName(name.parent, recordColumn(name.table, name.via));
+
+const entryName = (name: EntryName): SQL => {
+  if ('parts' in name) {
+    return sql`nullif(concat_ws(' · ', ${sql.join(name.parts.map(recordNameOf), sql`, `)}), '')`;
+  }
+
+  return 'property' in name ? rowName(name.property, auditLog.propertyId) : recordNameOf(name);
+};
+
+/** The ids of the `name` rows whose name matches `pattern`, read once per query. */
+const matchingIds = (name: RowName, pattern: string): SQL =>
+  'column' in name
+    ? sql`select id from ${sql.identifier(name.table)} where ${sql.identifier(name.column)}::text ilike ${pattern}`
+    : sql`select id from ${sql.identifier(name.table)} where ${sql.identifier(name.via)} in (${matchingIds(name.parent, pattern)})`;
+
+const recordMatches = (name: RowName, pattern: string): SQL =>
+  'column' in name
+    ? sql`(${auditLog.recordId} in (${matchingIds(name, pattern)})
+        or ${kept(name.column, 'from')} ilike ${pattern}
+        or ${kept(name.column, 'to')} ilike ${pattern})`
+    : sql`(${auditLog.recordId} in (${matchingIds(name, pattern)})
+        or ${kept(name.via, 'from')} in (${matchingIds(name.parent, pattern)})
+        or ${kept(name.via, 'to')} in (${matchingIds(name.parent, pattern)}))`;
+
+const entryMatches = (name: EntryName, pattern: string): SQL => {
+  if ('parts' in name) {
+    return sql`(${sql.join(
+      name.parts.map((part) => recordMatches(part, pattern)),
+      sql` or `,
+    )})`;
+  }
+
+  return 'property' in name
+    ? sql`${auditLog.propertyId} in (${matchingIds(name.property, pattern)})`
+    : recordMatches(name, pattern);
+};
+
+const byType = (describe: (name: EntryName) => SQL, otherwise: SQL) =>
+  sql`case ${auditLog.recordType}
+  ${sql.join(
+    Object.entries(NAMES).map(([type, name]) => sql`when ${type} then ${describe(name)}`),
+    sql` `,
+  )}
+  else ${otherwise} end`;
 
 /**
  * What people call the record: a reservation, folio or check by its number, a room by its
@@ -78,9 +149,12 @@ const NAMES: Partial<Record<(typeof AUDITED_RECORDS)[number], SQL>> = {
  * payment by its folio. Once the record is deleted, the entry's own before or after names it
  * where it kept one. Access grants have none: the member shows in the change itself.
  */
-export const recordName = sql<string | null>`case ${auditLog.recordType}
-  ${sql.join(
-    Object.entries(NAMES).map(([type, name]) => sql`when ${type} then ${name}`),
-    sql` `,
-  )}
-  end`;
+export const recordName = sql<string | null>`${byType(entryName, sql`null`)}`;
+
+/**
+ * Entries whose record name matches `pattern`. The matching records are found once per query
+ * and each entry is checked against them, so a search reads no record per entry; a rate or
+ * restriction matches by its plan or its room type.
+ */
+export const recordNameLike = (pattern: string) =>
+  byType((name) => entryMatches(name, pattern), sql`false`);

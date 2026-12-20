@@ -36,6 +36,25 @@ describe('each audit entry', () => {
 
     expect(found.items.map((entry) => entry.recordType)).toContain('reservation');
     expect(found.items.every((entry) => entry.recordName === reservation.number)).toBe(true);
+
+    const search = async (text: string) =>
+      (await client.audit.list({ propertyId, search: text })).items;
+
+    const byFolio = await search(folio.number);
+
+    expect(byFolio.map((entry) => entry.recordType)).toContain('payment');
+    expect(byFolio.every((entry) => entry.recordName === folio.number)).toBe(true);
+
+    const byRoomType = await search(place.roomType.name);
+
+    expect(byRoomType.map((entry) => entry.recordType)).toEqual(
+      expect.arrayContaining(['room_type', 'rate']),
+    );
+    expect(byRoomType.every((entry) => entry.recordName?.includes(place.roomType.name))).toBe(true);
+    expect(await search('Winter')).toMatchObject([
+      { action: 'deleted', recordType: 'rate_plan', recordName: 'Winter' },
+      { action: 'created', recordType: 'rate_plan', recordName: 'Winter' },
+    ]);
   });
 
   it('says where each change came from, and filters by it', async () => {
