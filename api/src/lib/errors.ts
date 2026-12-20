@@ -62,6 +62,7 @@ export const ERRORS = {
       'hallId',
     ),
   },
+  NOT_QUALIFIED: { status: 400, data: Field('assigneeId') },
   INVALID_PARENT: { status: 400 },
   PRODUCT_ARCHIVED: { status: 409 },
 

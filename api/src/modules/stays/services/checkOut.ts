@@ -14,7 +14,7 @@ import { voidPendingInvoices } from '#/modules/folios/services/invoices.ts';
 import { folioOfReservation, type FolioRow, lockFolio } from '#/modules/folios/models/model.ts';
 import { groupStillStaying } from '#/modules/folios/services/groups.ts';
 import { placeOf } from '#/modules/reservations/services/place.ts';
-import { createTask } from '#/modules/housekeeping/models/model.ts';
+import { cleanAfterDeparture } from '#/modules/housekeeping/services/afterDeparture.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { lockReservation, type ReservationRow } from '#/modules/reservations/models/model.ts';
 import { changeRoomStatus, loadRoom } from '#/modules/rooms/services/status.ts';
@@ -197,13 +197,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
     status: 'vacant_dirty',
     reason: `Check-out ${reservation.number}`,
   });
-  await createTask(tx, member, {
-    propertyId: stay.propertyId,
-    roomId: room.id,
-    roomNumber: room.number,
-    type: 'checkout',
-    stayId: stay.id,
-  });
+  await cleanAfterDeparture(tx, member, { room, stayId: stay.id });
   await closeIfSettled(tx, folio, member.userId);
 
   if (departure.balance <= 0) await voidPendingInvoices(tx, member.orgId, folio.id);

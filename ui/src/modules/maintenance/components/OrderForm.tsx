@@ -51,7 +51,7 @@ const PlannedRows = ({ order }: { order?: OrderRecord }) => {
   );
 };
 
-const Fields = ({ order }: { order?: OrderRecord }) => {
+const Fields = ({ order, propertyId }: { order?: OrderRecord; propertyId: string | undefined }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -84,7 +84,13 @@ const Fields = ({ order }: { order?: OrderRecord }) => {
         options={PRIORITIES}
         defaultValue={order?.priority ?? 'normal'}
       />
-      <MemberField label={t('Assignee')} name="assigneeId" defaultValue={order?.assigneeId} />
+      <MemberField
+        label={t('Assignee')}
+        name="assigneeId"
+        defaultValue={order?.assigneeId}
+        propertyId={propertyId}
+        work="maintenance"
+      />
       <PlannedRows order={order} />
     </>
   );
@@ -100,7 +106,7 @@ export const ChangeForm = ({ order, done }: { order: OrderRecord; done: () => vo
       pending={update.isPending}
       error={update.error}
     >
-      <Fields order={order} />
+      <Fields order={order} propertyId={order.propertyId} />
     </PanelForm>
   );
 };
@@ -151,7 +157,7 @@ const NewOrderForm = ({
           onChange={setRoom}
         />
       )}
-      <Fields />
+      <Fields propertyId={current} />
       {room && (
         <RowSwitch
           label={t('maintenance-block-bookings', 'Block room bookings')}

@@ -9,7 +9,7 @@ import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { postItems, roomCharges } from '#/modules/folios/models/model.ts';
 import { roomFolioOf } from '#/modules/folios/services/groups.ts';
 import { balanceChanged } from '#/modules/folios/services/balances.ts';
-import { createTask } from '#/modules/housekeeping/models/model.ts';
+import { cleanAfterDeparture } from '#/modules/housekeeping/services/afterDeparture.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import { loadRatePlan, quote } from '#/modules/rates/services/quote.ts';
 import { lockReservation, reservationColumns } from '#/modules/reservations/models/model.ts';
@@ -89,13 +89,7 @@ const move = writes(PERMISSIONS.stayManage)
 
     await changeRoomStatus(tx, member, previous, { status: 'vacant_dirty', reason });
     await changeRoomStatus(tx, member, room, { status: 'occupied', reason });
-    await createTask(tx, member, {
-      propertyId: stay.propertyId,
-      roomId: previous.id,
-      roomNumber: previous.number,
-      type: 'checkout',
-      stayId: stay.id,
-    });
+    await cleanAfterDeparture(tx, member, { room: previous, stayId: stay.id });
     await publishEvent(tx, {
       orgId: member.orgId,
       propertyId: stay.propertyId,

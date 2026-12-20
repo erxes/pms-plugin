@@ -1,4 +1,4 @@
-import { memberQueries, orpc as coreOrpc } from '@erxes/core-contract/client';
+import { orpc as coreOrpc } from '@erxes/core-contract/client';
 import { IconUsers } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import {
@@ -18,13 +18,14 @@ import { Section } from '@/settings/components/form/Section.tsx';
 import { GuestMessages } from './GuestMessages.tsx';
 import { GROUPS, META } from '@/settings/constants/noticeMeta.ts';
 import type { NoticeRule, SettingsValues } from '@/settings/types/settings.ts';
+import { pmsMembers } from '~/lib/members.ts';
 
 const useRoles = () => useQuery(coreOrpc.roles.list.queryOptions()).data?.data ?? [];
 
 const useSummary = (rule: NoticeRule) => {
   const { t } = useTranslation('pms');
   const roles = useRoles();
-  const members = useMembersById(rule.userIds, memberQueries);
+  const members = useMembersById(rule.userIds, pmsMembers);
   const meta = META[rule.notice];
 
   const parts = [
@@ -53,7 +54,7 @@ const Recipients = ({
 }) => {
   const { t } = useTranslation('pms');
   const roles = useRoles();
-  const members = useMemberOptions(memberQueries, true, rule.userIds);
+  const members = useMemberOptions(pmsMembers, true, rule.userIds);
   const summary = useSummary(rule);
   const meta = META[rule.notice];
 
