@@ -9,6 +9,7 @@ import { recordAudit } from '#/db/outbox.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import { PAYMENT_METHODS } from '#/db/schema/property.ts';
 import { callsCore, writes } from '#/orpc.ts';
+import { logger } from '#/runtime/logger.ts';
 import { Currency, Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import {
   assertOpen,
@@ -25,7 +26,7 @@ import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
-import { paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
+import { issuesReceipts, paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
 import { recordForeignCash } from '../services/foreign.ts';
 import { foreignCashProcedures } from './foreignCash.ts';
@@ -33,6 +34,8 @@ import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
 
 const PaymentRequest = FolioPayment.extend({
+  /** The gateway core made the invoice at, so the desk can tell its test gateway apart. */
+  gatewayId: Id.nullable(),
   qrImage: z.string().nullable(),
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
@@ -98,7 +101,7 @@ const request = callsCore(PERMISSIONS.paymentManage)
 
     const payment = await withOrg(member.orgId, (tx) => saveInvoice(tx, member, folio.id, invoice));
 
-    return { ...payment, ...payable(invoice) };
+    return { ...payment, ...payable(invoice), gatewayId: invoice.gatewayId };
   });
 
 /** Core refuses a receipt on the property's eBarimt config while it is turned off. */
@@ -113,7 +116,18 @@ const configOffFailed = (error: unknown): never => {
   throw error;
 };
 
-const record = writes(PERMISSIONS.paymentManage)
+/**
+ * Whether core issues the folio's receipts; when core can't say, the payment is still taken and
+ * its receipt queued, so the job asks again.
+ */
+const issuesReceiptsOrAsk = (orgId: string, folioId: string) =>
+  issuesReceipts(orgId, folioId).catch((error: unknown) => {
+    logger.warn({ err: error, orgId, folioId }, 'could not read the eBarimt config for a payment');
+
+    return true;
+  });
+
+const record = callsCore(PERMISSIONS.paymentManage)
   .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
@@ -134,8 +148,12 @@ const record = writes(PERMISSIONS.paymentManage)
     }),
   )
   .output(FolioPayment)
-  .handler(
-    async ({ input: { folioId, currency, change, ...payment }, context: { tx, member } }) => {
+  .handler(async ({ input: { folioId, currency, change, ...payment }, context: { member } }) => {
+    // Asked of core before the folio is locked: without an eBarimt config no receipt is queued.
+    const issues =
+      currency === undefined ? await issuesReceiptsOrAsk(member.orgId, folioId) : false;
+
+    return withOrg(member.orgId, async (tx) => {
       const folio = await lockFolio(tx, folioId);
       const shift = await requireShift(tx, member, folio.propertyId);
 
@@ -143,7 +161,7 @@ const record = writes(PERMISSIONS.paymentManage)
         // Change is only counted for foreign cash; in our currency the net amount is recorded.
         if (change > 0) throw fail('CHANGE_TOO_MUCH', 'Record the net amount instead', { max: 0 });
 
-        return recordPayment(tx, member, folio, payment, { shift });
+        return recordPayment(tx, member, folio, payment, { shift, issues });
       }
 
       if (payment.method !== 'cash') {
@@ -151,8 +169,8 @@ const record = writes(PERMISSIONS.paymentManage)
       }
 
       return recordForeignCash(tx, member, folio, { ...payment, currency, change }, { shift });
-    },
-  );
+    });
+  });
 
 const cancelRecorded = writes(PERMISSIONS.paymentManage)
   .use(ofRecord('payment', 'paymentId'))

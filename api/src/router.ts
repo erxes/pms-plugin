@@ -72,6 +72,7 @@ import { serviceProcedures } from '#/modules/services/procedures/menu.ts';
 import { serviceOrderProcedures } from '#/modules/services/procedures/orders.ts';
 import { checkIn } from '#/modules/stays/services/checkIn.ts';
 import { checkOut } from '#/modules/stays/services/checkOut.ts';
+import { checkOutQuote } from '#/modules/stays/services/checkOutQuote.ts';
 import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
 import { waitingProcedures } from '#/modules/waiting/procedures/waiting.ts';
 import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
@@ -118,7 +119,7 @@ export const router = {
     ...importProcedures,
     ...historyProcedures,
   },
-  stay: { ...stayProcedures, ...groupStayProcedures, checkIn, checkOut },
+  stay: { ...stayProcedures, ...groupStayProcedures, checkIn, checkOut, checkOutQuote },
   housekeeping: housekeepingProcedures,
   maintenance: maintenanceProcedures,
   service: serviceProcedures,

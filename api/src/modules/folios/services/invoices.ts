@@ -7,7 +7,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { CORE_ACTOR } from '#/db/outbox.ts';
 import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { logger } from '#/runtime/logger.ts';
-import { closeAfterPayment } from './groups.ts';
+import { closeIfFinished } from './groups.ts';
 import { announcePayment } from './announce.ts';
 import { folioColumns, type FolioRow, lockFolio, paymentColumns } from '../models/model.ts';
 import { balanceChanged, totalOf } from './balances.ts';
@@ -156,8 +156,8 @@ export const syncInvoice = async (
     // Paid in full: any other invoice asked for the same debt must stop taking money.
     if (payment.status === 'paid' && balance <= 0) await voidPendingInvoices(tx, orgOf, folio.id);
 
-    // A walk-in bill has no stay to end: it closes once it is paid.
-    await closeAfterPayment(tx, folio, actorUserId);
+    // Paid or paid back to zero, a walk-in bill or an ended stay's folio closes.
+    await closeIfFinished(tx, folio, actorUserId);
 
     await announcePayment(tx, folio, payment, {
       orgId: orgOf,

@@ -6,7 +6,7 @@ import {
   receiptStateOf,
   receiptStatesOf,
 } from '@/folios/utils/receiptStates.ts';
-import { cash, facts, receipt, retry, SOON } from './receiptFixtures.ts';
+import { cash, facts, NO_CONFIG, receipt, retry, SOON } from './receiptFixtures.ts';
 
 /** The confirmation just took `pay-1`, the server having first answered at `since`. */
 const awaited = (since: number | null, issues?: boolean) => ({
@@ -115,5 +115,25 @@ describe('a QR payment confirmed as paid', () => {
         kind: 'issuing',
       });
     }
+  });
+
+  it('says at once that no eBarimt config is on for a cash payment asked for anyway', () => {
+    const taken = cash();
+
+    expect(receiptStateOf(taken, facts([], { awaited: awaited(SOON, false) }))).toEqual(
+      retry(NO_CONFIG),
+    );
+
+    // Core issues it, or it is not known yet: it is on its way.
+    for (const issues of [true, undefined]) {
+      expect(receiptStateOf(taken, facts([], { awaited: awaited(SOON, issues) }))).toEqual({
+        kind: 'issuing',
+      });
+    }
+
+    // Only the payments this screen took are told so.
+    expect(
+      receiptStateOf(cash({ id: 'pay-9' }), facts([], { awaited: awaited(SOON, false) })),
+    ).toEqual({ kind: 'issuing' });
   });
 });
