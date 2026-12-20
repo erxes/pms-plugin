@@ -8,12 +8,20 @@ import { publishEvent, recordAudit } from '#/db/outbox.ts';
 import { type ChecklistLine, housekeepingTasks } from '#/db/schema/operations.ts';
 import { rooms, roomTypes } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const { orgId, ...columns } = getTableColumns(housekeepingTasks);
 
 export const taskColumns = columns;
 
 export type TaskRow = Omit<typeof housekeepingTasks.$inferSelect, 'orgId'>;
+
+const TASK_SUMMARIES = {
+  checkout: 'Housekeeping: checkout for room {{room}}',
+  stayover: 'Housekeeping: stayover for room {{room}}',
+  deep_clean: 'Housekeeping: deep clean for room {{room}}',
+  touch_up: 'Housekeeping: touch up for room {{room}}',
+} as const satisfies Record<TaskRow['type'], string>;
 
 export const Checklist = z
   .array(z.object({ label: z.string().trim().min(1).max(200), done: z.boolean().default(false) }))
@@ -101,7 +109,7 @@ export const createTask = async (tx: Tx, member: Actor, request: TaskRequest) =>
       assigneeId: task.assigneeId,
       dueAt: task.dueAt?.toISOString() ?? null,
     },
-    summary: `Housekeeping: ${task.type.replace('_', ' ')} for room ${roomNumber}`,
+    summary: summary(TASK_SUMMARIES[task.type], { room: roomNumber }),
     actorUserId: member.userId,
   });
 

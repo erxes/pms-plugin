@@ -27,6 +27,7 @@ import { NoteText } from '#/modules/notes/models/model.ts';
 import { CHECK_IN_NOTE_MAX, CHECK_IN_PREFIX } from '#/modules/notes/rules/limits.ts';
 import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { Stay, stayColumns } from '../models/model.ts';
+import { roomCause, summary, folioReason } from '#/manifest/summaries.ts';
 
 export const assertReady = async (tx: Tx, room: RoomRow, today: string) => {
   const { state } = await roomWithState(tx, room.id, today);
@@ -180,7 +181,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   });
   await changeRoomStatus(tx, member, room, {
     status: 'occupied',
-    reason: `Check-in ${reservation.number}`,
+    cause: roomCause('is occupied: Check-in {{number}}', { number: reservation.number }),
   });
 
   const folio = await roomFolioOf(tx, reservation);
@@ -198,7 +199,7 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
   );
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: 'Room charges posted at check-in',
+    reason: folioReason('Room charges posted at check-in', {}),
     actorUserId: member.userId,
   });
   await publishEvent(tx, {
@@ -219,7 +220,10 @@ const arrive = async (tx: Tx, member: PluginMember, arrival: Arrival) => {
       early: arrival.early,
       checkedInAt: stay.checkedInAt.toISOString(),
     },
-    summary: `Checked in to room ${room.number} (${reservation.number})`,
+    summary: summary('Checked in to room {{room}} ({{number}})', {
+      room: room.number,
+      number: reservation.number,
+    }),
     actorUserId: member.userId,
   });
 

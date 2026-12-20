@@ -25,6 +25,7 @@ import {
 } from '../models/model.ts';
 import { complete, inspect, reopen } from '../services/cleaning.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const create = callsCore(PERMISSIONS.housekeepingManage)
   .use(ofRecord('room', 'roomId'))
@@ -96,7 +97,7 @@ const assignLocked = async (
         priority: task.priority,
         assigneeId: task.assigneeId,
       },
-      summary: 'Housekeeping task assigned',
+      summary: summary('Housekeeping task assigned', {}),
       actorUserId: member.userId,
     });
   }

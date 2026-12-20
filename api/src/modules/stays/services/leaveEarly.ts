@@ -20,6 +20,7 @@ import { shortened } from '#/modules/rates/utils/pricing.ts';
 import type { ReservationRow } from '#/modules/reservations/models/model.ts';
 import { feeForDropped, postFee } from '#/modules/reservations/services/terms.ts';
 import { earlyDepartureDay } from '../rules/departure.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 interface Leaving {
   reservation: ReservationRow;
@@ -91,7 +92,14 @@ export const leaveEarly = async (tx: Tx, member: PluginMember, leaving: Leaving)
     .set({ checkOut: departure, price, totalAmount: price.total })
     .where(eq(reservations.id, reservation.id));
   await inOrder(bills.values(), (bill) =>
-    balanceChanged(tx, bill, { orgId: member.orgId, reason, actorUserId: member.userId }),
+    balanceChanged(tx, bill, {
+      orgId: member.orgId,
+      reason: folioReason('Left on {{date}}, before {{checkOut}}', {
+        date: today,
+        checkOut: reservation.checkOut,
+      }),
+      actorUserId: member.userId,
+    }),
   );
   await recordAudit(tx, {
     orgId: member.orgId,

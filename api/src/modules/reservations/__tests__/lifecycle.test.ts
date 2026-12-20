@@ -68,12 +68,15 @@ describe('ending a reservation', () => {
     const place = await hotel(client, 1);
     const reservation = await client.reservation.create({ ...stayOf(place, 0, 2), confirm: true });
 
-    await client.reservation.noShow({ id: reservation.id });
+    const ended = await client.reservation.noShow({ id: reservation.id });
+    const event = await endedEvent(org, 'pms.reservation.no_show');
 
-    expect(await endedEvent(org, 'pms.reservation.no_show')).toMatchObject({
-      summary: `Reservation ${reservation.number} did not arrive: The guest did not arrive`,
-      payload: { reason: 'The guest did not arrive', fee: NIGHT, refundDue: 0 },
+    expect(ended.cancelReason).toBeNull();
+    expect(event).toMatchObject({
+      summary: `Reservation ${reservation.number} did not arrive`,
+      payload: { fee: NIGHT, refundDue: 0 },
     });
+    expect(event?.payload).not.toHaveProperty('reason');
     expect(
       (await auditEntriesOf(org)).find((entry) => entry.action === 'pms.reservation.no_show'),
     ).toMatchObject({ changes: { from: 'confirmed', fee: NIGHT } });

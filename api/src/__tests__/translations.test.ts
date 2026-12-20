@@ -46,12 +46,15 @@ describe('manifest translations', () => {
   it('gives Mongolian for every text core shows from the manifest', async () => {
     const manifest = await declared();
     const { NOTICE_TEXTS } = await import('#/manifest/translations.ts');
+    const { SUMMARY_TEXTS } = await import('#/manifest/summaries.ts');
     const mn = manifest.translations?.mn ?? {};
     const texts = [...new Set(shownTexts(manifest).filter(Boolean))];
 
     expect(texts.filter((text) => !mn[text])).toEqual([]);
     expect(
-      Object.keys(mn).filter((text) => !texts.includes(text) && !(text in NOTICE_TEXTS)),
+      Object.keys(mn).filter(
+        (text) => !texts.includes(text) && !(text in NOTICE_TEXTS) && !(text in SUMMARY_TEXTS),
+      ),
     ).toEqual([]);
   });
 
@@ -63,13 +66,14 @@ describe('manifest translations', () => {
     ).toEqual([]);
   });
 
-  it('says each notification in Mongolian with the same values filled in', async () => {
+  it('says each notification and timeline line in Mongolian with the same values filled in', async () => {
     const mn = (await declared()).translations?.mn ?? {};
     const { NOTICE_TEXTS } = await import('#/manifest/translations.ts');
+    const { SUMMARY_TEXTS } = await import('#/manifest/summaries.ts');
 
     expect(mn['New reservation {{number}}']).toBe('Шинэ захиалга {{number}}');
     expect(
-      Object.keys(NOTICE_TEXTS).filter(
+      [...Object.keys(NOTICE_TEXTS), ...Object.keys(SUMMARY_TEXTS)].filter(
         (english) => placeholders(english) !== placeholders(mn[english] ?? ''),
       ),
     ).toEqual([]);

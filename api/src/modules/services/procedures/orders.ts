@@ -22,7 +22,7 @@ import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
   acceptOrder,
   assertIn,
-  labelOf,
+  summaryOf,
   loadService,
   lockOrder,
   orderColumns,
@@ -222,7 +222,7 @@ const complete = writes(PERMISSIONS.serviceWork)
       ...event,
       type: 'pms.service.done',
       payload: { ...facts, amount: item.amount, doneAt: done.doneAt?.toISOString() ?? null },
-      summary: labelOf(done),
+      summary: summaryOf(done),
     });
 
     return done;

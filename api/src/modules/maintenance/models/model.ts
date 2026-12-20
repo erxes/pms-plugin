@@ -13,6 +13,7 @@ import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Day, Id, Short, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { type Assignee, assertAssignable } from '#/modules/access/services/access.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const { orgId, ...columns } = getTableColumns(maintenanceOrders);
 
@@ -118,7 +119,10 @@ export const createOrder = async (
       outOfOrder: order.outOfOrder,
       assigneeId: order.assigneeId,
     },
-    summary: `Maintenance ${order.number}: ${order.description.slice(0, 150)}`,
+    summary: summary('Maintenance {{number}}: {{description}}', {
+      number: order.number,
+      description: order.description.slice(0, 150),
+    }),
     actorUserId: member.userId,
   });
 

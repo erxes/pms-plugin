@@ -5,6 +5,7 @@ import { publishChange, recordAudit } from '#/db/outbox.ts';
 import { ratePlans, rates } from '#/db/schema/rates.ts';
 import { found } from '#/lib/errors.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 /**
  * The plan a new room type's first price goes in: the property's oldest plan with its own prices,
@@ -39,7 +40,7 @@ const planFor = async (tx: Tx, member: PluginMember, propertyId: string) => {
   await publishChange(tx, member, {
     entityType: 'rate_plan',
     entityId: created.id,
-    summary: `${created.name} was added`,
+    summary: summary('{{name}} was added', { name: created.name }),
   });
 
   return created;
@@ -70,7 +71,7 @@ export const addOpeningPrice = async (
   await publishChange(tx, member, {
     entityType: 'rate_plan',
     entityId: plan.id,
-    summary: `Prices of ${plan.name} were changed`,
+    summary: summary('Prices of {{plan}} were changed', { plan: plan.name }),
     changes: { added },
   });
 };

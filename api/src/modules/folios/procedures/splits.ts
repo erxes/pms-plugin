@@ -23,6 +23,8 @@ import {
 import { audit, changed, loadItem } from './charges.ts';
 
 import { lockReservation } from '#/modules/reservations/models/model.ts';
+import { folioReason } from '#/manifest/summaries.ts';
+import { lineChanged } from '../services/reasons.ts';
 
 // Checkout locks reservations before discovering their folios. Take the same lock before
 // adding a folio or changing the route owner, even when the caller names a split.
@@ -167,7 +169,7 @@ const updateSplit = writes(PERMISSIONS.folioAdjust)
     await claim(tx, updated, routes);
 
     if (updated.payerId !== folio.payerId)
-      await changed(tx, member, updated, 'Folio payer changed');
+      await changed(tx, member, updated, folioReason('Folio payer changed', {}));
     await audit(tx, member, {
       folio: updated,
       action: 'pms.folio.split_updated',
@@ -311,8 +313,8 @@ const transfer = writes(PERMISSIONS.folioAdjust)
         )
       : await movePart(tx, member, item, { to, amount });
 
-    await changed(tx, member, from, `${item.description} moved to ${to.number}`);
-    await changed(tx, member, to, `${item.description} moved from ${from.number}`);
+    await changed(tx, member, from, lineChanged(item, ' moved to {{to}}', { to: to.number }));
+    await changed(tx, member, to, lineChanged(item, ' moved from {{from}}', { from: from.number }));
     await audit(tx, member, {
       folio: from,
       action: 'pms.folio.item_transferred',

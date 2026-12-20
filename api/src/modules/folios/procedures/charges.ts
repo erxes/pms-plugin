@@ -28,6 +28,8 @@ import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { type FolioReason, folioReason } from '#/manifest/summaries.ts';
+import { lineChanged } from '../services/reasons.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -46,7 +48,7 @@ export const audit = (
     changes: entry.changes,
   });
 
-export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: string) =>
+export const changed = (tx: Tx, member: PluginMember, folio: FolioRow, reason: FolioReason) =>
   balanceChanged(tx, folio, { orgId: member.orgId, reason, actorUserId: member.userId });
 
 const ChargeInput = Within.extend({
@@ -158,7 +160,7 @@ export const postCharge = async (
     { ...charge, ...priced(rules, quantity, priceIn(folio)), serviceDate },
   ]);
 
-  await changed(tx, member, folio, `${charge.description} added`);
+  await changed(tx, member, folio, folioReason('{{line}} added', { line: charge.description }));
 
   return found(item, 'charge');
 };
@@ -221,7 +223,12 @@ export const postAdjustment = async (
     },
   ]);
 
-  await changed(tx, member, folio, `${input.description} (${input.kind})`);
+  await changed(
+    tx,
+    member,
+    folio,
+    folioReason(`{{line}} (${input.kind})`, { line: input.description }),
+  );
   await audit(tx, member, {
     folio,
     action: 'pms.folio.adjusted',
@@ -280,7 +287,7 @@ export const voidCharge = async (
 
   const [voided] = await voidItems(tx, member, { itemIds: [item.id], reason: input.reason });
 
-  await changed(tx, member, folio, `${item.description} voided`);
+  await changed(tx, member, folio, lineChanged(item, ' voided'));
   await audit(tx, member, {
     folio,
     action: 'pms.folio.item_voided',

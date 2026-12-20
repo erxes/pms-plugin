@@ -22,6 +22,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { get, list } from '../queries/list.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertAssignable, assigneeOf } from '#/modules/access/services/access.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const save = async (tx: Tx, id: string, fields: Partial<typeof maintenanceOrders.$inferInsert>) =>
   found(
@@ -126,7 +127,7 @@ const update = callsCore(PERMISSIONS.maintenanceManage)
             priority: order.priority,
             assigneeId: order.assigneeId,
           },
-          summary: `Maintenance ${order.number} assigned`,
+          summary: summary('Maintenance {{number}} assigned', { number: order.number }),
           actorUserId: member.userId,
         });
       }
@@ -219,7 +220,7 @@ const complete = writes(PERMISSIONS.maintenanceWork)
         costReference: done.costReference,
         completedAt: done.completedAt?.toISOString() ?? null,
       },
-      summary: `Maintenance ${done.number} completed`,
+      summary: summary('Maintenance {{number}} completed', { number: done.number }),
       actorUserId: member.userId,
     });
 

@@ -8,6 +8,7 @@ import { OPEN_ORDER_STATUSES, serviceOrders, services } from '#/db/schema/servic
 import { fail, found } from '#/lib/errors.ts';
 import { TimeOfDay } from '#/lib/validation.ts';
 import { DescribedTranslations } from '#/lib/translations.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const { orgId, syncedAt, ...columns } = getTableColumns(services);
 
@@ -91,9 +92,13 @@ export const saveOrder = async (
     'service_order',
   );
 
-/** How an order reads in summaries and refusals: `Massage ×2`. */
+/** How an order reads in notices and refusals: `Massage ×2`. */
 export const labelOf = (order: Pick<OrderRow, 'name' | 'quantity'>) =>
   `${order.name} ×${order.quantity}`;
+
+/** How an order reads on core's timeline: `Massage ×2`. */
+export const summaryOf = (order: Pick<OrderRow, 'name' | 'quantity'>) =>
+  summary('{{service}} ×{{quantity}}', { service: order.name, quantity: order.quantity });
 
 export const assertIn = (order: OrderRow, statuses: readonly OrderRow['status'][]) => {
   if (!statuses.includes(order.status)) {

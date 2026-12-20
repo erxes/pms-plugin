@@ -37,6 +37,7 @@ import {
 import { assertCurrencyFree, assertNothingAhead } from '../rules/guards.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
 import { countsOf, roomCountsBy } from '#/modules/properties/queries/roomCounts.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -228,7 +229,7 @@ const create = callsCore(PERMISSIONS.propertyManage)
       await publishChange(tx, member, {
         entityType: 'property',
         entityId: made.id,
-        summary: `${made.name} was added`,
+        summary: summary('{{name}} was added', { name: made.name }),
       });
 
       return {
@@ -277,7 +278,7 @@ const update = writes(PERMISSIONS.propertyManage)
     await publishChange(tx, member, {
       entityType: 'property',
       entityId: property.id,
-      summary: `${property.name} was changed`,
+      summary: summary('{{name}} was changed', { name: property.name }),
       changes: fields,
     });
 
@@ -318,7 +319,9 @@ const setArchived = writes(PERMISSIONS.propertyManage)
     await publishChange(tx, member, {
       entityType: 'property',
       entityId: property.id,
-      summary: `${property.name} was ${input.archived ? 'archived' : 'restored'}`,
+      summary: summary(input.archived ? '{{name}} was archived' : '{{name}} was restored', {
+        name: property.name,
+      }),
       changes: { status: property.status },
     });
 

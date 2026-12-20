@@ -6,7 +6,8 @@ import { amount, day, folioFacts, reservationFacts, stayLine } from '../queries/
 import { Facts, type Message, type NoticeEvent } from '../types/model.ts';
 import type { NoticeKey } from '../rules/notices.ts';
 import { channelMessage } from './channelMessages.ts';
-import { type NoticeText, said, type Values } from './words.ts';
+import type { Values } from '#/lib/sentences.ts';
+import { type NoticeText, said } from './words.ts';
 import { serviceMessage, workMessage } from './workMessages.ts';
 
 const CREATED: Record<(typeof CHANNELS)[number], NoticeText> = {

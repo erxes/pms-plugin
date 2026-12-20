@@ -14,6 +14,7 @@ import { type AccountRow, accountColumns, accountOf, reportState } from './accou
 import { queuePush } from './hook.ts';
 import { failureOf, logMessage } from './messages.ts';
 import { type Link, takeRevision } from './take.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 /** How long pushes may fail before the connection is called failing. */
 const FAILING_AFTER_MS = 30 * 60_000;
@@ -90,7 +91,9 @@ const flagFailing = async (tx: Tx, orgId: string) => {
         propertyId: connection.propertyId,
         error: connection.lastError ?? '',
       },
-      summary: `${nameOf.get(connection.propertyId) ?? ''}: the channel manager has failed for 30 minutes`,
+      summary: summary('{{property}}: the channel manager has failed for 30 minutes', {
+        property: nameOf.get(connection.propertyId) ?? '',
+      }),
       actorUserId: CHANNEL_ACTOR,
     }),
   );

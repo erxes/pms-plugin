@@ -13,6 +13,7 @@ import { folioColumns, type FolioRow, lockFolio, paymentColumns } from '../model
 import { balanceChanged, totalOf } from './balances.ts';
 import { found } from '#/lib/errors.ts';
 import { countGatewayChange } from '#/modules/shifts/services/shifts.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 // Core's gateway invoices on a folio: asking for one, keeping it, and following what core says of it.
 
@@ -148,7 +149,7 @@ export const syncInvoice = async (
 
     const { balance } = await balanceChanged(tx, folio, {
       orgId: orgOf,
-      reason: `Payment ${payment.status}`,
+      reason: folioReason(`Payment ${payment.status}`, {}),
       actorUserId,
       dedupeKey: `payment:${payment.id}:${payment.status}:${payment.paidAmount}:${payment.refundedAmount}`,
     });

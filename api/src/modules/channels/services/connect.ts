@@ -19,6 +19,7 @@ import { type AccountRow, accountOf, asked, loadAccount } from './accounts.ts';
 import { loadConnection } from './connections.ts';
 import { logMessage } from './messages.ts';
 import { activeChannelCodes } from './otas.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 export interface Connecting {
   propertyId: string;
@@ -277,7 +278,9 @@ const save = (member: PluginMember, saved: Saved) =>
       entityType: 'channel',
       entityId: id,
       payload: { connectionId: id, propertyId: property.id, adapter: account.adapter },
-      summary: `${property.name} connected to the channel manager`,
+      summary: summary('{{property}} connected to the channel manager', {
+        property: property.name,
+      }),
       actorUserId: userId,
     });
 

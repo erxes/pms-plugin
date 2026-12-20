@@ -23,6 +23,7 @@ import { runsOf } from './runs.ts';
 import { type ConnectionRow, connectionAt } from './connections.ts';
 import { queuePush } from './hook.ts';
 import { logMessage } from './messages.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const PushJob = z.object({ connectionId: z.string().min(1) });
 
@@ -208,8 +209,13 @@ const fell = async (push: Push, sent: Sent, propertyName: string) => {
       entityId: connection.id,
       payload: { connectionId: connection.id, propertyId: connection.propertyId, error },
       summary: dead
-        ? `${propertyName}: PMS stopped sending to the channel manager after ${failures} failed tries`
-        : `${propertyName}: the channel manager refused PMS's key`,
+        ? summary(
+            '{{property}}: PMS stopped sending to the channel manager after {{failures}} failed tries',
+            { property: propertyName, failures },
+          )
+        : summary("{{property}}: the channel manager refused PMS's key", {
+            property: propertyName,
+          }),
       actorUserId: CHANNEL_ACTOR,
     });
   }

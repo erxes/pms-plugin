@@ -16,6 +16,7 @@ import { connectionAt } from './connections.ts';
 import { channelMember } from './member.ts';
 import { failureOf, logMessage } from './messages.ts';
 import { bookerOf, loadBooking, type StoredBooking, storeRevision } from './revisions.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 /** Where a revision goes: the connection that sells the property, and the key it sells with. */
 export interface Link {
@@ -92,7 +93,7 @@ const flag = async (tx: Tx, link: Seller, row: StoredBooking, issue: BookingIssu
       otaReference: row.otaReference,
       issue: issue.message,
     },
-    summary: `Booking ${nameOf(row)} from ${ota} needs attention: ${issue.message}`,
+    summary: summary('Booking {{guest}} from {{ota}} needs attention', { guest: nameOf(row), ota }),
     dedupeKey: `needs_attention:${row.id}:${row.revisionId}`,
   });
   await logMessage(tx, link.orgId, link.connectionId, {
