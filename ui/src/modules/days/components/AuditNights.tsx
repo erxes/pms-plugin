@@ -105,13 +105,22 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
   const wrong = rows.filter((night) => night.status !== 'posted').length;
   const canPost = !audit.close && can('pms.folio.charge');
 
+  const overstayed = audit.checks.some(
+    (check) => check.kind === 'pending_departures' && check.count > 0,
+  );
+
   return (
     <Group title={t('audit-nights', 'Room charges')} count={wrong} icon={IconBed}>
       <ErrorText error={nights.error} />
       {nights.isPending && <Skeleton className="m-4 h-16" />}
       {nights.data && rows.length === 0 && (
         <p className="p-4 text-sm text-muted-foreground">
-          {t('audit-no-nights', 'No room was occupied this night.')}
+          {overstayed
+            ? t(
+                'audit-no-nights-overstayed',
+                'No booked night to charge. Guests past their departure have no rate for this night: check them out or extend the stay above.',
+              )
+            : t('audit-no-nights', 'No room was occupied this night.')}
         </p>
       )}
       {rows.length > 0 && (
