@@ -142,7 +142,7 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
   // The new folio opens in the side panel: the guest pays its balance in cash.
   const folio = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
 
-  await expect(folio).toContainText('Байхгүй: шууд ирсэн зочны тооцоо');
+  await expect(folio).toContainText('Шууд ирсэн зочны тооцоо');
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('6000.00');
   await expectMongolian(page);

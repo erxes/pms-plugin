@@ -78,7 +78,7 @@ const BehindNotice = ({ audit, onPick }: { audit: Audit; onPick: (day: string) =
   if (audit.behind === 0) return null;
 
   return (
-    <Alert variant="warning">
+    <Alert>
       <IconCalendarExclamation aria-hidden />
       <Alert.Title>
         {t('audit-behind', 'The business date is {{count}} days behind', { count: audit.behind })}

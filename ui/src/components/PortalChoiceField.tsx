@@ -160,8 +160,9 @@ export const PortalChoiceField = ({
       >
         {KINDS.filter((kind) => allowNone || kind !== 'none').map((kind) => (
           <ChoiceboxGroup.Item key={kind} value={kind}>
-            <span className="text-sm font-medium">{choices[kind].name}</span>
-            <span className="text-xs text-muted-foreground">{choices[kind].hint}</span>
+            <span className="block text-sm font-semibold">{choices[kind].name}</span>
+            {/* Takes the tile's colour, which keeps its contrast when the tile is chosen. */}
+            <span className="block text-xs font-normal">{choices[kind].hint}</span>
           </ChoiceboxGroup.Item>
         ))}
       </ChoiceboxGroup>

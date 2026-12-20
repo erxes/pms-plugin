@@ -37,6 +37,7 @@ const PAGES = [
   'calendar',
   'reservations',
   'front-desk',
+  'approvals',
   'night-audit',
   'guests',
   'housekeeping',
@@ -51,6 +52,7 @@ const PAGES = [
   'folios',
   'channels',
   'reports',
+  'audit',
   'settings',
 ].map((path) => `/pms/${path}`);
 

@@ -66,12 +66,12 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
 
   return [
     moreColumn<ReservationTagged>(onOpen),
-    col('name', t('Number'), FIELD_ICONS.number, 84, (row) => (
+    col('name', t('Number'), FIELD_ICONS.number, 72, (row) => (
       <TextCell>
         <RowButton onClick={() => onOpen(row.id)}>{row.number}</RowButton>
       </TextCell>
     )),
-    col('guest', t('Guest'), FIELD_ICONS.guests, 120, (row) => (
+    col('guest', t('Guest'), FIELD_ICONS.guests, 104, (row) => (
       <TextCell>
         <BookingGuest row={row} />
       </TextCell>
@@ -82,7 +82,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
         <span className="block text-xs text-muted-foreground">{row.roomTypeName}</span>
       </TextCell>
     )),
-    col('stay', t('Stay'), FIELD_ICONS.date, 100, (row) => (
+    col('stay', t('Stay'), FIELD_ICONS.date, 92, (row) => (
       <TextCell>
         <Stay checkIn={row.checkIn} checkOut={row.checkOut} />
       </TextCell>
@@ -93,10 +93,10 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Reservat
     col('channel', t('Channel'), FIELD_ICONS.type, 70, (row) => (
       <TextCell>{row.ota ? otaName(row.ota) : valueName(row.channel)}</TextCell>
     )),
-    col('status', t('Status'), FIELD_ICONS.status, 130, (row) => (
+    col('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={shownStatus(row)} />
     )),
-    col('total', t('Total'), FIELD_ICONS.amount, 100, (row) => (
+    col('total', t('Total'), FIELD_ICONS.amount, 96, (row) => (
       <TextCell align="end">
         <Money amount={row.totalAmount} currency={row.currency} />
       </TextCell>

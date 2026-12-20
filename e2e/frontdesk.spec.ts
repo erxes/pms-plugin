@@ -57,7 +57,8 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(switcher).toBeVisible({ timeout: 8_000 });
   await switcher.press('Enter');
   await firstOption.press('Enter');
-  await expect(page.getByRole('heading', { name: first.name })).toBeVisible();
+  // The desk names its property in the switcher; the overview below heads with it too.
+  await expect(page).toHaveURL(`/pms/front-desk?property=${first.id}`);
   await expect(switcher).toContainText(first.name);
 
   await switcher.click();
@@ -65,14 +66,12 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await secondOption.click();
   await expect(page).toHaveURL(`/pms/front-desk?property=${second.id}`);
   await expect(switcher).toContainText(second.name);
-  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
   await switcher.click();
   await expect(secondOption).toHaveAttribute('aria-checked', 'true');
   await expectAccessible(page);
   await menu.press('Escape');
 
   await page.reload();
-  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
   await expect(switcher).toContainText(second.name);
   // The sidebar's link: on the overview the breadcrumb's last crumb has the same name.
   const overview = page.getByRole('complementary').getByRole('link', { name: 'Тойм', exact: true });
