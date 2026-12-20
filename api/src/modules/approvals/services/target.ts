@@ -8,7 +8,12 @@ import { folioItems, folioPayments } from '#/db/schema/folios.ts';
 import { found, fail } from '#/lib/errors.ts';
 import { MISSING, propertyOfRecord, type OwnedKind } from '#/modules/access/records.ts';
 import { latestClose } from '#/modules/days/services/audit.ts';
-import { loadPayment, lockFolio } from '#/modules/folios/models/model.ts';
+import {
+  type FolioPaymentRow,
+  type FolioRow,
+  loadPayment,
+  lockFolio,
+} from '#/modules/folios/models/model.ts';
 import { loadItem } from '#/modules/folios/procedures/charges.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { linesOf, lockOpenCheck } from '#/modules/restaurant/models/model.ts';
@@ -17,6 +22,25 @@ import type { ApprovalAction } from './actions.ts';
 
 const revision = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+// A refund, void or adjustment depends on the folio's state and the payments' money, never on
+// what moves on its own while a request waits: the eBarimt receipt answering, a timestamp, or the
+// running total of reductions taken without approval.
+const folioState = ({ id, status, currency }: FolioRow) => ({ id, status, currency });
+
+const paymentMoney = {
+  id: folioPayments.id,
+  folioId: folioPayments.folioId,
+  method: folioPayments.method,
+  status: folioPayments.status,
+  amount: folioPayments.amount,
+  paidAmount: folioPayments.paidAmount,
+  refundedAmount: folioPayments.refundedAmount,
+  currency: folioPayments.currency,
+  foreignAmount: folioPayments.foreignAmount,
+  foreignRefunded: folioPayments.foreignRefunded,
+  rate: folioPayments.rate,
+} satisfies Partial<Record<keyof FolioPaymentRow, unknown>>;
 
 // Check access before loading balances or reporting anything about the target's state.
 export const targetRevision = async (
@@ -60,7 +84,12 @@ export const targetRevision = async (
       const payment = await loadPayment(tx, action.paymentId);
       const folio = await lockFolio(tx, payment.folioId);
 
-      return revision([folio, await loadPayment(tx, payment.id)]);
+      const money = await tx
+        .select(paymentMoney)
+        .from(folioPayments)
+        .where(eq(folioPayments.id, payment.id));
+
+      return revision([folioState(folio), money]);
     }
 
     case 'charge.void': {
@@ -71,7 +100,7 @@ export const targetRevision = async (
       if (item.folioId !== folio.id)
         throw fail('WRONG_STATUS', 'Charge moved', { status: 'changed' });
 
-      return revision([folio, item]);
+      return revision([folioState(folio), item]);
     }
 
     case 'day.reopen': {
@@ -98,12 +127,12 @@ export const targetRevision = async (
         .orderBy(folioItems.id);
 
       const payments = await tx
-        .select({ id: folioPayments.id, updatedAt: folioPayments.updatedAt })
+        .select(paymentMoney)
         .from(folioPayments)
         .where(eq(folioPayments.folioId, folio.id))
         .orderBy(folioPayments.id);
 
-      return revision([folio, items, payments]);
+      return revision([folioState(folio), items, payments]);
     }
   }
 };
