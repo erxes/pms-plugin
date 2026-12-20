@@ -1,16 +1,16 @@
 import { IconBed, IconPlus, IconSearch } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Input, useOpenRecord } from 'erxes-ui';
+import { Button, Combobox, Input, Popover } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
-import { RECORDS } from '~/lib/records.ts';
 import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
+import { StayList } from '@/services/components/orders/StayList.tsx';
 
 const AddTables = ({ outlet }: { outlet: Outlet }) => {
   const { t } = useTranslation('pms');
@@ -55,30 +55,60 @@ const AddTables = ({ outlet }: { outlet: Outlet }) => {
   );
 };
 
+/**
+ * Room service from the till: picks a guest in the house and opens a check for their room, with
+ * no table, so the outlet's menu, kitchen and room charge work as at a table.
+ */
 export const RoomOrderButton = ({
   outlet,
   primary = false,
-  disabled,
+  disabled = false,
+  onPick,
 }: {
   outlet: Outlet;
   primary?: boolean;
   disabled?: boolean;
+  onPick: (checkId: string) => void;
 }) => {
   const { t } = useTranslation('pms');
   const { can, readOnly } = useAccess();
-  const { openNew } = useOpenRecord();
+  const [open, setOpen] = useState(false);
 
-  if (!outlet.active || readOnly || !can('pms.service.work')) return null;
+  const start = useMutation(
+    orpc.check.open.mutationOptions(
+      useAfterChange(({ id }) => {
+        setOpen(false);
+        onPick(id);
+      }),
+    ),
+  );
+
+  if (!outlet.active || readOnly || !can('pms.check.work')) return null;
 
   return (
-    <Button
-      variant={primary ? 'default' : 'outline'}
-      disabled={disabled}
-      onClick={() => openNew(RECORDS.serviceOrder.type, { propertyId: outlet.propertyId })}
-    >
-      <IconBed />
-      {t('pos-room-order', 'Order to a room')}
-    </Button>
+    <Popover open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
+        render={
+          <Button
+            variant={primary ? 'default' : 'outline'}
+            disabled={disabled || start.isPending}
+          />
+        }
+      >
+        <IconBed />
+        {t('pos-room-order', 'Order to a room')}
+      </Popover.Trigger>
+      <Combobox.Content>
+        <StayList
+          checkAt={outlet.propertyId}
+          onPick={(stay) => {
+            if (stay)
+              start.mutate({ outletId: outlet.id, roomReservationId: stay.id, covers: null });
+          }}
+        />
+        <ErrorText error={start.error} />
+      </Combobox.Content>
+    </Popover>
   );
 };
 
@@ -87,19 +117,21 @@ export const QuickOrders = ({
   term,
   onSearch,
   onSubmit,
+  onPick,
   hasTables,
 }: {
   outlet: Outlet;
   term: string;
   onSearch: (value: string) => void;
   onSubmit: () => void;
+  onPick: (checkId: string) => void;
   hasTables: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const { can, readOnly } = useAccess();
   const lookup = useId();
   const addTables = !hasTables && outlet.active && !readOnly && can('pms.hall.manage');
-  const roomService = outlet.active && !readOnly && can('pms.service.work');
+  const roomService = outlet.active && !readOnly && can('pms.check.work');
 
   return (
     <div className="flex flex-col gap-3">
@@ -131,7 +163,7 @@ export const QuickOrders = ({
               </Button>
             </form>
           )}
-          <RoomOrderButton outlet={outlet} primary={!hasTables} />
+          <RoomOrderButton outlet={outlet} primary={!hasTables} onPick={onPick} />
         </div>
       )}
       {addTables && <AddTables outlet={outlet} />}

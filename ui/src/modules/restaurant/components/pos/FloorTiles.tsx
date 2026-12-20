@@ -16,7 +16,7 @@ const Waited = ({ since }: { since: Date }) => useWaitText()(minutesSince(since,
 
 const Seats = ({ count }: { count: number | null }) =>
   count ? (
-    <span className="flex items-center gap-1 text-xs text-muted-foreground">
+    <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
       <IconUsers className="size-3.5" aria-hidden />
       {count}
     </span>
@@ -40,8 +40,8 @@ export const BusyTile = ({
       onClick={onPick}
     >
       <span className="flex items-start justify-between gap-2">
-        <span className="font-semibold wrap-anywhere">{label}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
+        <span className="min-w-0 font-semibold wrap-anywhere">{label}</span>
+        <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
           <Waited since={check.createdAt} />
         </span>
       </span>
@@ -60,8 +60,8 @@ export const BusyTile = ({
           )}
         </span>
       )}
-      <span className="flex items-end justify-between gap-2">
-        <span className="font-medium tabular-nums">
+      <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1">
+        <span className="min-w-0 font-medium tabular-nums">
           <Money amount={check.total} currency={check.currency} />
         </span>
         <Seats count={check.covers} />
@@ -89,7 +89,7 @@ export const FreeTile = ({
       onClick={onOpen}
     >
       <span className="font-semibold wrap-anywhere">{table.name}</span>
-      <span className="flex items-end justify-between gap-2 text-muted-foreground">
+      <span className="flex flex-wrap items-end justify-between gap-x-2 gap-y-1 text-muted-foreground">
         {t('Free')}
         <Seats count={table.seats} />
       </span>
@@ -97,7 +97,9 @@ export const FreeTile = ({
   );
 };
 
-const GRID = 'grid grid-cols-2 gap-2 p-3 sm:grid-cols-4 lg:grid-cols-6 2xl:grid-cols-8';
+/** Six tiles a row only from 1280px: on a 1024px till a tile keeps room for its total. */
+const GRID =
+  'grid grid-cols-2 gap-2 p-3 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-6 2xl:grid-cols-8';
 
 export const Area = ({
   name,
@@ -129,7 +131,11 @@ export const WithoutATable = ({
       {checks.map((check) => (
         <BusyTile
           key={check.id}
-          label={check.tableName || check.number}
+          label={
+            check.roomReservationId
+              ? t('Room {{number}}', { number: check.roomNumber ?? '' })
+              : check.tableName || check.number
+          }
           check={check}
           onPick={() => actions.onPick(check.id)}
         />

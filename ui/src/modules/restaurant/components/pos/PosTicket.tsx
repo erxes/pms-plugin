@@ -12,6 +12,7 @@ import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { LineDialog } from './LineDialog.tsx';
 import { PosPayment } from './PosPayment.tsx';
 import { PosCartLines } from './PosCartLines.tsx';
+import { RoomCharge } from './RoomCharge.tsx';
 
 const Row = ({
   label,
@@ -107,12 +108,17 @@ const Heading = ({ check }: { check: CheckRecord }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
 
+  const place = check.tableName
+    ? t('Table {{table}}', { table: check.tableName })
+    : check.roomReservationId
+      ? t('Room {{number}}', { number: check.roomNumber ?? '' })
+      : '';
+
   return (
     <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2.5">
-      {check.tableName && (
-        <h2 className="text-base font-semibold">
-          {t('Table {{table}}', { table: check.tableName })}
-        </h2>
+      {place && <h2 className="text-base font-semibold">{place}</h2>}
+      {check.roomReservationId && check.guestName && (
+        <span className="text-sm text-muted-foreground">{check.guestName}</span>
       )}
       {check.covers && (
         <span className="flex items-center gap-1 text-sm text-muted-foreground">
@@ -124,7 +130,7 @@ const Heading = ({ check }: { check: CheckRecord }) => {
       <button
         type="button"
         className={
-          check.tableName
+          place
             ? 'ms-auto text-sm text-muted-foreground hover:underline'
             : 'text-base font-semibold hover:underline'
         }
@@ -144,6 +150,7 @@ const CheckoutActions = ({
   pay,
   onSend,
   onPay,
+  onDone,
 }: {
   check: CheckRecord;
   busy: boolean;
@@ -152,6 +159,7 @@ const CheckoutActions = ({
   pay: RefObject<HTMLButtonElement | null>;
   onSend: () => void;
   onPay: () => void;
+  onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -170,9 +178,11 @@ const CheckoutActions = ({
         </Button>
         <More actions={actions} />
       </div>
+      <RoomCharge check={check} disabled={busy} onDone={onDone} />
       <Button
         ref={pay}
         size="lg"
+        variant={check.roomReservationId ? 'outline' : 'default'}
         className="h-12 w-full justify-between"
         disabled={busy || !check.lines.length || !canPay}
         onClick={onPay}
@@ -237,6 +247,7 @@ export const PosTicket = ({
           pay={pay}
           onSend={() => send.mutate({ id: check.id })}
           onPay={() => onPaying(true)}
+          onDone={onDone}
         />
       )}
       {!work && (

@@ -1,5 +1,5 @@
 {
-  "id": "009fe20d-8e82-4015-a10f-9b939bc12ec6",
+  "id": "8d3d7b43-5f3d-46f2-a228-ce874189ead9",
   "prevId": "20ff09cc-d396-4af5-a41f-589f52fcd426",
   "version": "7",
   "dialect": "postgresql",
@@ -2125,6 +2125,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "served_at": {
+          "name": "served_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2179,6 +2185,28 @@
           ],
           "isUnique": false,
           "where": "\"pms_check_lines\".\"status\" in ('sent', 'ready')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pms_check_lines_org_served_idx": {
+          "name": "pms_check_lines_org_served_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "served_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"pms_check_lines\".\"served_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2286,6 +2314,12 @@
         "covers": {
           "name": "covers",
           "type": "integer",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "room_reservation_id": {
+          "name": "room_reservation_id",
+          "type": "text",
           "primaryKey": false,
           "notNull": false
         },
@@ -2497,6 +2531,21 @@
           "columnsFrom": [
             "org_id",
             "reservation_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pms_checks_room_reservation_fk": {
+          "name": "pms_checks_room_reservation_fk",
+          "tableFrom": "pms_checks",
+          "tableTo": "pms_reservations",
+          "columnsFrom": [
+            "org_id",
+            "room_reservation_id"
           ],
           "columnsTo": [
             "org_id",
@@ -2866,13 +2915,6 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true
-        },
-        "overstays": {
-          "name": "overstays",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
         },
         "room_revenue": {
           "name": "room_revenue",

@@ -8,6 +8,17 @@ import { lateAfter } from '@/restaurant/utils/tickets.ts';
 
 type Line = KitchenTicket['lines'][number];
 
+/** Whom a ticket is for: its table, the room it goes up to, or its check's number. */
+export const useTicketPlace = () => {
+  const { t } = useTranslation('pms');
+
+  return (ticket: Pick<KitchenTicket, 'tableName' | 'roomNumber' | 'number'>) => {
+    if (ticket.tableName) return t('Table {{table}}', { table: ticket.tableName });
+
+    return ticket.roomNumber ? t('Room {{number}}', { number: ticket.roomNumber }) : ticket.number;
+  };
+};
+
 /** The minutes since the ticket went to the kitchen. */
 export const waitedOf = (ticket: KitchenTicket, now: Date) => minutesSince(ticket.sentAt, now);
 
@@ -85,19 +96,17 @@ const Heading = ({
   now: Date;
   timezone: string;
 }) => {
-  const { t } = useTranslation('pms');
   const format = useFormat();
   const wait = useWaitText();
+  const place = useTicketPlace();
   const sentAt = new TZDate(new Date(ticket.sentAt).getTime(), timezone);
 
   return (
     <header className="flex items-start justify-between gap-2 border-b px-3 py-2">
       <div className="min-w-0">
-        <h2 className="text-sm font-semibold wrap-anywhere">
-          {ticket.tableName ? t('Table {{table}}', { table: ticket.tableName }) : ticket.number}
-        </h2>
+        <h2 className="text-sm font-semibold wrap-anywhere">{place(ticket)}</h2>
         <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          {ticket.tableName && <span>{ticket.number}</span>}
+          {(ticket.tableName || ticket.roomNumber) && <span>{ticket.number}</span>}
           <time dateTime={sentAt.toISOString()}>{format.time(sentAt)}</time>
           {ticket.covers && (
             <span className="flex items-center gap-0.5">
