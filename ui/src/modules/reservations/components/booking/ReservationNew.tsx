@@ -48,7 +48,13 @@ const ReservationWizard = ({
             </p>
           )}
           {availability.data && (
-            <Offers availability={availability.data} choice={choice} onChoose={draft.setChoice} />
+            <Offers
+              availability={availability.data}
+              roomTypeId={draft.roomTypeId}
+              choice={choice}
+              onOpen={draft.openRoomType}
+              onChoose={draft.setChoice}
+            />
           )}
         </>
       ) : null}
