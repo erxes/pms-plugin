@@ -46,5 +46,5 @@ export const ROOM_SUMMARIES = {
   'Shift opened on {{drawer}}': '{{drawer}} кассанд ээлж нээгдлээ',
   'Cash put into {{drawer}}': '{{drawer}} кассанд бэлэн мөнгө орууллаа',
   'Cash taken out of {{drawer}}': '{{drawer}} кассаас бэлэн мөнгө гаргалаа',
-  'Shift closed on {{drawer}}': '{{drawer}} кассны ээлж хаагдлаа',
+  'Shift closed on {{drawer}}': '{{drawer}} кассын ээлж хаагдлаа',
 } as const;

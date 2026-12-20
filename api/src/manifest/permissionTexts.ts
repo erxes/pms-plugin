@@ -31,7 +31,7 @@ export const PERMISSION_TEXTS = {
   'Start and complete housekeeping tasks': 'Цэвэрлэгээний даалгавар эхлүүлэх, дуусгах',
   'Inspect cleaned rooms': 'Цэвэрлэсэн өрөө шалгах',
   'View maintenance orders': 'Засварын захиалга харах',
-  'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарьлах',
+  'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарилах',
   'Start and complete maintenance orders': 'Засварын захиалга эхлүүлэх, дуусгах',
   'Verify and close maintenance orders': 'Засварын захиалга шалгаж хаах',
   'View the service menu and service orders': 'Үйлчилгээний цэс, үйлчилгээний захиалга харах',
