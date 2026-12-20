@@ -8,7 +8,8 @@ import { DetailRow, PanelForm, RowInput, RowSelect, RowTextarea } from '~/compon
 import type { FolioDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { pick, optional, text } from '~/lib/form.ts';
-import { fromAmountInput, toAmountInput } from 'erxes-ui';
+import { fromAmountInput } from 'erxes-ui';
+import { amountInput } from '~/lib/money.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useChargeName } from '@/folios/hooks/useChargeName.ts';
@@ -99,7 +100,7 @@ export const AddChargeForm = ({ folio, done }: FormProps) => {
         label={t('Unit price')}
         currency={folio.currency}
         name="unitPrice"
-        defaultValue={listed === null ? undefined : toAmountInput(listed, folio.currency)}
+        defaultValue={listed === null ? undefined : amountInput(listed, folio.currency)}
         required={kind !== 'service' || listed === null}
       />
       <RowDate label={t('Service date')} icon={FIELD_ICONS.date} name="serviceDate" />
@@ -287,7 +288,7 @@ export const MoveForm = ({ folio, item, done }: FormProps & { item: Item }) => {
         currency={folio.currency}
         range="positive"
         name="amount"
-        placeholder={toAmountInput(item.amount, folio.currency)}
+        placeholder={amountInput(item.amount, folio.currency)}
         hint={t('move-amount-hint', 'Leave empty to move the whole charge')}
       />
     </PanelForm>

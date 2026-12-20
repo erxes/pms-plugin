@@ -72,9 +72,7 @@ const Recipients = ({
         }
       >
         <IconUsers />
-        <span className="sr-only">
-          {t('Who gets {{notice}}:', { notice: t(meta.label).toLowerCase() })}
-        </span>
+        <span className="sr-only">{t('Who gets {{notice}}:', { notice: t(meta.label) })}</span>
         <span className="min-w-0 leading-snug wrap-anywhere whitespace-normal">{summary}</span>
       </Popover.Trigger>
       <Popover.Content align="end" className="w-80">

@@ -10,7 +10,8 @@ import { useAccess } from '~/lib/access.tsx';
 import type { ReservationDetail } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { checked, int, text } from '~/lib/form.ts';
-import { fromAmountInput, toAmountInput } from 'erxes-ui';
+import { fromAmountInput } from 'erxes-ui';
+import { amountInput } from '~/lib/money.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { CHANNELS } from '@/reservations/constants/options.ts';
@@ -99,7 +100,7 @@ const PlanRows = ({ reservation, stay }: { reservation: ReservationDetail; stay:
           type="number"
           min={0}
           step="any"
-          defaultValue={toAmountInput(reservation.price.discount, reservation.currency)}
+          defaultValue={amountInput(reservation.price.discount, reservation.currency)}
         />
       )}
     </>

@@ -125,6 +125,7 @@ export const RequestedReceipt = ({
 
   return (
     <>
+      <p>{t('The payment request was made. It is pending under Payments.')}</p>
       {waiting && (
         <output className="flex items-center gap-2 text-muted-foreground">
           <Spinner className="size-4" />

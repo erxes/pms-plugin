@@ -1,4 +1,4 @@
-import { formatMoney, formatter } from 'erxes-ui';
+import { formatMoney, formatter, toAmountInput } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 
 const TUGRIK = 'MNT';
@@ -23,3 +23,19 @@ export const useMoneyText = () => {
 
   return (amount: number, currency: string) => moneyText(amount, currency, i18n.language);
 };
+
+/**
+ * An amount as a number field's value. Whole tugrik shows without möngö ("60000", not
+ * "60000.00"); an amount that still has möngö keeps them, so paying it settles to zero.
+ */
+export const amountInput = (amount: number, currency: string) =>
+  currency === TUGRIK && amount % MONGO === 0
+    ? String(amount / MONGO)
+    : toAmountInput(amount, currency);
+
+/** An amount as a plain number for a CSV or a printed table, in whole tugrik as shown. */
+export const amountNumber = (amount: number, currency: string) =>
+  currency === TUGRIK ? Math.round(amount / MONGO) : Number(toAmountInput(amount, currency));
+
+/** The sign written after an amount: ₮ for tugrik, the code for any other currency. */
+export const currencySign = (currency: string) => (currency === TUGRIK ? '₮' : currency);

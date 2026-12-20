@@ -143,7 +143,7 @@ export const RoomFigures = ({
           value={<Money amount={total.adr} currency={currency} />}
           hint={t('report-adr-basis', {
             defaultValue: 'Room revenue ÷ {{sold}} room nights sold',
-            sold: format.number(total.sold),
+            sold: format.number(total.sold - total.overstays),
           })}
         >
           {previous && <Change now={total.adr} before={previous.adr} unit="percent" />}

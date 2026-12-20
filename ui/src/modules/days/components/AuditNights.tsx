@@ -116,7 +116,7 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
   );
 
   return (
-    <Group title={t('audit-nights', 'Room charges')} count={wrong} icon={IconBed}>
+    <Group title={t('audit-nights', 'Room charges')} count={wrong || undefined} icon={IconBed}>
       <ErrorText error={nights.error} />
       {nights.isPending && <Skeleton className="m-4 h-16" />}
       {nights.data && rows.length === 0 && (

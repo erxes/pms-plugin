@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Collapsible, fromAmountInput, toAmountInput } from 'erxes-ui';
-import { useMoneyText } from '~/lib/money.ts';
+import { Button, Collapsible, fromAmountInput } from 'erxes-ui';
+import { useMoneyText, amountInput } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { RowAmount } from '~/components/AmountRow.tsx';
@@ -127,7 +127,7 @@ const RequirementForm = ({
         range="positive"
         name="required"
         required
-        defaultValue={shown > 0 ? toAmountInput(shown, currency) : ''}
+        defaultValue={shown > 0 ? amountInput(shown, currency) : ''}
         hint={t('group-deposit-calculated', 'Calculated: {{amount}}', {
           amount: money(deposit.calculated, currency),
         })}

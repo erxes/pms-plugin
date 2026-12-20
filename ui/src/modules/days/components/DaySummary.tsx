@@ -2,6 +2,7 @@ import { IconPrinter } from '@tabler/icons-react';
 import { Button, toast, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { escapeHtml } from '~/lib/html.ts';
+import { currencySign } from '~/lib/money.ts';
 import { printPage } from '~/lib/printPage.ts';
 import { useScopedProperty } from '~/lib/scopedProperty.ts';
 import { useDaySummary } from '@/days/hooks/useDaySummary.ts';
@@ -30,7 +31,7 @@ const useSummaryPage = () => {
 
     if (unit === '%') return `${text}%`;
 
-    return unit ? `${text} ${unit}` : text;
+    return unit ? `${text} ${currencySign(String(unit))}` : text;
   };
 
   return (title: string, subtitle: string, [, ...rows]: CsvCell[][]) => {

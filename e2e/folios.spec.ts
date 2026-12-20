@@ -69,7 +69,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await detail.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   const amount = detail.getByRole('spinbutton', { name: 'Дүн' });
 
-  await expect(amount).toHaveValue('140000.00');
+  await expect(amount).toHaveValue('140000');
 
   // More than the balance is taken, as a deposit is, but the form says what the guest is owed.
   const overpaid = detail.getByText('Үлдэгдлээс 10,000 ₮ илүү байна');
@@ -92,7 +92,7 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
   await expect(payments).toContainText('150,000 ₮');
   await payments.getByRole('button', { name: 'Төлбөрийн үйлдэл' }).click();
   await page.getByRole('menuitem', { name: 'Буцаан олголт' }).click();
-  await expect(payments.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('10000.00');
+  await expect(payments.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('10000');
   await payments.getByRole('textbox', { name: 'Шалтгаан' }).fill('Хариулт бэлнээр өгсөн');
   await expectMongolian(page);
   await payments.getByRole('button', { name: 'Буцаан олголт' }).click();
@@ -106,7 +106,9 @@ test('the desk adds a charge and a discount, voids a charge and takes the rest i
 
 const requestTestInvoice = async (detail: Locator, withoutReceipt: boolean) => {
   await (await moreAction(detail, 'Онлайн төлбөр хүсэх')).click();
-  await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText('Test');
+  await expect(detail.getByRole('combobox', { name: /^Төлбөрийн систем/ })).toContainText(
+    'Туршилтын',
+  );
 
   if (withoutReceipt) await detail.getByRole('switch', { name: /И-баримтгүй/ }).click();
   await expectMongolian(detail.page());
