@@ -244,7 +244,7 @@ describe('an OTA booking with more rooms than a night has', () => {
         propertyId: connected.place.property.id,
         roomTypeId: connected.place.roomType.id,
         reservationId: booking.reservations[3]?.id,
-        ota: 'the OTA',
+        ota: 'OTA',
         nights: [daysFromNow(10), daysFromNow(11)],
         short: 2,
       },

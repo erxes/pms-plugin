@@ -53,7 +53,7 @@ export type Held = ReservationRow & { key: string | null };
 export const roomKey = (connectionId: string, room: ChannelRoom) =>
   `channel:${connectionId}:${room.externalId}`;
 
-export const otaOf = (booking: ChannelBooking) => booking.otaName || booking.ota || 'the OTA';
+export const otaOf = (booking: ChannelBooking) => booking.otaName || booking.ota || 'OTA';
 
 const MAPPED = { roomTypeId: channelRateMaps.roomTypeId, ratePlanId: channelRateMaps.ratePlanId };
 
