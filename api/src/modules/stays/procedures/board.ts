@@ -2,11 +2,10 @@ import { and, asc, eq, inArray, isNull, lt, type SQL } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
-import { folios } from '#/db/schema/folios.ts';
 import { rooms } from '#/db/schema/property.ts';
 import { reservations, stays } from '#/db/schema/reservations.ts';
 import { Id } from '#/lib/validation.ts';
-import { Totals, totalsOf } from '#/modules/folios/services/balances.ts';
+import { stayBalancesOf, Totals } from '#/modules/folios/services/balances.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
 import {
   ReservationListed,
@@ -74,32 +73,6 @@ const statesOfRooms = async (tx: Tx, today: string, roomIds: string[]) => {
   return new Map(rows.map(({ id, state }) => [id, state]));
 };
 
-const balancesOfReservations = async (tx: Tx, ids: string[]) => {
-  if (!ids.length) return new Map<string, number>();
-
-  const rows = await tx
-    .select({ id: folios.id, reservationId: folios.reservationId })
-    .from(folios)
-    .where(inArray(folios.reservationId, ids));
-
-  const totals = await totalsOf(
-    tx,
-    rows.map((folio) => folio.id),
-  );
-
-  const balances = new Map<string | null, number>();
-
-  // A stay with split folios owes what all of them owe together.
-  for (const { id, reservationId } of rows) {
-    balances.set(
-      reservationId,
-      (balances.get(reservationId) ?? 0) + (totals.get(id)?.balance ?? 0),
-    );
-  }
-
-  return balances;
-};
-
 export const board = reads(PERMISSIONS.reservationView)
   .use(inProperty())
   .route({
@@ -148,7 +121,7 @@ export const board = reads(PERMISSIONS.reservationView)
     const states = await statesOfRooms(tx, today, roomIds);
 
     const balances = member.can(PERMISSIONS.folioView)
-      ? await balancesOfReservations(
+      ? await stayBalancesOf(
           tx,
           rows.map(({ id }) => id),
         )

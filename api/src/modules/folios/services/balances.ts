@@ -65,6 +65,36 @@ export const withTotals = async <T extends { id: string }>(tx: Tx, rows: T[]) =>
   return rows.map((row) => ({ ...row, totals: totals.get(row.id) ?? NOTHING }));
 };
 
+/**
+ * What each stay owes, by reservation id: its personal and split folios together. A stay
+ * with no folio is left out.
+ */
+export const stayBalancesOf = async (tx: Tx, reservationIds: string[]) => {
+  const balances = new Map<string, number>();
+
+  if (!reservationIds.length) return balances;
+
+  const rows = await tx
+    .select({ id: folios.id, reservationId: folios.reservationId })
+    .from(folios)
+    .where(inArray(folios.reservationId, reservationIds));
+
+  const totals = await totalsOf(
+    tx,
+    rows.map((folio) => folio.id),
+  );
+
+  for (const { id, reservationId } of rows) {
+    if (reservationId)
+      balances.set(
+        reservationId,
+        (balances.get(reservationId) ?? 0) + (totals.get(id)?.balance ?? 0),
+      );
+  }
+
+  return balances;
+};
+
 export const balanceChanged = async (
   tx: Tx,
   folio: FolioRow,
