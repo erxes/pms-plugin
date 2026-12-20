@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { publishChange, recordAudit } from '#/db/outbox.ts';
-import { properties, propertySettings, PROPERTY_TYPES } from '#/db/schema/property.ts';
+import { properties, propertySettings, PROPERTY_TYPES, rooms } from '#/db/schema/property.ts';
 import { isTimezone, todayIn } from '#/lib/dates.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { acrossProperties, inProperty } from '#/modules/access/scope.ts';
@@ -36,7 +36,7 @@ import {
 } from '#/modules/website/services/corePortal.ts';
 import { assertCurrencyFree, assertNothingAhead } from '../rules/guards.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
-import { roomCounts } from '#/modules/properties/queries/roomCounts.ts';
+import { countsOf, roomCountsBy } from '#/modules/properties/queries/roomCounts.ts';
 
 const { orgId, ...columns } = getTableColumns(properties);
 
@@ -151,12 +151,12 @@ const list = reads(PERMISSIONS.view)
   .handler(async ({ input, context: { tx, member } }) => {
     const paged = input.limit !== undefined || input.cursor !== undefined;
 
+    const counts = roomCountsBy(tx, rooms.propertyId);
+
     const query = tx
-      .select({
-        ...columns,
-        ...roomCounts(sql`r.property_id = "pms_properties"."id"`),
-      })
+      .select({ ...columns, ...countsOf(counts) })
       .from(properties)
+      .leftJoin(counts, eq(counts.ownerId, properties.id))
       .where(
         and(
           input.cursor

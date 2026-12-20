@@ -1,12 +1,12 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
-import { properties, roomTypes } from '#/db/schema/property.ts';
+import { properties, rooms, roomTypes } from '#/db/schema/property.ts';
 import { firstPageTotal, OptionalPage, pageOf } from '#/lib/pagination.ts';
 import { Id } from '#/lib/validation.ts';
 import { roomTypeColumns } from '#/modules/inventory/availability.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
-import { roomCounts } from './roomCounts.ts';
+import { countsOf, roomCountsBy } from './roomCounts.ts';
 
 export const RoomTypeList = Narrow.extend({ propertyId: Id }).extend(OptionalPage.shape);
 
@@ -26,14 +26,13 @@ export const listRoomTypes = async (
 ) => {
   const paged = input.limit !== undefined || input.cursor !== undefined;
 
+  const counts = roomCountsBy(tx, rooms.roomTypeId, eq(rooms.propertyId, input.propertyId));
+
   const query = tx
-    .select({
-      ...roomTypeColumns,
-      propertyName: properties.name,
-      ...roomCounts(sql`r.room_type_id = "pms_room_types"."id"`),
-    })
+    .select({ ...roomTypeColumns, propertyName: properties.name, ...countsOf(counts) })
     .from(roomTypes)
     .innerJoin(properties, eq(properties.id, roomTypes.propertyId))
+    .leftJoin(counts, eq(counts.ownerId, roomTypes.id))
     .where(
       and(
         eq(roomTypes.propertyId, input.propertyId),
