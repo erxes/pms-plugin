@@ -26,7 +26,6 @@ import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import { Stay, stayOfReservation } from '#/modules/stays/models/model.ts';
 import { linkGuests } from '../services/party.ts';
 import {
-  booker,
   databaseNow,
   listedReservation,
   lockReservation,
@@ -39,7 +38,7 @@ import { payloadOf } from '../services/place.ts';
 import { found } from '#/lib/errors.ts';
 import { Tag, tagsByReservation } from '../models/tags.ts';
 import { reservationTagProcedures } from './tags.ts';
-import { RESERVATION_FILTER } from '../queries/filter.ts';
+import { RESERVATION_FILTER, RESERVATION_SEARCH } from '../queries/filter.ts';
 
 const guestsOf = (tx: Tx, reservationId: string) =>
   tx
@@ -100,16 +99,7 @@ const list = reads(PERMISSIONS.reservationView)
         unlessArchived(input, reservations.archivedAt),
         narrowed(input, {
           fields: RESERVATION_FILTER,
-          search: [
-            reservations.number,
-            reservations.externalReference,
-            booker.name,
-            booker.email,
-            booker.phone,
-            customers.name,
-            customers.email,
-            customers.phone,
-          ],
+          search: RESERVATION_SEARCH,
           userId: member.userId,
         }),
         input.from ? gt(reservations.checkOut, input.from) : undefined,

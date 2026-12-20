@@ -1,6 +1,6 @@
 import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { Button, cn, Empty, Skeleton } from 'erxes-ui';
+import { Button, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page } from '~/components/Page.tsx';
@@ -105,13 +105,13 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={crumbs}>
-      <div
-        className={cn(
-          'mx-auto w-full px-4 pt-4 pb-6 sm:px-6 lg:pt-6',
-          section.wide ? 'max-w-5xl' : 'max-w-3xl',
-        )}
-      >
+      <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-6 sm:px-6 lg:pt-6">
         <div className="flex min-w-0 flex-col gap-4">
+          {section.saves === 'instant' && (
+            <p className="text-sm text-muted-foreground">
+              {t('saves-at-once', 'Changes on this page save at once, with no Save button.')}
+            </p>
+          )}
           {/* The pages that save at once, each drawn only while it is open. */}
           {section.id === 'permissions' && <PermissionMatrix />}
           {section.id === 'permissions' && <StaffAssignments />}
@@ -129,7 +129,7 @@ export const SettingsPage = () => {
           ) : (
             section.saves === 'form' && <Loading />
           )}
-          {section.id === 'tax' && <ReceiptPrinting />}
+          {section.id === 'receipts' && <ReceiptPrinting />}
           {/* Drawers and times save at once; they show once the saved settings turn shifts on. */}
           {section.id === 'shifts' && settings.data?.cashShifts && can('pms.shift.manage') && (
             <>

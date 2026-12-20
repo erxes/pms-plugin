@@ -125,15 +125,16 @@ const tickets = reads(PERMISSIONS.kitchenWork)
 
 const NEXT: Record<(typeof LINE_STATUSES)[number], readonly string[]> = {
   new: [],
-  sent: ['ready'],
+  sent: ['ready', 'served'],
   ready: ['served', 'sent'],
   served: [],
 };
 
 /**
  * Moves the outlet's lines on in the kitchen: cooked is `ready`, handed to the waiter is
- * `served`. A line marked ready by mistake goes back to `sent`. A line already at the status
- * stays as it was, so a second press keeps when it was ready.
+ * `served`. A line marked ready by mistake goes back to `sent`. A line still cooking can go
+ * straight to `served`, which clears a ticket left on the screen without timing it as cooked.
+ * A line already at the status stays as it was, so a second press keeps when it was ready.
  */
 const mark = writes(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))

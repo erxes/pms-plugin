@@ -8,7 +8,6 @@ import {
   IconCalendarX,
   IconCashRegister,
   IconCategory,
-  IconChartBar,
   IconClock,
   IconCreditCard,
   IconHash,
@@ -16,7 +15,9 @@ import {
   IconReceiptTax,
   IconSparkles,
   IconTag,
-  IconTags,
+  IconPrinter,
+  IconAdjustmentsDollar,
+  IconCalendarDollar,
   IconUserCheck,
   IconShieldLock,
   IconWorld,
@@ -27,10 +28,10 @@ import type { Need } from '~/lib/access.tsx';
 /** The sidebar's groups of settings pages, in order. The English name is the translation key. */
 const SETTINGS_GROUPS = [
   'Property',
-  'Prices',
-  'Services and restaurant',
   'Bookings',
+  'Prices',
   'Money',
+  'Services and restaurant',
   'Operations',
   'Connections',
   'Staff',
@@ -44,14 +45,12 @@ interface SettingsSection {
   icon: Icon;
   /**
    * `form`: a page of the one settings form, saved by its Save bar. `instant`: a page whose
-   * changes save at once, so it shows no Save bar. `page`: a list of records set up once, such as
-   * the rooms, each saved in its own panel.
+   * changes save at once, so it shows no Save bar. `page`: what saves its own way, such as the
+   * rooms, each in its own panel, or core's receipt editor.
    */
   saves: 'form' | 'instant' | 'page';
   /** Who may open it: the permission its changes need, so a menu's manager reaches the menu. */
   action: Need;
-  /** A table needs more room than a column of fields. */
-  wide?: boolean;
 }
 
 /** The settings pages in the sidebar's order, group by group: `/pms/settings/<id>`. */
@@ -75,10 +74,50 @@ export const SETTINGS_SECTIONS = [
     action: 'pms.room.manage',
   },
   {
+    id: 'arrivals',
+    group: 'Bookings',
+    name: 'Arrivals and departures',
+    icon: IconClock,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'cancellations',
+    group: 'Bookings',
+    name: 'Cancellations',
+    icon: IconCalendarX,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'guests',
+    group: 'Bookings',
+    name: 'Guests',
+    icon: IconUserCheck,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'numbering',
+    group: 'Bookings',
+    name: 'Numbering',
+    icon: IconHash,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'tags',
+    group: 'Bookings',
+    name: 'Tags',
+    icon: IconTag,
+    saves: 'page',
+    action: 'pms.reservation.view',
+  },
+  {
     id: 'rates',
     group: 'Prices',
     name: 'Rate plans',
-    icon: IconTag,
+    icon: IconCalendarDollar,
     saves: 'page',
     action: 'pms.rate.manage',
   },
@@ -86,9 +125,41 @@ export const SETTINGS_SECTIONS = [
     id: 'pricing',
     group: 'Prices',
     name: 'Pricing rules',
-    icon: IconTags,
+    icon: IconAdjustmentsDollar,
     saves: 'page',
     action: ['pms.rate.manage', 'pms.property.view'],
+  },
+  {
+    id: 'tax',
+    group: 'Money',
+    name: 'Tax',
+    icon: IconReceiptTax,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'receipts',
+    group: 'Money',
+    name: 'Receipt printing',
+    icon: IconPrinter,
+    saves: 'page',
+    action: SETTINGS,
+  },
+  {
+    id: 'payments',
+    group: 'Money',
+    name: 'Payments',
+    icon: IconCreditCard,
+    saves: 'form',
+    action: SETTINGS,
+  },
+  {
+    id: 'shifts',
+    group: 'Money',
+    name: 'Day close and shifts',
+    icon: IconCashRegister,
+    saves: 'form',
+    action: SETTINGS,
   },
   {
     id: 'services',
@@ -115,14 +186,6 @@ export const SETTINGS_SECTIONS = [
     action: 'pms.hall.manage',
   },
   {
-    id: 'menu',
-    group: 'Services and restaurant',
-    name: 'Menu',
-    icon: IconMenuOrder,
-    saves: 'page',
-    action: 'pms.outlet.manage',
-  },
-  {
     id: 'menu-categories',
     group: 'Services and restaurant',
     name: 'Menu categories',
@@ -131,82 +194,18 @@ export const SETTINGS_SECTIONS = [
     action: 'pms.outlet.manage',
   },
   {
-    id: 'numbering',
-    group: 'Bookings',
-    name: 'Numbering',
-    icon: IconHash,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'arrivals',
-    group: 'Bookings',
-    name: 'Arrivals and departures',
-    icon: IconClock,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'guests',
-    group: 'Bookings',
-    name: 'Guests',
-    icon: IconUserCheck,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'cancellations',
-    group: 'Bookings',
-    name: 'Cancellations',
-    icon: IconCalendarX,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'tags',
-    group: 'Bookings',
-    name: 'Tags',
-    icon: IconTags,
+    id: 'menu',
+    group: 'Services and restaurant',
+    name: 'Menu',
+    icon: IconMenuOrder,
     saves: 'page',
-    action: 'pms.reservation.view',
-  },
-  {
-    id: 'tax',
-    group: 'Money',
-    name: 'Tax and receipts',
-    icon: IconReceiptTax,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'payments',
-    group: 'Money',
-    name: 'Payments',
-    icon: IconCreditCard,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'shifts',
-    group: 'Money',
-    name: 'Day close and shifts',
-    icon: IconCashRegister,
-    saves: 'form',
-    action: SETTINGS,
+    action: 'pms.outlet.manage',
   },
   {
     id: 'housekeeping',
     group: 'Operations',
-    name: 'Housekeeping',
+    name: 'Housekeeping and reports',
     icon: IconSparkles,
-    saves: 'form',
-    action: SETTINGS,
-  },
-  {
-    id: 'reports',
-    group: 'Operations',
-    name: 'Reports',
-    icon: IconChartBar,
     saves: 'form',
     action: SETTINGS,
   },
@@ -232,7 +231,6 @@ export const SETTINGS_SECTIONS = [
     name: 'Permissions',
     icon: IconShieldLock,
     saves: 'instant',
-    wide: true,
     action: 'pms.property.manage',
   },
 ] as const satisfies SettingsSection[];

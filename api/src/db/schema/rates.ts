@@ -13,7 +13,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import type { DescribedTexts } from '#/lib/translations.ts';
 import { base, money, percent, table, translations } from '../table.ts';
-import { type CancellationTier, properties, roomTypes } from './property.ts';
+import { type CancellationTier, NO_SHOW_CHARGES, properties, roomTypes } from './property.ts';
 
 export const MEAL_PLANS = [
   'room_only',
@@ -39,6 +39,8 @@ export const ratePlans = table(
     maxStay: integer(),
     depositPercent: integer().notNull().default(0),
     cancellationPolicy: jsonb().$type<CancellationTier[]>().notNull().default([]),
+    /** What a no-show on this plan pays; null leaves it to the property's setting. */
+    noShowCharge: text({ enum: NO_SHOW_CHARGES }),
     parentId: text(),
     adjustPercent: percent().notNull().default(0),
     status: text({ enum: RATE_PLAN_STATUSES }).notNull().default('draft'),

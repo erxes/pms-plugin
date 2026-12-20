@@ -2,7 +2,8 @@ import { IconQrcode } from '@tabler/icons-react';
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { Blank } from '~/components/Blank.tsx';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { Button, fromAmountInput, useMoney } from 'erxes-ui';
+import { Button, fromAmountInput } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
@@ -33,7 +34,7 @@ const FolioAmountRow = ({
   deposit: boolean;
 }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   // A deposit before check-in is paid ahead of its charges, so more than the balance is taken
   // and the row only says how much the folio will owe the guest.
   const [typed, setTyped] = useState(amount);

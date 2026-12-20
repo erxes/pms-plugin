@@ -12,6 +12,7 @@ import { buttonVariants, Skeleton } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { DayBar } from '~/components/DayBar.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, Metric } from '~/components/Figures.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
@@ -19,7 +20,6 @@ import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { DayBar } from '@/restaurant/components/DayBar.tsx';
 import {
   ByMethod,
   ByOutlet,
@@ -218,11 +218,11 @@ const Overview = ({
 
   if (quiet)
     return checks.length ? (
-      <div className="grid items-start gap-4 @4xl:grid-cols-3">
-        <div className="min-w-0 @4xl:col-span-2">
-          <NoSales day={day} today />
-        </div>
+      <div className="grid items-start gap-4 @4xl:grid-cols-2">
         <OpenChecks propertyId={property.id} checks={checks} />
+        <div className="min-w-0 @4xl:col-span-2">
+          <NoSales day={day} today compact />
+        </div>
       </div>
     ) : (
       <NoSales day={day} today={isToday} />
@@ -268,7 +268,7 @@ export const RestaurantOverviewPage = () => {
       actions={
         <>
           <RefreshButton queryKeys={[orpc.check.key(), orpc.outlet.key()]} />
-          <DayBar day={day} today={today} setDay={setDay} upToToday />
+          <DayBar day={day} today={today} setDay={setDay} last={today} />
           {can('pms.check.work') && (
             <Link
               to={`/pms/pos${propertySearch(scope.property?.id)}`}

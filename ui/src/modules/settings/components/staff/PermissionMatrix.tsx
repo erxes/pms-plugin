@@ -26,12 +26,17 @@ const RoleHead = ({ role, total }: { role: Column; total: number }) => {
       scope="col"
       className="sticky top-0 z-10 min-w-28 border-b border-l bg-sidebar px-3 py-2 text-center align-bottom"
     >
-      <span className="block truncate text-xs font-semibold">{role.name}</span>
+      <span className="block truncate text-xs font-semibold">{t(role.name)}</span>
       <span className="block text-xs font-normal text-muted-foreground tabular-nums">
-        {t('permissions-granted', '{{count}} of {{total}}', { count: role.count, total })}
+        {role.count === total
+          ? t('permissions-all', 'Every permission')
+          : t('permissions-granted', 'Permissions: {{count}}/{{total}}', {
+              count: role.count,
+              total,
+            })}
       </span>
       <span className="block text-xs font-normal text-muted-foreground">
-        {t('permissions-members', '{{count}} members', { count: role.members })}
+        {t('permissions-members', 'Members: {{count}}', { count: role.members })}
       </span>
     </th>
   );
@@ -53,8 +58,7 @@ const PermissionRow = ({
         scope="row"
         className="sticky left-0 z-10 border-b bg-background px-3 py-2 text-left font-normal"
       >
-        <span className="block">{t(permission.label)}</span>
-        <span className="block font-mono text-xs text-muted-foreground">{permission.action}</span>
+        {t(permission.label)}
       </th>
       {columns.map((role) => (
         <td key={role.key} className="border-b border-l px-3 py-2 text-center">

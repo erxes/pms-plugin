@@ -52,6 +52,13 @@ describe('group folios at the front desk', () => {
       description: 'Laundry',
       unitPrice: 8500,
     });
+
+    // The rooming list shows what each room owes before the group checks out.
+    const owing = (await client.reservation.getGroup(group)).rooms.find(
+      (room) => room.id === first.id,
+    );
+
+    expect(owing?.balance).toBe(8500);
     await expect(client.stay.checkOutGroup(group)).rejects.toMatchObject({
       code: 'BALANCE_DUE',
       data: { folioId: first.folio.id, balance: 8500 },

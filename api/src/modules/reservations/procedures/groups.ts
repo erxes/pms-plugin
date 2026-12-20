@@ -5,7 +5,7 @@ import { inOrder } from '#/lib/sequence.ts';
 import { found } from '#/lib/errors.ts';
 import { Money } from '#/lib/validation.ts';
 import { Folio } from '#/modules/folios/models/model.ts';
-import { Totals } from '#/modules/folios/services/balances.ts';
+import { stayBalancesOf, Totals } from '#/modules/folios/services/balances.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
 import { ofRecord } from '#/modules/access/scope.ts';
@@ -46,6 +46,9 @@ const Rooming = ReservationListed.pick({
   children: true,
   heldUntil: true,
   holdExpired: true,
+}).extend({
+  /** What the room's folios owe together; null for members who cannot view folios. */
+  balance: Totals.shape.balance.nullable(),
 });
 
 const Master = Folio.pick({ id: true, number: true, currency: true, status: true }).extend({
@@ -72,10 +75,18 @@ const getGroup = reads(PERMISSIONS.reservationView)
     found(rooms[0], 'reservation');
 
     const master = await groupMasterOf(tx, input);
+    const shown = member.can(PERMISSIONS.folioView);
+
+    const balances = shown
+      ? await stayBalancesOf(
+          tx,
+          rooms.map(({ id }) => id),
+        )
+      : new Map<string, number>();
 
     return {
-      rooms,
-      masterFolio: member.can(PERMISSIONS.folioView) ? master : null,
+      rooms: rooms.map((room) => ({ ...room, balance: balances.get(room.id) ?? null })),
+      masterFolio: shown ? master : null,
       deposit: await depositFrom(tx, input, rooms, master),
     };
   });

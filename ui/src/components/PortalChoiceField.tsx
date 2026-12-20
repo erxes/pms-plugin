@@ -136,23 +136,33 @@ export const PortalChoiceField = ({
   const { t } = useTranslation('pms');
   const set = (change: Partial<PortalDraft>) => onChange({ ...value, ...change });
 
-  const names: Record<PortalKind, string> = {
-    new: t('New portal'),
-    existing: t('Existing portal'),
-    none: t('No portal yet'),
+  const choices: Record<PortalKind, { name: string; hint: string }> = {
+    new: {
+      name: t('New portal'),
+      hint: t('portal-new-hint', 'Make one for this hotel, with its name and web addresses.'),
+    },
+    existing: {
+      name: t('Existing portal'),
+      hint: t('portal-existing-hint', 'Use one made in Settings › Portals.'),
+    },
+    none: {
+      name: t('No portal yet'),
+      hint: t('portal-none-hint', 'Pick one later in Settings › Website API.'),
+    },
   };
 
   return (
     <div className="flex flex-col gap-3">
       <ChoiceboxGroup
-        direction="row"
         aria-label={t('Portal')}
         value={value.kind}
         onValueChange={(kind) => set({ kind: KINDS.find((each) => each === kind) ?? 'new' })}
       >
         {KINDS.filter((kind) => allowNone || kind !== 'none').map((kind) => (
           <ChoiceboxGroup.Item key={kind} value={kind}>
-            {names[kind]}
+            <span className="block text-sm font-semibold">{choices[kind].name}</span>
+            {/* Takes the tile's colour, which keeps its contrast when the tile is chosen. */}
+            <span className="block text-xs font-normal">{choices[kind].hint}</span>
           </ChoiceboxGroup.Item>
         ))}
       </ChoiceboxGroup>

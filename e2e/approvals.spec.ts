@@ -22,14 +22,16 @@ test('a requester can read a pending refund after reload but cannot approve it',
   });
 
   await page.goto(`/pms/approvals?property=${propertyId}`);
-  const row = page.getByRole('article').filter({ hasText: reason });
-
+  const row = page.getByRole('main').getByRole('row').filter({ hasText: reason });
   await expect(row).toBeVisible();
   await page.reload();
   await expect(row).toContainText('Буцаалт');
-  await expect(row).toContainText('Та ·');
+  await expect(row).toContainText('Та');
   await expect(row).toContainText('Хүлээгдэж буй');
-  await expect(row.getByRole('button', { name: 'Зөвшөөрч гүйцэтгэх' })).toHaveCount(0);
+  await row.getByText(request.label).click();
+  const panel = page.getByRole('complementary').filter({ hasText: reason });
+  await expect(panel).toContainText('Хүлээгдэж буй');
+  await expect(panel.getByRole('button', { name: 'Зөвшөөрч гүйцэтгэх' })).toHaveCount(0);
   await expectAccessible(page);
   await expect(pms.approval.approve({ id: request.id })).rejects.toMatchObject({
     code: 'OWN_REQUEST',

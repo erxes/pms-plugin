@@ -30,7 +30,7 @@ const DayCell = ({ row }: { row: Row }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
 
-  return row.isTotal ? t('Total') : format.date(`${row.day}T00:00:00`, 'EEE, MMM d');
+  return row.isTotal ? t('Total') : format.date(`${row.day}T00:00:00`);
 };
 
 const AvailableCell = ({ row }: { row: Row }) => {
@@ -69,7 +69,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
     {
       header: 'Day',
       csv: (row) => (row.isTotal ? totalLabel : row.day),
-      size: 140,
+      size: 128,
       cell: (row) => (
         <Tone row={row}>
           <DayCell row={row} />
@@ -80,7 +80,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
       header: 'Rooms available',
       csv: (row) => row.available,
       align: 'end',
-      size: 160,
+      size: 144,
       cell: (row) => (
         <Tone row={row}>
           <AvailableCell row={row} />
@@ -91,6 +91,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
       header: 'Sold',
       csv: (row) => row.sold,
       align: 'end',
+      size: 88,
       cell: (row) => (
         <Tone row={row}>
           <Count value={row.sold} />
@@ -101,7 +102,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
       header: 'Occupancy',
       csv: (row) => row.occupancy,
       align: 'end',
-      size: 140,
+      size: 124,
       cell: (row) => (
         <Tone row={row}>
           <OccupancyCell value={row.occupancy} />
@@ -125,7 +126,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
     {
       header: 'Room revenue',
       align: 'end',
-      size: 140,
+      size: 132,
       csv: (row) => reportAmount(row.roomRevenue, currency),
       cell: money((row) => row.roomRevenue),
     },

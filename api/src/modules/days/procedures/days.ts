@@ -2,21 +2,33 @@ import { createSelectSchema } from 'drizzle-zod';
 import { and, asc, desc, eq, getTableColumns, gte, lte, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import { dayCloses } from '#/db/schema/dayCloses.ts';
+import {
+  AuditCheck,
+  DayException,
+  dayCloseAttempts,
+  dayCloses,
+  EXCEPTION_KINDS,
+  Reconciliation,
+} from '#/db/schema/dayCloses.ts';
+import { withOrg } from '#/db/client.ts';
+import { fail } from '#/lib/errors.ts';
 import { drawerShifts } from '#/db/schema/shifts.ts';
-import { Day, Id, Text } from '#/lib/validation.ts';
-import { reads, writes } from '#/orpc.ts';
+import { Day, Id } from '#/lib/validation.ts';
+import { callsCore, reads } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
-import { periodEnd } from '#/modules/reports/queries/daily.ts';
+import { Day as DailyFigures, periodEnd } from '#/modules/reports/queries/daily.ts';
 import { Shift } from '#/modules/shifts/models/model.ts';
 import { describeShifts } from '#/modules/shifts/services/shifts.ts';
-import { auditOf, closeByHand, reopenDay } from '../services/audit.ts';
-import { AuditCheck } from '../services/checks.ts';
+import { auditOf, closeByHand } from '../services/audit.ts';
+import { nightProcedures } from './nights.ts';
 
 const { orgId: _org, updatedAt: _updated, ...columns } = getTableColumns(dayCloses);
 
-const ClosedDay = createSelectSchema(dayCloses).omit({ orgId: true, updatedAt: true });
+const ClosedDay = createSelectSchema(dayCloses, {
+  exceptions: z.array(DayException),
+  reconciliation: Reconciliation.nullable(),
+}).omit({ orgId: true, updatedAt: true });
 
 const list = reads(PERMISSIONS.reportView)
   .use(inProperty())
@@ -46,6 +58,10 @@ const list = reads(PERMISSIONS.reportView)
     };
   });
 
+/**
+ * The day's figures: rooms to sell and sold, their revenue and its ratios, all the day charged and
+ * was paid, the restaurant's sales charged on folios, and the guests who came, went or never came.
+ */
 const Figures = ClosedDay.pick({
   rooms: true,
   sold: true,
@@ -55,13 +71,23 @@ const Figures = ClosedDay.pick({
   arrivals: true,
   departures: true,
   noShows: true,
+})
+  .extend(DailyFigures.pick({ occupancy: true, adr: true, revPar: true }).shape)
+  .extend({ restaurant: z.number() });
+
+const Attempt = createSelectSchema(dayCloseAttempts, { reasons: z.array(AuditCheck) }).pick({
+  id: true,
+  attemptedBy: true,
+  closed: true,
+  reasons: true,
+  createdAt: true,
 });
 
 const audit = reads(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
     summary:
-      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, its figures in minor units and what still stands open at its end. A check that blocks stops the audit until it is cleared',
+      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, its figures and reconciliation in minor units, while it is open the mandatory checks and what still stands open at its end, the exceptions a close keeps and each attempt at closing it. `behind` counts the ended days still open',
   })
   .input(z.object({ propertyId: Id, day: Day.optional() }))
   .output(
@@ -72,36 +98,48 @@ const audit = reads(PERMISSIONS.dayClose)
       lastClosable: Day,
       nextDay: Day,
       closedThrough: Day.nullable(),
+      behind: z.int(),
       dayClosesAt: z.string(),
       autoNoShow: z.boolean(),
       close: ClosedDay.nullable(),
       figures: Figures,
       checks: z.array(AuditCheck),
+      reconciliation: Reconciliation,
+      exceptions: z.array(DayException),
+      attempts: z.array(Attempt),
+      reopenAsked: z
+        .object({ id: Id, requestedBy: z.string(), reason: z.string(), createdAt: z.date() })
+        .nullable(),
     }),
   )
   .handler(({ input, context: { tx } }) => auditOf(tx, input.propertyId, input.day));
 
-const close = writes(PERMISSIONS.dayClose)
+const close = callsCore(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
     summary:
-      'Run the night audit: close YYYY-MM-DD, the day after the last close, once it has ended and its cash shifts are closed. Marks no-shows when the property asks to and locks the day’s charges',
+      'Run the night audit: close YYYY-MM-DD, the day after the last close, once it has ended and every mandatory check passes. `acknowledged` names the exceptions the member reviewed; every one the close finds must be in it. Marks no-shows when the property asks to and locks the day’s charges. A refused attempt is kept with the checks that failed',
   })
-  .input(z.object({ propertyId: Id, day: Day }))
+  .input(
+    z.object({
+      propertyId: Id,
+      day: Day,
+      acknowledged: z.array(z.enum(EXCEPTION_KINDS)).max(EXCEPTION_KINDS.length).default([]),
+    }),
+  )
   .output(ClosedDay)
-  .handler(({ input, context: { tx, member } }) =>
-    closeByHand(tx, member, input.propertyId, input.day),
-  );
+  .handler(async ({ input, context: { member } }) => {
+    // A refused attempt is kept, so its transaction commits before the refusal is thrown.
+    const outcome = await withOrg(member.orgId, (tx) => closeByHand(tx, member, input));
 
-const reopen = writes(PERMISSIONS.dayReopen)
-  .use(inProperty())
-  .route({
-    summary:
-      'Reopen the latest closed day with a reason, so its charges can change. The hourly close leaves it: run the night audit to close it again',
-  })
-  .input(z.object({ propertyId: Id, day: Day, reason: Text.min(1) }))
-  .output(ClosedDay)
-  .handler(({ input, context: { tx, member } }) => reopenDay(tx, member, input));
+    if ('refused' in outcome) {
+      throw fail('DAY_NOT_READY', 'Clear the mandatory checks before closing the day', {
+        checks: outcome.refused.map((check) => check.kind),
+      });
+    }
+
+    return outcome.closed;
+  });
 
 const shifts = reads([PERMISSIONS.reportView, PERMISSIONS.dayClose])
   .use(inProperty())
@@ -128,4 +166,4 @@ const shifts = reads([PERMISSIONS.reportView, PERMISSIONS.dayClose])
     return { currency: property.currency, shifts: await describeShifts(tx, rows) };
   });
 
-export const dayProcedures = { list, shifts, audit, close, reopen };
+export const dayProcedures = { list, shifts, audit, close, ...nightProcedures };

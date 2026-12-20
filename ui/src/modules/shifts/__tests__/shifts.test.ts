@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { CloseShiftFields } from '@/shifts/components/CloseShiftPanel.tsx';
 import { OpenShiftFields } from '@/shifts/components/OpenShiftPanel.tsx';
 import { ShiftBarView } from '@/shifts/components/ShiftBar.tsx';
-import type * as Ui from 'erxes-ui';
 import type { Shift } from '@/shifts/types.ts';
 
 // Core supplies i18n in the browser; the page's English text in English money is enough here.
@@ -16,17 +15,9 @@ vi.mock('react-i18next', () => ({
 
       return said.replaceAll(/\{\{(\w+)\}\}/g, (_, name: string) => String(facts[name]));
     },
+    i18n: { language: 'en' },
   }),
 }));
-
-vi.mock('erxes-ui', async (load) => {
-  const ui = await load<typeof Ui>();
-
-  return {
-    ...ui,
-    useMoney: () => (amount: number, currency: string) => ui.formatMoney(amount, currency, 'en'),
-  };
-});
 
 vi.mock('~/orpc.ts', () => ({ orpc: {}, PLUGIN: 'pms' }));
 

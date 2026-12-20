@@ -11,7 +11,7 @@ test('room service goes to the selected kitchen and charges the room on delivery
   const outlet = await pms.outlet.create({ propertyId, name: 'Үндсэн ресторан' });
   const soup = await pms.service.create({ propertyId, name: 'Ногоотой шөл', price: 8_500_00 });
   await page.goto(`/pms/services/${soup.id}`);
-  const destination = page.getByRole('combobox', { name: 'Захиалга хүлээн авах газар' });
+  const destination = page.getByRole('combobox', { name: 'Хүлээн авах газар' });
   await destination.click();
   await saves(page, 'service/update', page.getByRole('option', { name: outlet.name }));
   await page.reload();

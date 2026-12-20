@@ -159,7 +159,7 @@ const Facts = ({ order }: { order: OrderRecord }) => {
       <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
         {order.roomId && <RoomLink order={order} />}
       </DetailRow>
-      <DetailRow label={t('Asset')} icon={FIELD_ICONS.category}>
+      <DetailRow label={t('Asset')} icon={FIELD_ICONS.asset}>
         {order.asset}
       </DetailRow>
       <DetailRow label={t('Category')} icon={FIELD_ICONS.category}>

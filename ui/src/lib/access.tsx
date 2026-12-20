@@ -18,6 +18,21 @@ export const MY_ROOMS_ACCESS: Need = {
 
 export const SHIFTS_ACCESS: Need = { anyOf: ['pms.shift.work', 'pms.shift.manage'] };
 
+/** Approvals: who asks for one (above a limit) and who decides it. A cook does neither. */
+export const APPROVALS_ACCESS: Need = {
+  anyOf: [
+    'pms.approval.decide',
+    'pms.reservation.manage',
+    'pms.reservation.confirm',
+    'pms.reservation.cancel',
+    'pms.payment.manage',
+    'pms.folio.adjust',
+    'pms.check.work',
+    'pms.check.discount',
+    'pms.day.reopen',
+  ],
+};
+
 /** MTO's pages. */
 export const MTO_ACCESS: Need = 'pms.mto.registration';
 

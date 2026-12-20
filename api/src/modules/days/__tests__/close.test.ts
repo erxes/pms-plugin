@@ -1,10 +1,9 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
-import { sql } from 'drizzle-orm';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { DAY_CLOSE_JOB } from '#/core.ts';
-import { withOrg } from '#/db/client.ts';
 import {
+  ALL,
   type Client,
   clientAs,
   daysFromNow,
@@ -15,6 +14,7 @@ import {
   stayOf,
 } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
+import { askToReopen, missedArrival, unpostedNight } from './fixtures.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof Sdk>()),
@@ -35,31 +35,6 @@ afterEach(() => {
 const at = (day: string, time: string) => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(`${day}T${time}:00Z`));
-};
-
-/** Moves a reservation's dates, as if the guest had been due before today. */
-const backdate = (org: string, id: string, checkIn: number, checkOut: number) =>
-  withOrg(org, (tx) =>
-    tx.execute(
-      sql`update pms_reservations set check_in = ${daysFromNow(checkIn)}, check_out = ${daysFromNow(checkOut)} where id = ${id}`,
-    ),
-  );
-
-/** A hotel whose day closes at midnight, so yesterday is always closable, and a guest due yesterday who never came. */
-const missedArrival = async (client: Client, org: string, autoNoShow: boolean) => {
-  const place = await hotel(client, 1);
-
-  await client.settings.update({ propertyId: place.property.id, dayClosesAt: '00:00', autoNoShow });
-
-  const reservation = await client.reservation.create({
-    ...stayOf(place, 1, 3),
-    guests: [guest],
-    confirm: true,
-  });
-
-  await backdate(org, reservation.id, -1, 1);
-
-  return { place, reservation };
 };
 
 const closedDays = (client: Client, propertyId: string) =>
@@ -90,9 +65,14 @@ describe('closing the day', () => {
 
     at(today, '09:00');
     await runJob(org, DAY_CLOSE_JOB);
-    expect((await closedDays(client, second.place.property.id)).days[0]?.day).toBe(yesterday);
+    expect((await closedDays(client, second.place.property.id)).days[0]?.day).not.toBe(yesterday);
     await expect(client.reservation.get({ id: second.reservation.id })).resolves.toMatchObject({
       status: 'confirmed',
+    });
+    await expect(
+      client.day.audit({ propertyId: second.propertyId, day: yesterday }),
+    ).resolves.toMatchObject({
+      attempts: [{ attemptedBy: null, closed: false, reasons: [{ kind: 'pending_arrivals' }] }],
     });
   });
 
@@ -119,23 +99,81 @@ describe('closing the day', () => {
     });
   });
 
-  it('leaves the guest to the desk when the hotel does not mark no-shows', async () => {
+  it('leaves the day open for the desk when the hotel does not mark no-shows', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId, reservation } = await missedArrival(client, org, false);
+
+    await runJob(org, DAY_CLOSE_JOB);
+    await runJob(org, DAY_CLOSE_JOB);
+
+    expect((await client.reservation.get({ id: reservation.id })).status).toBe('confirmed');
+    expect((await closedDays(client, propertyId)).days).toEqual([]);
+    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+      day: daysFromNow(-1),
+      behind: 1,
+      attempts: [
+        { attemptedBy: null, closed: false, reasons: [{ kind: 'pending_arrivals', count: 1 }] },
+        { attemptedBy: null, closed: false },
+      ],
+    });
+  });
+
+  it('stops catching up at the first day that fails a check', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { propertyId } = await unpostedNight(client, org);
+    const days = Array.from({ length: 5 }, (_, back) => daysFromNow(-back));
+
+    at(days[3] ?? '', '05:00');
+    await runJob(org, DAY_CLOSE_JOB);
+    at(days[0] ?? '', '05:00');
+    await runJob(org, DAY_CLOSE_JOB);
+
+    expect((await closedDays(client, propertyId)).days.map(({ day }) => day)).toEqual(
+      days.slice(2),
+    );
+    await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
+      day: days[1],
+      behind: 1,
+      attempts: [{ attemptedBy: null, closed: false, reasons: [{ kind: 'missing_postings' }] }],
+    });
+  });
+
+  it('charges a no-show what its rate plan says, before the property setting', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const { place, reservation } = await missedArrival(client, org, true);
+
+    await client.ratePlan.update({ id: place.plan.id, noShowCharge: 'full' });
+    await runJob(org, DAY_CLOSE_JOB);
+
+    const folio = await client.folio.get({
+      id: (await client.reservation.get({ id: reservation.id })).folio.id,
+    });
+
+    expect(folio.items).toMatchObject([{ description: 'No-show fee', amount: 2 * NIGHT }]);
+  });
+
+  it('waives the fee when the rate plan charges nothing for a no-show', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const { place, reservation } = await missedArrival(client, org, false);
 
-    await runJob(org, DAY_CLOSE_JOB);
+    await client.ratePlan.update({ id: place.plan.id, noShowCharge: 'none' });
+    await client.reservation.noShow({ id: reservation.id });
 
-    expect((await client.reservation.get({ id: reservation.id })).status).toBe('confirmed');
-    expect((await closedDays(client, place.property.id)).days).toMatchObject([
-      { day: daysFromNow(-1), noShows: 0 },
-    ]);
+    const folio = await client.folio.get({
+      id: (await client.reservation.get({ id: reservation.id })).folio.id,
+    });
+
+    expect(folio.items).toEqual([]);
   });
 
   it('closes each day once, starting from the latest rather than all of history', async () => {
     const org = newOrg();
     const client = clientAs(org);
-    const { place } = await missedArrival(client, org, false);
+    const { place } = await missedArrival(client, org, true);
 
     await runJob(org, DAY_CLOSE_JOB);
     await runJob(org, DAY_CLOSE_JOB);
@@ -284,7 +322,9 @@ describe('closing the day', () => {
 });
 
 it('uses the local closing hour and returns to a reopened first day after midnight', async () => {
-  const client = clientAs(newOrg());
+  const org = newOrg();
+  const client = clientAs(org, ALL, 'desk');
+  const manager = clientAs(org, ALL, 'manager');
   const { property } = await hotel(client, 1);
   const propertyId = property.id;
   await client.settings.update({ propertyId, dayClosesAt: '04:00' });
@@ -296,11 +336,13 @@ it('uses the local closing hour and returns to a reopened first day after midnig
   });
   at(today, '04:00');
   await client.day.close({ propertyId, day: yesterday });
-  await client.day.reopen({ propertyId, day: yesterday, reason: 'Correction' });
+  const asked = await askToReopen(client, propertyId, 'Correction');
+  await manager.approval.approve({ id: asked.id });
   at(daysFromNow(1), '04:00');
   await expect(client.day.audit({ propertyId })).resolves.toMatchObject({
     day: yesterday,
     nextDay: yesterday,
+    behind: 2,
   });
   await client.day.close({ propertyId, day: yesterday });
   await client.day.close({ propertyId, day: today });

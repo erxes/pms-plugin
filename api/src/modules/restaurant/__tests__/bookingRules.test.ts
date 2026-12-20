@@ -96,7 +96,7 @@ describe('when a table booking may be made', () => {
       client.tableBooking.create({ ...evening, hallId, tableIds: [one, six] }),
     ).rejects.toMatchObject({
       code: 'NOT_FOUND',
-      message: 'A table is not in Main hall',
+      message: 'A table is not in Restaurant',
       data: { record: 'outlet_table' },
     });
 

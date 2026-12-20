@@ -17,6 +17,7 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
   requireInspection: settings.requireInspection,
   settleAtCheckOut: settings.settleAtCheckOut,
   cashShifts: settings.cashShifts,
+  approvals: settings.approvalLimit > 0,
   approvalLimit: Number(toAmountInput(settings.approvalLimit, settings.propertyCurrency)),
   noShowCharge: settings.noShowCharge,
   dayClosesAt: settings.dayClosesAt,
@@ -32,13 +33,14 @@ export const valuesOf = (settings: Settings): SettingsValues => ({
 
 /**
  * What `settings.update` saves: the form's values, for the one property they belong to. The
- * approval limit is typed in the property's currency and sent in its minor units.
+ * approval limit is typed in the property's currency and sent in its minor units; with approvals
+ * off it is 0, which asks for none.
  */
 export const inputOf = (
-  values: SettingsValues,
+  { approvals, ...values }: SettingsValues,
   { propertyId, propertyCurrency }: Pick<Settings, 'propertyId' | 'propertyCurrency'>,
 ): Inputs['settings']['update'] => ({
   ...values,
-  approvalLimit: fromAmountInput(String(values.approvalLimit), propertyCurrency),
+  approvalLimit: approvals ? fromAmountInput(String(values.approvalLimit), propertyCurrency) : 0,
   propertyId,
 });

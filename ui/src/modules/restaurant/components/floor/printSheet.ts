@@ -1,4 +1,5 @@
 import { footprintCorners, type Point } from '@pms/api/outline';
+import { escapeHtml } from '~/lib/html.ts';
 import type { FloorTable } from '@/restaurant/types.ts';
 import { boundsOf, centreOf, wallPath } from './geometry.ts';
 import { qrCodesOf, tableLink } from './qr.ts';
@@ -25,13 +26,6 @@ interface Sheet {
   printLabel: string;
   printHint: string;
 }
-
-const escapeHtml = (text: string) =>
-  text
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;');
 
 // Six cards to an A4 page, each cut along its dashed border and stood on its table. The map
 // prints in the text's colour, light floor and dark walls, as the floor plan draws them.

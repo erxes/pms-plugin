@@ -33,7 +33,7 @@ const PaymentsSection = ({ children }: { children: ReactNode }) => {
       title={t('Payments')}
       description={t(
         'payments-card-hint',
-        'How customers pay here and which eBarimt config issues the receipts.',
+        'How customers pay here and which eBarimt config issues the receipts. Changes here save at once.',
       )}
     >
       {children}
@@ -94,27 +94,27 @@ const EbarimtField = (props: ComponentProps<typeof EbarimtPicker>) => {
   );
 };
 
-const NoReceiptAccounts = (
-  props: Omit<ComponentProps<typeof GatewayPicker>, 'onMove' | 'labelledBy'>,
-) => {
+/** What the ticks mean, under the accounts, and where they are managed. */
+const PickerNotes = ({ nonePicked }: { nonePicked: boolean }) => {
   const { t } = useTranslation('pms');
-  const heading = useId();
-
-  if (!props.gateways.length) return null;
 
   return (
-    <div className="flex flex-col gap-2">
-      <h3 id={heading} className="text-sm font-medium">
-        {t('without-ebarimt-receipt', 'Without an e-barimt receipt')}
-      </h3>
+    <>
+      {nonePicked && (
+        <p className="text-xs text-muted-foreground">
+          {t('gateways-none-picked', 'None picked: the organisation’s default gateway.')}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">
         {t(
           'no-receipt-accounts-hint',
-          'Choose one account per provider for payments without a receipt. Leave a provider unselected to use its usual account.',
+          'No eBarimt receipt: that account takes the payments with no receipt. Tick one per provider; with none ticked, the usual account takes them.',
         )}
       </p>
-      <GatewayPicker {...props} labelledBy={heading} />
-    </div>
+      <div>
+        <IntegrationsLink />
+      </div>
+    </>
   );
 };
 
@@ -155,15 +155,19 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
               onMove={(id, by) =>
                 save((now) => ({ gatewayIds: movedGateway(now.gatewayIds, id, by) }))
               }
+              noReceipt={noReceiptGatewayIds}
+              onNoReceipt={(gateway, on) =>
+                save((now) => ({
+                  noReceiptGatewayIds: toggledNoReceiptGateway(
+                    now.noReceiptGatewayIds,
+                    gateway,
+                    on,
+                    gateways,
+                  ),
+                }))
+              }
             />
-            {!gatewayIds.length && (
-              <p className="text-xs text-muted-foreground">
-                {t('gateways-none-picked', 'None picked: the organisation’s default gateway.')}
-              </p>
-            )}
-            <div>
-              <IntegrationsLink />
-            </div>
+            <PickerNotes nonePicked={!gatewayIds.length} />
           </>
         ) : (
           <Blank
@@ -182,21 +186,6 @@ const PropertyPayments = ({ propertyId }: { propertyId: string }) => {
         picked={ebarimtId}
         disabled={disabled}
         onChange={(id) => save(() => ({ ebarimtId: id }))}
-      />
-      <NoReceiptAccounts
-        gateways={gateways}
-        picked={noReceiptGatewayIds}
-        disabled={disabled}
-        onToggle={(gateway, on) =>
-          save((now) => ({
-            noReceiptGatewayIds: toggledNoReceiptGateway(
-              now.noReceiptGatewayIds,
-              gateway,
-              on,
-              gateways,
-            ),
-          }))
-        }
       />
     </>
   );

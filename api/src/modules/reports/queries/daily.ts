@@ -1,9 +1,11 @@
 import { type SQLWrapper, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
+import { reservations } from '#/db/schema/reservations.ts';
 import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
 import { addDays, daysBetween } from '#/lib/dates.ts';
 import { fail } from '#/lib/errors.ts';
+import { heldUntilDay } from '#/modules/inventory/queries/availability.ts';
 
 /**
  * Room nights over a day or a period. `available` is the occupancy base's denominator:
@@ -61,19 +63,31 @@ const ratio = (part: number, whole: number) => (whole > 0 ? part / whole : null)
 const rounded = (value: number | null, places = 0) =>
   value === null ? null : Math.round(value * 10 ** places) / 10 ** places;
 
+/**
+ * Occupancy in percent, ADR and RevPAR of rooms to sell, rooms sold and their revenue; each is
+ * null when there is nothing to divide by.
+ */
+export const ratesOf = ({
+  available,
+  sold,
+  roomRevenue,
+}: Pick<Day, 'available' | 'sold' | 'roomRevenue'>) => {
+  const occupancy = ratio(sold, available);
+
+  return {
+    occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
+    adr: rounded(ratio(roomRevenue, sold)),
+    revPar: rounded(ratio(roomRevenue, available)),
+  };
+};
+
 export const figuresOf = (
   day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'roomRevenue'>,
   base: Period['base'],
 ) => {
   const available = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
-  const occupancy = ratio(day.sold, available);
 
-  return {
-    available,
-    occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
-    adr: rounded(ratio(day.roomRevenue, day.sold)),
-    revPar: rounded(ratio(day.roomRevenue, available)),
-  };
+  return { available, ...ratesOf({ available, sold: day.sold, roomRevenue: day.roomRevenue }) };
 };
 
 /** One row per night of `period`: from..to with `to` excluded. */
@@ -98,22 +112,25 @@ export const roomNightsOf = (propertyId: string) => sql`
 
 /**
  * One row per sold reservation and night (the `nights` CTE): the night's stored price less
- * its share of the reservation's discount.
+ * its share of the reservation's discount. A guest still in house after the check-out day
+ * keeps the room sold through tonight, as availability does; that night has no price until
+ * the desk extends the stay.
  */
 export const soldNightsOf = (propertyId: string, booker: Booker = 'all') => sql`
-  select n.night, s.room_type_id,
-    p.price * (1 - coalesce(
-      (s.price->>'discount')::numeric / nullif((s.price->>'roomTotal')::numeric, 0), 0)) as revenue
-  from pms_reservations s
-  join nights n on s.check_in <= n.night and n.night < s.check_out
+  select n.night, ${reservations.roomTypeId} as room_type_id,
+    priced.price * (1 - coalesce(
+      (${reservations.price}->>'discount')::numeric
+        / nullif((${reservations.price}->>'roomTotal')::numeric, 0), 0)) as revenue
+  from ${reservations}
+  join nights n on ${reservations.checkIn} <= n.night and n.night < ${heldUntilDay}
   left join lateral (
     select (e->>'price')::bigint as price
-    from jsonb_array_elements(s.price->'nights') e
+    from jsonb_array_elements(${reservations.price}->'nights') e
     where e->>'date' = to_char(n.night, 'YYYY-MM-DD')
-  ) p on true
-  where s.property_id = ${propertyId}
-    and s.status in ('confirmed', 'checked_in', 'checked_out')
-    and ${bookedBy(booker, sql`s.company_id`) ?? sql`true`}
+  ) priced on true
+  where ${reservations.propertyId} = ${propertyId}
+    and ${reservations.status} in ('confirmed', 'checked_in', 'checked_out')
+    and ${bookedBy(booker, reservations.companyId) ?? sql`true`}
 `;
 
 export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {

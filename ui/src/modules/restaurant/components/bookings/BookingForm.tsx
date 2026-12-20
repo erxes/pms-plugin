@@ -10,7 +10,7 @@ import { useHalls } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Outlet, TableBooking } from '@/restaurant/types.ts';
 import { dayIn, timeIn } from '@pms/api/dates';
 import { wholeIn } from '@/restaurant/utils/numbers.ts';
-import { momentOf } from './bookingTime.ts';
+import { firstStart, momentOf } from './bookingTime.ts';
 import { TablePicker } from './TablePicker.tsx';
 
 /** Where and when, as the form keeps it while it is filled in. */
@@ -24,21 +24,12 @@ export interface BookingPlace {
   tableIds: string[];
 }
 
-/** The next quarter hour from now: where a new booking starts by default. */
-const nextQuarter = () => {
-  const at = new Date();
-
-  at.setMinutes(Math.ceil((at.getMinutes() + 1) / 15) * 15, 0, 0);
-
-  return at;
-};
-
-/** A new booking's place, from where the timeline or a table says, else the next quarter hour. */
+/** A new booking's place, from where the timeline or a table says, else the next open slot. */
 export const placeOf = (
   outlet: Outlet,
   at: { hallId?: string; tableIds?: string[]; wholeHall?: boolean; startsAt?: Date },
 ): BookingPlace => {
-  const start = at.startsAt ?? nextQuarter();
+  const start = at.startsAt ?? firstStart(outlet, new Date());
 
   return {
     day: dayIn(outlet.timezone, start),
@@ -188,7 +179,7 @@ const PlaceRows = ({
         />
       </PanelFormRow>
       <RowInput
-        label={t('Minutes')}
+        label={t('booking-length', 'Duration (min)')}
         icon={IconHourglass}
         name="minutes"
         type="number"
@@ -196,7 +187,7 @@ const PlaceRows = ({
         {...whole('minutes', 15, 720)}
       />
       <RowInput
-        label={t('Guests')}
+        label={t('Covers')}
         icon={FIELD_ICONS.guests}
         name="partySize"
         type="number"

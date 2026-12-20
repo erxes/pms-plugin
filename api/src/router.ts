@@ -52,6 +52,7 @@ import { historyProcedures } from '#/modules/reservations/procedures/history.ts'
 import { importProcedures } from '#/modules/reservations/procedures/import.ts';
 import { archiveProcedures } from '#/modules/reservations/procedures/archive.ts';
 import { lifecycleProcedures } from '#/modules/reservations/procedures/lifecycle.ts';
+import { noShowProcedures } from '#/modules/reservations/procedures/noShow.ts';
 import { modifyProcedures } from '#/modules/reservations/procedures/modify.ts';
 import { reservationProcedures } from '#/modules/reservations/procedures/reservations.ts';
 import { checkProcedures } from '#/modules/restaurant/procedures/checks.ts';
@@ -111,6 +112,7 @@ export const router = {
     ...createProcedures,
     ...groupProcedures,
     ...lifecycleProcedures,
+    ...noShowProcedures,
     ...archiveProcedures,
     ...modifyProcedures,
     ...importProcedures,

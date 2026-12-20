@@ -1,26 +1,41 @@
 import { IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
 import { addDays } from '@pms/api/dates';
-import { Button, PageSubHeader, Select } from 'erxes-ui';
+import { Button, cn, PageSubHeader, Select } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import type { DayRange } from '~/components/DateRows.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { SWATCHES } from '@/calendar/constants/tones.ts';
 import { CALENDAR_PERIODS } from '@/calendar/constants/periods.ts';
 import type { Filters } from '@/calendar/types/toolbar.ts';
+import { ROOM_STATES } from '@/rooms/constants/roomOptions.ts';
+import { roomStateFill } from '@/rooms/utils/roomStates.ts';
 import { CalendarDates } from './CalendarDates.tsx';
 
+/** What the bars' colours and the rooms' dots stand for. */
 export const CalendarLegend = () => {
+  const { t } = useTranslation('pms');
   const valueName = useLabel();
+  const item = 'flex items-center gap-1.5 text-xs text-muted-foreground';
 
   return (
-    <ul className="flex flex-wrap items-center gap-x-4 gap-y-1">
-      {SWATCHES.map(([tone, className]) => (
-        <li key={tone} className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <span className={className} />
-          {valueName(tone)}
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-col gap-1">
+      <ul aria-label={t('Bookings')} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {SWATCHES.map(([tone, className]) => (
+          <li key={tone} className={item}>
+            <span className={className} />
+            {valueName(tone)}
+          </li>
+        ))}
+      </ul>
+      <ul aria-label={t('Rooms')} className="flex flex-wrap items-center gap-x-4 gap-y-1">
+        {ROOM_STATES.map((state) => (
+          <li key={state} className={item}>
+            <span className={cn('size-2 shrink-0 rounded-full', roomStateFill(state))} />
+            {valueName(state)}
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 };
 

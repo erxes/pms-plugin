@@ -231,9 +231,9 @@ test('the desk is told why a guest with an open order cannot check out', async (
   await pms.serviceOrder.create({ reservationId: reservation.id, serviceId: service.id });
 
   await page.goto('/pms/front-desk');
-  await page.getByRole('tab', { name: /^Буудалд байгаа/ }).click();
+  await page.getByRole('button', { name: /^Буудалд байгаа\s*\d+$/u }).click();
 
-  const inHouse = page.getByRole('tabpanel', { name: /^Буудалд байгаа/ });
+  const inHouse = page.getByRole('region', { name: /^Буудалд байгаа/u });
 
   await expect(inHouse).toContainText('Дуусаагүй үйлчилгээний захиалга байна');
   await action(inHouse, 'Гаргах').click();

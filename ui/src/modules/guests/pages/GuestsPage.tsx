@@ -16,9 +16,15 @@ import { documentOf } from '@/guests/utils/guestProfile.ts';
 
 type Row = Guest & { id: string };
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] => {
+/**
+ * The guest columns. Nationality and the ID document are filled in at check-in, so each shows
+ * only once a guest on the page has one, not as a column that is always empty.
+ */
+const useColumns = (rows: Row[], onOpen: (id: string) => void): RecordTableColumnDef<Row>[] => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
+  const nationalities = rows.some((row) => row.nationality);
+  const documents = can('pms.guest.personal') && rows.some((row) => documentOf(row));
 
   return [
     moreColumn<Row>(onOpen),
@@ -31,10 +37,14 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<Row>[] =
     column<Row>('phone', t('Phone'), FIELD_ICONS.phone, 140, (row) => (
       <TextCell>{row.phone}</TextCell>
     )),
-    column<Row>('nationality', t('Nationality'), FIELD_ICONS.country, 120, (row) => (
-      <TextCell>{row.nationality}</TextCell>
-    )),
-    ...(can('pms.guest.personal')
+    ...(nationalities
+      ? [
+          column<Row>('nationality', t('Nationality'), FIELD_ICONS.country, 120, (row) => (
+            <TextCell>{row.nationality}</TextCell>
+          )),
+        ]
+      : []),
+    ...(documents
       ? [
           column<Row>('document', t('Document'), FIELD_ICONS.document, 150, (row) => (
             <TextCell>{documentOf(row)}</TextCell>
@@ -85,7 +95,7 @@ export const GuestsPage = () => {
     >
       <CursorTable
         tableId="pms_guests"
-        columns={useColumns((id) => open({ contentType: CUSTOMER_TYPE, contentId: id }))}
+        columns={useColumns(rows, (id) => open({ contentType: CUSTOMER_TYPE, contentId: id }))}
         rows={rows}
         loading={guests.isPending}
         error={guests.error}

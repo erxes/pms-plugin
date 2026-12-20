@@ -18,7 +18,7 @@ const placeOf = ({ name, x, y, width, height }: { name: string } & Record<string
 });
 
 describe('an outlet’s halls', () => {
-  it('lays a batch of tables out as squares in a hall sized for them', async () => {
+  it('lays a batch of tables out as squares in a hall named after the outlet and sized for them', async () => {
     const { client, outlet } = await floor();
 
     const all = await client.outlet.addTables({
@@ -38,7 +38,7 @@ describe('an outlet’s halls', () => {
       outletId: outlet.id,
     });
 
-    expect(hall).toMatchObject({ name: 'Main hall', width: 38, depth: 14, tables: 7, seats: 14 });
+    expect(hall).toMatchObject({ name: 'Restaurant', width: 38, depth: 14, tables: 7, seats: 14 });
     await expect(
       client.outlet.addTables({ outletId: outlet.id, names: ['1'] }),
     ).rejects.toMatchObject({ code: 'TAKEN', data: { field: 'name' } });

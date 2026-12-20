@@ -1,4 +1,5 @@
 import { TZDate } from '@date-fns/tz';
+import { addDays, dayIn } from '@pms/api/dates';
 import type { Outlet } from '@/restaurant/types.ts';
 
 /** The day's hours the timeline shows, from the hour the outlet opens to the hour it closes. */
@@ -55,6 +56,37 @@ export const shareOf = (window: DayWindow, at: Date) => {
 /** The window's length in minutes. */
 export const minutesIn = (window: DayWindow) =>
   (window.to.getTime() - window.from.getTime()) / 60_000;
+
+const QUARTER_MS = 15 * 60_000;
+
+/**
+ * Where a new booking starts by default: the next quarter hour from `now` when a booking of the
+ * outlet's length still fits before it closes, else when it next opens. Round-the-clock outlets
+ * (the same opening and closing time) take the next quarter hour.
+ */
+export const firstStart = (
+  outlet: Pick<Outlet, 'opensAt' | 'closesAt' | 'bookingMinutes' | 'timezone'>,
+  now: Date,
+) => {
+  const quarter = new Date(Math.ceil((now.getTime() + 60_000) / QUARTER_MS) * QUARTER_MS);
+
+  if (outlet.opensAt === outlet.closesAt) return quarter;
+
+  const open = minutesOf(outlet.closesAt) - minutesOf(outlet.opensAt);
+  const openMs = (open > 0 ? open : open + 1440) * 60_000;
+  const lengthMs = outlet.bookingMinutes * 60_000;
+  const today = dayIn(outlet.timezone, now);
+
+  // Yesterday's hours may still run past midnight; tomorrow's always come.
+  for (const offset of [-1, 0, 1]) {
+    const opens = momentOf(addDays(today, offset), outlet.opensAt, outlet.timezone).getTime();
+    const start = Math.max(quarter.getTime(), opens);
+
+    if (start + lengthMs <= opens + openMs) return new Date(start);
+  }
+
+  return quarter;
+};
 
 /** A moment snapped to the nearest `step` minutes. */
 export const snap = (at: Date, step: number) => {

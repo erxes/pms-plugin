@@ -7,3 +7,6 @@ export const lateAfter = (lines: readonly { prepMinutes: number | null }[]) =>
     (slowest, line) => Math.max(slowest, line.prepMinutes ?? DEFAULT_PREP_MINUTES),
     lines.length ? 0 : DEFAULT_PREP_MINUTES,
   );
+
+/** A ticket or check open this long was left behind, not still being worked: half a day. */
+export const STALE_MINUTES = 12 * 60;

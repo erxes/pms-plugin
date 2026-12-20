@@ -14,7 +14,7 @@ import {
   ReservationListed,
   selectListed,
 } from '#/modules/reservations/models/model.ts';
-import { byRoomNumber } from '#/modules/rooms/services/order.ts';
+import { byPlace, byRoomNumber } from '#/modules/rooms/services/order.ts';
 import { Room, roomColumns, stateOn } from '#/modules/rooms/services/status.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import {
@@ -104,7 +104,7 @@ const grid = reads(PERMISSIONS.reservationView)
         .select({ ...roomColumns, state: stateOn(today) })
         .from(rooms)
         .where(visible.room)
-        .orderBy(asc(rooms.building), asc(rooms.floor), ...byRoomNumber())
+        .orderBy(...byPlace())
         .limit(2000),
       reservations: booked,
       blocks: await tx

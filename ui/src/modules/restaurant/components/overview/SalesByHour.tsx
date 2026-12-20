@@ -1,4 +1,5 @@
-import { ChartContainer, ChartLegendContent, ChartTooltipContent, cn, useMoney } from 'erxes-ui';
+import { ChartContainer, ChartLegendContent, ChartTooltipContent, cn } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { Group } from '~/components/Figures.tsx';
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
@@ -125,7 +126,7 @@ const HourBars = ({
 /** The day's sales by the hour checks closed, beside the same hour the day before. */
 export const SalesByHour = ({ summary, before }: { summary: DaySummary; before?: DaySummary }) => {
   const { t } = useTranslation('pms');
-  const money = useMoney();
+  const money = useMoneyText();
   const title = t('Sales by hour');
   const amount = (value: number) => money(value, summary.currency);
   const peak = busiest(summary.byHour);

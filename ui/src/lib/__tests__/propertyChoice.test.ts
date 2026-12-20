@@ -140,7 +140,7 @@ describe('paramsAfterSwitch', () => {
   });
 
   it('paramsAfterSwitch drops the panel in settings too', () => {
-    const next = paramsAfterSwitch(new URLSearchParams('panel=p1&hall=h1&rooms=1'), 'b');
+    const next = paramsAfterSwitch(new URLSearchParams('panel=p1&hall=h1&queue=overdue'), 'b');
 
     expect([...next.keys()]).toEqual(['property']);
   });

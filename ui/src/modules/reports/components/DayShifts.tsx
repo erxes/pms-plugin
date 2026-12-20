@@ -209,7 +209,7 @@ export const DayShifts = ({ propertyId, day }: { propertyId: string; day: string
     <section className="flex flex-col gap-2 pt-4">
       <h3 className="text-sm font-medium">
         {t('day-shifts', 'Cash shifts opened on {{day}}', {
-          day: format.date(`${day}T00:00:00`, 'EEE, MMM d'),
+          day: format.date(`${day}T00:00:00`),
         })}
       </h3>
       {report.data ? (

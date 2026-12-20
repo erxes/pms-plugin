@@ -1,7 +1,8 @@
-import { amountStep, Form } from 'erxes-ui';
+import { IconChartBar } from '@tabler/icons-react';
+import { Form } from 'erxes-ui';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { ReservationNumberRows } from './ReservationNumberRows.tsx';
+import { ReservationNumberRows, useNumberExample } from './ReservationNumberRows.tsx';
 import { Section } from './Section.tsx';
 import { PolicyFields } from '@/rates/components/PolicyFields.tsx';
 import { NumberRow, PrefixRow, SelectRow, SwitchRow, TimeRow } from './SettingsFields.tsx';
@@ -9,6 +10,7 @@ import type { SettingsValues, Usage } from '@/settings/types/settings.ts';
 
 export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
   const { t } = useTranslation('pms');
+  const example = useNumberExample();
 
   return (
     <Section
@@ -22,7 +24,7 @@ export const Numbering = ({ usage }: { usage: Usage | undefined }) => {
     >
       <ReservationNumberRows />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <PrefixRow name="reservationPrefix" label={t('Reservations')} />
+        <PrefixRow name="reservationPrefix" label={t('Reservations')} example={example()} />
         <PrefixRow name="folioPrefix" label={t('Folios')} next={usage?.next.folio} />
         <PrefixRow
           name="maintenancePrefix"
@@ -62,7 +64,10 @@ export const Arrivals = () => {
           name="holdMinutes"
           label={t('Hold pending bookings')}
           unit={t('minutes')}
-          hint={t('hold-then-hint', 'Then the room is free to sell again.')}
+          hint={t(
+            'hold-then-hint',
+            'How long an unconfirmed booking keeps its room. Then the room is free to sell again.',
+          )}
         />
       </div>
       <SwitchRow
@@ -73,45 +78,6 @@ export const Arrivals = () => {
           'A guest with money still owed can’t be checked out until it’s paid or the desk chooses to leave it open.',
         )}
       />
-    </Section>
-  );
-};
-
-const useTaxExample = () => {
-  const { t } = useTranslation('pms');
-  const { watch } = useFormContext<SettingsValues>();
-  const percent = watch('taxPercent');
-  const included = watch('taxIncluded');
-
-  if (!Number.isFinite(percent) || percent <= 0) {
-    return t('tax-none', 'The tax rate is 0, so prices carry no tax.');
-  }
-
-  return included
-    ? t('tax-included-example', 'A 100 price has {{tax}} tax in it.', {
-        tax: ((100 * percent) / (100 + percent)).toFixed(2),
-      })
-    : t('tax-added-example', 'A 100 price costs the guest {{total}}.', {
-        total: (100 + percent).toFixed(2),
-      });
-};
-
-export const Tax = () => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Section
-      id="tax"
-      title={t('Tax')}
-      description={t(
-        'tax-section-hint',
-        'Charged on room nights and on charges posted to the folio.',
-      )}
-    >
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <NumberRow name="taxPercent" label={t('Tax rate')} unit="%" step="0.01" />
-      </div>
-      <SwitchRow name="taxIncluded" label={t('Prices include tax')} hint={useTaxExample()} />
     </Section>
   );
 };
@@ -194,9 +160,13 @@ export const Reports = () => {
 
   return (
     <Section
-      id="reports"
+      id="housekeeping"
+      icon={IconChartBar}
       title={t('Reports')}
-      description={t('reports-hint', 'How occupancy and RevPAR are counted.')}
+      description={t(
+        'reports-hint',
+        'How occupancy and RevPAR are counted. RevPAR is room revenue divided by the rooms counted: what each room earns a night.',
+      )}
     >
       <SelectRow
         name="occupancyBase"
@@ -217,57 +187,6 @@ export const Reports = () => {
             ),
           },
         }}
-      />
-    </Section>
-  );
-};
-
-export const CashShifts = ({ currency }: { currency: string }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Section
-      id="shifts"
-      title={t('Day close and shifts')}
-      propertyDefaults
-      description={t(
-        'day-close-shifts-hint',
-        'When the day closes, and whether staff count cash on shifts. Closing records the day’s figures; a shift is one member’s time on a cash drawer.',
-      )}
-    >
-      <TimeRow
-        name="dayClosesAt"
-        label={t('Day closes at')}
-        hint={t(
-          'day-closes-hint',
-          'Properties that follow workspace settings use this hour. Closing records the previous day’s figures and locks its charges.',
-        )}
-      />
-      <SwitchRow
-        name="autoNoShow"
-        label={t('Mark no-shows when the day closes')}
-        hint={t(
-          'auto-no-show-close-hint',
-          'A confirmed guest who has not checked in by then becomes a no-show and pays the no-show fee set under Cancellations.',
-        )}
-      />
-      <SwitchRow
-        name="cashShifts"
-        label={t('Use cash shifts')}
-        hint={t(
-          'cash-shifts-switch-hint',
-          'Off: payments are taken without a shift, as before. On: add the drawers and shift times below once saved.',
-        )}
-      />
-      <NumberRow
-        name="approvalLimit"
-        label={t('Approval limit')}
-        unit={currency}
-        step={String(amountStep(currency))}
-        hint={t(
-          'approval-limit-hint',
-          'A refund, void or discount above this needs another member’s approval. 0: none needs it.',
-        )}
       />
     </Section>
   );

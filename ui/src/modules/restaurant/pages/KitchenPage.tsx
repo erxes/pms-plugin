@@ -13,6 +13,7 @@ import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
 import { RoomOrderCard } from '@/restaurant/components/kitchen/RoomOrderCard.tsx';
+import { StaleTickets } from '@/restaurant/components/kitchen/StaleTickets.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import {
   FullScreenToggle,
@@ -22,7 +23,7 @@ import {
 } from '@/restaurant/components/screen/Screen.tsx';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
 import type { KitchenRoomOrder, KitchenTicket, Outlet } from '@/restaurant/types.ts';
-import { DEFAULT_PREP_MINUTES } from '@/restaurant/utils/tickets.ts';
+import { DEFAULT_PREP_MINUTES, STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const KITCHEN_REFRESH_MS = 8000;
 const CLOCK_MS = 15_000;
@@ -84,8 +85,14 @@ const PassFigures = ({
           hint={late > 0 ? t('{{count}} late', { count: late }) : undefined}
           tone={late > 0 ? 'warning' : 'default'}
         />
-        <Figure label={t('Cooking')} value={count(tickets, 'sent') + roomsCooking} />
-        <Figure label={t('Ready to hand over')} value={count(tickets, 'ready') + roomsReady} />
+        <Figure
+          label={t('Cooking')}
+          value={t('{{count}} dishes', { count: count(tickets, 'sent') + roomsCooking })}
+        />
+        <Figure
+          label={t('Ready to hand over')}
+          value={t('{{count}} dishes', { count: count(tickets, 'ready') + roomsReady })}
+        />
         <Figure label={t('Longest wait')} value={wait(longest)} />
       </FigureGrid>
     </Card>
@@ -125,8 +132,10 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
 
   if (tickets.isPending || rooms.isPending) return <Skeleton className="m-4 h-64" />;
 
-  const all = tickets.data ?? [];
   const orders = rooms.data ?? [];
+  const isStale = (ticket: KitchenTicket) => waitedOf(ticket, now) >= STALE_MINUTES;
+  const all = (tickets.data ?? []).filter((ticket) => !isStale(ticket));
+  const stale = (tickets.data ?? []).filter(isStale);
 
   const queue = [
     ...all.map((ticket) => ({
@@ -159,6 +168,14 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
         </div>
       ) : (
         !tickets.error && !rooms.error && <NothingToCook outlet={outlet} />
+      )}
+      {stale.length > 0 && (
+        <StaleTickets
+          tickets={stale}
+          outletId={outlet.id}
+          now={now}
+          canWork={can('pms.kitchen.work')}
+        />
       )}
     </div>
   );
@@ -197,7 +214,10 @@ const PosLink = () => {
   );
 };
 
-/** The kitchen's page: what each table sent, oldest first, until it is handed over. */
+/**
+ * The kitchen's page: what each table sent, oldest first, until it is handed over. Tickets left
+ * from half a day ago or more sit apart, below.
+ */
 export const KitchenPage = () => {
   const { t } = useTranslation('pms');
   const scope = useProperty();

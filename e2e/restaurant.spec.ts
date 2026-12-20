@@ -57,16 +57,16 @@ test('a waiter opens a check, adds from the menu and charges it to the guest’s
   // one more.
   const detail = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
 
-  await detail.getByRole('button', { name: /^Цуйван\s*MNT/ }).click();
+  await detail.getByRole('button', { name: /^Цуйван\s*[\d,]+\s*₮/ }).click();
 
   const line = detail.getByRole('listitem').filter({
     has: page.getByRole('button', { name: 'Цуйван-г хасах' }),
   });
 
   await expect(line.getByText('1', { exact: true })).toBeVisible();
-  await detail.getByRole('button', { name: /^Цуйван\s*MNT/ }).click();
+  await detail.getByRole('button', { name: /^Цуйван\s*[\d,]+\s*₮/ }).click();
   await detail.getByRole('button', { name: /Сүүтэй цай/ }).click();
-  await totalIs(detail, 'MNT 39,000.00');
+  await totalIs(detail, '39,000 ₮');
   await expectMongolian(page);
   await expectAccessible(page);
 
@@ -131,7 +131,7 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
 
   await pms.check.addLine({ checkId: check.id, itemId: tea.id, quantity: 2 });
   await page.goto(`/pms/checks/${check.id}`);
-  await totalIs(detailOf(page), 'MNT 6,000.00');
+  await totalIs(detailOf(page), '6,000 ₮');
   await detailOf(page).getByRole('button', { name: 'Тооцоо хааж төлбөр авах' }).click();
 
   const dialog = page.getByRole('alertdialog');
@@ -142,7 +142,7 @@ test('a walk-in guest’s check is billed on a folio of its own and paid in cash
   // The new folio opens in the side panel: the guest pays its balance in cash.
   const folio = page.getByRole('tabpanel', { name: 'Дэлгэрэнгүй' }).last();
 
-  await expect(folio).toContainText('Байхгүй: шууд ирсэн зочны тооцоо');
+  await expect(folio).toContainText('Шууд ирсэн зочны тооцоо');
   await folio.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   await expect(folio.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('6000.00');
   await expectMongolian(page);
@@ -282,7 +282,7 @@ test('a manager adds a bar with its tables and notes and a drink from the menu l
   ]);
 
   expect(saved.status()).toBe(200);
-  await expect(row).toContainText('MNT 6,500.00');
+  await expect(row).toContainText('6,500 ₮');
   await expectMongolian(page);
   await expectAccessible(page);
 

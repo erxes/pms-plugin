@@ -29,6 +29,19 @@ const keepsRoom = () =>
     and(eq(reservations.status, 'pending'), gt(reservations.heldUntil, sql`now()`)),
   );
 
+const TODAY_THERE = sql`(select (now() at time zone p.timezone)::date from pms_properties p where p.id = ${reservations.propertyId})`;
+
+/**
+ * The day a reservation gives its room back: its check-out, or tomorrow for a guest still in
+ * house after it. An overstay is not billed until the desk extends it, but the room is never
+ * sold under the guest. Availability, the room checks and the occupancy reports all count a
+ * reservation's nights up to this day.
+ */
+export const heldUntilDay = sql<string>`case
+  when ${reservations.status} = 'checked_in' and ${reservations.checkOut} < ${TODAY_THERE}
+    then ${TODAY_THERE} + 1
+  else ${reservations.checkOut} end`;
+
 export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Night[]> => {
   const onlyTypes = query.roomTypeIds?.length ? sql`and t.id in ${query.roomTypeIds}` : sql``;
 
@@ -56,20 +69,13 @@ export const nightsOfProperty = async (tx: Tx, query: NightsQuery): Promise<Nigh
       group by r.room_type_id, n.night
     ),
     sold as (
-      select coalesce(rm.room_type_id, s.room_type_id) as room_type_id, n.night,
+      select coalesce(rm.room_type_id, ${reservations.roomTypeId}) as room_type_id, n.night,
         count(*)::int as sold
-      from pms_reservations s
-      join pms_properties p on p.id = s.property_id
-      -- A guest still in house after their check-out day keeps the room tonight too.
-      join nights n on s.check_in <= n.night and n.night < case
-        when s.status = 'checked_in' and s.check_out < (now() at time zone p.timezone)::date
-          then (now() at time zone p.timezone)::date + 1
-        else s.check_out end
-      left join pms_rooms rm on rm.id = s.room_id
-      where s.property_id = ${query.propertyId}
-        and (s.status in ('confirmed', 'checked_in')
-          or (s.status = 'pending' and s.held_until > now()))
-        and s.id is distinct from ${query.exceptReservationId ?? null}::text
+      from ${reservations}
+      join nights n on ${reservations.checkIn} <= n.night and n.night < ${heldUntilDay}
+      left join pms_rooms rm on rm.id = ${reservations.roomId}
+      where ${reservations.propertyId} = ${query.propertyId} and ${keepsRoom()}
+        and ${reservations.id} is distinct from ${query.exceptReservationId ?? null}::text
       group by 1, 2
     ),
     held as (
@@ -166,18 +172,6 @@ export const lastCheckOut = async (tx: Tx, propertyId: string) => {
 
   return rows[0]?.last ?? null;
 };
-
-const TODAY_THERE = sql`(select (now() at time zone p.timezone)::date from pms_properties p where p.id = ${reservations.propertyId})`;
-
-/**
- * The day a reservation gives its room back: its check-out, or tomorrow for a guest still in
- * house after it. An overstay is not billed until the desk extends it, but the room is never
- * sold under the guest.
- */
-const heldUntilDay = sql<string>`case
-  when ${reservations.status} = 'checked_in' and ${reservations.checkOut} < ${TODAY_THERE}
-    then ${TODAY_THERE} + 1
-  else ${reservations.checkOut} end`;
 
 type RoomNights = Omit<RoomWanted, 'room'> & { room: { id: string | SQLWrapper } };
 

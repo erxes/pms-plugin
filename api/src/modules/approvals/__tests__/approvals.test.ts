@@ -38,6 +38,17 @@ const paidStay = async (client: Client, limit = LIMIT) => {
 const refunded = async (client: Client, folioId: string) =>
   (await client.folio.get({ id: folioId })).payments[0]?.refundedAmount;
 
+/** Requests the desk member made, of one kind, already decided. */
+const byDesk = (kind: string) =>
+  JSON.stringify({
+    match: 'all',
+    rules: [
+      { path: 'subject.kind', op: 'eq', value: kind },
+      { path: 'subject.requestedBy', op: 'eq', value: 'desk' },
+      { path: 'subject.status', op: 'in', value: ['approved', 'rejected'] },
+    ],
+  });
+
 describe('approvals', () => {
   it('refunds at once below the limit, and with no limit at all', async () => {
     const client = clientAs(newOrg());
@@ -99,6 +110,16 @@ describe('approvals', () => {
     const { items } = await manager.approval.list({ propertyId, status: 'approved' });
 
     expect(items.map((item) => item.id)).toEqual([asked.id]);
+
+    await expect(
+      manager.approval.list({ propertyId, filter: byDesk('refund'), search: 'twice' }),
+    ).resolves.toMatchObject({ items: [{ id: asked.id }], totalCount: 1 });
+    await expect(
+      manager.approval.list({ propertyId, filter: byDesk('void') }),
+    ).resolves.toMatchObject({ items: [] });
+    await expect(manager.approval.list({ propertyId, search: 'Lost key' })).resolves.toMatchObject({
+      items: [],
+    });
   });
 
   it('voids a charge above the limit once approved, and rejecting does nothing', async () => {

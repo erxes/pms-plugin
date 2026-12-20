@@ -66,7 +66,7 @@ const bookChoir = async (page: Page, deposit?: string) => {
 const settleMaster = async (panel: Locator, screenshot: string) => {
   const page = panel.page();
   await expect(panel).toContainText('Найрал дууны баг');
-  await expect(panel).toContainText(/Үлдэгдэл\s*MNT\s*400,000\.00/u);
+  await expect(panel).toContainText(/Үлдэгдэл\s*400,000\s*₮/u);
   await page.screenshot({ path: screenshot });
   await panel.getByRole('button', { name: 'Төлбөр бүртгэх' }).click();
   const payment = panel.locator('form');
@@ -74,7 +74,7 @@ const settleMaster = async (panel: Locator, screenshot: string) => {
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
   // The payment's confirmation, with its eBarimt: Done closes it.
   await panel.getByRole('button', { name: 'Дууссан', exact: true }).click();
-  await expect(panel).toContainText(/Үлдэгдэл\s*MNT\s*0\.00/u);
+  await expect(panel).toContainText(/Үлдэгдэл\s*0\s*₮/u);
 };
 
 test('the desk books two room types, fills the rooming list and checks the group in and out on its master folio', async ({
@@ -127,7 +127,7 @@ test('the desk books two room types, fills the rooming list and checks the group
 
   if (!master) throw new Error('Missing master folio');
   const bill = detail.getByRole('button', { name: /Бүлгийн нэгдсэн данс/u });
-  await expect(bill).toContainText('400,000.00');
+  await expect(bill).toContainText('400,000 ₮');
   await expectAccessible(page);
   await bill.click();
 
@@ -152,20 +152,20 @@ test('the desk books two room types, fills the rooming list and checks the group
   });
   await page.reload();
   await expect(bill).toContainText('Хаагдсан');
-  await expect(bill).toContainText(/MNT\s*0\.00/u);
+  await expect(bill).toContainText(/(?<![\d,])0\s*₮/u);
   await expect(reloaded.getByRole('button', { name: /(?:201|301) · .+ Гарсан/u })).toHaveCount(2);
   await bill.click();
   await expect(masterPanel.getByRole('heading', { level: 2 })).toContainText('Хаагдсан');
-  await expect(masterPanel).toContainText(/Төлсөн\s*MNT\s*400,000\.00/u);
-  await expect(masterPanel).toContainText(/Үлдэгдэл\s*MNT\s*0\.00/u);
+  await expect(masterPanel).toContainText(/Төлсөн\s*400,000\s*₮/u);
+  await expect(masterPanel).toContainText(/Үлдэгдэл\s*0\s*₮/u);
   await page.screenshot({ path: info.outputPath('group-after-check-out.png') });
 });
 
 /** The group panel's required · received · remaining, in Mongolian. */
 const depositReads = async (detail: Locator, received: string, remaining: string) => {
-  await expect(detail).toContainText(/Авах урьдчилгаа\s*MNT\s*200,000\.00/u);
-  await expect(detail).toContainText(new RegExp(`Төлсөн урьдчилгаа\\s*MNT\\s*${received}`, 'u'));
-  await expect(detail).toContainText(new RegExp(`Үлдэгдэл урьдчилгаа\\s*MNT\\s*${remaining}`, 'u'));
+  await expect(detail).toContainText(/Авах урьдчилгаа\s*200,000\s*₮/u);
+  await expect(detail).toContainText(new RegExp(`Төлсөн урьдчилгаа\\s*${received}\\s*₮`, 'u'));
+  await expect(detail).toContainText(new RegExp(`Үлдэгдэл урьдчилгаа\\s*${remaining}\\s*₮`, 'u'));
 };
 
 test('the desk asks a group for a deposit, records part of it and keeps the figures through the rooming list', async ({
@@ -182,7 +182,7 @@ test('the desk asks a group for a deposit, records part of it and keeps the figu
   if (!standard?.groupId) throw new Error('The group was not saved');
   const group = { propertyId: hotel.property.id, groupId: standard.groupId };
   const detail = await openReservation(page, standard);
-  await depositReads(detail, '0\\.00', '200,000\\.00');
+  await depositReads(detail, '0', '200,000');
   await detail.getByRole('button', { name: 'Урьдчилгаа бүртгэх' }).click();
   const payment = detail.locator('form');
   const amount = payment.getByRole('spinbutton', { name: 'Дүн' });
@@ -190,7 +190,7 @@ test('the desk asks a group for a deposit, records part of it and keeps the figu
   await amount.fill('75000');
   await saves(page, 'payment/record', payment.getByRole('button', { name: 'Төлбөр бүртгэх' }));
   await detail.getByRole('button', { name: 'Дууссан', exact: true }).click();
-  await depositReads(detail, '75,000\\.00', '125,000\\.00');
+  await depositReads(detail, '75,000', '125,000');
   await expectMongolian(detail);
   await expectAccessible(page);
 
@@ -207,7 +207,7 @@ test('the desk asks a group for a deposit, records part of it and keeps the figu
   await expect(detail).toContainText('201 · Стандарт · Саруул Дорж');
 
   const reopened = await openReservation(page, standard);
-  await depositReads(reopened, '75,000\\.00', '125,000\\.00');
+  await depositReads(reopened, '75,000', '125,000');
   const { deposit } = await pms.reservation.getGroup(group);
   expect(deposit).toMatchObject({
     required: 20_000_000,

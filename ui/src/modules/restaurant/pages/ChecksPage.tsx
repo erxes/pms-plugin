@@ -1,4 +1,5 @@
-import { IconReceipt2 } from '@tabler/icons-react';
+import { dayIn, todayIn } from '@pms/api/dates';
+import { IconAlertTriangle, IconReceipt2 } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useOpenRecord } from 'erxes-ui';
@@ -50,21 +51,54 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
-const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<CheckListed>[] => {
+/** An open check from an earlier day: a bill someone forgot to close or void. */
+const isStale = (row: CheckListed) =>
+  row.status === 'open' && dayIn(row.timezone, new Date(row.createdAt)) < todayIn(row.timezone);
+
+const Opened = ({ row }: { row: CheckListed }) => {
   const { t } = useTranslation('pms');
+  const time = <DateTimeText value={row.createdAt} timezone={row.timezone} />;
+
+  if (!isStale(row)) return time;
+
+  const left = t('check-stale', 'Still open from an earlier day');
+
+  return (
+    <span className="flex items-center gap-1.5 font-medium text-warning-text" title={left}>
+      <IconAlertTriangle className="size-3.5 shrink-0" aria-label={left} />
+      {time}
+    </span>
+  );
+};
+
+const optional = (shown: boolean, def: RecordTableColumnDef<CheckListed>) => (shown ? [def] : []);
+
+/**
+ * The check columns. A table, room, guest or folio is set only for some checks, so each shows
+ * once a check on the page has one, not as a column that is mostly empty.
+ */
+const useColumns = (
+  rows: CheckListed[],
+  onOpen: (id: string) => void,
+): RecordTableColumnDef<CheckListed>[] => {
+  const { t } = useTranslation('pms');
+  const some = (has: (row: CheckListed) => unknown) => rows.some((row) => Boolean(has(row)));
 
   return [
     moreColumn<CheckListed>(onOpen),
     column<CheckListed>('number', t('Check'), FIELD_ICONS.number, 110, (row) => (
       <NameCell onOpen={() => onOpen(row.id)}>{row.number}</NameCell>
     )),
-    column<CheckListed>('table', t('Table'), FIELD_ICONS.name, 90, (row) => (
-      <TextCell>{row.tableName}</TextCell>
-    )),
+    ...optional(
+      some((row) => row.tableName),
+      column<CheckListed>('table', t('Table'), FIELD_ICONS.name, 90, (row) => (
+        <TextCell>{row.tableName}</TextCell>
+      )),
+    ),
     column<CheckListed>('outlet', t('Outlet'), FIELD_ICONS.property, 130, (row) => (
       <TextCell>{row.outletName}</TextCell>
     )),
-    column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
+    column<CheckListed>('status', t('Status'), FIELD_ICONS.status, 120, (row) => (
       <StatusCell status={row.status} />
     )),
     column<CheckListed>('total', t('Last priced total'), FIELD_ICONS.amount, 130, (row) => (
@@ -72,18 +106,27 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<CheckLis
         <Money amount={row.total} currency={row.currency} />
       </TextCell>
     )),
-    column<CheckListed>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
-      <TextCell>{row.roomNumber}</TextCell>
-    )),
-    column<CheckListed>('guest', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
-      <TextCell>{row.reservationId && <GuestName name={row.guestName} />}</TextCell>
-    )),
-    column<CheckListed>('folio', t('Folio'), FIELD_ICONS.folio, 120, (row) => (
-      <TextCell>{row.folioNumber}</TextCell>
-    )),
-    column<CheckListed>('createdAt', t('Opened'), FIELD_ICONS.date, 180, (row) => (
+    ...optional(
+      some((row) => row.roomNumber),
+      column<CheckListed>('room', t('Room'), FIELD_ICONS.room, 80, (row) => (
+        <TextCell>{row.roomNumber}</TextCell>
+      )),
+    ),
+    ...optional(
+      some((row) => row.reservationId),
+      column<CheckListed>('guest', t('Guest'), FIELD_ICONS.customer, 160, (row) => (
+        <TextCell>{row.reservationId && <GuestName name={row.guestName} />}</TextCell>
+      )),
+    ),
+    ...optional(
+      some((row) => row.folioNumber),
+      column<CheckListed>('folio', t('Folio'), FIELD_ICONS.folio, 120, (row) => (
+        <TextCell>{row.folioNumber}</TextCell>
+      )),
+    ),
+    column<CheckListed>('createdAt', t('Opened'), FIELD_ICONS.date, 190, (row) => (
       <TextCell>
-        <DateTimeText value={row.createdAt} timezone={row.timezone} />
+        <Opened row={row} />
       </TextCell>
     )),
   ];
@@ -119,7 +162,7 @@ export const ChecksPage = () => {
     >
       <CursorTable
         tableId="pms_checks"
-        columns={useColumns((id) => open({ contentType: TYPE, contentId: id }))}
+        columns={useColumns(rows, (id) => open({ contentType: TYPE, contentId: id }))}
         rows={rows}
         loading={checks.isPending}
         error={scopeError ?? checks.error}

@@ -20,11 +20,11 @@ import { expectAccessible, expectCutOff, expectMongolian } from './screenChecks.
 /** The tax office's own words, which core passes on as they came. */
 const CORE_SAYS = 'Merchant TIN 53178780001 is not registered';
 const REFUSED = 'Татварын систем баримтыг хүлээж авсангүй.';
-const UNREAD = 'eBarimt-ийн төлөвийг уншиж чадсангүй.';
-const LIST_UNREAD = 'eBarimt баримтуудыг уншиж чадсангүй.';
+const UNREAD = 'И-баримтын төлөвийг уншиж чадсангүй.';
+const LIST_UNREAD = 'И-баримтуудыг уншиж чадсангүй.';
 
 /** The row's own button; the list's alert has a Retry of its own. */
-const READ_AGAIN = 'eBarimt-ийг дахин унших';
+const READ_AGAIN = 'И-баримтыг дахин унших';
 const RECEIPT_LIST = /\/rpc\/receipt\/list/;
 
 /**
@@ -228,7 +228,7 @@ test('a member who may not take payments prints an issued eBarimt and gets no Is
     await expect(card).toContainText('эрхтэй ажилтнаар');
     await expect(card).not.toContainText('дахин гаргана уу');
     await expect(print).toBeVisible(JOB);
-    await expect(payments.getByRole('button', { name: /^eBarimt (дахин )?гаргах$/ })).toHaveCount(
+    await expect(payments.getByRole('button', { name: /^И-баримт (дахин )?гаргах$/ })).toHaveCount(
       0,
     );
     await expectAccessible(page);

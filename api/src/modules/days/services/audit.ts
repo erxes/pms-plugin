@@ -1,13 +1,18 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull } from 'drizzle-orm';
+import { approvals } from '#/db/schema/approvals.ts';
 import type { Tx } from '#/db/client.ts';
-import { dayCloses } from '#/db/schema/dayCloses.ts';
-import { addDays, todayIn } from '#/lib/dates.ts';
-import { fail } from '#/lib/errors.ts';
+import { dayCloseAttempts, dayCloses, type EXCEPTION_KINDS } from '#/db/schema/dayCloses.ts';
+import { addDays, daysBetween, todayIn } from '#/lib/dates.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { ratesOf } from '#/modules/reports/queries/daily.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
 import { checksOf } from './checks.ts';
 import { closeDay, closedThrough, figuresOf, lastClosable, reopenedAfter } from './close.ts';
+import { exceptionsOf, reconcile } from './reconcile.ts';
+
+type ExceptionKind = (typeof EXCEPTION_KINDS)[number];
 
 const windowFor = async (tx: Tx, propertyId: string, timezone: string, closesAt: string) => {
   const through = await closedThrough(tx, propertyId);
@@ -41,9 +46,50 @@ const liveClose = async (tx: Tx, propertyId: string, day: string) => {
   return close;
 };
 
+/** The latest attempts at closing a day, kept to show who tried, when and why it failed. */
+const MOST_ATTEMPTS = 10;
+
+const attemptsOn = (tx: Tx, propertyId: string, day: string) =>
+  tx
+    .select({
+      id: dayCloseAttempts.id,
+      attemptedBy: dayCloseAttempts.attemptedBy,
+      closed: dayCloseAttempts.closed,
+      reasons: dayCloseAttempts.reasons,
+      createdAt: dayCloseAttempts.createdAt,
+    })
+    .from(dayCloseAttempts)
+    .where(and(eq(dayCloseAttempts.propertyId, propertyId), eq(dayCloseAttempts.day, day)))
+    .orderBy(desc(dayCloseAttempts.createdAt), desc(dayCloseAttempts.id))
+    .limit(MOST_ATTEMPTS);
+
+/** The reopen of a close another member has still to approve. */
+const reopenAsked = async (tx: Tx, closeId: string) => {
+  const [asked] = await tx
+    .select({
+      id: approvals.id,
+      requestedBy: approvals.requestedBy,
+      reason: approvals.reason,
+      createdAt: approvals.createdAt,
+    })
+    .from(approvals)
+    .where(
+      and(
+        eq(approvals.kind, 'day_reopen'),
+        eq(approvals.recordId, closeId),
+        inArray(approvals.status, ['pending', 'processing']),
+      ),
+    )
+    .limit(1);
+
+  return asked ?? null;
+};
+
 /**
- * A day as the night audit sees it: whether it is closed, its figures (as kept at the close, or
- * as they stand while it is open) and what still stands open at its end.
+ * A day as the night audit sees it: whether it is closed, its figures and reconciliation (as kept
+ * at the close, or as they stand while it is open), what still stands open at its end, the
+ * exceptions a close keeps, and every attempt at closing it. `behind` counts the ended days still
+ * open, the business date's lag.
  */
 export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
   const property = await loadProperty(tx, propertyId);
@@ -56,29 +102,55 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
       ? window.nextDay
       : (window.closedThrough ?? window.lastClosable));
 
+  const scope = { propertyId: property.id, timezone: property.timezone, day };
   const close = await liveClose(tx, property.id, day);
+  // A closed day is locked: what still stands open shows on the next day to close.
+  const checks = close ? [] : await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
+  const reconciliation = close?.reconciliation ?? (await reconcile(tx, scope));
+  const figures = close ?? (await figuresOf(tx, property, day, rules));
+  const { restaurant } = reconciliation;
 
   return {
     currency: property.currency,
     day,
     ...window,
+    behind:
+      window.nextDay <= window.lastClosable
+        ? daysBetween(window.nextDay, window.lastClosable) + 1
+        : 0,
     dayClosesAt: rules.dayClosesAt,
     autoNoShow: rules.autoNoShow,
     close: close ?? null,
-    figures: close ?? (await figuresOf(tx, property, day, rules)),
-    checks: await checksOf(tx, { propertyId: property.id, timezone: property.timezone, day }),
+    figures: {
+      ...figures,
+      ...ratesOf({
+        available: figures.rooms,
+        sold: figures.sold,
+        roomRevenue: figures.roomRevenue,
+      }),
+      restaurant: restaurant.toRooms + restaurant.billed,
+    },
+    checks,
+    reconciliation,
+    exceptions: close?.exceptions ?? exceptionsOf(checks, reconciliation, rules.cashShifts),
+    attempts: await attemptsOn(tx, property.id, day),
+    reopenAsked: close ? await reopenAsked(tx, close.id) : null,
   };
 };
 
 /**
- * Runs the night audit: closes the day after the last closed one, once it has ended and every
- * cash shift open in it is closed. The member is kept as the one who closed it.
+ * Runs the night audit for the day after the last closed one, once it has ended. It closes only
+ * when every mandatory check passes and the member has seen each exception; the member is kept
+ * as the one who closed it. A refused attempt is kept too, so the caller commits before failing.
  */
 export const closeByHand = async (
   tx: Tx,
   member: PluginMember,
-  propertyId: string,
-  day: string,
+  {
+    propertyId,
+    day,
+    acknowledged,
+  }: { propertyId: string; day: string; acknowledged: ExceptionKind[] },
 ) => {
   const property = await loadProperty(tx, propertyId, 'update');
   const rules = await settingsFor(tx, property.id);
@@ -95,53 +167,62 @@ export const closeByHand = async (
     });
   }
 
-  const checks = await checksOf(tx, { propertyId, timezone: property.timezone, day });
-  const shifts = checks.find((check) => check.blocks && check.count > 0);
+  const outcome = await closeDay(tx, member.orgId, property, day, rules, {
+    by: member.userId,
+    acknowledged,
+  });
 
-  if (shifts) {
-    throw fail('SHIFTS_IN_USE', 'Close the cash shifts open in the day first', {
-      drawers: shifts.items.map((item) => item.label),
-    });
+  if ('already' in outcome) {
+    throw fail('DAY_CLOSED', `${day} is closed already`, { closedThrough: day });
   }
 
-  const closed = await closeDay(tx, member.orgId, property, day, rules, member.userId);
-
-  if (!closed) throw fail('DAY_CLOSED', `${day} is closed already`, { closedThrough: day });
-
-  return closed;
+  return outcome;
 };
 
 /**
- * Reopens the latest closed day so its charges can change again, with the member's reason. The
- * hourly close leaves it open: a member closes it again by running the night audit.
+ * The close a reopen asks for, with its property locked: it must be the property's latest closed
+ * day, or the reopen is `DAY_CLOSED`.
  */
-export const reopenDay = async (
-  tx: Tx,
-  member: PluginMember,
-  { propertyId, day, reason }: { propertyId: string; day: string; reason: string },
-) => {
-  await loadProperty(tx, propertyId, 'update');
-  const through = await closedThrough(tx, propertyId);
+export const latestClose = async (tx: Tx, closeId: string) => {
+  const close = found(
+    (await tx.select().from(dayCloses).where(eq(dayCloses.id, closeId)))[0],
+    'day_close',
+  );
 
-  if (!through || day !== through) {
+  await loadProperty(tx, close.propertyId, 'update');
+  const through = await closedThrough(tx, close.propertyId);
+
+  if (close.reopenedAt || close.day !== through) {
     throw fail('DAY_CLOSED', `Only the latest closed day, ${through}, can be reopened`, {
       closedThrough: through,
     });
   }
 
+  return close;
+};
+
+/**
+ * Reopens the latest closed day so its charges can change again, once a member other than the one
+ * who asked approved it. The hourly close leaves it open: a member closes it again by running the
+ * night audit.
+ */
+export const reopenDay = async (
+  tx: Tx,
+  approver: PluginMember,
+  { closeId, reason, requestedBy }: { closeId: string; reason: string; requestedBy: string },
+) => {
+  const close = await latestClose(tx, closeId);
+
   const [reopened] = await tx
     .update(dayCloses)
-    .set({ reopenedAt: new Date(), reopenedBy: member.userId, reopenReason: reason })
-    .where(
-      and(
-        eq(dayCloses.propertyId, propertyId),
-        eq(dayCloses.day, day),
-        isNull(dayCloses.reopenedAt),
-      ),
-    )
+    .set({
+      reopenedAt: new Date(),
+      reopenedBy: requestedBy,
+      reopenApprovedBy: approver.userId,
+      reopenReason: reason,
+    })
+    .where(and(eq(dayCloses.id, close.id), isNull(dayCloses.reopenedAt)))
     .returning();
 
-  if (!reopened) throw fail('DAY_CLOSED', `${day} is not closed`, { closedThrough: through });
-
-  return reopened;
+  return found(reopened, 'day_close');
 };

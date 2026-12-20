@@ -1,20 +1,26 @@
-import {
-  Card,
-  ChartContainer,
-  ChartTooltipContent,
-  ToggleGroup,
-  useFormat,
-  useMoney,
-} from 'erxes-ui';
+import { Card, ChartContainer, ChartTooltipContent, ToggleGroup, useFormat } from 'erxes-ui';
+import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bar, BarChart, CartesianGrid, Tooltip, XAxis, YAxis } from 'recharts';
+import { Bar, BarChart, CartesianGrid, LabelList, Tooltip, XAxis, YAxis } from 'recharts';
 import { NOT_AVAILABLE } from '~/components/Cells.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import type { Summary } from '@/reports/types/summary.ts';
 
-const PERCENT_TICKS = [0, 50, 100];
 const tickText = { fill: 'var(--muted-foreground)', fontSize: 11 };
+
+/** Bars carry their value when the chart has room for one per day. */
+const LABELLED_DAYS = 31;
+
+/**
+ * The percent axis ends at the next ten above the busiest day, so a quiet month's bars are
+ * not slivers under an empty 100%.
+ */
+const percentTicks = (values: number[]) => {
+  const top = Math.min(100, Math.max(10, Math.ceil(Math.max(0, ...values) / 10) * 10));
+
+  return [0, top / 2, top];
+};
 
 const METRICS = [
   { key: 'occupancy', label: 'Occupancy', title: 'Occupancy by day' },
@@ -65,6 +71,34 @@ const TrendControls = ({
   );
 };
 
+/** How the chart writes a day and a value of the metric. */
+const useChartText = (metric: Metric['key'], currency: string) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+  const money = useMoneyText();
+
+  const valueOf = (value: number) => {
+    if (metric === 'occupancy') return `${format.number(value)}%`;
+
+    if (metric === 'roomRevenue' || metric === 'adr') return money(value, currency);
+
+    return format.number(value);
+  };
+
+  return {
+    valueOf,
+    dateOf: (day: string) => format.date(`${day}T00:00:00`, 'MMM d'),
+    /** The pace chart names its two bars; the others show the value alone. */
+    tipOf: (value: unknown, key: unknown) => {
+      if (typeof value !== 'number') return NOT_AVAILABLE;
+
+      if (metric !== 'sold') return valueOf(value);
+
+      return `${key === 'lastYear' ? t('Same night last year') : t('Sold')}: ${valueOf(value)}`;
+    },
+  };
+};
+
 const Plot = ({
   days,
   currency,
@@ -73,18 +107,9 @@ const Plot = ({
   label,
 }: Pick<Props, 'days' | 'currency'> & { metric: Metric['key']; title: string; label: string }) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
-  const money = useMoney();
+  const { dateOf, valueOf, tipOf } = useChartText(metric, currency);
   const percent = metric === 'occupancy';
-  const dateOf = (day: string) => format.date(`${day}T00:00:00`, 'MMM d');
-
-  const valueOf = (value: number) => {
-    if (percent) return `${format.number(value)}%`;
-
-    if (metric === 'roomRevenue' || metric === 'adr') return money(value, currency);
-
-    return format.number(value);
-  };
+  const ticks = percent ? percentTicks(days.map((day) => day.occupancy ?? 0)) : undefined;
 
   return (
     <ChartContainer
@@ -106,8 +131,8 @@ const Plot = ({
           minTickGap={24}
         />
         <YAxis
-          domain={percent ? [0, 100] : [0, 'auto']}
-          ticks={percent ? PERCENT_TICKS : undefined}
+          domain={ticks ? [0, ticks[2] ?? 100] : [0, 'auto']}
+          ticks={ticks}
           tickCount={3}
           tick={tickText}
           tickFormatter={valueOf}
@@ -119,13 +144,7 @@ const Plot = ({
           content={
             <ChartTooltipContent
               labelFormatter={(day) => (typeof day === 'string' ? dateOf(day) : day)}
-              formatter={(value, key) =>
-                typeof value === 'number'
-                  ? metric === 'sold'
-                    ? `${key === 'lastYear' ? t('Same night last year') : t('Sold')}: ${valueOf(value)}`
-                    : valueOf(value)
-                  : NOT_AVAILABLE
-              }
+              formatter={tipOf}
             />
           }
         />
@@ -135,7 +154,17 @@ const Plot = ({
           maxBarSize={32}
           radius={[3, 3, 0, 0]}
           isAnimationActive={false}
-        />
+        >
+          {percent && days.length <= LABELLED_DAYS && (
+            <LabelList
+              dataKey={metric}
+              position="top"
+              className="fill-muted-foreground"
+              fontSize={10}
+              formatter={(value) => (typeof value === 'number' && value > 0 ? valueOf(value) : '')}
+            />
+          )}
+        </Bar>
         {metric === 'sold' && (
           <Bar
             dataKey="lastYear"

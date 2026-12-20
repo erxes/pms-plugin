@@ -1,7 +1,13 @@
 import { RecordPage } from 'erxes-ui';
 import { type ComponentType, lazy } from 'react';
 import { useParams } from 'react-router-dom';
-import { MTO_ACCESS, MY_ROOMS_ACCESS, SHIFTS_ACCESS, type Need } from '~/lib/access.tsx';
+import {
+  APPROVALS_ACCESS,
+  MTO_ACCESS,
+  MY_ROOMS_ACCESS,
+  SHIFTS_ACCESS,
+  type Need,
+} from '~/lib/access.tsx';
 import { RECORDS } from '~/lib/records.ts';
 
 export const page = <K extends string>(loader: () => Promise<Record<K, ComponentType>>, name: K) =>
@@ -61,8 +67,13 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
   },
   {
     path: 'approvals',
-    action: 'pms.property.view',
+    action: APPROVALS_ACCESS,
     Component: page(() => import('@/approvals/pages/ApprovalsPage.tsx'), 'ApprovalsPage'),
+  },
+  {
+    path: 'approvals/:id',
+    action: APPROVALS_ACCESS,
+    Component: recordPage(RECORDS.approval.type),
   },
   {
     path: 'shifts',

@@ -73,7 +73,7 @@ const Row = <T extends ReservationListed>({
           overdue ? 'text-warning-text' : 'text-muted-foreground',
         )}
       >
-        {format.date(`${row[day]}T00:00:00`, 'MMM d')}
+        {format.date(`${row[day]}T00:00:00`)}
       </time>
     </div>
   );
