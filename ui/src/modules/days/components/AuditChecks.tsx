@@ -76,33 +76,25 @@ const ItemRow = ({ item, fix }: { item: Item; fix: string }) => {
 const CheckRow = ({ check }: { check: Check }) => {
   const { t } = useTranslation('pms');
   const text = useCheckText()(check.kind);
-  const clear = check.count === 0;
-  const Icon = clear ? IconCircleCheck : check.blocks ? IconLock : IconAlertTriangle;
-
-  const tone = clear
-    ? 'text-success'
-    : check.blocks
-      ? 'text-destructive-text'
-      : 'text-warning-text';
+  const Icon = check.blocks ? IconLock : IconAlertTriangle;
 
   return (
     <li className="flex gap-3 px-4 py-3">
-      <Icon className={`mt-0.5 size-5 shrink-0 ${tone}`} aria-hidden />
+      <Icon
+        className={`mt-0.5 size-5 shrink-0 ${check.blocks ? 'text-destructive-text' : 'text-warning-text'}`}
+        aria-hidden
+      />
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-medium">{text.title}</span>
-          <Badge variant={clear ? 'secondary' : check.blocks ? 'destructive' : 'warning'}>
-            {check.count}
+          <Badge variant="secondary">{check.count}</Badge>
+          <Badge variant={check.blocks ? 'destructive' : 'warning'} className="ml-auto">
+            {check.blocks
+              ? t('audit-blocks', 'Blocks the close')
+              : t('audit-warns', 'Warning only')}
           </Badge>
-          {!clear && (
-            <span
-              className={`text-sm ${check.blocks ? 'text-destructive-text' : 'text-muted-foreground'}`}
-            >
-              {check.blocks ? t('Must clear') : t('audit-warns', 'Does not block the close')}
-            </span>
-          )}
         </div>
-        {!clear && <p className="text-sm text-muted-foreground">{text.hint}</p>}
+        <p className="text-sm text-muted-foreground">{text.hint}</p>
         {check.items.length > 0 && (
           <ul className="divide-y">
             {check.items.map((item) => (
@@ -120,17 +112,44 @@ const CheckRow = ({ check }: { check: Check }) => {
   );
 };
 
-/** What still stood open at the end of the day: the mandatory checks block the close. */
-export const AuditChecks = ({ checks }: { checks: Check[] }) => {
+/** The checks with nothing open, named on one line so the open ones stand out. */
+const ClearChecks = ({ checks }: { checks: Check[] }) => {
   const { t } = useTranslation('pms');
-  const open = checks.filter((check) => check.count > 0).length;
+  const checkText = useCheckText();
 
   return (
-    <Group title={t('Audit checks', 'Checks')} count={open} icon={IconListCheck}>
-      <ul className="divide-y">
+    <li className="flex gap-3 px-4 py-3">
+      <IconCircleCheck className="mt-0.5 size-5 shrink-0 text-success" aria-hidden />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+        <span className="font-medium">{t('audit-clear', 'Clear')}</span>
         {checks.map((check) => (
-          <CheckRow key={check.kind} check={check} />
+          <Badge key={check.kind} variant="secondary">
+            {checkText(check.kind).title}
+          </Badge>
         ))}
+      </div>
+    </li>
+  );
+};
+
+/**
+ * What still stands open at the end of the day, the checks that block the close first; the
+ * checks with nothing open share one line.
+ */
+export const AuditChecks = ({ checks }: { checks: Check[] }) => {
+  const { t } = useTranslation('pms');
+  const open = checks.filter((check) => check.count > 0);
+  const clear = checks.filter((check) => check.count === 0);
+
+  return (
+    <Group title={t('Audit checks')} count={open.length || undefined} icon={IconListCheck}>
+      <ul className="divide-y">
+        {[...open.filter((check) => check.blocks), ...open.filter((check) => !check.blocks)].map(
+          (check) => (
+            <CheckRow key={check.kind} check={check} />
+          ),
+        )}
+        {clear.length > 0 && <ClearChecks checks={clear} />}
       </ul>
     </Group>
   );

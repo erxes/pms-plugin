@@ -193,12 +193,16 @@ const Facts = ({ check }: { check: CheckRecord }) => {
       <DetailRow label={t('Outlet')} icon={FIELD_ICONS.property}>
         {check.outletName}
       </DetailRow>
-      <DetailRow label={t('Table')} icon={FIELD_ICONS.name}>
-        {check.tableName}
-      </DetailRow>
-      <DetailRow label={t('Covers')} icon={FIELD_ICONS.guests}>
-        {check.covers?.toString()}
-      </DetailRow>
+      {check.tableName && (
+        <DetailRow label={t('Table')} icon={FIELD_ICONS.name}>
+          {check.tableName}
+        </DetailRow>
+      )}
+      {check.covers !== null && (
+        <DetailRow label={t('Covers')} icon={FIELD_ICONS.guests}>
+          {check.covers.toString()}
+        </DetailRow>
+      )}
       <DetailRow label={t('Opened')} icon={FIELD_ICONS.date}>
         <DateTimeText value={check.createdAt} timezone={check.timezone} />
       </DetailRow>

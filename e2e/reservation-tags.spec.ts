@@ -55,6 +55,8 @@ test('settings lists tags with their reservations and adds, renames and deletes 
   const rowOf = (name: string) => main.getByRole('row').filter({ hasText: name });
 
   await expect(rowOf(used.name)).toContainText('1');
+  // The colour picker beside it must leave the name room to show.
+  await expect(rowOf(used.name).getByText(used.name, { exact: true })).toBeVisible();
 
   await main.getByRole('button', { name: 'Шошго нэмэх' }).click();
   const field = main.getByLabel('Шошгын нэр');

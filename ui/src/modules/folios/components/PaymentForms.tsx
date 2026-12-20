@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { PanelForm, RowInput, RowSelect } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { useProviderName } from '~/lib/gateways.ts';
 import { optionalInt, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods, useSettings } from '~/lib/settings.ts';
@@ -163,7 +164,6 @@ const PaymentLink = ({
 
   return (
     <div className="flex flex-col items-start gap-3 p-3 text-xs">
-      <p>{t('The payment request was made. It is pending under Payments.')}</p>
       {nothingToShow && (
         <Blank
           icon={IconQrcode}
@@ -192,20 +192,23 @@ const PaymentLink = ({
   );
 };
 
+type Gateway = { id: string; key: string; name: string; integrationName: string };
+
 /** A gateway by its kind (`QPay`), with its account's name when two share the kind. */
-const gatewayNames = (gateways: { id: string; name: string; integrationName: string }[]) =>
+const gatewayNames = (gateways: Gateway[], providerName: (gateway: Gateway) => string) =>
   Object.fromEntries(
     gateways.map((gateway) => [
       gateway.id,
       gateways.filter((other) => other.integrationName === gateway.integrationName).length > 1
-        ? `${gateway.integrationName} · ${gateway.name}`
-        : gateway.integrationName,
+        ? `${providerName(gateway)} · ${gateway.name}`
+        : providerName(gateway),
     ]),
   );
 
 export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
   const { t } = useTranslation('pms');
   const request = useMutation(orpc.payment.request.mutationOptions(useAfterSave()));
+  const providerName = useProviderName();
 
   const gateways = useQuery(
     orpc.payment.gateways.queryOptions({ input: { propertyId: folio.propertyId } }),
@@ -250,7 +253,7 @@ export const RequestPaymentForm = ({ folio, amountDue, done }: FormProps) => {
           icon={FIELD_ICONS.paymentMethod}
           name="gatewayId"
           options={choices.map((gateway) => gateway.id)}
-          names={gatewayNames(choices)}
+          names={gatewayNames(choices, providerName)}
           defaultValue={offered[0]?.id}
           placeholder={t('Organisation default')}
         />

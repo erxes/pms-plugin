@@ -65,9 +65,11 @@ const NightRow = ({
         ) : (
           <Money amount={night.posted} currency={currency} />
         )}
-        <span className="text-xs text-muted-foreground">
-          {t('Nightly rate')}: <Money amount={night.rate} currency={currency} />
-        </span>
+        {night.rate !== null && (
+          <span className="text-xs text-muted-foreground">
+            {t('Nightly rate')}: <Money amount={night.rate} currency={currency} />
+          </span>
+        )}
       </span>
       <Badge variant={STATUS_BADGES[night.status]}>{statusText(night.status)}</Badge>
       <div className="ml-auto flex gap-2">
@@ -116,7 +118,7 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
   );
 
   return (
-    <Group title={t('audit-nights', 'Room charges')} count={wrong} icon={IconBed}>
+    <Group title={t('audit-nights', 'Room charges')} count={wrong || undefined} icon={IconBed}>
       <ErrorText error={nights.error} />
       {nights.isPending && <Skeleton className="m-4 h-16" />}
       {nights.data && rows.length === 0 && (

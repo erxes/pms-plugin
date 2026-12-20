@@ -1,11 +1,13 @@
 import { foreignLeft } from '@pms/api/foreign-cash';
-import { toAmountInput, fromAmountInput } from 'erxes-ui';
+import { fromAmountInput } from 'erxes-ui';
+import { amountInput } from '~/lib/money.ts';
 import { text } from '~/lib/form.ts';
+import { TEST_GATEWAY } from '~/lib/gateways.ts';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { FormProps } from '@/folios/types/paymentForm.ts';
 
 export const dueOf = (folio: FormProps['folio'], amountDue?: number) =>
-  toAmountInput(amountDue ?? Math.max(folio.totals.balance, 0), folio.currency);
+  amountInput(amountDue ?? Math.max(folio.totals.balance, 0), folio.currency);
 
 export const amountOf = (form: FormData, currency: string) => {
   const value = text(form, 'amount');
@@ -18,9 +20,6 @@ export const imageOf = (qr: string) =>
 
 /** A gateway payment still waiting for the guest's bank; any other status is final. */
 export const isWaiting = (status: string | undefined) => !status || status === 'pending';
-
-/** Core's gateway for trying payments out: nothing is charged, core marks its invoice paid. */
-const TEST_GATEWAY = 'test';
 
 /** Whether core made the invoice at its test gateway, whose payment the desk completes itself. */
 export const atTestGateway = (gateways: { id: string; key: string }[], gatewayId: string | null) =>

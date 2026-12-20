@@ -219,7 +219,7 @@ test('the desk replaces a dirty room and settles the guest balance from checkout
   await expect(stay).toContainText('100,000 ₮');
 
   await action(stay, 'Төлбөр бүртгэх').click();
-  await expect(stay.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000.00');
+  await expect(stay.getByRole('spinbutton', { name: 'Дүн' })).toHaveValue('100000');
   await action(stay, 'Төлбөр бүртгэх').click();
   await action(stay, 'Дууссан').click();
   await expect(action(stay, 'Төлбөр бүртгэх')).toBeHidden();

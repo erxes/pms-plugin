@@ -1,6 +1,7 @@
 import { RowAmount } from '~/components/AmountRow.tsx';
 import { useMutation } from '@tanstack/react-query';
-import { fromAmountInput, toAmountInput } from 'erxes-ui';
+import { fromAmountInput } from 'erxes-ui';
+import { amountInput } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ApprovalNeeded, useAttempt } from '@/approvals/components/ApprovalNeeded.tsx';
@@ -137,8 +138,8 @@ export const RefundForm = ({ payment, folio, done }: RefundProps) => {
         range="positive"
         name="amount"
         required={recorded}
-        max={toAmountInput(left, currency)}
-        defaultValue={offered > 0 ? toAmountInput(offered, currency) : undefined}
+        max={amountInput(left, currency)}
+        defaultValue={offered > 0 ? amountInput(offered, currency) : undefined}
         hint={
           recorded
             ? t(

@@ -171,8 +171,11 @@ export const HousekeepingPage = () => {
           fetchNextPage={() => void tasks.fetchNextPage()}
           records={t('records-housekeeping-tasks', 'housekeeping tasks')}
           empty={{
-            title: t('no-housekeeping', 'No housekeeping tasks yet'),
-            hint: t('no-housekeeping-hint', 'Each check-out adds a cleaning task for its room.'),
+            title: t('no-housekeeping', 'No open housekeeping tasks'),
+            hint: t(
+              'no-housekeeping-hint',
+              'Each check-out adds a cleaning task for its room. Filter by status to see done and cancelled ones.',
+            ),
           }}
         >
           {manage && <TasksCommandBar rows={rows} propertyId={filters.propertyId} />}

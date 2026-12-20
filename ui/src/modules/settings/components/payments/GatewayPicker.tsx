@@ -8,6 +8,7 @@ import {
 import { Badge, Button, Checkbox, cn } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useProviderName } from '~/lib/gateways.ts';
 import type { PaymentGateway } from '@/settings/types/settings.ts';
 
 interface GatewayActions {
@@ -28,16 +29,6 @@ const PaysIcon = ({ pays }: { pays: string }) => {
   if (pays.includes('card')) return <IconCreditCard className={className} aria-hidden />;
 
   return <IconWallet className={className} aria-hidden />;
-};
-
-/** Who runs the gateway, as guests know it; core's test one charges nothing. */
-const useProviderName = () => {
-  const { t } = useTranslation('pms');
-
-  return (gateway: PaymentGateway) =>
-    gateway.key === 'test'
-      ? t('test-gateway', 'Test: nothing is charged')
-      : gateway.integrationName;
 };
 
 /** Moves a picked account one place up or down the property's order. */
