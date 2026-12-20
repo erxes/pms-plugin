@@ -7,16 +7,12 @@ import { inOrder } from '#/lib/sequence.ts';
 import { messageOf } from '../utils/messages.ts';
 import { type Message, NoticeEvent } from '../types/model.ts';
 import { MANAGERS } from '#/modules/access/rules/roles.ts';
-import { colleaguesIn } from '#/modules/access/services/access.ts';
+import { MAX_MEMBERS, MEMBER_PAGE, membersIn } from '#/modules/access/services/access.ts';
 import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
 import { refusedIsDone } from '../utils/refused.ts';
 import { pushNotice } from './push.ts';
-
-const MAX_RECIPIENTS = 500;
-
-const PAGE = 100;
 
 const Assignee = z.object({ assigneeId: z.string().nullable().optional() });
 
@@ -66,37 +62,9 @@ const dueNotices = (orgId: string, event: NoticeEvent, notices: NoticeKey[]) =>
     return due;
   });
 
-/**
- * The active members core lists for the query who may work in the property, page by page, until
- * `MAX_RECIPIENTS` of them are found. Filtering each page first keeps members of this property
- * that core lists late.
- */
-const membersIn = async (
-  orgId: string,
-  propertyId: string,
-  query: { ids?: string; role?: string },
-  cursor?: string,
-  found: string[] = [],
-): Promise<string[]> => {
-  const page = await core
-    .forOrg(orgId)
-    .users.list({ ...query, isActive: true, limit: PAGE, cursor });
-
-  const here = await colleaguesIn(
-    orgId,
-    page.data.map(({ id, role }) => ({ id, role })),
-    propertyId,
-  );
-
-  const all = [...found, ...here];
-  const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
-
-  return next && all.length < MAX_RECIPIENTS ? membersIn(orgId, propertyId, query, next, all) : all;
-};
-
 const chunks = <Item>(ids: Item[]) =>
-  Array.from({ length: Math.ceil(ids.length / PAGE) }, (_, index) =>
-    ids.slice(index * PAGE, (index + 1) * PAGE),
+  Array.from({ length: Math.ceil(ids.length / MEMBER_PAGE) }, (_, index) =>
+    ids.slice(index * MEMBER_PAGE, (index + 1) * MEMBER_PAGE),
   );
 
 const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) => {
@@ -111,7 +79,7 @@ const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) =>
     ...roles.map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 
-  return [...new Set(groups.flat())].slice(0, MAX_RECIPIENTS);
+  return [...new Set(groups.flat().map((person) => person.id))].slice(0, MAX_MEMBERS);
 };
 
 const send = async (orgId: string, due: Due, actorUserId: string | null) => {

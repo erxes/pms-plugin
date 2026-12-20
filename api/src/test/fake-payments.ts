@@ -17,6 +17,8 @@ export interface FakeInvoice {
   cancelled?: boolean;
   expiresInMinutes: number | null;
   gatewayId: string | null;
+  // How the payer pays: null when the gateway gives nothing to scan or open.
+  qrText: string | null;
   ebarimtId: string | null;
   // Set on a payment recorded as taken: how it was taken, and each method's share of a split.
   method?: string;
@@ -109,6 +111,17 @@ export const refuseInvoices = (org: string, message: string | null) => {
 };
 
 export const refusalOf = (org: string) => refusals.get(org);
+
+const silent = new Set<string>();
+
+/**
+ * Core's gateway answers the organisation's next invoices with nothing to scan or open, as a
+ * bank transfer or a push to the payer's phone does; false takes it back.
+ */
+export const giveNoInstructions = (org: string, on: boolean) => {
+  if (on) silent.add(org);
+  else silent.delete(org);
+};
 
 const holds = new Map<string, { waiting: number; open: Promise<void>; release: () => void }>();
 
@@ -212,6 +225,7 @@ export const fakePayments = (org: string) => {
         expiresInMinutes: input.expiresInMinutes ?? null,
         gatewayId: input.gatewayId ?? null,
         ebarimtId: input.ebarimtId ?? null,
+        qrText: silent.has(org) ? null : `TEST:${input.referenceId}`,
       };
 
       data.invoices.set(invoice.id, invoice);
@@ -257,7 +271,7 @@ export const shown = (invoice: FakeInvoice) => ({
   paidAmount: invoice.paid ? invoice.amount : null,
   refundedAmount: invoice.refunded ?? 0,
   expiresAt: new Date(Date.now() + 30 * 60_000).toISOString(),
-  payment: { qrImage: null, shortUrl: null, links: [] },
+  payment: { qrText: invoice.qrText, qrImage: null, shortUrl: null, links: [], inApp: null },
 });
 
 /** The guest pays an invoice in core; deliver `core.payment.paid` to tell the plugin. */

@@ -31,7 +31,7 @@ const checkedIn = async (client: Client, checkOut: { time?: string; settle?: boo
 
   const stay = await client.stay.checkIn({ reservationId: reservation.id });
 
-  return { reservation, stay };
+  return { place, reservation, stay };
 };
 
 afterEach(() => {
@@ -65,6 +65,54 @@ describe('check-out', () => {
       });
     },
   );
+
+  it('makes the cleaning task already waiting on the room its departure clean, not a second task', async () => {
+    const client = clientAs(newOrg());
+    const { place, stay } = await checkedIn(client, { time: '12:00' });
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const stayover = await client.housekeeping.create({
+      propertyId: place.property.id,
+      roomId,
+      type: 'stayover',
+      priority: 'high',
+    });
+
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    const { items } = await client.housekeeping.list({ propertyId: place.property.id });
+
+    expect(items).toMatchObject([
+      { id: stayover.id, type: 'checkout', priority: 'high', status: 'open', stayId: stay.id },
+    ]);
+  });
+
+  it('adds a departure clean when the earlier task on the room was already cleaned', async () => {
+    const client = clientAs(newOrg());
+    const { place, stay } = await checkedIn(client, { time: '12:00' });
+    const roomId = place.rooms[0]?.id ?? '';
+
+    const stayover = await client.housekeeping.create({
+      propertyId: place.property.id,
+      roomId,
+      type: 'stayover',
+    });
+
+    await client.housekeeping.start({ id: stayover.id });
+    await client.housekeeping.complete({ id: stayover.id });
+    await client.stay.checkOut({ id: stay.id, leaveBalance: true });
+
+    const { items } = await client.housekeeping.list({
+      propertyId: place.property.id,
+      statuses: ['open'],
+    });
+
+    expect(items).toMatchObject([{ type: 'checkout', stayId: stay.id }]);
+    expect(items[0]?.id).not.toBe(stayover.id);
+    await expect(client.housekeeping.get({ id: stayover.id })).resolves.toMatchObject({
+      type: 'stayover',
+    });
+  });
 
   it.each([
     { day: 1, time: '12:00', late: false },

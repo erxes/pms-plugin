@@ -72,7 +72,7 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
       <TextCell>{row.bedConfiguration}</TextCell>
     )),
     column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 150, (row) => (
-      <TextCell align="end">{row.rooms}</TextCell>
+      <TextCell align="end">{`${row.sellableRooms} / ${row.rooms}`}</TextCell>
     )),
     column<RoomType>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={row.status} />

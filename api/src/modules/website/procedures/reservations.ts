@@ -15,6 +15,7 @@ import {
   invoiceKey,
   payable,
   saveInvoice,
+  syncInvoice,
 } from '#/modules/folios/services/invoices.ts';
 import { paymentChoiceOf, routeInvoice } from '#/modules/folios/services/gateways.ts';
 import { assertMethodOn } from '#/modules/folios/services/record.ts';
@@ -132,7 +133,12 @@ const reservationOf = async (
 };
 
 const lookUp = site('booking')
-  .route({ method: 'POST', path: '/reservations/lookup', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/lookup',
+    tags: ['Booking'],
+    summary: 'Find a booking by its code and the email it was made with',
+  })
   .input(Lookup)
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, site: current } }) =>
@@ -157,7 +163,12 @@ export const cancelOnline = async (
   );
 
 const cancel = site('booking', true)
-  .route({ method: 'POST', path: '/reservations/cancel', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/cancel',
+    tags: ['Booking'],
+    summary: 'Cancel a booking, charging what its rate plan says',
+  })
   .input(Lookup.extend({ reason: Short.default('') }))
   .output(PublicReservation)
   .handler(async ({ input, context: { tx, site: current, member } }) =>
@@ -167,6 +178,8 @@ const cancel = site('booking', true)
 export const Payment = z.object({
   amount: z.int(),
   expiresAt: z.string(),
+  /** The text a QR code shows, for a site to draw when the gateway sends no image. */
+  qrText: z.string().nullable(),
   qrImage: z.string().nullable(),
   shortUrl: z.string().nullable(),
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
@@ -248,6 +261,28 @@ const pendingInvoice = async (orgId: string, invoiceId: string | null) => {
   return invoice.status === 'pending' ? invoice : null;
 };
 
+/** A guest pays online only by a QR code to scan or a link to open. */
+const payableOnline = ({ payment }: Invoice) =>
+  !!(payment.qrText || payment.qrImage || payment.shortUrl || payment.links.length);
+
+/**
+ * The gateway gave nothing a guest can pay by online, as a bank transfer or a push to a phone:
+ * the invoice is cancelled, so nothing waits on the folio and the next press is a new attempt,
+ * and the site says so.
+ */
+const refuseOffline = async (orgId: string, invoice: Invoice): Promise<never> => {
+  if (invoice.status === 'pending') {
+    const cancelled = await core
+      .forOrg(orgId)
+      .payments.cancelInvoice({ id: invoice.id })
+      .catch(hideCoreRefusal);
+
+    await syncInvoice(orgId, cancelled);
+  }
+
+  throw fail('NO_ONLINE_PAYMENT', 'This property takes no online payment: contact the hotel');
+};
+
 /** What a folio is asked to take online, with the invoice it may already have for it. */
 export type OnlineDue = Awaited<ReturnType<typeof dueOnline>>;
 
@@ -259,7 +294,12 @@ export type OnlineDue = Awaited<ReturnType<typeof dueOnline>>;
 export const payDue = async (member: PluginMember, dueOf: (tx: Tx) => Promise<OnlineDue>) => {
   const due = await withOrg(member.orgId, dueOf);
 
-  const shown = (invoice: Invoice) => ({ amount: due.amount, ...payable(invoice) });
+  const shown = (invoice: Invoice) => ({
+    amount: due.amount,
+    qrText: invoice.payment.qrText,
+    ...payable(invoice),
+  });
+
   const open = await pendingInvoice(member.orgId, due.invoiceId);
 
   if (open) return shown(open);
@@ -275,6 +315,8 @@ export const payDue = async (member: PluginMember, dueOf: (tx: Tx) => Promise<On
 
   await withOrg(member.orgId, (tx) => saveInvoice(tx, member, due.folio.id, invoice));
 
+  if (!payableOnline(invoice)) await refuseOffline(member.orgId, invoice);
+
   return shown(invoice);
 };
 
@@ -283,7 +325,12 @@ export const payOnline = (member: PluginMember, bookingOf: (tx: Tx) => Promise<R
   payDue(member, async (tx) => dueOnline(tx, member, await bookingOf(tx)));
 
 const pay = siteCallsCore('booking')
-  .route({ method: 'POST', path: '/reservations/pay', tags: ['Booking'] })
+  .route({
+    method: 'POST',
+    path: '/reservations/pay',
+    tags: ['Booking'],
+    summary: 'Get a payment invoice (QR code or links) for what a booking still owes',
+  })
   .input(Lookup)
   .output(Payment)
   .handler(({ input, context: { site: current, member } }) =>

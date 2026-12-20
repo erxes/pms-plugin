@@ -103,7 +103,12 @@ export const roomTypeFor = async (tx: Tx, propertyId: string, id: string) => {
 };
 
 const list = site('catalog')
-  .route({ method: 'GET', path: '/properties', tags: ['Catalog'] })
+  .route({
+    method: 'GET',
+    path: '/properties',
+    tags: ['Catalog'],
+    summary: "List the hotel's properties shown on the website",
+  })
   .input(InLanguage)
   .output(z.object({ items: z.array(PropertySummary) }))
   .handler(async ({ input, context: { tx, site: current } }) => {
@@ -155,7 +160,12 @@ const detailsOf = async (tx: Tx, current: Site, id: string, language: Language |
 };
 
 const get = siteReadsCore('catalog')
-  .route({ method: 'GET', path: '/properties/{id}', tags: ['Catalog'] })
+  .route({
+    method: 'GET',
+    path: '/properties/{id}',
+    tags: ['Catalog'],
+    summary: 'Get a property with its room types, photos, rate plans and payment options',
+  })
   .input(InLanguage.extend({ id: Id }))
   .output(PublicProperty)
   .handler(async ({ input, context: { site: current } }) => {
@@ -196,7 +206,13 @@ const Offer = z.object({
 });
 
 const availability = site('availability')
-  .route({ method: 'GET', path: '/availability', tags: ['Availability'] })
+  .route({
+    method: 'GET',
+    path: '/availability',
+    tags: ['Availability'],
+    summary:
+      "Find free rooms (availability) of each room type for YYYY-MM-DD dates, with each rate plan's price and meal plan",
+  })
   .input(
     InLanguage.extend({
       propertyId: Id,

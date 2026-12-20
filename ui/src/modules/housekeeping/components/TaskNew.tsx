@@ -58,7 +58,12 @@ export const TaskNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         options={PRIORITIES}
         defaultValue="normal"
       />
-      <MemberField label={t('Assignee')} name="assigneeId" />
+      <MemberField
+        label={t('Assignee')}
+        name="assigneeId"
+        propertyId={propertyId}
+        work="housekeeping"
+      />
       <RowDateTime
         label={t('cleaning-deadline', 'Cleaning deadline')}
         icon={FIELD_ICONS.date}

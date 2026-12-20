@@ -1,8 +1,12 @@
 import type { Permission, PERMISSIONS } from '#/core.ts';
 
-/** What the desk does: reservations, stays, folios, payments, its cash shift and the night audit. */
+/**
+ * What the desk does: reservations, stays, folios, payments, its cash shift and the night audit
+ * with its reports, and the rooms it sells: their status, blocks and the repairs that free them.
+ */
 const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
   P.view,
+  P.roomStatus,
   P.reservationView,
   P.reservationManage,
   P.reservationConfirm,
@@ -13,6 +17,7 @@ const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
   P.guestPersonal,
   P.housekeepingView,
   P.maintenanceView,
+  P.maintenanceClose,
   P.serviceView,
   P.serviceWork,
   P.tableBookingView,
@@ -21,9 +26,10 @@ const frontDesk = (P: typeof PERMISSIONS): Permission[] => [
   P.paymentManage,
   P.shiftWork,
   P.dayClose,
+  P.reportView,
 ];
 
-/** The hotel's own jobs: the desk, rooms, maintenance, services and revenue. */
+/** The hotel's own jobs: the desk, rooms, maintenance and services. */
 const hotelRoles = (P: typeof PERMISSIONS) => {
   return [
     {
@@ -35,8 +41,8 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
     {
       key: 'housekeeper',
       label: 'Housekeeper',
-      description: 'Sees rooms and does cleaning tasks',
-      permissions: [P.view, P.housekeepingView, P.housekeepingWork],
+      description: 'Sees rooms, does cleaning tasks and marks rooms clean or dirty',
+      permissions: [P.view, P.roomStatus, P.housekeepingView, P.housekeepingWork],
     },
     {
       key: 'housekeeping_supervisor',
@@ -51,6 +57,7 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
         P.housekeepingInspect,
         P.maintenanceView,
         P.maintenanceManage,
+        P.maintenanceClose,
       ],
     },
     {
@@ -62,14 +69,14 @@ const hotelRoles = (P: typeof PERMISSIONS) => {
     {
       key: 'service_staff',
       label: 'Service staff',
-      description: 'Sees and completes the services guests order',
-      permissions: [P.view, P.serviceView, P.serviceWork],
+      description: 'Does the services guests order and the cleaning tasks given to them',
+      permissions: [P.view, P.serviceView, P.serviceWork, P.housekeepingView, P.housekeepingWork],
     },
   ];
 };
 
-/** Revenue: rates, channels, reports and the audit log of every change. */
-const revenueRoles = (P: typeof PERMISSIONS) => [
+/** The back office: rates and channels, the books, reports and the audit log of every change. */
+const officeRoles = (P: typeof PERMISSIONS) => [
   {
     key: 'revenue_manager',
     label: 'Revenue manager',
@@ -87,6 +94,25 @@ const revenueRoles = (P: typeof PERMISSIONS) => [
       P.approvalDecide,
       P.channelView,
       P.channelManage,
+    ],
+  },
+  {
+    key: 'accountant',
+    label: 'Accountant',
+    description: 'Folios, payments, cash shifts, approvals, reports and the audit log',
+    permissions: [
+      P.view,
+      P.reservationView,
+      P.guestView,
+      P.folioView,
+      P.folioAdjust,
+      P.folioClose,
+      P.paymentManage,
+      P.approvalDecide,
+      P.shiftWork,
+      P.shiftManage,
+      P.reportView,
+      P.auditView,
     ],
   },
 ];
@@ -151,6 +177,6 @@ const restaurantRoles = (P: typeof PERMISSIONS) => {
  */
 export const permissionSetsOf = (P: typeof PERMISSIONS) => [
   ...hotelRoles(P),
-  ...revenueRoles(P),
+  ...officeRoles(P),
   ...restaurantRoles(P),
 ];

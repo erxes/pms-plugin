@@ -1,4 +1,3 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import {
   cn,
   ListFilter,
@@ -21,6 +20,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
 import { DeskNoShowBar } from './DeskNoShowBar.tsx';
 import { type DeskAccess, type DeskBooking, DeskRow } from './DeskRow.tsx';
+import { pmsMembers } from '~/lib/members.ts';
 
 /** The queues already sort bookings by status, and archived ones never reach the desk. */
 const NOT_ON_DESK = new Set(['subject.status', 'subject.archived']);
@@ -167,7 +167,7 @@ export const DeskBoard = ({ board, propertyId }: { board: Board; propertyId: str
         <ListFilter
           id="pms-desk"
           fields={fields.filter((field) => !NOT_ON_DESK.has(field.path))}
-          members={memberQueries}
+          members={pmsMembers}
           tags={orpc.reservation.listTags.queryOptions({ input: {} })}
           totalCount={board[shown.key].length}
         />

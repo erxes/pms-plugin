@@ -8,6 +8,12 @@ export const daysFromNow = (days: number) =>
     timeZone: 'Asia/Ulaanbaatar',
   });
 
+/** A day (YYYY-MM-DD) as a date picker shows it in Mongolian, such as "2026 оны 12-р сарын 20". */
+export const shownDay = (day: string) =>
+  new Intl.DateTimeFormat('mn', { dateStyle: 'medium', timeZone: 'UTC' }).format(
+    new Date(`${day}T00:00:00Z`),
+  );
+
 /** A confirmed stay for Сараа Дорж, booked through the API so a spec starts from it. */
 export const book = (
   pms: Client,

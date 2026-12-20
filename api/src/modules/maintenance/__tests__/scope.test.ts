@@ -1,9 +1,12 @@
 import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { memberAs } from '#/test/helpers.ts';
+import { clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+
+const REPAIRS = [PERMISSIONS.maintenanceWork];
 
 const refused = (propertyId: string | null) => ({
   defined: true,
@@ -32,8 +35,11 @@ describe('maintenance scoped to a property', () => {
   });
 
   it('an order is given only to someone who works in its property', async () => {
-    const { owner, a, b } = await estate();
+    const { org, owner, a, b } = await estate();
     const order = { propertyId: a.property.id, description: 'Broken lamp' };
+
+    addMember(org, a.staffId, 'member', true, REPAIRS);
+    addMember(org, b.staffId, 'member', true, REPAIRS);
 
     await expect(
       owner.maintenance.create({ ...order, assigneeId: b.staffId }),
@@ -55,8 +61,8 @@ describe('maintenance scoped to a property', () => {
     const loose = `loose-${org}`;
     const roaming = `roaming-${org}`;
 
-    addMember(org, loose, 'engineer');
-    addMember(org, roaming, 'engineer', true, ['pms.property.all']);
+    addMember(org, loose, 'engineer', true, REPAIRS);
+    addMember(org, roaming, 'engineer', true, [PERMISSIONS.propertyAll, ...REPAIRS]);
 
     await expect(owner.maintenance.create({ ...order, assigneeId: loose })).rejects.toMatchObject({
       code: 'WRONG_PROPERTY',
@@ -68,6 +74,30 @@ describe('maintenance scoped to a property', () => {
     await expect(
       owner.maintenance.update({ id: made.id, assigneeId: loose }),
     ).rejects.toMatchObject({ code: 'WRONG_PROPERTY', data: { field: 'assigneeId' } });
+  });
+
+  it('an order goes only to an active member whose role repairs', async () => {
+    const org = newOrg();
+    const manager = clientAs(org);
+    const place = await hotel(manager, 1);
+    const order = { propertyId: place.property.id, description: 'Broken lamp' };
+    const notQualified = { code: 'NOT_QUALIFIED', data: { field: 'assigneeId' } };
+
+    addMember(org, 'cleaner', 'member', true, [PERMISSIONS.housekeepingWork]);
+    addMember(org, 'gone', 'member', false, REPAIRS);
+    addMember(org, 'technician', 'member', true, REPAIRS);
+
+    for (const assigneeId of ['cleaner', 'gone', 'nobody']) {
+      await expect(manager.maintenance.create({ ...order, assigneeId })).rejects.toMatchObject(
+        notQualified,
+      );
+    }
+
+    const made = await manager.maintenance.create({ ...order, assigneeId: 'technician' });
+
+    await expect(
+      manager.maintenance.update({ id: made.id, assigneeId: 'cleaner' }),
+    ).rejects.toMatchObject(notQualified);
   });
 
   it('an order of Property B is out of reach from Property A', async () => {

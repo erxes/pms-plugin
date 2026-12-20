@@ -1,9 +1,9 @@
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { roomTypes } from '#/db/schema/property.ts';
-import { ratePlans } from '#/db/schema/rates.ts';
+import { MEAL_PLANS, ratePlans } from '#/db/schema/rates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { inLanguage, type Language } from '#/lib/translations.ts';
 import { reads } from '#/orpc.ts';
@@ -48,7 +48,7 @@ const Offer = z.object({
   ratePlanId: z.string(),
   ratePlanCode: z.string(),
   ratePlanName: z.string(),
-  mealPlan: z.string(),
+  mealPlan: z.enum(MEAL_PLANS),
   depositPercent: z.int(),
   price: PriceSnapshot.nullable(),
   unavailable: z.string().nullable(),
@@ -100,6 +100,12 @@ const offersFor = async (
 
 export const SearchStay = Stay.extend({
   roomTypeId: Id.optional(),
+  mealPlan: z
+    .enum(MEAL_PLANS)
+    .optional()
+    .describe(
+      'Only rate plans that include at least these meals: `breakfast` also finds half board, full board and all inclusive. Room types with no such plan are left out.',
+    ),
   /** The reservation being edited: its own room is free for it. */
   exceptReservationId: Id.optional(),
 });
@@ -134,7 +140,15 @@ export const searchStay = async (
   const plans = await tx
     .select(ratePlanColumns)
     .from(ratePlans)
-    .where(and(eq(ratePlans.propertyId, property.id), eq(ratePlans.status, 'active')))
+    .where(
+      and(
+        eq(ratePlans.propertyId, property.id),
+        eq(ratePlans.status, 'active'),
+        input.mealPlan
+          ? inArray(ratePlans.mealPlan, MEAL_PLANS.slice(MEAL_PLANS.indexOf(input.mealPlan)))
+          : undefined,
+      ),
+    )
     .orderBy(asc(ratePlans.name));
 
   const nights = await nightsOfProperty(tx, {
@@ -156,12 +170,15 @@ export const searchStay = async (
   await inOrder(types, async (roomType) => {
     const ofType = nights.filter((night) => night.roomTypeId === roomType.id);
 
-    items.push({
-      roomType,
-      available: freeOf(ofType),
-      nights: ofType,
-      offers: await offersFor(tx, { plans, roomType, stay: input, pricing, ...rules }, language),
-    });
+    const offers = await offersFor(
+      tx,
+      { plans, roomType, stay: input, pricing, ...rules },
+      language,
+    );
+
+    if (input.mealPlan && !offers.length) return;
+
+    items.push({ roomType, available: freeOf(ofType), nights: ofType, offers });
   });
 
   return { currency: property.currency, items };
@@ -171,7 +188,9 @@ const search = reads(PERMISSIONS.view)
   .use(inProperty())
   .route({
     summary:
-      'Find room types free for YYYY-MM-DD dates, with nightly availability and a price per active rate plan',
+      "Find free rooms (availability) of each room type for YYYY-MM-DD dates and a party of adults and children, with each active rate plan's price and meal plan, such as breakfast",
+    description:
+      '`available` is the rooms of the type free on every night. An offer with `unavailable` set cannot be sold, and the text says why. Prices are in minor units.',
   })
   .input(SearchStay)
   .output(

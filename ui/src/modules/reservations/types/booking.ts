@@ -14,6 +14,9 @@ export interface Choice {
   ratePlanId: string;
 }
 
+/** The room type the desk opened, with the rate it chose there once it chose one. */
+export type Opened = Pick<Choice, 'roomTypeId'> & Partial<Pick<Choice, 'ratePlanId'>>;
+
 export type Availability = Outputs['availability']['search'];
 
 export type Available = Availability['items'][number];
@@ -74,7 +77,10 @@ export interface RoomTypeOffersProps {
 
 export interface OffersProps {
   availability: Availability;
+  /** The open room type, which is the one booked. */
+  roomTypeId?: string;
   choice: Choice | null;
+  onOpen: (roomTypeId: string) => void;
   onChoose: (choice: Choice) => void;
 }
 
