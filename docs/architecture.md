@@ -376,6 +376,11 @@ Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pickup and cance
 changes in the past seven days. Booking pace compares the bookings held now with those held
 at the same point a year earlier.
 
+Occupancy counts a room sold for each night its reservation keeps it, the same nights
+availability counts (`heldUntilDay`): check-in to check-out, and for a guest still in house past
+check-out, every night through tonight. That night has no room revenue until the desk extends
+the stay. A closed day never has such a guest, since the close waits for every departure due.
+
 Sales groups posted charges by service date and the product's current core category. Room
 charges, delivered services and billed restaurant items each count once. Rows without a
 product category appear under No category. Outstanding balance lists open folios with a debit
@@ -552,9 +557,9 @@ which uses the email or phone core has for them.
 - Channel managers other than Channex, and direct OTA connections. Sending the listing: PMS
   checks and packs it (`channelListing`), and the hotel copies it to each OTA.
 - Allotments; overbooking at the desk; packages.
-  A guest still in house after their check-out day keeps the room off sale for that night, and
-  the late check-out reminder names them, but the extra nights are charged only when the desk
-  extends the stay.
+  A guest still in house after their check-out day keeps the room off sale for that night and
+  counts in occupancy, and the late check-out reminder names them, but the extra nights are
+  charged only when the desk extends the stay.
 - Early check-in and late check-out fees (stays only flag them in event data); deposits taken by the desk (a website booking takes its rate plan's deposit online, or by a bank transfer staff record on its folio).
 - City ledger and tax invoices.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
