@@ -16,6 +16,23 @@ accounting, eCommerce, PMS and the rest must see one number. Odoo works the same
 - Follow `core.product.*` events to refresh what you copied; `stockTracking` (`none`, `lot`,
   `serial`) says whether its moves name a lot.
 
+## Places and units
+
+- A place is core's branch and department. Keep no warehouse registry of your own beside them.
+- An organisation with one warehouse needs neither: no branch and no department is one place.
+  With more than one, each names a branch or a department, and only one may name neither.
+- Core checks it: an id that is not the organisation's branch as `branchId`, or department as
+  `departmentId`, is 400 `INVALID_STOCK_PLACE` (data: `field`, `id`). Once a branch or department
+  holds stock, goods added at the empty place are 409 `EMPTY_STOCK_PLACE`; goods may still leave
+  it, so a transfer moves its stock to a named place (accounting's vouchers are exempt, as core
+  follows its ledger). A branch or department holding stock or shelves can't be deleted (409
+  `UNIT_HOLDS_STOCK`).
+- A department is a unit with people and costs. A room or shelf inside a place is a stock location
+  (`locationId`), never a new department.
+- Counts are in the product's base unit and may have decimals (2.5 kg). Sub-units only show; never
+  round a count. Core keeps 6 decimal places, so 0.3 − 0.1 − 0.2 leaves exactly 0. A shop that
+  sells whole units sells the whole part of what is free (2 of 2.5 kg).
+
 ## Moving goods: one document, sent whole
 
 Every record that moves goods (an order, a receipt, a return, a transfer, a count) is one core
@@ -32,11 +49,22 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
   `lotNumber`/`expiresOn` (goods coming in for a `lot` or `serial` product), and the amounts:
   `count` (in above 0, out below), `cost`, `soonIn`, `soonOut` (a reservation).
 - Leave the lot out when goods go out: core takes the lots that expire first (skipping expired
-  ones) and answers the stored `moves`; keep them if you print or return lots.
+  ones and those on hold) and answers the stored `moves`; keep them if you print or return lots. A
+  new version takes again from the lots the last one took, so an edit never moves an unchanged
+  line to other lots. Name a lot going out only to take that lot, expired or held (a write-off, a
+  return to the supplier).
+- A member puts a lot on hold (a recall, a quality check: `heldAt`, `holdReason`): it stays on
+  hand but is not for sale until released. Core announces `core.stock.changed` both ways.
+- A lot's expiry and made-on date are set when it first comes in; later lines never change them
+  (a member corrects them on the lot, and core announces `core.stock.changed`).
+- A `serial` product comes in one whole unit per serial number: without the number, or in part of
+  a unit, it is 400 `SERIAL_NUMBER_REQUIRED`.
+- Goods may leave an archived shelf but never come to one (400 `INVALID_REFERENCE`).
 - `requireStock: true` when the sale must not oversell (a till, a paid order): core refuses with
   409 `INSUFFICIENT_STOCK` (data: product, place, what was available) and writes nothing.
-  Available is on hand less what others reserved. An unpaid order reserves with `soonOut`; its
-  next version turns the reservation into the sale (`count`), which always passes.
+  Available is on hand less what others reserved, expired lots and held lots. An unpaid order
+  reserves with `soonOut`; its next version turns the reservation into the sale (`count`), which
+  always passes.
 - Call core outside your database transaction, never inside it: take in core first, then save
   your record; if the save fails, send the document again as saved (core gives the stock back).
   For writes that may not reach core, queue a job in the same transaction that sends the document
@@ -45,19 +73,28 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 ## Reading stock
 
-- Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, `cost`);
-  per shelf and lot: `stockMoves.balances`; the moves behind a number: `stockMoves.list`; a balance
-  as of a day or one plugin's share: `stockMoves.totals`.
+- Balances per place: `productInventories.list` / `remainders` (`remainder`, `soonOut`, `cost`,
+  and `expired` and `held`, on hand but not for sale); per shelf and lot: `stockMoves.balances`
+  (`expiresOn`, `heldAt`); the moves behind a number or a lot: `stockMoves.list`; a balance
+  as of a day or one plugin's share: `stockMoves.totals`. These answer at most 10000 rows; past
+  that they refuse (400 `LIMIT_EXCEEDED`) rather than cut the list, so ask for fewer products or
+  one place.
 - Follow `core.stock.changed` (per place: `productIds`, `source`, `docType`, `docId`) to refresh
   what you show; never cache a balance as your own truth.
 
 ## Money
 
-Stock is quantities. The value goes to accounting as postings (`/v1/postings/upsert`). Accounting
-never moves core stock for a posting: you already sent those goods to core yourself.
+Stock is quantities. Each record has one writer: you send your own documents to core, and the
+same record goes to accounting as a posting (`/v1/postings/upsert`) for its value. Accounting never
+moves core stock for a posting, so the goods count once.
+
+- With accounting installed, a count or an opening balance goes through accounting, never
+  `productInventories.set` or `increase`, or the goods count twice; core refuses them from any
+  other plugin (403 `STOCK_KEPT_BY_ACCOUNTING`).
+- Without accounting, `set` and `increase` are fine; they still leave moves.
 
 ## Tests
 
 Model core in the plugin's fake core (versions, `requireStock`, reservations, lots picked by
-expiry) and test through your own API that a sale, an edit, a cancel and a retry leave core's
-balance right.
+expiry, held lots skipped) and test through your own API that a sale, an edit, a cancel and a
+retry leave core's balance right.
