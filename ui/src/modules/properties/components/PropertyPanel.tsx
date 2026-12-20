@@ -174,7 +174,7 @@ export const PropertyRoomTypes = ({ contentId }: TRecordSlotProps) => {
             contentType={RECORDS.roomType.type}
             contentId={roomType.id}
             name={roomType.name}
-            amount={t('sellable-rooms', '{{count}} rooms', { count: roomType.rooms })}
+            amount={t('sellable-rooms', '{{count}} rooms', { count: roomType.sellableRooms })}
             status={<StatusBadge status={roomType.status} />}
             date={roomType.bedConfiguration}
           />

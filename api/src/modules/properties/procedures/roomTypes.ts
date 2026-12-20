@@ -96,11 +96,14 @@ const FILTER: FilterFields = {
 const list = reads(PERMISSIONS.view)
   .use(inProperty())
   .route({
-    summary: "List a property's room types with their property name and sellable room count",
+    summary:
+      "List a property's room types with the number of rooms of each type: all rooms (rooms) and those for sale (sellableRooms)",
   })
   .input(Narrow.extend({ propertyId: Id }).extend(OptionalPage.shape))
   .output(
-    pageOutput(RoomType.extend({ rooms: z.int(), propertyName: z.string() })).partial({
+    pageOutput(
+      RoomType.extend({ rooms: z.int(), sellableRooms: z.int(), propertyName: z.string() }),
+    ).partial({
       nextCursor: true,
     }),
   )
@@ -111,7 +114,8 @@ const list = reads(PERMISSIONS.view)
       .select({
         ...roomTypeColumns,
         propertyName: properties.name,
-        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.room_type_id = "pms_room_types"."id" and r.sellable)`,
+        rooms: sql<number>`(select count(*)::int from pms_rooms r where r.room_type_id = "pms_room_types"."id" and r.archived_at is null)`,
+        sellableRooms: sql<number>`(select count(*)::int from pms_rooms r where r.room_type_id = "pms_room_types"."id" and r.sellable)`,
       })
       .from(roomTypes)
       .innerJoin(properties, eq(properties.id, roomTypes.propertyId))

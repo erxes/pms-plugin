@@ -81,6 +81,8 @@ const overview = reads(PERMISSIONS.view)
   .route({
     summary:
       "Today's snapshot of a property: occupancy, arrivals, departures, room states, open work; money in minor units",
+    description:
+      '`day` and `roomTypes` count sellable rooms only, with `outOfOrder` the ones blocked tonight. `roomStates` counts every room by its state today. For the number of rooms of each type, use `roomType.list`.',
   })
   .input(z.object({ propertyId: Id }))
   .output(

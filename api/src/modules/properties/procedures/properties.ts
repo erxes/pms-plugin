@@ -139,7 +139,7 @@ const FILTER: FilterFields = {
 const list = reads(PERMISSIONS.view)
   .route({
     summary:
-      'List properties with room and sellable room counts; paged newest first when a limit or cursor is set',
+      'List properties with the number of rooms: all rooms (rooms) and those for sale (sellableRooms); paged newest first when a limit or cursor is set',
   })
   .input(Narrow.extend(OptionalPage.shape).default({}))
   .output(
