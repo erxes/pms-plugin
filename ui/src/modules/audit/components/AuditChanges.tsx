@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { usePropertyCurrency } from '~/lib/property.tsx';
 import { AUDIT_FIELDS } from '@/audit/fields/index.ts';
-import { type AuditEntry, type ChangeLine, changeLines, entryCurrency } from './changeLines.ts';
+import { type AuditEntry, type ChangeLine, changeLines, entryText } from './changeLines.ts';
 import { AuditValue, type ValueContext } from './AuditValue.tsx';
 
 const Values = ({ line, context }: { line: ChangeLine; context: ValueContext }) => {
@@ -36,7 +36,14 @@ export const AuditChanges = ({ entry }: { entry: AuditEntry }) => {
   const { t } = useTranslation('pms');
   const propertyId = entry.propertyId ?? undefined;
   const propertyCurrency = usePropertyCurrency(propertyId);
-  const context = { rowCurrency: entryCurrency(entry), propertyCurrency, propertyId };
+
+  const context = {
+    rowCurrency: entryText(entry, 'currency'),
+    rowSourceType: entryText(entry, 'source_type'),
+    propertyCurrency,
+    propertyId,
+  };
+
   const lines = changeLines(entry, AUDIT_FIELDS[entry.recordType]);
 
   if (lines.length === 0) {

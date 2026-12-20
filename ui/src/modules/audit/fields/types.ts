@@ -6,6 +6,11 @@ export type AuditedRecord = (typeof AUDITED_RECORDS)[number];
 export type FieldKind =
   /** Text a member typed: shown as it is. */
   | { kind: 'text' }
+  /**
+   * A folio charge's description: a line the system posted (the row's `source_type`) by its name in
+   * the member's language, one a member typed as typed.
+   */
+  | { kind: 'chargeName' }
   | { kind: 'number' }
   /**
    * Minor units (1/100) in the row's `currency` column, else the property's currency; `property`

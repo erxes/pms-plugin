@@ -51,9 +51,9 @@ export const changeLines = (
     return [{ column, spec, show: 'both', before: change.from, after: change.to }];
   });
 
-/** The currency the entry's own `currency` column names, when it changed with it. */
-export const entryCurrency = (entry: Pick<AuditEntry, 'changes'>) => {
-  const currency = entry.changes.currency?.to ?? entry.changes.currency?.from;
+/** The text the entry's own `column` holds, when it changed with it: its currency, its source. */
+export const entryText = (entry: Pick<AuditEntry, 'changes'>, column: string) => {
+  const value = entry.changes[column]?.to ?? entry.changes[column]?.from;
 
-  return typeof currency === 'string' ? currency : undefined;
+  return typeof value === 'string' ? value : undefined;
 };

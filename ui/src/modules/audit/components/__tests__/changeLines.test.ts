@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import type { RecordFields } from '@/audit/fields/types.ts';
-import { changeLines, entryCurrency } from '@/audit/components/changeLines.ts';
+import { changeLines, entryText } from '@/audit/components/changeLines.ts';
 
 const FIELDS: RecordFields = {
   status: {
@@ -67,9 +67,12 @@ describe('the fields an audit entry shows', () => {
     );
   });
 
-  it('reads the currency an entry changed with', () => {
-    expect(entryCurrency({ changes: { currency: { to: 'USD' } } })).toBe('USD');
-    expect(entryCurrency({ changes: { currency: { from: 'MNT' } } })).toBe('MNT');
-    expect(entryCurrency({ changes: { amount: { to: 1 } } })).toBeUndefined();
+  it('reads the text a column of the entry changed with', () => {
+    expect(entryText({ changes: { currency: { to: 'USD' } } }, 'currency')).toBe('USD');
+    expect(entryText({ changes: { source_type: { from: 'room_night' } } }, 'source_type')).toBe(
+      'room_night',
+    );
+    expect(entryText({ changes: { currency: { from: 'MNT' } } }, 'currency')).toBe('MNT');
+    expect(entryText({ changes: { amount: { to: 1 } } }, 'currency')).toBeUndefined();
   });
 });

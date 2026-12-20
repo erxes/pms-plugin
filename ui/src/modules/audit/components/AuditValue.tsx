@@ -7,12 +7,15 @@ import { MemberName } from '~/components/MemberField.tsx';
 import { CustomerName } from '~/modules/guests/components/CustomerName.tsx';
 import { useMoneyText } from '~/lib/money.ts';
 import { orpc } from '~/orpc.ts';
+import { useChargeName } from '@/folios/hooks/useChargeName.ts';
 import type { FieldKind } from '@/audit/fields/types.ts';
 import { AuditRef } from './AuditRef.tsx';
 
 export interface ValueContext {
   /** The currency the entry's own `currency` column names, when it has one. */
   rowCurrency: string | undefined;
+  /** What posted the entry's row, by its `source_type` column, when it has one. */
+  rowSourceType: string | undefined;
   propertyCurrency: string | undefined;
   propertyId: string | undefined;
 }
@@ -48,6 +51,7 @@ export const AuditValue = ({
   const { t } = useTranslation('pms');
   const format = useFormat();
   const money = useMoneyText();
+  const chargeName = useChargeName();
   const changed = t('audit-changed', 'changed');
 
   if (value === null || value === undefined || value === '') return NOT_AVAILABLE;
@@ -55,6 +59,10 @@ export const AuditValue = ({
   switch (kind.kind) {
     case 'text':
       return typeof value === 'string' || typeof value === 'number' ? String(value) : changed;
+    case 'chargeName':
+      return typeof value === 'string'
+        ? chargeName({ description: value, sourceType: context.rowSourceType ?? null })
+        : changed;
     case 'number':
       return typeof value === 'number' ? format.number(value) : changed;
     case 'money': {

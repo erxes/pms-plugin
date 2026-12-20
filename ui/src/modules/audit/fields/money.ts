@@ -2,6 +2,7 @@ import { CHARGE_ROUTES } from '@/folios/constants/chargeRoutes.ts';
 import type { AuditedRecord, FieldKind, RecordFields } from './types.ts';
 
 const text = { kind: 'text' } as const;
+const chargeName = { kind: 'chargeName' } as const;
 const number = { kind: 'number' } as const;
 const money = { kind: 'money' } as const;
 
@@ -62,7 +63,7 @@ export const MONEY_FIELDS = {
         discount: 'Discount',
       }),
     },
-    description: { label: 'Description', kind: text },
+    description: { label: 'Description', kind: chargeName },
     service_date: { label: 'Service date', kind: date },
     quantity: { label: 'Quantity', kind: number },
     unit_price: { label: 'Unit price', kind: money },
