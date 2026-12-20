@@ -156,6 +156,23 @@ test('Receipt printing has how the receipts print, with the way to eBarimt’s s
   await expectMongolian(page);
 });
 
+test('the audit log sits in settings, under Staff, with the hotel’s changes in Mongolian', async ({
+  page,
+  hotel,
+}) => {
+  await page.goto(`/pms/settings/room-types?property=${hotel.property.id}`);
+  await page
+    .getByRole('complementary')
+    .getByRole('link', { name: 'Аудитын бүртгэл', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/pms\/settings\/audit-log$/u);
+  await expect(page.locator('header').nth(1)).toContainText('Аудитын бүртгэл');
+  // Setting the hotel up created its rooms and rates, each a row.
+  await expect(page.getByText('Үүсгэсэн', { exact: true }).first()).toBeVisible();
+  await expectAccessible(page);
+  await expectMongolian(page);
+});
+
 // Settings are each property's: the spec changes only how long a pending booking holds its room
 // in its own hotel, and puts it back.
 test('a settings change is kept, and leaving with one unsaved asks first', async ({

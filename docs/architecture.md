@@ -500,7 +500,8 @@ before and after of each changed field, who did it and from where (the procedure
 name, or `portal.*` for the website). `withOrg` sets `app.actor` and `app.source` from `asActor`,
 which the procedure middleware, jobs and the portal set, so no write path can skip it. The table
 has forced row-level security and refuses `UPDATE`, `DELETE` and `TRUNCATE`. `audit.list` reads it
-by property, record, actor and time with `pms.audit.view`, which owners and revenue managers hold.
+by property, record, actor and time with `pms.audit.view`, which owners and revenue managers hold;
+Settings › Staff › Audit log (`/pms/settings/audit-log`) shows it, as core keeps its own in Settings.
 Core's `core_record_audit` still gets the few named actions it had (a void, a refund, a closed
 order) for core's own Security log.
 
