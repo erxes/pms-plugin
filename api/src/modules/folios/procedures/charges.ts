@@ -27,7 +27,7 @@ import { type ChargeRoute, routed } from '../services/routing.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
-import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -198,6 +198,22 @@ type AdjustInput = z.infer<typeof AdjustInput>;
 export const adjustmentOf = (input: Pick<AdjustInput, 'kind' | 'amount'>) =>
   input.kind === 'discount' ? -Math.abs(input.amount) : input.amount;
 
+/**
+ * An adjustment's line at the property's tax, as the charge it corrects was priced: one that
+ * lowers the balance takes the tax off with it.
+ */
+export const adjustmentLine = (
+  rules: Pick<Rules, 'taxPercent' | 'taxIncluded'>,
+  input: Pick<AdjustInput, 'kind' | 'amount'>,
+) => {
+  const signed = adjustmentOf(input);
+  const { taxAmount, amount } = priced(rules, 1, Math.abs(signed));
+
+  return signed < 0
+    ? { unitPrice: signed, taxAmount: -taxAmount, amount: -amount }
+    : { unitPrice: signed, taxAmount, amount };
+};
+
 /** Posts an adjustment line; `approved` skips the approval limit, as approving one does. */
 export const postAdjustment = async (
   tx: Tx,
@@ -206,26 +222,20 @@ export const postAdjustment = async (
   approved = false,
 ) => {
   const folio = await lockFolio(tx, input.folioId);
-  const { today } = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
-  const amount = adjustmentOf(input);
+  const rules = await rulesFor(tx, await loadProperty(tx, folio.propertyId));
+  const line = adjustmentLine(rules, input);
 
-  if (!approved && amount < 0) await assertWithinLimit(tx, folio.propertyId, -amount);
+  if (!approved && line.amount < 0) await takeOffWithinLimit(tx, folio, -line.amount);
 
   const [item] = await postItems(tx, member, folio, [
-    {
-      kind: input.kind,
-      description: input.description,
-      serviceDate: today,
-      unitPrice: amount,
-      amount,
-    },
+    { kind: input.kind, description: input.description, serviceDate: rules.today, ...line },
   ]);
 
   await changed(tx, member, folio, `${input.description} (${input.kind})`);
   await audit(tx, member, {
     folio,
     action: 'pms.folio.adjusted',
-    changes: { kind: input.kind, description: input.description, amount },
+    changes: { kind: input.kind, description: input.description, amount: line.amount },
   });
 
   return found(item, 'charge');
@@ -274,7 +284,7 @@ export const voidCharge = async (
 
   if (item.voidedAt) return item;
 
-  if (!approved && item.amount > 0) await assertWithinLimit(tx, folio.propertyId, item.amount);
+  if (!approved && item.amount > 0) await takeOffWithinLimit(tx, folio, item.amount);
 
   await assertDayOpen(tx, folio.propertyId, item.serviceDate);
 

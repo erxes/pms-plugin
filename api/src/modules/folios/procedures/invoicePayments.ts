@@ -3,11 +3,12 @@ import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { refusedByCore } from '#/lib/coreErrors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
-import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { giveBack, takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { Id, Money } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
-import { FolioPayment, loadFolio, loadPayment } from '../models/model.ts';
+import { FolioPayment, lockFolio, loadPayment } from '../models/model.ts';
 import { syncInvoice } from '../services/invoices.ts';
 
 export const invoiceOf = async (orgOf: string, paymentId: string) => {
@@ -35,7 +36,10 @@ export const gatewayRefundOf = (
   amount: number | undefined,
 ) => amount ?? payment.paidAmount - payment.refundedAmount;
 
-/** Refunds through core; `approved` skips the approval limit, as approving one does. */
+/**
+ * Refunds through core; `approvalId` skips the approval limit, as approving one does. Without
+ * one, the refund counts toward the folio's limit first and is given back when core refuses it.
+ */
 export const refundThroughCore = async (
   member: PluginMember,
   input: GatewayRefundInput,
@@ -46,27 +50,32 @@ export const refundThroughCore = async (
   if (!approvalId && payment.status !== 'paid')
     throw fail('WRONG_STATUS', 'Only a paid payment can be refunded', { status: payment.status });
 
-  if (!approvalId) {
+  const taken = approvalId ? 0 : gatewayRefundOf(payment, input.amount);
+
+  if (taken) {
     await withOrg(member.orgId, async (tx) =>
-      assertWithinLimit(
-        tx,
-        (await loadFolio(tx, payment.folioId)).propertyId,
-        gatewayRefundOf(payment, input.amount),
-      ),
+      takeOffWithinLimit(tx, await lockFolio(tx, payment.folioId), taken),
     );
   }
 
-  const { invoice } = await core.forOrg(member.orgId).payments.refund({
-    id: invoiceId,
-    amount: input.amount,
-    reason: input.reason,
-    manual: input.manual,
-    dedupeKey: approvalId
-      ? `approval:${approvalId}`
-      : `${payment.id}:${payment.refundedAmount}:${input.amount ?? 'rest'}`,
-  });
+  const refunded = await core
+    .forOrg(member.orgId)
+    .payments.refund({
+      id: invoiceId,
+      amount: input.amount,
+      reason: input.reason,
+      manual: input.manual,
+      dedupeKey: approvalId
+        ? `approval:${approvalId}`
+        : `${payment.id}:${payment.refundedAmount}:${input.amount ?? 'rest'}`,
+    })
+    .catch(async (error: unknown) => {
+      if (taken && refusedByCore(error))
+        await withOrg(member.orgId, (tx) => giveBack(tx, payment.folioId, taken));
+      throw error;
+    });
 
-  return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
+  return found(await syncInvoice(member.orgId, refunded.invoice, member.userId), 'payment');
 };
 
 const refund = callsCore(PERMISSIONS.paymentManage)

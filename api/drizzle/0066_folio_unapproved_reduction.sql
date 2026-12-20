@@ -1,0 +1,1 @@
+ALTER TABLE "pms_folios" ADD COLUMN "unapproved_reduction" bigint DEFAULT 0 NOT NULL;

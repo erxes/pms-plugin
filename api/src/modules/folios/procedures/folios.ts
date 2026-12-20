@@ -33,11 +33,14 @@ import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 
 const Listed = Folio.extend({
   reservationNumber: z.string().nullable(),
+  /** The group the reservation belongs to; a master folio names its own in `groupId`. */
+  reservationGroupId: z.string().nullable(),
   groupName: z.string().nullable(),
   customerId: z.string().nullable(),
   customerName: z.string().nullable(),
-  /** The reservation's room and departure; null for a group's master folio. */
+  /** The reservation's room and stay dates; null for a group's master folio. */
   roomNumber: z.string().nullable(),
+  checkIn: z.string().nullable(),
   checkOut: z.string().nullable(),
   totals: Totals,
 });
@@ -54,6 +57,7 @@ const PAYER = sql<string | null>`coalesce(${folios.payerId}, ${reservations.cust
 const listed = {
   ...folioColumns,
   reservationNumber: reservations.number,
+  reservationGroupId: reservations.groupId,
   groupName: sql<string | null>`(select g.group_name from pms_reservations g
     where g.property_id = ${folios.propertyId} and g.group_id = ${folios.groupId}
     order by g.number, g.id limit 1)`,
@@ -62,6 +66,7 @@ const listed = {
   roomNumber: sql<
     string | null
   >`(select r.number from pms_rooms r where r.id = ${reservations.roomId})`,
+  checkIn: reservations.checkIn,
   checkOut: reservations.checkOut,
 };
 

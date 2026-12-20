@@ -24,7 +24,7 @@ import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../service
 import { fail, found } from '#/lib/errors.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
-import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+import { takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { requireShift, reverseRemoval } from '#/modules/shifts/services/shifts.ts';
 import { issuesReceipts, paymentChoiceOf, routeInvoice } from '../services/gateways.ts';
 import { queuePaymentReceipt } from '../services/paymentReceipts.ts';
@@ -250,8 +250,7 @@ export const refundAtDesk = async (
 
   const payment = await loadPayment(tx, input.paymentId);
 
-  if (!approval)
-    await assertWithinLimit(tx, folio.propertyId, refundShare(folio, payment, input).amount);
+  if (!approval) await takeOffWithinLimit(tx, folio, refundShare(folio, payment, input).amount);
 
   const shift = await requireShift(tx, member, folio.propertyId);
 

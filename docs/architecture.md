@@ -608,11 +608,15 @@ space within 30 days. Expand storage before that point. Do not delete evidence t
 ## Approval limits
 
 A positive property limit requires a second member for refunds, voids and discounts above it.
-Reopening a closed day always needs one.
+On a folio the limit counts what members took off it without approval, so splitting a discount
+or refund still asks once the parts pass it. Reopening a closed day always needs one. A member
+approves their own request only when no other active member who works in the property may
+decide; the audit log marks it `selfApproved`.
 Use one `requestId` per `approval.request` and reuse it on retries. Core deduplicates gateway
 refunds by approval ID. A refusal returns the request to pending. After a timeout the original
 approver can retry. The cashier who approves a desk refund hands back the money.
 
 Create an over-limit discounted reservation at its normal price first, then request its discount
 through the reservation edit form. A waiver above the limit is refused. Post the fee and request
-a folio discount instead. Restaurant discounts include the tax the guest saves.
+a folio discount instead. Restaurant and folio discounts include the tax the guest saves, at the
+property's tax rate, so a folio's VAT falls with them.

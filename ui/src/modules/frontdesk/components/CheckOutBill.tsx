@@ -1,7 +1,8 @@
 import { BalanceRow } from '@/folios/components/BalanceRow.tsx';
 import { RecordPaymentForm, RequestPaymentForm } from '@/folios/components/PaymentForms.tsx';
+import { usePrintFolio } from '@/folios/hooks/usePrintFolio.ts';
 import type { FormProps } from '@/frontdesk/types/stayForm.ts';
-import { IconCash, IconLink } from '@tabler/icons-react';
+import { IconCash, IconLink, IconPrinter } from '@tabler/icons-react';
 import { Button, useOpenRecord, useRecordPanel } from 'erxes-ui';
 import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,8 +46,10 @@ const BillRow = ({
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const methods = usePaymentMethods(folio.propertyId);
+  const print = usePrintFolio();
   const owes = due !== null && due > 0;
   const payable = owes && folio.status === 'open' && can('pms.payment.manage');
+  const printable = can('pms.folio.view');
 
   return (
     <>
@@ -55,9 +58,9 @@ const BillRow = ({
         currency={folio.currency}
         label={folio.name ?? (owes ? t('Balance due') : t('Current folio balance'))}
       />
-      {payable && (
+      {(payable || printable) && (
         <div className="flex flex-wrap gap-1.5 px-2 py-1">
-          {methods.recorded.length > 0 && (
+          {payable && methods.recorded.length > 0 && (
             <Button
               type="button"
               variant="secondary"
@@ -69,7 +72,7 @@ const BillRow = ({
               {t('Record payment')}
             </Button>
           )}
-          {methods.online && (
+          {payable && methods.online && (
             <Button
               type="button"
               variant="secondary"
@@ -79,6 +82,18 @@ const BillRow = ({
             >
               <IconLink />
               {t('Request online payment')}
+            </Button>
+          )}
+          {printable && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={print.isPending}
+              onClick={() => print.mutate(folio.id)}
+            >
+              <IconPrinter />
+              {t('Print folio')}
             </Button>
           )}
         </div>

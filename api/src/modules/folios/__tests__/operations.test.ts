@@ -57,9 +57,10 @@ describe('folios', () => {
 
     expect([...first.items, ...next.items].map((folio) => folio.id)).toEqual(ids);
     expect(next.nextCursor).toBeNull();
-    // Each row says whose room it is and when the guest leaves, for the outstanding report.
+    // Each row says whose room it is and when the guest stays, for the report and the statement.
     expect(first.items[0]).toMatchObject({
       roomNumber: place.rooms[0]?.number,
+      checkIn: stayOf(place, 0, 1).checkIn,
       checkOut: stayOf(place, 0, 1).checkOut,
     });
     const normal = await client.folio.list(input);
