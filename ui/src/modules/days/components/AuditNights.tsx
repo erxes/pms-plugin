@@ -65,9 +65,11 @@ const NightRow = ({
         ) : (
           <Money amount={night.posted} currency={currency} />
         )}
-        <span className="text-xs text-muted-foreground">
-          {t('Nightly rate')}: <Money amount={night.rate} currency={currency} />
-        </span>
+        {night.rate !== null && (
+          <span className="text-xs text-muted-foreground">
+            {t('Nightly rate')}: <Money amount={night.rate} currency={currency} />
+          </span>
+        )}
       </span>
       <Badge variant={STATUS_BADGES[night.status]}>{statusText(night.status)}</Badge>
       <div className="ml-auto flex gap-2">

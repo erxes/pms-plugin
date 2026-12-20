@@ -1,13 +1,18 @@
-import { IconAlertCircle, IconCalendarExclamation, IconMoonStars } from '@tabler/icons-react';
+import {
+  IconAlertCircle,
+  IconCalendarExclamation,
+  IconChartBar,
+  IconMoonStars,
+} from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Skeleton, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, DayText, Money, Percent } from '~/components/Cells.tsx';
 import { DayBar } from '~/components/DayBar.tsx';
-import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
-import { type ActiveProperty, ErrorText, PageContent, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { AuditChecks } from '@/days/components/AuditChecks.tsx';
@@ -26,20 +31,22 @@ const DayFigures = ({ audit }: { audit: Audit }) => {
   const money = (amount: number | null) => <Money amount={amount} currency={currency} />;
 
   return (
-    <FigureGrid className="grid-cols-2 @3xl:grid-cols-4 @5xl:grid-cols-6">
-      <Figure label={t('Sold')} value={`${figures.sold} / ${figures.rooms}`} />
-      <Figure label={t('Overstays')} value={figures.overstays} />
-      <Figure label={t('Occupancy')} value={<Percent value={figures.occupancy} />} />
-      <Figure label={t('ADR')} value={money(figures.adr)} />
-      <Figure label={t('RevPAR')} value={money(figures.revPar)} />
-      <Figure label={t('Room revenue')} value={money(figures.roomRevenue)} />
-      <Figure label={t('Restaurant')} value={money(figures.restaurant)} />
-      <Figure label={t('Charged')} value={money(figures.revenue)} />
-      <Figure label={t('Paid')} value={money(figures.paid)} />
-      <Figure label={t('Arrivals')} value={figures.arrivals} />
-      <Figure label={t('Departures')} value={figures.departures} />
-      <Figure label={t('No-show')} value={figures.noShows} />
-    </FigureGrid>
+    <Group title={t('audit-figures', 'The day in numbers')} icon={IconChartBar}>
+      <FigureGrid className="grid-cols-2 @3xl:grid-cols-4 @5xl:grid-cols-6">
+        <Figure label={t('Sold')} value={`${figures.sold} / ${figures.rooms}`} />
+        <Figure label={t('Overstays')} value={figures.overstays} />
+        <Figure label={t('Occupancy')} value={<Percent value={figures.occupancy} />} />
+        <Figure label={t('ADR')} value={money(figures.adr)} />
+        <Figure label={t('RevPAR')} value={money(figures.revPar)} />
+        <Figure label={t('Room revenue')} value={money(figures.roomRevenue)} />
+        <Figure label={t('Restaurant')} value={money(figures.restaurant)} />
+        <Figure label={t('Charged')} value={money(figures.revenue)} />
+        <Figure label={t('Paid')} value={money(figures.paid)} />
+        <Figure label={t('Arrivals')} value={figures.arrivals} />
+        <Figure label={t('Departures')} value={figures.departures} />
+        <Figure label={t('No-show')} value={figures.noShows} />
+      </FigureGrid>
+    </Group>
   );
 };
 
@@ -82,7 +89,11 @@ const BehindNotice = ({ audit, onPick }: { audit: Audit; onPick: (day: string) =
     <Alert>
       <IconCalendarExclamation aria-hidden />
       <Alert.Title>
-        {t('audit-behind', 'The business date is {{count}} days behind', { count: audit.behind })}
+        {audit.behind === 1
+          ? t('audit-behind-one', 'The business date is 1 day behind')
+          : t('audit-behind', 'The business date is {{count}} days behind', {
+              count: audit.behind,
+            })}
       </Alert.Title>
       <Alert.Description>
         <div className="flex flex-wrap items-center gap-2">
@@ -141,11 +152,11 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
   });
 
   return (
-    <PageContent>
+    <div className="@container flex min-w-0 flex-col gap-4 p-4 sm:p-6">
       <ErrorText error={audit.error} />
       {audit.isPending && <Skeleton className="h-56" />}
       {audit.data && (
-        <div className="@container flex min-w-0 flex-col gap-4">
+        <>
           <AuditDay audit={audit.data} onPick={setDay} />
           <BehindNotice audit={audit.data} onPick={setDay} />
           <FailedClose propertyId={property.id} audit={audit.data} />
@@ -154,15 +165,17 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
               {!audit.data.locked && <AuditChecks checks={audit.data.checks} />}
               <AuditExceptions audit={audit.data} />
             </div>
-            <AuditClose propertyId={property.id} audit={audit.data} />
+            <div className="@4xl:sticky @4xl:top-4">
+              <AuditClose propertyId={property.id} audit={audit.data} />
+            </div>
           </div>
           <DayFigures audit={audit.data} />
           <AuditNights propertyId={property.id} audit={audit.data} />
           <AuditReconciliation audit={audit.data} />
           {shiftsOn && <DayShifts propertyId={property.id} day={audit.data.day} />}
-        </div>
+        </>
       )}
-    </PageContent>
+    </div>
   );
 };
 

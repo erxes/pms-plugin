@@ -9,15 +9,23 @@ import type { Audit } from '@/days/types.ts';
 
 /**
  * What the close keeps without blocking it: the warnings, and each difference the reconciliation
- * found, with its amount. The member sees them all before confirming the close.
+ * found, with its amount. A warning the open checks above already list is not repeated.
  */
 export const AuditExceptions = ({ audit }: { audit: Audit }) => {
   const { t } = useTranslation('pms');
   const text = useExceptionText();
-  const { exceptions, currency } = audit;
+  const { currency } = audit;
+
+  const listed = new Set<string>(
+    audit.locked ? [] : audit.checks.filter(({ count }) => count > 0).map(({ kind }) => kind),
+  );
+
+  const exceptions = audit.exceptions.filter(({ kind }) => !listed.has(kind));
+
+  if (exceptions.length === 0 && listed.size > 0) return null;
 
   return (
-    <Group title={t('Exceptions')} count={exceptions.length} icon={IconAlertTriangle}>
+    <Group title={t('Exceptions')} count={exceptions.length || undefined} icon={IconAlertTriangle}>
       {exceptions.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">
           {t('audit-no-exceptions', 'Nothing to report: the day reconciles.')}
