@@ -2,8 +2,8 @@
 export const PERMISSION_TEXTS = {
   'Approve or reject refunds, voids and discounts above the property’s limit':
     'Буудлын тогтоосон дүнгээс давсан буцаалт, хүчингүй болголт, хөнгөлөлтийг зөвшөөрөх эсвэл татгалзах',
-  'Approving one does it; a member never approves their own request':
-    'Зөвшөөрмөгц үйлдэл хийгдэнэ. Өөрийн хүсэлтийг зөвшөөрөх боломжгүй.',
+  'Approving one does it; a member approves their own request only when nobody else in the property may':
+    'Зөвшөөрмөгц үйлдэл хийгдэнэ. Өөрийн хүсэлтийг зөвхөн буудалд өөр шийдвэрлэх ажилтан байхгүй үед зөвшөөрнө.',
   'View properties, rooms, rates and the calendar': 'Буудал, өрөө, үнэ, календарь харах',
   'Create, change, archive and delete properties and room types':
     'Буудал, өрөөний төрөл үүсгэх, засах, архивлах, устгах',

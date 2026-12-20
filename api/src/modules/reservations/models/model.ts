@@ -94,6 +94,20 @@ export const lockReservation = async (tx: Tx, id: string, propertyId?: string) =
     'reservation',
   );
 
+/**
+ * Locks a guest's stay to sell them something: one not checked in is `NOT_IN_HOUSE`. The lock keeps
+ * a check-out from passing the sale.
+ */
+export const lockInHouse = async (tx: Tx, id: string, propertyId?: string) => {
+  const reservation = await lockReservation(tx, id, propertyId);
+
+  if (reservation.status !== 'checked_in') {
+    throw fail('NOT_IN_HOUSE', `Reservation ${reservation.number} is not checked in`);
+  }
+
+  return reservation;
+};
+
 /** The database's clock, which decides when a hold runs out. */
 export const databaseNow = async (tx: Tx) => {
   const { rows } = await tx.execute(sql`select now() as now`);

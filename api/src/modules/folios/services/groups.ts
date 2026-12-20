@@ -1,4 +1,4 @@
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, ne } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { folios } from '#/db/schema/folios.ts';
 import { reservations } from '#/db/schema/reservations.ts';
@@ -30,7 +30,11 @@ export const roomFolioOf = async (tx: Tx, reservation: Group & { id: string }) =
   return target.name !== null ? target : ((await masterFolioOf(tx, reservation)) ?? target);
 };
 
-export const groupStillStaying = async (tx: Tx, folio: FolioRow) => {
+/** A booking still to come or in house: its folios take more charges. */
+const LIVE = ['pending', 'confirmed', 'checked_in'] as const;
+
+/** Whether a group's booking other than the one `leaving` is still to come or in house. */
+export const groupStillStaying = async (tx: Tx, folio: FolioRow, leaving?: string) => {
   if (!folio.groupId) return false;
 
   const [room] = await tx
@@ -40,7 +44,8 @@ export const groupStillStaying = async (tx: Tx, folio: FolioRow) => {
       and(
         eq(reservations.propertyId, folio.propertyId),
         eq(reservations.groupId, folio.groupId),
-        inArray(reservations.status, ['pending', 'confirmed', 'checked_in']),
+        inArray(reservations.status, LIVE),
+        leaving ? ne(reservations.id, leaving) : undefined,
       ),
     )
     .limit(1);
@@ -48,8 +53,25 @@ export const groupStillStaying = async (tx: Tx, folio: FolioRow) => {
   return Boolean(room);
 };
 
-export const closeAfterPayment = async (tx: Tx, folio: FolioRow, closedBy: string | null) => {
-  if (!folio.reservationId && !(await groupStillStaying(tx, folio))) {
-    await closeIfSettled(tx, folio, closedBy);
-  }
+/** A stay's folio once its booking checked out, was cancelled or was a no-show. */
+const stayEnded = async (tx: Tx, reservationId: string) => {
+  const [live] = await tx
+    .select({ id: reservations.id })
+    .from(reservations)
+    .where(and(eq(reservations.id, reservationId), inArray(reservations.status, LIVE)));
+
+  return !live;
+};
+
+/**
+ * After a payment or a refund, closes the folio once it is settled and takes no more charges: a
+ * walk-in bill, a group's master folio once none of its rooms stays, or a stay's folio once the
+ * stay ended with a balance that is now paid or paid back.
+ */
+export const closeIfFinished = async (tx: Tx, folio: FolioRow, closedBy: string | null) => {
+  const finished = folio.reservationId
+    ? await stayEnded(tx, folio.reservationId)
+    : !(await groupStillStaying(tx, folio));
+
+  if (finished) await closeIfSettled(tx, folio, closedBy);
 };

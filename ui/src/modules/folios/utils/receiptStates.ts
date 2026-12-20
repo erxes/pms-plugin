@@ -1,3 +1,4 @@
+import { NO_EBARIMT_CONFIG } from '@pms/api/receipt-errors';
 import type { Payment } from '@/folios/types/folio.ts';
 import type { Receipt } from '@/folios/types/receipt.ts';
 import { inForce } from '@/folios/utils/receiptValues.ts';
@@ -53,10 +54,10 @@ export interface ReceiptFacts {
   /** By invoice id. */
   resent?: ReadonlyMap<string, Resent>;
   /**
-   * Gateway payments just paid on a confirmation screen, whose receipt core issues on its own:
-   * awaited from `since`, server time (null until the server answered after the screen opened).
-   * `issues` false: core issues none for the folio (no config on, or not tögrög), so none is
-   * awaited; undefined: not known yet.
+   * Payments just taken on a confirmation screen. A gateway one's receipt core issues on its
+   * own: awaited from `since`, server time (null until the server answered after the screen
+   * opened). `issues` false: core issues none for the folio (no config on, or not tögrög), so
+   * none is awaited and a recorded one says why; undefined: not known yet.
    */
   awaited?: { paymentIds: ReadonlySet<string>; since: number | null; issues?: boolean };
 }
@@ -139,6 +140,13 @@ const ownStateOf = (payment: ReceiptPayment, facts: ReceiptFacts): ReceiptState 
     return payment.receiptInvoiceId
       ? { kind: 'retry', error: null, failedReceiptId: null }
       : { kind: 'issue' };
+  }
+
+  const { awaited } = facts;
+
+  // Asked for while no config was on: core will refuse it, so say why now instead of waiting.
+  if (awaited?.paymentIds.has(payment.id) && awaited.issues === false) {
+    return { kind: 'retry', error: NO_EBARIMT_CONFIG, failedReceiptId: null };
   }
 
   return waitingSince(payment.receiptRequestedAt.getTime(), facts);

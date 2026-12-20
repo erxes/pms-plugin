@@ -19,10 +19,10 @@ import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { Requester } from '@/approvals/components/Requester.tsx';
 import { useApproval } from '@/approvals/hooks/useApproval.ts';
-import type { Approval } from '@/approvals/types.ts';
+import type { ApprovalRecord } from '@/approvals/types.ts';
 import { useKindName } from '@/approvals/utils/kinds.ts';
 
-type Props = { approval: Approval };
+type Props = { approval: ApprovalRecord };
 
 export const ApprovalTitle = ({ contentId }: TRecordSlotProps) => {
   const query = useApproval(contentId);
@@ -59,10 +59,11 @@ const RejectForm = ({ approval, done }: Props & { done: () => void }) => {
 };
 
 /**
- * Another member with the right approves or rejects a pending request. Approving one left
- * processing, by a failure halfway, is the same member's to finish.
+ * Another member with the right approves or rejects a pending request, or its own member when
+ * nobody else in the property may. Approving one left processing, by a failure halfway, is the
+ * same member's to finish.
  */
-const useDecision = (approval: Approval): DetailAction[] => {
+const useDecision = (approval: ApprovalRecord): DetailAction[] => {
   const { t } = useTranslation('pms');
   const { userId, can } = useAccess();
   const approve = useMutation(orpc.approval.approve.mutationOptions(useAfterChange()));
@@ -70,7 +71,7 @@ const useDecision = (approval: Approval): DetailAction[] => {
   const decides =
     can('pms.approval.decide') &&
     userId !== null &&
-    userId !== approval.requestedBy &&
+    (userId !== approval.requestedBy || approval.selfApprovable) &&
     (approval.status === 'pending' ||
       (approval.status === 'processing' && approval.decidedBy === userId));
 

@@ -168,12 +168,15 @@ from core's plan with `access`.
   Send the current line total as `expectedAmount` when specifying an amount. A stale transfer fails.
   Drain old API instances before enabling splits. Older versions assume one folio per reservation.
   Each folio's payer gets its own invoices and eBarimt receipts. Check-out needs every folio of the
-  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all.
+  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all. `stay.checkOutQuote`
+  says beforehand what each folio will owe, after an early departure reprices it, and changes nothing.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
   changes who one is for, and prints or emails one in force in the print template set in core. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
-  none; turned off later, core returns an issued one. Cash and card recorded by hand get no receipt.
+  none; turned off later, core returns an issued one. Cash, card and transfers recorded by hand
+  get theirs through a job that sends them to core once the payment commits; with no eBarimt
+  config on, the payment says so at once and asks core for nothing.
 - **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
   PMS through its events.
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
@@ -203,6 +206,10 @@ from core's plan with `access`.
   outlet of the same property. The order keeps that outlet when the menu changes. A cook
   accepts it and marks it `ready` for delivery. The desk confirms delivery to post the
   service charge. A kitchen stays active while services route there or orders await delivery.
+  A restaurant's own room service is a check instead: the POS opens one for an in-house guest
+  (`check.open` with `roomReservationId`, `NOT_IN_HOUSE`), with no table, from the outlet's menu.
+  It goes to the kitchen like any check, the ticket names the room, and it closes on that
+  guest's folio or is paid at the door; the room stays on the check either way.
 - **A check is a table's bill at an outlet.** A property's restaurants and bars (`pms_outlets`)
   each have a menu that sells core products at the outlet's price, as the service menu does. A
   check keeps each line at the menu's price when it was added; the same dish again, not sent yet,
@@ -218,7 +225,9 @@ from core's plan with `access`.
 - **Lines go to the kitchen once.** `check.send` sends what is new; a sent line no longer changes,
   and comes off only with a reason kept in the audit log (`REASON_REQUIRED`). The kitchen screen
   shows a ticket per send, oldest first, and marks lines `ready` then `served`
-  (`pms.kitchen.work`); billing serves what never went to the kitchen.
+  (`pms.kitchen.work`); billing serves what never went to the kitchen. A line stays on the screen
+  until it is served, even once its check is paid; a voided check leaves it. What was handed over
+  in the last hour is listed (`kitchen.served`), and a line served by mistake goes back to `ready`.
 - **Tables stand on a hall's floor plan.** An outlet's halls (`pms_outlet_halls`) are rooms drawn
   from above in grid units: walls corner by corner, doors, furniture and zones. `outlet.saveHall`
   saves a plan whole, tables with it, and refuses one made from an older plan (`PLAN_CHANGED`); a
@@ -344,10 +353,12 @@ from core's plan with `access`.
 - A service order moves from `requested` to `accepted` to `done`. A desk service can go
   straight to `done`. A kitchen service must be `ready` before delivery. Guests can cancel a
   requested order. Staff can cancel any open order, including one ready for delivery.
-- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance; a walk-in
-  folio, once it is paid.
+- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance, or when a
+  payment or refund brings it to zero after the stay ended; a walk-in folio, once it is paid or
+  paid back.
 - Check: `open` → `closed` (on a folio) or `voided`.
-- Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line.
+- Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line. The kitchen takes
+  a line back from `ready` to `sent`, and from `served` to `ready` if it handed it over.
 - Channel connection: `mapping` → `active` ⇄ `paused`. It is `failing` after 30 minutes of failed
   pushes, or at once when Channex refuses the key, and `active` again once a push gets through.
 - OTA booking: `received` → `applied`, or `needs_attention` until a member retries it.
@@ -373,18 +384,23 @@ property's. A cash shift counts each currency on its own, at the open and the cl
 
 ### Reports
 
-Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pickup and cancellations show
-changes in the past seven days. Booking pace compares the bookings held now with those held
+Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pending reservations (drafts and
+those whose hold has not run out) show apart as tentative nights and stay out of occupancy.
+Pickup and cancellations show changes in the past seven days. Booking pace compares the bookings held now with those held
 at the same point a year earlier.
 
-Occupancy counts a room sold for each night its reservation keeps it, the same nights
-availability counts (`heldUntilDay`): check-in to check-out, and for a guest still in house past
-check-out, every night through tonight. That night has no room revenue until the desk extends
-the stay. A closed day never has such a guest, since the close waits for every departure due.
+Occupancy counts a room sold for each night a guest occupies it: check-in to check-out, and
+for a guest who stays past check-out, every night until they leave (through tonight while still
+in house, as `heldUntilDay` holds the room). Those nights are overstays: the reports and the
+night audit show their count, and they have no room revenue until the desk extends the stay.
+ADR divides room revenue by the sold nights less overstays, so an unpriced night does not lower
+it; RevPAR divides it by the nights available. A close keeps the overstays with the day's
+figures, and a day that closed before they were kept shows none.
 
 Sales groups posted charges by service date and the product's current core category. Room
-charges, delivered services and billed restaurant items each count once. Rows without a
-product category appear under No category. Outstanding balance lists open folios with a debit
+charges, delivered services and billed restaurant items each count once. Charges without a
+product category are grouped by kind: room nights, fees, discounts and adjustments each have a
+row, and other services appear under No category. Outstanding balance lists open folios with a debit
 or credit balance, oldest first, and requires permission to view folios.
 
 ### Automatic pricing
@@ -432,7 +448,8 @@ the first still open, and no later one. It shows how many days the business date
 behind, each open item with its guest and room and a link to fix it (a check left open opens or
 voids with `pms.check.work`), the day's occupancy, ADR, RevPAR and restaurant sales (checks closed
 that day), and the reconciliation. Room charges lists each occupied room with its guest, the
-charge posted for the night and its nightly rate, marking a missing or different charge. Check-in
+charge posted for the night and its nightly rate, marking a missing or different charge and a
+night stayed past check-out as an overstay, the same nights the reports count. Check-in
 posts every night; a member with `pms.folio.charge` posts a missing one here (`day.postNight`)
 under the same `room_night` source, so it never posts twice. A closed day's summary downloads as
 CSV or prints. Reopening the
@@ -591,11 +608,15 @@ space within 30 days. Expand storage before that point. Do not delete evidence t
 ## Approval limits
 
 A positive property limit requires a second member for refunds, voids and discounts above it.
-Reopening a closed day always needs one.
+On a folio the limit counts what members took off it without approval, so splitting a discount
+or refund still asks once the parts pass it. Reopening a closed day always needs one. A member
+approves their own request only when no other active member who works in the property may
+decide; the audit log marks it `selfApproved`.
 Use one `requestId` per `approval.request` and reuse it on retries. Core deduplicates gateway
 refunds by approval ID. A refusal returns the request to pending. After a timeout the original
 approver can retry. The cashier who approves a desk refund hands back the money.
 
 Create an over-limit discounted reservation at its normal price first, then request its discount
 through the reservation edit form. A waiver above the limit is refused. Post the fee and request
-a folio discount instead. Restaurant discounts include the tax the guest saves.
+a folio discount instead. Restaurant and folio discounts include the tax the guest saves, at the
+property's tax rate, so a folio's VAT falls with them.

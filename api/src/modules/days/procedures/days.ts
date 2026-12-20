@@ -65,6 +65,7 @@ const list = reads(PERMISSIONS.reportView)
 const Figures = ClosedDay.pick({
   rooms: true,
   sold: true,
+  overstays: true,
   roomRevenue: true,
   revenue: true,
   paid: true,
@@ -87,7 +88,7 @@ const audit = reads(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
     summary:
-      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, its figures and reconciliation in minor units, while it is open the mandatory checks and what still stands open at its end, the exceptions a close keeps and each attempt at closing it. `behind` counts the ended days still open',
+      'The night audit of a property’s YYYY-MM-DD, by default the day after the last close: its close if it has one, whether it is locked, its figures and reconciliation in minor units, while it is open the mandatory checks and what still stands open at its end, the exceptions a close keeps and each attempt at closing it. `behind` counts the ended days still open',
   })
   .input(z.object({ propertyId: Id, day: Day.optional() }))
   .output(
@@ -98,6 +99,11 @@ const audit = reads(PERMISSIONS.dayClose)
       lastClosable: Day,
       nextDay: Day,
       closedThrough: Day.nullable(),
+      /**
+       * Whether the day takes no more changes: it has a close, or a later day closed. A day before
+       * the property's first close locks with it and has no close of its own.
+       */
+      locked: z.boolean(),
       behind: z.int(),
       dayClosesAt: z.string(),
       autoNoShow: z.boolean(),

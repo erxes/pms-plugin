@@ -1,10 +1,10 @@
 import { IconX } from '@tabler/icons-react';
-import { Button, fromAmountInput, Input, toAmountInput } from 'erxes-ui';
+import { amountStep, Button, fromAmountInput, Input } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLabel } from '~/lib/format.ts';
-import { cashSuggestions } from '@/restaurant/utils/cash.ts';
+import { cashSuggestions, typedAmount } from '@/restaurant/utils/cash.ts';
 
 export type Method = 'cash' | 'card' | 'bank_transfer' | 'other' | 'invoice';
 
@@ -60,7 +60,7 @@ export const TenderEntry = ({
 }) => {
   const { t } = useTranslation('pms');
   const money = useMoneyText();
-  const [typed, setTyped] = useState(() => toAmountInput(left, currency));
+  const [typed, setTyped] = useState(() => typedAmount(left, currency));
   const given = typed ? fromAmountInput(typed, currency) : 0;
   const tooMuch = method !== 'cash' && given > left;
   // A typed amount that isn't a positive number (empty, negative or not a number) adds nothing.
@@ -71,7 +71,8 @@ export const TenderEntry = ({
     setTyped('');
   };
 
-  const notes = method === 'cash' ? cashSuggestions(Number(toAmountInput(left, currency))) : [];
+  const exact = Number(typedAmount(left, currency));
+  const notes = method === 'cash' ? cashSuggestions(exact) : [];
 
   return (
     <div className="flex flex-col gap-2">
@@ -79,7 +80,10 @@ export const TenderEntry = ({
         <label className="flex-1">
           <span className="sr-only">{t('Amount')}</span>
           <Input
+            type="number"
             inputMode="decimal"
+            min={0}
+            step={amountStep(currency)}
             value={typed}
             onChange={(event) => setTyped(event.target.value)}
             aria-invalid={tooMuch}
@@ -98,7 +102,7 @@ export const TenderEntry = ({
       )}
       {notes.length > 0 && (
         <div className="flex flex-wrap gap-2">
-          {[Number(toAmountInput(left, currency)), ...notes].map((value) => (
+          {[exact, ...notes].map((value) => (
             <Button
               key={value}
               variant="outline"

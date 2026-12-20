@@ -13,7 +13,7 @@ import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
 import { logger } from '#/runtime/logger.ts';
 import { FolioPayment, loadPayment } from '../models/model.ts';
-import { issuingConfigOf, paymentChoiceOf } from '../services/gateways.ts';
+import { issuesReceipts } from '../services/gateways.ts';
 import { askAgain, queuePaymentReceipt, syncPaymentReceipt } from '../services/paymentReceipts.ts';
 import { receiptable } from '../services/receiptGroups.ts';
 import { invoiceOf } from './invoicePayments.ts';
@@ -189,22 +189,9 @@ const issuer = readsCore(PERMISSIONS.folioView)
   })
   .input(Within.extend({ folioId: Id }))
   .output(z.object({ issues: z.boolean() }))
-  .handler(async ({ input, context: { member } }) => {
-    const { folio, ebarimtId } = await withOrg(member.orgId, async (tx) => {
-      const [row] = await tx
-        .select({ propertyId: folios.propertyId, currency: folios.currency })
-        .from(folios)
-        .where(eq(folios.id, input.folioId));
-
-      const read = found(row, 'folio');
-
-      return { folio: read, ...(await paymentChoiceOf(tx, read.propertyId)) };
-    });
-
-    return {
-      issues: folio.currency === 'MNT' && (await issuingConfigOf(member.orgId, ebarimtId)) !== null,
-    };
-  });
+  .handler(async ({ input, context: { member } }) => ({
+    issues: await issuesReceipts(member.orgId, input.folioId),
+  }));
 
 /** Core's refusal of a printed or emailed receipt, as the member can act on it. */
 const receiptFailed = (error: unknown): never => {

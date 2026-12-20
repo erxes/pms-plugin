@@ -1,0 +1,1 @@
+ALTER TABLE "pms_day_closes" ADD COLUMN "overstays" integer DEFAULT 0 NOT NULL;

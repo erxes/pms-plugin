@@ -1,4 +1,6 @@
+import { orpc as core } from '@erxes/core-contract/client';
 import { IconCircleCheck } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -67,13 +69,47 @@ export const PaymentRecorded = ({
   );
 };
 
+/** Core's test gateway charges nothing: the desk pays its invoice here, as a guest's bank would. */
+const TestPayment = ({ invoiceId, onPaid }: { invoiceId: string; onPaid: () => void }) => {
+  const { t } = useTranslation('pms');
+  const pay = useMutation(core.payments.payTestInvoice.mutationOptions({ onSuccess: onPaid }));
+
+  return (
+    <>
+      <p className="text-muted-foreground">
+        {t(
+          'test-gateway-hint',
+          'This is the test gateway: nothing is charged. Pay it here to go on.',
+        )}
+      </p>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={pay.isPending}
+        onClick={() => pay.mutate({ id: invoiceId })}
+      >
+        {t('Pay as a test')}
+      </Button>
+      <ErrorText error={pay.error} />
+    </>
+  );
+};
+
 /**
  * A gateway payment requested from the folio, waited for while the guest pays: once paid, its
- * eBarimt shows as on the payment row (core issues it), with Print in one press.
+ * eBarimt shows as on the payment row (core issues it), with Print in one press. At core's test
+ * gateway the desk pays it itself.
  */
-export const RequestedReceipt = ({ requested }: { requested: Requested }) => {
+export const RequestedReceipt = ({
+  requested,
+  test = false,
+}: {
+  requested: Requested;
+  /** Made at core's test gateway. */
+  test?: boolean;
+}) => {
   const { t } = useTranslation('pms');
-  const { status, waiting, error } = useAwaitPayment(requested.id);
+  const { status, waiting, error, ask } = useAwaitPayment(requested.id);
 
   if (status === 'paid') {
     return (
@@ -90,10 +126,13 @@ export const RequestedReceipt = ({ requested }: { requested: Requested }) => {
   return (
     <>
       {waiting && (
-        <p className="flex items-center gap-2 text-muted-foreground">
+        <output className="flex items-center gap-2 text-muted-foreground">
           <Spinner className="size-4" />
           {t('Waiting for the payment…')}
-        </p>
+        </output>
+      )}
+      {waiting && test && requested.invoiceId && (
+        <TestPayment invoiceId={requested.invoiceId} onPaid={ask} />
       )}
       <ErrorText error={error} />
     </>
