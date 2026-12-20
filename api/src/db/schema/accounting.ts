@@ -11,8 +11,6 @@ export interface FolioPosting {
   parents: string[];
   customerType?: 'customer' | 'company';
   customerId?: string;
-  /** PMS keeps these goods in core's stock itself, so Accounting moves none of them. */
-  keepsStock?: true;
   lines?: {
     kind: string;
     productId: string | null;

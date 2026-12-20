@@ -168,8 +168,8 @@ from core's plan with `access`.
   (`STOCK_OUTLET_REQUIRED`). Adding a line, a guest order or a service order checks the stock
   first and refuses what the outlet lacks (`NO_STOCK`); a minibar charge counts even below zero,
   since the guest already took it. Each change queues the whole document at a new version
-  (`stock_sync`), so a retry counts once. Charges PMS moved stock for post to Accounting with
-  `keepsStock`; older charges keep moving stock through Accounting.
+  (`stock_sync`), so a retry counts once. Accounting values the charges it gets as postings and
+  moves no stock for them.
 - **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
   opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
   optionally for a payer customer. Each split folio claims routes: `room` (room nights at

@@ -53,9 +53,8 @@ stock document. Send it with `core.forOrg(orgId).stockMoves.replace(...)` (scope
 
 ## Money
 
-Stock is quantities. The value goes to accounting as postings (`/v1/postings/upsert`); a posting
-for goods whose stock you already sent to core says `keepsStock: true`, so accounting does not move
-them a second time.
+Stock is quantities. The value goes to accounting as postings (`/v1/postings/upsert`). Accounting
+never moves core stock for a posting: you already sent those goods to core yourself.
 
 ## Tests
 

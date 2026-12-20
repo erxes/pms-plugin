@@ -15,14 +15,7 @@ type Header = Omit<FolioPosting, 'date' | 'lines' | 'payments'>;
 
 type Charge = Pick<
   typeof folioItems.$inferSelect,
-  | 'amount'
-  | 'quantity'
-  | 'productId'
-  | 'kind'
-  | 'sourceType'
-  | 'serviceDate'
-  | 'taxAmount'
-  | 'keepsStock'
+  'amount' | 'quantity' | 'productId' | 'kind' | 'sourceType' | 'serviceDate' | 'taxAmount'
 >;
 
 export const postingHeader = (
@@ -62,47 +55,25 @@ const saleLine = (item: Charge, currency: string) => {
   };
 };
 
-/** One voucher's charges, split only at Accounting's document limit. */
-const pagesOf = (
-  docId: string,
-  header: Header,
-  day: string,
-  charges: Charge[],
-  keepsStock: boolean,
-): Posting[] =>
-  Array.from({ length: Math.ceil(charges.length / 2000) }, (_, page) => ({
-    docId: `${docId}${page ? `:${page + 1}` : ''}`,
-    docType: 'folio_day',
-    operation: 'sales',
-    document: {
-      ...header,
-      date: `${day}T00:00:00.000Z`,
-      ...(keepsStock ? { keepsStock: true as const } : {}),
-      lines: charges
-        .slice(page * 2000, (page + 1) * 2000)
-        .map((item) => saleLine(item, header.currency)),
-    },
-  }));
-
 /**
- * Each day's gross sales on their service date. PMS keeps the stock of what it sells in core, so
- * those vouchers say `keepsStock` and Accounting moves none of their goods. Charges from before it
- * did (`keepsStock` false) keep the day's voucher as it was; on such a day, the rest go on a
- * `:kept` voucher of their own.
+ * Each day's gross sales on their service date, one voucher a day, split only at Accounting's
+ * document limit. PMS moves the goods in core itself; Accounting values them and moves none.
  */
 export const salesOf = (folioId: string, header: Header, items: Charge[]): Posting[] =>
-  [...Map.groupBy(items, (item) => item.serviceDate)].flatMap(([day, charges]) => {
-    const docId = `${folioId}:${day}`;
-    const kept = charges.filter((item) => item.keepsStock);
-    const before = charges.filter((item) => !item.keepsStock);
-
-    if (!before.length) return pagesOf(docId, header, day, kept, true);
-
-    return [
-      ...pagesOf(docId, header, day, before, false),
-      ...pagesOf(`${docId}:kept`, header, day, kept, true),
-    ];
-  });
+  [...Map.groupBy(items, (item) => item.serviceDate)].flatMap(([day, charges]) =>
+    Array.from({ length: Math.ceil(charges.length / 2000) }, (_, page) => ({
+      docId: `${folioId}:${day}${page ? `:${page + 1}` : ''}`,
+      docType: 'folio_day',
+      operation: 'sales',
+      document: {
+        ...header,
+        date: `${day}T00:00:00.000Z`,
+        lines: charges
+          .slice(page * 2000, (page + 1) * 2000)
+          .map((item) => saleLine(item, header.currency)),
+      },
+    })),
+  );
 
 /** Refunds keep their own date and voucher. The refund id ends in the cumulative minor amount. */
 const refundedBefore = (previous: Posting[]) => {

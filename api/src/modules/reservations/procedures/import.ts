@@ -99,8 +99,6 @@ const importFolio = async (
         ...sources[index],
         orgId: member.orgId,
         folioId: folio.id,
-        // Sold before, in another system: Accounting moves their goods, as it always did.
-        keepsStock: false,
         createdBy: member.userId,
       })),
     );

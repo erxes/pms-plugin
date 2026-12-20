@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   date,
   foreignKey,
@@ -92,12 +91,6 @@ export const folioItems = table(
     sourceId: text(),
     /** A charge for goods took them from this outlet's stock in core (its own stock document). */
     stockOutletId: text(),
-    /**
-     * PMS keeps the stock of this charge's goods in core itself, through its check, service
-     * order or own document, so Accounting moves none for it. False on charges posted before PMS
-     * did and on imported ones: Accounting moves their goods.
-     */
-    keepsStock: boolean().notNull().default(true),
     voidedAt: timestamp({ withTimezone: true }),
     voidedBy: text(),
     voidReason: text(),

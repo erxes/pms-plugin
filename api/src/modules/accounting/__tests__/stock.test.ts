@@ -48,7 +48,6 @@ const Body = z.object({
   currency: z.string().optional(),
   date: z.string().optional(),
   parents: z.array(z.string()).optional(),
-  keepsStock: z.literal(true).optional(),
   lines: z
     .array(
       z.object({
@@ -113,8 +112,6 @@ describe('Accounting and the stock PMS keeps in core', () => {
     await client.folio.addCharge({ folioId: folio.id, productId: service.id, unitPrice: 800 });
     await deliver(org);
 
-    // PMS takes the water from the minibar's stock in core itself, so Accounting moves none.
-    expect(sent()[0]?.keepsStock).toBe(true);
     expect(sent()[0]?.lines).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -128,7 +125,7 @@ describe('Accounting and the stock PMS keeps in core', () => {
     );
   });
 
-  it('keeps an imported day’s voucher, whose goods Accounting moves, and posts later sales apart', async () => {
+  it('posts an imported day’s charges and later ones on the same voucher', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
@@ -153,21 +150,9 @@ describe('Accounting and the stock PMS keeps in core', () => {
     });
     await deliver(org);
 
-    const days = sent()
-      .filter((doc) => doc.operation === 'sales')
-      .toSorted((a, b) => a.docId.localeCompare(b.docId));
+    const days = sent().filter((doc) => doc.operation === 'sales');
 
-    const [before, kept] = days;
-
-    expect(days.map((doc) => doc.docId)).toEqual([
-      `${folio.id}:${date}`,
-      `${folio.id}:${date}:kept`,
-    ]);
-    expect(before).not.toHaveProperty('keepsStock');
-    expect(before?.lines?.map((line) => line.amount)).not.toContain(5);
-    expect(kept).toMatchObject({
-      keepsStock: true,
-      lines: [expect.objectContaining({ amount: 5 })],
-    });
+    expect(days.map((doc) => doc.docId)).toEqual([`${folio.id}:${date}`]);
+    expect(days[0]?.lines?.map((line) => line.amount).toSorted((a, b) => a - b)).toEqual([5, 18]);
   });
 });

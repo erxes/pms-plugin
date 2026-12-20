@@ -1,5 +1,5 @@
 {
-  "id": "1539c196-d53d-49ca-8e51-72cc508b1ff8",
+  "id": "bcf00bd1-1a21-4758-8eb5-b6f9c28a0c8d",
   "prevId": "58dc0843-006a-4cbc-9dbb-0c23004476ef",
   "version": "7",
   "dialect": "postgresql",
@@ -2965,13 +2965,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "keeps_stock": {
-          "name": "keeps_stock",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
         },
         "voided_at": {
           "name": "voided_at",
