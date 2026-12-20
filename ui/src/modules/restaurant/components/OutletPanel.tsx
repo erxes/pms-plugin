@@ -22,6 +22,7 @@ import { orpc } from '~/orpc.ts';
 import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
+import { OutletStockRows, stockPlaceOf } from './OutletStockRows.tsx';
 
 export { OutletMenu } from './OutletMenu.tsx';
 
@@ -80,6 +81,7 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
           opensAt: timeOf(form, 'opensAt') ?? outlet.opensAt,
           closesAt: timeOf(form, 'closesAt') ?? outlet.closesAt,
           bookingMinutes: Number(text(form, 'bookingMinutes')) || outlet.bookingMinutes,
+          ...stockPlaceOf(form),
         })
       }
       pending={update.isPending}
@@ -121,6 +123,7 @@ const OutletForm = ({ outlet }: { outlet: Outlet }) => {
         unit={t('min')}
         defaultValue={outlet.bookingMinutes}
       />
+      <OutletStockRows outlet={outlet} />
       <RowSwitch
         label={t('Active')}
         icon={FIELD_ICONS.status}
@@ -164,6 +167,7 @@ export const OutletNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
               propertyId: property.id,
               name: text(form, 'name'),
               quickNotes: notesOf(text(form, 'quickNotes')),
+              ...stockPlaceOf(form),
             },
             {
               onSuccess: (outlet) => {
@@ -201,6 +205,7 @@ export const OutletNew = ({ onCreated, onCancel }: TRecordDraftProps) => {
         hint={t('outlet-tables-hint', 'Separate them with commas; 1-12 is tables 1 to 12.')}
       />
       <QuickNotesRow />
+      <OutletStockRows />
     </PanelForm>
   );
 };

@@ -18,6 +18,9 @@ const { orgId: _checkOrg, ...checkColumns } = getTableColumns(checks);
 const { orgId: _lineOrg, ...lineColumns } = getTableColumns(checkLines);
 const { orgId: _tableOrg, ...tableColumns } = getTableColumns(outletTables);
 
+/** How many of a dish a check line holds. */
+export const LineQuantity = z.int().min(1).max(999);
+
 export { lineColumns };
 
 /** A table of an outlet, with the name of the hall it stands in. */

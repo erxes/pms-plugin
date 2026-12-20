@@ -94,7 +94,7 @@ const get = guest()
     ),
   );
 
-const pay = guestCallsCore
+const pay = guestCallsCore('booking')
   .route({ method: 'POST', path: '/me/reservations/{number}/pay', tags: ['Customer'] })
   .input(ByNumber)
   .output(Payment)

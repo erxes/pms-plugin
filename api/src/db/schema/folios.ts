@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
+  boolean,
   check,
   date,
   foreignKey,
@@ -13,6 +14,7 @@ import {
 import { base, money, quantity, table } from '../table.ts';
 import { PAYMENT_METHODS, properties } from './property.ts';
 import { reservations } from './reservations.ts';
+import { outlets } from './restaurant.ts';
 
 /** How a folio was paid: the desk's methods, and `ota` for money an OTA took and pays on. */
 export const FOLIO_PAYMENT_METHODS = [...PAYMENT_METHODS, 'ota'] as const;
@@ -88,6 +90,14 @@ export const folioItems = table(
     productId: text(),
     sourceType: text(),
     sourceId: text(),
+    /** A charge for goods took them from this outlet's stock in core (its own stock document). */
+    stockOutletId: text(),
+    /**
+     * PMS keeps the stock of this charge's goods in core itself, through its check, service
+     * order or own document, so Accounting moves none for it. False on charges posted before PMS
+     * did and on imported ones: Accounting moves their goods.
+     */
+    keepsStock: boolean().notNull().default(true),
     voidedAt: timestamp({ withTimezone: true }),
     voidedBy: text(),
     voidReason: text(),
@@ -104,6 +114,11 @@ export const folioItems = table(
       name: 'pms_folio_items_folio_fk',
       columns: [t.orgId, t.folioId],
       foreignColumns: [folios.orgId, folios.id],
+    }),
+    foreignKey({
+      name: 'pms_folio_items_stock_outlet_fk',
+      columns: [t.orgId, t.stockOutletId],
+      foreignColumns: [outlets.orgId, outlets.id],
     }),
   ],
 );

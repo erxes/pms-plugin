@@ -18,6 +18,8 @@ import { refreshCheckPrices } from './checkPrices.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { chargesOf, dueOf, type CheckChargeLine } from './pricing.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import { checkDoc } from './stock.ts';
 
 /**
  * Posts each line of the check to the folio, at the property's tax, once: a line is the charge's
@@ -75,6 +77,9 @@ export const closeOn = async (
       closedBy: member.userId,
     })
     .where(eq(checks.id, check.id));
+
+  // Its goods left the outlet as they stood: sent again for a check opened before PMS kept stock.
+  await touchDoc(tx, checkDoc(check.id));
 };
 
 /** Charges a check to a guest in the house, on their stay's folio at the same property. */

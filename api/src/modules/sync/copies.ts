@@ -153,9 +153,13 @@ export const retireMenus = async (tx: Tx, productId: string) => {
     .where(and(eq(outletItems.productId, productId), eq(outletItems.active, true)));
 };
 
+/** Goods move stock when sold; services don't. */
+export const isGoods = (product: Pick<Product, 'kind'>) => product.kind === 'goods';
+
 /** What an outlet's menu line copies of its product, so the point of sale needs no erxes call. */
 export const outletItemCopy = (product: Product) => ({
   name: product.name,
+  goods: isGoods(product),
   categoryId: product.categoryId,
   imageId: product.imageIds[0] ?? null,
   syncedAt: new Date(product.updatedAt),
@@ -179,7 +183,7 @@ export const refreshMenus = async (tx: Tx, product: Product) => {
 
   const renamed = await tx
     .update(services)
-    .set({ name: product.name, syncedAt: new Date(product.updatedAt) })
+    .set({ name: product.name, goods: isGoods(product), syncedAt: new Date(product.updatedAt) })
     .where(
       and(eq(services.productId, product.id), lt(services.syncedAt, new Date(product.updatedAt))),
     )

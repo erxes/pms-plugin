@@ -13,7 +13,7 @@ minimumReleaseAgeExclude:
   - '@erxes/*'
 overrides:
   'vite@*': 'catalog:'
-  '@erxes/core-contract': '0.1.0-v2.62'
+  '@erxes/core-contract': '0.1.0-v2.64'
 # Install scripts nothing here needs: esbuild ships its binary as an optional
 # dependency, and the other two only print or check.
 allowBuilds:

@@ -29,6 +29,8 @@ const Facts = z
     check: z.string(),
     table: z.string(),
     tables: z.string(),
+    name: z.string(),
+    outlet: z.string(),
     opensAt: z.string().nullable(),
     closesAt: z.string().nullable(),
     value: z.string(),

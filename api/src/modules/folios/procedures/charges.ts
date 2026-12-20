@@ -12,6 +12,10 @@ import { loadProperty, type Rules, rulesFor } from '#/modules/properties/procedu
 import { taxOn } from '#/modules/rates/utils/pricing.ts';
 import { Day, hasDecimals, Id, MAX_MONEY, Money, Short } from '#/lib/validation.ts';
 import { getProduct, markUsed, productPriceIn } from '#/modules/sync/core-products.ts';
+import { isGoods } from '#/modules/sync/copies.ts';
+import { outlets } from '#/db/schema/restaurant.ts';
+import { placedOrRefuse, touchDoc } from '#/modules/stock/documents.ts';
+import { linesOf, type StockDoc } from '#/modules/stock/lines.ts';
 import {
   assertOpen,
   FolioItem,
@@ -28,6 +32,9 @@ import { fail, found } from '#/lib/errors.ts';
 import { assertDayOpen } from '#/modules/days/services/close.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
+
+/** A charge for goods is one core stock document: what it took from its outlet. */
+export const chargeDoc = (itemId: string): StockDoc => ({ docType: 'folioCharge', docId: itemId });
 
 const Quantity = z.number().positive().max(1_000_000).refine(hasDecimals(3), 'at most 3 decimals');
 
@@ -53,6 +60,8 @@ const ChargeInput = Within.extend({
   folioId: Id,
   kind: z.enum(['service', 'fee']).default('service'),
   productId: Id.nullable().default(null),
+  /** For goods: the outlet whose stock they came from (a minibar, a bar). */
+  outletId: Id.nullable().default(null),
   description: Short.min(1).optional(),
   unitPrice: Money.optional(),
   quantity: Quantity.default(1),
@@ -70,7 +79,17 @@ const ChargeInput = Within.extend({
 type ChargeInput = z.infer<typeof ChargeInput>;
 
 const lineOf = (input: ChargeInput, product: Product | null) => {
-  const { unitPrice, description = product?.name, ...line } = input;
+  const { unitPrice, description = product?.name, outletId, ...fields } = input;
+  const goods = product !== null && isGoods(product);
+
+  if (goods && !outletId) {
+    throw fail(
+      'STOCK_OUTLET_REQUIRED',
+      `${product.name} is goods: pick the outlet it came from, whose stock it takes`,
+    );
+  }
+
+  const line = { ...fields, stockOutletId: goods ? outletId : null };
 
   if (line.kind === 'service' && !product && !(line.sourceType && line.sourceId)) {
     throw fail('PRODUCT_REQUIRED', 'Pick the product this charge is for');
@@ -158,16 +177,39 @@ export const postCharge = async (
     { ...charge, ...priced(rules, quantity, priceIn(folio)), serviceDate },
   ]);
 
+  const posted = found(item, 'charge');
+
+  if (posted.stockOutletId) await takeStock(tx, folio, posted);
+
   await changed(tx, member, folio, `${charge.description} added`);
 
-  return found(item, 'charge');
+  return posted;
+};
+
+/**
+ * A charge for goods takes them from its outlet's stock in core, even below 0: the guest had
+ * them already (the minibar at check-out). The outlet is the folio's property's, with a branch.
+ */
+const takeStock = async (
+  tx: Tx,
+  folio: FolioRow,
+  item: { id: string; stockOutletId: string | null },
+) => {
+  const [outlet] = await tx
+    .select({ id: outlets.id })
+    .from(outlets)
+    .where(and(eq(outlets.id, item.stockOutletId ?? ''), eq(outlets.propertyId, folio.propertyId)));
+
+  found(outlet, 'outlet');
+  placedOrRefuse(await linesOf(tx, chargeDoc(item.id)));
+  await touchDoc(tx, chargeDoc(item.id));
 };
 
 const addCharge = callsCore(PERMISSIONS.folioCharge)
   .use(ofRecord('folio', 'folioId'))
   .route({
     summary:
-      'Post a service or fee charge to an open folio, priced from a core product or a minor-unit price',
+      'Post a service or fee charge to an open folio, priced from a core product or a minor-unit price; goods name the outlet whose stock they leave (outletId)',
   })
   .input(ChargeInput)
   .output(FolioItem)
@@ -279,6 +321,9 @@ export const voidCharge = async (
   await assertDayOpen(tx, folio.propertyId, item.serviceDate);
 
   const [voided] = await voidItems(tx, member, { itemIds: [item.id], reason: input.reason });
+
+  // Goods charged by mistake go back on their outlet's shelf.
+  if (item.stockOutletId) await touchDoc(tx, chargeDoc(item.id));
 
   await changed(tx, member, folio, `${item.description} voided`);
   await audit(tx, member, {

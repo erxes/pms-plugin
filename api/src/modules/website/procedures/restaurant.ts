@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { withOrg } from '#/db/client.ts';
+import { anyGoods, guestOrderDoc } from '#/modules/restaurant/services/stock.ts';
+import { takeFirst } from '#/modules/stock/take.ts';
 import { DIETARY_TAGS } from '#/db/schema/restaurant.ts';
 import { inLanguage, InLanguage, languageOf } from '#/lib/translations.ts';
 import { Id, IdempotencyKey } from '#/lib/validation.ts';
@@ -99,7 +102,17 @@ const order = siteCallsCore('restaurant')
   .input(OrderInput)
   .output(PublicOrder.extend({ payment: Payment.nullable() }))
   .handler(async ({ input, context: { site: current, member } }) => {
-    const placed = await withOrg(member.orgId, (tx) => placeOrder(tx, member, current, input));
+    const id = randomUUID();
+
+    // Its goods are held for the guest first: one the outlet has too few of is NO_STOCK.
+    const placed = await takeFirst(member.orgId, guestOrderDoc(id), {
+      goods: (tx) =>
+        anyGoods(
+          tx,
+          input.lines.map((line) => line.dishId),
+        ),
+      change: (tx) => placeOrder(tx, member, current, input, id),
+    });
 
     const now = await withOrg(member.orgId, (tx) => shown(tx, placed));
 

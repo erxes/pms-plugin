@@ -31,6 +31,12 @@ const Hours = {
   bookingMinutes: z.int().min(15).max(720).optional(),
 };
 
+/** Core's branch and department whose stock the outlet sells goods from; none sells no goods. */
+const StockPlace = {
+  branchId: Id.nullable().optional(),
+  departmentId: Id.nullable().optional(),
+};
+
 const FILTER: FilterFields = {
   'subject.name': { expr: outlets.name, type: 'text' },
   'subject.active': { expr: outlets.active, type: 'boolean' },
@@ -62,7 +68,10 @@ const get = reads(PERMISSIONS.view)
 
 const create = writes(PERMISSIONS.outletManage)
   .use(inProperty())
-  .route({ summary: 'Add a restaurant or bar to a property' })
+  .route({
+    summary:
+      'Add a restaurant or bar to a property; branchId and departmentId are the core org units whose stock it sells goods from',
+  })
   .input(
     z.object({
       propertyId: Id,
@@ -70,6 +79,7 @@ const create = writes(PERMISSIONS.outletManage)
       translations: NamedTranslations.default({}),
       quickNotes: QuickNotes.default([]),
       ...Hours,
+      ...StockPlace,
     }),
   )
   .output(Outlet)
@@ -87,6 +97,8 @@ const create = writes(PERMISSIONS.outletManage)
         opensAt: input.opensAt,
         closesAt: input.closesAt,
         bookingMinutes: input.bookingMinutes,
+        branchId: input.branchId,
+        departmentId: input.departmentId,
       })
       .returning({ id: outlets.id });
 
@@ -96,7 +108,10 @@ const create = writes(PERMISSIONS.outletManage)
 /** An outlet is turned off, never deleted: its checks are the hotel's records. */
 const update = writes(PERMISSIONS.outletManage)
   .use(ofRecord('outlet'))
-  .route({ summary: "Change a restaurant or bar's name, hours or quick notes, or turn it off" })
+  .route({
+    summary:
+      "Change a restaurant or bar's name, hours, quick notes or stock branch and department, or turn it off",
+  })
   .input(
     z
       .object({
@@ -107,6 +122,7 @@ const update = writes(PERMISSIONS.outletManage)
         active: z.boolean().optional(),
         quickNotes: QuickNotes.optional(),
         ...Hours,
+        ...StockPlace,
       })
       .refine(changesSomething('id', 'propertyId'), NOTHING_TO_CHANGE),
   )

@@ -30,6 +30,10 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
 - People and products are core's. Get a customer with `resolveGuests` or
   `customerOf` (`src/modules/guests/link.ts`) and a product with `getProduct`
   (`src/modules/sync/core-products.ts`); store core's id.
+- Goods move core's stock (`src/modules/stock`). A change that sells goods runs through
+  `takeFirst` (`take.ts`), which asks core with `requireStock` before it writes; any other
+  change to a stock document calls `touchDoc` (`documents.ts`) in its transaction, which
+  queues the whole document for the `stock_sync` job. `lines.ts` reads each kind of document.
 - `src/events.ts` takes the events core delivers (`POST /api/events`, verified
   with `verifyCoreEvent`): a paid, refunded or expired core invoice updates its
   folio payment, a changed, merged or deleted customer and a changed product

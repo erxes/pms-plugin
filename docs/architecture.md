@@ -158,6 +158,18 @@ from core's plan with `access`.
   Undoing an import sends a cancellation for each of its vouchers. A foreign-currency voucher
   uses the rate for the document date. When that rate is missing, enter it in core and retry the
   document in Accounting.
+- **Goods leave core's stock.** PMS keeps no product or balance table: what it sells as goods
+  (a core product of kind `goods`) moves stock through core's `stockMoves.replace`
+  (`api/src/modules/stock`), once the owner approves `inventories:write`. Each outlet names the
+  core branch and, optionally, department it sells from; one without a branch sells no goods
+  (`NO_STOCK_PLACE`). A check is one document (its unvoided goods lines); a guest's QR order holds
+  its goods while unpaid and gives them back when it lapses; a service order holds them at its
+  kitchen and takes them when done; a goods charge on a folio names the outlet it came from
+  (`STOCK_OUTLET_REQUIRED`). Adding a line, a guest order or a service order checks the stock
+  first and refuses what the outlet lacks (`NO_STOCK`); a minibar charge counts even below zero,
+  since the guest already took it. Each change queues the whole document at a new version
+  (`stock_sync`), so a retry counts once. Charges PMS moved stock for post to Accounting with
+  `keepsStock`; older charges keep moving stock through Accounting.
 - **A stay can split its bill.** Its main folio takes every charge by default. `folio.openSplit`
   opens another folio on the same stay, named for who pays it (a company, the guest's extras) and
   optionally for a payer customer. Each split folio claims routes: `room` (room nights at

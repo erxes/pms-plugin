@@ -49,6 +49,18 @@ export const CHANNEL_RECONCILE_JOB = 'channel_reconcile';
 /** Hourly: sends MTO the tourists of the last 13 months when they changed (`modules/mto`). */
 export const MTO_PUSH_JOB = 'mto_push';
 
+/**
+ * Queued with every change that moves goods: sends its core stock document as saved, until core
+ * has it (`modules/stock/documents.ts`).
+ */
+export const STOCK_SYNC_JOB = 'stock_sync';
+
+/**
+ * On install and daily: refreshes what PMS copied of each product it sells, such as whether it is
+ * goods, so a missed product event heals (`modules/sync/refresh.ts`).
+ */
+export const PRODUCTS_REFRESH_JOB = 'products_refresh';
+
 /** The integration tile in core's Settings › Integrations that sends MTO the tourist counts. */
 export const MTO_INTEGRATION = 'mto';
 
@@ -161,6 +173,8 @@ export const manifest = {
     'views:read',
     'products:read',
     'products:write',
+    // Goods sold at an outlet leave its stock in core (`modules/stock`).
+    'inventories:write',
     // Room type photos on the hotel's website (`modules/website/http/images.ts`).
     'files:read',
     'payments:read',
@@ -202,6 +216,14 @@ export const manifest = {
       name: ACCOUNTING_BACKFILL_JOB,
       onInstall: true,
       retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+    },
+    // Retried for about a day while core can't be reached.
+    { name: STOCK_SYNC_JOB, retry: { attempts: 25, delay: 30, maxDelay: 21_600 } },
+    {
+      name: PRODUCTS_REFRESH_JOB,
+      cron: '35 18 * * *',
+      onInstall: true,
+      retry: { attempts: 10, delay: 60, maxDelay: 3600 },
     },
     { name: NOTIFY_JOB, retry: { attempts: 10, delay: 30, maxDelay: 3600 } },
     { name: REMIND_JOB, cron: '0 * * * *', retry: { attempts: 3, delay: 60, maxDelay: 600 } },

@@ -26,7 +26,7 @@ import {
   updateProduct,
   withdrawProduct,
 } from '#/modules/sync/core-products.ts';
-import { refreshMenus } from '#/modules/sync/copies.ts';
+import { isGoods, refreshMenus } from '#/modules/sync/copies.ts';
 import { OfProduct, ProductDetails, productChanges } from '#/modules/sync/product-fields.ts';
 import {
   DurationMinutes,
@@ -179,6 +179,7 @@ const create = callsCore(PERMISSIONS.serviceManage)
           kitchenOutletId: input.kitchenOutletId,
           productId: product.id,
           name: product.name,
+          goods: isGoods(product),
           description: input.description,
           translations: input.translations,
           opensAt: input.opensAt,

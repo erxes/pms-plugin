@@ -100,7 +100,12 @@ export type Charge = Pick<
   ItemRow,
   'kind' | 'description' | 'serviceDate' | 'unitPrice' | 'amount'
 > &
-  Partial<Pick<ItemRow, 'quantity' | 'taxAmount' | 'productId' | 'sourceType' | 'sourceId'>>;
+  Partial<
+    Pick<
+      ItemRow,
+      'quantity' | 'taxAmount' | 'productId' | 'sourceType' | 'sourceId' | 'stockOutletId'
+    >
+  >;
 
 export const postItems = async (tx: Tx, member: Actor, folio: FolioRow, charges: Charge[]) => {
   if (!charges.length) return [];

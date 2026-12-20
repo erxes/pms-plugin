@@ -137,9 +137,10 @@ export const guest = (group?: WebsiteGroup, changes = false) =>
     });
   });
 
-/** As a `guest('booking')` that changes, with no transaction open, for procedures that call core first. */
-export const guestCallsCore = meBase.use(async ({ context: { customer, propertyId }, next }) => {
-  await withOrg(customer.orgId, (tx) => websiteOn(tx, propertyId, 'booking'));
+/** As a `guest(group)` that changes, with no transaction open, for procedures that call core first. */
+export const guestCallsCore = (group?: WebsiteGroup) =>
+  meBase.use(async ({ context: { customer, propertyId }, next }) => {
+    await withOrg(customer.orgId, (tx) => websiteOn(tx, propertyId, group));
 
-  return next({ context: { member: await changing(customer.orgId) } });
-});
+    return next({ context: { member: await changing(customer.orgId) } });
+  });

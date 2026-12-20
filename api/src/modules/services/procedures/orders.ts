@@ -13,7 +13,10 @@ import {
   SERVICE_ORDER_STATUSES,
   serviceOrders,
 } from '#/db/schema/services.ts';
-import { reads, writes } from '#/orpc.ts';
+import { randomUUID } from 'node:crypto';
+import { callsCore, reads, writes } from '#/orpc.ts';
+import { touchDoc } from '#/modules/stock/documents.ts';
+import { takeFirst } from '#/modules/stock/take.ts';
 import { postCharge } from '#/modules/folios/procedures/charges.ts';
 import { folioOfReservation, SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
@@ -29,7 +32,14 @@ import {
   saveOrder,
   ServiceOrder,
 } from '../models/model.ts';
-import { cancelOrder, eventOf, OrderFields, placeOrder } from '../services/place.ts';
+import {
+  cancelOrder,
+  eventOf,
+  OrderFields,
+  placeOrder,
+  serviceOrderDoc,
+  serviceSellsGoods,
+} from '../services/place.ts';
 import { inHouse } from '../queries/stays.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { propertyOfRecord } from '#/modules/access/records.ts';
@@ -149,26 +159,33 @@ const list = reads(PERMISSIONS.serviceView)
     return { ...pageOf(rows, input.limit), ...total };
   });
 
-const create = writes(PERMISSIONS.serviceWork)
+const create = callsCore(PERMISSIONS.serviceWork)
   .use(ofRecord('reservation', 'reservationId'))
   .route({
     summary:
-      'Order a menu service for a checked-in stay at its menu price; wantedAt is ISO date-time in opening hours',
+      'Order a menu service for a checked-in stay at its menu price; wantedAt is ISO date-time in opening hours. Goods are held at its kitchen outlet in erxes: NO_STOCK when it has too few',
   })
   .input(OrderFields.extend({ reservationId: Id }).extend(Within.shape))
   .output(ServiceOrder)
   .handler(async ({ input: { propertyId: _property, ...input }, context }) => {
-    const { tx, member, property } = context;
-    const menu = await propertyOfRecord(tx, 'service', input.serviceId);
+    const { member, property } = context;
+    const id = randomUUID();
 
-    // The desk names another property's line plainly; a guest's app only finds its own menu.
-    if (menu !== undefined && menu !== property.id) {
-      throw fail('WRONG_PROPERTY', 'That service is on another property’s menu', {
-        field: 'serviceId',
-      });
-    }
+    return takeFirst(member.orgId, serviceOrderDoc(id), {
+      goods: (tx) => serviceSellsGoods(tx, input.serviceId),
+      change: async (tx) => {
+        const menu = await propertyOfRecord(tx, 'service', input.serviceId);
 
-    return placeOrder(tx, member, { ...input, channel: 'desk' });
+        // The desk names another property's line plainly; a guest's app only finds its own menu.
+        if (menu !== undefined && menu !== property.id) {
+          throw fail('WRONG_PROPERTY', 'That service is on another property’s menu', {
+            field: 'serviceId',
+          });
+        }
+
+        return placeOrder(tx, member, { ...input, id, channel: 'desk' });
+      },
+    });
   });
 
 const accept = writes(PERMISSIONS.serviceWork)
@@ -205,6 +222,8 @@ const complete = writes(PERMISSIONS.serviceWork)
         quantity: order.quantity,
         sourceType: SYSTEM_SOURCES.serviceOrder,
         sourceId: order.id,
+        // Its goods leave stock with the order's own document.
+        stockOutletId: null,
         priceIn: () => order.unitPrice,
       },
       'service',
@@ -215,6 +234,9 @@ const complete = writes(PERMISSIONS.serviceWork)
       doneAt: new Date(),
       folioItemId: item.id,
     });
+
+    // The goods it held left the shelf.
+    await touchDoc(tx, serviceOrderDoc(order.id));
 
     const { facts, ...event } = await eventOf(tx, member, done);
 

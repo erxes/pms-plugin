@@ -442,6 +442,13 @@
       "when": 1797667505113,
       "tag": "0062_approval_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797752915356,
+      "tag": "0063_core_stock",
+      "breakpoints": true
     }
   ]
 }
