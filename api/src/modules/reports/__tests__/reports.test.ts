@@ -1,8 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import {
+  clientAs,
+  daysFromNow,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+  roleOf,
+} from '#/test/helpers.ts';
 
 describe('report summary', () => {
   it('puts work on the day it was done in the property time zone', async () => {
@@ -140,9 +148,6 @@ describe('report summary', () => {
     });
   });
 });
-
-const roleOf = (key: string) =>
-  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
 
 const busyHotel = async (org: string) => {
   const client = clientAs(org);

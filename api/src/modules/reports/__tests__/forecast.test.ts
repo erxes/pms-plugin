@@ -1,11 +1,7 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
-
-const roleOf = (key: string) =>
-  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf, roleOf } from '#/test/helpers.ts';
 
 describe('forecast', () => {
   it('forecasts the nights from tomorrow with pickup and room types', async () => {
