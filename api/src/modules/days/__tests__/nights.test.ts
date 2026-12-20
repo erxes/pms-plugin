@@ -46,6 +46,15 @@ describe('room charges of the audited night', () => {
 
     expect(audit.checks.find((check) => check.kind === 'missing_postings')?.count).toBe(0);
     expect(audit.reconciliation.rooms).toEqual({ nights: 1, expected: NIGHT, posted: NIGHT });
+    expect(audit.figures).toMatchObject({
+      rooms: 1,
+      sold: 1,
+      roomRevenue: NIGHT,
+      occupancy: 100,
+      adr: NIGHT,
+      revPar: NIGHT,
+      restaurant: 0,
+    });
   });
 
   it('marks a night charged at another amount, and posts nothing over it', async () => {
@@ -132,5 +141,34 @@ describe('restaurant checks left open', () => {
     const after = await client.day.audit({ propertyId, day: yesterday });
 
     expect(after.checks.find((check) => check.kind === 'open_checks')?.count).toBe(0);
+  });
+});
+
+describe("the day's restaurant sales", () => {
+  it('adds the checks closed that day to the figures', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const propertyId = (await nightHotel(client)).property.id;
+    const outlet = await client.outlet.create({ propertyId, name: 'Restaurant' });
+    const tea = await client.outlet.addItem({ outletId: outlet.id, name: 'Tea', price: 3_000_00 });
+    const check = await client.check.open({ outletId: outlet.id, covers: 1 });
+
+    await client.check.addLine({ checkId: check.id, itemId: tea.id });
+    await client.check.pay({
+      id: check.id,
+      payments: [{ method: 'cash', amount: 3_000_00 }],
+      idempotencyKey: 'day-sales',
+    });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`
+        update pms_checks set created_at = created_at - interval '1 day',
+          closed_at = closed_at - interval '1 day'
+        where id = ${check.id}`),
+    );
+
+    const audit = await client.day.audit({ propertyId, day: yesterday });
+
+    expect(audit.reconciliation.restaurant).toMatchObject({ checks: 1, billed: 3_000_00 });
+    expect(audit.figures.restaurant).toBe(3_000_00);
   });
 });
