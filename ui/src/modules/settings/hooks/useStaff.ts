@@ -32,20 +32,22 @@ export const useStaff = () => {
     ),
   });
 
+  const roles = useQuery(core.roles.list.queryOptions());
   const assignments = useQuery(orpc.staff.list.queryOptions());
   const properties = useQuery(orpc.property.list.queryOptions());
-  const queries = [members, ...everyProperty, assignments, properties];
+  const queries = [members, ...everyProperty, roles, assignments, properties];
   const error = queries.find((query) => query.error)?.error;
   // A page's members show once it is known which of them work everywhere, so "Show more" keeps the rows.
   const ready = pages.filter((_, index) => everyProperty[index]?.data);
 
   const loading =
-    [members, assignments, properties].some((query) => query.isPending) || !ready.length;
+    [members, roles, assignments, properties].some((query) => query.isPending) || !ready.length;
 
   const rows = staffRows(
     ready.flatMap((page) => page.data),
     assignments.data?.items ?? [],
     new Set(everyProperty.flatMap((query) => query.data?.data.map((user) => user.id) ?? [])),
+    new Map(roles.data?.data.map((role) => [role.key, role.name])),
   );
 
   return { members, rows, properties: properties.data?.items ?? [], error, loading };

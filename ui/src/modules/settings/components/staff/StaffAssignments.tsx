@@ -34,7 +34,11 @@ const StaffLine = ({
     <li className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="flex min-w-0 items-center gap-2">
         <span className="truncate text-sm font-medium">{row.name}</span>
-        {row.role && <Badge variant="secondary">{row.role}</Badge>}
+        {row.role && (
+          <Badge variant="secondary" translate="no">
+            {t(row.role)}
+          </Badge>
+        )}
       </div>
       {row.access === 'all' ? (
         <div className="flex flex-col sm:items-end">

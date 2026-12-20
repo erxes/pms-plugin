@@ -15,10 +15,18 @@ const team = [
   member('admin-1', 'admin', 'Anu'),
   member('desk-1', 'member', 'Bat'),
   member('desk-2', 'member', 'Dulmaa'),
-  member('roamer', 'concierge', 'Gerel'),
+  member('roamer', 'r_concierge', 'Gerel'),
 ];
 
-const rows = staffRows(team, [{ userId: 'desk-1', propertyId: 'saruul' }], new Set(['roamer']));
+const rows = staffRows(
+  team,
+  [{ userId: 'desk-1', propertyId: 'saruul' }],
+  new Set(['roamer']),
+  new Map([
+    ['owner', 'Owner'],
+    ['r_concierge', 'Консьерж'],
+  ]),
+);
 
 const can = () => true;
 
@@ -32,6 +40,12 @@ describe('staff assignments', () => {
 
   it('a custom role that works in every property shows as every property', () => {
     expect(rowOf('roamer')?.access).toBe('all');
+  });
+
+  it("shows a role by its name, not its key, and a role core doesn't list by its key", () => {
+    expect(rowOf('roamer')?.role).toBe('Консьерж');
+    expect(rowOf('owner-1')?.role).toBe('Owner');
+    expect(rowOf('desk-1')?.role).toBe('member');
   });
 
   it('an assigned member shows their property', () => {
