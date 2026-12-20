@@ -76,15 +76,24 @@ const property = {
   email: '',
 };
 
-/** The page's text, row by row, without its markup. */
+/** What each closing tag ends: a line, or a cell of a row. Every other tag leaves no text. */
+const ENDS: [RegExp, string][] = [
+  [/^<\/(title|tr|p|h\d|dd|span)>$/u, '\n'],
+  [/^<\/(td|th|dt)>$/u, ' | '],
+];
+
+/** The page's text, row by row: the markup split off and read only for where lines end. */
 const textOf = (html: string) =>
   html
-    .replaceAll(/<style>.*?<\/style>/gsu, '')
-    .replaceAll(/<\/(title|tr|p|h\d|dd|span)>/gu, '\n')
-    .replaceAll(/<\/t[dh]>|<\/dt>/gu, ' | ')
-    .replaceAll(/<[^>]+>/gu, '')
-    .replaceAll('&lt;', '<')
-    .replaceAll('&gt;', '>')
+    .split(/(<[^>]*>)/u)
+    .map((part, at, parts) => {
+      if (part.startsWith('<')) return ENDS.find(([tag]) => tag.test(part))?.[1] ?? '';
+
+      if (parts[at - 1] === '<style>') return '';
+
+      return part.replaceAll('&lt;', '<').replaceAll('&gt;', '>');
+    })
+    .join('')
     .split('\n')
     .map((line) => line.trim())
     .filter(Boolean);
