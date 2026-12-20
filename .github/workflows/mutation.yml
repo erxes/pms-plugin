@@ -28,7 +28,7 @@ jobs:
       issues: write
       pull-requests: write
     with:
-      runs-on: ${{ vars.RUNNER && toJSON(vars.RUNNER) || '"self-hosted"' }}
+      runs-on: ${{ vars.RUNNER && toJSON(vars.RUNNER) || '"ubuntu-latest"' }}
       # Left out: tests and their helpers, table declarations and migrations, start-up code no test
       # runs, and .tsx screens, which only a browser checks.
       mutate: |

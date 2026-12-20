@@ -29,7 +29,7 @@ env:
 jobs:
   static:
     name: Static checks and build
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -47,7 +47,7 @@ jobs:
 
   integration:
     name: Tests on Postgres
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 20
     services:
       postgres:
@@ -74,7 +74,7 @@ jobs:
 
   images:
     name: Image
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -102,7 +102,7 @@ jobs:
     # which the e2e setup does on its own fresh database.
     name: Scan and smoke test in core's stack
     needs: images
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 15
     env:
       # Apart from the e2e job's stack, which runs at the same time.
@@ -162,7 +162,7 @@ jobs:
     # also opens in the dark theme (e2e/pages.spec.ts), so axe checks its contrast.
     name: Daily flows in Chromium with axe
     needs: images
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
@@ -217,7 +217,7 @@ jobs:
     name: Check
     needs: [static, integration, images, smoke, e2e]
     if: always()
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     steps:
       - name: Every job passed
         env:
@@ -231,7 +231,7 @@ jobs:
     name: Push the image to Docker Hub
     needs: check
     if: github.repository == 'erxes/pms-plugin' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ${{ vars.RUNNER || 'self-hosted' }}
+    runs-on: ${{ vars.RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 10
     permissions:
       contents: read
