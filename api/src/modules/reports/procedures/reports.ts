@@ -126,6 +126,7 @@ const overview = reads(PERMISSIONS.view)
       outOfOrder: 0,
       available: 0,
       sold: 0,
+      overstays: 0,
       roomRevenue: 0,
       occupancy: null,
       adr: null,

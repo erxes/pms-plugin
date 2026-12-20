@@ -65,6 +65,7 @@ const list = reads(PERMISSIONS.reportView)
 const Figures = ClosedDay.pick({
   rooms: true,
   sold: true,
+  overstays: true,
   roomRevenue: true,
   revenue: true,
   paid: true,

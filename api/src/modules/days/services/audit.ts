@@ -126,6 +126,7 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
       ...ratesOf({
         available: figures.rooms,
         sold: figures.sold,
+        overstays: figures.overstays,
         roomRevenue: figures.roomRevenue,
       }),
       restaurant: restaurant.toRooms + restaurant.billed,

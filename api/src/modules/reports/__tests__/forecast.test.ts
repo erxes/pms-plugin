@@ -49,6 +49,33 @@ describe('forecast', () => {
     ]);
   });
 
+  it('shows pending reservations as tentative nights, apart from the sold ones', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 4);
+
+    await client.reservation.create({ ...stayOf(place, 1, 3), confirm: true });
+    await client.reservation.create(stayOf(place, 1, 2));
+    await client.reservation.create({ ...stayOf(place, 2, 3), hold: false });
+
+    const lapsed = await client.reservation.create(stayOf(place, 1, 2));
+
+    await withOrg(org, (tx) =>
+      tx.execute(
+        sql`update pms_reservations set held_until = now() - interval '1 minute' where id = ${lapsed.id}`,
+      ),
+    );
+
+    const result = await client.report.forecast({ propertyId: place.property.id, days: 7 });
+
+    expect(result.days.slice(0, 3)).toMatchObject([
+      { sold: 1, occupancy: 25, tentative: 1 },
+      { sold: 1, occupancy: 25, tentative: 1 },
+      { sold: 0, tentative: 0 },
+    ]);
+    expect(result.total).toMatchObject({ sold: 2, tentative: 2 });
+  });
+
   it('paces the books against the same nights as they stood a year ago', async () => {
     const org = newOrg();
     const client = clientAs(org);

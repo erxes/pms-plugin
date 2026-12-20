@@ -19,6 +19,7 @@ test('the closed-day report keeps translated headers inside their columns', asyn
               day,
               rooms: 3,
               sold: 1,
+              overstays: 0,
               roomRevenue: 0,
               revenue: 0,
               paid: 0,

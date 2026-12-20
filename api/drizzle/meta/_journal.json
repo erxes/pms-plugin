@@ -449,6 +449,13 @@
       "when": 1797696431402,
       "tag": "0063_night_audit_checks",
       "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797769053371,
+      "tag": "0064_day_close_overstays",
+      "breakpoints": true
     }
   ]
 }

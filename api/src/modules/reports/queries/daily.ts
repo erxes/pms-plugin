@@ -1,16 +1,18 @@
 import { type SQLWrapper, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
-import { reservations } from '#/db/schema/reservations.ts';
-import type { OCCUPANCY_BASES } from '#/db/schema/property.ts';
+import { reservations, stays } from '#/db/schema/reservations.ts';
+import { properties, type OCCUPANCY_BASES } from '#/db/schema/property.ts';
 import { addDays, daysBetween } from '#/lib/dates.ts';
 import { fail } from '#/lib/errors.ts';
 import { heldUntilDay } from '#/modules/inventory/queries/availability.ts';
 
 /**
  * Room nights over a day or a period. `available` is the occupancy base's denominator:
- * `rooms` less `outOfOrder` when the base is sellable, else `rooms`. A ratio is null when
- * its denominator is zero, so "nothing to sell" never reads as 0%.
+ * `rooms` less `outOfOrder` when the base is sellable, else `rooms`. `sold` counts every
+ * occupied room night; `overstays` are the ones a guest stayed past the check-out date, which
+ * have no rate, so ADR leaves them out. A ratio is null when its denominator is zero, so
+ * "nothing to sell" never reads as 0%.
  */
 export const Day = z.object({
   day: z.string(),
@@ -18,6 +20,7 @@ export const Day = z.object({
   outOfOrder: z.int(),
   available: z.int(),
   sold: z.int(),
+  overstays: z.int(),
   roomRevenue: z.number(),
   occupancy: z.number().nullable(),
   adr: z.number().nullable(),
@@ -65,29 +68,31 @@ const rounded = (value: number | null, places = 0) =>
 
 /**
  * Occupancy in percent, ADR and RevPAR of rooms to sell, rooms sold and their revenue; each is
- * null when there is nothing to divide by.
+ * null when there is nothing to divide by. Occupancy counts every occupied night; ADR divides by
+ * the nights sold at a rate, without the overstays.
  */
 export const ratesOf = ({
   available,
   sold,
+  overstays,
   roomRevenue,
-}: Pick<Day, 'available' | 'sold' | 'roomRevenue'>) => {
+}: Pick<Day, 'available' | 'sold' | 'overstays' | 'roomRevenue'>) => {
   const occupancy = ratio(sold, available);
 
   return {
     occupancy: rounded(occupancy === null ? null : occupancy * 100, 1),
-    adr: rounded(ratio(roomRevenue, sold)),
+    adr: rounded(ratio(roomRevenue, sold - overstays)),
     revPar: rounded(ratio(roomRevenue, available)),
   };
 };
 
 export const figuresOf = (
-  day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'roomRevenue'>,
+  day: Pick<Day, 'rooms' | 'outOfOrder' | 'sold' | 'overstays' | 'roomRevenue'>,
   base: Period['base'],
 ) => {
   const available = base === 'sellable' ? day.rooms - day.outOfOrder : day.rooms;
 
-  return { available, ...ratesOf({ available, sold: day.sold, roomRevenue: day.roomRevenue }) };
+  return { available, ...ratesOf({ available, ...day }) };
 };
 
 /** One row per night of `period`: from..to with `to` excluded. */
@@ -111,18 +116,31 @@ export const roomNightsOf = (propertyId: string) => sql`
 `;
 
 /**
+ * The day a reservation stopped occupying its room: `heldUntilDay`, which runs through tonight
+ * for a guest still in house after the check-out day, or the day a guest who left late checked
+ * out. Its nights from the check-out day on are overstays.
+ */
+const occupiedUntil = sql`case
+  when ${reservations.status} = 'checked_out' then greatest(
+    ${reservations.checkOut},
+    (${stays.checkedOutAt} at time zone ${properties.timezone})::date)
+  else ${heldUntilDay} end`;
+
+/**
  * One row per sold reservation and night (the `nights` CTE): the night's stored price less
- * its share of the reservation's discount. A guest still in house after the check-out day
- * keeps the room sold through tonight, as availability does; that night has no price until
- * the desk extends the stay.
+ * its share of the reservation's discount, and whether the guest stayed it past check-out.
+ * An overstay night has no price until the desk extends the stay.
  */
 export const soldNightsOf = (propertyId: string, booker: Booker = 'all') => sql`
   select n.night, ${reservations.roomTypeId} as room_type_id,
+    n.night >= ${reservations.checkOut} as overstay,
     priced.price * (1 - coalesce(
       (${reservations.price}->>'discount')::numeric
         / nullif((${reservations.price}->>'roomTotal')::numeric, 0), 0)) as revenue
   from ${reservations}
-  join nights n on ${reservations.checkIn} <= n.night and n.night < ${heldUntilDay}
+  join ${properties} on ${properties.id} = ${reservations.propertyId}
+  left join ${stays} on ${stays.reservationId} = ${reservations.id}
+  join nights n on ${reservations.checkIn} <= n.night and n.night < ${occupiedUntil}
   left join lateral (
     select (e->>'price')::bigint as price
     from jsonb_array_elements(${reservations.price}->'nights') e
@@ -139,6 +157,7 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
     rooms: number;
     out_of_order: number;
     sold: number;
+    overstays: number;
     room_revenue: number;
   }>(sql`
     with nights as (${nightsOf(period)}),
@@ -148,13 +167,14 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
       group by night
     ),
     sold as (
-      select night, count(*)::int as sold, coalesce(round(sum(revenue)), 0)::float8 as room_revenue
+      select night, count(*)::int as sold, (count(*) filter (where overstay))::int as overstays,
+        coalesce(round(sum(revenue)), 0)::float8 as room_revenue
       from (${soldNightsOf(period.propertyId, period.booker)}) s
       group by night
     )
     select to_char(n.night, 'YYYY-MM-DD') as day, coalesce(k.rooms, 0) as rooms,
       coalesce(k.out_of_order, 0) as out_of_order, coalesce(s.sold, 0) as sold,
-      coalesce(s.room_revenue, 0)::float8 as room_revenue
+      coalesce(s.overstays, 0) as overstays, coalesce(s.room_revenue, 0)::float8 as room_revenue
     from nights n
     left join stock k on k.night = n.night
     left join sold s on s.night = n.night
@@ -167,6 +187,7 @@ export const dailyOf = async (tx: Tx, period: Period): Promise<Day[]> => {
       rooms: row.rooms,
       outOfOrder: row.out_of_order,
       sold: row.sold,
+      overstays: row.overstays,
       roomRevenue: row.room_revenue,
     };
 
@@ -181,9 +202,10 @@ export const totalOf = (days: Day[], base: Period['base']) => {
       rooms: sum.rooms + day.rooms,
       outOfOrder: sum.outOfOrder + day.outOfOrder,
       sold: sum.sold + day.sold,
+      overstays: sum.overstays + day.overstays,
       roomRevenue: sum.roomRevenue + day.roomRevenue,
     }),
-    { rooms: 0, outOfOrder: 0, sold: 0, roomRevenue: 0 },
+    { rooms: 0, outOfOrder: 0, sold: 0, overstays: 0, roomRevenue: 0 },
   );
 
   return { ...sums, ...figuresOf(sums, base) };
