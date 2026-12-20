@@ -26,7 +26,9 @@ const RoleHead = ({ role, total }: { role: Column; total: number }) => {
       scope="col"
       className="sticky top-0 z-10 min-w-28 border-b border-l bg-sidebar px-3 py-2 text-center align-bottom"
     >
-      <span className="block truncate text-xs font-semibold">{t(role.name)}</span>
+      <span translate="no" className="block truncate text-xs font-semibold">
+        {t(role.name)}
+      </span>
       <span className="block text-xs font-normal text-muted-foreground tabular-nums">
         {role.count === total
           ? t('permissions-all', 'Every permission')
