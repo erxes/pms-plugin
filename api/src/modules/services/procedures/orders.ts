@@ -172,6 +172,7 @@ const create = callsCore(PERMISSIONS.serviceWork)
     const id = randomUUID();
 
     return takeFirst(member.orgId, serviceOrderDoc(id), {
+      at: 'counter',
       goods: (tx) => serviceSellsGoods(tx, input.serviceId),
       change: async (tx) => {
         const menu = await propertyOfRecord(tx, 'service', input.serviceId);

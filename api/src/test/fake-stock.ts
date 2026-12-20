@@ -30,6 +30,10 @@ interface Stock {
   outrun: boolean;
   /** What core refuses the next send with. */
   refusal: ORPCError<string, unknown> | null;
+  /** How long core takes to answer a send, in ms; 0 answers at once. */
+  slowMs: number;
+  /** Core's stock can't be reached, whatever else answers. */
+  down: boolean;
 }
 
 const stocks = new Map<string, Stock>();
@@ -45,6 +49,8 @@ const stockOf = (org: string) => {
     sends: [],
     outrun: false,
     refusal: null,
+    slowMs: 0,
+    down: false,
   };
 
   stocks.set(org, stock);
@@ -133,24 +139,68 @@ const refuseShortage = (stock: Stock, old: Line[], lines: Line[]) => {
   return null;
 };
 
+/** Waits `ms`, as a slow core does; the caller's `signal` gives up first, with its reason. */
+const lag = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve, reject) => {
+    if (!ms) {
+      resolve();
+
+      return;
+    }
+
+    const timer = setTimeout(resolve, ms);
+
+    signal?.addEventListener('abort', () => {
+      clearTimeout(timer);
+      reject(signal.reason instanceof Error ? signal.reason : new Error('aborted'));
+    });
+  });
+
+/** The balances of the places and products the lines move, as core answers a replace. */
+const balancesOf = (stock: Stock, lines: Line[]) =>
+  [...new Set(lines.map(spotOf))].map((spot) => {
+    const [productId = '', branchId, departmentId] = spot.split('|');
+    const { remainder, soonOut } = balanceAt(stock, spot);
+
+    return {
+      productId,
+      branchId: branchId || null,
+      departmentId: departmentId || null,
+      remainder,
+      cost: 0,
+      soonIn: 0,
+      soonOut,
+      updatedAt: new Date().toISOString(),
+    };
+  });
+
 const replace =
   (org: string) =>
-  async (input: {
-    docType: string;
-    docId: string;
-    version: number;
-    requireStock?: boolean;
-    lines: Line[];
-  }) => {
-    if (dataOf(org).down) throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
-
+  async (
+    input: {
+      docType: string;
+      docId: string;
+      version: number;
+      requireStock?: boolean;
+      lines: Line[];
+    },
+    options: { signal?: AbortSignal } = {},
+  ) => {
     const stock = stockOf(org);
+
+    if (dataOf(org).down || stock.down) {
+      throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+    }
+
+    await lag(stock.slowMs, options.signal);
+
     const key = `pms|${input.docType}|${input.docId}`;
+    const moved = [...(stock.docs.get(key)?.lines ?? []), ...input.lines];
 
     const sent = (result: string) => {
       stock.sends.push({ ...input, result });
 
-      return { result, data: [], moves: [] };
+      return { result, data: balancesOf(stock, moved), moves: [] };
     };
 
     const { refusal } = stock;
@@ -233,6 +283,16 @@ export const expiredOrHeldInCore = (
 /** The next send of a document finds a newer send of it there first. */
 export const outrunNextSend = (org: string) => {
   stockOf(org).outrun = true;
+};
+
+/** Core's stock can't be reached (`down`) or answers again. */
+export const setStockDown = (org: string, down: boolean) => {
+  stockOf(org).down = down;
+};
+
+/** Core takes `ms` to answer each send (0: at once again). */
+export const setStockSlow = (org: string, ms: number) => {
+  stockOf(org).slowMs = ms;
 };
 
 /** Core refuses the next send with `error`. */

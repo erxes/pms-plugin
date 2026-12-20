@@ -1,5 +1,5 @@
-import type { StockMoveLine } from '@erxes/core-contract';
-import { enqueueJob, passCoreError } from '@erxes/plugin-sdk';
+import type { ProductInventory, StockMoveLine } from '@erxes/core-contract';
+import { coreAnswered, enqueueJob, passCoreError } from '@erxes/plugin-sdk';
 import { ORPCError } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import { z } from 'zod';
@@ -7,6 +7,7 @@ import { core, STOCK_SYNC_JOB } from '#/core.ts';
 import { db, type Tx, withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
 import { logger } from '#/runtime/logger.ts';
+import { type Shortfall, tellStockShort } from '#/modules/notifications/services/stock.ts';
 import { type Line, linesOf, StockDoc } from './lines.ts';
 import { waitingRefusal } from './places.ts';
 
@@ -108,43 +109,96 @@ const refusalOf = (error: unknown, lines: Sold[]) => {
 const STALE_TRIES = 3;
 
 /**
- * Sends core the document's lines, throwing core's own refusal. Lines read at `version` are as
- * old as it: a newer send that got there first stands. Lines made now (no `version`) are the
- * latest, so they go again at a newer version over a send that raced them.
+ * How long a sale at a counter waits on core: a guest is holding the goods (core's `stock`
+ * skill). Past it the sale goes on and its job sends the document.
+ */
+const COUNTER_WAIT_MS = 1500;
+
+interface SendInput {
+  version?: number;
+  lines: Sold[];
+  requireStock: boolean;
+  /** A counter's sale: core gets `COUNTER_WAIT_MS` to answer each send. */
+  atCounter?: boolean;
+}
+
+/**
+ * Sends core the document's lines, throwing core's own refusal; answers core's answer. Lines
+ * read at `version` are as old as it: a newer send that got there first stands. Lines made now
+ * (no `version`) are the latest, so they go again at a newer version over a send that raced them.
  */
 const send = async (
   orgId: string,
   doc: StockDoc,
-  input: { version?: number; lines: Sold[]; requireStock: boolean },
+  input: SendInput,
   tries = 1,
-): Promise<void> => {
-  const answer = await core.forOrg(orgId).stockMoves.replace({
-    ...doc,
-    version: input.version ?? (await versionNow(db)),
-    requireStock: input.requireStock,
-    lines: toCore(input.lines),
-  });
+): Promise<{ result: string; data: ProductInventory[] }> => {
+  const answer = await core.forOrg(orgId).stockMoves.replace(
+    {
+      ...doc,
+      version: input.version ?? (await versionNow(db)),
+      requireStock: input.requireStock,
+      lines: toCore(input.lines),
+    },
+    input.atCounter ? { signal: AbortSignal.timeout(COUNTER_WAIT_MS) } : {},
+  );
 
   if (answer.result === 'stale' && input.version === undefined && tries < STALE_TRIES) {
-    await send(orgId, doc, input, tries + 1);
+    return send(orgId, doc, input, tries + 1);
   }
+
+  return answer;
 };
 
 /**
  * Sends core the lines made now. With `requireStock` core refuses the whole document when it
- * takes more than the place has free; the refusal names the goods.
+ * takes more than the place has free; the refusal names the goods. At a counter core gets a
+ * short while: `unanswered` when it said nothing in time, so the sale goes on without it.
  */
 export const replaceInCore = async (
   orgId: string,
   doc: StockDoc,
-  input: { lines: Sold[]; requireStock: boolean },
-) => {
+  input: { lines: Sold[]; requireStock: boolean; atCounter?: boolean },
+): Promise<'taken' | 'unanswered'> => {
   try {
     await send(orgId, doc, input);
+
+    return 'taken';
   } catch (error) {
+    if (input.atCounter && !coreAnswered(error)) {
+      logger.warn({ err: error, orgId, doc }, 'core did not answer; the counter sells on');
+
+      return 'unanswered';
+    }
+
     throw refusalOf(error, input.lines);
   }
 };
+
+/** Core's balances below 0 where the document takes goods: what each line's place is short. */
+const shortfallsOf = (lines: Sold[], balances: ProductInventory[]): Shortfall[] =>
+  balances.flatMap((row) => {
+    const line = lines.find(
+      (one) =>
+        !one.reserved &&
+        one.productId === row.productId &&
+        (one.branchId ?? null) === row.branchId &&
+        (one.departmentId ?? null) === row.departmentId,
+    );
+
+    const remainder = row.remainder ?? 0;
+
+    return line && remainder < 0
+      ? [
+          {
+            productId: line.productId,
+            name: line.name,
+            outletId: line.outletId,
+            short: -remainder,
+          },
+        ]
+      : [];
+  });
 
 /** The document as saved now, with the version to send it at, read before its rows. */
 const savedDoc = async (tx: Tx, doc: StockDoc) => {
@@ -165,8 +219,9 @@ const FINAL_REFUSALS = new Set([
 
 /**
  * The `stock_sync` job: sends the document as its rows make it now. Goods with no outlet never
- * took stock, so they are left out and logged. Throws while core can't be reached, so core
- * retries; a final refusal is logged once instead.
+ * took stock, so they are left out and logged. Core takes it below 0 (a counter sold while core
+ * was out of reach, a minibar charge): the outlet's managers hear what each place is short.
+ * Throws while core can't be reached, so core retries; a final refusal is logged once instead.
  */
 export const sendDoc = async (orgId: string, raw: Record<string, unknown>) => {
   const doc = StockDoc.parse(raw);
@@ -181,7 +236,11 @@ export const sendDoc = async (orgId: string, raw: Record<string, unknown>) => {
   }
 
   try {
-    await send(orgId, doc, { version, lines: kept, requireStock: false });
+    const answer = await send(orgId, doc, { version, lines: kept, requireStock: false });
+
+    if (answer.result === 'applied') {
+      await tellStockShort(orgId, doc, shortfallsOf(kept, answer.data));
+    }
   } catch (error) {
     if (!(error instanceof ORPCError && FINAL_REFUSALS.has(String(error.code)))) throw error;
 

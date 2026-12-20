@@ -121,6 +121,7 @@ const order = siteCallsCore('restaurant')
 
     // Its goods are held for the guest first: one the outlet has too few of is NO_STOCK.
     const placed = await takeFirst(member.orgId, guestOrderDoc(id), {
+      at: 'online',
       goods: (tx) =>
         anyGoods(
           tx,

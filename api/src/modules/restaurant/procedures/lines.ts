@@ -58,6 +58,7 @@ const addLine = callsCore(PERMISSIONS.checkWork)
   .output(CheckLine)
   .handler(({ input, context: { member } }) =>
     takeFirst(member.orgId, checkDoc(input.checkId), {
+      at: 'counter',
       goods: (tx) => anyGoods(tx, [input.itemId]),
       change: (tx) => addTo(tx, member, input),
     }),
@@ -157,6 +158,7 @@ const updateLine = callsCore(PERMISSIONS.checkWork)
     const { checkId } = await withOrg(member.orgId, (tx) => lineOn(tx, id));
 
     return takeFirst(member.orgId, checkDoc(checkId), {
+      at: 'counter',
       goods: (tx) => lineSellsGoods(tx, id),
       change: (tx) => changeLine(tx, id, fields),
     });

@@ -2734,5 +2734,9 @@
   "Applied at": "Бүртгэсэн огноо",
   "Requested record": "Хүсэлт хамаарах бичлэг",
   "outlet-needs-place": "Энэ цэгийн салбар эсвэл хэлтсийг сонгоно уу",
-  "outlet-needs-place-hint": "Өөр цэг нөөцөө салбар эсвэл хэлтэст хадгалдаг тул энэ цэг өөрийнхийгөө сонгох хүртэл бараа зарахгүй."
+  "outlet-needs-place-hint": "Өөр цэг нөөцөө салбар эсвэл хэлтэст хадгалдаг тул энэ цэг өөрийнхийгөө сонгох хүртэл бараа зарахгүй.",
+  "Stock below zero": "Үлдэгдэл хасах",
+  "A sale left an outlet with less than none of a product in erxes, as when it sold while erxes could not be reached.": "Борлуулалтын дараа erxes-д цэгийн барааны үлдэгдэл хасах болсон, жишээ нь erxes-тэй холбогдож чадахгүй үед зарсан.",
+  "Who manages the outlet": "Цэгийг удирддаг хүн",
+  "Stock": "Агуулах"
 }

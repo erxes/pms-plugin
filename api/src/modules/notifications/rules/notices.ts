@@ -4,7 +4,7 @@ import type { EventType } from '#/manifest/activity.ts';
 import { Id } from '#/lib/validation.ts';
 import { MANAGERS } from '#/modules/access/rules/roles.ts';
 
-type Responsible = 'booker' | 'assignee' | 'creator';
+type Responsible = 'booker' | 'assignee' | 'creator' | 'outletManagers';
 
 interface Notice {
   label: string;
@@ -43,6 +43,7 @@ const KEYS = [
   'pms.channel.failing',
   'pms.channel.needs_attention',
   'pms.channel.oversold',
+  'pms.stock.below_zero',
   'pms.reminder.today',
   'pms.reminder.not_arrived',
   'pms.reminder.late_checkout',
@@ -193,6 +194,14 @@ const NOTICES: Record<NoticeKey, Notice> = {
     triggers: ['pms.inventory.oversold'],
     on: true,
     roles: MANAGERS,
+  },
+  // Sent by the stock job (`modules/stock/documents.ts`), not by an event.
+  'pms.stock.below_zero': {
+    label: 'Stock below zero',
+    triggers: [],
+    responsible: 'outletManagers',
+    on: true,
+    roles: [],
   },
   'pms.reminder.today': {
     label: 'Today at the hotel',

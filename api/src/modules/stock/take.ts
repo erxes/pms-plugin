@@ -6,7 +6,9 @@ import { type Line, linesOf, sameLines, type StockDoc } from './lines.ts';
 // A sale that must not oversell takes its goods in core before its own transaction commits, so
 // two tills never sell the last bottle twice. The change runs once to learn what the document
 // takes (rolled back), core takes it with `requireStock`, then the change runs for real and must
-// come to the same lines. If that run fails, core gets the document back as saved.
+// come to the same lines. If that run fails, core gets the document back as saved. A counter
+// waits on core only briefly: when core says nothing in time, the sale is saved and its job
+// sends the document, below 0 if it must. A guest's own order online waits for core's answer.
 
 class Planned extends Error {
   readonly before: Line[];
@@ -53,12 +55,21 @@ const changeAndTouch = <T>(orgId: string, doc: StockDoc, change: (tx: Tx) => Pro
  * Runs `change`, which may add goods to the document: core takes them first and refuses goods
  * their place does not have free (`NO_STOCK`); an outlet waiting for its place refuses them
  * first (`NO_STOCK_PLACE`). A change that moves no goods never asks core, and one `goods` says
- * adds none runs once.
+ * adds none runs once. `at` is who waits: a member at a `counter` sells on when core does not
+ * answer in time; a guest `online` is refused while core can't be reached.
  */
 export const takeFirst = async <T>(
   orgId: string,
   doc: StockDoc,
-  { goods, change }: { goods: (tx: Tx) => Promise<boolean>; change: (tx: Tx) => Promise<T> },
+  {
+    at,
+    goods,
+    change,
+  }: {
+    at: 'counter' | 'online';
+    goods: (tx: Tx) => Promise<boolean>;
+    change: (tx: Tx) => Promise<T>;
+  },
 ): Promise<T> => {
   if (!(await withOrg(orgId, goods))) return changeAndTouch(orgId, doc, change);
 
@@ -66,7 +77,13 @@ export const takeFirst = async <T>(
 
   if (sameLines(before, after)) return changeAndTouch(orgId, doc, change);
 
-  await replaceInCore(orgId, doc, { lines: fromOutlets(after), requireStock: true });
+  const taken = await replaceInCore(orgId, doc, {
+    lines: fromOutlets(after),
+    requireStock: true,
+    atCounter: at === 'counter',
+  });
+
+  if (taken === 'unanswered') return changeAndTouch(orgId, doc, change);
 
   try {
     return await withOrg(orgId, async (tx) => {

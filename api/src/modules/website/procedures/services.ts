@@ -190,6 +190,7 @@ const order = guestCallsCore()
 
     // Goods are held at the service's outlet first: one it has too few of is NO_STOCK.
     return takeFirst(member.orgId, serviceOrderDoc(id), {
+      at: 'online',
       goods: (tx) => serviceSellsGoods(tx, request.serviceId),
       change: async (tx) => {
         const reservation = await ownReservation(tx, customer, propertyId, number);
