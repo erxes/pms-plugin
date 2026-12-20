@@ -290,6 +290,7 @@ export const PosFloor = ({
         term={search}
         onSearch={setSearch}
         onSubmit={() => openNumber(found, term, checks, actions)}
+        onPick={actions.onPick}
       />
       <FloorFigures outlet={outlet} tables={laid} checks={checks} />
       {term ? (
