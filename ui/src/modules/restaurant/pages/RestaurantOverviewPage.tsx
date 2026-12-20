@@ -12,6 +12,7 @@ import { buttonVariants, Skeleton } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { DayBar } from '~/components/DayBar.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, Metric } from '~/components/Figures.tsx';
 import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
@@ -19,7 +20,6 @@ import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { DayBar } from '@/restaurant/components/DayBar.tsx';
 import {
   ByMethod,
   ByOutlet,
@@ -268,7 +268,7 @@ export const RestaurantOverviewPage = () => {
       actions={
         <>
           <RefreshButton queryKeys={[orpc.check.key(), orpc.outlet.key()]} />
-          <DayBar day={day} today={today} setDay={setDay} upToToday />
+          <DayBar day={day} today={today} setDay={setDay} last={today} />
           {can('pms.check.work') && (
             <Link
               to={`/pms/pos${propertySearch(scope.property?.id)}`}
