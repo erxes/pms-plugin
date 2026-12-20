@@ -45,7 +45,7 @@ const create = callsCore(PERMISSIONS.housekeepingManage)
   )
   .output(Task)
   .handler(async ({ input: { propertyId: _property, ...input }, context: { member } }) => {
-    const assignee = await assigneeOf(member.orgId, input.assigneeId);
+    const assignee = await assigneeOf(member.orgId, input.assigneeId, 'housekeeping');
 
     return withOrg(member.orgId, async (tx) => {
       const room = await loadRoom(tx, input.roomId);
@@ -149,7 +149,7 @@ const assign = callsCore(PERMISSIONS.housekeepingManage)
   )
   .output(Task)
   .handler(async ({ input: { id, propertyId: _property, ...fields }, context: { member } }) => {
-    const assignee = await assigneeOf(member.orgId, fields.assigneeId);
+    const assignee = await assigneeOf(member.orgId, fields.assigneeId, 'housekeeping');
 
     return withOrg(member.orgId, async (tx) => {
       return assignLocked(tx, member, id, fields, assignee);
@@ -195,7 +195,7 @@ const assignMany = callsCore(PERMISSIONS.housekeepingManage)
   .input(Many.extend({ assigneeId: Id.nullable() }))
   .output(z.object({ ids: z.array(z.string()) }))
   .handler(async ({ input, context: { member } }) => {
-    const assignee = await assigneeOf(member.orgId, input.assigneeId);
+    const assignee = await assigneeOf(member.orgId, input.assigneeId, 'housekeeping');
 
     return withOrg(member.orgId, async (tx) => {
       const ids = await tasksIn(tx, input.propertyId, input.ids);

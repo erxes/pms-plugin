@@ -44,8 +44,8 @@ afterAll(() => {
   server.close();
 });
 
-const operations = async () => {
-  const doc = MemberDoc.parse(await (await fetch(`${base}/api/openapi/member.json`)).json());
+const operations = async (name = 'member') => {
+  const doc = MemberDoc.parse(await (await fetch(`${base}/api/openapi/${name}.json`)).json());
 
   return Object.values(doc.paths).flatMap((item) => [item.post, item.get].filter((op) => !!op));
 };
@@ -169,8 +169,8 @@ describe('the assistant calls the member routes', () => {
     expect(codes).toContain('TAKEN');
   });
 
-  it('says what every route does', async () => {
-    const unsaid = (await operations())
+  it.each(['member', 'portal'])('says what every %s route does', async (name) => {
+    const unsaid = (await operations(name))
       .filter((op) => !op.summary?.trim())
       .map((op) => op.operationId);
 

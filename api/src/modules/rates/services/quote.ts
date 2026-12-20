@@ -68,11 +68,21 @@ export const fits = (type: RoomTypeRow, party: Party) =>
   party.children <= type.maxChildren &&
   party.adults + party.children <= type.maxOccupancy;
 
+const PLURALS = { adult: 'adults', child: 'children', guest: 'guests' } as const;
+
+const counted = (count: number, one: keyof typeof PLURALS) =>
+  `${count} ${count === 1 ? one : PLURALS[one]}`;
+
+const partyOf = ({ adults, children }: Party) =>
+  children
+    ? `${counted(adults, 'adult')} and ${counted(children, 'child')}`
+    : counted(adults, 'adult');
+
 const assertFits = (type: RoomTypeRow, party: Party) => {
   if (!fits(type, party)) {
     throw fail(
       'OCCUPANCY',
-      `${type.name} takes up to ${type.maxAdults} adults and ${type.maxChildren} children, ${type.maxOccupancy} in all`,
+      `${type.name} takes at most ${counted(type.maxAdults, 'adult')}, ${counted(type.maxChildren, 'child')} and ${counted(type.maxOccupancy, 'guest')} in all: too small for ${partyOf(party)}`,
       { maxAdults: type.maxAdults, maxChildren: type.maxChildren, maxOccupancy: type.maxOccupancy },
     );
   }

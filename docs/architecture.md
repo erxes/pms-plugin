@@ -280,7 +280,8 @@ from core's plan with `access`.
   adults and children in its check-in month, under the primary guest's nationality, else the
   booker's, else `Unknown`. Two letters are sent as an ISO code, other text as a name. A
   refused or failed push is kept as `lastError` and puts the tile in attention. `MTO_URLS` lists
-  the MTO addresses PMS calls; unset, any outside production and none in production.
+  the MTO addresses PMS calls; unset, any outside production and none in production, where the
+  API warns at start, since every MTO call and link is refused until one is listed.
   A workspace MTO makes on erxes.io for a member is linked by MTO itself:
   `POST /api/mto-in/v1/provision {orgId, code, member: {name}}`, with no session. PMS takes it
   only for a listed MTO (`403 UNTRUSTED_MTO`, before any call) whose `GET /status` for the code

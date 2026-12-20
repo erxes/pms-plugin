@@ -1,7 +1,7 @@
 import { PluginJobDelivery } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
-import { NOTIFY_JOB } from '#/core.ts';
+import { NOTIFY_JOB, PERMISSIONS } from '#/core.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { payInvoice } from '#/test/fake-payments.ts';
 import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
@@ -25,12 +25,14 @@ const team = (org: string) => {
     admin: `admin-${org}`,
     desk: `desk-${org}`,
     maid: `maid-${org}`,
+    technician: `technician-${org}`,
   };
 
   addMember(org, ids.owner, 'owner');
   addMember(org, ids.admin, 'admin');
   addMember(org, ids.desk);
-  addMember(org, ids.maid);
+  addMember(org, ids.maid, 'member', true, [PERMISSIONS.housekeepingWork]);
+  addMember(org, ids.technician, 'member', true, [PERMISSIONS.maintenanceWork]);
   addMember(org, `gone-${org}`, 'admin', false);
 
   return ids;
@@ -271,14 +273,14 @@ describe('team notifications', () => {
       propertyId: place.property.id,
       roomId: place.rooms[0]?.id,
       description: 'Tap drips',
-      assigneeId: ids.maid,
+      assigneeId: ids.technician,
     });
 
     await runQueuedJobs(org);
 
     expect(sent(org, 'pms.maintenance.assigned')).toEqual([
       expect.objectContaining({
-        userIds: [ids.maid],
+        userIds: [ids.technician],
         link: `/pms/maintenance/${order.id}?property=${place.property.id}`,
       }),
     ]);

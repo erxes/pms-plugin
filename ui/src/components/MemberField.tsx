@@ -1,19 +1,24 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import { CORE_ACTOR, WEBSITE_ACTOR } from '@pms/api/actors';
 import { useQuery } from '@tanstack/react-query';
 import { MEMBER_CONTENT_TYPE, memberName, PanelFormRow, RecordChip, SelectMember } from 'erxes-ui';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
+import { assignableMembers, pmsMembers, type Work } from '~/lib/members.ts';
 
+/** Whom to give the work to: the picker lists those in the property whose role does it. */
 export const MemberField = ({
   label,
   name,
   defaultValue,
+  propertyId,
+  work,
 }: {
   label: string;
   name: string;
   defaultValue?: string | null;
+  propertyId: string | undefined;
+  work: Work;
 }) => {
   const { t } = useTranslation('pms');
   const id = useId();
@@ -25,7 +30,7 @@ export const MemberField = ({
         id={id}
         value={value}
         onValueChange={setValue}
-        members={memberQueries}
+        members={assignableMembers(propertyId, work)}
         placeholder={t('Unassigned')}
         noneLabel={t('Unassigned')}
       />
@@ -43,11 +48,11 @@ const shortName = (name: string) => {
 
 const Person = ({ id, plain, short }: { id: string; plain: boolean; short: boolean }) => {
   const { t } = useTranslation('pms');
-  const team = useQuery({ ...memberQueries.team, retry: false });
+  const team = useQuery({ ...pmsMembers.team, retry: false });
   const active = team.data?.data.find((member) => member.id === id);
 
   const other = useQuery({
-    ...memberQueries.byIds([id]),
+    ...pmsMembers.byIds([id]),
     enabled: !team.isPending && !active,
     retry: false,
   });
