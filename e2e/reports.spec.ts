@@ -105,7 +105,7 @@ test('the report counts a night sold in its period and none outside it', async (
   await expectMongolian(page);
   await expectAccessible(page);
 
-  // The daily table leads with the period's total, then the newest day.
+  // The daily table leads with the period's total, then the oldest day, which sold nothing.
   await section('Өдрөөр').click();
   const daily = main.getByRole('table');
 
@@ -114,6 +114,8 @@ test('the report counts a night sold in its period and none outside it', async (
 
   await expect(total.getByRole('cell', { name: 'Нийт', exact: true })).toBeVisible();
   await expect(total.getByRole('cell', { name: '150,000 ₮', exact: true }).first()).toBeVisible();
+  await expect(daily.getByRole('row').nth(2)).toBeVisible();
+  await expect(daily.getByRole('row').nth(2)).not.toContainText('150,000 ₮');
   await expectAccessible(page);
 
   await section('Тойм').click();

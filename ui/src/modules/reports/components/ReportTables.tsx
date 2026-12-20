@@ -146,12 +146,12 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
 };
 
 /**
- * Each day's figures, newest first, under the period's total. The box scrolls, so a long
- * period keeps the page short.
+ * Each day's figures in date order, under the period's total, as the forecast lists its
+ * nights. The box scrolls, so a long period keeps the page short.
  */
 export const DayTable = ({ summary }: { summary: Summary }) => {
   const { t } = useTranslation('pms');
-  const days = summary.days.toReversed().map((day) => ({ ...day, isTotal: false }));
+  const days = summary.days.map((day) => ({ ...day, isTotal: false }));
   const rows = days.length ? [{ ...summary.total, day: 'total', isTotal: true }, ...days] : [];
 
   return (
