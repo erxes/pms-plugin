@@ -12,7 +12,7 @@ import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Day, Id, Short, Text } from '#/lib/validation.ts';
 import { fail, found } from '#/lib/errors.ts';
-import { assertAssignable, type Colleague } from '#/modules/access/services/access.ts';
+import { type Assignee, assertAssignable } from '#/modules/access/services/access.ts';
 
 const { orgId, ...columns } = getTableColumns(maintenanceOrders);
 
@@ -72,7 +72,7 @@ export const createOrder = async (
   tx: Tx,
   member: PluginMember,
   request: OrderInput & { housekeepingTaskId?: string | null },
-  assignee: Colleague | null,
+  assignee: Assignee | null,
 ) => {
   assertPlanned(request);
 

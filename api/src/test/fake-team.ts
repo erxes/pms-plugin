@@ -23,6 +23,9 @@ interface Team {
 
 const teams = new Map<string, Team>();
 
+/** Core's built-in roles that grant `*`: their members are listed for any permission. */
+const EVERYTHING = ['owner', 'admin'];
+
 const teamOf = (orgId: string) => {
   const known = teams.get(orgId);
 
@@ -42,7 +45,10 @@ const teamOf = (orgId: string) => {
   return team;
 };
 
-/** A member core lists, with the permissions their role grants (a custom role's, say). */
+/**
+ * A member core lists, with the permissions their role grants (a custom role's, say). Core names
+ * them `Member <id>`.
+ */
 export const addMember = (
   orgId: string,
   id: string,
@@ -103,10 +109,20 @@ export const teamFor = (orgId: string) => {
               (member) =>
                 (!ids || ids.includes(member.id)) &&
                 (!query.role || member.role === query.role) &&
-                (!query.permission || member.permissions.includes(query.permission)) &&
+                (!query.permission ||
+                  EVERYTHING.includes(member.role) ||
+                  member.permissions.includes(query.permission)) &&
                 (query.isActive === undefined || member.isActive === query.isActive),
             )
-            .map(({ id, role }) => ({ id, role })),
+            .map(({ id, role, isActive }) => ({
+              id,
+              role,
+              fullName: `Member ${id}`,
+              username: null,
+              email: null,
+              avatarUrl: null,
+              status: isActive ? ('active' as const) : ('disabled' as const),
+            })),
           query,
         );
       },

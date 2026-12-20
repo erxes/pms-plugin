@@ -111,21 +111,59 @@ export const colleagueOf = async (orgId: string, userId: string): Promise<Collea
   };
 };
 
-/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
-export const assigneeOf = (orgId: string, assigneeId: string | null | undefined) =>
-  assigneeId ? colleagueOf(orgId, assigneeId) : Promise.resolve(null);
+/** The work a member is given, by the permission that lets them do it. */
+export const WORK = {
+  housekeeping: PERMISSIONS.housekeepingWork,
+  maintenance: PERMISSIONS.maintenanceWork,
+} as const;
 
-/** Where another member may work, by the rule the guard applies to a signed-in one. */
+export type Work = keyof typeof WORK;
+
+/** A colleague given work, and whether core says their role lets them do it. */
+export interface Assignee extends Colleague {
+  qualified: boolean;
+}
+
+/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
+export const assigneeOf = async (
+  orgId: string,
+  assigneeId: string | null | undefined,
+  work: Work,
+): Promise<Assignee | null> => {
+  if (!assigneeId) return null;
+
+  const [colleague, qualified] = await Promise.all([
+    colleagueOf(orgId, assigneeId),
+    core
+      .forOrg(orgId)
+      .users.list({ ids: assigneeId, permission: WORK[work], isActive: true, limit: 1 }),
+  ]);
+
+  return { ...colleague, qualified: qualified.data.length > 0 };
+};
+
 /** Whether a colleague works in every property: owners, admins and `pms.property.all`. */
 export const colleagueWorksEverywhere = (colleague: Colleague) =>
   isManager(colleague.role) || colleague.allProperties;
 
+/** Where another member may work, by the rule the guard applies to a signed-in one. */
 export const colleagueMayWorkIn = async (tx: Tx, colleague: Colleague, propertyId: string) =>
   mayWorkIn(await accessFor(tx, colleague.userId, colleagueWorksEverywhere(colleague)), propertyId);
 
-/** Refuses giving a property's work to a member who may not open that property. */
-export const assertAssignable = async (tx: Tx, assignee: Colleague | null, propertyId: string) => {
-  if (assignee && !(await colleagueMayWorkIn(tx, assignee, propertyId))) {
+/**
+ * Refuses giving a property's work to a member whose role may not do it, or who may not open
+ * that property.
+ */
+export const assertAssignable = async (tx: Tx, assignee: Assignee | null, propertyId: string) => {
+  if (!assignee) return;
+
+  if (!assignee.qualified) {
+    throw fail('NOT_QUALIFIED', 'That member’s role may not do this work', {
+      field: 'assigneeId',
+    });
+  }
+
+  if (!(await colleagueMayWorkIn(tx, assignee, propertyId))) {
     throw fail('WRONG_PROPERTY', 'That member may not work in this property', {
       field: 'assigneeId',
     });
