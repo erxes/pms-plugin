@@ -36,7 +36,7 @@ export const AuditChanges = ({ entry }: { entry: AuditEntry }) => {
   const { t } = useTranslation('pms');
   const propertyId = entry.propertyId ?? undefined;
   const propertyCurrency = usePropertyCurrency(propertyId);
-  const context = { currency: entryCurrency(entry) ?? propertyCurrency, propertyId };
+  const context = { rowCurrency: entryCurrency(entry), propertyCurrency, propertyId };
   const lines = changeLines(entry, AUDIT_FIELDS[entry.recordType]);
 
   if (lines.length === 0) {

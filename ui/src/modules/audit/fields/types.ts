@@ -7,8 +7,11 @@ export type FieldKind =
   /** Text a member typed: shown as it is. */
   | { kind: 'text' }
   | { kind: 'number' }
-  /** Minor units (1/100) in the row's `currency` column, else the property's currency. */
-  | { kind: 'money' }
+  /**
+   * Minor units (1/100) in the row's `currency` column, else the property's currency; `property`
+   * when that column names another currency, as a payment's foreign cash does.
+   */
+  | { kind: 'money'; currency?: 'property' }
   | { kind: 'percent' }
   /** A day, `YYYY-MM-DD`. */
   | { kind: 'date' }

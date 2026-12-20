@@ -11,8 +11,9 @@ import type { FieldKind } from '@/audit/fields/types.ts';
 import { AuditRef } from './AuditRef.tsx';
 
 export interface ValueContext {
-  /** The currency money is in: the entry's own, else the property's. */
-  currency: string | undefined;
+  /** The currency the entry's own `currency` column names, when it has one. */
+  rowCurrency: string | undefined;
+  propertyCurrency: string | undefined;
   propertyId: string | undefined;
 }
 
@@ -56,10 +57,17 @@ export const AuditValue = ({
       return typeof value === 'string' || typeof value === 'number' ? String(value) : changed;
     case 'number':
       return typeof value === 'number' ? format.number(value) : changed;
-    case 'money':
+    case 'money': {
       if (typeof value !== 'number') return changed;
 
-      return context.currency ? money(value, context.currency) : '';
+      const currency =
+        kind.currency === 'property'
+          ? context.propertyCurrency
+          : (context.rowCurrency ?? context.propertyCurrency);
+
+      return currency ? money(value, currency) : '';
+    }
+
     case 'percent':
       return typeof value === 'number' ? `${format.number(value)}%` : changed;
     case 'date':

@@ -4,6 +4,9 @@ import type { AuditedRecord, FieldKind, RecordFields } from './types.ts';
 const text = { kind: 'text' } as const;
 const number = { kind: 'number' } as const;
 const money = { kind: 'money' } as const;
+
+/** A payment's amounts are in the folio's currency; its `currency` column is the foreign cash's. */
+const folioMoney = { kind: 'money', currency: 'property' } as const;
 const date = { kind: 'date' } as const;
 const datetime = { kind: 'datetime' } as const;
 const boolean = { kind: 'boolean' } as const;
@@ -91,9 +94,9 @@ export const MONEY_FIELDS = {
     method: { label: 'Payment method', kind: METHODS },
     invoice_id: { label: 'Invoice', kind: other },
     reference: { label: 'Reference', kind: text },
-    amount: { label: 'Amount', kind: money },
-    paid_amount: { label: 'Paid', kind: money },
-    refunded_amount: { label: 'Refunded', kind: money },
+    amount: { label: 'Amount', kind: folioMoney },
+    paid_amount: { label: 'Paid', kind: folioMoney },
+    refunded_amount: { label: 'Refunded', kind: folioMoney },
     status: {
       label: 'Status',
       kind: oneOf({
@@ -115,7 +118,7 @@ export const MONEY_FIELDS = {
     foreign_amount: { label: 'Foreign cash', kind: money },
     foreign_refunded: { label: 'Foreign cash refunded', kind: money },
     rate: { label: 'Exchange rate', kind: number },
-    change_given: { label: 'Change given', kind: money },
+    change_given: { label: 'Change given', kind: folioMoney },
   },
   day_close: {
     property_id: { label: 'Property', kind: ref('property') },
