@@ -28,6 +28,10 @@ const catalog = [
   permission('pms.reservation.manage'),
   permission('pms.outlet.manage'),
   permission('pms.kitchen.work'),
+  permission('pms.approval.decide'),
+  permission('pms.shift.manage'),
+  permission('pms.day.close'),
+  permission('pms.audit.view'),
 ];
 
 describe('permission matrix', () => {
@@ -41,6 +45,10 @@ describe('permission matrix', () => {
       ['Reservations', ['pms.reservation.view', 'pms.reservation.manage']],
       ['Folios', ['pms.folio.view']],
       ['Restaurant', ['pms.outlet.manage', 'pms.kitchen.work']],
+      ['Approvals', ['pms.approval.decide']],
+      ['Cash shifts', ['pms.shift.manage']],
+      ['Night audit', ['pms.day.close']],
+      ['Audit log', ['pms.audit.view']],
     ]);
   });
 
