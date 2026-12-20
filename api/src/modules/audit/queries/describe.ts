@@ -77,15 +77,16 @@ const NAMES: Partial<Record<(typeof AUDITED_RECORDS)[number], EntryName>> = {
 const kept = (column: string, side: 'from' | 'to') =>
   sql`${auditLog.changes} -> ${column}::text ->> ${side}::text`;
 
-/** A column of the entry's record, or the value the entry kept once the record is deleted. */
-const recordColumn = (table: string, column: string) =>
-  sql`coalesce(
-    (select ${sql.identifier(column)}::text from ${sql.identifier(table)} where id = ${auditLog.recordId}),
-    ${kept(column, 'from')},
-    ${kept(column, 'to')}
-  )`;
+/**
+ * The id the entry kept, as its own subquery. Row-level security keeps `->>` out of an index
+ * condition, so a lookup by the bare expression would scan the table for every entry.
+ */
+const keptId = (column: string, side: 'from' | 'to') => sql`(select ${kept(column, side)})`;
 
-/** The name of the `name` row with id `id`. */
+/**
+ * The name of the `name` row with id `id`. Each step compares a primary key with a plain value or
+ * one subquery, so every table is reached by its index.
+ */
 const rowName = (name: RowName, id: SQLWrapper): SQL =>
   'column' in name
     ? sql`(select ${sql.identifier(name.column)}::text from ${sql.identifier(name.table)} where id = ${id})`
@@ -94,10 +95,15 @@ const rowName = (name: RowName, id: SQLWrapper): SQL =>
         sql`(select ${sql.identifier(name.via)} from ${sql.identifier(name.table)} where id = ${id})`,
       );
 
+/** The record's name, or, once it is deleted, the name the entry kept before or after. */
 const recordNameOf = (name: RowName): SQL =>
   'column' in name
-    ? recordColumn(name.table, name.column)
-    : rowName(name.parent, recordColumn(name.table, name.via));
+    ? sql`coalesce(${rowName(name, auditLog.recordId)}, ${kept(name.column, 'from')}, ${kept(name.column, 'to')})`
+    : sql`coalesce(
+        ${rowName(name, auditLog.recordId)},
+        ${rowName(name.parent, keptId(name.via, 'from'))},
+        ${rowName(name.parent, keptId(name.via, 'to'))}
+      )`;
 
 const entryName = (name: EntryName): SQL => {
   if ('parts' in name) {
