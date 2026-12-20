@@ -20,7 +20,7 @@ import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-const NO_CONFIG = 'Энэ буудлын баримт гаргахын тулд И-баримт тохиргоо нэмнэ үү.';
+const NO_CONFIG = 'И-баримтын тохиргоо хийгээгүй тул баримт гарахгүй.';
 
 test('folio payment row shows Print eBarimt after a cash payment', async ({
   page,

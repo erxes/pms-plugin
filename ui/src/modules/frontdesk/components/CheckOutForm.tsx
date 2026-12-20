@@ -78,10 +78,15 @@ export const CheckOutForm = ({ reservation, done }: FormProps) => {
 
   const { folio, folios } = reservation;
 
-  const owedOn = (folioId: string) =>
-    quote.data?.bills.find((bill) => bill.folioId === folioId)?.balance ?? null;
+  const quoted = (folioId: string) =>
+    quote.data?.bills.find((bill) => bill.folioId === folioId)?.balance;
 
-  const bills: Bill[] = folios.map((bill) => ({ folio: bill, due: owedOn(bill.id) }));
+  // Leaving on the booked day changes nothing, so a quote check-out refuses leaves the balance.
+  const bills: Bill[] = folios.map((bill) => ({
+    folio: bill,
+    due: quoted(bill.id) ?? (early ? null : bill.totals.balance),
+  }));
+
   const master = quote.data?.master ?? null;
 
   const owed =
