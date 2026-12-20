@@ -21,6 +21,7 @@ import { voidPendingInvoices } from './invoices.ts';
 import { queuePaymentReceipt } from './paymentReceipts.ts';
 import { refundShare } from './refundShare.ts';
 import { confirmIfDepositPaid } from '#/modules/website/services/deposits.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 type Method = (typeof PAYMENT_METHODS)[number];
 
@@ -64,6 +65,14 @@ export interface Saved extends Omit<Recorded, 'method'> {
   method: Exclude<(typeof FOLIO_PAYMENT_METHODS)[number], 'invoice'>;
   foreign?: Foreign;
 }
+
+const RECORDED = {
+  cash: 'Payment recorded (cash)',
+  card: 'Payment recorded (card)',
+  bank_transfer: 'Payment recorded (bank transfer)',
+  other: 'Payment recorded (other)',
+  ota: 'Payment recorded (ota)',
+} as const satisfies Record<Saved['method'], string>;
 
 /** The payment one idempotency key already recorded on a folio, if any. */
 export const recordedFor = async (tx: Tx, folioId: string, idempotencyKey: string | undefined) => {
@@ -186,7 +195,7 @@ export const savePayment = async (
 
   const { balance } = await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Payment recorded (${input.method.replace('_', ' ')})`,
+    reason: folioReason(RECORDED[input.method], {}),
     actorUserId: member.userId,
   });
 
@@ -261,7 +270,7 @@ export const refundPayment = async (
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Payment refunded: ${input.reason}`,
+    reason: folioReason('Payment refunded: {{reason}}', { reason: input.reason }),
     actorUserId: member.userId,
   });
   // Paid back to zero, as a payment that settles it: a walk-in bill or an ended stay's folio closes.

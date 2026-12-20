@@ -17,6 +17,7 @@ import { reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { removeNotesOf } from '#/modules/notes/services/notes.ts';
 import { inOrder } from '#/lib/sequence.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const Restriction = createSelectSchema(rateRestrictions).omit({ orgId: true });
 
@@ -97,7 +98,7 @@ const audit = async (
   await publishChange(tx, member, {
     entityType: 'property',
     entityId: property.id,
-    summary: `Restrictions of ${property.name} were changed`,
+    summary: summary('Restrictions of {{property}} were changed', { property: property.name }),
     changes,
   });
 };

@@ -244,12 +244,12 @@ describe('an OTA booking with more rooms than a night has', () => {
         propertyId: connected.place.property.id,
         roomTypeId: connected.place.roomType.id,
         reservationId: booking.reservations[3]?.id,
-        ota: 'the OTA',
+        ota: 'OTA',
         nights: [daysFromNow(10), daysFromNow(11)],
         short: 2,
       },
     });
-    expect(oversold.at(-1)?.summary).toMatch(/ from the OTA overbooked 2 night\(s\)$/);
+    expect(oversold.at(-1)?.summary).toMatch(/ from OTA overbooked 2 night\(s\)$/);
     expect(oversold[0]).toMatchObject({
       entity_id: booking.reservations[2]?.id,
       payload: { nights: [daysFromNow(11)], short: 1 },

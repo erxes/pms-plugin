@@ -29,6 +29,7 @@ import {
 import { setPrice, spread } from '#/modules/reservations/services/setPrice.ts';
 import { loadRoom } from '#/modules/rooms/services/status.ts';
 import { settleOta } from './prepaid.ts';
+import { reservationChange, summary } from '#/manifest/summaries.ts';
 
 export type ChannelRoom = ChannelBooking['rooms'][number];
 
@@ -52,7 +53,7 @@ export type Held = ReservationRow & { key: string | null };
 export const roomKey = (connectionId: string, room: ChannelRoom) =>
   `channel:${connectionId}:${room.externalId}`;
 
-export const otaOf = (booking: ChannelBooking) => booking.otaName || booking.ota || 'the OTA';
+export const otaOf = (booking: ChannelBooking) => booking.otaName || booking.ota || 'OTA';
 
 const MAPPED = { roomTypeId: channelRateMaps.roomTypeId, ratePlanId: channelRateMaps.ratePlanId };
 
@@ -184,7 +185,11 @@ const reportOversold = async (tx: Tx, sale: Sale, reservation: ReservationRow) =
       nights: nights.map((night) => night.night),
       short: Math.max(...nights.map((night) => night.short)),
     },
-    summary: `Reservation ${reservation.number} from ${otaOf(sale.booking)} overbooked ${nights.length} night(s)`,
+    summary: summary('Reservation {{number}} from {{ota}} overbooked {{nights}} night(s)', {
+      number: reservation.number,
+      ota: otaOf(sale.booking),
+      nights: nights.length,
+    }),
     actorUserId: sale.member.userId,
   });
 };
@@ -289,7 +294,10 @@ export const changeRoom = async (tx: Tx, sale: Sale, held: Held, room: ChannelRo
   await announceUpdated(tx, sale.member, {
     before: held,
     after,
-    what: moved || held.roomTypeId !== stay.roomTypeId ? 'stay changed' : 'details changed',
+    what: reservationChange(
+      moved || held.roomTypeId !== stay.roomTypeId ? 'stay changed' : 'details changed',
+      {},
+    ),
   });
   await collect(tx, sale, after, after.totalAmount);
   await reportOversold(tx, sale, after);

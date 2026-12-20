@@ -23,6 +23,7 @@ import { Id } from '#/lib/validation.ts';
 import { lockDepartureFolios } from './departureFolios.ts';
 import { leaveEarly } from './leaveEarly.ts';
 import { lockStay, Stay, stayColumns } from '../models/model.ts';
+import { roomCause, summary } from '#/manifest/summaries.ts';
 
 export const Departing = z.object({
   leaveBalance: z.boolean().default(false),
@@ -195,7 +196,7 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
     .where(eq(reservations.id, reservation.id));
   await changeRoomStatus(tx, member, room, {
     status: 'vacant_dirty',
-    reason: `Check-out ${reservation.number}`,
+    cause: roomCause('is vacant and dirty: Check-out {{number}}', { number: reservation.number }),
   });
   await cleanAfterDeparture(tx, member, { room, stayId: stay.id });
   await closeIfSettled(tx, folio, member.userId);
@@ -222,7 +223,10 @@ const depart = async (tx: Tx, member: PluginMember, departure: Departure) => {
       feeWaived: departure.early.waived,
       checkedOutAt: checkedOutAt.toISOString(),
     },
-    summary: `Checked out of room ${room.number} (${reservation.number})`,
+    summary: summary('Checked out of room {{room}} ({{number}})', {
+      room: room.number,
+      number: reservation.number,
+    }),
     actorUserId: member.userId,
   });
 

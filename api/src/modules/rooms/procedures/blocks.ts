@@ -22,9 +22,11 @@ import {
   type RoomRow,
   type RoomState,
   roomWithState,
+  reasonOf,
   statusSummary,
 } from '../services/status.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { type RoomCause, roomCause } from '#/manifest/summaries.ts';
 
 const { orgId, ...columns } = getTableColumns(roomBlocks);
 
@@ -70,9 +72,9 @@ interface Actor {
 export const announce = async (
   tx: Tx,
   member: Actor,
-  change: { room: RoomRow; from: RoomState; to: RoomState; reason: string },
+  change: { room: RoomRow; from: RoomState; to: RoomState; cause: RoomCause; reason?: string },
 ) => {
-  const { room, from, to, reason } = change;
+  const { room, from, to } = change;
 
   if (from === to) return;
 
@@ -88,12 +90,18 @@ export const announce = async (
       propertyId: room.propertyId,
       from,
       to,
-      reason,
+      reason: reasonOf(change),
     },
-    summary: statusSummary(room.number, from, to, reason),
+    summary: statusSummary(room, change.cause),
     actorUserId: member.userId,
   });
 };
+
+const BLOCKED = { out_of_order: 'is out of order', out_of_service: 'is out of service' } as const;
+
+/** What a block says the room became, with the reason it was given. */
+export const blockedCause = ({ kind, reason }: Pick<BlockRow, 'kind' | 'reason'>) =>
+  reason ? roomCause(`${BLOCKED[kind]}: {{reason}}`, { reason }) : roomCause(BLOCKED[kind], {});
 
 export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequest) => {
   const room = await loadRoom(tx, request.roomId);
@@ -154,7 +162,8 @@ export const blockRoom = async (tx: Tx, member: PluginMember, request: BlockRequ
       room,
       from: state,
       to: block.kind,
-      reason: block.reason || 'Blocked',
+      cause: blockedCause(block),
+      reason: block.reason,
     });
   }
 
@@ -202,7 +211,10 @@ export const releaseBlock = async (tx: Tx, member: Actor, block: BlockRow) => {
       room,
       from: coversToday(block, today) ? block.kind : room.status,
       to: status,
-      reason: 'Back in service: clean before selling',
+      cause:
+        status === 'occupied'
+          ? roomCause('is back in service', {})
+          : roomCause('is back in service: Clean it before selling', {}),
     });
 
     if (status === 'vacant_dirty') await cleanAfterBlock(tx, member, { room, block });

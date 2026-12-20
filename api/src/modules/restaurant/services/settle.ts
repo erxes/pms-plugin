@@ -18,6 +18,7 @@ import { refreshCheckPrices } from './checkPrices.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { chargesOf, dueOf, type CheckChargeLine } from './pricing.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 /**
  * Posts each line of the check to the folio, at the property's tax, once: a line is the charge's
@@ -55,7 +56,7 @@ export const closeOn = async (
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: `Check ${check.number} charged`,
+    reason: folioReason('Check {{check}} charged', { check: check.number }),
     actorUserId: member.userId,
   });
 

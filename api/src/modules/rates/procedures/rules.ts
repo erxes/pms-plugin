@@ -12,6 +12,7 @@ import { loadRoomType } from '#/modules/properties/procedures/roomTypes.ts';
 import { Day, Id, Money, Weekdays } from '#/lib/validation.ts';
 import { loadRatePlan, type RatePlanRow, rateRuleColumns } from '../services/quote.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const Rate = createSelectSchema(rates).omit({ orgId: true });
 
@@ -60,7 +61,7 @@ const audit = async (
   await publishChange(tx, member, {
     entityType: 'rate_plan',
     entityId: plan.id,
-    summary: `Prices of ${plan.name} were changed`,
+    summary: summary('Prices of {{plan}} were changed', { plan: plan.name }),
     changes,
   });
 };

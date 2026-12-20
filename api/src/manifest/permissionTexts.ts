@@ -31,7 +31,7 @@ export const PERMISSION_TEXTS = {
   'Start and complete housekeeping tasks': 'Цэвэрлэгээний даалгавар эхлүүлэх, дуусгах',
   'Inspect cleaned rooms': 'Цэвэрлэсэн өрөө шалгах',
   'View maintenance orders': 'Засварын захиалга харах',
-  'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарьлах',
+  'Create, assign and schedule maintenance orders': 'Засварын захиалга үүсгэх, оноох, хуваарилах',
   'Start and complete maintenance orders': 'Засварын захиалга эхлүүлэх, дуусгах',
   'Verify and close maintenance orders': 'Засварын захиалга шалгаж хаах',
   'View the service menu and service orders': 'Үйлчилгээний цэс, үйлчилгээний захиалга харах',
@@ -92,13 +92,13 @@ export const PERMISSION_TEXTS = {
   'View channel connections and the bookings OTAs send':
     'Сувгийн холболт, OTA-аас ирсэн захиалгыг харах',
   'Connect, map and run channel connections': 'Сувгийн холболт үүсгэх, тохируулах, ажиллуулах',
-  'MTO integration': 'MTO-гийн интеграц',
+  'MTO integration': 'МТО-гийн интеграц',
   'Fill the company’s MTO membership registration':
-    'Компанийн MTO-гийн гишүүнчлэлийн бүртгэлийг бөглөх',
+    'Компанийн МТО-гийн гишүүнчлэлийн бүртгэлийг бөглөх',
   Channex: 'Channex',
   'Sell rooms on Booking.com, Expedia, Trip.com and Airbnb through Channex':
     'Booking.com, Expedia, Trip.com, Airbnb дээр Channex-ээр дамжуулан өрөө зарах',
   'mto.pms': 'mto.pms',
   'Send MTO how many tourists you served each month, by country':
-    'Сар бүр хэдэн жуулчинд үйлчилснээ улсаар нь MTO-д илгээх',
+    'Сар бүр хэдэн жуулчинд үйлчилснээ улсаар нь МТО-д илгээх',
 };

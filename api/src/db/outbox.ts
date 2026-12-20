@@ -1,7 +1,9 @@
 import { sql } from 'drizzle-orm';
 import { PLUGIN } from '#/config.ts';
 import { CHANNEL_ACTOR, CORE_ACTOR, WEBSITE_ACTOR } from '#/lib/actors.ts';
+import { filled } from '#/lib/sentences.ts';
 import type { EventType, PayloadOf } from '#/manifest/activity.ts';
+import type { Summary } from '#/manifest/summaries.ts';
 import { propertyOfRecord } from '#/modules/access/records.ts';
 import { ariChanged } from '#/modules/channels/services/hook.ts';
 import { queueNotices } from '#/modules/notifications/services/queue.ts';
@@ -37,7 +39,7 @@ interface EventBase extends Entity {
   orgId: string;
   /** The property the event happened in; null for one of the organisation as a whole. */
   propertyId: string | null;
-  summary: string;
+  summary: Summary;
   customerId?: string | null;
   actorUserId?: string | null;
   dedupeKey?: string;
@@ -94,7 +96,7 @@ export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEve
       p_payload => ${JSON.stringify(event.payload)}::jsonb,
       p_subject_type => ${event.customerId ? 'customer' : null},
       p_subject_id => ${event.customerId ?? null},
-      p_summary => ${event.summary},
+      p_summary => ${filled(event.summary.text, event.summary.values)},
       p_link => ${linkOf(event)},
       p_dedupe_key => ${event.dedupeKey ?? null},
       p_actor_user_id => ${staffUserOf(event.actorUserId)},
@@ -111,7 +113,7 @@ export const publishEvent = async <Type extends EventType>(tx: Tx, event: PmsEve
 export interface Change {
   entityType: 'property' | 'room_type' | 'rate_plan';
   entityId: string;
-  summary: string;
+  summary: Summary;
   changes?: Record<string, unknown>;
 }
 

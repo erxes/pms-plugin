@@ -17,6 +17,7 @@ import {
   paymentChoiceColumns,
   paymentChoiceOf,
 } from '#/modules/folios/services/gateways.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const Choice = z.object({
   /** The gateways the property offers, the first shown first; none: core's default. */
@@ -138,7 +139,7 @@ const setPayments = callsCore(PERMISSIONS.settingsManage)
       await publishChange(tx, member, {
         entityType: 'property',
         entityId: input.propertyId,
-        summary: `${name}'s payments were changed`,
+        summary: summary("{{name}}'s payments were changed", { name }),
         changes,
       });
 

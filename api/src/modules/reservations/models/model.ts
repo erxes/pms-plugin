@@ -157,6 +157,3 @@ export const penaltyOf = (policy: CancellationTier[], daysUntil: number, total: 
 
   return tier ? Math.round((total * tier.penaltyPercent) / 100) : 0;
 };
-
-/** The reason stored when a guest cancels on the website and gives none. */
-export const CANCELLED_ONLINE = 'Cancelled by the guest on the website';

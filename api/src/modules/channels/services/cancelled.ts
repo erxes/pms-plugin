@@ -1,6 +1,7 @@
 import type { Tx } from '#/db/client.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { cancelWithFee } from '#/modules/reservations/procedures/lifecycle.ts';
+import { cancelledOn } from '#/modules/reservations/rules/cancelled.ts';
 import { type Held, otaOf, type Sale } from './booked.ts';
 import { settleOta } from './prepaid.ts';
 
@@ -27,7 +28,7 @@ const sharesOf = (fee: number, totals: number[]) => {
 export const cancelRoom = async (tx: Tx, sale: Sale, held: Held, fee: number) => {
   if (held.status === 'cancelled') return;
 
-  const reason = `Cancelled on ${otaOf(sale.booking)}`;
+  const reason = cancelledOn(otaOf(sale.booking));
 
   if (sale.booking.prepaid) {
     await settleOta(tx, sale.member, {

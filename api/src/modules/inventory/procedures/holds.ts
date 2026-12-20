@@ -13,6 +13,7 @@ import { assertDates } from '#/modules/reservations/models/model.ts';
 import { Day, Id, IdempotencyKey, Short } from '#/lib/validation.ts';
 import { assertAvailable, lockRoomType } from '../availability.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 const { orgId, idempotencyKey, ...fields } = getTableColumns(holds);
 
@@ -111,7 +112,11 @@ export const placeHold = async (
     entityType: 'hold',
     entityId: hold.id,
     payload: payloadOf(hold),
-    summary: `Held a ${roomType.name} room, ${hold.checkIn} to ${hold.checkOut}`,
+    summary: summary('Held a {{roomType}} room, {{checkIn}} to {{checkOut}}', {
+      roomType: roomType.name,
+      checkIn: hold.checkIn,
+      checkOut: hold.checkOut,
+    }),
     actorUserId: member.userId,
   });
 
@@ -133,7 +138,10 @@ export const releaseHold = async (tx: Tx, member: PluginMember, id: string) => {
       entityType: 'hold',
       entityId: released.id,
       payload: payloadOf(released),
-      summary: `Released the held room, ${released.checkIn} to ${released.checkOut}`,
+      summary: summary('Released the held room, {{checkIn}} to {{checkOut}}', {
+        checkIn: released.checkIn,
+        checkOut: released.checkOut,
+      }),
       actorUserId: member.userId,
     });
   }
@@ -179,7 +187,7 @@ export const convertHold = async (
     entityType: 'hold',
     entityId: hold.id,
     payload: { ...payloadOf(hold), reservationId },
-    summary: `The held room became reservation ${number}`,
+    summary: summary('The held room became reservation {{number}}', { number }),
     actorUserId: member.userId,
   });
 };

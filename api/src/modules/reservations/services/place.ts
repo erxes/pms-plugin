@@ -13,6 +13,8 @@ import { loadRoom, type RoomRow } from '#/modules/rooms/services/status.ts';
 import { assertBefore, reservationColumns, type ReservationRow } from '../models/model.ts';
 import { daysBetween } from '#/lib/dates.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { filled } from '#/lib/sentences.ts';
+import { type ReservationChange, reservationChange, summary } from '#/manifest/summaries.ts';
 
 export interface Place {
   booked: RoomTypeRow;
@@ -142,7 +144,7 @@ export const holdReservation = async (
   await announceUpdated(tx, member, {
     before: reservation,
     after,
-    what: `held until ${heldUntil.toISOString()}`,
+    what: reservationChange('held until {{until}}', { until: heldUntil.toISOString() }),
   });
 
   return after;
@@ -160,7 +162,11 @@ export const announceCreated = (tx: Tx, member: PluginMember, reservation: Reser
       ...payloadOf(reservation),
       heldUntil: reservation.heldUntil?.toISOString() ?? null,
     },
-    summary: `Reservation ${reservation.number}, ${reservation.checkIn} to ${reservation.checkOut}`,
+    summary: summary('Reservation {{number}}, {{checkIn}} to {{checkOut}}', {
+      number: reservation.number,
+      checkIn: reservation.checkIn,
+      checkOut: reservation.checkOut,
+    }),
     actorUserId: member.userId,
   });
 
@@ -183,16 +189,27 @@ export const announceConfirmed = (
       roomTypeName: roomType.name,
       nightCount: daysBetween(confirmed.checkIn, confirmed.checkOut),
     },
-    summary: `Reservation ${confirmed.number} confirmed, ${confirmed.checkIn} to ${confirmed.checkOut}`,
+    summary: summary('Reservation {{number}} confirmed, {{checkIn}} to {{checkOut}}', {
+      number: confirmed.number,
+      checkIn: confirmed.checkIn,
+      checkOut: confirmed.checkOut,
+    }),
     actorUserId: member.userId,
   });
 
 export const announceUpdated = async (
   tx: Tx,
   member: PluginMember,
-  change: { before: ReservationRow; after: ReservationRow; what: string; fee?: number },
+  change: {
+    before: ReservationRow;
+    after: ReservationRow;
+    what: ReservationChange;
+    fee?: number;
+  },
 ) => {
   const { before, after, what, fee = 0 } = change;
+  // The change in English, as notifications read it.
+  const said = filled(what.text, what.values);
 
   await publishEvent(tx, {
     orgId: member.orgId,
@@ -201,8 +218,11 @@ export const announceUpdated = async (
     entityType: 'reservation',
     entityId: after.id,
     customerId: after.customerId,
-    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: what, fee },
-    summary: `Reservation ${after.number}: ${what}`,
+    payload: { ...payloadOf(after), previousTotal: before.totalAmount, change: said, fee },
+    summary: {
+      text: `Reservation {{number}}: ${what.text}`,
+      values: { ...what.values, number: after.number },
+    },
     actorUserId: member.userId,
   });
 
@@ -214,7 +234,7 @@ export const announceUpdated = async (
       targetType: 'reservation',
       targetId: after.id,
       targetLabel: after.number,
-      changes: { from: before.totalAmount, to: after.totalAmount, change: what, fee },
+      changes: { from: before.totalAmount, to: after.totalAmount, change: said, fee },
     });
   }
 };

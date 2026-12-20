@@ -30,17 +30,28 @@ import { confirmReservation, payloadOf, placeOf } from '../services/place.ts';
 import { voidPendingInvoices } from '#/modules/folios/services/invoices.ts';
 import { postFee } from '../services/terms.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { folioReason, summary } from '#/manifest/summaries.ts';
 
-interface Ending {
+/** A cancellation says why; a no-show has no reason, as in Opera and Mews. */
+type Ending = {
   reservation: ReservationRow;
-  status: 'cancelled' | 'no_show';
-  type: 'pms.reservation.cancelled' | 'pms.reservation.no_show';
-  reason: string;
   fee: number;
-  feeLabel: string;
   feeSource: (typeof SYSTEM_SOURCES)['cancellationFee' | 'noShowFee'];
   today: string;
-}
+} & (
+  | {
+      status: 'cancelled';
+      type: 'pms.reservation.cancelled';
+      reason: string;
+      feeLabel: 'Cancellation fee';
+    }
+  | {
+      status: 'no_show';
+      type: 'pms.reservation.no_show';
+      reason?: undefined;
+      feeLabel: 'No-show fee';
+    }
+);
 
 const end = async (tx: Tx, member: Actor, ending: Ending) => {
   const { reservation, fee } = ending;
@@ -50,7 +61,7 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
     .set({
       status: ending.status,
       cancelledAt: new Date(),
-      cancelReason: ending.reason,
+      cancelReason: ending.reason ?? null,
       heldUntil: null,
     })
     .where(eq(reservations.id, reservation.id))
@@ -68,7 +79,7 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
 
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: ending.feeLabel,
+    reason: folioReason(ending.feeLabel, {}),
     actorUserId: member.userId,
   });
 
@@ -92,7 +103,13 @@ const end = async (tx: Tx, member: Actor, ending: Ending) => {
       fee,
       refundDue,
     },
-    summary: `Reservation ${ended.number} ${ending.status === 'cancelled' ? 'cancelled' : 'did not arrive'}: ${ending.reason}`,
+    summary:
+      ending.status === 'cancelled'
+        ? summary('Reservation {{number}} cancelled: {{reason}}', {
+            number: ended.number,
+            reason: ending.reason,
+          })
+        : summary('Reservation {{number}} did not arrive', { number: ended.number }),
     actorUserId: member.userId,
   });
   await recordAudit(tx, {
@@ -177,7 +194,6 @@ export const markNoShow = (
     reservation,
     status: 'no_show',
     type: 'pms.reservation.no_show',
-    reason: 'The guest did not arrive',
     fee,
     feeLabel: 'No-show fee',
     feeSource: SYSTEM_SOURCES.noShowFee,

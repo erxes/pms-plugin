@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { clientAs, eventsOf, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 describe('room timeline', () => {
-  it('names room states in words on the room, as the rest of the UI does', async () => {
+  it('says what each room became and why, in a sentence core says in Mongolian', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
@@ -24,10 +24,10 @@ describe('room timeline', () => {
         .filter((event) => event.type === 'pms.room.status_changed')
         .map((event) => event.summary),
     ).toEqual([
-      'Room 101: Vacant clean to Vacant dirty (Guest left)',
-      'Room 101: Vacant dirty to Inspected (Checked)',
-      'Room 101: Inspected to Out of order (Leak)',
-      'Room 101: Out of order to Vacant dirty (Back in service: clean before selling)',
+      'Room 101 is vacant and dirty: Set by hand: Guest left',
+      'Room 101 is inspected: Set by hand: Checked',
+      'Room 101 is out of order: Leak',
+      'Room 101 is back in service: Clean it before selling',
     ]);
   });
 
@@ -42,7 +42,10 @@ describe('room timeline', () => {
 
     const changes = (await eventsOf(org)).filter(({ type }) => type === 'pms.room.status_changed');
 
-    expect(changes.map(({ payload }) => payload.reason)).toEqual(['Set by hand', 'Blocked']);
+    expect(changes.map(({ summary, payload }) => [summary, payload.reason])).toEqual([
+      ['Room 101 is inspected: Set by hand', 'Set by hand'],
+      ['Room 101 is out of service', ''],
+    ]);
   });
 
   it('puts property, room type and rate plan changes on their own timelines', async () => {

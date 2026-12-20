@@ -8,6 +8,7 @@ import { balanceChanged } from '#/modules/folios/services/balances.ts';
 import { shortened } from '#/modules/rates/utils/pricing.ts';
 import type { ReservationRow } from '../models/model.ts';
 import { feeForDropped, postFee } from './terms.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 interface Shortening {
   before: ReservationRow;
@@ -66,7 +67,7 @@ export const chargeShortening = async (tx: Tx, member: PluginMember, change: Sho
   });
   await balanceChanged(tx, folio, {
     orgId: member.orgId,
-    reason: 'Shortened stay fee',
+    reason: folioReason('Shortened stay fee', {}),
     actorUserId: member.userId,
   });
 

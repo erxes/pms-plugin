@@ -195,7 +195,8 @@ describe('a booking revision PMS takes in', () => {
       {
         entity_type: 'pms.channel',
         entity_id: connected.connection.id,
-        summary: `Booking ${revision.ota_reservation_code} from Booking.com needs attention: The OTA's rate channex-rate-nr is not mapped`,
+        summary: `Booking ${revision.ota_reservation_code} from Booking.com needs attention`,
+        payload: { issue: "The OTA's rate channex-rate-nr is not mapped" },
       },
     ]);
   });

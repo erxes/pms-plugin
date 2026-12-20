@@ -107,7 +107,7 @@ export const RoomTypeTitle = ({ contentId }: TRecordSlotProps) => {
 /** Deletes a never-used room type, or makes one with bookings inactive. */
 /** What the member may do to it, for its panel's menu and its row's menu. */
 const useRoomTypeActions = (contentId: string): PanelAction[] => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pms');
   const { can } = useAccess();
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
@@ -138,7 +138,7 @@ const useRoomTypeActions = (contentId: string): PanelAction[] => {
 };
 
 export const RoomTypeActions = ({ contentId }: TRecordSlotProps) => {
-  const { t } = useTranslation();
+  const { t } = useTranslation('pms');
 
   return <ActionsMenu label={t('Room type actions')} actions={useRoomTypeActions(contentId)} />;
 };

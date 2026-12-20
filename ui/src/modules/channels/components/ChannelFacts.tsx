@@ -80,7 +80,7 @@ export const ChannelFacts = ({ channel }: { channel: ChannelDetail }) => {
       {channel.errorSince && (
         <DetailRow label={t('Failing since')} icon={IconAlertTriangle}>
           {at(channel.errorSince)}
-          <span className="w-full text-destructive">{channel.lastError}</span>
+          <span className="w-full text-destructive-text">{channel.lastError}</span>
         </DetailRow>
       )}
     </DetailSection>

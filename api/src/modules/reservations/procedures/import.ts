@@ -32,6 +32,7 @@ import {
 import { assertPlaceFree, placeOf } from '../services/place.ts';
 import { linkGuests, type Party, resolveParty } from '../services/party.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { roomCause } from '#/manifest/summaries.ts';
 
 const importStay = async (
   tx: Tx,
@@ -75,7 +76,7 @@ const importStay = async (
       { id: input.roomId },
       {
         status: 'occupied',
-        reason: `Imported stay ${reservation.number}`,
+        cause: roomCause('is occupied: Stay {{number}} imported', { number: reservation.number }),
       },
     );
   }

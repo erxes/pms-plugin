@@ -24,6 +24,7 @@ import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/paginati
 import { loadRatePlan, ratePlanColumns } from '../services/quote.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { assertPlanRoom } from '#/modules/access/services/limits.ts';
+import { summary } from '#/manifest/summaries.ts';
 
 export const RatePlan = createSelectSchema(ratePlans, {
   cancellationPolicy: CancellationPolicy,
@@ -181,7 +182,7 @@ const create = writes(PERMISSIONS.rateManage)
     await publishChange(tx, member, {
       entityType: 'rate_plan',
       entityId: plan.id,
-      summary: `${plan.name} was added`,
+      summary: summary('{{name}} was added', { name: plan.name }),
     });
 
     return plan;
@@ -225,7 +226,7 @@ const update = writes(PERMISSIONS.rateManage)
     await publishChange(tx, member, {
       entityType: 'rate_plan',
       entityId: id,
-      summary: `${before.name} was changed`,
+      summary: summary('{{name}} was changed', { name: before.name }),
       changes: fields,
     });
 
@@ -259,7 +260,7 @@ const setStatus = writes(PERMISSIONS.ratePublish)
     await publishChange(tx, member, {
       entityType: 'rate_plan',
       entityId: before.id,
-      summary: `${before.name} is now ${input.status}`,
+      summary: summary(`{{name}} is now ${input.status}`, { name: before.name }),
       changes: { status: input.status },
     });
 

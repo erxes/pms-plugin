@@ -90,4 +90,6 @@ test('a booking from the hotel’s website reaches the desk, and the guest cance
   await site('/reservations/cancel', { code: booked.code, email });
   await page.reload();
   await expect(detail.getByRole('heading', { level: 2 })).toContainText('Цуцлагдсан');
+  await expect(detail).toContainText('Зочин вэб сайтаас цуцалсан');
+  await expectMongolian(detail);
 });

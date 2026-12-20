@@ -94,6 +94,12 @@ test('the room panel saves only after an edit and confirms a successful retry', 
   await expect(save).toBeDisabled();
 });
 
+test('the room type panel names its actions in Mongolian', async ({ page, hotel }) => {
+  await page.goto(`/pms/room-types/${hotel.roomType.id}`);
+  await page.getByRole('button', { name: 'Өрөөний төрлийн үйлдэл' }).click();
+  await expect(page.getByRole('menuitem', { name: 'Устгах' })).toBeVisible();
+});
+
 test('the room type cleaning checklist saves only changes to its steps', async ({
   page,
   hotel,

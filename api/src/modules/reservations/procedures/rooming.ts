@@ -15,6 +15,7 @@ import { assertBefore, databaseNow, keepsItsRoom, type ReservationRow } from '..
 import { GroupRef, inGroup, lockGroup, lockGroupInventory } from '../services/groups.ts';
 import { linkGuests } from '../services/party.ts';
 import { announceUpdated, assertPlaceFree, placeOf } from '../services/place.ts';
+import { reservationChange } from '#/manifest/summaries.ts';
 
 const Entry = z
   .object({
@@ -89,7 +90,11 @@ const updateRooms = async (tx: Tx, member: PluginMember, propertyId: string, cha
     }
 
     if (guest !== undefined) await changePrimary(tx, member, before.id, guest);
-    await announceUpdated(tx, member, { before, after, what: 'rooming list updated' });
+    await announceUpdated(tx, member, {
+      before,
+      after,
+      what: reservationChange('rooming list updated', {}),
+    });
   });
 };
 

@@ -21,6 +21,7 @@ import { NoteText } from '#/modules/notes/models/model.ts';
 import { addTypedNote } from '#/modules/notes/services/notes.ts';
 import { firstPageTotal, OptionalPage, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
+  byHand,
   changeRoomStatus,
   loadRoom,
   lockRoom,
@@ -274,7 +275,8 @@ const setStatus = writes(PERMISSIONS.roomStatus)
 
     await changeRoomStatus(tx, member, room, {
       status: input.status,
-      reason: input.reason || 'Set by hand',
+      cause: byHand(input.status, input.reason),
+      reason: input.reason,
     });
 
     return roomWithState(tx, room.id, todayIn(property.timezone));
@@ -324,7 +326,10 @@ const setStatusMany = writes(PERMISSIONS.roomStatus)
         return;
       }
 
-      await changeRoomStatus(tx, member, room, { status: input.status, reason: 'Set by hand' });
+      await changeRoomStatus(tx, member, room, {
+        status: input.status,
+        cause: byHand(input.status),
+      });
       updated.push(id);
     });
 

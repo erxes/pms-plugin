@@ -32,6 +32,7 @@ import { recordForeignCash } from '../services/foreign.ts';
 import { foreignCashProcedures } from './foreignCash.ts';
 import { gatewayProcedures } from './gateways.ts';
 import { invoicePaymentProcedures } from './invoicePayments.ts';
+import { folioReason } from '#/manifest/summaries.ts';
 
 const PaymentRequest = FolioPayment.extend({
   /** The gateway core made the invoice at, so the desk can tell its test gateway apart. */
@@ -213,7 +214,7 @@ const cancelRecorded = writes(PERMISSIONS.paymentManage)
 
     await balanceChanged(tx, folio, {
       orgId: member.orgId,
-      reason: `Recorded payment removed: ${input.reason}`,
+      reason: folioReason('Recorded payment removed: {{reason}}', { reason: input.reason }),
       actorUserId: member.userId,
     });
     await recordAudit(tx, {
