@@ -26,7 +26,7 @@ const useColumns = (): RecordTableColumnDef<AuditEntry>[] => {
   };
 
   return [
-    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 160, (entry) => (
+    column<AuditEntry>('createdAt', t('When'), FIELD_ICONS.date, 200, (entry) => (
       <TextCell>
         <DateTimeText propertyId={entry.propertyId ?? undefined} value={entry.createdAt} />
       </TextCell>

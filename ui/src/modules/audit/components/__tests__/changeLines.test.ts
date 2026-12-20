@@ -33,7 +33,12 @@ describe('the fields an audit entry shows', () => {
   });
 
   it('shows what a created record was given and what a deleted one held, without blanks', () => {
-    const changes = { status: { from: 'pending', to: 'pending' }, notes: { from: null, to: null } };
+    const changes = {
+      status: { from: 'pending', to: 'pending' },
+      amount: { from: null, to: null },
+      notes: { from: '', to: '' },
+      pin_hash: { from: {}, to: {} },
+    };
 
     expect(changeLines({ action: 'created', changes }, FIELDS)).toMatchObject([
       { column: 'status', show: 'after', after: 'pending' },

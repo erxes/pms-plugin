@@ -11,7 +11,14 @@ export type ChangeLine = { column: string; spec: FieldSpec } & (
   | { show: 'changed' }
 );
 
-const blank = (value: unknown) => value === null || value === undefined;
+/** No value worth a line on a created or deleted record: nothing, an empty text, list or object. */
+const blank = (value: unknown) =>
+  value === null ||
+  value === undefined ||
+  value === '' ||
+  (Array.isArray(value)
+    ? value.length === 0
+    : typeof value === 'object' && Object.keys(value).length === 0);
 
 /**
  * The fields of `entry` worth showing, in the order `fields` lists them. A created record shows
@@ -27,14 +34,18 @@ export const changeLines = (
 
     if (!change || spec.kind.kind === 'hidden') return [];
 
+    if (entry.action !== 'updated' && blank(entry.action === 'created' ? change.to : change.from)) {
+      return [];
+    }
+
     if (spec.kind.kind === 'changed') return [{ column, spec, show: 'changed' }];
 
     if (entry.action === 'created') {
-      return blank(change.to) ? [] : [{ column, spec, show: 'after', after: change.to }];
+      return [{ column, spec, show: 'after', after: change.to }];
     }
 
     if (entry.action === 'deleted') {
-      return blank(change.from) ? [] : [{ column, spec, show: 'before', before: change.from }];
+      return [{ column, spec, show: 'before', before: change.from }];
     }
 
     return [{ column, spec, show: 'both', before: change.from, after: change.to }];
