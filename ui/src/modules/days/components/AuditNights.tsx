@@ -103,7 +103,7 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
   const nights = useQuery(orpc.day.nights.queryOptions({ input: { propertyId, day: audit.day } }));
   const rows = nights.data ?? [];
   const wrong = rows.filter((night) => night.status !== 'posted').length;
-  const canPost = !audit.close && can('pms.folio.charge');
+  const canPost = !audit.locked && can('pms.folio.charge');
 
   const overstayed = audit.checks.some(
     (check) => check.kind === 'pending_departures' && check.count > 0,

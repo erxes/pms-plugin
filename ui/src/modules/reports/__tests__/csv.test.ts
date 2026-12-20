@@ -23,6 +23,12 @@ it('csvFileName includes the property code', () => {
   );
 });
 
+it('csvFileName names a single day once', () => {
+  expect(csvFileName('night-audit', 'SH', '2026-12-19', '2026-12-19')).toBe(
+    'night-audit-SH-2026-12-19.csv',
+  );
+});
+
 it('csvFileName names a report without a period by its property code alone', () => {
   expect(csvFileName('outstanding-folios', 'SH')).toBe('outstanding-folios-SH.csv');
 });

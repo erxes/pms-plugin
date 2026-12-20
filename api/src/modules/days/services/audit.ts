@@ -86,7 +86,7 @@ const reopenAsked = async (tx: Tx, closeId: string) => {
 };
 
 /**
- * A day as the night audit sees it: whether it is closed, its figures and reconciliation (as kept
+ * A day as the night audit sees it: whether it is closed or locked by a later close, its figures and reconciliation (as kept
  * at the close, or as they stand while it is open), what still stands open at its end, the
  * exceptions a close keeps, and every attempt at closing it. `behind` counts the ended days still
  * open, the business date's lag.
@@ -104,8 +104,12 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
 
   const scope = { propertyId: property.id, timezone: property.timezone, day };
   const close = await liveClose(tx, property.id, day);
-  // A closed day is locked: what still stands open shows on the next day to close.
-  const checks = close ? [] : await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
+
+  const locked =
+    close !== undefined || (window.closedThrough !== null && day <= window.closedThrough);
+
+  // A locked day takes no close: what still stands open shows on the next day to close.
+  const checks = locked ? [] : await checksOf(tx, { ...scope, autoNoShow: rules.autoNoShow });
   const reconciliation = close?.reconciliation ?? (await reconcile(tx, scope));
   const figures = close ?? (await figuresOf(tx, property, day, rules));
   const { restaurant } = reconciliation;
@@ -121,6 +125,7 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
     dayClosesAt: rules.dayClosesAt,
     autoNoShow: rules.autoNoShow,
     close: close ?? null,
+    locked,
     figures: {
       ...figures,
       ...ratesOf({
@@ -133,7 +138,8 @@ export const auditOf = async (tx: Tx, propertyId: string, asked?: string) => {
     },
     checks,
     reconciliation,
-    exceptions: close?.exceptions ?? exceptionsOf(checks, reconciliation, rules.cashShifts),
+    exceptions:
+      close?.exceptions ?? (locked ? [] : exceptionsOf(checks, reconciliation, rules.cashShifts)),
     attempts: await attemptsOn(tx, property.id, day),
     reopenAsked: close ? await reopenAsked(tx, close.id) : null,
   };
