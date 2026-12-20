@@ -1,4 +1,3 @@
-import { memberQueries } from '@erxes/core-contract/client';
 import { IconX } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, CommandBar, RecordTable, SelectMember, Separator, useConfirm } from 'erxes-ui';
@@ -7,6 +6,7 @@ import type { Task } from '~/lib/api.ts';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { assignableMembers } from '~/lib/members.ts';
 
 /** Assigns the ticked tasks to one housekeeper, or cancels them, together. */
 export const TasksCommandBar = ({ rows, propertyId }: { rows: Task[]; propertyId: string }) => {
@@ -31,7 +31,7 @@ export const TasksCommandBar = ({ rows, propertyId }: { rows: Task[]; propertyId
         <SelectMember.Field
           className="w-48"
           value={null}
-          members={memberQueries}
+          members={assignableMembers(propertyId, 'housekeeping')}
           placeholder={t('Assign to')}
           noneLabel={t('Unassigned')}
           disabled={assign.isPending}

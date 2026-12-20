@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
+import { addMember } from '#/test/fake-team.ts';
 import {
   auditOf,
   type Client,
@@ -28,6 +30,8 @@ describe('cleaning work', () => {
     const place = await hotel(client, 1);
     const task = await client.housekeeping.create({ roomId: place.rooms[0]?.id ?? '' });
     const assigneeId = `cleaner-${org}`;
+
+    addMember(org, assigneeId, 'member', true, [PERMISSIONS.housekeepingWork]);
 
     await client.housekeeping.assign({ id: task.id, assigneeId });
     await expect(
@@ -122,6 +126,8 @@ describe('cleaning work', () => {
     const cleaner = clientAs(org, undefined, `cleaner-${org}`);
     const place = await hotel(manager, 1);
     const roomId = place.rooms[0]?.id ?? '';
+    addMember(org, `other-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
+
     const task = await manager.housekeeping.create({ roomId, assigneeId: `other-${org}` });
 
     await expect(cleaner.housekeeping.start({ id: task.id })).resolves.toMatchObject({

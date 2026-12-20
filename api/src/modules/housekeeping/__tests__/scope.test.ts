@@ -1,9 +1,12 @@
 import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember } from '#/test/fake-team.ts';
 import { clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+
+const CLEANS = [PERMISSIONS.housekeepingWork];
 
 const refused = (propertyId: string | null) => ({
   defined: true,
@@ -85,9 +88,12 @@ describe('housekeeping scoped to a property', () => {
   });
 
   it('a task is made and given only within its room’s property', async () => {
-    const { owner, a, b } = await estate();
+    const { org, owner, a, b } = await estate();
     const roomA = a.rooms[0]?.id ?? '';
     const roomB = b.rooms[0]?.id ?? '';
+
+    addMember(org, a.staffId, 'member', true, CLEANS);
+    addMember(org, b.staffId, 'member', true, CLEANS);
 
     await expect(a.staff.housekeeping.create({ roomId: roomB })).rejects.toMatchObject(
       refused(b.property.id),
@@ -123,8 +129,8 @@ describe('housekeeping scoped to a property', () => {
     const roaming = `roaming-${org}`;
     const admin = `admin-${org}`;
 
-    addMember(org, loose, 'housekeeper');
-    addMember(org, roaming, 'concierge', true, ['pms.property.all']);
+    addMember(org, loose, 'housekeeper', true, CLEANS);
+    addMember(org, roaming, 'concierge', true, [PERMISSIONS.propertyAll, ...CLEANS]);
     addMember(org, admin, 'admin');
 
     await expect(owner.housekeeping.create({ roomId, assigneeId: loose })).rejects.toMatchObject({
@@ -142,16 +148,47 @@ describe('housekeeping scoped to a property', () => {
     ).resolves.toMatchObject({ assigneeId: admin });
   });
 
-  it('in a one-property organisation anyone may be given a task', async () => {
+  it('in a one-property organisation anyone who cleans may be given a task', async () => {
     const org = newOrg();
     const manager = clientAs(org);
     const place = await hotel(manager, 1);
     const loose = `loose-${org}`;
 
-    addMember(org, loose, 'housekeeper');
+    addMember(org, loose, 'housekeeper', true, CLEANS);
 
     await expect(
       manager.housekeeping.create({ roomId: place.rooms[0]?.id ?? '', assigneeId: loose }),
     ).resolves.toMatchObject({ assigneeId: loose });
+  });
+
+  it('a task goes only to an active member whose role cleans', async () => {
+    const org = newOrg();
+    const manager = clientAs(org);
+    const place = await hotel(manager, 1);
+    const roomId = place.rooms[0]?.id ?? '';
+    const notQualified = { code: 'NOT_QUALIFIED', data: { field: 'assigneeId' } };
+
+    addMember(org, 'cashier', 'member', true, [PERMISSIONS.folioView]);
+    addMember(org, 'gone', 'member', false, CLEANS);
+    addMember(org, 'cleaner', 'member', true, CLEANS);
+
+    for (const assigneeId of ['cashier', 'gone', 'nobody']) {
+      await expect(manager.housekeeping.create({ roomId, assigneeId })).rejects.toMatchObject(
+        notQualified,
+      );
+    }
+
+    const task = await manager.housekeeping.create({ roomId, assigneeId: 'cleaner' });
+
+    await expect(
+      manager.housekeeping.assign({ id: task.id, assigneeId: 'cashier' }),
+    ).rejects.toMatchObject(notQualified);
+    await expect(
+      manager.housekeeping.assignMany({
+        propertyId: place.property.id,
+        ids: [task.id],
+        assigneeId: 'cashier',
+      }),
+    ).rejects.toMatchObject(notQualified);
   });
 });

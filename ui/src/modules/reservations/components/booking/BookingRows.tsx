@@ -46,7 +46,7 @@ export const BookingRows = ({
             name="mode"
             options={MODES}
             names={{ hold: t('Pending'), confirm: t('Confirmed') }}
-            defaultValue="hold"
+            defaultValue="confirm"
             hint={t('save-as-hint', 'Pending keeps the room only for the property’s hold time')}
           />
         )}

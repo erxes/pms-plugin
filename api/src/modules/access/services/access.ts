@@ -1,6 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { type Column, eq, inArray, type SQL, sql } from 'drizzle-orm';
-import { core, PERMISSIONS } from '#/core.ts';
+import { type Column, eq, type SQL, sql } from 'drizzle-orm';
+import { z } from 'zod';
+import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
@@ -111,57 +112,97 @@ export const colleagueOf = async (orgId: string, userId: string): Promise<Collea
   };
 };
 
-/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
-export const assigneeOf = (orgId: string, assigneeId: string | null | undefined) =>
-  assigneeId ? colleagueOf(orgId, assigneeId) : Promise.resolve(null);
+/** The kinds of work a member is given. */
+export const Work = z.enum(['housekeeping', 'maintenance']);
 
-/** Where another member may work, by the rule the guard applies to a signed-in one. */
+export type Work = z.infer<typeof Work>;
+
+/** The permission that lets a member do each kind of work. */
+export const WORK: Record<Work, Permission> = {
+  housekeeping: PERMISSIONS.housekeepingWork,
+  maintenance: PERMISSIONS.maintenanceWork,
+};
+
+/** A colleague given work, and whether core says their role lets them do it. */
+export interface Assignee extends Colleague {
+  qualified: boolean;
+}
+
+/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
+export const assigneeOf = async (
+  orgId: string,
+  assigneeId: string | null | undefined,
+  work: Work,
+): Promise<Assignee | null> => {
+  if (!assigneeId) return null;
+
+  const [colleague, qualified] = await Promise.all([
+    colleagueOf(orgId, assigneeId),
+    core
+      .forOrg(orgId)
+      .users.list({ ids: assigneeId, permission: WORK[work], isActive: true, limit: 1 }),
+  ]);
+
+  return { ...colleague, qualified: qualified.data.length > 0 };
+};
+
 /** Whether a colleague works in every property: owners, admins and `pms.property.all`. */
 export const colleagueWorksEverywhere = (colleague: Colleague) =>
   isManager(colleague.role) || colleague.allProperties;
 
+/** Where another member may work, by the rule the guard applies to a signed-in one. */
 export const colleagueMayWorkIn = async (tx: Tx, colleague: Colleague, propertyId: string) =>
   mayWorkIn(await accessFor(tx, colleague.userId, colleagueWorksEverywhere(colleague)), propertyId);
 
-/** Refuses giving a property's work to a member who may not open that property. */
-export const assertAssignable = async (tx: Tx, assignee: Colleague | null, propertyId: string) => {
-  if (assignee && !(await colleagueMayWorkIn(tx, assignee, propertyId))) {
+/**
+ * Refuses giving a property's work to a member whose role may not do it, or who may not open
+ * that property.
+ */
+export const assertAssignable = async (tx: Tx, assignee: Assignee | null, propertyId: string) => {
+  if (!assignee) return;
+
+  if (!assignee.qualified) {
+    throw fail('NOT_QUALIFIED', 'That member is not active or their role may not do this work', {
+      field: 'assigneeId',
+    });
+  }
+
+  if (!(await colleagueMayWorkIn(tx, assignee, propertyId))) {
     throw fail('WRONG_PROPERTY', 'That member may not work in this property', {
       field: 'assigneeId',
     });
   }
 };
 
-/** Of these members, by id, the ones not assigned elsewhere: those whose workplace is the property. */
-const workingIn = async (tx: Tx, userIds: string[], propertyId: string) => {
-  if (!userIds.length) return new Set<string>();
+/** Where each member works, read once: the property they were assigned, else the only one. */
+const workplaces = (orgId: string) =>
+  withOrg(orgId, async (tx) => {
+    const assigned = new Map(
+      (
+        await tx
+          .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
+          .from(memberProperties)
+      ).map((row) => [row.userId, row.propertyId]),
+    );
 
-  const assigned = new Map(
-    (
-      await tx
-        .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
-        .from(memberProperties)
-        .where(inArray(memberProperties.userId, userIds))
-    ).map((row) => [row.userId, row.propertyId]),
-  );
+    const only = await onlyProperty(tx);
 
-  const only = await onlyProperty(tx);
-
-  return new Set(userIds.filter((id) => (assigned.get(id) ?? only) === propertyId));
-};
+    return (userId: string) => assigned.get(userId) ?? only;
+  });
 
 /**
  * Of members as core lists them (at most a page), the ones who may work in the property, by the
  * rule the guard applies: managers and `pms.property.all` holders anywhere, others where they work.
  */
-export const colleaguesIn = async (
+const colleaguesIn = async <Person extends { id: string; role: string }>(
   orgId: string,
-  people: { id: string; role: string }[],
+  people: Person[],
   propertyId: string,
+  workplace: (userId: string) => string | null,
 ) => {
   const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
 
-  if (!others.length) return people.map((person) => person.id);
+  if (!others.length) return people;
 
   const granted = await core.forOrg(orgId).users.list({
     ids: others.join(','),
@@ -171,15 +212,41 @@ export const colleaguesIn = async (
 
   const everywhere = new Set(granted.data.map((user) => user.id));
 
-  const here = await withOrg(orgId, (tx) =>
-    workingIn(
-      tx,
-      others.filter((id) => !everywhere.has(id)),
-      propertyId,
-    ),
+  return people.filter(
+    ({ id, role }) => isManager(role) || everywhere.has(id) || workplace(id) === propertyId,
   );
+};
 
-  return people
-    .filter(({ id, role }) => isManager(role) || everywhere.has(id) || here.has(id))
-    .map((person) => person.id);
+/** The most members listed for one property. */
+export const MAX_MEMBERS = 500;
+
+/** How many members core lists a page. */
+export const MEMBER_PAGE = 100;
+
+type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']>>['data'];
+
+/**
+ * The active members core lists for the query who may work in the property, page by page, until
+ * `MAX_MEMBERS` of them are found. Filtering each page first keeps members of this property
+ * that core lists late.
+ */
+export const membersIn = async (
+  orgId: string,
+  propertyId: string,
+  query: { ids?: string; role?: string; permission?: string },
+): Promise<Listed> => {
+  const workplace = await workplaces(orgId);
+
+  const from = async (cursor: string | undefined, found: Listed): Promise<Listed> => {
+    const page = await core
+      .forOrg(orgId)
+      .users.list({ ...query, isActive: true, limit: MEMBER_PAGE, cursor });
+
+    const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId, workplace))];
+    const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+
+    return next && all.length < MAX_MEMBERS ? from(next, all) : all;
+  };
+
+  return from(undefined, []);
 };

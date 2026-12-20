@@ -76,6 +76,7 @@ export const fakeRecordPayment =
       expiresInMinutes: null,
       gatewayId: null,
       ebarimtId: input.ebarimtId ?? null,
+      qrText: null,
       method: input.method,
       methodSplit: input.split ?? null,
       metadata: input.metadata ?? {},

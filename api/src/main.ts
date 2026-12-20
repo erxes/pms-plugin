@@ -26,6 +26,14 @@ const start = async () => {
 
   for (const warning of warnings) logger.warn({ warning }, 'manifest');
 
+  // Every MTO call and link is refused until one is listed, so a deploy that forgot it shows here.
+  if (config.mtoUrls?.length === 0) {
+    logger.warn(
+      { setting: 'MTO_URLS', mtoUrls: config.mtoUrls },
+      'no MTO is trusted: members cannot connect to MTO until MTO_URLS lists its address',
+    );
+  }
+
   const server = createApp().listen(config.port, () => {
     logger.info(`API on ${config.publicUrl}, UI entry ${manifest.ui.entry}`);
   });

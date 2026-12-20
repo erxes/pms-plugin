@@ -1,8 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import {
+  clientAs,
+  daysFromNow,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+  roleOf,
+} from '#/test/helpers.ts';
 
 describe('report summary', () => {
   it('puts work on the day it was done in the property time zone', async () => {
@@ -141,9 +149,6 @@ describe('report summary', () => {
   });
 });
 
-const roleOf = (key: string) =>
-  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
-
 const busyHotel = async (org: string) => {
   const client = clientAs(org);
   const place = await hotel(client, 2);
@@ -181,11 +186,11 @@ describe('overview', () => {
     expect(overview).not.toHaveProperty('outstandingBalance');
   });
 
-  it('shows the front desk what is owed and not the room rates', async () => {
+  it('shows restaurant staff what is owed and not the room rates', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
 
-    const overview = await clientAs(org, roleOf('front_desk')).report.overview({
+    const overview = await clientAs(org, roleOf('restaurant_staff')).report.overview({
       propertyId: place.property.id,
     });
 

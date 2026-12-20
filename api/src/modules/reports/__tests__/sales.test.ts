@@ -1,11 +1,16 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
-
-const roleOf = (key: string) =>
-  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+import {
+  clientAs,
+  daysFromNow,
+  guest,
+  hotel,
+  newOrg,
+  NIGHT,
+  stayOf,
+  roleOf,
+} from '#/test/helpers.ts';
 
 type Client = ReturnType<typeof clientAs>;
 
@@ -129,10 +134,10 @@ describe('sales report', () => {
     const place = await hotel(clientAs(org), 1);
     const input = { propertyId: place.property.id, from: daysFromNow(0), to: daysFromNow(0) };
 
-    await expect(clientAs(org, roleOf('front_desk')).report.sales(input)).rejects.toMatchObject({
+    await expect(clientAs(org, roleOf('housekeeper')).report.sales(input)).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });
-    await expect(clientAs(org, roleOf('front_desk')).report.staff(input)).rejects.toMatchObject({
+    await expect(clientAs(org, roleOf('housekeeper')).report.staff(input)).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
     });
     await expect(clientAs(newOrg()).report.sales(input)).rejects.toMatchObject({

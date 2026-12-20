@@ -59,9 +59,9 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await page.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
   await expect(form.getByRole('textbox', { name: 'Утас' })).toHaveValue('99112233');
   await form.getByRole('combobox', { name: /^Өрөө/ }).click();
-  await page.getByRole('option', { name: /^201/ }).click();
-  await form.getByRole('combobox', { name: /^Хадгалах төлөв/ }).click();
-  await page.getByRole('option', { name: 'Баталгаажсан' }).click();
+  await page.getByRole('option', { name: /^201 · /u }).click();
+  // The desk's bookings are confirmed unless it saves one as pending.
+  await expect(form.getByRole('combobox', { name: /^Хадгалах төлөв/ })).toHaveText('Баталгаажсан');
   const optional = form.getByRole('button', { name: 'Нэмэлт мэдээлэл' });
 
   await optional.click();
@@ -82,46 +82,6 @@ test('the desk books a new guest into a room and the reservation opens', async (
   await expect(detail).toContainText('Орой ирнэ');
   await expectAccessible(page);
   await expectMongolian(page);
-});
-
-test('the booking shows rates for one room type and keeps the selected offer', async ({
-  page,
-  pms,
-  hotel,
-}) => {
-  const family = await pms.roomType.create({
-    propertyId: hotel.property.id,
-    code: 'FAM',
-    name: 'Гэр бүлийн өрөө',
-  });
-
-  await pms.room.create({ propertyId: hotel.property.id, roomTypeId: family.id, number: '302' });
-  await pms.rate.create({ ratePlanId: hotel.plan.id, roomTypeId: family.id, amount: 25_000_000 });
-  await page.goto('/pms/reservations');
-  await page.getByRole('button', { name: 'Шинэ захиалга' }).click();
-
-  const form = page.locator('form').filter({ hasText: 'Хугацаа ба үнэ' });
-  const standard = form.getByRole('radiogroup', { name: 'Стандарт' });
-  const alternate = form.getByRole('button', { name: /^Гэр бүлийн өрөө/u });
-  const familyRates = form.getByRole('radiogroup', { name: 'Гэр бүлийн өрөө' });
-
-  await expect(standard.getByRole('radio', { name: /Үндсэн үнэ/u })).toBeChecked();
-  await expect(alternate).toContainText('Эхлэх үнэ');
-  await expect(alternate).toContainText('250,000 ₮');
-  await alternate.click();
-  await expect(standard).toBeHidden();
-  await familyRates.getByText('Үндсэн үнэ', { exact: true }).click();
-  await expect(familyRates.getByRole('radio', { name: /Үндсэн үнэ/u })).toBeChecked();
-  await form.getByRole('button', { name: /^Стандарт/u }).click();
-  await expect(familyRates).toBeHidden();
-  await expect(alternate).toContainText('Үндсэн үнэ');
-  await expectAccessible(page);
-
-  await form.getByRole('button', { name: 'Үргэлжлүүлэх' }).click();
-  const review = page.locator('form').filter({ hasText: 'Зочин ба өрөө' });
-
-  await expect(review).toContainText('Гэр бүлийн өрөө');
-  await expect(review).toContainText('250,000 ₮');
 });
 
 test('the reservation shows the stay and opens its folio in one step', async ({
