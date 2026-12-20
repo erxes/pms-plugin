@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { type Column, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { type Column, eq, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -162,7 +162,7 @@ export const assertAssignable = async (tx: Tx, assignee: Assignee | null, proper
   if (!assignee) return;
 
   if (!assignee.qualified) {
-    throw fail('NOT_QUALIFIED', 'That member’s role may not do this work', {
+    throw fail('NOT_QUALIFIED', 'That member is not active or their role may not do this work', {
       field: 'assigneeId',
     });
   }
@@ -174,32 +174,31 @@ export const assertAssignable = async (tx: Tx, assignee: Assignee | null, proper
   }
 };
 
-/** Of these members, by id, the ones not assigned elsewhere: those whose workplace is the property. */
-const workingIn = async (tx: Tx, userIds: string[], propertyId: string) => {
-  if (!userIds.length) return new Set<string>();
+/** Where each member works, read once: the property they were assigned, else the only one. */
+const workplaces = (orgId: string) =>
+  withOrg(orgId, async (tx) => {
+    const assigned = new Map(
+      (
+        await tx
+          .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
+          .from(memberProperties)
+      ).map((row) => [row.userId, row.propertyId]),
+    );
 
-  const assigned = new Map(
-    (
-      await tx
-        .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
-        .from(memberProperties)
-        .where(inArray(memberProperties.userId, userIds))
-    ).map((row) => [row.userId, row.propertyId]),
-  );
+    const only = await onlyProperty(tx);
 
-  const only = await onlyProperty(tx);
-
-  return new Set(userIds.filter((id) => (assigned.get(id) ?? only) === propertyId));
-};
+    return (userId: string) => assigned.get(userId) ?? only;
+  });
 
 /**
  * Of members as core lists them (at most a page), the ones who may work in the property, by the
  * rule the guard applies: managers and `pms.property.all` holders anywhere, others where they work.
  */
-export const colleaguesIn = async <Person extends { id: string; role: string }>(
+const colleaguesIn = async <Person extends { id: string; role: string }>(
   orgId: string,
   people: Person[],
   propertyId: string,
+  workplace: (userId: string) => string | null,
 ) => {
   const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
 
@@ -213,15 +212,9 @@ export const colleaguesIn = async <Person extends { id: string; role: string }>(
 
   const everywhere = new Set(granted.data.map((user) => user.id));
 
-  const here = await withOrg(orgId, (tx) =>
-    workingIn(
-      tx,
-      others.filter((id) => !everywhere.has(id)),
-      propertyId,
-    ),
+  return people.filter(
+    ({ id, role }) => isManager(role) || everywhere.has(id) || workplace(id) === propertyId,
   );
-
-  return people.filter(({ id, role }) => isManager(role) || everywhere.has(id) || here.has(id));
 };
 
 /** The most members listed for one property. */
@@ -241,15 +234,19 @@ export const membersIn = async (
   orgId: string,
   propertyId: string,
   query: { ids?: string; role?: string; permission?: string },
-  cursor?: string,
-  found: Listed = [],
 ): Promise<Listed> => {
-  const page = await core
-    .forOrg(orgId)
-    .users.list({ ...query, isActive: true, limit: MEMBER_PAGE, cursor });
+  const workplace = await workplaces(orgId);
 
-  const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId))];
-  const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+  const from = async (cursor: string | undefined, found: Listed): Promise<Listed> => {
+    const page = await core
+      .forOrg(orgId)
+      .users.list({ ...query, isActive: true, limit: MEMBER_PAGE, cursor });
 
-  return next && all.length < MAX_MEMBERS ? membersIn(orgId, propertyId, query, next, all) : all;
+    const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId, workplace))];
+    const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
+
+    return next && all.length < MAX_MEMBERS ? from(next, all) : all;
+  };
+
+  return from(undefined, []);
 };
