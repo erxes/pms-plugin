@@ -49,6 +49,7 @@ describe('the kitchen screen', () => {
         checkId: check.id,
         number: check.number,
         tableName: '1',
+        roomNumber: null,
         covers: null,
         waiter: `user-${org}`,
         orderNote: '',
@@ -61,6 +62,7 @@ describe('the kitchen screen', () => {
             note: '',
             status: 'sent',
             readyAt: null,
+            servedAt: null,
             prepMinutes: null,
           },
         ],
@@ -76,12 +78,12 @@ describe('the kitchen screen', () => {
     await expect(cook.kitchen.tickets({ outletId: outlet.id })).resolves.toEqual([]);
   });
 
-  it("drops a voided check's lines, and a closed check's four hours after it closed", async () => {
+  it("drops a voided check's lines and keeps a paid check's until they are served", async () => {
     const { client, cook, outlet, sentCheck } = await kitchen();
     const voided = await sentCheck(1);
     const paid = await sentCheck(2);
-    const open = await sentCheck(3);
 
+    await sentCheck(3);
     await client.check.void({ id: voided.check.id, reason: 'Left' });
 
     const { total } = await client.check.get({ id: paid.check.id });
@@ -92,41 +94,69 @@ describe('the kitchen screen', () => {
       idempotencyKey: 'pay-kitchen',
     });
 
-    // Paid before it was cooked: the kitchen still cooks it.
+    // Paid before it was cooked: the kitchen still cooks it, however long it takes.
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 6 * HOUR });
     expect(lineNames(await cook.kitchen.tickets({ outletId: outlet.id }))).toEqual([
       'Soup x2',
       'Soup x3',
     ]);
 
-    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 4 * HOUR - 60_000 });
-    expect(lineNames(await cook.kitchen.tickets({ outletId: outlet.id }))).toEqual([
-      'Soup x2',
-      'Soup x3',
-    ]);
-
-    vi.setSystemTime(Date.now() + 2 * 60_000);
+    await cook.kitchen.mark({ outletId: outlet.id, lineIds: [paid.line.id], status: 'served' });
     expect(lineNames(await cook.kitchen.tickets({ outletId: outlet.id }))).toEqual(['Soup x3']);
-    expect(open.line.id).toBeTruthy();
   });
 
-  it('drops a closed check exactly four hours after it closed', async () => {
-    const { client, cook, outlet, sentCheck } = await kitchen();
-    const paid = await sentCheck(2);
-    const { total } = await client.check.get({ id: paid.check.id });
-    const closedAt = Date.now();
+  it('lists what was handed over in the last hour, newest first, to call back', async () => {
+    const { org, cook, outlet, sentCheck } = await kitchen();
+    const first = await sentCheck(1);
+    const second = await sentCheck(2);
+    const handedAt = Date.now();
 
-    vi.useFakeTimers({ toFake: ['Date'], now: closedAt });
+    vi.useFakeTimers({ toFake: ['Date'], now: handedAt });
+
+    for (const { line } of [first, second]) {
+      await cook.kitchen.mark({ outletId: outlet.id, lineIds: [line.id], status: 'served' });
+    }
+
+    await expect(cook.kitchen.served({ outletId: outlet.id })).resolves.toMatchObject([
+      { checkId: second.check.id, lines: [{ id: second.line.id, servedAt: aDate }] },
+      { checkId: first.check.id, lines: [{ id: first.line.id, status: 'served' }] },
+    ]);
+
+    // Handed over by mistake: back to the pass, off the list.
+    await cook.kitchen.mark({ outletId: outlet.id, lineIds: [second.line.id], status: 'ready' });
+    await expect(cook.kitchen.tickets({ outletId: outlet.id })).resolves.toMatchObject([
+      { lines: [{ id: second.line.id, status: 'ready', readyAt: aDate, servedAt: null }] },
+    ]);
+    expect(lineNames(await cook.kitchen.served({ outletId: outlet.id }))).toEqual(['Soup x1']);
+
+    vi.setSystemTime(handedAt + HOUR);
+    await expect(cook.kitchen.served({ outletId: outlet.id })).resolves.toEqual([]);
+    await expect(
+      clientAs(org, ['pms.property.view', 'pms.check.view']).kitchen.served({
+        outletId: outlet.id,
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(
+      clientAs(newOrg(), COOK).kitchen.served({ outletId: outlet.id }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('never calls back what was served without the kitchen', async () => {
+    const { client, cook, outlet, soup } = await kitchen();
+    const check = await client.check.open({ outletId: outlet.id });
+    const line = await client.check.addLine({ checkId: check.id, itemId: soup.id });
+    const { total } = await client.check.get({ id: check.id });
+
     await client.check.pay({
-      id: paid.check.id,
+      id: check.id,
       payments: [{ method: 'cash', amount: total }],
-      idempotencyKey: 'pay-boundary',
+      idempotencyKey: 'pay-counter',
     });
 
-    vi.setSystemTime(closedAt + 4 * HOUR - 1);
-    expect(lineNames(await cook.kitchen.tickets({ outletId: outlet.id }))).toEqual(['Soup x2']);
-
-    vi.setSystemTime(closedAt + 4 * HOUR);
-    await expect(cook.kitchen.tickets({ outletId: outlet.id })).resolves.toEqual([]);
+    await expect(cook.kitchen.served({ outletId: outlet.id })).resolves.toEqual([]);
+    await expect(
+      cook.kitchen.mark({ outletId: outlet.id, lineIds: [line.id], status: 'ready' }),
+    ).rejects.toMatchObject({ code: 'WRONG_STATUS', data: { status: 'served' } });
   });
 
   it('keeps the newest lines when more wait than the screen holds, oldest first', async () => {

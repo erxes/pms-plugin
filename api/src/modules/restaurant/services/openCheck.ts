@@ -3,6 +3,7 @@ import type { Tx } from '#/db/client.ts';
 import { outlets, outletTables } from '#/db/schema/restaurant.ts';
 import { checks } from '#/db/schema/checks.ts';
 import { found } from '#/lib/errors.ts';
+import { lockInHouse } from '#/modules/reservations/models/model.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 
 /** The table a check sits at, by its outlet: its id and name, or none. */
@@ -38,14 +39,21 @@ const standingTable = async (tx: Tx, tableId: string | null) => {
 };
 
 /**
- * Opens a check at an outlet, at one of its tables or none; gives its id. `paid` is an order the
- * guest already paid for: it opens even after the outlet or its table was turned off since, at no
- * table if its own is gone.
+ * Opens a check at an outlet, at one of its tables or none; gives its id. `roomReservationId`
+ * makes it room service for a guest in the house at the outlet's property, at no table. `paid` is
+ * an order the guest already paid for: it opens even after the outlet or its table was turned off
+ * since, at no table if its own is gone.
  */
 export const openCheck = async (
   tx: Tx,
   member: { orgId: string; userId: string },
-  input: { outletId: string; tableId: string | null; covers: number | null; paid?: boolean },
+  input: {
+    outletId: string;
+    tableId: string | null;
+    covers: number | null;
+    roomReservationId?: string | null;
+    paid?: boolean;
+  },
 ) => {
   const [outlet] = await tx
     .select({ id: outlets.id, propertyId: outlets.propertyId })
@@ -53,6 +61,11 @@ export const openCheck = async (
     .where(and(eq(outlets.id, input.outletId), input.paid ? undefined : eq(outlets.active, true)));
 
   const { id: outletId, propertyId } = found(outlet, 'outlet');
+
+  // A reservation at another property is not found, so its number and status stay hidden.
+  const room = input.roomReservationId
+    ? await lockInHouse(tx, input.roomReservationId, propertyId)
+    : null;
 
   const [saved] = await tx
     .insert(checks)
@@ -65,6 +78,7 @@ export const openCheck = async (
         ? await standingTable(tx, input.tableId)
         : await tableAt(tx, outletId, input.tableId)),
       covers: input.covers,
+      roomReservationId: room?.id ?? null,
       createdBy: member.userId,
     })
     .returning({ id: checks.id });

@@ -53,6 +53,13 @@ export const shareOf = (window: DayWindow, at: Date) => {
   return Math.min(1, Math.max(0, (at.getTime() - window.from.getTime()) / span));
 };
 
+/** Where a day opens: the time now while the outlet is open, else the day's first booking. */
+export const focusOf = (window: DayWindow, starts: Date[], now: Date) => {
+  if (now >= window.from && now < window.to) return now;
+
+  return starts.toSorted((a, b) => a.getTime() - b.getTime())[0] ?? null;
+};
+
 /** The window's length in minutes. */
 export const minutesIn = (window: DayWindow) =>
   (window.to.getTime() - window.from.getTime()) / 60_000;
