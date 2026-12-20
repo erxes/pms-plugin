@@ -168,12 +168,15 @@ from core's plan with `access`.
   Send the current line total as `expectedAmount` when specifying an amount. A stale transfer fails.
   Drain old API instances before enabling splits. Older versions assume one folio per reservation.
   Each folio's payer gets its own invoices and eBarimt receipts. Check-out needs every folio of the
-  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all.
+  stay settled (`BALANCE_DUE` names the folio that owes), then closes them all. `stay.checkOutQuote`
+  says beforehand what each folio will owe, after an early departure reprices it, and changes nothing.
 - **Core issues the eBarimt receipt.** When eBarimt is on in Settings › Integrations, core sends
   a receipt for each paid folio invoice, to the company or consumer number the request names
   (`taxBuyer`), and returns or replaces it on a refund. `receipt.*` lists a folio's receipts,
   changes who one is for, and prints or emails one in force in the print template set in core. "No eBarimt receipt" on a request (`taxReceipt: false`) asks core for
-  none; turned off later, core returns an issued one. Cash and card recorded by hand get no receipt.
+  none; turned off later, core returns an issued one. Cash, card and transfers recorded by hand
+  get theirs through a job that sends them to core once the payment commits; with no eBarimt
+  config on, the payment says so at once and asks core for nothing.
 - **No other plugin's tables.** Core is reached through `@erxes/plugin-sdk`. Other plugins hear
   PMS through its events.
 - **Tenancy is row-level security.** Every table has `org_id` and forced RLS; queries carry no
@@ -350,8 +353,9 @@ from core's plan with `access`.
 - A service order moves from `requested` to `accepted` to `done`. A desk service can go
   straight to `done`. A kitchen service must be `ready` before delivery. Guests can cancel a
   requested order. Staff can cancel any open order, including one ready for delivery.
-- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance; a walk-in
-  folio, once it is paid.
+- Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance, or when a
+  payment or refund brings it to zero after the stay ended; a walk-in folio, once it is paid or
+  paid back.
 - Check: `open` → `closed` (on a folio) or `voided`.
 - Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line. The kitchen takes
   a line back from `ready` to `sent`, and from `served` to `ready` if it handed it over.

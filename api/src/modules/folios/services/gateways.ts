@@ -1,7 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { core } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
+import { folios } from '#/db/schema/folios.ts';
 import { properties } from '#/db/schema/property.ts';
 import { fail, found } from '#/lib/errors.ts';
 
@@ -59,6 +60,25 @@ export const issuingConfigOf = async (orgId: string, ebarimtId: string | null) =
     configs.find((each) => each.id === ebarimtId) ?? configs.find((each) => each.isDefault);
 
   return config?.status === 'active' ? config.id : null;
+};
+
+/**
+ * Whether core issues the eBarimt receipts of a folio's payments: a tögrög folio whose property's
+ * config, else the organisation's default, is on. Otherwise none comes.
+ */
+export const issuesReceipts = async (orgId: string, folioId: string) => {
+  const { currency, ebarimtId } = await withOrg(orgId, async (tx) => {
+    const [row] = await tx
+      .select({ propertyId: folios.propertyId, currency: folios.currency })
+      .from(folios)
+      .where(eq(folios.id, folioId));
+
+    const folio = found(row, 'folio');
+
+    return { currency: folio.currency, ...(await paymentChoiceOf(tx, folio.propertyId)) };
+  });
+
+  return currency === 'MNT' && (await issuingConfigOf(orgId, ebarimtId)) !== null;
 };
 
 export const paymentChoiceOf = async (tx: Tx, propertyId: string, lock?: 'update') => {

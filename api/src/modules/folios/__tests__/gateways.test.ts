@@ -211,7 +211,7 @@ describe('a folio’s online payment', () => {
     await expect(ask(false)).resolves.toMatchObject({ gatewayId: 'qpay-1' });
   });
 
-  it('goes through the gateway the desk picks, else the property’s first, else core’s default', async () => {
+  it('goes through the gateway the desk picks, else the property’s first, else core’s default, and says which', async () => {
     const org = newOrg();
     const client = clientAs(org);
     const place = await hotel(client);
@@ -220,11 +220,14 @@ describe('a folio’s online payment', () => {
     const byDefault = await client.payment.request({ folioId, amount: 1000 });
 
     expect(invoiceOf(org, byDefault.invoiceId)).toMatchObject({ gatewayId: null, ebarimtId: null });
+    expect(byDefault.gatewayId).toBeNull();
 
     // Offering none, the desk may pick any active gateway.
     const anyPicked = await client.payment.request({ folioId, amount: 1000, gatewayId: 'qpay-2' });
 
     expect(invoiceOf(org, anyPicked.invoiceId)?.gatewayId).toBe('qpay-2');
+    // The desk tells a test gateway's invoice by it, to offer core's test payment.
+    expect(anyPicked.gatewayId).toBe('qpay-2');
 
     await client.property.setPayments({
       propertyId: place.property.id,
@@ -243,6 +246,7 @@ describe('a folio’s online payment', () => {
       gatewayId: 'stripe-1',
       ebarimtId: 'ebarimt-1',
     });
+    expect([first.gatewayId, picked.gatewayId]).toEqual(['qpay-1', 'stripe-1']);
     await expect(
       client.payment.request({ folioId, amount: 1000, gatewayId: 'qpay-2' }),
     ).rejects.toMatchObject({ code: 'GATEWAY_OFF', data: { gatewayId: 'qpay-2' } });

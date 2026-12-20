@@ -15,7 +15,7 @@ type Folio = FormProps['reservation']['folio'];
 
 export type Payment = { kind: 'record' | 'request'; amount: number; folio: Folio };
 
-/** A folio the departure settles, with what it owes now: null while early departure reprices it. */
+/** A folio the departure settles, with what it owes once the guest leaves: null until quoted. */
 export type Bill = { folio: Folio; due: number | null };
 
 export const CheckOutPayment = ({ payment, done }: { payment: Payment; done: () => void }) => {
