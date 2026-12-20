@@ -13,6 +13,7 @@ import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
 import { RoomOrderCard } from '@/restaurant/components/kitchen/RoomOrderCard.tsx';
+import { ServedTickets } from '@/restaurant/components/kitchen/ServedTickets.tsx';
 import { StaleTickets } from '@/restaurant/components/kitchen/StaleTickets.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import {
@@ -177,6 +178,12 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
           canWork={can('pms.kitchen.work')}
         />
       )}
+      <ServedTickets
+        outletId={outlet.id}
+        timezone={timezone}
+        refetchInterval={KITCHEN_REFRESH_MS}
+        canWork={can('pms.kitchen.work')}
+      />
     </div>
   );
 };
@@ -215,8 +222,9 @@ const PosLink = () => {
 };
 
 /**
- * The kitchen's page: what each table sent, oldest first, until it is handed over. Tickets left
- * from half a day ago or more sit apart, below.
+ * The kitchen's page: what each table or room sent, oldest first, until it is handed over, paid
+ * or not. Tickets left from half a day ago or more sit apart, below, then what went out in the
+ * last hour, to recall.
  */
 export const KitchenPage = () => {
   const { t } = useTranslation('pms');

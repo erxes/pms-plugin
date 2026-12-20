@@ -1,6 +1,6 @@
 {
-  "id": "c9f10f63-a965-4b2d-8338-c691feaf310b",
-  "prevId": "26fd904e-ad39-440d-b983-b4bd54e73611",
+  "id": "26fd904e-ad39-440d-b983-b4bd54e73611",
+  "prevId": "8d3d7b43-5f3d-46f2-a228-ce874189ead9",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -2126,15 +2126,9 @@
           "primaryKey": false,
           "notNull": false
         },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "department_id": {
-          "name": "department_id",
-          "type": "text",
+        "served_at": {
+          "name": "served_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
@@ -2191,6 +2185,28 @@
           ],
           "isUnique": false,
           "where": "\"pms_check_lines\".\"status\" in ('sent', 'ready')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        },
+        "pms_check_lines_org_served_idx": {
+          "name": "pms_check_lines_org_served_idx",
+          "columns": [
+            {
+              "expression": "org_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "served_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "where": "\"pms_check_lines\".\"served_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2371,6 +2387,12 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true
+        },
+        "room_reservation_id": {
+          "name": "room_reservation_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         }
       },
       "indexes": {
@@ -2524,6 +2546,21 @@
           "columnsFrom": [
             "org_id",
             "folio_id"
+          ],
+          "columnsTo": [
+            "org_id",
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "pms_checks_room_reservation_fk": {
+          "name": "pms_checks_room_reservation_fk",
+          "tableFrom": "pms_checks",
+          "tableTo": "pms_reservations",
+          "columnsFrom": [
+            "org_id",
+            "room_reservation_id"
           ],
           "columnsTo": [
             "org_id",
@@ -3113,18 +3150,6 @@
         },
         "stock_outlet_id": {
           "name": "stock_outlet_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stock_branch_id": {
-          "name": "stock_branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "stock_department_id": {
-          "name": "stock_department_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -4007,18 +4032,6 @@
         },
         "check_id": {
           "name": "check_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "department_id": {
-          "name": "department_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -9595,18 +9608,6 @@
         },
         "idempotency_key": {
           "name": "idempotency_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "branch_id": {
-          "name": "branch_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "department_id": {
-          "name": "department_id",
           "type": "text",
           "primaryKey": false,
           "notNull": false

@@ -21,8 +21,9 @@ export const DISCOUNT_KINDS = ['percent', 'amount'] as const;
 /**
  * A table's bill at an outlet. It closes on a folio: the in-house guest's (`reservationId`) or a
  * walk-in folio of its own, which takes the payment. `tableName` is the table's name when the
- * check sat there, kept when the table is renamed or removed. A discount is a percent of the lines
- * or an amount off them, before tax.
+ * check sat there, kept when the table is renamed or removed. A room-service check sits at no
+ * table: `roomReservationId` is the in-house guest it goes to, whose room it charges unless they
+ * pay. A discount is a percent of the lines or an amount off them, before tax.
  */
 export const checks = table(
   'checks',
@@ -34,6 +35,7 @@ export const checks = table(
     tableId: text(),
     tableName: text().notNull().default(''),
     covers: integer(),
+    roomReservationId: text(),
     discountKind: text({ enum: DISCOUNT_KINDS }),
     discountValue: integer().notNull().default(0),
     approvedReduction: money().notNull().default(0),
@@ -72,6 +74,11 @@ export const checks = table(
       foreignColumns: [reservations.orgId, reservations.id],
     }),
     foreignKey({
+      name: 'pms_checks_room_reservation_fk',
+      columns: [t.orgId, t.roomReservationId],
+      foreignColumns: [reservations.orgId, reservations.id],
+    }),
+    foreignKey({
       name: 'pms_checks_folio_fk',
       columns: [t.orgId, t.folioId],
       foreignColumns: [folios.orgId, folios.id],
@@ -81,7 +88,8 @@ export const checks = table(
 
 /**
  * Where a line is in the kitchen: `new` is not sent yet and can still change; `sent` is cooking;
- * `ready` waits at the pass; `served` went to the table.
+ * `ready` waits at the pass; `served` went to the table, at `servedAt` when the kitchen handed it
+ * over.
  */
 export const LINE_STATUSES = ['new', 'sent', 'ready', 'served'] as const;
 
@@ -103,6 +111,7 @@ export const checkLines = table(
     sentAt: timestamp({ withTimezone: true }),
     sentBy: text(),
     readyAt: timestamp({ withTimezone: true }),
+    servedAt: timestamp({ withTimezone: true }),
     /** The place its goods leave in core, as its outlet's was when added: the outlet may move. */
     branchId: text(),
     departmentId: text(),
@@ -112,6 +121,9 @@ export const checkLines = table(
     index('pms_check_lines_org_kitchen_idx')
       .on(t.orgId, t.status, t.sentAt)
       .where(sql`${t.status} in ('sent', 'ready')`),
+    index('pms_check_lines_org_served_idx')
+      .on(t.orgId, t.servedAt)
+      .where(sql`${t.servedAt} is not null`),
     foreignKey({
       name: 'pms_check_lines_check_fk',
       columns: [t.orgId, t.checkId],

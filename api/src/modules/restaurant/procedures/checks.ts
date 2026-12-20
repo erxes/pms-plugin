@@ -169,15 +169,22 @@ const review = writes(PERMISSIONS.checkWork)
 
 const Covers = z.int().min(1).max(500).nullable();
 
-/** The outlet's table a check sits at, in use; null for none. */
+/**
+ * The outlet's table a check sits at, in use; null for none. Room service names the in-house
+ * guest's reservation instead (`NOT_IN_HOUSE` once they left), and sits at no table.
+ */
 const open = writes(PERMISSIONS.checkWork)
   .use(ofRecord('outlet', 'outletId'))
-  .route({ summary: "Open a check at an outlet's table, or at none" })
+  .route({ summary: "Open a check at an outlet's table, at none, or for a guest's room" })
   .input(
     Within.extend({
       outletId: Id,
       tableId: Id.nullable().default(null),
       covers: Covers.default(null),
+      roomReservationId: Id.nullable().default(null),
+    }).refine((input) => !(input.tableId && input.roomReservationId), {
+      message: 'Room service sits at no table',
+      path: ['tableId'],
     }),
   )
   .output(Check)

@@ -221,6 +221,10 @@ from core's plan with `access`.
   outlet of the same property. The order keeps that outlet when the menu changes. A cook
   accepts it and marks it `ready` for delivery. The desk confirms delivery to post the
   service charge. A kitchen stays active while services route there or orders await delivery.
+  A restaurant's own room service is a check instead: the POS opens one for an in-house guest
+  (`check.open` with `roomReservationId`, `NOT_IN_HOUSE`), with no table, from the outlet's menu.
+  It goes to the kitchen like any check, the ticket names the room, and it closes on that
+  guest's folio or is paid at the door; the room stays on the check either way.
 - **A check is a table's bill at an outlet.** A property's restaurants and bars (`pms_outlets`)
   each have a menu that sells core products at the outlet's price, as the service menu does. A
   check keeps each line at the menu's price when it was added; the same dish again, not sent yet,
@@ -236,7 +240,9 @@ from core's plan with `access`.
 - **Lines go to the kitchen once.** `check.send` sends what is new; a sent line no longer changes,
   and comes off only with a reason kept in the audit log (`REASON_REQUIRED`). The kitchen screen
   shows a ticket per send, oldest first, and marks lines `ready` then `served`
-  (`pms.kitchen.work`); billing serves what never went to the kitchen.
+  (`pms.kitchen.work`); billing serves what never went to the kitchen. A line stays on the screen
+  until it is served, even once its check is paid; a voided check leaves it. What was handed over
+  in the last hour is listed (`kitchen.served`), and a line served by mistake goes back to `ready`.
 - **Tables stand on a hall's floor plan.** An outlet's halls (`pms_outlet_halls`) are rooms drawn
   from above in grid units: walls corner by corner, doors, furniture and zones. `outlet.saveHall`
   saves a plan whole, tables with it, and refuses one made from an older plan (`PLAN_CHANGED`); a
@@ -365,7 +371,8 @@ from core's plan with `access`.
 - Folio: `open` → `closed`. It closes itself when a stay ends with a zero balance; a walk-in
   folio, once it is paid.
 - Check: `open` → `closed` (on a folio) or `voided`.
-- Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line.
+- Check line: `new` → `sent` → `ready` → `served`; billing serves a `new` line. The kitchen takes
+  a line back from `ready` to `sent`, and from `served` to `ready` if it handed it over.
 - Channel connection: `mapping` → `active` ⇄ `paused`. It is `failing` after 30 minutes of failed
   pushes, or at once when Channex refuses the key, and `active` again once a push gets through.
 - OTA booking: `received` → `applied`, or `needs_attention` until a member retries it.

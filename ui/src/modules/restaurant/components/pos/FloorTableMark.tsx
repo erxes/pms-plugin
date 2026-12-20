@@ -1,12 +1,15 @@
 import { useNow } from '~/lib/useNow.ts';
 import { timeIn } from '@pms/api/dates';
-import { cn, useOpenRecord } from 'erxes-ui';
+import { cn, DropdownMenu, useOpenRecord } from 'erxes-ui';
+import { Money } from '~/components/Cells.tsx';
 import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { RECORDS } from '~/lib/records.ts';
 import {
   TableBadge,
   TableButton,
+  TableFrame,
+  TableTap,
   TableLabel,
   TableNote,
   TableOutline,
@@ -70,10 +73,44 @@ const useMarkText = (
   };
 };
 
+/** A table split into several checks: a tap asks which one to open. */
+const ChecksAtTable = ({
+  table,
+  label,
+  checks,
+  onPick,
+}: {
+  table: FloorTable;
+  label: string;
+  checks: CheckListed[];
+  onPick: (checkId: string) => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <TableFrame table={table}>
+      <DropdownMenu>
+        <DropdownMenu.Trigger render={<TableTap aria-label={label} />} />
+        <DropdownMenu.Content>
+          <DropdownMenu.Label>{t('floor-pick-check', 'Which check?')}</DropdownMenu.Label>
+          {checks.map((check) => (
+            <DropdownMenu.Item key={check.id} onClick={() => onPick(check.id)}>
+              <span className="flex-1">{check.number}</span>
+              <span className="text-muted-foreground tabular-nums">
+                <Money amount={check.total} currency={check.currency} />
+              </span>
+            </DropdownMenu.Item>
+          ))}
+        </DropdownMenu.Content>
+      </DropdownMenu>
+    </TableFrame>
+  );
+};
+
 /**
  * A table on the plan, coloured by its checks or a booking within the hour, badged with its
  * covers and noted with how long its first check has sat or whom it is booked for. A tap opens
- * its first check, its booking, or a new check; the tiles show every check.
+ * its check (asking which when it was split), its booking, or a new check.
  */
 export const TableMark = ({
   table,
@@ -100,6 +137,8 @@ export const TableMark = ({
     else actions.onOpen(table);
   };
 
+  const split = checks.length > 1;
+
   return (
     <g className="group">
       <TableOutline
@@ -108,12 +147,16 @@ export const TableMark = ({
       />
       <TableLabel table={table} label={table.name} className={tone.label} />
       {note && <TableNote table={table} text={note} className={tone.label} />}
-      <TableButton
-        table={table}
-        label={label}
-        disabled={!first && !booking && (!actions.canOpen || actions.opening)}
-        onClick={tap}
-      />
+      {split ? (
+        <ChecksAtTable table={table} label={label} checks={checks} onPick={actions.onPick} />
+      ) : (
+        <TableButton
+          table={table}
+          label={label}
+          disabled={!first && !booking && (!actions.canOpen || actions.opening)}
+          onClick={tap}
+        />
+      )}
       {covers > 0 && <TableBadge table={table} count={covers} className={tone.badge} />}
     </g>
   );

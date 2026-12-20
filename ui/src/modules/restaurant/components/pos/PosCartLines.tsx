@@ -8,14 +8,18 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 
-const LINE_TONES: Record<CheckLine['status'], string> = {
+type LineShown = CheckLine['status'] | 'voided';
+
+const LINE_TONES: Record<LineShown, string> = {
   new: 'bg-warning/15 text-warning-text',
   sent: 'bg-info/15 text-info-text',
   ready: 'bg-success/15 text-success-text',
   served: 'bg-primary/10 text-primary-text',
+  voided: 'bg-muted text-muted-foreground',
 };
 
-const LineState = ({ status }: { status: CheckLine['status'] }) => {
+/** Where a line is: in the kitchen's hands, or nowhere once its check was voided. */
+const LineState = ({ status }: { status: LineShown }) => {
   const { t } = useTranslation('pms');
 
   const labels = {
@@ -23,6 +27,7 @@ const LineState = ({ status }: { status: CheckLine['status'] }) => {
     sent: t('line-sent', 'Cooking'),
     ready: t('line-ready', 'Ready'),
     served: t('line-served', 'Served'),
+    voided: t('Voided'),
   };
 
   return (
@@ -132,7 +137,7 @@ export const PosCartLines = ({
           </div>
           {line.note && <p className="text-xs text-muted-foreground wrap-anywhere">{line.note}</p>}
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <LineState status={line.status} />
+            <LineState status={check.status === 'voided' ? 'voided' : line.status} />
             {line.status === 'new' && onPick ? (
               <Quantity line={line} disabled={busy} change={change} />
             ) : (

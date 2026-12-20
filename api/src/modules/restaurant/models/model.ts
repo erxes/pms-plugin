@@ -128,7 +128,8 @@ const linesIn = (status: string) =>
 /**
  * A check with where it is, what it adds up to before tax (`subtotal`, less `discount` is
  * `total`), how many lines wait to go to the kitchen (`unsent`) or wait at the pass (`ready`), and
- * the stay or the walk-in folio it closed on.
+ * the stay or the walk-in folio it closed on. Its reservation, room and guest are the stay it
+ * charged, else the room service guest it goes to.
  */
 export const Check = createSelectSchema(checks).omit({ orgId: true }).extend({
   outletName: z.string(),
@@ -167,7 +168,10 @@ export const selectChecks = (tx: Tx) =>
     .from(checks)
     .innerJoin(outlets, eq(outlets.id, checks.outletId))
     .innerJoin(properties, eq(properties.id, checks.propertyId))
-    .leftJoin(reservations, eq(reservations.id, checks.reservationId))
+    .leftJoin(
+      reservations,
+      eq(reservations.id, sql`coalesce(${checks.reservationId}, ${checks.roomReservationId})`),
+    )
     .leftJoin(rooms, eq(rooms.id, reservations.roomId))
     .leftJoin(
       reservationGuests,
