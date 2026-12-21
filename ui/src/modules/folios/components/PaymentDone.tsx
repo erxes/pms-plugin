@@ -70,7 +70,7 @@ export const PaymentRecorded = ({
 };
 
 /** Core's test gateway charges nothing: the desk pays its invoice here, as a guest's bank would. */
-const TestPayment = ({ invoiceId, onPaid }: { invoiceId: string; onPaid: () => void }) => {
+export const TestPayment = ({ invoiceId, onPaid }: { invoiceId: string; onPaid: () => void }) => {
   const { t } = useTranslation('pms');
   const pay = useMutation(core.payments.payTestInvoice.mutationOptions({ onSuccess: onPaid }));
 

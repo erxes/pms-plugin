@@ -1,6 +1,6 @@
 import type { Locator, Page } from '@playwright/test';
 import type { Client } from '@pms/api';
-import { openCheck, PRINT, payByQr, printsInOneClick, useEbarimt } from './ebarimt.ts';
+import { openCheck, PRINT, printsInOneClick, useEbarimt } from './ebarimt.ts';
 import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
@@ -113,7 +113,7 @@ test('a check split 12,000 in cash and 8,000 by card prints one eBarimt for 20,0
   }
 });
 
-test('a check paid by QR in the POS shows the eBarimt core issues once the bank pays', async ({
+test('a check paid by QR at the test gateway is paid from the POS and shows the eBarimt core issues', async ({
   page,
   pms,
   api,
@@ -133,9 +133,9 @@ test('a check paid by QR in the POS shows the eBarimt core issues once the bank 
     await expect(pay).toContainText('Төлбөрийг хүлээж байна…');
     await expect(pay.getByRole('button', { name: PRINT })).toHaveCount(0);
 
-    const { folioId } = await pms.check.get({ id: opened.check.id });
-
-    await payByQr(api, pms, folioId ?? '');
+    // Core's test gateway sends no QR code: the cashier pays its invoice from the POS.
+    await expect(pay).not.toContainText('Уншуулах QR код алга');
+    await pay.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
     await expect(pay).toContainText('Төлсөн', { timeout: 30_000 });
     await printsInOneClick(pay, prints, posApi.issued);
     await expectMongolian(pay);
