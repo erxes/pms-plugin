@@ -4,8 +4,8 @@ import { dataOf } from './fake-org-data.ts';
 
 // Core's stock in memory, per organisation, as `stockMoves.replace` keeps it: each document's
 // lines at its latest version, and balances as the sum of every document's lines. Expired and
-// held lots stay on hand but are never available; goods come back to the empty place only while
-// no named place holds any.
+// held lots stay on hand but are never available; once a named place holds goods, the empty place
+// takes none in but what the same document took there.
 
 interface Line {
   productId: string;
@@ -93,20 +93,23 @@ const takenBy = (lines: Line[]) => {
 
 const emptyPlace = (line: Line) => !line.branchId && !line.departmentId;
 
-/** Core's 409 EMPTY_STOCK_PLACE: goods back at the empty place while a named place holds some. */
+/**
+ * Core's 409 EMPTY_STOCK_PLACE: the document's own lines bring goods to the empty place, more than
+ * before, while a named place holds some. Giving back what it took there is open.
+ */
 const refuseEmptyPlace = (stock: Stock, old: Line[], lines: Line[]) => {
   const out = (some: Line[]) => takenBy(some.map(({ soonOut: _reserved, ...line }) => line));
-  const after = out(lines);
+  const before = out(old.filter(emptyPlace));
 
-  const back = [...out(old.filter(emptyPlace))].some(
-    ([spot, taken]) => (after.get(spot) ?? 0) < taken,
+  const brings = [...out(lines.filter(emptyPlace))].some(
+    ([spot, taken]) => taken < 0 && taken < (before.get(spot) ?? 0),
   );
 
   const named = [...stock.docs.values()]
     .flatMap((doc) => doc.lines)
     .some((line) => !emptyPlace(line) && (line.count ?? 0) !== 0);
 
-  if (back && named) {
+  if (brings && named) {
     throw new ORPCError('EMPTY_STOCK_PLACE', {
       status: 409,
       message: 'This organisation keeps stock at branches or departments; name one',
@@ -239,7 +242,32 @@ const replace =
     return sent('applied');
   };
 
-export const fakeStockMoves = (org: string) => ({ replace: replace(org) });
+const at = (wanted: string | undefined, id: string | undefined) =>
+  wanted === undefined || (wanted === '_' ? !id : wanted === id);
+
+/** A document's moves, at one place when asked (`_` for no branch or department). */
+const list =
+  (org: string) =>
+  async (query: { docType: string; docId: string; branchId?: string; departmentId?: string }) => {
+    const stock = stockOf(org);
+
+    if (dataOf(org).down || stock.down) {
+      throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+    }
+
+    const data = (stock.docs.get(`pms|${query.docType}|${query.docId}`)?.lines ?? []).filter(
+      (line) => at(query.branchId, line.branchId) && at(query.departmentId, line.departmentId),
+    );
+
+    return { data, pageInfo: { hasNextPage: false, endCursor: null } };
+  };
+
+export const fakeStockMoves = (org: string) => ({ replace: replace(org), list: list(org) });
+
+/** Core never got the document, as one from before PMS kept its stock in core. */
+export const dropStockDoc = (org: string, docType: string, docId: string) => {
+  stockOf(org).docs.delete(`pms|${docType}|${docId}`);
+};
 
 /** Core's balance of a product at a place: on hand, reserved, and in expired or held lots. */
 export const coreStock = (org: string, productId: string, branchId = '', departmentId = '') =>

@@ -164,7 +164,9 @@ from core's plan with `access`.
   one place, core's branch and department pair; with neither it sells from the organisation's
   only place, and once another outlet names a branch or department it waits for its own and
   sells no goods (`NO_STOCK_PLACE`). Outlets may share a place. Each row that moves goods saves
-  the place its outlet had then, so moving an outlet moves only later goods. A check is one
+  the place its outlet had then, so moving an outlet moves only later goods. A check or service
+  order open since before PMS kept its stock in core has none: its goods get their outlet's place
+  before they go, unless core already took them from the empty place. A check is one
   document (its unvoided goods lines); a guest's QR order holds its goods while unpaid and gives
   them back when it lapses; a service order holds them at its kitchen and takes them when done;
   a goods charge on a folio names the outlet it came from (`STOCK_OUTLET_REQUIRED`). Adding a

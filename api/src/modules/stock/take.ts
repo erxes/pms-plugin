@@ -2,6 +2,7 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
 import { fromOutlets, replaceInCore, restoreDoc, touchDoc } from './documents.ts';
 import { type Line, linesOf, sameLines, type StockDoc } from './lines.ts';
+import { placeUnsentNow } from './unplaced.ts';
 
 // A sale that must not oversell takes its goods in core before its own transaction commits, so
 // two tills never sell the last bottle twice. The change runs once to learn what the document
@@ -72,6 +73,10 @@ export const takeFirst = async <T>(
   },
 ): Promise<T> => {
   if (!(await withOrg(orgId, goods))) return changeAndTouch(orgId, doc, change);
+
+  if (!(await placeUnsentNow(orgId, doc)) && at === 'counter') {
+    return changeAndTouch(orgId, doc, change);
+  }
 
   const { before, after } = await plan(orgId, doc, change);
 

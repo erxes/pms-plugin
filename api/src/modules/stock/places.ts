@@ -7,11 +7,12 @@ import { fail, found } from '#/lib/errors.ts';
 // - neither is the empty place, the organisation's only one while nothing names a branch or a
 //   department, so a small hotel sells without them;
 // - once an outlet names a branch or a department, an outlet with neither waits for its place
-//   and sells no goods until a member gives it one, as core takes no goods back at the empty
-//   place then (`EMPTY_STOCK_PLACE`);
+//   and sells no goods until a member gives it one, as core takes no goods in at the empty place
+//   then (`EMPTY_STOCK_PLACE`), only gives back what a document took there;
 // - outlets may share a pair: they sell from one place's stock.
 // A row that moves goods saves the pair its outlet had then, so moving an outlet moves only its
-// goods from then on, and accounting posts each sale where its goods left.
+// goods from then on, and accounting posts each sale where its goods left. Goods sold before PMS
+// kept its stock in core have no pair: they get their outlet's before they go (`unplaced.ts`).
 
 /** One place in core's stock; both null is the organisation's only place. */
 export interface Place {

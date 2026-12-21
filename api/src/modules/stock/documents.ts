@@ -10,6 +10,7 @@ import { logger } from '#/runtime/logger.ts';
 import { type Shortfall, tellStockShort } from '#/modules/notifications/services/stock.ts';
 import { type Line, linesOf, StockDoc } from './lines.ts';
 import { waitingRefusal } from './places.ts';
+import { COUNTER_WAIT_MS, placeUnsent } from './unplaced.ts';
 
 // Core keeps the stock (`stockMoves.replace`, core's decision 63). Each PMS record that sells
 // goods is one document there, sent whole with a version that only grows: the database's clock
@@ -107,12 +108,6 @@ const refusalOf = (error: unknown, lines: Sold[]) => {
 
 /** How often lines made now try again after a newer send of the document got there first. */
 const STALE_TRIES = 3;
-
-/**
- * How long a sale at a counter waits on core: a guest is holding the goods (core's `stock`
- * skill). Past it the sale goes on and its job sends the document.
- */
-const COUNTER_WAIT_MS = 1500;
 
 interface SendInput {
   version?: number;
@@ -217,14 +212,21 @@ const FINAL_REFUSALS = new Set([
   'SERIAL_NUMBER_REQUIRED',
 ]);
 
+/** `placed`: the goods with no place now left from the empty place, on the check they came from. */
+const StockJob = StockDoc.extend({ placed: z.boolean().default(false) });
+
 /**
- * The `stock_sync` job: sends the document as its rows make it now. Goods with no outlet never
+ * The `stock_sync` job: sends the document as its rows make it now. Goods open since before PMS
+ * kept its stock in core get their outlet's place first (`unplaced.ts`). Goods with no outlet never
  * took stock, so they are left out and logged. Core takes it below 0 (a counter sold while core
  * was out of reach, a minibar charge): the outlet's managers hear what each place is short.
  * Throws while core can't be reached, so core retries; a final refusal is logged once instead.
  */
 export const sendDoc = async (orgId: string, raw: Record<string, unknown>) => {
-  const doc = StockDoc.parse(raw);
+  const { placed, ...doc } = StockJob.parse(raw);
+
+  if (!placed) await placeUnsent(orgId, doc);
+
   const { version, lines } = await withOrg(orgId, (tx) => savedDoc(tx, doc));
   const kept = lines.filter(sold);
 
@@ -257,7 +259,7 @@ export const sendDoc = async (orgId: string, raw: Record<string, unknown>) => {
  * The change in `tx` moved the document's goods: queues sending it once the change commits
  * (`runAt` later, for a reservation that lapses then).
  */
-export const touchDoc = async (tx: Tx, doc: StockDoc, runAt?: Date) => {
+export const touchDoc = async (tx: Tx, doc: z.input<typeof StockJob>, runAt?: Date) => {
   const { orgId } = z
     .object({ orgId: z.string() })
     .parse((await tx.execute(sql`select current_setting('app.org_id') as "orgId"`)).rows[0]);

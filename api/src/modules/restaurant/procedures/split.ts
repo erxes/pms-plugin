@@ -1,10 +1,12 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { inArray, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
-import type { Tx } from '#/db/client.ts';
+import { type Tx, withOrg } from '#/db/client.ts';
 import { checkLines, checks } from '#/db/schema/checks.ts';
-import { writes } from '#/orpc.ts';
+import { callsCore } from '#/orpc.ts';
 import { touchDoc } from '#/modules/stock/documents.ts';
+import { placeUnsentNow } from '#/modules/stock/unplaced.ts';
 import { loadPricing } from '#/modules/pricing/evaluate.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Id } from '#/lib/validation.ts';
@@ -49,7 +51,7 @@ const priceSplit = async (
  * A part keeps where it is in the kitchen. A percent off the check goes with it; an amount off
  * stays.
  */
-export const split = writes(PERMISSIONS.checkWork)
+export const split = callsCore(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
   .route({ summary: 'Move lines, or part of one, to a new check at the same table' })
   .input(
@@ -65,89 +67,101 @@ export const split = writes(PERMISSIONS.checkWork)
     }),
   )
   .output(Check)
-  .handler(async ({ input, context: { tx, member } }) => {
-    const check = await lockOpenCheck(tx, input.id);
-    const lines = await linesOf(tx, check.id);
+  .handler(async ({ input, context: { member } }) => {
+    // Asked before the lines move: core knows only the original check's goods.
+    const placed = await placeUnsentNow(member.orgId, checkDoc(input.id));
 
-    const moves = input.lines.map((moved) => {
-      const line = found(
-        lines.find((one) => one.id === moved.id),
-        'check_line',
-      );
-
-      if (moved.quantity > line.quantity) {
-        throw fail('QUANTITY_TOO_BIG', `${line.name} has ${line.quantity} on the check`, {
-          max: line.quantity,
-        });
-      }
-
-      return { line, quantity: moved.quantity };
-    });
-
-    const percent = check.discountKind === 'percent';
-
-    const [saved] = await tx
-      .insert(checks)
-      .values({
-        orgId: member.orgId,
-        number: await nextNumber(tx, check.propertyId, 'check'),
-        propertyId: check.propertyId,
-        outletId: check.outletId,
-        tableId: check.tableId,
-        tableName: check.tableName,
-        // Its dishes were ordered on the original check, including for order-time promotions.
-        createdAt: check.createdAt,
-        discountKind: percent ? 'percent' : null,
-        discountValue: percent ? check.discountValue : 0,
-        discountReason: percent ? check.discountReason : '',
-        createdBy: member.userId,
-      })
-      .returning({ id: checks.id });
-
-    const { id: splitId } = found(saved, 'check');
-    const whole = moves.filter(({ line, quantity }) => quantity === line.quantity);
-    const parts = moves.filter(({ line, quantity }) => quantity < line.quantity);
-
-    if (whole.length) {
-      await tx
-        .update(checkLines)
-        .set({ checkId: splitId })
-        .where(
-          inArray(
-            checkLines.id,
-            whole.map(({ line }) => line.id),
-          ),
-        );
-    }
-
-    if (parts.length) {
-      await tx
-        .update(checkLines)
-        .set({
-          quantity: sql`${checkLines.quantity} - (case ${checkLines.id} ${sql.join(
-            parts.map(({ line, quantity }) => sql`when ${line.id} then ${quantity}::int`),
-            sql` `,
-          )} end)`,
-        })
-        .where(
-          inArray(
-            checkLines.id,
-            parts.map(({ line }) => line.id),
-          ),
-        );
-      await tx.insert(checkLines).values(
-        parts.map(({ line: { id: _id, createdAt: _at, updatedAt: _up, ...copy }, quantity }) => ({
-          ...copy,
-          orgId: member.orgId,
-          checkId: splitId,
-          quantity,
-        })),
-      );
-    }
-
-    await priceSplit(tx, check, splitId);
-    await touchDoc(tx, checkDoc(check.id));
-    await touchDoc(tx, checkDoc(splitId));
-
-    return loadCheck(tx, splitId);
+    return withOrg(member.orgId, (tx) => splitCheck(tx, member, input, placed));
   });
+
+const splitCheck = async (
+  tx: Tx,
+  member: PluginMember,
+  input: { id: string; lines: { id: string; quantity: number }[] },
+  placed: boolean,
+) => {
+  const check = await lockOpenCheck(tx, input.id);
+  const lines = await linesOf(tx, check.id);
+
+  const moves = input.lines.map((moved) => {
+    const line = found(
+      lines.find((one) => one.id === moved.id),
+      'check_line',
+    );
+
+    if (moved.quantity > line.quantity) {
+      throw fail('QUANTITY_TOO_BIG', `${line.name} has ${line.quantity} on the check`, {
+        max: line.quantity,
+      });
+    }
+
+    return { line, quantity: moved.quantity };
+  });
+
+  const percent = check.discountKind === 'percent';
+
+  const [saved] = await tx
+    .insert(checks)
+    .values({
+      orgId: member.orgId,
+      number: await nextNumber(tx, check.propertyId, 'check'),
+      propertyId: check.propertyId,
+      outletId: check.outletId,
+      tableId: check.tableId,
+      tableName: check.tableName,
+      // Its dishes were ordered on the original check, including for order-time promotions.
+      createdAt: check.createdAt,
+      discountKind: percent ? 'percent' : null,
+      discountValue: percent ? check.discountValue : 0,
+      discountReason: percent ? check.discountReason : '',
+      createdBy: member.userId,
+    })
+    .returning({ id: checks.id });
+
+  const { id: splitId } = found(saved, 'check');
+  const whole = moves.filter(({ line, quantity }) => quantity === line.quantity);
+  const parts = moves.filter(({ line, quantity }) => quantity < line.quantity);
+
+  if (whole.length) {
+    await tx
+      .update(checkLines)
+      .set({ checkId: splitId })
+      .where(
+        inArray(
+          checkLines.id,
+          whole.map(({ line }) => line.id),
+        ),
+      );
+  }
+
+  if (parts.length) {
+    await tx
+      .update(checkLines)
+      .set({
+        quantity: sql`${checkLines.quantity} - (case ${checkLines.id} ${sql.join(
+          parts.map(({ line, quantity }) => sql`when ${line.id} then ${quantity}::int`),
+          sql` `,
+        )} end)`,
+      })
+      .where(
+        inArray(
+          checkLines.id,
+          parts.map(({ line }) => line.id),
+        ),
+      );
+    await tx.insert(checkLines).values(
+      parts.map(({ line: { id: _id, createdAt: _at, updatedAt: _up, ...copy }, quantity }) => ({
+        ...copy,
+        orgId: member.orgId,
+        checkId: splitId,
+        quantity,
+      })),
+    );
+  }
+
+  await priceSplit(tx, check, splitId);
+  await touchDoc(tx, checkDoc(check.id));
+  await touchDoc(tx, { ...checkDoc(splitId), placed });
+
+  return loadCheck(tx, splitId);
+};

@@ -192,7 +192,7 @@ describe('what core takes and refuses', () => {
     expect((await stockSyncs(org)).map((job) => job.status >= 500)).toEqual([true]);
   });
 
-  it('hears core’s refusal of goods coming back to the empty place while a named one holds some', async () => {
+  it('gives goods back at the empty place they left, though a named one holds some now', async () => {
     const { org, client, place, outlet, product, cola } = await cafe();
 
     receiveInCore(org, product.id, null, 3);
@@ -203,10 +203,10 @@ describe('what core takes and refuses', () => {
     await client.outlet.create({ propertyId: place.property.id, name: 'Bar', branchId: 'b-bar' });
     receiveInCore(org, product.id, 'b-bar', 5);
 
-    await expect(client.check.updateLine({ id: line.id, quantity: 1 })).rejects.toMatchObject({
-      code: 'NO_STOCK_PLACE',
-      data: { outletId: outlet.id },
-    });
-    expect(coreStock(org, product.id).remainder).toBe(1);
+    await client.check.updateLine({ id: line.id, quantity: 1 });
+    expect(coreStock(org, product.id).remainder).toBe(2);
+    await client.check.void({ id: check.id, reason: 'Left' });
+    await runQueuedJobs(org);
+    expect(coreStock(org, product.id).remainder).toBe(3);
   });
 });
