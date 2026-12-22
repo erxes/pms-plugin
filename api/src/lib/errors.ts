@@ -22,6 +22,8 @@ export const ERRORS = {
       record: z.enum(RECORDS),
       max: z.int(),
       tier: z.enum(['starter', 'plus', 'pro']),
+      /** The organisation's plan, which holds `max`. */
+      current: z.enum(['free', 'starter', 'plus']),
     }),
   },
   BANK_ACCOUNT_CHANGED: { status: 409 },

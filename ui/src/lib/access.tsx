@@ -48,6 +48,7 @@ export const useAccess = () => {
     error: me.data ? null : me.error,
     retrying: me.isFetching,
     retry: () => void me.refetch(),
+    orgId: me.data?.orgId ?? null,
     userId: me.data?.userId ?? null,
     readOnly: me.data?.readOnly ?? false,
     mtoConnected: me.data?.mtoConnected ?? false,

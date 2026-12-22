@@ -66,11 +66,12 @@ describe('changing settings', () => {
 });
 
 describe('the signed-in member', () => {
-  it('lists the PMS permissions the member holds and whether they may change things', async () => {
+  it('names the member and lists the PMS permissions they hold and whether they may change things', async () => {
     const org = newOrg();
     const granted = [PERMISSIONS.reservationView, PERMISSIONS.reservationManage];
 
     expect(await clientAs(org, granted, 'user-1').settings.me()).toEqual({
+      orgId: org,
       userId: 'user-1',
       permissions: granted,
       readOnly: false,

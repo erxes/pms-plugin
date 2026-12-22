@@ -11,6 +11,7 @@ import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-do
 import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
+import { useMtoFirstVisit } from '@/mto/hooks/useMtoFirstVisit.ts';
 
 addPmsStyles();
 
@@ -40,8 +41,9 @@ const PropertiesPage = page(
 const PropertyIndex = ({ wayOut }: { wayOut: WayOut | null }) => {
   const { t } = useTranslation('pms');
   const { can, loading, error } = useAccess();
+  const toMto = useMtoFirstVisit();
 
-  if (loading) return <Loading />;
+  if (loading || toMto) return <Loading />;
 
   if (wayOut && !error && !can('pms.property.view')) return <Navigate to={wayOut.to} replace />;
 

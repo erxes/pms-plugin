@@ -1,12 +1,5 @@
-import {
-  IconArrowLeft,
-  IconArrowRight,
-  IconCheck,
-  IconDeviceFloppy,
-  IconSend,
-} from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, toast } from 'erxes-ui';
+import { toast } from 'erxes-ui';
 import { useAtom } from 'jotai';
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -30,6 +23,8 @@ import type { MtoRegistration } from '@/mto/hooks/useMto.ts';
 import { AnswerGroup, type FormTools } from './AnswerGroup.tsx';
 import { BranchPicker } from './BranchPicker.tsx';
 import { FormStepper } from './FormStepper.tsx';
+import { ReviewDialog } from './ReviewDialog.tsx';
+import { StepFooter } from './StepFooter.tsx';
 
 const holdsBranches = (tab: Tab) =>
   tab.groups.some((group) => group.fields.some(({ key }) => key === BRANCH_QUESTION));
@@ -111,78 +106,20 @@ const useSteps = (
   };
 };
 
-const SaveButton = ({ onSave }: { onSave: () => void }) => {
-  const { t } = useTranslation('pms');
-  const [saved, setSaved] = useState(false);
+/**
+ * The branch associations sent with the answers: none when the company doesn't join them, left
+ * out when the form doesn't ask. Their names show in the review only while it joins.
+ */
+const branchesSent = (form: Form, page: MtoRegistration, answers: Answers, chosen: string[]) => {
+  const joins = choseBranches(answers, 'Yes');
+  const ids = asksBranches(form) ? (joins ? chosen : []) : undefined;
 
-  return (
-    <Button
-      variant="outline"
-      onClick={() => {
-        onSave();
-        setSaved(true);
-        setTimeout(() => setSaved(false), 2500);
-        toast({
-          variant: 'success',
-          title: t('mto-draft-saved', 'Saved'),
-          description: t(
-            'mto-draft-saved-hint',
-            'Saved in this browser. Send it to MTO when it is complete.',
-          ),
-        });
-      }}
-    >
-      {saved ? <IconCheck className="text-success" /> : <IconDeviceFloppy />}
-      {saved ? t('mto-draft-saved', 'Saved') : t('Save')}
-    </Button>
-  );
-};
+  const names =
+    joins && ids
+      ? ids.map((id) => page.branches.find((branch) => branch.id === id)?.name ?? id)
+      : null;
 
-const StepFooter = ({
-  index,
-  last,
-  renewal,
-  sending,
-  onBack,
-  onNext,
-  onSave,
-  onSend,
-}: {
-  index: number;
-  last: boolean;
-  renewal: boolean;
-  sending: boolean;
-  onBack: () => void;
-  onNext: () => void;
-  onSave: () => void;
-  onSend: () => void;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="sticky bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-background/90 p-3 shadow-lg backdrop-blur">
-      <Button variant="ghost" disabled={index === 0} onClick={onBack}>
-        <IconArrowLeft />
-        {t('Previous')}
-      </Button>
-      <div className="flex flex-wrap gap-2">
-        <SaveButton onSave={onSave} />
-        {last ? (
-          <Button disabled={sending} onClick={onSend}>
-            <IconSend />
-            {renewal
-              ? t('mto-send-renewal', 'Send the renewal to MTO')
-              : t('mto-send-registration', 'Send the registration to MTO')}
-          </Button>
-        ) : (
-          <Button onClick={onNext}>
-            {t('Continue')}
-            <IconArrowRight />
-          </Button>
-        )}
-      </div>
-    </div>
-  );
+  return { ids, names };
 };
 
 const useRegistrationForm = (page: MtoRegistration, form: Form, renewal: boolean) => {
@@ -194,6 +131,7 @@ const useRegistrationForm = (page: MtoRegistration, form: Form, renewal: boolean
   );
 
   const [saved] = useState(stored);
+  const [reviewing, setReviewing] = useState(false);
   const top = useRef<HTMLDivElement>(null);
 
   const draft = useDraft(
@@ -205,6 +143,7 @@ const useRegistrationForm = (page: MtoRegistration, form: Form, renewal: boolean
   const send = useSend(renewal, () => {
     draft.sent();
     store(null);
+    setReviewing(false);
   });
 
   const [uploaded, setUploaded] = useState<Record<string, string>>({});
@@ -246,12 +185,16 @@ const useRegistrationForm = (page: MtoRegistration, form: Form, renewal: boolean
       return;
     }
 
-    const joins = choseBranches(answers, 'Yes');
+    setReviewing(true);
+  };
 
-    send.mutate({
-      answers,
-      branchIds: asksBranches(form) ? (joins ? draft.branchIds : []) : undefined,
-    });
+  const branches = branchesSent(form, page, answers, draft.branchIds);
+
+  const review = {
+    open: reviewing,
+    close: () => setReviewing(false),
+    send: () => send.mutate({ answers, branchIds: branches.ids }),
+    branches: branches.names,
   };
 
   const save = () => {
@@ -272,6 +215,7 @@ const useRegistrationForm = (page: MtoRegistration, form: Form, renewal: boolean
     tools,
     goTo,
     submit,
+    review,
     save,
     sending: send.isPending,
     issues: steps.validate ? issuesIn(tabs, answers) : [],
@@ -287,7 +231,7 @@ export const RegistrationForm = ({
   form: Form;
   renewal?: boolean;
 }) => {
-  const { top, draft, tabs, steps, tools, goTo, submit, save, sending, issues } =
+  const { top, draft, tabs, steps, tools, goTo, submit, review, save, sending, issues } =
     useRegistrationForm(page, form, renewal);
 
   const current = tabs[steps.current];
@@ -334,6 +278,18 @@ export const RegistrationForm = ({
         onNext={() => goTo(steps.current + 1)}
         onSave={save}
         onSend={submit}
+      />
+      <ReviewDialog
+        open={review.open}
+        tabs={tabs}
+        answers={draft.answers}
+        names={tools.names}
+        locations={tools.locations}
+        branches={review.branches}
+        renewal={renewal}
+        sending={sending}
+        onClose={review.close}
+        onSubmit={review.send}
       />
     </div>
   );

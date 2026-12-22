@@ -8,7 +8,7 @@ import { clientAs, guest, hotel, memberAs, newOrg, stayOf } from '#/test/helpers
 const startMto = startsMto();
 
 /** A client in a new SaaS organisation on `tier`, its MTO membership active so it is open. */
-const onTier = async (tier: 'free' | 'starter' | 'plus' | 'pro') => {
+const onTier = async (tier: PluginMember['tier']) => {
   const member: PluginMember = { ...memberAs(newOrg()), saas: true, tier };
   const mto = await startMto();
 
@@ -18,11 +18,11 @@ const onTier = async (tier: 'free' | 'starter' | 'plus' | 'pro') => {
   return createRouterClient(router, { context: { member } });
 };
 
-const planLimit = (record: string, max: number, tier = 'starter') => ({
+const planLimit = (record: string, max: number, tier = 'starter', current = 'free') => ({
   defined: true,
   code: 'PLAN_LIMIT',
   status: 402,
-  data: { record, max, tier },
+  data: { record, max, tier, current },
 });
 
 const property = (code: string) => ({ code, name: code, timezone: 'UTC', currency: 'MNT' });
@@ -58,7 +58,10 @@ describe('plan limits', () => {
     });
     await expect(
       client.roomType.create({ propertyId, code: 'C', name: 'C' }),
-    ).rejects.toMatchObject(planLimit('room_type', 3));
+    ).rejects.toMatchObject({
+      ...planLimit('room_type', 3),
+      message: 'Your Free plan holds 3 of these: buy Starter to add more',
+    });
 
     await Promise.all(
       ['P2', 'P3'].map((code) => client.ratePlan.create({ propertyId, code, name: code })),
@@ -100,9 +103,10 @@ describe('plan limits', () => {
     const client = await onTier('starter');
     const place = await hotel(client, 6);
 
-    await expect(client.property.create(property('TWO'))).rejects.toMatchObject(
-      planLimit('property', 1, 'plus'),
-    );
+    await expect(client.property.create(property('TWO'))).rejects.toMatchObject({
+      ...planLimit('property', 1, 'plus', 'starter'),
+      message: 'Your Starter plan holds 1 of these: buy Plus to add more',
+    });
     await expect(
       client.room.create({
         propertyId: place.property.id,
@@ -112,15 +116,27 @@ describe('plan limits', () => {
     ).resolves.toMatchObject({ number: '201' });
   });
 
+  it('names Starter as the plan of an organisation with no tier', async () => {
+    const client = await onTier(null);
+
+    await client.property.create(property('ONE'));
+
+    await expect(client.property.create(property('TWO'))).rejects.toMatchObject({
+      ...planLimit('property', 1, 'plus', 'starter'),
+      message: 'Your Starter plan holds 1 of these: buy Plus to add more',
+    });
+  });
+
   it('holds five properties on Plus and any number on Pro', async () => {
     const plus = await onTier('plus');
 
     await Promise.all(
       ['A', 'B', 'C', 'D', 'E'].map((code) => plus.property.create(property(code))),
     );
-    await expect(plus.property.create(property('F'))).rejects.toMatchObject(
-      planLimit('property', 5, 'pro'),
-    );
+    await expect(plus.property.create(property('F'))).rejects.toMatchObject({
+      ...planLimit('property', 5, 'pro', 'plus'),
+      message: 'Your Plus plan holds 5 of these: buy Pro to add more',
+    });
 
     const pro = await onTier('pro');
 

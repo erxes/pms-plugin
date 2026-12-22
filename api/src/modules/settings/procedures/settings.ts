@@ -228,10 +228,11 @@ const usage = reads(PERMISSIONS.view)
 const me = signedIn
   .route({
     summary:
-      "Get the signed-in member's user id, PMS permissions, the properties they work in, whether they are read-only and whether PMS is connected to MTO",
+      "Get the signed-in member's organisation and user ids, PMS permissions, the properties they work in, whether they are read-only and whether PMS is connected to MTO",
   })
   .output(
     z.object({
+      orgId: z.string(),
       userId: z.string(),
       permissions: z.array(z.string()),
       readOnly: z.boolean(),
@@ -246,6 +247,7 @@ const me = signedIn
     }));
 
     return {
+      orgId: member.orgId,
       userId: member.userId,
       permissions: Object.values(PERMISSIONS).filter((action: Permission) => member.can(action)),
       readOnly: !member.canChange(),

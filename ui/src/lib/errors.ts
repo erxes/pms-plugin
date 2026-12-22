@@ -5,6 +5,16 @@ import { useTranslation } from 'react-i18next';
 import { z } from 'zod';
 import { useLabel } from './format.ts';
 
+/** Plan names stay as erxes sells them, in every language. */
+const PLANS: Partial<Record<string, string>> = {
+  free: 'Free',
+  starter: 'Starter',
+  plus: 'Plus',
+  pro: 'Pro',
+};
+
+const planName = (tier?: string) => tier && (PLANS[tier] ?? tier);
+
 /** A text the UI wrote itself, shown as a failure. */
 const Said = z.object({ message: z.string() });
 
@@ -13,6 +23,7 @@ const Facts = z
   .object({
     record: z.string(),
     tier: z.string(),
+    current: z.string(),
     status: z.string(),
     state: z.string(),
     method: z.string(),
@@ -75,7 +86,8 @@ export const useRefusalText = () => {
       context: facts.field,
       ...facts,
       record: facts.record && label(facts.record),
-      tier: facts.tier && label(facts.tier),
+      tier: planName(facts.tier),
+      current: planName(facts.current),
       status: facts.status && label(facts.status),
       state: facts.state && label(facts.state),
       method: facts.method && label(facts.method),

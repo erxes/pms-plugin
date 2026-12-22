@@ -28,14 +28,13 @@ const LIMITS = {
 
 type Limited = keyof typeof LIMITS;
 
-const TIER_NAMES = { starter: 'Starter', plus: 'Plus', pro: 'Pro' } as const;
+const TIER_NAMES = { free: 'Free', starter: 'Starter', plus: 'Plus', pro: 'Pro' } as const;
 
-/** What `tier` holds of `record`; an organisation with no tier is on Starter. */
-const capOf = (record: Limited, tier: PluginMember['tier']): Cap | undefined => {
-  const caps: Partial<Record<'free' | 'starter' | 'plus', Cap>> = LIMITS[record];
+/** A tier that holds a limited number of some record; an organisation with no tier is on Starter. */
+type Capped = 'free' | 'starter' | 'plus';
 
-  return tier === 'pro' ? undefined : caps[tier ?? 'starter'];
-};
+const cappedTier = (tier: PluginMember['tier']): Capped | undefined =>
+  tier === 'pro' ? undefined : (tier ?? 'starter');
 
 /**
  * Refuses adding `adding` records of `record` past what the organisation's tier holds. Every
@@ -44,9 +43,11 @@ const capOf = (record: Limited, tier: PluginMember['tier']): Cap | undefined => 
 export const assertPlanRoom = async (tx: Tx, member: PluginMember, record: Limited, adding = 1) => {
   if (!member.saas) return;
 
-  const cap = capOf(record, member.tier);
+  const current = cappedTier(member.tier);
+  const caps: Partial<Record<Capped, Cap>> = LIMITS[record];
+  const cap = current && caps[current];
 
-  if (!cap) return;
+  if (!current || !cap) return;
 
   const { max, more: tier } = cap;
 
@@ -57,12 +58,8 @@ export const assertPlanRoom = async (tx: Tx, member: PluginMember, record: Limit
   if ((row?.total ?? 0) + adding > max) {
     throw fail(
       'PLAN_LIMIT',
-      `Your plan holds ${max} of these: buy ${TIER_NAMES[tier]} to add more`,
-      {
-        record,
-        max,
-        tier,
-      },
+      `Your ${TIER_NAMES[current]} plan holds ${max} of these: buy ${TIER_NAMES[tier]} to add more`,
+      { record, max, tier, current },
     );
   }
 };

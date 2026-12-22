@@ -1,7 +1,7 @@
 import { IconBedFlat } from '@tabler/icons-react';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
-import { useOpenRecord } from 'erxes-ui';
+import { Badge, IconTip, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AddButton, ListPage, totalOf } from '~/components/ListPage.tsx';
 import {
@@ -48,6 +48,19 @@ const useFields = (): TListFilterField[] => {
   ];
 };
 
+/** A room type with no rooms can't be booked: said in the rooms column, with what to do. */
+const NoRooms = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <TextCell align="end">
+      <IconTip label={t('room-type-no-rooms-hint', 'Add rooms so this type can be booked')}>
+        <Badge variant="warning">{t('room-type-no-rooms', 'No rooms')}</Badge>
+      </IconTip>
+    </TextCell>
+  );
+};
+
 const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType>[] => {
   const { t } = useTranslation('pms');
 
@@ -71,9 +84,13 @@ const useColumns = (onOpen: (id: string) => void): RecordTableColumnDef<RoomType
     column<RoomType>('beds', t('Beds'), FIELD_ICONS.room, 150, (row) => (
       <TextCell>{row.bedConfiguration}</TextCell>
     )),
-    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 150, (row) => (
-      <TextCell align="end">{`${row.sellableRooms} / ${row.rooms}`}</TextCell>
-    )),
+    column<RoomType>('rooms', t('Sellable rooms'), FIELD_ICONS.room, 150, (row) =>
+      row.rooms === 0 ? (
+        <NoRooms />
+      ) : (
+        <TextCell align="end">{`${row.sellableRooms} / ${row.rooms}`}</TextCell>
+      ),
+    ),
     column<RoomType>('status', t('Status'), FIELD_ICONS.status, 110, (row) => (
       <StatusCell status={row.status} />
     )),

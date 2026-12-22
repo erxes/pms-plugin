@@ -86,7 +86,7 @@ its pages, and the API answers 402 `PLAN_REQUIRED` with the tier needed.
 - **Free and Starter:** properties, rooms, rates, reservations, front desk, guests, folios,
   payments, MTO. Starter holds 1 property. Free holds 1 property and 3 each of room types, rooms,
   rate plans and reservations, website bookings too. Archived and cancelled records count.
-  Adding past that answers 402 `PLAN_LIMIT` with the tier that holds more
+  Adding past that answers 402 `PLAN_LIMIT` with the current tier and the tier that holds more
   (`modules/access/services/limits.ts`).
 - **Plus:** holds 5 properties; adds room service and reports.
 - **Pro:** any number of properties; adds housekeeping, maintenance, the channel manager and
@@ -331,7 +331,11 @@ from core's plan with `access`.
   (`PATCH`), `mto.submitRenewal` (`PUT /registration/renewal`), `mto.uploadFile` (a PDF or image of
   at most 5 MB, sent as its bytes with `X-MTO-Filename`). The UI follows the form's `showWhen`, `hideWhen`, `otherOf`, location and
   repeat rules, checks required answers, eight-digit phones, emails and websites, and offers up to
-  three branch associations when the answer to `branchAssociationJoin` is `Yes`.
+  three branch associations when the answer to `branchAssociationJoin` is `Yes`. Sending first
+  shows every answer read-only in a review dialog. The first time a member with
+  `pms.mto.registration` opens `/pms` in a workspace connected to MTO, it moves them to the
+  registration while it is a draft or not started; the browser keeps that per organisation and
+  member (`pms:mto-first-visit:<orgId>:<userId>`), moved or not.
   Job offers are the company's own, which MTO shows on its website's job list once published;
   MTO's members apply there. The page lists them as records (`pms:mto_job`, opened in the side
   panel) with their applications: `mto.jobs` (`GET /my-jobs`), `mto.createJob` (`POST`),

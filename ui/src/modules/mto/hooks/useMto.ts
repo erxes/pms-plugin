@@ -20,10 +20,10 @@ const useMtoLanguage = () => {
 };
 
 /** The registration page's answers, asked of MTO only once PMS is connected to it. */
-export const useMtoRegistration = () =>
+export const useMtoRegistration = (enabled = true) =>
   useQuery({
     ...orpc.mto.registration.queryOptions({ input: { language: useMtoLanguage() } }),
-    enabled: useAccess().mtoConnected,
+    enabled: useAccess().mtoConnected && enabled,
     retry: false,
   });
 
