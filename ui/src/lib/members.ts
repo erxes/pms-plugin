@@ -1,6 +1,6 @@
 import { memberQueries } from '@erxes/core-contract/client';
 import type { QueryKey } from '@tanstack/react-query';
-import type { Member, MemberQueries } from 'erxes-ui';
+import { type Member, type MemberQueries, memberName, useMembersById } from 'erxes-ui';
 import { orpc } from '~/orpc.ts';
 
 type Listed = Awaited<ReturnType<typeof orpc.member.list.call>>;
@@ -56,3 +56,14 @@ export const assignableMembers = (propertyId: string | undefined, work: Work): M
         ),
       }
     : pmsMembers;
+
+/** Members' names by id, read through PMS: an id core no longer knows shows as itself. */
+export const useMemberNames = (ids: readonly string[]) => {
+  const members = useMembersById([...ids], pmsMembers);
+
+  return (id: string) => {
+    const member = members.get(id);
+
+    return member ? memberName(member) : id;
+  };
+};

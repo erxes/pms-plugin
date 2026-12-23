@@ -11,7 +11,9 @@ import { Section, withCount } from '~/components/Section.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
+import { DataList } from '@/reports/components/DataList.tsx';
 import { Donut } from '@/reports/components/Donut.tsx';
+import { columnsFor } from '@/reports/components/ReportColumns.tsx';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
 import { STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
@@ -55,46 +57,32 @@ export const ByMethod = ({ summary }: { summary: DaySummary }) => {
   );
 };
 
-/** What sold most by the plate: each bar against the top seller, with its share of sales below. */
+/** What sold most, by the plate: how many, for how much, and each one's share of the day's sales. */
 export const TopItems = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
-  const most = Math.max(0, ...summary.topItems.map((item) => item.quantity));
+  const col = columnsFor<DaySummary['topItems'][number]>();
 
   return (
     <Section title={withCount(t('Sold most'), summary.topItems.length)}>
-      {summary.topItems.length ? (
-        <ol className="divide-y">
-          {summary.topItems.map((item, index) => (
-            <li key={item.name} className="flex items-start gap-3 px-4 py-2.5 text-sm">
-              <span className="w-4 flex-none text-muted-foreground tabular-nums">{index + 1}</span>
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 font-medium wrap-anywhere">{item.name}</span>
-                  <span className="flex-none tabular-nums">
-                    {t('{{count}} sold', { count: item.quantity })}
-                  </span>
-                </span>
-                <Meter percent={share(item.quantity, most)} />
-                <span className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-                  <Money amount={item.amount} currency={summary.currency} />
-                  <span>
-                    {t('restaurant-share-of-sales', '{{share}}% of sales', {
-                      share: format.number(Math.round(share(item.amount, summary.sales))),
-                    })}
-                  </span>
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <Blank
-          icon={IconToolsKitchen2}
-          title={t('Nothing sold yet')}
-          hint={t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.')}
-        />
-      )}
+      <DataList
+        rows={summary.topItems}
+        columns={[
+          col.text('Name', (item) => item.name, 200),
+          col.count('Quantity', (item) => item.quantity),
+          col.money('Amount', (item) => item.amount, summary.currency),
+          col.share((item) => item.amount, summary.sales),
+        ]}
+        exportName="restaurant-top-items"
+        exportPeriod={{ from: summary.day, to: summary.day }}
+        exportLabel={t('Sold most')}
+        currency={summary.currency}
+        empty={{
+          icon: IconToolsKitchen2,
+          title: t('Nothing sold yet'),
+          hint: t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.'),
+        }}
+        rowKey={(item) => item.name}
+      />
     </Section>
   );
 };
