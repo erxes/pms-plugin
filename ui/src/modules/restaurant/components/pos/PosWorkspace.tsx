@@ -10,6 +10,7 @@ import type { PosPane } from '@/restaurant/hooks/usePosPane.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { PosFloor } from './PosFloor.tsx';
 import { PosMenu } from './PosMenu.tsx';
+import { PosPayment } from './PosPayment.tsx';
 import { CheckSide, useRegisterCheck } from './PosRegister.tsx';
 
 /**
@@ -50,7 +51,8 @@ interface WorkspaceProps {
 
 /**
  * The register: the tables or the menu on the left, the check on the right. Picking a table
- * opens its check and brings the menu back, so the waiter goes on ordering.
+ * opens its check and brings the menu back, so the waiter goes on ordering. Paying takes the
+ * whole register: the keypad on the left, the check's receipt on the right.
  */
 export const PosWorkspace = ({ outlet, pane, checkId, onPick, onNew }: WorkspaceProps) => {
   const { can, readOnly } = useAccess();
@@ -62,18 +64,23 @@ export const PosWorkspace = ({ outlet, pane, checkId, onPick, onNew }: Workspace
   const active = check.data?.outletId === outlet.id ? check.data : undefined;
   const canOrder = !readOnly && can('pms.check.work') && (!checkId || active?.status === 'open');
 
+  const done = () => {
+    setPayingFor('');
+    setExpanded(false);
+    onNew();
+  };
+
+  if (paying && active) {
+    return <PosPayment check={active} onClose={() => setPayingFor('')} onDone={done} />;
+  }
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
       <div className={cn('min-h-0 min-w-0 flex-1 flex-col', expanded ? 'hidden lg:flex' : 'flex')}>
         {pane === 'tables' ? (
           <FloorPane outlet={outlet} onPick={onPick} />
         ) : canOrder ? (
-          <PosMenu
-            outletId={outlet.id}
-            disabled={paying}
-            lines={active?.lines ?? []}
-            onPick={addItem}
-          />
+          <PosMenu outletId={outlet.id} lines={active?.lines ?? []} onPick={addItem} />
         ) : (
           active && <NoOrdering open={active.status === 'open'} />
         )}
@@ -85,8 +92,7 @@ export const PosWorkspace = ({ outlet, pane, checkId, onPick, onNew }: Workspace
         active={active}
         expanded={expanded}
         busy={busy}
-        paying={paying}
-        onPaying={(on) => setPayingFor(on ? checkId : '')}
+        onPay={() => setPayingFor(checkId)}
         onExpand={setExpanded}
         onPick={onPick}
         onNew={onNew}

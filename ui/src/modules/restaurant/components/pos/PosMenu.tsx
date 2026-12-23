@@ -116,12 +116,10 @@ const orderCounts = (lines: CheckLine[]) => {
 
 export const PosMenu = ({
   outletId,
-  disabled,
   lines,
   onPick,
 }: {
   outletId: string;
-  disabled: boolean;
   lines: CheckLine[];
   onPick: (item: OutletItem) => void;
 }) => {
@@ -147,7 +145,7 @@ export const PosMenu = ({
   for (const item of items) counts.set(sectionOf(item), (counts.get(sectionOf(item)) ?? 0) + 1);
 
   const enter = () => {
-    if (disabled || !words) return;
+    if (!words) return;
 
     const exact = shown.filter((item) => item.name.toLocaleLowerCase() === words);
     const [only, other] = exact.length ? exact : shown;
@@ -182,7 +180,7 @@ export const PosMenu = ({
               key={item.id}
               item={item}
               ordered={ordered.get(item.id)}
-              disabled={disabled}
+              disabled={false}
               onPick={() => onPick(item)}
             />
           ))}

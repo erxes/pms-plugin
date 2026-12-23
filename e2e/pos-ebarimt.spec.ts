@@ -3,9 +3,10 @@ import type { Client } from '@pms/api';
 import { openCheck, PRINT, printsInOneClick, useEbarimt } from './ebarimt.ts';
 import { expect, test, type Hotel } from './fixtures.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
+import { openTill, tender } from './till.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
-/** The POS pay dialog of the check, opened from its ticket. */
+/** The POS payment of the check, opened from its ticket. */
 const openPay = async (
   page: Page,
   hotel: Hotel,
@@ -18,21 +19,8 @@ const openPay = async (
   });
 
   await page.goto(`/pms/pos?${query}`);
-  await page
-    .getByRole('region', { name: 'Чек' })
-    .getByRole('button', { name: /^Төлөх / })
-    .click();
 
-  return page.getByRole('complementary', { name: 'Чек', exact: true });
-};
-
-/** Hands over `amount` (all that is left when none) one way. */
-const tender = async (pay: Locator, method: string, amount?: string) => {
-  await pay.getByRole('button', { name: method, exact: true }).click();
-
-  if (amount) await pay.getByRole('spinbutton', { name: 'Дүн' }).fill(amount);
-
-  await pay.getByRole('button', { name: 'Нэмэх', exact: true }).click();
+  return openTill(page);
 };
 
 /** The check's folio payments: the confirmation's buttons must change none of them. */

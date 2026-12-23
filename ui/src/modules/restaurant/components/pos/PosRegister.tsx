@@ -113,8 +113,7 @@ interface CheckSideProps {
   active: CheckRecord | undefined;
   expanded: boolean;
   busy: boolean;
-  paying: boolean;
-  onPaying: (paying: boolean) => void;
+  onPay: () => void;
   onExpand: (expanded: boolean) => void;
   onPick: (id: string) => void;
   onNew: () => void;
@@ -128,8 +127,7 @@ export const CheckSide = ({
   active,
   expanded,
   busy,
-  paying,
-  onPaying,
+  onPay,
   onExpand,
   onPick,
   onNew,
@@ -137,7 +135,6 @@ export const CheckSide = ({
   const { t } = useTranslation('pms');
 
   const reset = () => {
-    onPaying(false);
     onExpand(false);
     onNew();
   };
@@ -164,8 +161,7 @@ export const CheckSide = ({
             check={active}
             quickNotes={outlet.quickNotes}
             busy={busy}
-            paying={paying}
-            onPaying={onPaying}
+            onPay={onPay}
             onSplit={onPick}
             onDone={reset}
           />

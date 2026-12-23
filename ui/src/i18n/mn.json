@@ -2754,5 +2754,9 @@
   "Stock below zero": "Үлдэгдэл хасах",
   "A sale left an outlet with less than none of a product in erxes, as when it sold while erxes could not be reached.": "Борлуулалтын дараа erxes-д цэгийн барааны үлдэгдэл хасах болсон, жишээ нь erxes-тэй холбогдож чадахгүй үед зарсан.",
   "Who manages the outlet": "Цэгийг удирддаг хүн",
-  "Stock": "Агуулах"
+  "Stock": "Агуулах",
+  "Keypad": "Тоон товчлуур",
+  "Delete the last digit": "Сүүлийн цифрийг устгах",
+  "pos-keypad-clear": "C · Арилгах",
+  "pos-pay-split": "Нэмээд үлдсэнийг өөр аргаар төлөх"
 }

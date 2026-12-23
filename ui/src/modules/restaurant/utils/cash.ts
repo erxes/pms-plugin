@@ -1,19 +1,19 @@
 import { toAmountInput } from 'erxes-ui';
 
-const STEPS = [1, 5, 10, 20, 50, 100];
+const STEPS = [1000, 5000, 10_000, 20_000];
 
 /**
- * The notes a guest is likely to hand over for `due` (major units): it rounded up to the next
- * note of a few sizes, 21 780 → 22 000, 25 000, 30 000, 40 000, 50 000, 100 000.
+ * The amounts a cashier taps instead of typing for `due` (major units): the exact amount, then it
+ * rounded up to the next 1 000, 5 000, 10 000 and 20 000, 23 500 → 24 000, 25 000, 30 000, 40 000.
+ * A bill under 1 000 scales the steps down with it, so a 4.50 dollar bill offers 5, 10 and 20.
  */
-export const cashSuggestions = (due: number) => {
+export const quickAmounts = (due: number) => {
   if (due <= 0) return [];
 
-  const unit = 10 ** Math.max(0, Math.floor(Math.log10(due)) - 1);
+  const scale = 10 ** Math.min(0, Math.floor(Math.log10(due)) - 3);
+  const rounded = STEPS.map((step) => Math.ceil(due / (step * scale)) * step * scale);
 
-  return [...new Set(STEPS.map((step) => Math.ceil(due / (unit * step)) * unit * step))].filter(
-    (value) => value > due,
-  );
+  return [due, ...new Set(rounded.filter((value) => value > due))];
 };
 
 /**

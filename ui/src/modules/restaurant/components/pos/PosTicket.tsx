@@ -1,6 +1,6 @@
 import { IconChefHat, IconDots } from '@tabler/icons-react';
-import { Button, Dialog, DropdownMenu, Kbd, cn, usePageHotkey } from 'erxes-ui';
-import { type ReactNode, type RefObject, useRef, useState } from 'react';
+import { Button, Dialog, DropdownMenu, Kbd, usePageHotkey } from 'erxes-ui';
+import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DetailAction } from '~/components/Actions.tsx';
 import { Money } from '~/components/Cells.tsx';
@@ -9,68 +9,9 @@ import { useCheckActions, useSendToKitchen } from '@/restaurant/components/Check
 import { useCheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { PosCheckHeader } from './PosCheckHeader.tsx';
-import { PosPayment } from './PosPayment.tsx';
 import { PosCartLines } from './PosCartLines.tsx';
+import { CheckTotals } from './PosReceipt.tsx';
 import { RoomCharge } from './RoomCharge.tsx';
-
-const Row = ({
-  label,
-  children,
-  strong,
-  className,
-}: {
-  label: string;
-  children: ReactNode;
-  strong?: boolean;
-  className?: string;
-}) => (
-  <p
-    className={cn(
-      'flex justify-between gap-2',
-      strong ? 'text-base font-semibold' : 'text-sm',
-      className,
-    )}
-  >
-    <span className={strong ? undefined : 'text-muted-foreground'}>{label}</span>
-    <span className="tabular-nums">{children}</span>
-  </p>
-);
-
-/** What the check comes to, read down to the total it is paid by. */
-const Totals = ({ check }: { check: CheckRecord }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="flex flex-col gap-1 border-t bg-muted/40 px-3 py-2.5">
-      <Row label={t('Subtotal')}>
-        <Money amount={check.subtotal} currency={check.currency} />
-      </Row>
-      {check.discount > 0 && (
-        <Row
-          label={
-            check.discountReason ? `${t('Discount')} · ${check.discountReason}` : t('Discount')
-          }
-          className="text-success"
-        >
-          −<Money amount={check.discount} currency={check.currency} />
-        </Row>
-      )}
-      {check.tax > 0 && (
-        <Row label={t('Tax')}>
-          <Money amount={check.tax} currency={check.currency} />
-        </Row>
-      )}
-      <Row label={t('Total')} strong>
-        <Money amount={check.due} currency={check.currency} />
-      </Row>
-      {check.paid !== null && (
-        <Row label={t('Paid')}>
-          <Money amount={check.paid} currency={check.currency} />
-        </Row>
-      )}
-    </div>
-  );
-};
 
 /** The check's other actions, each form in a dialog over the screen. */
 const More = ({ actions }: { actions: DetailAction[] }) => {
@@ -178,16 +119,15 @@ export const PosTicket = ({
   quickNotes,
   onSplit,
   busy,
-  paying,
-  onPaying,
+  onPay,
   onDone,
 }: {
   check: CheckRecord;
   quickNotes: string[];
   onSplit: (checkId: string) => void;
   busy: boolean;
-  paying: boolean;
-  onPaying: (paying: boolean) => void;
+  /** Opens the payment, which takes over the register. */
+  onPay: () => void;
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -202,13 +142,11 @@ export const PosTicket = ({
     when: () => Boolean(pay.current?.offsetParent && !pay.current.disabled),
   });
 
-  if (paying) return <PosPayment check={check} onClose={() => onPaying(false)} onDone={onDone} />;
-
   return (
     <section aria-label={t('Check')} className="flex min-h-0 flex-1 flex-col overflow-hidden">
       <PosCheckHeader check={check} edits={work ? edits : null} onNew={onDone} />
       <PosCartLines check={check} quickNotes={quickNotes} edits={work ? edits : null} />
-      <Totals check={check} />
+      <CheckTotals check={check} />
       {work && (
         <CheckoutActions
           check={check}
@@ -217,7 +155,7 @@ export const PosTicket = ({
           actions={actions}
           pay={pay}
           onSend={() => send.mutate({ id: check.id })}
-          onPay={() => onPaying(true)}
+          onPay={onPay}
           onDone={onDone}
         />
       )}

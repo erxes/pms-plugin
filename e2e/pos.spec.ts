@@ -1,6 +1,7 @@
 import { saves, showFloorPlan } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
+import { key, openTill, tender } from './till.ts';
 import type { Locator, Page } from '@playwright/test';
 
 const openFloor = async (page: Page) => {
@@ -54,13 +55,10 @@ const tapsFiveThenOne = async (page: Page, menu: Locator, ticket: Locator) => {
 };
 
 const payWithCash = async (page: Page) => {
-  const ticket = page.getByRole('region', { name: 'Чек' });
-  await ticket.getByRole('button', { name: /^Төлөх / }).click();
-
-  const pay = page.getByRole('complementary', { name: 'Чек', exact: true });
+  const pay = await openTill(page);
 
   await expectMongolian(pay);
-  await pay.getByRole('button', { name: '50,000 ₮' }).click();
+  await key(pay, '50000');
   await expect(pay).toContainText(/Буцаан өгөх хариулт\s*29,000\s*₮/);
   await expectAccessible(page);
   await saves(page, 'check/pay', pay.getByRole('button', { name: 'Төлбөр авах' }));
@@ -171,4 +169,56 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await expect
     .poll(async () => (await pms.folio.get({ id: paid?.folioId ?? '' })).status)
     .toBe('closed');
+});
+
+test('the till keys a 50 000 note for a 23 500 check, then splits it between a card and cash', async ({
+  page,
+  pms,
+  hotel,
+}) => {
+  const outlet = await pms.outlet.create({ propertyId: hotel.property.id, name: 'Ресторан' });
+  const dish = await pms.outlet.addItem({ outletId: outlet.id, name: 'Бууз', price: 23_500_00 });
+  const check = await pms.check.open({ outletId: outlet.id });
+
+  await pms.check.addLine({ checkId: check.id, itemId: dish.id });
+
+  const query = new URLSearchParams({
+    property: hotel.property.id,
+    outlet: outlet.id,
+    check: check.id,
+  });
+
+  await page.goto(`/pms/pos?${query}`);
+
+  const pay = await openTill(page);
+  // The check stays in sight beside the keypad while the money is counted.
+  const receipt = page.getByRole('complementary', { name: 'Баримт' });
+
+  await expect(receipt).toContainText('Бууз');
+  await expect(receipt).toContainText('23,500 ₮');
+
+  // A 50 000 note keyed on the pad: 26 500 back.
+  await key(pay, '50000');
+  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*26,500\s*₮/);
+
+  // The table changes its mind: 10 000 by card, then 20 000 in cash for the 13 500 left.
+  await tender(pay, 'Карт', '10000');
+  await expect(pay).toContainText(/Төлөх үлдэгдэл\s*13,500\s*₮/);
+  await tender(pay, 'Бэлэн мөнгө');
+  await key(pay, '20000');
+  await expect(pay).toContainText(/Буцаан өгөх хариулт\s*6,500\s*₮/);
+  await expectMongolian(page);
+  await expectAccessible(page);
+  await saves(page, 'check/pay', pay.getByRole('button', { name: 'Төлбөр авах' }));
+  await expect(pay).toContainText('Төлсөн');
+
+  const { folioId } = await pms.check.get({ id: check.id });
+  const { payments } = await pms.folio.get({ id: folioId ?? '' });
+
+  expect(payments.map(({ method, amount }) => ({ method, amount }))).toEqual(
+    expect.arrayContaining([
+      { method: 'card', amount: 10_000_00 },
+      { method: 'cash', amount: 13_500_00 },
+    ]),
+  );
 });

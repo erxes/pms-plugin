@@ -16,7 +16,9 @@ import type { CheckRecord } from '@/restaurant/types.ts';
 import { DoneStage } from './PayDone.tsx';
 import { Due } from './PayDue.tsx';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
-import { type Method, MethodPicker, type Tender, TenderEntry, TenderList } from './PayTender.tsx';
+import { KeyedEntry, type Method, MethodPicker, type Tender, TenderList } from './PayTender.tsx';
+import { PosReceipt } from './PosReceipt.tsx';
+import { keyedTender } from '@/restaurant/utils/pay.ts';
 
 /**
  * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
@@ -86,60 +88,12 @@ const QrStage = ({
   );
 };
 
-/** The tenders so far and, while some is left, the way and the amount of the next one. */
-const Tenders = ({
-  tendered,
-  onChange,
-  methods,
-  method,
-  onChoose,
-  left,
-  currency,
-}: {
-  tendered: Tender[];
-  onChange: (next: (now: Tender[]) => Tender[]) => void;
-  methods: Method[];
-  method: Method;
-  onChoose: (method: Method) => void;
-  left: number;
-  currency: string;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <>
-      <TenderList
-        tendered={tendered}
-        currency={currency}
-        onRemove={(id) => onChange((now) => now.filter((tender) => tender.id !== id))}
-      />
-      {left > 0 && (
-        <>
-          {tendered.length > 0 && (
-            <Due label={t('Left to pay')} amount={left} currency={currency} />
-          )}
-          <MethodPicker methods={methods} chosen={method} onChoose={onChoose} />
-          {method !== 'invoice' && (
-            <TenderEntry
-              key={`${method}-${left}`}
-              method={method}
-              left={left}
-              currency={currency}
-              onAdd={(tender) => onChange((now) => [...now, tender])}
-            />
-          )}
-        </>
-      )}
-    </>
-  );
-};
-
 /**
  * Takes the table's payment: cash, a card or more than one way, then what is left by QR code if
- * it is on. The check closes on its own folio, which closes once paid.
+ * it is on. The keypad holds the next tender: a part of the bill is added to the split, the rest
+ * takes the payment at once. The check closes on its own folio, which closes once paid.
  */
 const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) => {
-  const { t } = useTranslation('pms');
   const { recorded, online } = usePaymentMethods(check.propertyId);
 
   const gateways = useQuery(
@@ -147,71 +101,134 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   );
 
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
-  const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
+  const payment = usePayCheck(check);
 
-  const {
-    tendered,
-    setTendered,
-    owed,
-    left,
-    change,
-    asked,
-    paid,
-    busy,
-    error,
-    billedFolio,
-    paymentIds,
-    ...act
-  } = usePayCheck(check);
-
-  if (paid) {
+  if (payment.paid) {
     return (
       <DoneStage
         check={check}
-        change={change}
-        billedFolio={billedFolio}
-        paymentIds={paymentIds}
+        change={payment.change}
+        billedFolio={payment.billedFolio}
+        paymentIds={payment.paymentIds}
         onDone={onDone}
       />
     );
   }
 
-  if (asked) {
+  if (payment.asked) {
     return (
       <QrStage
-        asked={asked}
-        test={atTestGateway(gateways.data ?? [], asked.gatewayId)}
+        asked={payment.asked}
+        test={atTestGateway(gateways.data ?? [], payment.asked.gatewayId)}
         currency={check.currency}
-        onPaid={act.qrPaid}
-        onBack={act.qrBack}
+        onPaid={payment.qrPaid}
+        onBack={payment.qrBack}
       />
     );
   }
 
+  return <TenderStage check={check} methods={methods} payment={payment} />;
+};
+
+/** The keypad's amount as the next tender, once it is more than nothing and allowed. */
+const useKeyed = (method: Method, typed: string, left: number, currency: string) => {
+  const keyed =
+    method === 'invoice' ? null : { method, ...keyedTender(typed, method, left, currency) };
+
+  const usable = keyed && keyed.amount > 0 && !keyed.tooMuch ? keyed : null;
+
+  const tender = (): Tender[] =>
+    usable && left > 0
+      ? [
+          {
+            id: crypto.randomUUID(),
+            method: usable.method,
+            amount: usable.amount,
+            given: usable.given,
+          },
+        ]
+      : [];
+
+  return { keyed, usable, tender };
+};
+
+/** The tenders so far, the way and the amount of the next one, and the buttons that take them. */
+const TenderStage = ({
+  check,
+  methods,
+  payment,
+}: {
+  check: CheckRecord;
+  methods: Method[];
+  payment: ReturnType<typeof usePayCheck>;
+}) => {
+  const { t } = useTranslation('pms');
+  const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
+  const [typed, setTyped] = useState('');
+  const { tendered, setTendered, owed, left, change, busy, error } = payment;
+  const { keyed, usable, tender } = useKeyed(method, typed, left, check.currency);
+  const covers = left === 0 || usable?.amount === left;
+  const giving = change + (usable && left > 0 ? usable.given - usable.amount : 0);
+
+  const choose = (next: Method) => {
+    setMethod(next);
+    setTyped('');
+  };
+
   return (
     <div className="flex flex-col gap-4">
       <Due label={t('To pay')} amount={owed} currency={check.currency} />
-      <Tenders
+      <TenderList
         tendered={tendered}
-        onChange={setTendered}
-        methods={methods}
-        method={method}
-        onChoose={setMethod}
-        left={left}
         currency={check.currency}
+        onRemove={(id) => setTendered((now) => now.filter((one) => one.id !== id))}
       />
-      {change > 0 && (
-        <Due label={t('Change to give back')} amount={change} currency={check.currency} />
+      {left > 0 && (
+        <>
+          {tendered.length > 0 && (
+            <Due label={t('Left to pay')} amount={left} currency={check.currency} />
+          )}
+          <MethodPicker methods={methods} chosen={method} onChoose={choose} />
+          {keyed && (
+            <KeyedEntry
+              method={keyed.method}
+              typed={typed}
+              onTyped={setTyped}
+              left={left}
+              currency={check.currency}
+            />
+          )}
+        </>
+      )}
+      {giving > 0 && (
+        <Due label={t('Change to give back')} amount={giving} currency={check.currency} />
       )}
       <ErrorText error={error} />
       <ShiftNeeded error={error} propertyId={check.propertyId} />
-      {left === 0 && (
-        <Button disabled={busy} onClick={act.settle}>
+      {usable && !covers && (
+        <Button
+          variant="secondary"
+          disabled={busy}
+          onClick={() => {
+            setTendered((now) => [...now, ...tender()]);
+            setTyped('');
+          }}
+        >
+          {t('pos-pay-split', 'Add and pay the rest another way')}
+        </Button>
+      )}
+      {covers && method !== 'invoice' && (
+        <Button size="lg" disabled={busy} onClick={() => payment.settle(tender())}>
+          {t('Take the payment')}
+        </Button>
+      )}
+      {left === 0 && method === 'invoice' && (
+        <Button size="lg" disabled={busy} onClick={() => payment.settle([])}>
           {t('Take the payment')}
         </Button>
       )}
       {left > 0 && method === 'invoice' && (
-        <Button disabled={busy} onClick={act.askQr}>
+        <Button size="lg" disabled={busy} onClick={payment.askQr}>
           {t('Show the QR code')}
         </Button>
       )}
@@ -219,6 +236,10 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   );
 };
 
+/**
+ * The payment takes the whole register: the amount due, the ways to pay and the keypad on the
+ * left, the check being paid on the right, so the lines stay in sight while the money is counted.
+ */
 export const PosPayment = ({
   check,
   onClose,
@@ -231,22 +252,30 @@ export const PosPayment = ({
   const { t } = useTranslation('pms');
 
   return (
-    <>
-      <header className="flex items-center gap-2 border-b p-3">
-        <Button variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
-          <IconArrowLeft />
-        </Button>
-        <h2 className="text-base font-semibold">
-          {t('Pay {{check}}', {
-            check: check.tableName
-              ? t('Table {{table}}', { table: check.tableName })
-              : check.number,
-          })}
-        </h2>
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto p-4">
-        <Payer key={check.id} check={check} onDone={onDone} />
-      </div>
-    </>
+    <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
+      <section
+        aria-label={t('Payment')}
+        className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/30"
+      >
+        <header className="flex items-center gap-2 border-b bg-background p-3">
+          <Button variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
+            <IconArrowLeft />
+          </Button>
+          <h2 className="text-base font-semibold">
+            {t('Pay {{check}}', {
+              check: check.tableName
+                ? t('Table {{table}}', { table: check.tableName })
+                : check.number,
+            })}
+          </h2>
+        </header>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          <div className="mx-auto w-full max-w-md">
+            <Payer key={check.id} check={check} onDone={onDone} />
+          </div>
+        </div>
+      </section>
+      <PosReceipt check={check} className="hidden border-s lg:flex lg:w-96 lg:flex-none xl:w-112" />
+    </div>
   );
 };
