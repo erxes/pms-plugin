@@ -2,7 +2,8 @@ import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
+import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -25,7 +26,7 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group title={t('Arrivals')}>
+    <Section title={t('Arrivals')}>
       <div className="flex shrink-0 justify-end px-3 py-2">
         <ReportDownload
           name="arrivals"
@@ -69,7 +70,7 @@ const Stays = ({ stays, input }: { stays: Sales['stays']; input: Input }) => {
         <Figure label={t('New guests')} value={<Count value={stays.new} />} />
         <Figure label={t('Without a guest record')} value={<Count value={stays.walkIns} />} />
       </FigureGrid>
-    </Group>
+    </Section>
   );
 };
 
@@ -134,7 +135,7 @@ export const SalesReport = ({ input }: { input: Input }) => {
   return (
     <div className="flex flex-col gap-4">
       <Stays stays={report.data.stays} input={input} />
-      <Group title={t('By room type')}>
+      <Section title={t('By room type')}>
         <DataList
           rows={roomTypes}
           total={roomTotal}
@@ -150,9 +151,9 @@ export const SalesReport = ({ input }: { input: Input }) => {
           }}
           rowKey={(row) => row.roomTypeId}
         />
-      </Group>
+      </Section>
       <CategorySales input={input} />
-      <Group title={t('Money taken')}>
+      <Section title={t('Money taken')}>
         <DataList
           rows={payments}
           total={paid}
@@ -168,7 +169,7 @@ export const SalesReport = ({ input }: { input: Input }) => {
           }}
           rowKey={(row) => row.method}
         />
-      </Group>
+      </Section>
     </div>
   );
 };

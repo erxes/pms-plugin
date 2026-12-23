@@ -1,5 +1,5 @@
 import { IconAlertCircle, IconCheck } from '@tabler/icons-react';
-import { cn } from 'erxes-ui';
+import { Card, cn } from 'erxes-ui';
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 
@@ -23,7 +23,7 @@ const ProgressRing = ({ done, total }: { done: number; total: number }) => (
         strokeDashoffset={RING * (1 - done / total)}
       />
     </svg>
-    <span className="absolute inset-0 flex items-center justify-center text-xs font-bold">
+    <span className="absolute inset-0 flex items-center justify-center text-xs font-semibold">
       {Math.round((done / total) * 100)}%
     </span>
   </div>
@@ -32,8 +32,8 @@ const ProgressRing = ({ done, total }: { done: number; total: number }) => (
 const StepDot = ({ index, state }: { index: number; state: StepState }) => (
   <span
     className={cn(
-      'flex size-8 items-center justify-center rounded-full border-2 text-xs font-bold transition-colors',
-      state === 'done' && 'border-success bg-success text-white',
+      'flex size-8 items-center justify-center rounded-full border-2 text-xs font-semibold transition-colors',
+      state === 'done' && 'border-success bg-success/10 text-success-text',
       state === 'current' &&
         'border-primary bg-primary text-primary-foreground ring-4 ring-primary/20',
       state === 'issue' && 'border-destructive bg-background text-destructive-text',
@@ -148,14 +148,14 @@ export const FormStepper = ({
   };
 
   return (
-    <div className="overflow-hidden rounded-xl border bg-background shadow-xs">
-      <div className="flex items-center gap-4 bg-linear-to-r from-primary/10 via-primary/5 to-transparent p-4">
+    <Card className="overflow-hidden">
+      <div className="flex items-center gap-4 border-b p-4">
         <ProgressRing done={done} total={total} />
         <div className="min-w-0">
           <p className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
             {t('mto-step-of', 'Step {{step}} of {{count}}', { step: current + 1, count: total })}
           </p>
-          <h3 className="truncate text-base font-bold">{titles[current]}</h3>
+          <h3 className="truncate text-base font-semibold">{titles[current]}</h3>
           <p className="text-xs text-muted-foreground">
             {t('mto-steps-done', '{{count}} steps done', { count: done })}
           </p>
@@ -176,6 +176,6 @@ export const FormStepper = ({
           ))}
         </ol>
       </div>
-    </div>
+    </Card>
   );
 };

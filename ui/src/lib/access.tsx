@@ -1,6 +1,7 @@
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { IconAlertTriangle, IconArrowLeft, IconLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, buttonVariants, Empty } from 'erxes-ui';
+import { Button, buttonVariants } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -82,21 +83,16 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
   const navigate = useNavigate();
 
   return (
-    <Empty className="h-full">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconLock />
-        </Empty.Media>
-        <Empty.Title>{t('no-access-title', 'You can’t open {{page}}', { page })}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'no-access-description',
-            'Your role doesn’t include {{page}}. Ask an administrator to add it to your role.',
-            { page },
-          )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
+    <AreaEmpty
+      icon={IconLock}
+      title={t('no-access-title', 'You can’t open {{page}}', { page })}
+      hint={t(
+        'no-access-description',
+        'Your role doesn’t include {{page}}. Ask an administrator to add it to your role.',
+        { page },
+      )}
+      className="h-full"
+      action={
         <div className="flex gap-2">
           {hasHistory() && (
             <Button variant="outline" onClick={() => void navigate(-1)}>
@@ -108,8 +104,8 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
             {wayOut ? t('open-page', 'Open {{page}}', { page: wayOut.name }) : t('Go to home')}
           </Link>
         </div>
-      </Empty.Content>
-    </Empty>
+      }
+    />
   );
 };
 
@@ -136,30 +132,27 @@ const AccessFailed = () => {
   const { error, retry, retrying } = useAccess();
 
   return (
-    <Empty className="h-full">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconAlertTriangle />
-        </Empty.Media>
-        <Empty.Title>{t('access-failed', 'Couldn’t check what you can open')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'access-failed-description',
-            'Property management didn’t answer. Try again in a moment.',
+    <AreaEmpty
+      icon={IconAlertTriangle}
+      title={t('access-failed', 'Couldn’t check what you can open')}
+      hint={t(
+        'access-failed-description',
+        'Property management didn’t answer. Try again in a moment.',
+      )}
+      className="h-full"
+      action={
+        <>
+          <Button onClick={retry} disabled={retrying}>
+            {t('Retry')}
+          </Button>
+          {error && (
+            <p className="text-xs text-muted-foreground">
+              <ErrorMessage error={error} />
+            </p>
           )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <Button onClick={retry} disabled={retrying}>
-          {t('Retry')}
-        </Button>
-        {error && (
-          <p className="text-xs text-muted-foreground">
-            <ErrorMessage error={error} />
-          </p>
-        )}
-      </Empty.Content>
-    </Empty>
+        </>
+      }
+    />
   );
 };
 

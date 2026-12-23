@@ -9,6 +9,7 @@ import { Id } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '#/modules/access/scope.ts';
 import { accessibleProperties, accessOf } from '#/modules/access/services/access.ts';
+import { Narrow, searchList } from '#/modules/listFilter.ts';
 import { Tag, TagColor, TagName, tagColumns } from '../models/tags.ts';
 
 const nameTaken = (error: unknown): never => {
@@ -23,13 +24,13 @@ const listTags = reads(PERMISSIONS.reservationView)
   .route({
     summary: 'List labels available for reservations, by name, with how many of yours carry each',
   })
-  .input(z.object({}).default({}))
+  .input(z.object({ search: Narrow.shape.search }).default({}))
   .output(
     z.object({
       data: z.array(Tag.extend({ createdAt: z.date(), reservations: z.number().int() })),
     }),
   )
-  .handler(async ({ context: { tx, member } }) => {
+  .handler(async ({ input, context: { tx, member } }) => {
     const mine = accessibleProperties(await accessOf(tx, member), reservations.propertyId);
 
     return {
@@ -38,6 +39,7 @@ const listTags = reads(PERMISSIONS.reservationView)
         .from(tags)
         .leftJoin(reservationTags, eq(reservationTags.tagId, tags.id))
         .leftJoin(reservations, and(eq(reservations.id, reservationTags.reservationId), mine))
+        .where(searchList(input.search, [tags.name]))
         .groupBy(tags.id)
         .orderBy(sql`lower(${tags.name})`),
     };

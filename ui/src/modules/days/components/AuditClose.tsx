@@ -4,7 +4,7 @@ import { Button, Textarea, toast, useConfirm, useFormat } from 'erxes-ui';
 import { type SyntheticEvent, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
@@ -204,10 +204,7 @@ export const AuditClose = ({ propertyId, audit }: { propertyId: string; audit: A
   const latest = close !== null && close.day === audit.closedThrough;
 
   return (
-    <Group
-      title={audit.locked ? t('Day closed') : t('Day open')}
-      icon={audit.locked ? IconLock : IconLockOpen}
-    >
+    <Section title={audit.locked ? t('Day closed') : t('Day open')}>
       <div className="flex flex-col gap-3 p-4">
         <Status propertyId={propertyId} audit={audit} />
         {reopenAsked && <ReopenAsked asked={reopenAsked} />}
@@ -217,6 +214,6 @@ export const AuditClose = ({ propertyId, audit }: { propertyId: string; audit: A
             can('pms.day.reopen') && <ReopenForm propertyId={propertyId} close={close} />
           : !audit.locked && <RunAudit propertyId={propertyId} audit={audit} />}
       </div>
-    </Group>
+    </Section>
   );
 };

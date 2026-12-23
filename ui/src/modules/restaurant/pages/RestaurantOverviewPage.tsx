@@ -1,12 +1,5 @@
 import { addDays } from '@pms/api/dates';
-import {
-  IconCash,
-  IconCashRegister,
-  IconChartPie,
-  IconClock,
-  IconReceipt2,
-  IconUsers,
-} from '@tabler/icons-react';
+import { IconCashRegister, IconChartPie } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, Skeleton } from 'erxes-ui';
 import type { ReactNode } from 'react';
@@ -14,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DayBar } from '~/components/DayBar.tsx';
 import { Money } from '~/components/Cells.tsx';
-import { Figure, Metric } from '~/components/Figures.tsx';
+import { Metric } from '~/components/Figures.tsx';
 import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
@@ -67,18 +60,16 @@ const OpenNow = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Metric icon={IconClock}>
-      <Figure
-        label={t('Open now')}
-        value={summary.openChecks}
-        hint={
-          <>
-            {`${t('restaurant-open-total', 'Still to pay')} `}
-            <Money amount={summary.openTotal} currency={summary.currency} />
-          </>
-        }
-      />
-    </Metric>
+    <Metric
+      label={t('Open now')}
+      value={summary.openChecks}
+      hint={
+        <>
+          {`${t('restaurant-open-total', 'Still to pay')} `}
+          <Money amount={summary.openTotal} currency={summary.currency} />
+        </>
+      }
+    />
   );
 };
 
@@ -102,48 +93,42 @@ const Headline = ({
 
   return (
     <div className={today ? FIGURES : PAST_FIGURES}>
-      <Metric icon={IconCash}>
-        <Figure
-          label={t('Sales before tax')}
-          value={<Money amount={summary.sales} currency={currency} />}
-          hint={<Change now={summary.sales} before={before?.sales} />}
-        >
-          {summary.discounts > 0 && (
-            <Aside>
-              {`${t('Discounts')} `}
-              <Money amount={summary.discounts} currency={currency} />
-            </Aside>
+      <Metric
+        label={t('Sales before tax')}
+        value={<Money amount={summary.sales} currency={currency} />}
+        hint={<Change now={summary.sales} before={before?.sales} />}
+      >
+        {summary.discounts > 0 && (
+          <Aside>
+            {`${t('Discounts')} `}
+            <Money amount={summary.discounts} currency={currency} />
+          </Aside>
+        )}
+      </Metric>
+      <Metric
+        label={t('Closed checks')}
+        value={summary.checks}
+        hint={<Change now={summary.checks} before={before?.checks} />}
+      >
+        <Aside>
+          {`${t('Average check')} `}
+          <Money amount={average} currency={currency} />
+          {summary.voided > 0 && (
+            <span className="whitespace-nowrap">
+              {` · ${t('restaurant-voided-count', '{{count}} voided', { count: summary.voided })}`}
+            </span>
           )}
-        </Figure>
+        </Aside>
       </Metric>
-      <Metric icon={IconReceipt2}>
-        <Figure
-          label={t('Closed checks')}
-          value={summary.checks}
-          hint={<Change now={summary.checks} before={before?.checks} />}
-        >
-          <Aside>
-            {`${t('Average check')} `}
-            <Money amount={average} currency={currency} />
-            {summary.voided > 0 && (
-              <span className="whitespace-nowrap">
-                {` · ${t('restaurant-voided-count', '{{count}} voided', { count: summary.voided })}`}
-              </span>
-            )}
-          </Aside>
-        </Figure>
-      </Metric>
-      <Metric icon={IconUsers}>
-        <Figure
-          label={t('Covers')}
-          value={summary.covers}
-          hint={<Change now={summary.covers} before={before?.covers} />}
-        >
-          <Aside>
-            {`${t('Per guest')} `}
-            <Money amount={perCover} currency={currency} />
-          </Aside>
-        </Figure>
+      <Metric
+        label={t('Covers')}
+        value={summary.covers}
+        hint={<Change now={summary.covers} before={before?.covers} />}
+      >
+        <Aside>
+          {`${t('Per guest')} `}
+          <Money amount={perCover} currency={currency} />
+        </Aside>
       </Metric>
       {today && <OpenNow summary={summary} />}
     </div>

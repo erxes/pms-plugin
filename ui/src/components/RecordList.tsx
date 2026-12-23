@@ -1,9 +1,9 @@
+import { AreaEmpty } from './Blank.tsx';
 import { type Icon, IconExternalLink, IconInbox } from '@tabler/icons-react';
 import {
   Button,
   Combobox,
   Command,
-  Empty,
   ListFilterEmpty,
   Popover,
   RecordTable,
@@ -34,18 +34,14 @@ const EmptyList = ({ empty }: { empty: ListEmpty }) => {
   const PageIcon = page?.icon ?? IconInbox;
 
   return (
-    <Empty className="pointer-events-none absolute inset-x-0 top-10 bottom-0 justify-center">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <PageIcon />
-        </Empty.Media>
-        <Empty.Title>{empty.title}</Empty.Title>
-        <Empty.Description className="max-w-80">{empty.hint}</Empty.Description>
-      </Empty.Header>
-      {page?.action ? (
-        <Empty.Content className="pointer-events-auto">{page.action}</Empty.Content>
-      ) : null}
-    </Empty>
+    <AreaEmpty
+      icon={PageIcon}
+      title={empty.title}
+      hint={empty.hint}
+      // It lies over the table's empty body, so only its action takes the pointer.
+      className="pointer-events-none absolute inset-x-0 top-10 bottom-0 justify-center"
+      action={page?.action && <div className="pointer-events-auto">{page.action}</div>}
+    />
   );
 };
 

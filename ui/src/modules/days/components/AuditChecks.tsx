@@ -1,7 +1,7 @@
-import { IconAlertTriangle, IconCircleCheck, IconListCheck, IconLock } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck, IconLock } from '@tabler/icons-react';
 import { Badge, Button, useFormat, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useOpenRecordAction } from '~/lib/recordAction.ts';
 import { RECORDS } from '~/lib/records.ts';
@@ -142,7 +142,7 @@ export const AuditChecks = ({ checks }: { checks: Check[] }) => {
   const clear = checks.filter((check) => check.count === 0);
 
   return (
-    <Group title={t('Audit checks')} count={open.length || undefined} icon={IconListCheck}>
+    <Section title={withCount(t('Audit checks'), open.length || undefined)}>
       <ul className="divide-y">
         {[...open.filter((check) => check.blocks), ...open.filter((check) => !check.blocks)].map(
           (check) => (
@@ -151,6 +151,6 @@ export const AuditChecks = ({ checks }: { checks: Check[] }) => {
         )}
         {clear.length > 0 && <ClearChecks checks={clear} />}
       </ul>
-    </Group>
+    </Section>
   );
 };

@@ -27,7 +27,7 @@ export const BranchPicker = ({
         <span className="text-muted-foreground">
           {t('mto-branches-hint', 'Choose up to {{max}}.', { max: MAX_BRANCHES })}
         </span>
-        <span className="font-bold text-primary">
+        <span className="font-semibold text-primary-text tabular-nums">
           {value.length} / {MAX_BRANCHES}
         </span>
       </div>

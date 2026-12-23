@@ -1,9 +1,9 @@
-import { IconAlertTriangle, IconScale } from '@tabler/icons-react';
 import { Badge } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { useLabel } from '~/lib/format.ts';
-import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
+import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { useExceptionText } from '@/days/hooks/useAuditText.ts';
 import type { Audit } from '@/days/types.ts';
 
@@ -25,7 +25,7 @@ export const AuditExceptions = ({ audit }: { audit: Audit }) => {
   if (exceptions.length === 0 && listed.size > 0) return null;
 
   return (
-    <Group title={t('Exceptions')} count={exceptions.length || undefined} icon={IconAlertTriangle}>
+    <Section title={withCount(t('Exceptions'), exceptions.length || undefined)}>
       {exceptions.length === 0 ? (
         <p className="p-4 text-sm text-muted-foreground">
           {t('audit-no-exceptions', 'Nothing to report: the day reconciles.')}
@@ -48,7 +48,7 @@ export const AuditExceptions = ({ audit }: { audit: Audit }) => {
           ))}
         </ul>
       )}
-    </Group>
+    </Section>
   );
 };
 
@@ -69,7 +69,7 @@ export const AuditReconciliation = ({ audit }: { audit: Audit }) => {
   );
 
   return (
-    <Group title={t('Reconciliation')} icon={IconScale}>
+    <Section title={t('Reconciliation')}>
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-4">
         <Figure
           label={t('Room charges posted')}
@@ -100,6 +100,6 @@ export const AuditReconciliation = ({ audit }: { audit: Audit }) => {
           />
         ))}
       </FigureGrid>
-    </Group>
+    </Section>
   );
 };

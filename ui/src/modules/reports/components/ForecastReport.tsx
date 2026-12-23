@@ -5,7 +5,7 @@ import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money, Percent } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -197,7 +197,7 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
 
   return (
     <>
-      <Group title={t('Each night')}>
+      <Section title={t('Each night')}>
         <DataList
           rows={[{ ...forecast.total, day: 'total', isTotal: true }, ...days]}
           columns={dayColumnsOf(forecast.currency, t)}
@@ -212,8 +212,8 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
           }}
           rowKey={(row) => row.day}
         />
-      </Group>
-      <Group title={t('By room type')}>
+      </Section>
+      <Section title={t('By room type')}>
         <DataList
           rows={forecast.roomTypes}
           total={roomTypeTotal(forecast.roomTypes)}
@@ -229,7 +229,7 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
           }}
           rowKey={(row) => row.roomTypeId}
         />
-      </Group>
+      </Section>
     </>
   );
 };
@@ -238,7 +238,7 @@ const NothingAhead = ({ days }: { days: Days }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group title={t('Occupancy by day')}>
+    <Section title={t('Occupancy by day')}>
       <Blank
         icon={IconCalendarOff}
         title={t('forecast-nothing-booked', 'Nothing booked for these nights')}
@@ -248,7 +248,7 @@ const NothingAhead = ({ days }: { days: Days }) => {
           count: days,
         })}
       />
-    </Group>
+    </Section>
   );
 };
 

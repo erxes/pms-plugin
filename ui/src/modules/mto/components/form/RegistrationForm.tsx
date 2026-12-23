@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { toast } from 'erxes-ui';
+import { Section } from '~/components/Section.tsx';
 import { useAtom } from 'jotai';
 import { type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -249,26 +250,27 @@ export const RegistrationForm = ({
           onSelect={goTo}
         />
       </div>
-      <section className="flex flex-col gap-5 rounded-xl border bg-background p-5 shadow-xs">
-        <h3 className="text-lg leading-snug font-bold">{current.title}</h3>
-        {current.groups.map((group) => (
-          <AnswerGroup
-            key={group.key}
-            group={group}
-            showTitle={group.title.trim() !== current.title.trim()}
-            answers={draft.answers}
-            tools={tools}
-            onEdit={draft.onEdit}
-          />
-        ))}
-        {holdsBranches(current) && choseBranches(draft.answers, 'Yes') && (
-          <BranchPicker
-            branches={page.branches}
-            value={draft.branchIds}
-            onChange={draft.onBranches}
-          />
-        )}
-      </section>
+      <Section title={current.title}>
+        <div className="flex flex-col gap-5 p-4">
+          {current.groups.map((group) => (
+            <AnswerGroup
+              key={group.key}
+              group={group}
+              showTitle={group.title.trim() !== current.title.trim()}
+              answers={draft.answers}
+              tools={tools}
+              onEdit={draft.onEdit}
+            />
+          ))}
+          {holdsBranches(current) && choseBranches(draft.answers, 'Yes') && (
+            <BranchPicker
+              branches={page.branches}
+              value={draft.branchIds}
+              onChange={draft.onBranches}
+            />
+          )}
+        </div>
+      </Section>
       <StepFooter
         index={steps.current}
         last={steps.current === tabs.length - 1}

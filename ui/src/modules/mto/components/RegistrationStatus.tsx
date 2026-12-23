@@ -1,5 +1,6 @@
 import { IconExternalLink, IconPencil, IconRefresh } from '@tabler/icons-react';
-import { Button, buttonVariants, Card, cn, CopyText, useFormat } from 'erxes-ui';
+import { Button, buttonVariants, cn, CopyText, useFormat } from 'erxes-ui';
+import { Section } from '~/components/Section.tsx';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MtoRegistration } from '@/mto/hooks/useMto.ts';
@@ -86,9 +87,9 @@ const BankTransfer = ({
 
   return (
     <div className="grid gap-3 border-t pt-4">
-      <h4 className="font-semibold">
+      <h3 className="text-sm font-semibold">
         {renewing ? t('mto-renew', 'Renew the membership') : t('mto-transfer', 'Pay by transfer')}
-      </h4>
+      </h3>
       {amount > 0 && (
         <div className="flex items-center justify-between gap-4 rounded-lg bg-muted p-4">
           <span className="text-sm text-muted-foreground">
@@ -96,7 +97,7 @@ const BankTransfer = ({
               ? t('mto-annual-fee', 'Annual membership fee')
               : t('mto-membership-fee', 'Membership fee')}
           </span>
-          <span className="text-xl font-bold">
+          <span className="text-xl font-semibold tabular-nums">
             <Tugrik amount={amount} />
           </span>
         </div>
@@ -183,26 +184,6 @@ const StatusLine = ({ review }: { review: Review | null }) => {
   );
 };
 
-const StatusHeader = ({
-  refreshing,
-  onRefresh,
-}: {
-  refreshing: boolean;
-  onRefresh: () => void;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h3 className="text-lg font-bold">{t('mto-registration-status', 'Registration status')}</h3>
-      <Button variant="ghost" size="sm" disabled={refreshing} onClick={onRefresh}>
-        <IconRefresh />
-        {t('mto-refresh-status', 'Refresh status')}
-      </Button>
-    </div>
-  );
-};
-
 const Payment = ({
   review,
   bank,
@@ -222,6 +203,43 @@ const Payment = ({
   </>
 );
 
+/** When the registration went in, how long the membership runs and what it costs. */
+const StatusFacts = ({
+  page: { registration, review },
+  owing,
+  joining,
+}: {
+  page: MtoRegistration;
+  owing: boolean;
+  joining: number;
+}) => {
+  const { t } = useTranslation('pms');
+  const format = useFormat();
+
+  return (
+    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+      {review && (
+        <Fact label={t('mto-submitted-on', 'Sent on')}>{format.date(registration.createdAt)}</Fact>
+      )}
+      {review?.membershipValidUntil && (
+        <Fact label={t('mto-valid-until', 'Membership valid until')}>
+          {format.date(review.membershipValidUntil)}
+        </Fact>
+      )}
+      {(!review || !owing) && joining > 0 && (
+        <Fact label={t('mto-membership-fee', 'Membership fee')}>
+          <Tugrik amount={joining} />
+        </Fact>
+      )}
+      {review?.renewalFee !== null && review?.renewalFee !== undefined && (
+        <Fact label={t('mto-renewal-fee', 'Renewal fee')}>
+          <Tugrik amount={review.renewalFee} />
+        </Fact>
+      )}
+    </dl>
+  );
+};
+
 export const RegistrationStatus = ({
   page,
   refreshing,
@@ -234,7 +252,6 @@ export const RegistrationStatus = ({
   onFix?: () => void;
 }) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
   const { registration, review, fee, bank } = page;
   const owing = review?.status === 'payment_pending';
   const renewing = review?.status === 'expired' && fee !== null && !fee.oneTime;
@@ -253,48 +270,33 @@ export const RegistrationStatus = ({
 
   return (
     <div className="grid gap-4">
-      <Card>
-        <Card.Content>
-          <div className="grid gap-4">
-            <StatusHeader refreshing={refreshing} onRefresh={onRefresh} />
-            <StatusLine review={review} />
-            {review?.rejectionReason && (
-              <p className="text-sm whitespace-pre-wrap text-destructive-text">
-                {review.rejectionReason}
-              </p>
-            )}
-            {review?.status === 'rejected' && onFix && (
-              <Button className="justify-self-start" onClick={onFix}>
-                <IconPencil />
-                {t('mto-fix-resend', 'Fix and send again')}
-              </Button>
-            )}
-            <dl className="grid gap-3 text-sm sm:grid-cols-2">
-              {review && (
-                <Fact label={t('mto-submitted-on', 'Sent on')}>
-                  {format.date(registration.createdAt)}
-                </Fact>
-              )}
-              {review?.membershipValidUntil && (
-                <Fact label={t('mto-valid-until', 'Membership valid until')}>
-                  {format.date(review.membershipValidUntil)}
-                </Fact>
-              )}
-              {(!review || !owing) && joining > 0 && (
-                <Fact label={t('mto-membership-fee', 'Membership fee')}>
-                  <Tugrik amount={joining} />
-                </Fact>
-              )}
-              {review?.renewalFee !== null && review?.renewalFee !== undefined && (
-                <Fact label={t('mto-renewal-fee', 'Renewal fee')}>
-                  <Tugrik amount={review.renewalFee} />
-                </Fact>
-              )}
-            </dl>
-            {!approving && payment}
-          </div>
-        </Card.Content>
-      </Card>
+      <Section
+        title={t('mto-registration-status', 'Registration status')}
+        description={registration.companyName}
+        actions={
+          <Button variant="ghost" size="sm" disabled={refreshing} onClick={onRefresh}>
+            <IconRefresh />
+            {t('mto-refresh-status', 'Refresh status')}
+          </Button>
+        }
+      >
+        <div className="grid gap-4 p-4">
+          <StatusLine review={review} />
+          {review?.rejectionReason && (
+            <p className="text-sm whitespace-pre-wrap text-destructive-text">
+              {review.rejectionReason}
+            </p>
+          )}
+          {review?.status === 'rejected' && onFix && (
+            <Button className="justify-self-start" onClick={onFix}>
+              <IconPencil />
+              {t('mto-fix-resend', 'Fix and send again')}
+            </Button>
+          )}
+          <StatusFacts page={page} owing={owing} joining={joining} />
+          {!approving && payment}
+        </div>
+      </Section>
       {review && approving && <ApprovalSteps status={review.status} payment={payment} />}
     </div>
   );

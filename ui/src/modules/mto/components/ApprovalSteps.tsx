@@ -43,7 +43,7 @@ const Step = ({
         aria-hidden
         className={cn(
           'z-10 flex size-8 shrink-0 items-center justify-center rounded-full border-2',
-          state === 'done' && 'border-success bg-success text-white',
+          state === 'done' && 'border-success bg-success/10 text-success-text',
           state === 'current' &&
             'border-primary bg-primary text-primary-foreground ring-4 ring-primary/20',
           state === 'upcoming' && 'border-border bg-background text-muted-foreground',

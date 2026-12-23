@@ -1,11 +1,11 @@
-import { IconAlertTriangle, IconCircleCheck, IconListCheck } from '@tabler/icons-react';
+import { IconAlertTriangle, IconCircleCheck } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DayText } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { type Need, useAccess } from '~/lib/access.tsx';
 import type { Outputs } from '~/lib/api.ts';
@@ -187,8 +187,7 @@ export const Readiness = ({
   if (!always && roomTypes.length > 0 && !gaps.length) return null;
 
   return (
-    <Group
-      icon={IconListCheck}
+    <Section
       title={
         readiness.data.ready
           ? t('readiness-title-gaps', 'Not every room type can be booked')
@@ -211,6 +210,6 @@ export const Readiness = ({
         ))}
         {!readiness.data.ready && <PaymentSteps propertyId={propertyId} currency={currency} />}
       </ul>
-    </Group>
+    </Section>
   );
 };

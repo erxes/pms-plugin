@@ -1,7 +1,8 @@
 import type { ActiveProperty } from '~/components/Page.tsx';
 import { OpeningRooms } from './OpeningRooms.tsx';
 import { IconPlus } from '@tabler/icons-react';
-import { Button, Empty, useOpenRecord } from 'erxes-ui';
+import { Button, useOpenRecord } from 'erxes-ui';
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { useTranslation } from 'react-i18next';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -37,28 +38,24 @@ export const NoInventory = ({
   }
 
   return (
-    <Empty className="min-h-64 flex-1">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <Icon />
-        </Empty.Media>
-        <Empty.Title>{hasTypes ? t('No rooms yet') : t('No room types yet')}</Empty.Title>
-        <Empty.Description>
-          {!allowed
-            ? t('setup-ask-manager', 'A manager sets this up in Settings.')
-            : hasTypes
-              ? t(
-                  'calendar-add-rooms',
-                  'Add rooms to see them on the calendar and book their free nights.',
-                )
-              : t(
-                  'calendar-no-room-types',
-                  'The calendar lists the rooms of each room type. Add a room type, then its rooms.',
-                )}
-        </Empty.Description>
-      </Empty.Header>
-      {allowed && (
-        <Empty.Content>
+    <AreaEmpty
+      icon={Icon}
+      title={hasTypes ? t('No rooms yet') : t('No room types yet')}
+      hint={
+        !allowed
+          ? t('setup-ask-manager', 'A manager sets this up in Settings.')
+          : hasTypes
+            ? t(
+                'calendar-add-rooms',
+                'Add rooms to see them on the calendar and book their free nights.',
+              )
+            : t(
+                'calendar-no-room-types',
+                'The calendar lists the rooms of each room type. Add a room type, then its rooms.',
+              )
+      }
+      action={
+        allowed && (
           <Button
             onClick={() =>
               openNew(hasTypes ? RECORDS.room.type : RECORDS.roomType.type, {
@@ -69,8 +66,8 @@ export const NoInventory = ({
             <IconPlus />
             {hasTypes ? t('New room') : t('New room type')}
           </Button>
-        </Empty.Content>
-      )}
-    </Empty>
+        )
+      }
+    />
   );
 };

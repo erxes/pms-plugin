@@ -1,6 +1,6 @@
 import { cn, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { roomStateFill } from '~/modules/rooms/utils/roomStates.ts';
 import type { Outputs } from '~/lib/api.ts';
 import { useLabel } from '~/lib/format.ts';
@@ -21,7 +21,7 @@ export const RoomStates = ({ states }: { states: State[] }) => {
   const held = states.filter((state) => state.count > 0);
 
   return (
-    <Group title={t('Rooms today')}>
+    <Section title={t('Rooms today')}>
       <div className="@container flex flex-col gap-3 p-4">
         <div aria-hidden="true" className="flex h-4 gap-px overflow-hidden rounded-full bg-muted">
           {held.map((state) => (
@@ -40,6 +40,6 @@ export const RoomStates = ({ states }: { states: State[] }) => {
           ))}
         </ul>
       </div>
-    </Group>
+    </Section>
   );
 };

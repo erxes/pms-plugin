@@ -1,3 +1,4 @@
+import { Section } from '~/components/Section.tsx';
 import { Button, Select, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -101,72 +102,71 @@ const BankReconciliation = ({ property, range }: { property: ActiveProperty; ran
     useBankReconciliation(property, range);
 
   return (
-    <section
-      className="space-y-4 rounded-lg border bg-background p-4"
-      aria-label={t('Bank reconciliation')}
+    <Section
+      title={t('Bank reconciliation')}
+      description={t(
+        'bank-reconciliation-hint',
+        'Read the bank statement and record credits whose reference and amount match a reservation. Review the other credits here.',
+      )}
     >
-      <p className="text-sm text-muted-foreground">
-        {t(
-          'bank-reconciliation-hint',
-          'Read the bank statement and record credits whose reference and amount match a reservation. Review the other credits here.',
+      <div className="flex flex-col gap-4 p-4">
+        {!configured && (
+          <p className="text-sm">
+            {t(
+              'bank-reconciliation-account',
+              'Choose a supported bank account and turn on bank transfers in payment settings.',
+            )}{' '}
+            <Link
+              to={`/pms/settings/payments?property=${property.id}`}
+              className="text-primary underline"
+            >
+              {t('Payments')}
+            </Link>
+          </p>
         )}
-      </p>
-      {!configured && (
-        <p className="text-sm">
-          {t(
-            'bank-reconciliation-account',
-            'Choose a supported bank account and turn on bank transfers in payment settings.',
-          )}{' '}
-          <Link
-            to={`/pms/settings/payments?property=${property.id}`}
-            className="text-primary underline"
-          >
-            {t('Payments')}
-          </Link>
-        </p>
-      )}
-      {connections.data && active.length === 0 && (
-        <p className="text-sm">
-          {t(
-            'bank-reconciliation-connection',
-            'Connect this bank in Integrations to read its statement.',
-          )}{' '}
-          <Link to="/settings/integrations" className="text-primary underline">
-            {t('Integrations')}
-          </Link>
-        </p>
-      )}
-      {selected && (
-        <div className="flex flex-wrap items-center gap-2">
-          {active.length > 1 && (
-            <Select value={selected.id} onValueChange={(id) => setConnectionId(id ?? '')}>
-              <Select.Trigger aria-label={t('Bank')}>
-                <Select.Value>{selected.name}</Select.Value>
-              </Select.Trigger>
-              <Select.Content>
-                {active.map((connection) => (
-                  <Select.Item key={connection.id} value={connection.id}>
-                    {connection.name}
-                  </Select.Item>
-                ))}
-              </Select.Content>
-            </Select>
-          )}
-          <span className="text-sm tabular-nums">{property.bankAccountNumber}</span>
-          <Button
-            size="sm"
-            disabled={readOnly || reconciliation.isPending}
-            onClick={() => reconciliation.mutate(selected.id)}
-          >
-            {reconciliation.isPending ? t('Loading…') : t('Reconcile and record')}
-          </Button>
-        </div>
-      )}
-      <ErrorText error={connections.error ?? reconciliation.error} />
-      {reconciliation.data && (
-        <Exceptions result={reconciliation.data} currency={property.currency} />
-      )}
-    </section>
+        {connections.data && active.length === 0 && (
+          <p className="text-sm">
+            {t(
+              'bank-reconciliation-connection',
+              'Connect this bank in Integrations to read its statement.',
+            )}{' '}
+            <Link to="/settings/integrations" className="text-primary underline">
+              {t('Integrations')}
+            </Link>
+          </p>
+        )}
+        {selected && (
+          <div className="flex flex-wrap items-center gap-2">
+            {active.length > 1 && (
+              <Select value={selected.id} onValueChange={(id) => setConnectionId(id ?? '')}>
+                <Select.Trigger aria-label={t('Bank')}>
+                  <Select.Value>{selected.name}</Select.Value>
+                </Select.Trigger>
+                <Select.Content>
+                  {active.map((connection) => (
+                    <Select.Item key={connection.id} value={connection.id}>
+                      {connection.name}
+                    </Select.Item>
+                  ))}
+                </Select.Content>
+              </Select>
+            )}
+            <span className="text-sm tabular-nums">{property.bankAccountNumber}</span>
+            <Button
+              size="sm"
+              disabled={readOnly || reconciliation.isPending}
+              onClick={() => reconciliation.mutate(selected.id)}
+            >
+              {reconciliation.isPending ? t('Loading…') : t('Reconcile and record')}
+            </Button>
+          </div>
+        )}
+        <ErrorText error={connections.error ?? reconciliation.error} />
+        {reconciliation.data && (
+          <Exceptions result={reconciliation.data} currency={property.currency} />
+        )}
+      </div>
+    </Section>
   );
 };
 

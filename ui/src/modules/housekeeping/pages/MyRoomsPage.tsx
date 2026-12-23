@@ -1,3 +1,4 @@
+import { Section } from '~/components/Section.tsx';
 import {
   IconAlertTriangle,
   IconChecks,
@@ -6,7 +7,7 @@ import {
   IconUserCheck,
 } from '@tabler/icons-react';
 import { skipToken, useMutation, useInfiniteQuery } from '@tanstack/react-query';
-import { Badge, Button, Card, Skeleton } from 'erxes-ui';
+import { Badge, Button, Skeleton } from 'erxes-ui';
 import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaEmpty } from '~/components/Blank.tsx';
@@ -194,15 +195,10 @@ export const MyRoomsPage = () => {
               ([roomId, [first, ...rest]]) =>
                 first && (
                   <li key={roomId}>
-                    <Card className="min-w-0">
-                      <header className="border-b bg-muted/40 px-4 py-3">
-                        <h2 className="text-lg font-semibold tabular-nums">
-                          {t('Room {{number}}', { number: first.roomNumber })}
-                        </h2>
-                        <p className="text-sm text-muted-foreground">
-                          {first.roomTypeName} · {first.propertyName}
-                        </p>
-                      </header>
+                    <Section
+                      title={t('Room {{number}}', { number: first.roomNumber })}
+                      description={`${first.roomTypeName} · ${first.propertyName}`}
+                    >
                       <ul className="divide-y">
                         {[first, ...rest].map((task) => (
                           <li key={task.id}>
@@ -210,7 +206,7 @@ export const MyRoomsPage = () => {
                           </li>
                         ))}
                       </ul>
-                    </Card>
+                    </Section>
                   </li>
                 ),
             )}

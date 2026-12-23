@@ -3,7 +3,7 @@ import { ChartContainer, ChartTooltipContent, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Pie, PieChart, Tooltip } from 'recharts';
 import { Blank } from '~/components/Blank.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 
 export interface Slice {
   key: string;
@@ -159,7 +159,7 @@ export const Donut = ({
   const deductions = slices.filter((slice) => slice.value < 0);
 
   return (
-    <Group
+    <Section
       title={title}
       actions={
         slices.length > 0 && (
@@ -187,6 +187,6 @@ export const Donut = ({
       ) : (
         <Blank icon={empty.icon} title={empty.title} hint={empty.hint} />
       )}
-    </Group>
+    </Section>
   );
 };

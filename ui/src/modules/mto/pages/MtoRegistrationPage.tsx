@@ -24,7 +24,6 @@ const Waiting = () => (
 );
 
 const Registration = () => {
-  const { t } = useTranslation('pms');
   const registration = useMtoRegistration();
   const formRef = useRef<HTMLDivElement>(null);
   const page = registration.data;
@@ -42,17 +41,6 @@ const Registration = () => {
       )}
       {page && (
         <PageBody width="form">
-          <header className="grid gap-1 border-b pb-4">
-            <h2 className="text-xl font-bold wrap-break-word">
-              {page.registration.companyName ?? t('Membership registration')}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'mto-registration-subtitle',
-                'MTO membership: status, payment and registration form',
-              )}
-            </p>
-          </header>
           <RegistrationStatus
             page={page}
             refreshing={registration.isFetching}

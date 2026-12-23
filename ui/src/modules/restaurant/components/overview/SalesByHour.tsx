@@ -1,7 +1,7 @@
 import { ChartContainer, ChartLegendContent, ChartTooltipContent, cn } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DaySummary } from '@/restaurant/types.ts';
 
@@ -134,7 +134,7 @@ export const SalesByHour = ({ summary, before }: { summary: DaySummary; before?:
   const compare = before?.byHour.some((hour) => hour.sales > 0) ? before : undefined;
 
   return (
-    <Group
+    <Section
       title={title}
       actions={
         peak && (
@@ -156,6 +156,6 @@ export const SalesByHour = ({ summary, before }: { summary: DaySummary; before?:
           <HourBars title={title} summary={summary} before={compare} amount={amount} />
         </ChartContainer>
       </div>
-    </Group>
+    </Section>
   );
 };

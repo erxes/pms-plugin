@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import type { Inputs, Outputs } from '~/lib/api.ts';
 import { orpc } from '~/orpc.ts';
@@ -62,7 +62,7 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
   const { data } = report;
 
   return (
-    <Group title={t('Sales by product category')}>
+    <Section title={t('Sales by product category')}>
       <ErrorText error={report.error} />
       {report.isPending && <Skeleton className="h-24" />}
       {data && (
@@ -81,6 +81,6 @@ export const CategorySales = ({ input }: { input: Inputs['report']['categorySale
           rowKey={(row) => row.categoryId ?? row.kind ?? 'none'}
         />
       )}
-    </Group>
+    </Section>
   );
 };

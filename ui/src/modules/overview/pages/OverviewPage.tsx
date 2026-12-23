@@ -44,7 +44,7 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
         (hasRooms ? (
           <>
             <Readiness propertyId={property.id} currency={property.currency} />
-            <Headline overview={overview.data} propertyName={property.name} />
+            <Headline overview={overview.data} />
             <RoomTypeSales
               roomTypes={overview.data.roomTypes}
               to={

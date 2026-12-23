@@ -1,10 +1,9 @@
 import { TZDate } from '@date-fns/tz';
-import { IconToolsKitchen2 } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Skeleton, useFormat, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { GuestName } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section, SectionLink, withCount } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { hotelDay } from '~/lib/format.ts';
@@ -85,12 +84,13 @@ export const TableBookingsToday = ({
   const rows = bookings.data;
 
   return (
-    <Group
-      icon={IconToolsKitchen2}
-      title={t('table-bookings-today', 'Table bookings today')}
-      count={rows?.length}
-      to={`/pms/table-bookings${propertySearch(propertyId)}`}
-      linkLabel={t('table-bookings-open', 'Bookings')}
+    <Section
+      title={withCount(t('table-bookings-today', 'Table bookings today'), rows?.length)}
+      actions={
+        <SectionLink to={`/pms/table-bookings${propertySearch(propertyId)}`}>
+          {t('table-bookings-open', 'Bookings')}
+        </SectionLink>
+      }
     >
       {!rows ? (
         <Skeleton className="m-4 h-16" />
@@ -105,6 +105,6 @@ export const TableBookingsToday = ({
           {t('table-bookings-none-today', 'No table bookings today')}
         </p>
       )}
-    </Group>
+    </Section>
   );
 };

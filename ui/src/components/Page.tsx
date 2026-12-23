@@ -1,3 +1,4 @@
+import { AreaEmpty } from './Blank.tsx';
 import { IconBuilding, IconRefresh } from '@tabler/icons-react';
 import {
   AppBreadcrumb,
@@ -5,7 +6,6 @@ import {
   buttonVariants,
   cn,
   type Crumb,
-  Empty,
   PageContainer,
   PageHeader,
   ScrollArea,
@@ -151,22 +151,18 @@ export const ScopedPage = ({
         <ScopedPropertyContext value={property}>{children(property)}</ScopedPropertyContext>
       )}
       {!property && !loading && !error && (
-        <Empty className="flex-1">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <IconBuilding />
-            </Empty.Media>
-            <Empty.Title>{problem.title}</Empty.Title>
-            <Empty.Description>{problem.hint}</Empty.Description>
-          </Empty.Header>
-          {problem.toList && (
-            <Empty.Content>
+        <AreaEmpty
+          icon={IconBuilding}
+          title={problem.title}
+          hint={problem.hint}
+          action={
+            problem.toList && (
               <Link to="/pms" className={buttonVariants({ variant: 'default' })}>
                 {t('Properties')}
               </Link>
-            </Empty.Content>
-          )}
-        </Empty>
+            )
+          }
+        />
       )}
     </Page>
   );

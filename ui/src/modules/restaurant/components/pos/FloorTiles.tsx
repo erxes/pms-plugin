@@ -4,7 +4,7 @@ import { IconBellRinging, IconPaperBag, IconUsers } from '@tabler/icons-react';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, OutletTable } from '@/restaurant/types.ts';
 
@@ -111,9 +111,9 @@ export const Area = ({
   children: ReactNode;
 }) => (
   <section aria-label={name}>
-    <Group title={name} count={count}>
+    <Section title={withCount(name, count)}>
       <div className={GRID}>{children}</div>
-    </Group>
+    </Section>
   </section>
 );
 

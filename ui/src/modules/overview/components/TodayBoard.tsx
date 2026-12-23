@@ -8,7 +8,7 @@ import {
 import { ARRIVALS, DEPARTURES, OVERDUE } from '@/frontdesk/constants/queues.ts';
 import type { Board } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { NoteMark } from '~/components/NoteMark.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { propertySearch } from '~/lib/property.tsx';
@@ -30,9 +30,8 @@ const QueuePreview = ({
   const { t } = useTranslation('pms');
 
   return (
-    <Group
-      title={t(queue.name)}
-      count={rows?.length}
+    <Section
+      title={withCount(t(queue.name), rows?.length)}
       actions={
         rows && rows.length > PREVIEW_ROWS ? (
           <Link
@@ -63,7 +62,7 @@ const QueuePreview = ({
       ) : (
         <BookingListSkeleton />
       )}
-    </Group>
+    </Section>
   );
 };
 

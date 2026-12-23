@@ -2,6 +2,7 @@ import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Section } from '~/components/Section.tsx';
 import type { OpeningGroup } from '@/calendar/utils/openingInventory.ts';
 
 interface PreviewProps {
@@ -75,16 +76,17 @@ export const OpeningCalendarPreview = ({ groups, days, currency, today }: Previe
   const format = useFormat();
 
   return (
-    <section className="min-w-0 rounded-xl border bg-background">
-      <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-        <h3 className="text-sm font-semibold">{t('opening-preview', 'Room calendar preview')}</h3>
-        {currency && (
+    <Section
+      title={t('opening-preview', 'Room calendar preview')}
+      actions={
+        currency && (
           <span className="text-xs text-muted-foreground">
             {t('Per night')} · {currency}
           </span>
-        )}
-      </header>
-      <div className="overflow-x-auto rounded-b-xl">
+        )
+      }
+    >
+      <div className="overflow-x-auto">
         <table className="w-full border-collapse text-sm tabular-nums">
           <caption className="sr-only">{t('opening-preview', 'Room calendar preview')}</caption>
           <thead className="bg-sidebar">
@@ -115,6 +117,6 @@ export const OpeningCalendarPreview = ({ groups, days, currency, today }: Previe
           ))}
         </table>
       </div>
-    </section>
+    </Section>
   );
 };

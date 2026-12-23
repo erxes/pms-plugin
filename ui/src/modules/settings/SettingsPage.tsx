@@ -1,6 +1,7 @@
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { IconAlertTriangle, IconSettings } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { Button, Empty, Skeleton } from 'erxes-ui';
+import { Button, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
 import { Page, PageBody } from '~/components/Page.tsx';
@@ -39,24 +40,18 @@ const Failed = ({
   const { t } = useTranslation('pms');
 
   return (
-    <Empty className="flex-1">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconAlertTriangle />
-        </Empty.Media>
-        <Empty.Title>{t('settings-failed', 'Couldn’t load settings')}</Empty.Title>
-        <Empty.Description>
-          <ErrorMessage error={error} />
-        </Empty.Description>
-      </Empty.Header>
-      {retry && (
-        <Empty.Content>
+    <AreaEmpty
+      icon={IconAlertTriangle}
+      title={t('settings-failed', 'Couldn’t load settings')}
+      hint={<ErrorMessage error={error} />}
+      action={
+        retry && (
           <Button onClick={retry.run} disabled={retry.busy}>
             {t('Retry')}
           </Button>
-        </Empty.Content>
-      )}
-    </Empty>
+        )
+      }
+    />
   );
 };
 

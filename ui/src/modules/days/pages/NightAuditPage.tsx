@@ -1,16 +1,12 @@
-import {
-  IconAlertCircle,
-  IconCalendarExclamation,
-  IconChartBar,
-  IconMoonStars,
-} from '@tabler/icons-react';
+import { IconAlertCircle, IconCalendarExclamation, IconMoonStars } from '@tabler/icons-react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Alert, Button, Skeleton, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, DayText, Money, Percent } from '~/components/Cells.tsx';
+import { DateTimeText, Money, Percent } from '~/components/Cells.tsx';
 import { DayBar } from '~/components/DayBar.tsx';
-import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
+import { Figure, FigureGrid } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
 import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
@@ -31,7 +27,7 @@ const DayFigures = ({ audit }: { audit: Audit }) => {
   const money = (amount: number | null) => <Money amount={amount} currency={currency} />;
 
   return (
-    <Group title={t('audit-figures', 'The day in numbers')} icon={IconChartBar}>
+    <Section title={t('audit-figures', 'The day in numbers')}>
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-4 @5xl:grid-cols-6">
         <Figure label={t('Sold')} value={`${figures.sold} / ${figures.rooms}`} />
         <Figure label={t('Overstays')} value={figures.overstays} />
@@ -46,7 +42,7 @@ const DayFigures = ({ audit }: { audit: Audit }) => {
         <Figure label={t('Departures')} value={figures.departures} />
         <Figure label={t('No-show')} value={figures.noShows} />
       </FigureGrid>
-    </Group>
+    </Section>
   );
 };
 
@@ -59,9 +55,6 @@ const AuditDay = ({ audit, onPick }: { audit: Audit; onPick: (day: string) => vo
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <h1 className="text-2xl font-semibold tracking-tight">
-        <DayText value={audit.day} />
-      </h1>
       <DayBar
         day={audit.day}
         today={audit.nextDay}

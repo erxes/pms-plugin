@@ -4,7 +4,8 @@ import { Card, cn, listFilterQuery, useFormat } from 'erxes-ui';
 import { createSerializer } from 'nuqs';
 import { useTranslation } from 'react-i18next';
 import { Money, Percent } from '~/components/Cells.tsx';
-import { Figure, FigureGrid, Group, Meter } from '~/components/Figures.tsx';
+import { Figure, FigureGrid, Meter } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { OutstandingStats } from '~/modules/overview/components/OutstandingStats.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { propertySearch } from '~/lib/property.tsx';
@@ -17,25 +18,16 @@ interface Props {
   propertyId: string;
 }
 
-export const Headline = ({
-  overview,
-  propertyName,
-}: {
-  overview: Overview;
-  propertyName: string;
-}) => {
+export const Headline = ({ overview }: { overview: Overview }) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
   const { day, rates, currency, today } = overview;
 
   return (
     <>
-      <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h1 className="text-xl leading-tight font-semibold wrap-anywhere">{propertyName}</h1>
-        <time dateTime={today} className="text-sm text-muted-foreground">
-          {format.date(`${today}T00:00:00`)}
-        </time>
-      </header>
+      <time dateTime={today} className="text-sm text-muted-foreground">
+        {format.date(`${today}T00:00:00`)}
+      </time>
       <Card className="min-w-0 overflow-hidden">
         <div className={cn('grid grid-cols-2', rates && '@4xl:grid-cols-4')}>
           <div className="border-e bg-primary/5 px-4 py-3">
@@ -106,7 +98,7 @@ export const TodayFigures = ({ overview, propertyId }: Props) => {
   const desk = linkOf('front-desk', propertyId);
 
   return (
-    <Group title={t('Today')}>
+    <Section title={t('Today')}>
       <FigureGrid className="grid-cols-2 gap-x-3 gap-y-3 @5xl:grid-cols-3">
         <Figure
           label={
@@ -147,7 +139,7 @@ export const TodayFigures = ({ overview, propertyId }: Props) => {
           tone={overview.unassigned > 0 ? 'warning' : 'default'}
         />
       </FigureGrid>
-    </Group>
+    </Section>
   );
 };
 
@@ -157,7 +149,7 @@ export const Operations = ({ overview, propertyId }: Props) => {
   const { can } = useAccess();
 
   return (
-    <Group title={t('Operations')}>
+    <Section title={t('Operations')}>
       <FigureGrid className="grid-cols-2">
         <Figure
           label={t('Housekeeping open')}
@@ -187,6 +179,6 @@ export const Operations = ({ overview, propertyId }: Props) => {
           }
         />
       </FigureGrid>
-    </Group>
+    </Section>
   );
 };

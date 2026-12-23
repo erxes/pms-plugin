@@ -1,9 +1,8 @@
-import { IconBed } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Badge, Button, Skeleton, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money, NOT_AVAILABLE } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -118,7 +117,7 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
   );
 
   return (
-    <Group title={t('audit-nights', 'Room charges')} count={wrong || undefined} icon={IconBed}>
+    <Section title={withCount(t('audit-nights', 'Room charges'), wrong || undefined)}>
       <ErrorText error={nights.error} />
       {nights.isPending && <Skeleton className="m-4 h-16" />}
       {nights.data && rows.length === 0 && (
@@ -144,6 +143,6 @@ export const AuditNights = ({ propertyId, audit }: { propertyId: string; audit: 
           ))}
         </ul>
       )}
-    </Group>
+    </Section>
   );
 };
