@@ -153,10 +153,10 @@ export const ChannexKey = () => {
 
   if (account.error) return <ErrorText error={account.error} />;
 
-  if (account.data === undefined) return <Skeleton className="h-48 w-full max-w-2xl" />;
+  if (account.data === undefined) return <Skeleton className="h-48 w-full" />;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {account.data && <KeyState account={account.data} />}
       <KeyForm key={account.data?.id ?? 'none'} account={account.data} />
     </div>

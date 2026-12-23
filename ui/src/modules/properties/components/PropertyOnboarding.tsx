@@ -2,6 +2,7 @@ import { IconArrowRight, IconCheck } from '@tabler/icons-react';
 import { Button, Input, Label, useOpenRecord } from 'erxes-ui';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PageBody } from '~/components/Page.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { RECORDS } from '~/lib/records.ts';
 import type { PropertyDraft } from '@/properties/types/form.ts';
@@ -21,9 +22,9 @@ export const PropertyOnboarding = ({ draft, onChange }: PropertySetupProps) => {
 
   return (
     <div className="@container min-h-0 flex-1 overflow-y-auto">
-      <section className="flex min-h-full">
+      <PageBody width="form">
         <form
-          className="m-auto flex w-full max-w-xl flex-col gap-6 px-6 py-10 @3xl:px-10 @5xl:px-16"
+          className="flex flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
 
@@ -77,7 +78,7 @@ export const PropertyOnboarding = ({ draft, onChange }: PropertySetupProps) => {
             </p>
           </div>
         </form>
-      </section>
+      </PageBody>
     </div>
   );
 };

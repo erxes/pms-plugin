@@ -19,7 +19,7 @@ import type { RecordTableColumnDef, TListFilterField } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { AddButton, ListPage } from '~/components/ListPage.tsx';
-import { ErrorText } from '~/components/Page.tsx';
+import { ErrorText, PageBody } from '~/components/Page.tsx';
 import { column, CursorTable, moreColumn, NameCell, TextCell } from '~/components/RecordList.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -135,13 +135,13 @@ const HallCard = ({ hall, onOpen }: { hall: Hall; onOpen: () => void }) => {
 };
 
 const Cards = ({ halls, onOpen }: { halls: Hall[]; onOpen: (id: string) => void }) => (
-  <div className="min-h-0 flex-1 overflow-y-auto p-3">
+  <PageBody width="full" className="min-h-0 flex-1 overflow-y-auto">
     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
       {halls.map((hall) => (
         <HallCard key={hall.id} hall={hall} onOpen={() => onOpen(hall.id)} />
       ))}
     </div>
-  </div>
+  </PageBody>
 );
 
 /** Settings › Floor plans: every outlet's halls, as cards with their plan drawn or as a table. */

@@ -12,7 +12,7 @@ import { DateTimeText, DayText, Money, Percent } from '~/components/Cells.tsx';
 import { DayBar } from '~/components/DayBar.tsx';
 import { Figure, FigureGrid, Group } from '~/components/Figures.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import { AuditChecks } from '@/days/components/AuditChecks.tsx';
@@ -152,7 +152,7 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
   });
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 p-4 sm:p-6">
+    <PageBody width="wide" className="@container">
       <ErrorText error={audit.error} />
       {audit.isPending && <Skeleton className="h-56" />}
       {audit.data && (
@@ -175,7 +175,7 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
           {shiftsOn && <DayShifts propertyId={property.id} day={audit.data.day} />}
         </>
       )}
-    </div>
+    </PageBody>
   );
 };
 

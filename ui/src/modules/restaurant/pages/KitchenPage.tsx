@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AreaEmpty } from '~/components/Blank.tsx';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
@@ -160,7 +160,7 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
   ].toSorted((left, right) => left.at.getTime() - right.at.getTime());
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <PageBody width="full" className="min-h-0 flex-1 overflow-y-auto">
       <ErrorText error={tickets.error ?? rooms.error} />
       <PassFigures tickets={all} roomOrders={orders} now={now} />
       {queue.length ? (
@@ -184,7 +184,7 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
         refetchInterval={KITCHEN_REFRESH_MS}
         canWork={can('pms.kitchen.work')}
       />
-    </div>
+    </PageBody>
   );
 };
 

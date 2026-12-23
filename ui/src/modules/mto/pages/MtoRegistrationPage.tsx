@@ -2,7 +2,7 @@ import { IconFileCertificate } from '@tabler/icons-react';
 import { Spinner } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Page, PageContent } from '~/components/Page.tsx';
+import { Page, PageBody } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { MtoFailure, MtoNotConnected } from '@/mto/components/MtoNotice.tsx';
 import { RegistrationForm } from '@/mto/components/form/RegistrationForm.tsx';
@@ -41,7 +41,7 @@ const Registration = () => {
         />
       )}
       {page && (
-        <PageContent>
+        <PageBody width="form">
           <header className="grid gap-1 border-b pb-4">
             <h2 className="text-xl font-bold wrap-break-word">
               {page.registration.companyName ?? t('Membership registration')}
@@ -69,7 +69,7 @@ const Registration = () => {
               />
             </div>
           )}
-        </PageContent>
+        </PageBody>
       )}
     </>
   );

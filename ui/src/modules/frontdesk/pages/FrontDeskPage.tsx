@@ -5,7 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { DeskBoard } from '@/frontdesk/components/desk/DeskBoard.tsx';
 import { reservationAdd } from '@/reservations/components/booking/ReservationAdd.tsx';
 import { ShiftBar } from '@/shifts/components/ShiftBar.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 
@@ -19,10 +19,10 @@ const FrontDesk = ({ property }: { property: ActiveProperty }) => {
 
   if (!board.data) {
     return (
-      <div className="p-3">
+      <PageBody width="full">
         <ErrorText error={board.error} />
         {board.isPending && <RecordList.Skeleton rows={6} />}
-      </div>
+      </PageBody>
     );
   }
 

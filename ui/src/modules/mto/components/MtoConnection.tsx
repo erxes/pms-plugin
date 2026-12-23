@@ -158,10 +158,10 @@ export const MtoConnection = () => {
 
   if (link.error) return <ErrorText error={link.error} />;
 
-  if (link.data === undefined) return <Skeleton className="h-48 w-full max-w-2xl" />;
+  if (link.data === undefined) return <Skeleton className="h-48 w-full" />;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {link.data && <LinkState link={link.data} manages={allProperties} />}
       {allProperties && <CodeForm key={link.data?.id ?? 'none'} replacing={link.data !== null} />}
     </div>

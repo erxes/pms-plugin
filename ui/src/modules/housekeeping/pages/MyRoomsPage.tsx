@@ -11,7 +11,7 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { AreaEmpty } from '~/components/Blank.tsx';
 import { DateTimeText } from '~/components/Cells.tsx';
-import { Page, PageContent, ErrorText } from '~/components/Page.tsx';
+import { Page, PageBody, ErrorText } from '~/components/Page.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -178,7 +178,7 @@ export const MyRoomsPage = () => {
       crumbs={[{ label: t('My rooms') }]}
       actions={<RefreshButton queryKeys={[orpc.housekeeping.mine.key()]} />}
     >
-      <PageContent>
+      <PageBody width="wide">
         <ErrorText error={workplace.error ?? mine.error} />
         {(workplace.loading || mine.isLoading) && <Skeleton className="h-24" />}
         {mine.isSuccess && !items.length && (
@@ -225,7 +225,7 @@ export const MyRoomsPage = () => {
             {t('Show more')}
           </Button>
         )}
-      </PageContent>
+      </PageBody>
     </Page>
   );
 };

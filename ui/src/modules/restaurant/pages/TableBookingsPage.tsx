@@ -3,7 +3,7 @@ import { IconCalendarEvent, IconPlus } from '@tabler/icons-react';
 import { Button, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DayBar } from '~/components/DayBar.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useProperty } from '~/lib/property.tsx';
 import { momentOf } from '@/restaurant/components/bookings/bookingTime.ts';
@@ -28,7 +28,7 @@ const Bookings = ({ property }: { property: ActiveProperty }) => {
   if (!outlet) return <NoOutlets />;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+    <PageBody width="full" className="min-h-0 flex-1">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <DayBar {...days} />
         {can('pms.table_booking.manage') && (
@@ -49,7 +49,7 @@ const Bookings = ({ property }: { property: ActiveProperty }) => {
         )}
       </div>
       <BookingTimeline key={outlet.id} outlet={outlet} day={days.day} />
-    </div>
+    </PageBody>
   );
 };
 

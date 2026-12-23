@@ -3,7 +3,7 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button, Empty, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useParams } from 'react-router-dom';
-import { Page } from '~/components/Page.tsx';
+import { Page, PageBody } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useWorkplace } from '~/lib/property.tsx';
@@ -105,40 +105,39 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={crumbs}>
-      <div className="mx-auto w-full max-w-3xl px-4 pt-4 pb-6 sm:px-6 lg:pt-6">
-        <div className="flex min-w-0 flex-col gap-4">
-          {section.saves === 'instant' && (
-            <p className="text-sm text-muted-foreground">
-              {t('saves-at-once', 'Changes on this page save at once, with no Save button.')}
-            </p>
-          )}
-          {/* The pages that save at once, each drawn only while it is open. */}
-          {section.id === 'permissions' && <PermissionMatrix />}
-          {section.id === 'permissions' && <StaffAssignments />}
-          {section.id === 'website' && <WebsiteApi />}
-          {section.id === 'payments' && <PaymentsCard />}
-          {section.id === 'payments' && <BankTransferCard />}
-          {/* Kept on every page: what another page changed stays in the form until saved. */}
-          {settings.data ? (
-            // One form holds every page, so it is keyed by property alone: another property remounts it.
-            <SettingsForm
-              key={settingsFormKey(settings.data.propertyId, 'settings')}
-              settings={settings.data}
-              usage={usage.data}
-            />
-          ) : (
-            section.saves === 'form' && <Loading />
-          )}
-          {section.id === 'receipts' && <ReceiptPrinting />}
-          {/* Drawers and times save at once; they show once the saved settings turn shifts on. */}
-          {section.id === 'shifts' && settings.data?.cashShifts && can('pms.shift.manage') && (
-            <>
-              <DrawersList propertyId={propertyId} />
-              <ShiftPeriods propertyId={propertyId} />
-            </>
-          )}
-        </div>
-      </div>
+      {/* Permissions is a wide matrix of roles by rights, so it takes the whole width. */}
+      <PageBody width={section.id === 'permissions' ? 'full' : 'form'}>
+        {section.saves === 'instant' && (
+          <p className="text-sm text-muted-foreground">
+            {t('saves-at-once', 'Changes on this page save at once, with no Save button.')}
+          </p>
+        )}
+        {/* The pages that save at once, each drawn only while it is open. */}
+        {section.id === 'permissions' && <PermissionMatrix />}
+        {section.id === 'permissions' && <StaffAssignments />}
+        {section.id === 'website' && <WebsiteApi />}
+        {section.id === 'payments' && <PaymentsCard />}
+        {section.id === 'payments' && <BankTransferCard />}
+        {/* Kept on every page: what another page changed stays in the form until saved. */}
+        {settings.data ? (
+          // One form holds every page, so it is keyed by property alone: another property remounts it.
+          <SettingsForm
+            key={settingsFormKey(settings.data.propertyId, 'settings')}
+            settings={settings.data}
+            usage={usage.data}
+          />
+        ) : (
+          section.saves === 'form' && <Loading />
+        )}
+        {section.id === 'receipts' && <ReceiptPrinting />}
+        {/* Drawers and times save at once; they show once the saved settings turn shifts on. */}
+        {section.id === 'shifts' && settings.data?.cashShifts && can('pms.shift.manage') && (
+          <>
+            <DrawersList propertyId={propertyId} />
+            <ShiftPeriods propertyId={propertyId} />
+          </>
+        )}
+      </PageBody>
     </Page>
   );
 };

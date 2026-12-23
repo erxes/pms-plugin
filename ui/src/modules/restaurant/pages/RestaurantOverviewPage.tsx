@@ -15,7 +15,7 @@ import { Link } from 'react-router-dom';
 import { DayBar } from '~/components/DayBar.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { Figure, Metric } from '~/components/Figures.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
@@ -282,9 +282,9 @@ export const RestaurantOverviewPage = () => {
       }
     >
       {(property) => (
-        <div className="@container flex min-w-0 flex-col gap-4 p-4">
+        <PageBody width="wide" className="@container">
           <Overview key={property.id} property={property} day={day} today={today} />
-        </div>
+        </PageBody>
       )}
     </ScopedPage>
   );

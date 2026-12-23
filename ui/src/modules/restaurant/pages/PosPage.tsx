@@ -11,7 +11,7 @@ import { Button, buttonVariants, Skeleton } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
@@ -77,7 +77,7 @@ const Floor = ({
   );
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <PageBody width="full" className="min-h-0 flex-1 overflow-y-auto">
       <Button variant="outline" className="self-start" onClick={onBack}>
         <IconArrowLeft />
         {t('pos-back-to-register', 'Back to the register')}
@@ -98,7 +98,7 @@ const Floor = ({
           start.mutate({ outletId: outlet.id, tableId: seating?.table?.id ?? null, covers })
         }
       />
-    </div>
+    </PageBody>
   );
 };
 
