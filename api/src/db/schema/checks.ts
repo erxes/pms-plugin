@@ -40,6 +40,9 @@ export const checks = table(
     discountValue: integer().notNull().default(0),
     approvedReduction: money().notNull().default(0),
     discountReason: text().notNull().default(''),
+    /** Who gave the discount and when; empty while it has none. */
+    discountedBy: text(),
+    discountedAt: timestamp({ withTimezone: true }),
     status: text({ enum: CHECK_STATUSES }).notNull().default('open'),
     reservationId: text(),
     folioId: text(),
@@ -52,6 +55,7 @@ export const checks = table(
     uniqueIndex('pms_checks_org_property_number_key').on(t.orgId, t.propertyId, t.number),
     index('pms_checks_org_property_idx').on(t.orgId, t.propertyId, t.status, t.createdAt.desc()),
     unique('pms_checks_org_id_key').on(t.orgId, t.id),
+    index('pms_checks_org_property_closed_idx').on(t.orgId, t.propertyId, t.closedAt),
     foreignKey({
       name: 'pms_checks_property_fk',
       columns: [t.orgId, t.propertyId],
@@ -133,6 +137,35 @@ export const checkLines = table(
       name: 'pms_check_lines_item_fk',
       columns: [t.orgId, t.itemId],
       foreignColumns: [outletItems.orgId, outletItems.id],
+    }),
+  ],
+);
+
+/**
+ * A line taken off a check, kept so the restaurant's voids report shows what was removed, by whom
+ * and why. A line the kitchen had not been sent is removed with no reason.
+ */
+export const checkLineRemovals = table(
+  'check_line_removals',
+  {
+    ...base(),
+    propertyId: text().notNull(),
+    checkId: text().notNull(),
+    productId: text().notNull(),
+    name: text().notNull(),
+    quantity: integer().notNull(),
+    unitPrice: money().notNull(),
+    sentAt: timestamp({ withTimezone: true }),
+    removedBy: text().notNull(),
+    removedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    reason: text().notNull().default(''),
+  },
+  (t) => [
+    index('pms_check_line_removals_org_property_idx').on(t.orgId, t.propertyId, t.removedAt),
+    foreignKey({
+      name: 'pms_check_line_removals_check_fk',
+      columns: [t.orgId, t.checkId],
+      foreignColumns: [checks.orgId, checks.id],
     }),
   ],
 );

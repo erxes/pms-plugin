@@ -484,6 +484,13 @@
       "when": 1797782114833,
       "tag": "0068_stock_places",
       "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1798056365297,
+      "tag": "0069_check_line_removals",
+      "breakpoints": true
     }
   ]
 }
