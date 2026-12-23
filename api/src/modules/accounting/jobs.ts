@@ -161,7 +161,7 @@ const reasonOf = async (response: Response) => {
 
 /** The member can install the plugin or approve it; until then the cron asks again. */
 const waiting = (error: unknown) => {
-  if (!(error instanceof PluginCallError) && !Refusal.safeParse(error).success) throw error;
+  if (!(error instanceof PluginCallError)) throw error;
 
   logger.warn({ err: error }, 'accounting not reachable, posting waits');
 

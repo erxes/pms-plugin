@@ -1,4 +1,10 @@
-import { IconExternalLink, IconFileAlert, IconFileText, IconHash } from '@tabler/icons-react';
+import {
+  IconArrowsExchange,
+  IconExternalLink,
+  IconFileAlert,
+  IconFileText,
+  IconHash,
+} from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, type RecordTableColumnDef } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
@@ -6,17 +12,11 @@ import { Link } from 'react-router-dom';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { ListPage } from '~/components/ListPage.tsx';
 import { column, CursorTable, TextCell } from '~/components/RecordList.tsx';
+import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
 
-interface Posting {
-  id: string;
-  docType: 'folio_day' | 'folio_payment' | 'folio_refund';
-  docId: string;
-  version: number;
-  reason: string;
-  updatedAt: Date;
-}
+type Posting = Outputs['accounting']['refused']['items'][number];
 
 const useColumns = (): RecordTableColumnDef<Posting>[] => {
   const { t } = useTranslation('pms');
@@ -27,9 +27,20 @@ const useColumns = (): RecordTableColumnDef<Posting>[] => {
     folio_refund: t('posting-folio-refund', 'Refund'),
   };
 
+  const operations: Record<Posting['operation'], string> = {
+    sales: t('posting-sale', 'Sale'),
+    advanceIn: t('posting-advance-in', 'Money in'),
+    advanceOut: t('posting-advance-out', 'Money out'),
+  };
+
   return [
     column<Posting>('docType', t('Document'), IconFileText, 180, (row) => (
       <TextCell>{types[row.docType]}</TextCell>
+    )),
+    column<Posting>('operation', t('Action'), IconArrowsExchange, 220, (row) => (
+      <TextCell>
+        {row.cancel ? `${operations[row.operation]} · ${t('Cancel')}` : operations[row.operation]}
+      </TextCell>
     )),
     column<Posting>('reason', t('Reason'), IconFileAlert, 420, (row) => (
       <TextCell>{row.reason}</TextCell>
@@ -48,11 +59,6 @@ const useColumns = (): RecordTableColumnDef<Posting>[] => {
 export const AccountingRefused = () => {
   const { t } = useTranslation('pms');
   const list = useQuery(orpc.accounting.refused.queryOptions({}));
-
-  const rows = (list.data?.items ?? []).map((item) => ({
-    ...item,
-    id: `${item.docType}:${item.docId}`,
-  }));
 
   return (
     <ListPage
@@ -76,7 +82,7 @@ export const AccountingRefused = () => {
       <CursorTable
         tableId="pms_accounting_refused"
         columns={useColumns()}
-        rows={rows}
+        rows={list.data?.items ?? []}
         loading={list.isPending}
         error={list.error}
         empty={{

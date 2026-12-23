@@ -77,7 +77,7 @@ import { checkOutQuote } from '#/modules/stays/services/checkOutQuote.ts';
 import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
 import { waitingProcedures } from '#/modules/waiting/procedures/waiting.ts';
 import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
-import { refused } from '#/modules/accounting/procedures/refused.ts';
+import { accountingProcedures } from '#/modules/accounting/procedures/refused.ts';
 
 export const router = {
   settings: settingsProcedures,
@@ -151,7 +151,7 @@ export const router = {
   channelListing: listingProcedures,
   mto: mtoProcedures,
   audit: auditProcedures,
-  accounting: { refused },
+  accounting: accountingProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

@@ -616,6 +616,7 @@ which uses the email or phone core has for them.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
 - Tips on a check.
+- Sending a posting Accounting refused again by hand: it is resent only when its document changes.
 - Deleting a room type or a rate plan (they are made inactive).
 
 ### Audit storage and access

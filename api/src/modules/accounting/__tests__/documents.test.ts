@@ -107,6 +107,7 @@ describe('taxes and dates of PMS postings', () => {
     const payment = await client.payment.record({ folioId: folio.id, method: 'cash', amount: 500 });
     await client.payment.refundRecorded({ paymentId: payment.id, amount: 100, reason: 'Excess' });
 
+    // No procedure ages a payment or queues it again, so the database is written directly.
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(Date.now() + 3 * 86_400_000);
     await withOrg(org, async (tx) => {
