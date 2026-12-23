@@ -6,6 +6,7 @@ import { Button, Collapsible, useFormat, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money, Stay, YesNo } from '~/components/Cells.tsx';
 import { DetailRow, DetailSection } from '~/components/Panel.tsx';
+import { Section } from '~/components/Section.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { shownStatus } from '@/reservations/utils/holdStatus.ts';
 import type { ReservationDetail } from '~/lib/api.ts';
@@ -144,35 +145,37 @@ const StayOverview = ({ reservation }: { reservation: ReservationDetail }) => {
   });
 
   return (
-    <div className="mx-3 mt-2 rounded-md border bg-muted/20">
-      <DetailSection title={t('Stay')}>
-        <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
-          <CustomerName id={reservation.guestId} name={reservation.guestName} />
-        </DetailRow>
-        <DetailRow label={t('Dates')} icon={FIELD_ICONS.date}>
-          <Stay checkIn={checkIn} checkOut={checkOut} />
-          <span className="text-xs text-muted-foreground">
-            {t('Nights')} {format.number(daysBetween(checkIn, checkOut))}
-          </span>
-        </DetailRow>
-        <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
-          <span className="flex min-w-0 flex-col gap-0.5">
-            <span className="flex flex-wrap items-center gap-1.5">
-              <span className="font-medium">{roomNumber ?? t('Not assigned')}</span>
-              {room.data && <StatusBadge status={room.data.state} />}
-            </span>
-            <span className="text-xs text-muted-foreground">{reservation.roomTypeName}</span>
-          </span>
-        </DetailRow>
-        <Balance folio={reservation.folio} />
-        {specialRequests && (
-          <DetailRow label={t('Requests')} icon={FIELD_ICONS.priority}>
-            <span className="rounded-xs border-s-2 border-warning bg-warning/10 px-2 py-1 whitespace-pre-wrap">
-              {specialRequests}
+    <div className="mx-3 mt-2">
+      <Section title={t('Stay')}>
+        <div className="flex min-w-0 flex-col px-3 py-2">
+          <DetailRow label={t('Guest')} icon={FIELD_ICONS.guests}>
+            <CustomerName id={reservation.guestId} name={reservation.guestName} />
+          </DetailRow>
+          <DetailRow label={t('Dates')} icon={FIELD_ICONS.date}>
+            <Stay checkIn={checkIn} checkOut={checkOut} />
+            <span className="text-xs text-muted-foreground">
+              {t('Nights')} {format.number(daysBetween(checkIn, checkOut))}
             </span>
           </DetailRow>
-        )}
-      </DetailSection>
+          <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
+            <span className="flex min-w-0 flex-col gap-0.5">
+              <span className="flex flex-wrap items-center gap-1.5">
+                <span className="font-medium">{roomNumber ?? t('Not assigned')}</span>
+                {room.data && <StatusBadge status={room.data.state} />}
+              </span>
+              <span className="text-xs text-muted-foreground">{reservation.roomTypeName}</span>
+            </span>
+          </DetailRow>
+          <Balance folio={reservation.folio} />
+          {specialRequests && (
+            <DetailRow label={t('Requests')} icon={FIELD_ICONS.priority}>
+              <span className="rounded-xs border-s-2 border-warning bg-warning/10 px-2 py-1 whitespace-pre-wrap">
+                {specialRequests}
+              </span>
+            </DetailRow>
+          )}
+        </div>
+      </Section>
     </div>
   );
 };

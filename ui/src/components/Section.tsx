@@ -1,5 +1,4 @@
-import { IconArrowRight } from '@tabler/icons-react';
-import { buttonVariants, Card } from 'erxes-ui';
+import { Card } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -30,19 +29,26 @@ export const Section = ({
   </Card>
 );
 
-/** A section's link to the page it summarises, such as a report or the whole queue. */
+/**
+ * A section's link to the page it summarises, such as a report or the whole queue: a plain text
+ * link, as core's dashboards have it. `label` names where it goes, since the short text that shows,
+ * such as "Details", repeats on every section.
+ */
 export const SectionLink = ({
   to,
   label,
   children,
 }: {
   to: string;
-  /** Names the link for a screen reader when its text alone, such as "View all", is not enough. */
-  label?: string;
+  label: string;
   children: ReactNode;
 }) => (
-  <Link to={to} aria-label={label} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-    {children} <IconArrowRight />
+  <Link
+    to={to}
+    aria-label={label}
+    className="shrink-0 rounded-sm text-xs font-medium text-primary-text underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+  >
+    {children}
   </Link>
 );
 

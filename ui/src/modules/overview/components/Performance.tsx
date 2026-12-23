@@ -30,7 +30,16 @@ const TodayBreakdown = ({
       {types?.length ? (
         <Section
           title={t('Occupancy by room type')}
-          actions={<SectionLink to={section('sales')}>{t('Details')}</SectionLink>}
+          actions={
+            <SectionLink
+              to={section('sales')}
+              label={t('overview-open-report', 'Open the {{report}} report', {
+                report: t('Sales'),
+              })}
+            >
+              {t('Details')}
+            </SectionLink>
+          }
         >
           <dl className="divide-y px-4">
             {types.map((type) => (
@@ -47,7 +56,16 @@ const TodayBreakdown = ({
       {summary && (
         <Section
           title={t('Today’s arrivals by channel')}
-          actions={<SectionLink to={section('channels')}>{t('Details')}</SectionLink>}
+          actions={
+            <SectionLink
+              to={section('channels')}
+              label={t('overview-open-report', 'Open the {{report}} report', {
+                report: t('Channels'),
+              })}
+            >
+              {t('Details')}
+            </SectionLink>
+          }
         >
           {summary.channels.length ? (
             <dl className="divide-y px-4">
@@ -90,7 +108,14 @@ const NextNights = ({ ahead, to }: { ahead: Outputs['report']['forecast']; to: s
   return (
     <Section
       title={t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count: 7 })}
-      actions={<SectionLink to={to}>{t('Details')}</SectionLink>}
+      actions={
+        <SectionLink
+          to={to}
+          label={t('overview-open-report', 'Open the {{report}} report', { report: t('Forecast') })}
+        >
+          {t('Details')}
+        </SectionLink>
+      }
     >
       <FigureGrid className="grid-cols-2 @3xl:grid-cols-3">
         <Figure label={t('Room nights sold')} to={to} value={format.number(ahead.total.sold)} />
@@ -131,7 +156,16 @@ export const Performance = ({ propertyId, today }: { propertyId: string; today: 
       {summary.data && sales.data && (
         <Section
           title={t('Today’s performance')}
-          actions={<SectionLink to={section('overview')}>{t('Details')}</SectionLink>}
+          actions={
+            <SectionLink
+              to={section('overview')}
+              label={t('overview-open-report', 'Open the {{report}} report', {
+                report: t('Overview'),
+              })}
+            >
+              {t('Details')}
+            </SectionLink>
+          }
         >
           <FigureGrid className="grid-cols-2 @3xl:grid-cols-4">
             <Figure

@@ -87,7 +87,10 @@ export const TableBookingsToday = ({
     <Section
       title={withCount(t('table-bookings-today', 'Table bookings today'), rows?.length)}
       actions={
-        <SectionLink to={`/pms/table-bookings${propertySearch(propertyId)}`}>
+        <SectionLink
+          to={`/pms/table-bookings${propertySearch(propertyId)}`}
+          label={t('open-page', 'Open {{page}}', { page: t('Table bookings') })}
+        >
           {t('table-bookings-open', 'Bookings')}
         </SectionLink>
       }

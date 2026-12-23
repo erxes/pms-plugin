@@ -35,13 +35,18 @@ export const PropertyCalendar = ({ property }: { property: ActiveProperty }) => 
       />
       {grid.data &&
       !(grid.data.rooms.length || grid.data.reservations.length || grid.data.holds.length) ? (
-        // Setting up the first rooms is a page of its own, at its own width.
-        <NoInventory
-          property={property}
-          days={nights}
-          today={today}
-          hasTypes={Boolean(grid.data.roomTypes.length)}
-        />
+        // Setting up the first rooms is a page of its own, at the dashboard width, and scrolls.
+        <div className="@container min-h-0 flex-1 overflow-y-auto">
+          <PageBody width="wide" className="min-h-full">
+            <ErrorText error={grid.error} />
+            <NoInventory
+              property={property}
+              days={nights}
+              today={today}
+              hasTypes={Boolean(grid.data.roomTypes.length)}
+            />
+          </PageBody>
+        </div>
       ) : (
         <PageBody width="full" className="min-h-0 flex-1">
           <ErrorText error={grid.error} />

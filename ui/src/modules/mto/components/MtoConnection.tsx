@@ -5,6 +5,7 @@ import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, NOT_AVAILABLE } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { Section } from '~/components/Section.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import type { CodeValues } from '@/mto/forms/codeSchema.ts';
@@ -125,22 +126,27 @@ const LinkState = ({ link, manages }: { link: MtoLink; manages: boolean }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border px-3 py-3">
-      <Fact label={t('mto-member', 'Member')}>{link.memberName || NOT_AVAILABLE}</Fact>
-      <Fact label={t('Status')}>
-        <StatusBadge link={link} />
-      </Fact>
-      <Fact label={t('mto-last-sent', 'Last sent')}>
-        {link.lastPushedAt ? <DateTimeText value={link.lastPushedAt} /> : t('mto-never', 'Not yet')}
-      </Fact>
-      {link.lastError && (
-        <p role="alert" className="flex gap-2 text-xs text-warning-text">
-          <IconAlertTriangle className="size-4 flex-none" />
-          {link.lastError}
-        </p>
-      )}
-      {manages && <Actions />}
-    </div>
+    <Section title={t('Connection')} actions={manages && <Actions />}>
+      <div className="flex flex-col gap-3 p-4">
+        <Fact label={t('mto-member', 'Member')}>{link.memberName || NOT_AVAILABLE}</Fact>
+        <Fact label={t('Status')}>
+          <StatusBadge link={link} />
+        </Fact>
+        <Fact label={t('mto-last-sent', 'Last sent')}>
+          {link.lastPushedAt ? (
+            <DateTimeText value={link.lastPushedAt} />
+          ) : (
+            t('mto-never', 'Not yet')
+          )}
+        </Fact>
+        {link.lastError && (
+          <p role="alert" className="flex gap-2 text-xs text-warning-text">
+            <IconAlertTriangle className="size-4 flex-none" />
+            {link.lastError}
+          </p>
+        )}
+      </div>
+    </Section>
   );
 };
 

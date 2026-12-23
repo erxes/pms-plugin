@@ -19,7 +19,16 @@ export const RoomTypeSales = ({
   return (
     <Section
       title={t('Rooms sold by room type')}
-      actions={to && <SectionLink to={to}>{t('Details')}</SectionLink>}
+      actions={
+        to && (
+          <SectionLink
+            to={to}
+            label={t('overview-open-report', 'Open the {{report}} report', { report: t('Sales') })}
+          >
+            {t('Details')}
+          </SectionLink>
+        )
+      }
     >
       <ul className="grid gap-3 px-4 py-3 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
         {roomTypes.map((type) => (
