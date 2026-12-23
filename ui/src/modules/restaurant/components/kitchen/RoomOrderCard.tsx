@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, useOpenRecord } from 'erxes-ui';
+import { Button, Card, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
@@ -61,28 +61,29 @@ export const RoomOrderCard = ({
     : order.reservationNumber;
 
   return (
-    <article
-      aria-label={room}
-      className="flex flex-col gap-2 rounded-lg border border-t-4 bg-background p-3 shadow-xs"
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="text-sm font-semibold">{room}</h2>
-          <p className="text-xs text-muted-foreground">
-            {t('Room service')} · {order.reservationNumber}
+    <article aria-label={room} className="min-w-0">
+      <Card className="flex h-full flex-col overflow-hidden">
+        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 className="text-base font-semibold wrap-anywhere">{room}</h2>
+            <p className="text-xs text-muted-foreground">
+              {t('Room service')} · {order.reservationNumber}
+            </p>
+          </div>
+          <StatusBadge status={order.status} />
+        </header>
+        <div className="flex flex-col gap-2 px-4 py-3">
+          <p className="text-sm font-medium wrap-anywhere">
+            {order.quantity} × {order.name}
           </p>
+          {order.note && <p className="text-sm text-warning-text wrap-anywhere">{order.note}</p>}
+          <p className="text-xs text-muted-foreground">
+            {order.wantedAt ? t('Requested start') : t('Ordered')}{' '}
+            <DateTimeText value={order.wantedAt ?? order.createdAt} timezone={timezone} />
+          </p>
+          <RoomOrderAction order={order} outletId={outletId} />
         </div>
-        <StatusBadge status={order.status} />
-      </div>
-      <p className="text-sm font-medium wrap-anywhere">
-        {order.quantity} × {order.name}
-      </p>
-      {order.note && <p className="text-sm text-warning-text wrap-anywhere">{order.note}</p>}
-      <p className="text-xs text-muted-foreground">
-        {order.wantedAt ? t('Requested start') : t('Ordered')}{' '}
-        <DateTimeText value={order.wantedAt ?? order.createdAt} timezone={timezone} />
-      </p>
-      <RoomOrderAction order={order} outletId={outletId} />
+      </Card>
     </article>
   );
 };
