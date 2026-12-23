@@ -1,15 +1,14 @@
 import { and, eq, gte, isNull, lt, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { core, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { folioItems, folios, ITEM_KINDS } from '#/db/schema/folios.ts';
-import { passCoreError } from '@erxes/plugin-sdk';
 import { Day, Id } from '#/lib/validation.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
-import { productsOf } from '#/modules/sync/core-products.ts';
 import { readsCore } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { periodEnd } from '../queries/daily.ts';
+import { categoriesOf } from '../queries/productCategories.ts';
 
 const Category = z.object({
   categoryId: Id.nullable(),
@@ -60,25 +59,7 @@ export const categorySales = readsCore(PERMISSIONS.reportView)
     });
 
     const ids = rows.flatMap(({ productId }) => (productId ? [productId] : []));
-    const products = await productsOf(member.orgId, ids).catch(passCoreError('products'));
-
-    const names = products.some((product) => product.categoryId !== null)
-      ? (
-          await core
-            .forOrg(member.orgId)
-            .productCategories.list()
-            .catch(passCoreError('product categories'))
-        ).data
-      : [];
-
-    const categoriesById = new Map(names.map((category) => [category.id, category]));
-
-    const categoryOf = new Map(
-      products.map(({ id, categoryId }) => [
-        id,
-        categoryId ? categoriesById.get(categoryId) : null,
-      ]),
-    );
+    const categoryOf = await categoriesOf(member.orgId, ids);
 
     const totals = new Map<string | null, z.infer<typeof Category>>();
 
