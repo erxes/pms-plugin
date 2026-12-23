@@ -466,17 +466,22 @@ Each attempt is kept in `pms_day_close_attempts`: who (empty for the job), when,
 closed or which checks failed. The job stops a property's catch-up at the first day that fails,
 so the business date never skips a day, and the night audit shows the job's failure reason.
 
-The night audit (`/pms/night-audit`, `pms.day.close`) closes the day after the last close, once
-it has ended, and keeps who closed it. A date picker opens any earlier day and the business day,
-the first still open, and no later one. It shows how many days the business date is
-behind, each open item with its guest and room and a link to fix it (a check left open opens or
-voids with `pms.check.work`), the day's occupancy, ADR, RevPAR and restaurant sales (checks closed
-that day), and the reconciliation. Room charges lists each occupied room with its guest, the
-charge posted for the night and its nightly rate, marking a missing or different charge and a
-night stayed past check-out as an overstay, the same nights the reports count. Check-in
-posts every night; a member with `pms.folio.charge` posts a missing one here (`day.postNight`)
-under the same `room_night` source, so it never posts twice. A closed day's summary downloads as
-CSV or prints. Reopening the
+The day close (`/pms/night-audit`, `pms.day.close`) closes the day after the last close, once
+it has ended, and keeps who closed it. The day picker in the header opens any earlier day and the
+business day, the first still open, and no later one. An open day is a checklist: what stops the
+close comes first, then the warnings, then the exceptions to review, then what is clear, with
+the count ready out of all. Each row carries its fix: an arrival is marked no-show or checked in,
+a departure checked out or extended, a missing night posted, a shift closed, a check voided (with
+`pms.check.work`), a folio, payment or receipt opened. A group of arrivals is marked no-show at
+once (`reservation.noShowMany`, up to 100) and a member with `pms.folio.charge` posts every
+missing night of the day at once (`day.postNights`); one night posts with `day.postNight`, under
+the same `room_night` source as check-in, so none posts twice. A long group pages its rows
+(`day.checkItems`, 50 at a time). The member ticks each exception once reviewed, and only the
+ticked ones are sent as acknowledged; the one close button stays disabled and says why until
+nothing stops the close and every exception is ticked. A closed day shows its report: the day's
+occupancy, ADR, RevPAR and restaurant sales, the reconciliation, the exceptions it kept, each
+night's room charge against its rate (a missing or different charge, an overstay marked) and the
+cash shifts, and downloads as CSV or prints. Reopening the
 latest closed day is an approval (`approval.request` with `day.reopen`): a member with
 `pms.day.reopen` asks with a reason and another member with `pms.approval.decide` approves. The
 close row stays as history with both names, and the hourly job leaves a reopened day for a member
