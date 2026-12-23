@@ -2756,5 +2756,7 @@
   "Stock below zero": "Үлдэгдэл хасах",
   "A sale left an outlet with less than none of a product in erxes, as when it sold while erxes could not be reached.": "Борлуулалтын дараа erxes-д цэгийн барааны үлдэгдэл хасах болсон, жишээ нь erxes-тэй холбогдож чадахгүй үед зарсан.",
   "Who manages the outlet": "Цэгийг удирддаг хүн",
-  "Stock": "Агуулах"
+  "Stock": "Агуулах",
+  "Tonight": "Өнөө шөнө",
+  "rooms-to-sell-overview-hint": "Өнөө шөнө ба дараагийн {{count}} шөнө."
 }

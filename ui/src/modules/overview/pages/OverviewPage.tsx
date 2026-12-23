@@ -13,6 +13,7 @@ import { Performance } from '@/overview/components/Performance.tsx';
 import { Readiness } from '@/overview/components/Readiness.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
 import { RoomTypeSales } from '@/overview/components/RoomTypeSales.tsx';
+import { RoomsToSell } from '@/overview/components/RoomsToSell.tsx';
 import { TableBookingsToday } from '@/overview/components/TableBookingsToday.tsx';
 import { TodayBoard } from '@/overview/components/TodayBoard.tsx';
 
@@ -53,6 +54,17 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
                   : undefined
               }
             />
+            {(can('pms.report.view') || can('pms.reservation.view')) && (
+              <RoomsToSell
+                propertyId={property.id}
+                today={overview.data.today}
+                to={
+                  can('pms.report.view')
+                    ? `/pms/reports?${new URLSearchParams({ property: property.id, section: 'forecast' })}`
+                    : undefined
+                }
+              />
+            )}
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />
