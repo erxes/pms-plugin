@@ -1,4 +1,4 @@
-import { IconChefHat, IconDots, IconUsers } from '@tabler/icons-react';
+import { IconChefHat, IconDots, IconPlus, IconUsers } from '@tabler/icons-react';
 import { Button, Dialog, DropdownMenu, Kbd, useOpenRecord, usePageHotkey } from 'erxes-ui';
 import { type ReactNode, type RefObject, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -104,7 +104,7 @@ const More = ({ actions }: { actions: DetailAction[] }) => {
   );
 };
 
-const Heading = ({ check }: { check: CheckRecord }) => {
+const Heading = ({ check, onNew }: { check: CheckRecord; onNew: () => void }) => {
   const { t } = useTranslation('pms');
   const { open } = useOpenRecord();
 
@@ -138,6 +138,16 @@ const Heading = ({ check }: { check: CheckRecord }) => {
       >
         {check.number}
       </button>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={place ? undefined : 'ms-auto'}
+        aria-label={t('pos-new-check', 'New check')}
+        title={t('pos-new-check', 'New check')}
+        onClick={onNew}
+      >
+        <IconPlus />
+      </Button>
     </header>
   );
 };
@@ -235,7 +245,7 @@ export const PosTicket = ({
 
   return (
     <section aria-label={t('Check')} className="flex min-h-0 flex-1 flex-col overflow-hidden">
-      <Heading check={check} />
+      <Heading check={check} onNew={onDone} />
       <PosCartLines check={check} busy={busy} onPick={work ? setLine : null} />
       <Totals check={check} />
       {work && (

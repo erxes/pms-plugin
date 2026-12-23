@@ -69,7 +69,7 @@ const BOUND_TO_PROPERTY = [
   'searchValue',
   'outlet',
   'hall',
-  'posView',
+  'pane',
   'queue',
 ];
 

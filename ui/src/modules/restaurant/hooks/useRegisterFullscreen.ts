@@ -50,14 +50,15 @@ export const useRegisterFullscreen = () => {
 
   usePageHotkey('escape', leave, { when: () => full && !document.fullscreenElement });
 
+  const enter = () => {
+    wanted.current = true;
+    setFull(true);
+    requestScreen();
+  };
+
   return {
     full,
-    enter: () => {
-      wanted.current = true;
-      setFull(true);
-      requestScreen();
-    },
-    leave,
+    toggle: full ? leave : enter,
     resume: () => {
       if (!restore.current || !wanted.current || isPrinting()) return;
 

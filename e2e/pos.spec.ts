@@ -1,13 +1,11 @@
-import { saves } from './desk.ts';
+import { saves, showFloorPlan } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 import type { Locator, Page } from '@playwright/test';
 
 const openFloor = async (page: Page) => {
-  await page.getByRole('button', { name: 'Ширээ ба нээлттэй чек' }).click();
-  const plan = page.getByRole('button', { name: 'Танхимын зураг', exact: true });
-
-  if ((await plan.getAttribute('aria-pressed')) !== 'true') await plan.click();
+  await page.getByRole('button', { name: 'Ширээ', exact: true }).click();
+  await showFloorPlan(page);
 };
 
 const expectFullscreenKeepsTicket = async (page: Page, ticket: Locator) => {

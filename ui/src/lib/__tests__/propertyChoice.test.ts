@@ -144,6 +144,12 @@ describe('paramsAfterSwitch', () => {
 
     expect([...next.keys()]).toEqual(['property']);
   });
+
+  it('paramsAfterSwitch drops the POS pane with the old property', () => {
+    const next = paramsAfterSwitch(new URLSearchParams('pane=tables&outlet=o1'), 'b');
+
+    expect([...next.keys()]).toEqual(['property']);
+  });
 });
 
 // The keys oRPC gives TanStack Query, built the way `src/orpc.ts` builds them.
