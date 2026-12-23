@@ -1,14 +1,16 @@
 import { IconCashRegister, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { Skeleton, cn } from 'erxes-ui';
+import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { useAddDish } from '@/restaurant/hooks/useCheckLines.ts';
 import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
-import type { CheckRecord, Outlet } from '@/restaurant/types.ts';
+import type { CheckRecord, Outlet, OutletItem } from '@/restaurant/types.ts';
 import { PosTicket } from './PosTicket.tsx';
 
 const MobileCheck = ({
@@ -56,37 +58,48 @@ const StartCheck = () => {
   );
 };
 
-/** The check on the screen, and a tap on the menu that adds to it or opens one for it. */
+/**
+ * The check on the till and a tap on the menu. A tap shows on the check at once; a tap with no
+ * check open opens one first, and the taps made while it opens follow it there.
+ */
 export const useRegisterCheck = (
   outletId: string,
   checkId: string,
   onPick: (id: string) => void,
 ) => {
   const check = useCheck(checkId);
-
-  const starting = useMutation(
-    orpc.check.open.mutationOptions(useAfterChange(({ id }) => onPick(id))),
-  );
-
-  const add = useMutation(orpc.check.addLine.mutationOptions(useAfterChange()));
-  const busy = useIsMutating({ mutationKey: orpc.check.key() }) > 0;
+  const waiting = useRef<OutletItem[]>(undefined);
+  const afterOpen = useAfterChange<{ id: string }>(({ id }) => onPick(id));
+  const starting = useMutation(orpc.check.open.mutationOptions(afterOpen));
+  const add = useAddDish(checkId);
 
   return {
     check,
-    busy,
-    addItem: (itemId: string) => {
-      if (busy) return;
-
+    /** A change still on its way holds back sending and paying, whose totals would be stale. */
+    busy: useIsMutating({ mutationKey: orpc.check.key() }) > 0,
+    addItem: (item: OutletItem) => {
       if (checkId) {
-        add.mutate({ checkId, itemId });
+        add.mutate({ checkId, item });
 
         return;
       }
 
+      if (waiting.current) {
+        waiting.current.push(item);
+
+        return;
+      }
+
+      waiting.current = [item];
       starting.mutate(
         { outletId, tableId: null, covers: null },
         {
-          onSuccess: ({ id }) => add.mutate({ checkId: id, itemId }),
+          onSuccess: ({ id }) => {
+            for (const one of waiting.current ?? []) add.mutate({ checkId: id, item: one });
+          },
+          onSettled: () => {
+            waiting.current = undefined;
+          },
         },
       );
     },

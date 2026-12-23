@@ -1,12 +1,16 @@
 import { IconMinus, IconPlus, IconReceipt2, IconTrash } from '@tabler/icons-react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button } from 'erxes-ui';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
-import { useAfterChange } from '~/lib/mutate.ts';
-import { orpc } from '~/orpc.ts';
+import type { CheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
+import { isPending } from '@/restaurant/utils/checkLines.ts';
+import { PosLineEditor } from './PosLineEditor.tsx';
+
+/** The most of one dish a line holds, as the API allows. */
+const QUANTITY_MAX = 999;
 
 type LineShown = CheckLine['status'] | 'voided';
 
@@ -44,7 +48,7 @@ const Quantity = ({
 }: {
   line: CheckLine;
   disabled: boolean;
-  change: (line: CheckLine, quantity: number) => void;
+  change: (id: string, quantity: number) => void;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -56,7 +60,7 @@ const Quantity = ({
         variant="outline"
         aria-label={t(line.quantity === 1 ? 'Remove' : 'One less')}
         disabled={disabled}
-        onClick={() => change(line, line.quantity - 1)}
+        onClick={() => change(line.id, line.quantity - 1)}
       >
         {line.quantity === 1 ? <IconTrash /> : <IconMinus />}
       </Button>
@@ -68,8 +72,8 @@ const Quantity = ({
         size="icon"
         variant="outline"
         aria-label={t('One more')}
-        disabled={disabled || line.quantity >= 999}
-        onClick={() => change(line, line.quantity + 1)}
+        disabled={disabled || line.quantity >= QUANTITY_MAX}
+        onClick={() => change(line.id, line.quantity + 1)}
       >
         <IconPlus />
       </Button>
@@ -77,34 +81,22 @@ const Quantity = ({
   );
 };
 
-const useCartQuantity = () => {
-  const client = useQueryClient();
-
-  const opts = {
-    ...useAfterChange(),
-    onSuccess: () => client.invalidateQueries({ queryKey: orpc.key() }),
-  };
-
-  const update = useMutation(orpc.check.updateLine.mutationOptions(opts));
-  const remove = useMutation(orpc.check.removeLine.mutationOptions(opts));
-
-  return (line: CheckLine, quantity: number) => {
-    if (quantity > 0) update.mutate({ id: line.id, quantity });
-    else remove.mutate({ id: line.id });
-  };
-};
-
+/**
+ * The check's lines, each changed where it stands: − and + count plates, and a tap on the name
+ * opens its note or, once the kitchen has it, its removal. A line on its way to the API waits.
+ */
 export const PosCartLines = ({
   check,
-  busy,
-  onPick,
+  quickNotes,
+  edits,
 }: {
   check: CheckRecord;
-  busy: boolean;
-  onPick: ((line: CheckLine) => void) | null;
+  quickNotes: string[];
+  /** Null when the check is closed or the member may only look. */
+  edits: CheckEdits | null;
 }) => {
   const { t } = useTranslation('pms');
-  const change = useCartQuantity();
+  const [open, setOpen] = useState('');
 
   if (!check.lines.length) {
     return (
@@ -112,7 +104,7 @@ export const PosCartLines = ({
         <Blank
           icon={IconReceipt2}
           title={t('check-empty', 'Nothing on the check yet')}
-          hint={onPick && t('pos-empty-check', 'Tap a dish or drink to add it.')}
+          hint={edits && t('pos-empty-check', 'Tap a dish or drink to add it.')}
         />
       </div>
     );
@@ -120,32 +112,45 @@ export const PosCartLines = ({
 
   return (
     <ul className="min-h-0 flex-1 divide-y overflow-y-auto">
-      {check.lines.map((line) => (
-        <li key={line.id} className="flex flex-col gap-2 px-4 py-3">
-          <div className="flex items-start justify-between gap-3">
-            <button
-              type="button"
-              className="min-w-0 text-start text-sm font-semibold wrap-anywhere hover:underline disabled:hover:no-underline"
-              disabled={!onPick || busy}
-              onClick={() => onPick?.(line)}
-            >
-              {line.name}
-            </button>
-            <span className="shrink-0 text-sm font-medium tabular-nums">
-              <Money amount={line.quantity * line.unitPrice} currency={check.currency} />
-            </span>
-          </div>
-          {line.note && <p className="text-xs text-muted-foreground wrap-anywhere">{line.note}</p>}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <LineState status={check.status === 'voided' ? 'voided' : line.status} />
-            {line.status === 'new' && onPick ? (
-              <Quantity line={line} disabled={busy} change={change} />
-            ) : (
-              <span className="text-sm text-muted-foreground tabular-nums">× {line.quantity}</span>
+      {check.lines.map((line) => {
+        const pending = isPending(line);
+        const expanded = Boolean(edits) && open === line.id;
+
+        return (
+          <li key={line.id} className="flex flex-col gap-2 px-4 py-3" aria-busy={pending}>
+            <div className="flex items-start justify-between gap-3">
+              <button
+                type="button"
+                aria-expanded={expanded}
+                className="min-w-0 text-start text-sm font-semibold wrap-anywhere hover:underline disabled:hover:no-underline"
+                disabled={!edits || pending}
+                onClick={() => setOpen(expanded ? '' : line.id)}
+              >
+                {line.name}
+              </button>
+              <span className="shrink-0 text-sm font-medium tabular-nums">
+                <Money amount={line.quantity * line.unitPrice} currency={check.currency} />
+              </span>
+            </div>
+            {line.note && !expanded && (
+              <p className="text-xs text-muted-foreground wrap-anywhere">{line.note}</p>
             )}
-          </div>
-        </li>
-      ))}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <LineState status={check.status === 'voided' ? 'voided' : line.status} />
+              {line.status === 'new' && edits ? (
+                <Quantity line={line} disabled={pending} change={edits.setQuantity} />
+              ) : (
+                <span className="text-sm text-muted-foreground tabular-nums">
+                  × {line.quantity}
+                </span>
+              )}
+            </div>
+            {expanded && edits && (
+              <PosLineEditor line={line} quickNotes={quickNotes} edits={edits} />
+            )}
+          </li>
+        );
+      })}
     </ul>
   );
 };

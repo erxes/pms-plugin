@@ -41,7 +41,10 @@ export const useSections = (items: OutletItem[]) => {
   };
 };
 
-/** A dish or drink to tap: its picture, name and price. */
+/**
+ * A dish or drink to tap: its picture, name and price. It stays small so a busy menu fits on one
+ * screen, and the price is bold because it is what the waiter reads back.
+ */
 export const MenuTile = ({
   item,
   disabled,
@@ -59,21 +62,21 @@ export const MenuTile = ({
     <button
       type="button"
       className={cn(
-        'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:opacity-50',
+        'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-accent disabled:opacity-50',
         ordered > 0 && 'border-primary',
       )}
       disabled={disabled}
       onClick={onPick}
     >
       {ordered > 0 && (
-        <span className="absolute top-2 right-2 rounded-full bg-primary px-2 py-1 text-xs font-semibold text-primary-foreground tabular-nums">
+        <span className="absolute top-1.5 right-1.5 rounded-full bg-primary px-2 py-0.5 text-xs font-semibold text-primary-foreground tabular-nums">
           <span aria-hidden>{ordered}</span>
           <span className="sr-only">
             {t('pos-menu-ordered', '{{count}} on the check', { count: ordered })}
           </span>
         </span>
       )}
-      <span className="flex aspect-3/2 w-full items-center justify-center bg-muted">
+      <span className="flex aspect-2/1 w-full items-center justify-center bg-muted">
         {item.imageId ? (
           <img
             src={imageUrl(item.imageId)}
@@ -82,13 +85,13 @@ export const MenuTile = ({
             className="size-full object-cover"
           />
         ) : (
-          <IconToolsKitchen2 className="size-6 text-muted-foreground" aria-hidden />
+          <IconToolsKitchen2 className="size-5 text-muted-foreground" aria-hidden />
         )}
       </span>
-      <span className="flex flex-1 flex-col gap-0.5 p-2">
-        <span className="line-clamp-2 font-medium wrap-anywhere">{item.name}</span>
+      <span className="flex flex-1 flex-col gap-1 px-2 py-1.5">
+        <span className="line-clamp-2 leading-tight font-medium wrap-anywhere">{item.name}</span>
         <span className="mt-auto flex flex-wrap items-baseline justify-between gap-x-2 text-xs">
-          <span className="font-medium tabular-nums">
+          <span className="text-sm font-bold tabular-nums">
             <Money amount={item.price} currency={item.currency} />
           </span>
           {item.prepMinutes ? (

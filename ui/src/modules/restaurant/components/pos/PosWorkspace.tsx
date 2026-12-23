@@ -7,24 +7,20 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
 import type { PosPane } from '@/restaurant/hooks/usePosPane.ts';
-import type { FloorTable, Outlet } from '@/restaurant/types.ts';
-import { CoversDialog } from './CoversDialog.tsx';
+import type { Outlet } from '@/restaurant/types.ts';
 import { PosFloor } from './PosFloor.tsx';
 import { PosMenu } from './PosMenu.tsx';
 import { CheckSide, useRegisterCheck } from './PosRegister.tsx';
 
-/** The outlet's tables: a taken one opens its check, a free one seats guests at it. */
+/**
+ * The outlet's tables: a taken one opens its check, a free one opens a check at it at once. The
+ * check's header counts the guests, so no question stands between the waiter and the menu.
+ */
 const FloorPane = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => void }) => {
   const { can, readOnly } = useAccess();
-  const [seating, setSeating] = useState<{ table: FloorTable | null }>();
 
   const start = useMutation(
-    orpc.check.open.mutationOptions(
-      useAfterChange((opened) => {
-        setSeating(undefined);
-        onPick(opened.id);
-      }),
-    ),
+    orpc.check.open.mutationOptions(useAfterChange(({ id }) => onPick(id))),
   );
 
   return (
@@ -35,18 +31,11 @@ const FloorPane = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) =>
           canOpen={!readOnly && can('pms.check.work') && outlet.active}
           opening={start.isPending}
           onPick={onPick}
-          onOpen={(table) => setSeating({ table })}
+          onOpen={(table) =>
+            start.mutate({ outletId: outlet.id, tableId: table?.id ?? null, covers: null })
+          }
         />
       </PageBody>
-      <CoversDialog
-        table={seating?.table ?? null}
-        open={Boolean(seating)}
-        busy={start.isPending}
-        onClose={() => setSeating(undefined)}
-        onOpen={(covers) =>
-          start.mutate({ outletId: outlet.id, tableId: seating?.table?.id ?? null, covers })
-        }
-      />
     </div>
   );
 };
@@ -81,9 +70,9 @@ export const PosWorkspace = ({ outlet, pane, checkId, onPick, onNew }: Workspace
         ) : canOrder ? (
           <PosMenu
             outletId={outlet.id}
-            disabled={paying || busy}
+            disabled={paying}
             lines={active?.lines ?? []}
-            onPick={({ id }) => addItem(id)}
+            onPick={addItem}
           />
         ) : (
           active && <NoOrdering open={active.status === 'open'} />

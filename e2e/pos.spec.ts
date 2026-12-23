@@ -15,6 +15,44 @@ const expectFullscreenKeepsTicket = async (page: Page, ticket: Locator) => {
   await expect(ticket).toContainText('21,000 ₮');
 };
 
+/** Two sit down, counted on the check; take away and back again, each saved on the check. */
+const setsGuestsAndService = async (page: Page, ticket: Locator) => {
+  const guests = ticket.getByRole('group', { name: 'Хүний тоо' });
+
+  await saves(page, 'check/update', guests.getByRole('button', { name: 'Нэг зочноор олон' }));
+  await saves(page, 'check/update', guests.getByRole('button', { name: 'Нэг зочноор олон' }));
+  await expect(guests).toContainText('2');
+
+  // Eaten in by default; switched to take away and back, each saved on the check.
+  const served = ticket.getByRole('group', { name: 'Үйлчлэх хэлбэр' });
+
+  await saves(page, 'check/update', served.getByRole('button', { name: 'Авч явах' }));
+  await expect(served.getByRole('button', { name: 'Авч явах' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await saves(page, 'check/update', served.getByRole('button', { name: 'Энд идэх' }));
+};
+
+/** Five quick taps make one line of five before the API answers; − brings it back to one. */
+const tapsFiveThenOne = async (page: Page, menu: Locator, ticket: Locator) => {
+  const tsuivan = menu.getByRole('button', { name: /Цуйван/ });
+
+  for (let tap = 0; tap < 5; tap += 1) await tsuivan.click();
+
+  const dish = ticket.getByRole('listitem').filter({ hasText: 'Цуйван' });
+
+  await expect(dish).toHaveCount(1);
+  await expect(dish).toContainText('5');
+  await expect(ticket).toContainText('93,000 ₮');
+
+  for (let plate = 0; plate < 4; plate += 1) {
+    await saves(page, 'check/updateLine', dish.getByRole('button', { name: 'Нэгээр хасах' }));
+  }
+
+  await expect(ticket).toContainText('21,000 ₮');
+};
+
 const payWithCash = async (page: Page) => {
   const ticket = page.getByRole('region', { name: 'Чек' });
   await ticket.getByRole('button', { name: /^Төлөх / }).click();
@@ -75,33 +113,31 @@ test('a waiter seats a table, sends the order to the kitchen and takes cash with
   await expectAccessible(page);
   await two.click();
 
-  // Two sit down; the order screen opens on the new check.
-  const seats = page.getByRole('dialog');
-
-  await expectMongolian(seats);
-  await seats.getByRole('button', { name: '2', exact: true }).click();
-
+  // The table's check opens at once; two sit down, counted on the check itself.
   const ticket = page.getByRole('region', { name: 'Чек' });
 
   await expect(ticket).toContainText('Ширээ 2');
+
+  await setsGuestsAndService(page, ticket);
   await menu.getByRole('button', { name: drinks.name }).click();
   await expect(page.getByRole('button', { name: /Цуйван/ })).toHaveCount(0);
   await page.getByRole('button', { name: /Сүүтэй цай/ }).click();
   await page.getByRole('button', { name: drinks.name }).click();
   await page.getByRole('button', { name: 'Бүгд' }).click();
-  await page.getByRole('button', { name: /Цуйван/ }).click();
-  await expect(ticket).toContainText('21,000 ₮');
+
+  await tapsFiveThenOne(page, menu, ticket);
   await expectFullscreenKeepsTicket(page, ticket);
 
-  // A note for the kitchen, with a tap.
-  await ticket.getByRole('button', { name: /Цуйван/ }).click();
+  // A note for the kitchen, with a tap on the line and one on the note.
+  const dish = ticket.getByRole('listitem').filter({ hasText: 'Цуйван' });
 
-  const line = page.getByRole('dialog');
-
-  await line.getByRole('button', { name: 'Сонгиногүй' }).click();
-  await expectMongolian(line);
-  await saves(page, 'check/updateLine', line.getByRole('button', { name: 'Хадгалах' }));
-  await expect(ticket).toContainText('Сонгиногүй');
+  await dish.getByRole('button', { name: 'Цуйван' }).click();
+  await expectMongolian(dish);
+  await saves(page, 'check/updateLine', dish.getByRole('button', { name: 'Сонгиногүй' }));
+  await expect(dish.getByRole('button', { name: 'Сонгиногүй' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expectAccessible(page);
 
   await saves(page, 'check/send', ticket.getByRole('button', { name: /^Гал тогоо руу илгээх/ }));

@@ -176,7 +176,7 @@ export const PosMenu = ({
         />
       )}
       {shown.length ? (
-        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {shown.map((item) => (
             <MenuTile
               key={item.id}
