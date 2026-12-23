@@ -8,23 +8,55 @@ export const Item = z.object({
   productId: z.string(),
   name: z.string(),
   quantity: z.int(),
-  /** What the lines sold after their check's discount, spread by their share of it. */
+  /** What the lines' folio charges came to after their check's discount, spread by their share. */
   amount: z.int(),
 });
 
-/** What the closed checks sold, by product, the best seller first. */
+const ItemRow = Item.extend({ amount: z.number(), total: z.number() });
+
+/**
+ * Rounds each amount, then gives what the rounding gained or lost to the largest, so the items
+ * add up to the window's sales.
+ */
+const roundedTo = (rows: z.infer<typeof ItemRow>[]) => {
+  const items = rows.map(({ productId, name, quantity, amount }) => ({
+    productId,
+    name,
+    quantity,
+    amount: Math.round(amount),
+  }));
+
+  const [largest] = items;
+
+  if (largest && rows[0]) {
+    largest.amount += Math.round(rows[0].total) - items.reduce((sum, row) => sum + row.amount, 0);
+  }
+
+  return items.toSorted((a, b) => b.amount - a.amount || a.name.localeCompare(b.name));
+};
+
+/**
+ * What the closed checks sold, by product, the best seller first: their line charges that still
+ * stand, with the check's discount spread over them by their share. A check whose lines come to
+ * nothing gives them no discount.
+ */
 export const itemsIn = async (tx: Tx, window: Window) => {
   const { rows } = await tx.execute(sql`
-    with ${endedChecks(window)}
-    select l.product_id as "productId", max(l.name) as name, sum(l.quantity)::int as quantity,
-      round(sum(l.quantity * l.unit_price
-        - l.quantity * l.unit_price * e.discount::numeric / nullif(e.subtotal, 0)))::float8 as amount
-    from pms_check_lines l join ended e on e.id = l.check_id
-    where e.status = 'closed'
-    group by l.product_id order by amount desc, name
+    with ${endedChecks(window)},
+    per_check as (
+      select check_id, sum(sales) as lines from posted where kind = 'line' group by check_id
+    )
+    select p.product_id as "productId", max(p.name) as name, round(sum(p.quantity))::int as quantity,
+      sum(p.sales + coalesce((e.sales - c.lines) * p.sales / nullif(c.lines, 0), 0))::float8 as amount,
+      (select coalesce(sum(sales), 0) from ended where status = 'closed')::float8 as total
+    from posted p
+    join ended e on e.id = p.check_id
+    join per_check c on c.check_id = p.check_id
+    where p.kind = 'line'
+    group by p.product_id order by amount desc, name
   `);
 
-  return z.array(Item).parse(rows);
+  return roundedTo(z.array(ItemRow).parse(rows));
 };
 
 export const VoidedCheck = z.object({
@@ -119,7 +151,10 @@ export const TableRow = z.object({
   sales: z.int(),
 });
 
-/** Every table in use and what its closed checks did in the window, the busiest first. */
+/**
+ * Every table in use, and one switched off since that had checks in the window, with what its
+ * closed checks did there, the busiest first.
+ */
 export const tablesIn = async (tx: Tx, window: Window) => {
   const outlet = window.outletId ? sql`and o.id = ${window.outletId}` : sql``;
 
@@ -128,12 +163,13 @@ export const tablesIn = async (tx: Tx, window: Window) => {
     select t.id as "tableId", t.name, o.name as "outletName", t.seats,
       count(e.id)::int as checks, coalesce(sum(e.covers), 0)::int as covers,
       coalesce(round(avg(extract(epoch from (e.closed_at - e.created_at)) / 60)), 0)::int as "turnMinutes",
-      coalesce(sum(e.subtotal - e.discount), 0)::float8 as sales
+      coalesce(sum(e.sales), 0)::float8 as sales
     from pms_outlet_tables t
     join pms_outlets o on o.id = t.outlet_id
     left join ended e on e.table_id = t.id and e.status = 'closed'
-    where o.property_id = ${window.propertyId} and t.active ${outlet}
-    group by t.id, t.name, o.name, t.seats
+    where o.property_id = ${window.propertyId} ${outlet}
+    group by t.id, t.name, o.name, t.seats, t.active
+    having t.active or count(e.id) > 0
     order by sales desc, o.name, t.name
   `);
 

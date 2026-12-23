@@ -93,21 +93,23 @@ const Payments = ({ report, input }: { report: Report; input: RestaurantInput })
   const { currency, payments } = report;
   const methodOf = (row: Payment) => (row.method === 'invoice' ? t('QR code') : label(row.method));
   const taken = sumOf(payments, (row) => row.amount);
+  const refunded = sumOf(payments, (row) => row.refunded);
 
   return (
     <Section
       title={t('Money taken')}
       description={t(
         'restaurant-report-payments-hint',
-        'Paid at the tills, on the day the check closed. Checks charged to rooms are paid on the folio.',
+        'Paid at the tills, less refunds, on the day the check closed. Checks charged to rooms are paid on the folio.',
       )}
     >
       <DataList
         rows={payments}
-        total={{ method: 'cash', amount: taken }}
+        total={{ method: 'cash', amount: taken, refunded }}
         columns={[
           col.text('Method', methodOf, 200),
           col.money('Amount', (row) => row.amount, currency),
+          col.money('Refunded', (row) => row.refunded, currency),
           col.share((row) => row.amount, taken),
         ]}
         exportName="restaurant-payments"

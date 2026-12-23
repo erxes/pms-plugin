@@ -2757,7 +2757,7 @@
   "By member": "Ажилтнаар",
   "restaurant-report-no-staff": "Чек хаасан ажилтан алга",
   "restaurant-report-no-staff-hint": "Чекийг төлбөрт оруулсан ажилтан энд харагдана.",
-  "restaurant-report-payments-hint": "Кассаар, чек хаагдсан өдрөөр нь төлсөн дүн. Өрөөнд бичсэн чекийг фолио дээр төлнө.",
+  "restaurant-report-payments-hint": "Кассаар, чек хаагдсан өдрөөр нь төлсөн дүн, буцаан олголтыг хассан. Өрөөнд бичсэн чекийг фолио дээр төлнө.",
   "restaurant-report-no-room-charges": "Өрөөнд бичсэн зүйл алга",
   "restaurant-report-no-room-charges-hint": "Зочин өрөөндөө бичүүлсэн чек энд харагдана.",
   "Sales by day": "Өдрөөр борлуулалт",
@@ -2782,6 +2782,8 @@
   "Removed by": "Хассан",
   "restaurant-none-last-week": "Өнгөрсөн долоо хоногийн мөн өдөр байхгүй",
   "restaurant-change-last-week": "Өнгөрсөн долоо хоногийн мөн өдрөөс {{change}}",
+  "restaurant-change-last-week-so-far": "Өнгөрсөн долоо хоногийн мөн өдрийн энэ цагийнхаас {{change}}",
+  "restaurant-none-last-week-so-far": "Өнгөрсөн долоо хоногийн мөн өдөр энэ цаг хүртэл байхгүй",
   "restaurant-voids-discounts": "Цуцлалт ба хөнгөлөлт",
   "restaurant-report-link": "Рестораны тайлан",
   "restaurant-nothing-off": "Чекээс юу ч хасагдаагүй"

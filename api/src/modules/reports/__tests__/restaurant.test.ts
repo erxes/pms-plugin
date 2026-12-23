@@ -2,39 +2,7 @@ import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
 import { addDays } from '#/lib/dates.ts';
-import { addProduct } from '#/test/fake-core.ts';
-import { dataOf } from '#/test/fake-org-data.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
-
-/**
- * A hotel with a restaurant and a bar, soup at 10 000 in the food category and tea at 2 000 with
- * none, table 1 in the restaurant, and a guest in room 101.
- */
-const restaurant = async () => {
-  const org = newOrg();
-  const client = clientAs(org);
-  const place = await hotel(client);
-  const propertyId = place.property.id;
-  dataOf(org).categoryNames.set('food', 'Food');
-  const soupProduct = await addProduct(org, { name: 'Soup', categoryId: 'food', price: 10_000_00 });
-  const kitchen = await client.outlet.create({ propertyId, name: 'Restaurant' });
-  const bar = await client.outlet.create({ propertyId, name: 'Bar' });
-  const soup = await client.outlet.addItem({ outletId: kitchen.id, productId: soupProduct.id });
-  const tea = await client.outlet.addItem({ outletId: bar.id, name: 'Tea', price: 2_000_00 });
-  const [table] = await client.outlet.addTables({ outletId: kitchen.id, names: ['1'] });
-
-  const reservation = await client.reservation.create({
-    ...stayOf(place, 0, 2),
-    roomId: place.rooms[0]?.id,
-    guests: [guest],
-    confirm: true,
-  });
-
-  await client.stay.checkIn({ reservationId: reservation.id });
-  const day = daysFromNow(0);
-
-  return { org, client, propertyId, kitchen, bar, soup, tea, table, reservation, day };
-};
+import { restaurant } from './restaurantSetup.ts';
 
 /**
  * Soup for two at table 1 with 10 percent off, paid in cash; tea at the bar charged to the room
@@ -94,7 +62,7 @@ describe('the restaurant report', () => {
       { name: 'Bar', sales: 2_000_00, checks: 1, covers: 0 },
     ]);
     expect(report.byDay).toEqual([{ day, sales: 11_000_00, checks: 2, covers: 2 }]);
-    expect(report.payments).toEqual([{ method: 'cash', amount: 9_000_00 }]);
+    expect(report.payments).toEqual([{ method: 'cash', amount: 9_000_00, refunded: 0 }]);
     expect(report.roomCharges).toMatchObject([
       { checkId: drink.id, reservationId: reservation.id, amount: 2_000_00 },
     ]);

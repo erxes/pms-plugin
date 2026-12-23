@@ -1,0 +1,1 @@
+CREATE INDEX "pms_folio_items_org_source_root_idx" ON "pms_folio_items" USING btree ("org_id","source_type",split_part("source_id", ':part:', 1)) WHERE "pms_folio_items"."voided_at" is null;

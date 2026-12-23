@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { reads } from '#/orpc.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
-import { addDays, todayIn } from '#/lib/dates.ts';
+import { addDays, DAY_MS, todayIn } from '#/lib/dates.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { inProperty } from '#/modules/access/scope.ts';
@@ -40,7 +40,10 @@ const Summary = z.object({
   openTotal: z.int(),
   /** Of the checks open now, those opened 12 hours ago or more. */
   staleOpen: z.object({ count: z.int(), amount: z.int() }),
-  /** The same weekday a week before, to set the day beside. */
+  /**
+   * The same weekday a week before, to set the day beside: on today, only up to this time of day,
+   * so a morning is not set against a whole day. `byHour` is the whole day.
+   */
   lastWeek: z.object({
     sales: z.int(),
     checks: z.int(),
@@ -48,7 +51,9 @@ const Summary = z.object({
     coveredSales: z.int(),
     byHour: z.array(Hour),
   }),
-  topItems: z.array(z.object({ name: z.string(), quantity: z.int(), amount: z.int() })),
+  topItems: z.array(
+    z.object({ productId: z.string(), name: z.string(), quantity: z.int(), amount: z.int() }),
+  ),
   byOutlet: z.array(
     z.object({ outletId: z.string(), name: z.string(), sales: z.int(), checks: z.int() }),
   ),
@@ -57,6 +62,8 @@ const Summary = z.object({
 });
 
 /** One day of the property's checks, counted the way the restaurant report counts a period. */
+const WEEK = 7 * DAY_MS;
+
 const dayOf = (place: { id: string; timezone: string }, day: string): Window => ({
   propertyId: place.id,
   from: day,
@@ -83,7 +90,8 @@ export const summary = reads(PERMISSIONS.checkView)
     const window = dayOf(place, day);
     const before = dayOf(place, addDays(day, -7));
     const totals = await totalsIn(tx, window);
-    const lastWeek = await totalsIn(tx, before);
+    const soFar = day === todayIn(place.timezone) ? { until: new Date(Date.now() - WEEK) } : {};
+    const lastWeek = await totalsIn(tx, { ...before, ...soFar });
     const open = await openNow(tx, place.id);
 
     return {

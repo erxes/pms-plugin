@@ -81,7 +81,7 @@ export const TopItems = ({ summary }: { summary: DaySummary }) => {
           title: t('Nothing sold yet'),
           hint: t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.'),
         }}
-        rowKey={(item) => item.name}
+        rowKey={(item) => item.productId}
       />
     </Section>
   );

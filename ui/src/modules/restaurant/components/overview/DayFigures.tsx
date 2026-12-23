@@ -7,13 +7,23 @@ import { Figure, FigureGrid, Metric } from '~/components/Figures.tsx';
 import { Section, SectionLink } from '~/components/Section.tsx';
 import type { DaySummary } from '@/restaurant/types.ts';
 
-/** The change from the same weekday a week before, as a percent: "+12% on last Tuesday". */
-const Change = ({ now, before }: { now: number; before: number }) => {
+/**
+ * The change from the same weekday a week before, as a percent: "+12% on last Tuesday". Today is
+ * set against last week only up to this time of day.
+ */
+const Change = ({ now, before, today }: { now: number; before: number; today: boolean }) => {
   const { t } = useTranslation('pms');
 
-  if (!before) return now ? t('restaurant-none-last-week', 'None on the same day last week') : null;
+  if (!before) {
+    if (!now) return null;
+
+    return today
+      ? t('restaurant-none-last-week-so-far', 'None by this time on the same day last week')
+      : t('restaurant-none-last-week', 'None on the same day last week');
+  }
 
   const percent = Math.round(((now - before) / before) * 100);
+  const change = `${percent > 0 ? '+' : ''}${percent}%`;
 
   return (
     <span
@@ -23,9 +33,15 @@ const Change = ({ now, before }: { now: number; before: number }) => {
         percent === 0 && 'text-muted-foreground',
       )}
     >
-      {t('restaurant-change-last-week', '{{change}} on the same day last week', {
-        change: `${percent > 0 ? '+' : ''}${percent}%`,
-      })}
+      {today
+        ? t(
+            'restaurant-change-last-week-so-far',
+            '{{change}} on the same day last week by this time',
+            {
+              change,
+            },
+          )
+        : t('restaurant-change-last-week', '{{change}} on the same day last week', { change })}
     </span>
   );
 };
@@ -103,7 +119,7 @@ export const DayFigures = ({ summary, today }: { summary: DaySummary; today: boo
       <Metric
         label={t('Sales before tax')}
         value={<Money amount={summary.sales} currency={currency} />}
-        hint={<Change now={summary.sales} before={lastWeek.sales} />}
+        hint={<Change now={summary.sales} before={lastWeek.sales} today={today} />}
       >
         {summary.discounts > 0 && (
           <Aside>
@@ -115,7 +131,7 @@ export const DayFigures = ({ summary, today }: { summary: DaySummary; today: boo
       <Metric
         label={t('Closed checks')}
         value={summary.checks}
-        hint={<Change now={summary.checks} before={lastWeek.checks} />}
+        hint={<Change now={summary.checks} before={lastWeek.checks} today={today} />}
       >
         <Aside>
           {`${t('Average check')} `}
@@ -125,7 +141,7 @@ export const DayFigures = ({ summary, today }: { summary: DaySummary; today: boo
       <Metric
         label={t('Covers')}
         value={summary.covers}
-        hint={<Change now={summary.covers} before={lastWeek.covers} />}
+        hint={<Change now={summary.covers} before={lastWeek.covers} today={today} />}
       >
         <Aside>
           {`${t('Per guest')} `}
