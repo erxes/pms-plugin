@@ -16,6 +16,7 @@ import type { Column } from '@/reports/types/table.ts';
 import { sumOf, shareOf } from '@/reports/utils/totals.ts';
 import { DataList, shareColumn } from './DataList.tsx';
 import { RoomFigures } from './ReportFigures.tsx';
+import { RoomsToSell } from './RoomsToSell.tsx';
 import { columnsOf, Count, countCell, type Row } from './ReportTables.tsx';
 
 const Trend = lazy(() =>
@@ -83,11 +84,20 @@ const Demand = ({ row }: { row: ForecastRow }) => {
   return text && <Badge variant={text === 'Nearly full' ? 'success' : 'info'}>{t(text)}</Badge>;
 };
 
+/**
+ * The rooms a night can be sold from, before blocks and bookings. Its own label keeps it apart
+ * from the rooms still left to sell, which the grid above the tables shows.
+ */
+const asTotalRooms = <T,>(columns: Column<T>[]): Column<T>[] =>
+  columns.map((column) =>
+    column.header === 'Rooms available' ? { ...column, header: 'Total rooms to use' } : column,
+  );
+
 const dayColumnsOf = (currency: string, t: (key: string) => string): Column<ForecastRow>[] => {
   // A night's RevPAR is its occupancy times its ADR, so the nights leave it to the headline.
   // The nights ahead have no guest staying past check-out yet.
   return [
-    ...columnsOf<ForecastRow>(currency, t('Total')).filter(
+    ...asTotalRooms(columnsOf<ForecastRow>(currency, t('Total'))).filter(
       (column) => column.header !== 'RevPAR' && column.header !== 'Overstays',
     ),
     {
@@ -217,7 +227,7 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
         <DataList
           rows={forecast.roomTypes}
           total={roomTypeTotal(forecast.roomTypes)}
-          columns={roomTypeColumnsOf(forecast.currency, forecast.total.roomRevenue)}
+          columns={asTotalRooms(roomTypeColumnsOf(forecast.currency, forecast.total.roomRevenue))}
           exportName="forecast-room-types"
           exportPeriod={forecast}
           currency={forecast.currency}
@@ -253,7 +263,8 @@ const NothingAhead = ({ days }: { days: Days }) => {
 };
 
 /**
- * The nights ahead from tomorrow as the books stand: the headline figures, each night with
+ * The nights ahead from tomorrow as the books stand: the headline figures, the rooms left to
+ * sell of each room type on each night, each night with
  * what was booked and cancelled this week and the same night a year ago, and each room type.
  */
 export const ForecastReport = ({ propertyId, days }: { propertyId: string; days: Days }) => {
@@ -283,6 +294,7 @@ export const ForecastReport = ({ propertyId, days }: { propertyId: string; days:
       ) : (
         <NothingAhead days={days} />
       )}
+      <RoomsToSell propertyId={propertyId} from={forecast.data.from} to={forecast.data.to} />
       <ForecastTables forecast={forecast.data} />
     </div>
   );

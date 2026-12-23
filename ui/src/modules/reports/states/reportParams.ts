@@ -22,7 +22,7 @@ export const readsSummary = (section: Section): section is (typeof SUMMARY_SECTI
   SUMMARY_SECTIONS.some((each) => each === section);
 
 /** How many nights ahead the forecast looks. */
-export const FORECAST_DAYS = [7, 14, 30, 90] as const;
+export const FORECAST_DAYS = [7, 14, 30, 90, 180, 365] as const;
 
 /** Whose bookings the period counts: everyone's, those for a company, or people booking for themselves. */
 export const BOOKERS = ['all', 'company', 'individual'] as const satisfies readonly NonNullable<

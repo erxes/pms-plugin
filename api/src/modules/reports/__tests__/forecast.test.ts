@@ -1,7 +1,18 @@
+import { type AnyProcedure, call } from '@orpc/server';
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
-import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf, roleOf } from '#/test/helpers.ts';
+import { router } from '#/router.ts';
+import {
+  clientAs,
+  daysFromNow,
+  hotel,
+  memberAs,
+  newOrg,
+  NIGHT,
+  stayOf,
+  roleOf,
+} from '#/test/helpers.ts';
 
 describe('forecast', () => {
   it('forecasts the nights from tomorrow with pickup and room types', async () => {
@@ -104,6 +115,28 @@ describe('forecast', () => {
 
     expect(result.days[0]).toMatchObject({ sold: 0, pickedUp: 0, lastYear: 1 });
     expect(result.total.lastYear).toBe(1);
+  });
+
+  it('looks up to a year ahead, and only as far as one of its horizons', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client, 1);
+
+    const year = await client.report.forecast({ propertyId: place.property.id, days: 365 });
+
+    expect(year.days).toHaveLength(365);
+    expect(year.from).toBe(daysFromNow(1));
+    expect(year.to).toBe(daysFromNow(365));
+    // 60 nights is not one of the forecast's horizons, so only an untyped call can ask for it.
+    const forecast: AnyProcedure = router.report.forecast;
+
+    await expect(
+      call(
+        forecast,
+        { propertyId: place.property.id, days: 60 },
+        { context: { member: memberAs(org) } },
+      ),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
   it('refuses a member without report access and another organisation', async () => {

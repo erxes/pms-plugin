@@ -8,7 +8,7 @@ import { loadProperty, rulesFor } from '#/modules/properties/procedures/properti
 import { dailyOf, Day, totalOf } from '../queries/daily.ts';
 import { Pace, paceOf, RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
 
-const FORECAST_DAYS = [7, 14, 30, 90] as const;
+const FORECAST_DAYS = [7, 14, 30, 90, 180, 365] as const;
 
 const ForecastDay = Day.extend(Pace.omit({ day: true }).shape);
 
@@ -16,7 +16,7 @@ export const forecast = reads(PERMISSIONS.reportView)
   .use(inProperty())
   .route({
     summary:
-      'Forecast a property for the next 7, 14, 30 or 90 nights from tomorrow, from the reservations on the books: occupancy, room revenue in minor units, tentative room nights on pending reservations, pickup over the last 7 days and pace against a year earlier',
+      'Forecast a property for the next 7, 14, 30, 90, 180 or 365 nights from tomorrow, from the reservations on the books: occupancy, room revenue in minor units, tentative room nights on pending reservations, pickup over the last 7 days and pace against a year earlier',
   })
   .input(z.object({ propertyId: Id, days: z.literal(FORECAST_DAYS) }))
   .output(
