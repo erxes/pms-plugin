@@ -17,6 +17,13 @@ export const roomsToSellRows = (data: Saleable) => ({
   })),
 });
 
+/** The text colour of a count of rooms left, by its `sellTone`. */
+export const SELL_TONES = {
+  none: 'font-semibold text-destructive-text',
+  few: 'font-semibold text-warning-text',
+  plenty: 'text-muted-foreground',
+} as const;
+
 /** Whether a night has none left (or is oversold), only a few, or plenty. */
 export const sellTone = (available: number) => {
   if (available <= 0) return 'none';

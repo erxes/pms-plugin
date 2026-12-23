@@ -2758,5 +2758,6 @@
   "Who manages the outlet": "Цэгийг удирддаг хүн",
   "Stock": "Агуулах",
   "Tonight": "Өнөө шөнө",
-  "rooms-to-sell-overview-hint": "Өнөө шөнө ба дараагийн {{count}} шөнө."
+  "rooms-to-sell-overview-hint": "Өнөө шөнө ба дараагийн {{count}} шөнө.",
+  "rooms-to-sell-night": "{{day}}: {{count}} өрөө үлдсэн"
 }

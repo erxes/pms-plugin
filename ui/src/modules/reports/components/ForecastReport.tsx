@@ -90,7 +90,7 @@ const Demand = ({ row }: { row: ForecastRow }) => {
  */
 const asTotalRooms = <T,>(columns: Column<T>[]): Column<T>[] =>
   columns.map((column) =>
-    column.header === 'Rooms available' ? { ...column, header: 'Total rooms to use' } : column,
+    column.key === 'available' ? { ...column, header: 'Total rooms to use' } : column,
   );
 
 const dayColumnsOf = (currency: string, t: (key: string) => string): Column<ForecastRow>[] => {
@@ -165,6 +165,7 @@ export const roomTypeTotal = (rows: RoomTypeRow[]): RoomTypeRow => {
 export const roomTypeColumnsOf = (currency: string, revenue: number): Column<RoomTypeRow>[] => [
   { header: 'Room type', csv: (row) => row.name, cell: (row) => row.name },
   {
+    key: 'available',
     header: 'Rooms available',
     csv: (row) => row.available,
     align: 'end',

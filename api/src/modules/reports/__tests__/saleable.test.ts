@@ -190,6 +190,19 @@ describe('rooms left to sell', () => {
     ).rejects.toMatchObject({ code: 'TOO_MANY_DAYS', data: { max: 366 } });
   });
 
+  it('refuses a range that ends before it starts as bad input, not as too long', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    await expect(
+      client.report.saleable({
+        propertyId: place.property.id,
+        from: daysFromNow(5),
+        to: daysFromNow(4),
+      }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+  });
+
   it('lets in report or reservation readers and refuses the rest and another organisation', async () => {
     const org = newOrg();
     const place = await hotel(clientAs(org), 1);

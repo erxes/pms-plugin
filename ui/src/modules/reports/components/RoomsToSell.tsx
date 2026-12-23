@@ -11,17 +11,16 @@ import { CalendarHeader } from '@/calendar/components/CalendarHeader.tsx';
 import { DayCell } from '@/calendar/components/CalendarDayCell.tsx';
 import type { DayColumn } from '@/calendar/types/grid.ts';
 import { columnsOf } from '@/calendar/utils/lanes.ts';
-import { roomsToSellRows, type SellRow, sellTone } from '@/reports/utils/roomsToSell.ts';
-
-const TONES: Record<ReturnType<typeof sellTone>, string> = {
-  none: 'font-semibold text-destructive-text',
-  few: 'font-semibold text-warning-text',
-  plenty: 'text-muted-foreground',
-};
+import {
+  roomsToSellRows,
+  SELL_TONES,
+  type SellRow,
+  sellTone,
+} from '@/reports/utils/roomsToSell.ts';
 
 /** The rooms of a number left, coloured red at none or oversold and amber at a few. */
 const SellCount = ({ available }: { available: number }) => (
-  <span className={`tabular-nums ${TONES[sellTone(available)]}`}>{available}</span>
+  <span className={`tabular-nums ${SELL_TONES[sellTone(available)]}`}>{available}</span>
 );
 
 const TypeRow = ({ row, columns }: { row: SellRow; columns: DayColumn[] }) => {

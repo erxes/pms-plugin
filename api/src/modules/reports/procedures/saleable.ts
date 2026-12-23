@@ -18,7 +18,11 @@ export const saleable = reads([PERMISSIONS.reportView, PERMISSIONS.reservationVi
     summary:
       'Count the rooms left to sell per room type and night over YYYY-MM-DD from..to (inclusive, max 366 nights): sellable rooms, blocked, sold, held and available, the same figures as the calendar; available is negative on an oversold night',
   })
-  .input(z.object({ propertyId: Id, from: Day, to: Day }))
+  .input(
+    z
+      .object({ propertyId: Id, from: Day, to: Day })
+      .refine(({ from, to }) => from <= to, { message: 'to is before from', path: ['to'] }),
+  )
   .output(
     z.object({
       roomTypes: z.array(
