@@ -472,13 +472,16 @@ business day, the first still open, and no later one. An open day is a checklist
 close comes first, then the warnings, then the exceptions to review, then what is clear, with
 the count ready out of all. Each row carries its fix: an arrival is marked no-show or checked in,
 a departure checked out or extended, a missing night posted, a shift closed, a check voided (with
-`pms.check.work`), a folio, payment or receipt opened. A group of arrivals is marked no-show at
-once (`reservation.noShowMany`, up to 100) and a member with `pms.folio.charge` posts every
-missing night of the day at once (`day.postNights`); one night posts with `day.postNight`, under
-the same `room_night` source as check-in, so none posts twice. A long group pages its rows
-(`day.checkItems`, 50 at a time). The member ticks each exception once reviewed, and only the
-ticked ones are sent as acknowledged; the one close button stays disabled and says why until
-nothing stops the close and every exception is ticked. A closed day shows its report: the day's
+`pms.check.work`), a folio, payment or receipt opened. Every arrival of the day is marked
+no-show at once on the server (`reservation.noShowArrivals`), however many there are, skipping one
+that changed meanwhile, and a member with `pms.folio.charge` posts every missing night of the day
+at once (`day.postNights`), skipping and naming a stay whose price lacks the night; one night posts
+with `day.postNight`, under the same `room_night` source as check-in, so none posts twice. A long
+group pages its rows (`day.checkItems`, 50 at a time). The member ticks each exception once
+reviewed, and only the ticked ones are sent as acknowledged; the one close button stays disabled
+and says why until nothing stops the close and every exception is ticked, and a refused close
+reloads the checklist. Below the checklist the open day shows its figures, reconciliation and
+nights as they stand, the same parts as the report. A closed day shows its report: the day's
 occupancy, ADR, RevPAR and restaurant sales, the reconciliation, the exceptions it kept, each
 night's room charge against its rate (a missing or different charge, an overstay marked) and the
 cash shifts, and downloads as CSV or prints. Reopening the

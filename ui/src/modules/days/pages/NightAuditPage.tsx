@@ -10,7 +10,7 @@ import { ScopedPropertyContext } from '~/lib/scopedProperty.ts';
 import { AuditChecklist } from '@/days/components/AuditChecklist.tsx';
 import { CloseDay, useCloseReason } from '@/days/components/CloseDay.tsx';
 import { DayAlert } from '@/days/components/DayAlert.tsx';
-import { DayExport, DayReport } from '@/days/components/DayReport.tsx';
+import { DayExport, DayNumbers, DayReport } from '@/days/components/DayReport.tsx';
 import { ReopenForm } from '@/days/components/ReopenForm.tsx';
 import { type DayClose, useDayClose } from '@/days/hooks/useDayClose.ts';
 import type { Audit } from '@/days/types.ts';
@@ -106,7 +106,10 @@ const DayBody = ({ property, state }: { property: ActiveProperty; state: DayClos
           )}
           {audit.data.locked && <DayReport propertyId={property.id} audit={audit.data} />}
           {!audit.data.locked && groups && (
-            <OpenDay property={property} audit={audit.data} groups={groups} state={state} />
+            <>
+              <OpenDay property={property} audit={audit.data} groups={groups} state={state} />
+              <DayNumbers propertyId={property.id} audit={audit.data} />
+            </>
           )}
         </>
       )}

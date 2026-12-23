@@ -31,12 +31,15 @@ const postNightCharges = writes(PERMISSIONS.folioCharge)
   .use(inProperty())
   .route({
     summary:
-      'Post the room charge of every night guests stayed on a property’s YYYY-MM-DD with none, at each night’s rate, as postNight does. Refuses a closed day. Returns how many nights it posted (0: none was missing)',
+      'Post the room charge of every night guests stayed on a property’s YYYY-MM-DD with none, at each night’s rate, as postNight does. Refuses a closed day. Returns how many nights it posted (0: none was missing) and the stays it skipped because their price does not cover the night',
   })
   .input(z.object({ propertyId: Id, day: Day }))
-  .output(z.object({ posted: z.int() }))
-  .handler(async ({ input, context: { tx, member } }) => ({
-    posted: await postNights(tx, member, input),
-  }));
+  .output(
+    z.object({
+      posted: z.int(),
+      skipped: z.array(z.object({ reservationId: Id, number: z.string() })),
+    }),
+  )
+  .handler(({ input, context: { tx, member } }) => postNights(tx, member, input));
 
 export const nightProcedures = { nights, postNight: postNightCharge, postNights: postNightCharges };

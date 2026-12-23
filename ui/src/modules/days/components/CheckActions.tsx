@@ -11,9 +11,6 @@ import type { CheckGroup, CheckKind } from '@/days/utils/auditGroups.ts';
 
 type Item = CheckGroup['items'][number];
 
-/** The most reservations one no-show call ends, as the API takes them. */
-const NO_SHOW_BATCH = 100;
-
 /** The record kind behind each record a check lists. */
 const KINDS = {
   shift: RECORDS.shift,
@@ -146,23 +143,39 @@ export const RowActions = ({ kind, item, day }: { kind: CheckKind; item: Item; d
   }
 };
 
-/** Marks every guest the arrivals check lists as no-show, after asking, a hundred at a time. */
-const NoShowAll = ({ propertyId, ids }: { propertyId: string; ids: string[] }) => {
+/** Marks every guest due in on the day who never came as no-show, after asking, on the server. */
+const NoShowAll = ({
+  propertyId,
+  day,
+  count,
+}: {
+  propertyId: string;
+  day: string;
+  count: number;
+}) => {
   const { t } = useTranslation('pms');
   const { confirm } = useConfirm();
   const labels = useConfirmLabels();
-  const noShow = useMutation(orpc.reservation.noShowMany.mutationOptions(useAfterChange()));
-  const batch = ids.slice(0, NO_SHOW_BATCH);
+
+  const noShow = useMutation(
+    orpc.reservation.noShowArrivals.mutationOptions(
+      useAfterChange(({ marked }) =>
+        toast({
+          title: t('audit-no-showed', 'Marked {{count}} guests no-show', { count: marked }),
+        }),
+      ),
+    ),
+  );
 
   const run = () =>
     void confirm({
       message: t(
         'audit-no-show-all-confirm',
         'Mark {{count}} guests as no-show? The property’s no-show fee applies to each.',
-        { count: batch.length },
+        { count },
       ),
       options: { ...labels, okLabel: t('audit-no-show-all', 'All no-show') },
-    }).then(() => noShow.mutate({ propertyId, ids: batch }));
+    }).then(() => noShow.mutate({ propertyId, day }));
 
   return (
     <Button variant="outline" size="sm" disabled={noShow.isPending} onClick={run}>
@@ -171,14 +184,22 @@ const NoShowAll = ({ propertyId, ids }: { propertyId: string; ids: string[] }) =
   );
 };
 
-/** Posts the room charge of every night of the day that has none. */
+/** Posts the room charge of every night of the day that has none, naming the stays it skipped. */
 const PostAll = ({ propertyId, day }: { propertyId: string; day: string }) => {
   const { t } = useTranslation('pms');
 
   const post = useMutation(
     orpc.day.postNights.mutationOptions(
-      useAfterChange<{ posted: number }>(({ posted }) =>
-        toast({ title: t('audit-posted', 'Posted {{count}} nights', { count: posted }) }),
+      useAfterChange(({ posted, skipped }) =>
+        toast({
+          title: t('audit-posted', 'Posted {{count}} nights', { count: posted }),
+          description:
+            skipped.length > 0
+              ? t('audit-post-skipped', 'No rate for the night, charge by hand: {{numbers}}', {
+                  numbers: skipped.map((stay) => stay.number).join(', '),
+                })
+              : undefined,
+        }),
       ),
     ),
   );
@@ -200,17 +221,18 @@ export const GroupAction = ({
   kind,
   propertyId,
   day,
-  ids,
+  count,
 }: {
   kind: CheckKind;
   propertyId: string;
   day: string;
-  ids: string[];
+  /** How many records the check has, loaded or not. */
+  count: number;
 }) => {
   const { can } = useAccess();
 
-  if (kind === 'pending_arrivals' && can('pms.reservation.cancel') && ids.length > 1) {
-    return <NoShowAll propertyId={propertyId} ids={ids} />;
+  if (kind === 'pending_arrivals' && can('pms.reservation.cancel') && count > 1) {
+    return <NoShowAll propertyId={propertyId} day={day} count={count} />;
   }
 
   if (kind === 'missing_postings' && can('pms.folio.charge')) {

@@ -1,5 +1,5 @@
 import { IconLock } from '@tabler/icons-react';
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Button, Tooltip, useConfirm, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useConfirmLabels } from '~/lib/confirm.ts';
@@ -50,7 +50,20 @@ export const CloseDay = ({
   const { confirm } = useConfirm();
   const labels = useConfirmLabels();
   const format = useFormat();
-  const close = useMutation(orpc.day.close.mutationOptions(useAfterChange()));
+  const queryClient = useQueryClient();
+  const after = useAfterChange();
+
+  // A refusal can name what changed since the checklist loaded, so it reloads it too.
+  const close = useMutation(
+    orpc.day.close.mutationOptions({
+      ...after,
+      onError: (error) => {
+        after.onError(error);
+        void queryClient.invalidateQueries({ queryKey: orpc.day.key() });
+      },
+    }),
+  );
+
   const day = format.date(`${audit.day}T00:00:00`);
 
   const message =

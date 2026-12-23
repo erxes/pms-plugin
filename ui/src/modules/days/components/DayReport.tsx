@@ -1,5 +1,6 @@
 import { IconPrinter } from '@tabler/icons-react';
 import { Badge, Button } from 'erxes-ui';
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money, Percent } from '~/components/Cells.tsx';
 import { Figure, FigureGrid } from '~/components/Figures.tsx';
@@ -138,10 +139,19 @@ export const DayExport = ({ property, audit }: { property: ActiveProperty; audit
 };
 
 /**
- * A closed day as it was kept: its figures, its money against the source, the exceptions the
- * close kept, each night's room charge and the cash shifts opened on it.
+ * A day's figures, its money against the source, each night's room charge and the cash shifts
+ * opened on it: as they stand on an open day, as kept on a closed one. `kept` goes after the
+ * reconciliation.
  */
-export const DayReport = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
+export const DayNumbers = ({
+  propertyId,
+  audit,
+  kept,
+}: {
+  propertyId: string;
+  audit: Audit;
+  kept?: ReactNode;
+}) => {
   const { t } = useTranslation('pms');
   const shiftsOn = useShiftsOn(propertyId);
 
@@ -151,9 +161,14 @@ export const DayReport = ({ propertyId, audit }: { propertyId: string; audit: Au
         <DayFigures audit={audit} />
       </Section>
       <Reconciliation audit={audit} />
-      <KeptExceptions audit={audit} />
+      {kept}
       <AuditNights propertyId={propertyId} day={audit.day} currency={audit.currency} />
       {shiftsOn && <DayShifts propertyId={propertyId} day={audit.day} />}
     </>
   );
 };
+
+/** A closed day as it was kept: its numbers, with the exceptions the close kept. */
+export const DayReport = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => (
+  <DayNumbers propertyId={propertyId} audit={audit} kept={<KeptExceptions audit={audit} />} />
+);

@@ -93,7 +93,7 @@ const CheckList = ({ scope, group }: { scope: Scope; group: CheckGroup }) => {
                 kind={group.kind}
                 propertyId={scope.propertyId}
                 day={scope.day}
-                ids={items.map((item) => item.id)}
+                count={group.count}
               />
             ),
           },
@@ -167,13 +167,19 @@ const ReviewList = ({
             <div className="flex w-full min-w-0 items-start gap-3 py-2 text-sm">
               <Checkbox
                 id={id}
+                aria-labelledby={`${id}-label`}
+                aria-describedby={`${id}-hint`}
                 className="mt-0.5"
                 checked={exception.ticked}
                 onCheckedChange={(checked) => onTick(exception.kind, checked)}
               />
               <label htmlFor={id} className="flex min-w-0 flex-1 cursor-pointer flex-col">
-                <span className="font-medium">{text(exception.kind).title}</span>
-                <span className="text-xs text-muted-foreground">{text(exception.kind).hint}</span>
+                <span id={`${id}-label`} className="font-medium">
+                  {text(exception.kind).title}
+                </span>
+                <span id={`${id}-hint`} className="text-xs text-muted-foreground">
+                  {text(exception.kind).hint}
+                </span>
               </label>
               <span className="text-right tabular-nums">
                 {exception.amount === null ? (
@@ -210,10 +216,7 @@ const ClearList = ({ group }: { group: ClearGroup }) => {
         rowLabel={(kind) => text(kind).title}
         selectable={false}
         renderRow={(kind) => (
-          <span className="flex items-center gap-2 text-sm text-muted-foreground">
-            <IconCircleCheck aria-hidden className="size-4 text-success" />
-            {text(kind).title}
-          </span>
+          <span className="text-sm text-muted-foreground">{text(kind).title}</span>
         )}
       />
     </RecordList.Provider>

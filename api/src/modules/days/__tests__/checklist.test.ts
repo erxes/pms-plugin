@@ -50,6 +50,7 @@ describe('posting every missing night at once', () => {
     expect(before.checks.find((check) => check.kind === 'missing_postings')?.count).toBe(3);
     await expect(client.day.postNights({ propertyId, day: yesterday })).resolves.toEqual({
       posted: 3,
+      skipped: [],
     });
     await expect(client.day.nights({ propertyId, day: yesterday })).resolves.toMatchObject([
       { posted: NIGHT, status: 'posted' },
@@ -58,6 +59,7 @@ describe('posting every missing night at once', () => {
     ]);
     await expect(client.day.postNights({ propertyId, day: yesterday })).resolves.toEqual({
       posted: 0,
+      skipped: [],
     });
 
     const { exceptions } = await client.day.audit({ propertyId, day: yesterday });
@@ -70,6 +72,95 @@ describe('posting every missing night at once', () => {
     await expect(client.day.postNights({ propertyId, day: yesterday })).rejects.toMatchObject({
       code: 'DAY_CLOSED',
     });
+  });
+});
+
+describe('posting nights when one stay has no rate', () => {
+  it('posts the others and names the stay it skipped', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await closingHotel(client, 2);
+    const propertyId = place.property.id;
+    const stays: { id: string; number: string }[] = [];
+
+    await inOrder(place.rooms, async (room) => {
+      const reservation = await client.reservation.create({
+        ...stayOf(place, 0, 2),
+        roomId: room.id,
+        guests: [guest],
+        confirm: true,
+      });
+
+      await client.stay.checkIn({ reservationId: reservation.id });
+      await moveStay(org, reservation.id, -1);
+      stays.push(reservation);
+    });
+
+    const [unpriced, priced] = stays;
+
+    if (!unpriced || !priced) throw new Error('Two stays expected');
+
+    await withOrg(org, (tx) =>
+      tx.execute(sql`
+        update pms_reservations set price = jsonb_set(price, '{nights}', '[]'::jsonb)
+        where id = ${unpriced.id}`),
+    );
+
+    await expect(client.day.postNights({ propertyId, day: yesterday })).resolves.toEqual({
+      posted: 1,
+      skipped: [{ reservationId: unpriced.id, number: unpriced.number }],
+    });
+
+    const nights = await client.day.nights({ propertyId, day: yesterday });
+
+    expect(nights.filter((night) => night.status === 'posted')).toHaveLength(1);
+  });
+});
+
+describe('marking every missed arrival a no-show', () => {
+  it('marks all 60 guests due in, past the 50 a page lists, and leaves a later one', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await closingHotel(client, 3);
+    const propertyId = place.property.id;
+    const nights = Array.from({ length: 20 }, (_, night) => night + 1);
+
+    // One at a time: each takes a room the last one left free. Moved back, all were due by yesterday.
+    await inOrder(
+      nights.flatMap((night) => place.rooms.map(() => night)),
+      async (night) => {
+        const reservation = await client.reservation.create({
+          ...stayOf(place, night, night + 1),
+          guests: [guest],
+          confirm: true,
+        });
+
+        await moveStay(org, reservation.id, -22);
+      },
+    );
+
+    const later = await client.reservation.create({
+      ...stayOf(place, 1, 2),
+      guests: [guest],
+      confirm: true,
+    });
+
+    const before = await client.day.audit({ propertyId, day: yesterday });
+
+    expect(before.checks.find((check) => check.kind === 'pending_arrivals')?.count).toBe(60);
+    await expect(
+      client.reservation.noShowArrivals({ propertyId, day: yesterday }),
+    ).resolves.toEqual({ marked: 60 });
+
+    const after = await client.day.audit({ propertyId, day: yesterday });
+
+    expect(after.checks.find((check) => check.kind === 'pending_arrivals')?.count ?? 0).toBe(0);
+    await expect(client.reservation.get({ id: later.id })).resolves.toMatchObject({
+      status: 'confirmed',
+    });
+    await expect(
+      client.reservation.noShowArrivals({ propertyId, day: yesterday }),
+    ).resolves.toEqual({ marked: 0 });
   });
 });
 

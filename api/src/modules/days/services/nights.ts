@@ -13,16 +13,8 @@ import { unpostedNights } from './audit.ts';
 import { assertDayOpen } from './close.ts';
 import { folioReason } from '#/manifest/summaries.ts';
 
-/**
- * Posts a guest's room charge for one night of their stay that has none, at the night's rate, as
- * check-in would have: the same line, so it can never be posted twice. A night already charged is
- * left as it is and nothing is posted.
- */
-export const postNight = async (
-  tx: Tx,
-  member: PluginMember,
-  { reservationId, day }: { reservationId: string; day: string },
-) => {
+/** A locked stay's room charge for one night, none when its price does not cover the night. */
+const nightOf = async (tx: Tx, reservationId: string, day: string) => {
   const reservation = await lockReservation(tx, reservationId);
 
   if (reservation.status !== 'checked_in' && reservation.status !== 'checked_out') {
@@ -36,20 +28,27 @@ export const postNight = async (
     .from(roomTypes)
     .where(eq(roomTypes.id, reservation.roomTypeId));
 
-  const charges = roomCharges({
-    reservationId: reservation.id,
-    price: reservation.price,
-    from: day,
-    productId: type?.productId ?? null,
-    withDiscount: false,
-  }).filter((charge) => charge.serviceDate === day);
+  const charges =
+    day < reservation.checkIn || day >= reservation.checkOut
+      ? []
+      : roomCharges({
+          reservationId: reservation.id,
+          price: reservation.price,
+          from: day,
+          productId: type?.productId ?? null,
+          withDiscount: false,
+        }).filter((charge) => charge.serviceDate === day);
 
-  if (!charges.length || day < reservation.checkIn || day >= reservation.checkOut) {
-    throw fail('NO_RATE', `${reservation.number} has no rate for the night of ${day}`, {
-      date: day,
-    });
-  }
+  return { reservation, charges };
+};
 
+/** Posts a stay's charges for the night unless the night is already charged. */
+const postCharges = async (
+  tx: Tx,
+  member: PluginMember,
+  { reservation, charges }: Awaited<ReturnType<typeof nightOf>>,
+  day: string,
+) => {
   await assertDayOpen(tx, reservation.propertyId, day);
   const folio = await roomFolioOf(tx, reservation);
 
@@ -75,8 +74,30 @@ export const postNight = async (
 };
 
 /**
+ * Posts a guest's room charge for one night of their stay that has none, at the night's rate, as
+ * check-in would have: the same line, so it can never be posted twice. A night already charged is
+ * left as it is and nothing is posted.
+ */
+export const postNight = async (
+  tx: Tx,
+  member: PluginMember,
+  { reservationId, day }: { reservationId: string; day: string },
+) => {
+  const night = await nightOf(tx, reservationId, day);
+
+  if (!night.charges.length) {
+    throw fail('NO_RATE', `${night.reservation.number} has no rate for the night of ${day}`, {
+      date: day,
+    });
+  }
+
+  return postCharges(tx, member, night, day);
+};
+
+/**
  * Posts the room charge of every night a property's guests stayed on a day with none, one stay at a
- * time as `postNight` does. Returns how many nights it posted.
+ * time as `postNight` does. A stay whose price does not cover the night is skipped, for the desk to
+ * charge by hand. Returns how many nights it posted and the stays it skipped.
  */
 export const postNights = async (
   tx: Tx,
@@ -85,13 +106,20 @@ export const postNights = async (
 ) => {
   await assertDayOpen(tx, propertyId, day);
   let posted = 0;
+  const skipped: { reservationId: string; number: string }[] = [];
 
   // One stay at a time: each locks its reservation and its folio's balance.
   await inOrder(await unpostedNights(tx, propertyId, day), async (reservationId) => {
-    const lines = await postNight(tx, member, { reservationId, day });
+    const night = await nightOf(tx, reservationId, day);
 
-    if (lines.length > 0) posted += 1;
+    if (!night.charges.length) {
+      skipped.push({ reservationId, number: night.reservation.number });
+
+      return;
+    }
+
+    if ((await postCharges(tx, member, night, day)).length > 0) posted += 1;
   });
 
-  return posted;
+  return { posted, skipped };
 };
