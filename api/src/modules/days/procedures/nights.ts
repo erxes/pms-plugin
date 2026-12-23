@@ -5,7 +5,7 @@ import { reads, writes } from '#/orpc.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { FolioItem } from '#/modules/folios/models/model.ts';
 import { NightPosting, nightPostings } from '../queries/nights.ts';
-import { postNight } from '../services/nights.ts';
+import { postNight, postNights } from '../services/nights.ts';
 
 const nights = reads(PERMISSIONS.dayClose)
   .use(inProperty())
@@ -27,4 +27,16 @@ const postNightCharge = writes(PERMISSIONS.folioCharge)
   .output(z.array(FolioItem))
   .handler(({ input, context: { tx, member } }) => postNight(tx, member, input));
 
-export const nightProcedures = { nights, postNight: postNightCharge };
+const postNightCharges = writes(PERMISSIONS.folioCharge)
+  .use(inProperty())
+  .route({
+    summary:
+      'Post the room charge of every night guests stayed on a property’s YYYY-MM-DD with none, at each night’s rate, as postNight does. Refuses a closed day. Returns how many nights it posted (0: none was missing)',
+  })
+  .input(z.object({ propertyId: Id, day: Day }))
+  .output(z.object({ posted: z.int() }))
+  .handler(async ({ input, context: { tx, member } }) => ({
+    posted: await postNights(tx, member, input),
+  }));
+
+export const nightProcedures = { nights, postNight: postNightCharge, postNights: postNightCharges };

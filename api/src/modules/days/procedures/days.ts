@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import {
   AuditCheck,
+  CHECK_KINDS,
+  CheckItem,
   DayException,
   dayCloseAttempts,
   dayCloses,
@@ -20,7 +22,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { Day as DailyFigures, periodEnd } from '#/modules/reports/queries/daily.ts';
 import { Shift } from '#/modules/shifts/models/model.ts';
 import { describeShifts } from '#/modules/shifts/services/shifts.ts';
-import { auditOf, closeByHand } from '../services/audit.ts';
+import { auditOf, checkPage, closeByHand } from '../services/audit.ts';
 import { nightProcedures } from './nights.ts';
 
 const { orgId: _org, updatedAt: _updated, ...columns } = getTableColumns(dayCloses);
@@ -120,6 +122,23 @@ const audit = reads(PERMISSIONS.dayClose)
   )
   .handler(({ input, context: { tx } }) => auditOf(tx, input.propertyId, input.day));
 
+const checkItems = reads(PERMISSIONS.dayClose)
+  .use(inProperty())
+  .route({
+    summary:
+      'Page the records one night audit check names on a property’s YYYY-MM-DD, as they stand now, 50 at a time: pass the last page’s `nextCursor` for the next (null: no more). Reservations and folios carry their stay’s dates',
+  })
+  .input(
+    z.object({
+      propertyId: Id,
+      day: Day,
+      kind: z.enum(CHECK_KINDS),
+      cursor: z.string().regex(/^\d+$/).max(9).optional(),
+    }),
+  )
+  .output(z.object({ items: z.array(CheckItem), nextCursor: z.string().nullable() }))
+  .handler(({ input, context: { tx } }) => checkPage(tx, input));
+
 const close = callsCore(PERMISSIONS.dayClose)
   .use(inProperty())
   .route({
@@ -172,4 +191,4 @@ const shifts = reads([PERMISSIONS.reportView, PERMISSIONS.dayClose])
     return { currency: property.currency, shifts: await describeShifts(tx, rows) };
   });
 
-export const dayProcedures = { list, shifts, audit, close, ...nightProcedures };
+export const dayProcedures = { list, shifts, audit, checkItems, close, ...nightProcedures };

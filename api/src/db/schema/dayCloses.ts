@@ -27,7 +27,7 @@ export const CHECK_KINDS = [
   'open_checks',
 ] as const;
 
-const CheckItem = z.object({
+export const CheckItem = z.object({
   record: z.enum(['shift', 'reservation', 'folio', 'check']),
   id: z.string(),
   label: z.string(),
@@ -37,7 +37,12 @@ const CheckItem = z.object({
   room: z.string().nullable(),
   /** When a restaurant check was opened, to tell how long it has stood open. */
   since: z.iso.datetime().nullable().default(null),
+  /** The stay's dates, for a reservation or a folio of one, to tell a late arrival or departure. */
+  checkIn: z.iso.date().nullable().default(null),
+  checkOut: z.iso.date().nullable().default(null),
 });
+
+export type CheckItem = z.infer<typeof CheckItem>;
 
 export const AuditCheck = z.object({
   kind: z.enum(CHECK_KINDS),

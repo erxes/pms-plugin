@@ -28,6 +28,8 @@ describe('night audit', () => {
           guest: 'Bat Bold',
           room: null,
           since: null,
+          checkIn: daysFromNow(-1),
+          checkOut: daysFromNow(1),
         },
       ],
     });
