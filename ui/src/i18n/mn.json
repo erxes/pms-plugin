@@ -1933,7 +1933,7 @@
   "channex-key-replace": "Солих бол шинэ түлхүүрээ буулгана уу",
   "channex-key-saved": "Channex түлхүүрийг зөвшөөрлөө",
   "channex-key-short": "Түлхүүрийг бүтнээр нь буулгана уу",
-  "channex-key-saved": "Хадгалсан түлхүүр",
+  "channex-key-saved-title": "Хадгалсан түлхүүр",
   "channex-key-state": "{{environment}}, түлхүүрийн сүүлийн тэмдэгтүүд: {{hint}}",
   "mto-attention": "Анхаарал хэрэгтэй",
   "mto-code": "Холболтын код",

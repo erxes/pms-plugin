@@ -104,7 +104,7 @@ const KeyState = ({ account }: { account: ChannelAccount }) => {
 
   return (
     <Section
-      title={t('channex-key-saved', 'Saved key')}
+      title={t('channex-key-saved-title', 'Saved key')}
       actions={
         <Link to={CHANNELS_PAGE} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
           <IconPlugConnected />
