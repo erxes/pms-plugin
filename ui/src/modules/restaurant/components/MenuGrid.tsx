@@ -47,12 +47,12 @@ export const useSections = (items: OutletItem[]) => {
  */
 export const MenuTile = ({
   item,
-  disabled,
+  disabled = false,
   onPick,
   ordered = 0,
 }: {
   item: OutletItem;
-  disabled: boolean;
+  disabled?: boolean;
   onPick: () => void;
   ordered?: number;
 }) => {

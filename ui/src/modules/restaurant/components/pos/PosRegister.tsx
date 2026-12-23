@@ -1,7 +1,7 @@
 import { IconCashRegister, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
 import { Skeleton, cn } from 'erxes-ui';
-import { useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
@@ -58,9 +58,13 @@ const StartCheck = () => {
   );
 };
 
+/** Taps made while a check opens, and the check once it exists. */
+type Waiting = { items: OutletItem[]; openedId?: string };
+
 /**
  * The check on the till and a tap on the menu. A tap shows on the check at once; a tap with no
- * check open opens one first, and the taps made while it opens follow it there.
+ * check open opens one first, and the taps made while it opens follow it there. They wait until
+ * the till shows the new check, so they run in its queue with every later tap, in order.
  */
 export const useRegisterCheck = (
   outletId: string,
@@ -68,10 +72,24 @@ export const useRegisterCheck = (
   onPick: (id: string) => void,
 ) => {
   const check = useCheck(checkId);
-  const waiting = useRef<OutletItem[]>(undefined);
-  const afterOpen = useAfterChange<{ id: string }>(({ id }) => onPick(id));
-  const starting = useMutation(orpc.check.open.mutationOptions(afterOpen));
-  const add = useAddDish(checkId);
+  const waiting = useRef<Waiting>(undefined);
+  const starting = useMutation(orpc.check.open.mutationOptions(useAfterChange()));
+  const { mutate: addDish } = useAddDish(checkId);
+
+  const flush = useCallback(
+    (id: string) => {
+      const queued = waiting.current;
+
+      if (!id || queued?.openedId !== id) return;
+
+      waiting.current = undefined;
+
+      for (const item of queued.items) addDish({ checkId: id, item });
+    },
+    [addDish],
+  );
+
+  useEffect(() => flush(checkId), [checkId, flush]);
 
   return {
     check,
@@ -79,26 +97,31 @@ export const useRegisterCheck = (
     busy: useIsMutating({ mutationKey: orpc.check.key() }) > 0,
     addItem: (item: OutletItem) => {
       if (checkId) {
-        add.mutate({ checkId, item });
+        flush(checkId);
+        addDish({ checkId, item });
 
         return;
       }
 
-      if (waiting.current) {
-        waiting.current.push(item);
+      if (waiting.current && !waiting.current.openedId) {
+        waiting.current.items.push(item);
 
         return;
       }
 
-      waiting.current = [item];
+      const queued: Waiting = { items: [item] };
+
+      waiting.current = queued;
       starting.mutate(
         { outletId, tableId: null, covers: null },
         {
           onSuccess: ({ id }) => {
-            for (const one of waiting.current ?? []) add.mutate({ checkId: id, item: one });
+            // Marked before the till shows the check, so its first render finds the taps.
+            queued.openedId = id;
+            onPick(id);
           },
-          onSettled: () => {
-            waiting.current = undefined;
+          onError: () => {
+            if (waiting.current === queued) waiting.current = undefined;
           },
         },
       );

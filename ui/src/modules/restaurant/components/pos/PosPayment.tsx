@@ -1,7 +1,7 @@
 import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -250,6 +250,10 @@ export const PosPayment = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
+  const back = useRef<HTMLButtonElement>(null);
+
+  // Pay, which had focus, is gone: focus moves to the payment's first control, not the page.
+  useEffect(() => back.current?.focus(), []);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
@@ -258,7 +262,7 @@ export const PosPayment = ({
         className="flex min-h-0 min-w-0 flex-1 flex-col bg-muted/30"
       >
         <header className="flex items-center gap-2 border-b bg-background p-3">
-          <Button variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
+          <Button ref={back} variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
             <IconArrowLeft />
           </Button>
           <h2 className="text-base font-semibold">

@@ -180,7 +180,6 @@ export const PosMenu = ({
               key={item.id}
               item={item}
               ordered={ordered.get(item.id)}
-              disabled={false}
               onPick={() => onPick(item)}
             />
           ))}

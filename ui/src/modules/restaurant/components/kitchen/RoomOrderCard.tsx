@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
-import { Button, Card, useOpenRecord } from 'erxes-ui';
+import { Button, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText } from '~/components/Cells.tsx';
+import { Section } from '~/components/Section.tsx';
 import { StatusBadge } from '~/components/StatusBadge.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
@@ -62,16 +63,12 @@ export const RoomOrderCard = ({
 
   return (
     <article aria-label={room} className="min-w-0">
-      <Card className="flex h-full flex-col overflow-hidden">
-        <header className="flex items-start justify-between gap-2 border-b px-4 py-3">
-          <div className="flex min-w-0 flex-col gap-0.5">
-            <h2 className="text-base font-semibold wrap-anywhere">{room}</h2>
-            <p className="text-xs text-muted-foreground">
-              {t('Room service')} · {order.reservationNumber}
-            </p>
-          </div>
-          <StatusBadge status={order.status} />
-        </header>
+      <Section
+        title={room}
+        description={`${t('Room service')} · ${order.reservationNumber}`}
+        actions={<StatusBadge status={order.status} />}
+        className="flex h-full flex-col"
+      >
         <div className="flex flex-col gap-2 px-4 py-3">
           <p className="text-sm font-medium wrap-anywhere">
             {order.quantity} × {order.name}
@@ -83,7 +80,7 @@ export const RoomOrderCard = ({
           </p>
           <RoomOrderAction order={order} outletId={outletId} />
         </div>
-      </Card>
+      </Section>
     </article>
   );
 };

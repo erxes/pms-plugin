@@ -6,11 +6,10 @@ import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import type { CheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
-import { isPending } from '@/restaurant/utils/checkLines.ts';
+import { isPending, LINE_QUANTITY_MAX } from '@/restaurant/utils/checkLines.ts';
 import { PosLineEditor } from './PosLineEditor.tsx';
 
 /** The most of one dish a line holds, as the API allows. */
-const QUANTITY_MAX = 999;
 
 type LineShown = CheckLine['status'] | 'voided';
 
@@ -72,7 +71,7 @@ const Quantity = ({
         size="icon"
         variant="outline"
         aria-label={t('One more')}
-        disabled={disabled || line.quantity >= QUANTITY_MAX}
+        disabled={disabled || line.quantity >= LINE_QUANTITY_MAX}
         onClick={() => change(line.id, line.quantity + 1)}
       >
         <IconPlus />

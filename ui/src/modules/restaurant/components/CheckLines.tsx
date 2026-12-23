@@ -17,10 +17,9 @@ import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
+import { LINE_QUANTITY_MAX } from '@/restaurant/utils/checkLines.ts';
 import { MenuGrid } from './MenuGrid.tsx';
 import { NoMenu } from './SetUp.tsx';
-
-const MAX_QUANTITY = 999;
 
 const LineRow = ({
   line,
@@ -62,7 +61,7 @@ const LineRow = ({
             variant="ghost"
             size="icon"
             aria-label={t('One more')}
-            disabled={busy || line.quantity >= MAX_QUANTITY}
+            disabled={busy || line.quantity >= LINE_QUANTITY_MAX}
             onClick={() => setQuantity(line.quantity + 1)}
           >
             <IconPlus />

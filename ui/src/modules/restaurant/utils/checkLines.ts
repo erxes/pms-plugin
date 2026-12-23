@@ -7,6 +7,9 @@ type Lines = Pick<CheckRecord, 'id' | 'lines'>;
 
 const PENDING = 'pending:';
 
+/** The most of one dish a line holds, as `check.addLine` caps it. */
+export const LINE_QUANTITY_MAX = 999;
+
 /** The id a tapped dish shows under until the API stores its line. */
 export const pendingId = () => `${PENDING}${crypto.randomUUID()}`;
 
@@ -28,7 +31,8 @@ export const toggleNote = (note: string, quick: string) => {
 
 /**
  * The check as it will be once the API adds the dish: another tap of a dish not sent yet, with
- * no note and at the same price, counts on its line, as `check.addLine` merges it.
+ * no note and at the same menu price, counts on its line up to 999, as `check.addLine` merges it.
+ * The menu price is the one before any pricing rule, so a line a rule discounted still merges.
  */
 export const withAddedLine = <T extends Lines>(
   check: T,
@@ -41,10 +45,14 @@ export const withAddedLine = <T extends Lines>(
       one.itemId === item.id &&
       one.status === 'new' &&
       one.note === '' &&
-      one.unitPrice === item.price,
+      (one.baseUnitPrice ?? one.unitPrice) === item.price,
   );
 
-  if (same) return withLinePatch(check, same.id, { quantity: same.quantity + 1 });
+  if (same) {
+    return withLinePatch(check, same.id, {
+      quantity: Math.min(same.quantity + 1, LINE_QUANTITY_MAX),
+    });
+  }
 
   const line: CheckLine = {
     id,
@@ -55,6 +63,7 @@ export const withAddedLine = <T extends Lines>(
     productId: item.productId,
     name: item.name,
     quantity: 1,
+    baseUnitPrice: item.price,
     unitPrice: item.price,
     note: '',
     status: 'new',

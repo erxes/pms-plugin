@@ -1,5 +1,5 @@
 import { Button, Input } from 'erxes-ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { CheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
 import type { CheckLine } from '@/restaurant/types.ts';
@@ -51,11 +51,18 @@ const NoteEditor = ({
 }) => {
   const { t } = useTranslation('pms');
   const [note, setNote] = useState(line.note);
+  // What was last sent: Enter then the blur that follows save once, before the line shows it.
+  const saved = useRef(line.note);
 
   const save = (next: string) => {
     setNote(next);
 
-    if (next.trim() !== line.note) edits.setNote(line.id, next.trim());
+    const trimmed = next.trim();
+
+    if (trimmed === saved.current || trimmed === line.note) return;
+
+    saved.current = trimmed;
+    edits.setNote(line.id, trimmed);
   };
 
   return (

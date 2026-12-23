@@ -20,6 +20,7 @@ const line = (over: Partial<CheckLine> = {}): CheckLine => ({
   productId: 'p1',
   name: 'Tsuivan',
   quantity: 1,
+  baseUnitPrice: 18_000,
   unitPrice: 18_000,
   note: '',
   status: 'new',
@@ -71,10 +72,22 @@ describe('withAddedLine', () => {
     for (const other of [
       line({ status: 'sent' }),
       line({ note: 'No onion' }),
-      line({ unitPrice: 15_000 }),
+      line({ baseUnitPrice: 15_000, unitPrice: 15_000 }),
     ]) {
       expect(withAddedLine(check([other]), tsuivan, 'pending:1', at).lines).toHaveLength(2);
     }
+  });
+
+  it('counts a tap on a line a pricing rule discounted, by its menu price', () => {
+    const next = withAddedLine(check([line({ unitPrice: 16_200 })]), tsuivan, 'pending:1', at);
+
+    expect(next.lines.map((one) => [one.id, one.quantity])).toEqual([['l1', 2]]);
+  });
+
+  it('stops counting at 999, as the API caps a line', () => {
+    const next = withAddedLine(check([line({ quantity: 999 })]), tsuivan, 'pending:1', at);
+
+    expect(next.lines.map((one) => [one.id, one.quantity])).toEqual([['l1', 999]]);
   });
 
   it('counts five quick taps as five on one line', () => {

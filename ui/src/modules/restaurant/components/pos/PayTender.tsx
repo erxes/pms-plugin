@@ -67,8 +67,9 @@ export const KeyedEntry = ({
   const { t } = useTranslation('pms');
   const money = useMoneyText();
   const keyed = keyedTender(typed, method, left, currency);
-  const exact = Number(typedAmount(left, currency));
-  const quick = method === 'cash' ? quickAmounts(exact) : [exact];
+  // Exact is what is left to the möngö, so paying it settles to zero; cash adds the round
+  // notes above it, in whole tugrik, as the keypad types them.
+  const [, ...notes] = method === 'cash' ? quickAmounts(Number(typedAmount(left, currency))) : [];
 
   return (
     <div className="flex flex-col gap-3">
@@ -90,7 +91,10 @@ export const KeyedEntry = ({
         </p>
       )}
       <div className="flex flex-wrap gap-2">
-        {quick.map((value) => (
+        <Button variant="outline" size="sm" aria-pressed={!typed} onClick={() => onTyped('')}>
+          {money(left, currency)}
+        </Button>
+        {notes.map((value) => (
           <Button
             key={value}
             variant="outline"
