@@ -37,6 +37,10 @@ export const SETTINGS_PAGES: Record<string, ComponentType> = {
     'MenuCategoriesPage',
   ),
   'audit-log': page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
+  accounting: page(
+    () => import('@/settings/components/AccountingRefused.tsx'),
+    'AccountingRefused',
+  ),
 };
 
 /** The pages under `/pms`, but for settings, which have a layout of their own. */
