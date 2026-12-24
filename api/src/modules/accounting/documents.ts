@@ -49,7 +49,8 @@ const saleLine = (item: Charge, currency: string) => {
 
   return {
     kind,
-    productId: item.kind === 'service' ? item.productId : null,
+    // Goods name their product whatever the charge's kind, so Accounting books their cost.
+    productId: item.kind === 'service' || item.goods ? item.productId : null,
     count: item.quantity,
     unitPrice: Math.max(0, amount) / item.quantity,
     discount: Math.max(0, -amount),
