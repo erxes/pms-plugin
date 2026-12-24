@@ -70,6 +70,20 @@ export const staffRows = (
   });
 };
 
+/** The property select's choice for a member who works in all of them. */
+export const EVERY_PROPERTY = 'all';
+
+/** What the property select shows: where the member works, or '' while PMS gave them no place. */
+export const placeShown = ({ assignment }: StaffRow) =>
+  assignment ? (assignment.propertyId ?? EVERY_PROPERTY) : '';
+
+/** The place to save: null for every property, undefined while none was picked. */
+export const placePicked = (picked: string) => {
+  if (picked === '') return undefined;
+
+  return picked === EVERY_PROPERTY ? null : picked;
+};
+
 /** The role select's choices that are no PMS role. */
 export const NO_ROLE = 'none';
 export const OLD_RIGHTS = 'old-rights';

@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { sectionsFor } from '@/settings/utils/sections.ts';
 import {
+  EVERY_PROPERTY,
   NO_ROLE,
   OLD_RIGHTS,
+  placePicked,
+  placeShown,
   roleChange,
   roleShown,
   staffRows,
@@ -98,6 +101,22 @@ describe('staff rows', () => {
     expect(waiting && roleChange(waiting, NO_ROLE)).toBeNull();
     expect(waiting && roleChange(waiting, 'desk')).toBe('desk');
     expect(desk && roleChange(desk, NO_ROLE)).toBeNull();
+  });
+
+  it('preselects no property for a member without a place, waiting or not', () => {
+    const shown = ['waiting', 'new', 'roamer', 'desk-1'].map((id) => {
+      const row = rowOf(id);
+
+      return row && placeShown(row);
+    });
+
+    expect(shown).toEqual(['', '', EVERY_PROPERTY, 'saruul']);
+  });
+
+  it('saves every property only when it was picked', () => {
+    expect(placePicked('')).toBeUndefined();
+    expect(placePicked(EVERY_PROPERTY)).toBeNull();
+    expect(placePicked('saruul')).toBe('saruul');
   });
 
   it('staff and roles are hidden from a member who works in one property', () => {
