@@ -41,7 +41,7 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
   await expect(sidebar.getByRole('link', { name: 'Захиалга', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Ширээ', exact: true }).click();
-  await page.getByRole('button', { name: /^1: / }).click();
+  await page.getByRole('button', { name: /^1 Сул/ }).click();
 
   const ticket = page.getByRole('region', { name: 'Чек' });
 
