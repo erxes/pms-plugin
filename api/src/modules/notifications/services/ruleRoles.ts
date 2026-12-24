@@ -1,48 +1,86 @@
-import { and, eq, inArray, isNotNull } from 'drizzle-orm';
+import { RoleKey } from '@erxes/core-contract';
+import { eq } from 'drizzle-orm';
 import { withOrg } from '#/db/client.ts';
 import { propertySettings, settings } from '#/db/schema/property.ts';
 import { roles, staff } from '#/db/schema/staff.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { isManager } from '#/modules/access/rules/roles.ts';
 import { everyone } from '#/modules/access/services/legacy.ts';
-import { NoticeRule } from '../rules/notices.ts';
+import { logger } from '#/runtime/logger.ts';
+import { NoticeRule, RULE_MAX } from '../rules/notices.ts';
 
-/** What a core role's members now hold: their PMS roles, and who has none yet. */
+/** What a core role's members now hold: PMS roles only they hold, and the members to name. */
 interface Moved {
   roleIds: string[];
   userIds: string[];
 }
 
-/** The members core gives `key`, as the PMS roles they hold and, for the rest, themselves. */
+/**
+ * The members core gives `key`, as the PMS roles that hold only them, else by name: a role others
+ * hold too would send them the notice. A key core has no form for (a PMS role deleted since)
+ * reaches nobody, and is dropped.
+ */
 const movedOf = async (orgId: string, key: string): Promise<Moved> => {
-  const userIds = (await everyone(orgId, { role: key })).map((user) => user.id);
+  if (!RoleKey.safeParse(key).success) {
+    logger.info({ orgId, role: key }, 'Dropped a deleted role from the notification rules');
 
-  if (!userIds.length) return { roleIds: [], userIds: [] };
+    return { roleIds: [], userIds: [] };
+  }
+
+  const members = new Set((await everyone(orgId, { role: key })).map((user) => user.id));
+
+  if (!members.size) return { roleIds: [], userIds: [] };
 
   const held = await withOrg(orgId, (tx) =>
-    tx
-      .select({ userId: staff.userId, roleId: staff.roleId })
-      .from(staff)
-      .where(and(inArray(staff.userId, userIds), isNotNull(staff.roleId))),
+    tx.select({ userId: staff.userId, roleId: staff.roleId }).from(staff),
   );
 
-  const holders = new Set(held.map((row) => row.userId));
+  const shared = new Set(held.filter((row) => !members.has(row.userId)).map((row) => row.roleId));
+  const covered = held.filter((row) => members.has(row.userId) && !shared.has(row.roleId));
+  const roleIds = covered.flatMap((row) => (row.roleId ? [row.roleId] : []));
+  const byRole = new Set(covered.filter((row) => row.roleId).map((row) => row.userId));
 
   return {
-    roleIds: [...new Set(held.flatMap((row) => (row.roleId ? [row.roleId] : [])))],
-    userIds: userIds.filter((id) => !holders.has(id)),
+    roleIds: [...new Set(roleIds)],
+    userIds: [...members].filter((userId) => !byRole.has(userId)),
   };
 };
 
 /** The rule with each core role key it names replaced by what `moved` holds for it. */
-const ruleMoved = (rule: NoticeRule, moved: Map<string, Moved>): NoticeRule => {
-  const kept = rule.roles.filter((role) => !moved.has(role));
+const ruleMoved = (
+  rule: NoticeRule,
+  moved: Map<string, Moved>,
+  at: { orgId: string; settingsId: string },
+): NoticeRule => {
   const from = rule.roles.flatMap((role) => moved.get(role) ?? []);
+
+  const named = {
+    roles: [
+      ...new Set([
+        ...rule.roles.filter((role) => !moved.has(role)),
+        ...from.flatMap((each) => each.roleIds),
+      ]),
+    ],
+    userIds: [...new Set([...rule.userIds, ...from.flatMap((each) => each.userIds)])],
+  };
+
+  if (named.roles.length > RULE_MAX || named.userIds.length > RULE_MAX) {
+    logger.warn(
+      {
+        ...at,
+        notice: rule.notice,
+        roles: named.roles.length,
+        members: named.userIds.length,
+        kept: RULE_MAX,
+      },
+      'A notification rule names more than core notifies at once: the rest were left out',
+    );
+  }
 
   return {
     ...rule,
-    roles: [...new Set([...kept, ...from.flatMap((each) => each.roleIds)])].slice(0, 100),
-    userIds: [...new Set([...rule.userIds, ...from.flatMap((each) => each.userIds)])].slice(0, 100),
+    roles: named.roles.slice(0, RULE_MAX),
+    userIds: named.userIds.slice(0, RULE_MAX),
   };
 };
 
@@ -107,7 +145,7 @@ export const moveRuleRoles = async (orgId: string) => {
       const notifications = (fresh?.notifications ?? []).map((row) => {
         const rule = NoticeRule.safeParse(row);
 
-        return rule.success ? ruleMoved(rule.data, moved) : row;
+        return rule.success ? ruleMoved(rule.data, moved, { orgId, settingsId: id }) : row;
       });
 
       await tx.update(table).set({ notifications }).where(eq(table.id, id));

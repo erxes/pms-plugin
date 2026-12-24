@@ -220,6 +220,8 @@ export const manifest = {
     },
     {
       name: ROLES_IMPORT_JOB,
+      // Daily too, for members and rules the deploy's run could not finish.
+      cron: '50 18 * * *',
       onInstall: true,
       retry: { attempts: 10, delay: 30, maxDelay: 3600 },
     },

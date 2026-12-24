@@ -1,7 +1,8 @@
-import type {
-  ActivityInput,
-  CustomerNotificationInput,
-  NotificationInput,
+import {
+  type ActivityInput,
+  type CustomerNotificationInput,
+  type NotificationInput,
+  RoleKey,
 } from '@erxes/core-contract';
 import { ORPCError } from '@orpc/server';
 
@@ -105,6 +106,9 @@ export const teamFor = (orgId: string) => {
         limit?: number;
         cursor?: string;
       }) => {
+        // As core: a role that is no role key is a bad request.
+        if (query.role) RoleKey.parse(query.role);
+
         const ids = query.ids?.split(',');
 
         return page(

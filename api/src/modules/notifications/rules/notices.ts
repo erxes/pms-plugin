@@ -229,12 +229,15 @@ const NOTICES: Record<NoticeKey, Notice> = {
   },
 };
 
+/** The most members, or roles, one rule names: as many as core notifies at once. */
+export const RULE_MAX = 500;
+
 export const NoticeRule = z.object({
   notice: z.enum(KEYS),
   on: z.boolean(),
-  userIds: z.array(Id).max(100),
+  userIds: z.array(Id).max(RULE_MAX),
   /** Core's `owner` and `admin`, who hold every PMS right, and the ids of PMS roles. */
-  roles: z.array(Id).max(100),
+  roles: z.array(Id).max(RULE_MAX),
   responsible: z.boolean(),
 });
 
