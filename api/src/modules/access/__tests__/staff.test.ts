@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { auditEntriesOf, clientAs, hotel, newOrg, staffIn } from '#/test/helpers.ts';
 
+// Assigned without a role or outlets: no PMS role, and every outlet of the property.
+const NO_ROLE = { roleId: null, outletIds: [] };
+
 describe('staff assignment', () => {
   it('staff.assign needs every-property access', async () => {
     const org = newOrg();
@@ -58,7 +61,7 @@ describe('staff assignment', () => {
 
     await expect(
       owner.staff.assign({ userId: 'clerk', propertyId: place.property.id }),
-    ).resolves.toEqual({ userId: 'clerk', propertyId: place.property.id });
+    ).resolves.toEqual({ userId: 'clerk', propertyId: place.property.id, ...NO_ROLE });
     await owner.staff.assign({ userId: 'clerk', propertyId: null });
 
     expect(
@@ -68,13 +71,13 @@ describe('staff assignment', () => {
         action: 'pms.staff.assigned',
         targetType: 'settings',
         targetId: 'clerk',
-        changes: { userId: 'clerk', propertyId: place.property.id },
+        changes: { userId: 'clerk', propertyId: place.property.id, ...NO_ROLE },
       },
       {
         action: 'pms.staff.assigned',
         targetType: 'settings',
         targetId: 'clerk',
-        changes: { userId: 'clerk', propertyId: null },
+        changes: { userId: 'clerk', propertyId: null, ...NO_ROLE },
       },
     ]);
   });
@@ -89,7 +92,7 @@ describe('staff assignment', () => {
     await owner.staff.assign({ userId: 'clerk', propertyId: second.property.id });
 
     expect((await owner.staff.list()).items).toEqual([
-      { userId: 'clerk', propertyId: second.property.id },
+      { userId: 'clerk', propertyId: second.property.id, ...NO_ROLE },
     ]);
 
     await owner.staff.assign({ userId: 'clerk', propertyId: null });
@@ -108,10 +111,55 @@ describe('staff assignment', () => {
     await ownerB.staff.assign({ userId: 'clerk-b', propertyId: placeB.property.id });
 
     expect((await ownerA.staff.list()).items).toEqual([
-      { userId: 'clerk-a', propertyId: placeA.property.id },
+      { userId: 'clerk-a', propertyId: placeA.property.id, ...NO_ROLE },
     ]);
     expect((await ownerB.staff.list()).items).toEqual([
-      { userId: 'clerk-b', propertyId: placeB.property.id },
+      { userId: 'clerk-b', propertyId: placeB.property.id, ...NO_ROLE },
     ]);
+  });
+});
+
+describe('staff roles and outlets', () => {
+  it('keeps a member’s outlets while they stay in the property, and refuses another property’s', async () => {
+    const org = newOrg();
+    const owner = clientAs(org);
+    const first = await hotel(owner);
+    const second = await hotel(owner);
+    const bar = await owner.outlet.create({ propertyId: first.property.id, name: 'Bar' });
+    const elsewhere = await owner.outlet.create({ propertyId: second.property.id, name: 'Cafe' });
+    const cashier = (await owner.role.list()).items.find((role) => role.presetKey === 'cashier');
+    const roleId = cashier?.id ?? '';
+
+    await owner.staff.assign({
+      userId: 'clerk',
+      propertyId: first.property.id,
+      roleId,
+      outletIds: [bar.id],
+    });
+    await expect(
+      owner.staff.assign({ userId: 'clerk', propertyId: first.property.id }),
+    ).resolves.toEqual({
+      userId: 'clerk',
+      propertyId: first.property.id,
+      roleId,
+      outletIds: [bar.id],
+    });
+    await expect(
+      owner.staff.assign({
+        userId: 'clerk',
+        propertyId: first.property.id,
+        outletIds: [elsewhere.id],
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'outlet' } });
+    await expect(
+      owner.staff.assign({
+        userId: 'clerk',
+        propertyId: first.property.id,
+        roleId: 'no-such-role',
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND', data: { record: 'role' } });
+    await expect(
+      owner.staff.assign({ userId: 'clerk', propertyId: second.property.id }),
+    ).resolves.toEqual({ userId: 'clerk', propertyId: second.property.id, roleId, outletIds: [] });
   });
 });

@@ -40,6 +40,7 @@ export const RECORDS = [
   'shift',
   'approval',
   'day_close',
+  'role',
 ] as const;
 
 export type RecordKind = (typeof RECORDS)[number];

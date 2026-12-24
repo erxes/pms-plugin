@@ -5,7 +5,7 @@ import type { LINE_STATUSES } from '#/db/schema/checks.ts';
 import { checkLines, checks } from '#/db/schema/checks.ts';
 import { reads, writes } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { ticketsAt, Ticket } from '../queries/tickets.ts';
 import { roomOrderProcedures } from './roomOrders.ts';
@@ -26,6 +26,7 @@ const RECALL_LINES = 100;
  */
 const tickets = reads(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: "List the kitchen's tickets, oldest first, with their lines" })
   .input(Within.extend({ outletId: Id }))
   .output(z.array(Ticket))
@@ -42,6 +43,7 @@ const tickets = reads(PERMISSIONS.kitchenWork)
  */
 const served = reads(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: 'List what the kitchen handed over in the last hour, newest first' })
   .input(Within.extend({ outletId: Id }))
   .output(z.array(Ticket))
@@ -74,6 +76,7 @@ const NEXT: Record<(typeof LINE_STATUSES)[number], readonly string[]> = {
  */
 const mark = writes(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: 'Mark kitchen lines sent, ready or served' })
   .input(
     Within.extend({

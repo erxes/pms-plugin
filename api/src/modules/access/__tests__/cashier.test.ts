@@ -1,0 +1,124 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
+import { createRouterClient } from '@orpc/server';
+import { describe, expect, it } from 'vite-plus/test';
+import { router } from '#/router.ts';
+import { ALL, clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+
+const POS = ['pms.check.view', 'pms.check.work', 'pms.check.pay'];
+
+/** A member signed in as they are: their rights come from what PMS gave them. */
+const signedIn = (member: PluginMember) => createRouterClient(router, { context: { member } });
+
+/** A hotel with a restaurant and a bar, each with an open check for 11 000 (10 000 and 10% tax). */
+const restaurants = async () => {
+  const org = newOrg();
+  const owner = clientAs(org, ALL, `owner-${org}`, 'owner');
+  const place = await hotel(owner);
+  const propertyId = place.property.id;
+
+  await owner.settings.update({ propertyId, taxPercent: 10, taxIncluded: false });
+
+  const outlet = async (name: string) => {
+    const made = await owner.outlet.create({ propertyId, name });
+    const soup = await owner.outlet.addItem({ outletId: made.id, name: 'Soup', price: 10_000_00 });
+    const check = await owner.check.open({ outletId: made.id });
+
+    await owner.check.addLine({ checkId: check.id, itemId: soup.id });
+
+    return { outlet: made, check };
+  };
+
+  return {
+    org,
+    owner,
+    propertyId,
+    restaurant: await outlet('Restaurant'),
+    bar: await outlet('Bar'),
+  };
+};
+
+const cash = (id: string) => ({
+  id,
+  payments: [{ method: 'cash' as const, amount: 11_000_00 }],
+  idempotencyKey: `pay-${id}`,
+});
+
+describe('PMS roles decide what a member may do', () => {
+  it('refuses a member PMS gave no role, whatever core’s role grants', async () => {
+    const { org, owner, propertyId, restaurant } = await restaurants();
+
+    await owner.staff.assign({ userId: 'nobody', propertyId });
+
+    const nobody = signedIn(memberAs(org, ALL, 'nobody'));
+
+    await expect(nobody.check.pay(cash(restaurant.check.id))).rejects.toMatchObject({
+      defined: true,
+      code: 'NOT_ALLOWED',
+    });
+    await expect(owner.check.get({ id: restaurant.check.id })).resolves.toMatchObject({
+      status: 'open',
+    });
+  });
+
+  it('lets a cashier pay checks only at the outlet they work at', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const cashierRole = (await owner.role.list()).items.find(
+      (role) => role.presetKey === 'cashier',
+    );
+
+    expect(cashierRole?.permissions).toEqual(expect.arrayContaining(POS));
+
+    await expect(
+      owner.staff.assign({
+        userId: 'cashier',
+        propertyId,
+        roleId: cashierRole?.id ?? '',
+        outletIds: [restaurant.outlet.id],
+      }),
+    ).resolves.toEqual({
+      userId: 'cashier',
+      propertyId,
+      roleId: cashierRole?.id,
+      outletIds: [restaurant.outlet.id],
+    });
+
+    // Core's role for them grants nothing in PMS; their PMS role does.
+    const cashier = signedIn(memberAs(org, [], 'cashier'));
+
+    await expect(cashier.check.pay(cash(restaurant.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+    await expect(cashier.check.pay(cash(bar.check.id))).rejects.toMatchObject({
+      defined: true,
+      code: 'NOT_IN_OUTLET',
+      data: { outletId: bar.outlet.id },
+    });
+    await expect(owner.check.get({ id: bar.check.id })).resolves.toMatchObject({ status: 'open' });
+  });
+
+  it('lets an owner pay at every outlet', async () => {
+    const { owner, restaurant, bar } = await restaurants();
+
+    await expect(owner.check.pay(cash(restaurant.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+    await expect(owner.check.pay(cash(bar.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+  });
+
+  it('keeps an API key to the rights its token carries', async () => {
+    const { org, bar, restaurant } = await restaurants();
+
+    const key = (permissions: string[]) =>
+      signedIn({ ...memberAs(org, permissions, 'script'), agentKeyId: 'key-1' });
+
+    await expect(key(POS).check.pay(cash(bar.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+    await expect(
+      key(['pms.check.view', 'pms.check.work']).check.pay(cash(restaurant.check.id)),
+    ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.check.pay' } });
+  });
+});

@@ -23,7 +23,7 @@ const keepsToken = (member: PluginMember) =>
 const seeded = new Set<string>();
 
 /** Seeds the organisation's preset roles, and keeps them as `manifest/roles.ts` has them. */
-const ensurePresets = async (tx: Tx, orgId: string) => {
+export const ensurePresets = async (tx: Tx, orgId: string) => {
   if (seeded.has(orgId)) return;
 
   await tx

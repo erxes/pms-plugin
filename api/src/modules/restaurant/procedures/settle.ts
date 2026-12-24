@@ -12,7 +12,7 @@ import { queuePaymentReceipt } from '#/modules/folios/services/paymentReceipts.t
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { requireShift } from '#/modules/shifts/services/shifts.ts';
@@ -26,6 +26,7 @@ const Checkout = Within.extend({ id: Id, expectedDue: z.int().nonnegative().opti
 
 const chargeToRoom = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: "Close a check on an in-house guest's folio" })
   .input(Checkout.extend({ reservationId: Id }))
   .output(Check)
@@ -37,6 +38,7 @@ const chargeToRoom = writes(PERMISSIONS.checkWork)
 
 const bill = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Close a check on a walk-in folio of its own, to pay' })
   .input(Checkout)
   .output(Check)
@@ -88,6 +90,7 @@ const Paid = Check.extend({ paymentIds: z.array(z.string()) });
  */
 const pay = writes(PERMISSIONS.checkPay)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
   .input(
     Checkout.extend({
@@ -235,6 +238,7 @@ export const discountCheck = async (tx: Tx, input: DiscountChange, approved = fa
 /** A percent off the check's lines, or an amount off them, before tax; null takes it off. */
 const discount = writes(PERMISSIONS.checkDiscount)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({
     summary:
       "Set or remove a percent or amount off a check's lines before tax; above the property's approval limit, APPROVAL_REQUIRED",
