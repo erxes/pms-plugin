@@ -1,7 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
-import { staff } from '#/db/schema/staff.ts';
+import { staff, staffOutlets } from '#/db/schema/staff.ts';
 import { PERMISSIONS } from '#/core.ts';
 import { fail } from '#/lib/errors.ts';
 import { isManager } from '../rules/roles.ts';
@@ -39,37 +39,71 @@ interface Held {
   outletIds: string[];
 }
 
-const same = (before: Held | undefined, after: Held) =>
-  before?.roleId === after.roleId &&
-  before.propertyId === after.propertyId &&
-  before.outletIds.length === after.outletIds.length &&
-  before.outletIds.every((id) => after.outletIds.includes(id));
+/** Whether `after` keeps the role and reaches nowhere `before` did not. */
+const isWithin = (before: Held, after: Held) =>
+  before.roleId === after.roleId &&
+  (before.propertyId === null || before.propertyId === after.propertyId) &&
+  (!before.outletIds.length ||
+    (after.outletIds.length > 0 && after.outletIds.every((id) => before.outletIds.includes(id))));
 
 /**
- * Refuses a member leaving another with a role (`actions`) of more than they hold, or with POS
- * work at outlets they don't work at (`NOT_IN_OUTLET`), when the role, the property or the
- * outlets change: a role kept in a wider place is granted there.
+ * Refuses a member granting `actions` they do not hold (`NOT_ALLOWED`), or POS work at outlets
+ * they don't work at (`NOT_IN_OUTLET`). `places` are the outlets of each member who gets the
+ * actions; none named is every outlet.
  */
-export const assertMayPlace = async (
+const assertGrantableAt = async (
   tx: Tx,
   member: PluginMember,
-  { before, after, actions }: { before: Held | undefined; after: Held; actions: string[] },
+  actions: readonly string[],
+  places: string[][],
 ) => {
-  if (same(before, after)) return;
-
   assertGrantable(member, actions);
 
   const own = actions.some((action) => OUTLET_WORK.has(action)) && (await outletsOf(tx, member));
 
   if (!own) return;
 
-  const outside = after.outletIds.find((id) => !own.includes(id));
+  const outside = places.flat().find((id) => !own.includes(id));
 
-  if (outside !== undefined || !after.outletIds.length) {
+  if (outside !== undefined || places.some((outletIds) => !outletIds.length)) {
     throw fail('NOT_IN_OUTLET', 'You can’t give POS work at an outlet you don’t work at', {
       outletId: outside ?? null,
     });
   }
+};
+
+/**
+ * Refuses a member leaving another with a role (`actions`) they may not grant where it is held.
+ * A role kept in a wider or another place is granted there; one kept in a narrower place is not.
+ */
+export const assertMayPlace = async (
+  tx: Tx,
+  member: PluginMember,
+  { before, after, actions }: { before: Held | undefined; after: Held; actions: string[] },
+) => {
+  if (before && isWithin(before, after)) return;
+
+  await assertGrantableAt(tx, member, actions, [after.outletIds]);
+};
+
+/** Refuses a member adding `actions` to a role they may not grant where its holders work. */
+export const assertMayAdd = async (
+  tx: Tx,
+  member: PluginMember,
+  roleId: string,
+  actions: readonly string[],
+) => {
+  const rows = await tx
+    .select({ userId: staff.userId, outletId: staffOutlets.outletId })
+    .from(staff)
+    .leftJoin(staffOutlets, eq(staffOutlets.userId, staff.userId))
+    .where(eq(staff.roleId, roleId));
+
+  const places = [...Map.groupBy(rows, (row) => row.userId).values()].map((held) =>
+    held.flatMap((row) => row.outletId ?? []),
+  );
+
+  await assertGrantableAt(tx, member, actions, places);
 };
 
 /** Refuses `OWN_ACCESS` a member changing their own place or PMS role; owners and admins may. */
