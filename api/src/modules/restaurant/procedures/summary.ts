@@ -5,7 +5,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { addDays, DAY_MS, todayIn } from '#/lib/dates.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { Day, Id } from '#/lib/validation.ts';
-import { inProperty } from '#/modules/access/scope.ts';
+import { inProperty, outletsOf } from '#/modules/access/scope.ts';
 import {
   byHourIn,
   byOutletIn,
@@ -64,11 +64,15 @@ const Summary = z.object({
 const WEEK = 7 * DAY_MS;
 
 /** One day of the property's checks, counted the way the restaurant report counts a period. */
-const dayOf = (place: { id: string; timezone: string }, day: string): Window => ({
+const dayOf = (
+  place: { id: string; timezone: string; outletIds: string[] | null },
+  day: string,
+): Window => ({
   propertyId: place.id,
   from: day,
   end: addDays(day, 1),
   timezone: place.timezone,
+  outletIds: place.outletIds,
 });
 
 /**
@@ -84,15 +88,19 @@ export const summary = reads(PERMISSIONS.checkView)
   })
   .input(z.object({ propertyId: Id, day: Day.optional() }))
   .output(Summary)
-  .handler(async ({ input, context: { tx } }) => {
-    const place = await loadProperty(tx, input.propertyId);
+  .handler(async ({ input, context: { tx, member } }) => {
+    const place = {
+      ...(await loadProperty(tx, input.propertyId)),
+      outletIds: await outletsOf(tx, member),
+    };
+
     const day = input.day ?? todayIn(place.timezone);
     const window = dayOf(place, day);
     const before = dayOf(place, addDays(day, -7));
     const totals = await totalsIn(tx, window);
     const soFar = day === todayIn(place.timezone) ? { until: new Date(Date.now() - WEEK) } : {};
     const lastWeek = await totalsIn(tx, { ...before, ...soFar });
-    const open = await openNow(tx, place.id);
+    const open = await openNow(tx, place.id, place.outletIds);
 
     return {
       day,

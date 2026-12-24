@@ -277,7 +277,7 @@ describe('who opens the registration', () => {
 
     expect(mto.calls()).toHaveLength(calls);
 
-    const applicant = clientAs(org, [PERMISSIONS.mtoRegistration]);
+    const applicant = clientAs(org, [PERMISSIONS.mtoRegistration, PERMISSIONS.propertyAll]);
 
     await expect(applicant.mto.registration({})).resolves.toMatchObject({
       registration: { status: 'draft' },

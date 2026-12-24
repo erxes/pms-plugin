@@ -33,7 +33,7 @@ import { checkDoc } from '../services/stock.ts';
 import { chargedTotal } from '../queries/charged.ts';
 import { quotedCheckLines, refreshCheckPrices } from '../services/checkPrices.ts';
 import { chargesOf, dueOf } from '../services/pricing.ts';
-import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
+import { inProperty, inOutlet, ofRecord, outletsOf, Within } from '#/modules/access/scope.ts';
 import { lineProcedures } from './lines.ts';
 import { settleProcedures, checkReduction } from './settle.ts';
 import { summary } from './summary.ts';
@@ -55,7 +55,10 @@ const FILTER: FilterFields = {
 
 const list = reads(PERMISSIONS.checkView)
   .use(inProperty())
-  .route({ summary: 'List checks at an outlet or property, open or closed, newest first' })
+  .route({
+    summary:
+      'List checks at an outlet or property, open or closed, newest first; only the member’s outlets when PMS names any',
+  })
   .input(
     Page.extend(Narrow.shape).extend({
       propertyId: Id,
@@ -65,10 +68,17 @@ const list = reads(PERMISSIONS.checkView)
   )
   .output(pageOutput(Check))
   .handler(async ({ input, context: { tx, member } }) => {
+    const named = await outletsOf(tx, member);
+
+    if (named && input.outletId && !named.includes(input.outletId)) {
+      throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId: input.outletId });
+    }
+
     const query = selectChecks(tx).where(
       and(
         eq(checks.propertyId, input.propertyId),
         input.outletId ? eq(checks.outletId, input.outletId) : undefined,
+        named ? inArray(checks.outletId, named) : undefined,
         input.statuses?.length ? inArray(checks.status, input.statuses) : undefined,
         narrowed(input, {
           fields: FILTER,
@@ -149,6 +159,7 @@ const detail = async (tx: Tx, member: PluginMember, id: string, review: boolean)
 
 const get = reads(PERMISSIONS.checkView)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({
     summary: 'Get one check with its lines, tax, what it is due and what its folio was paid',
   })
@@ -159,6 +170,7 @@ const get = reads(PERMISSIONS.checkView)
 /** Opening a ticket at the till updates its stored price so the floor shows the same amount. */
 const review = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Refresh an open ticket at current prices and show its detail' })
   .input(Within.extend({ id: Id }))
   .output(CheckDetail)
@@ -176,6 +188,7 @@ const Covers = z.int().min(1).max(500).nullable();
  */
 const open = writes(PERMISSIONS.checkWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: "Open a check at an outlet's table, at none, or for a guest's room" })
   .input(
     Within.extend({
@@ -196,6 +209,7 @@ const open = writes(PERMISSIONS.checkWork)
 /** Moves a check to another table of its outlet, or none, or changes how many sit at it. */
 const update = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({
     summary: 'Move a check to another table, change how many sit at it or whether it is taken away',
   })
@@ -289,6 +303,7 @@ export const voidOpenCheck = async (
 
 const voidCheck = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({
     summary:
       "Void an open check with a reason; above the property's approval limit, APPROVAL_REQUIRED",

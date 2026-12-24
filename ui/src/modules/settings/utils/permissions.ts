@@ -1,4 +1,4 @@
-import type { PermissionInfo, Role } from '@erxes/core-contract';
+import type { PermissionInfo } from '@erxes/core-contract';
 
 /** Each permission area (`pms.<area>.*`) under the heading it shows with. */
 const AREAS: Record<string, string> = {
@@ -30,16 +30,18 @@ const AREAS: Record<string, string> = {
 
 const PREFIX = 'pms.';
 
-/** Whether a role carries a permission; owners and admins carry `*`, so every one. */
-export const grants = (role: Pick<Role, 'permissions'>, action: string) =>
-  role.permissions.includes('*') || role.permissions.includes(action);
+/** Where a member works is their staff row's, so no role grants it. */
+const NOT_GRANTED = new Set(['pms.property.all']);
 
-/** Property management's permissions, grouped by area in the order core lists them. */
+/**
+ * The permissions a PMS role may grant, grouped by area in the order core lists them; the rest
+ * of erxes is left out.
+ */
 export const permissionAreas = (catalog: PermissionInfo[]) => {
   const areas = new Map<string, PermissionInfo[]>();
 
   for (const permission of catalog) {
-    if (!permission.action.startsWith(PREFIX)) continue;
+    if (!permission.action.startsWith(PREFIX) || NOT_GRANTED.has(permission.action)) continue;
 
     const area = permission.action.split('.')[1] ?? '';
     const name = AREAS[area] ?? area;
@@ -49,9 +51,3 @@ export const permissionAreas = (catalog: PermissionInfo[]) => {
 
   return [...areas].map(([name, permissions]) => ({ name, permissions }));
 };
-
-/** The roles worth a column: those that carry a property management permission or have members. */
-export const permissionRoles = (roles: Role[], actions: readonly string[]) =>
-  roles
-    .map((role) => ({ ...role, count: actions.filter((action) => grants(role, action)).length }))
-    .filter((role) => role.count > 0 || role.members > 0);

@@ -23,7 +23,6 @@ const shownTexts = (manifest: PluginManifest) => [
     permission.group ?? '',
     permission.description ?? '',
   ]),
-  ...(manifest.permissionSets ?? []).flatMap((set) => [set.label, set.description ?? '']),
   ...(manifest.pluginReads ?? []).map((read) => read.reason),
   ...(manifest.relations ?? []).flatMap((relation) => [
     relation.label,

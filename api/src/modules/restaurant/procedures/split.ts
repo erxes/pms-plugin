@@ -10,7 +10,7 @@ import { placeUnsentNow } from '#/modules/stock/unplaced.ts';
 import { loadPricing } from '#/modules/pricing/evaluate.ts';
 import { nextNumber } from '#/modules/settings/procedures/settings.ts';
 import { Id } from '#/lib/validation.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   Check,
@@ -53,6 +53,7 @@ const priceSplit = async (
  */
 export const split = callsCore(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Move lines, or part of one, to a new check at the same table' })
   .input(
     Within.extend({

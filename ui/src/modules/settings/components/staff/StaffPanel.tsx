@@ -1,0 +1,206 @@
+import { IconBuilding, IconChefHat, IconShieldLock, IconUserOff } from '@tabler/icons-react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Button, useConfirm } from 'erxes-ui';
+import type { TRecordSlotProps } from 'erxes-ui';
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import {
+  DetailRow,
+  DetailSection,
+  PanelForm,
+  PanelTitle,
+  RowSelect,
+  RowSwitch,
+} from '~/components/Panel.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
+import { checked, text } from '~/lib/form.ts';
+import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import { useOutlets, useRoles, useStaff } from '@/settings/hooks/useStaff.ts';
+import type { StaffRow } from '@/settings/utils/staff.ts';
+import type { Outlet } from '@/restaurant/types.ts';
+
+const NO_ROLE = 'none';
+const EVERY_PROPERTY = 'all';
+const OUTLET = 'outlet:';
+
+const useRow = (id: string) => {
+  const staff = useStaff();
+
+  return { ...staff, row: staff.rows.find((one) => one.id === id) };
+};
+
+export const StaffTitle = ({ contentId }: TRecordSlotProps) => {
+  const { row, loading, error } = useRow(contentId);
+
+  return (
+    <PanelTitle loading={loading && !row} error={error}>
+      {row?.name}
+    </PanelTitle>
+  );
+};
+
+const RemoveAccess = ({ row }: { row: StaffRow }) => {
+  const { t } = useTranslation('pms');
+  const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
+  const remove = useMutation(orpc.staff.unassign.mutationOptions(useAfterChange()));
+
+  return (
+    <Button
+      variant="outline"
+      tone="destructive"
+      className="self-start"
+      disabled={remove.isPending}
+      onClick={() =>
+        void confirm({
+          message: t('remove-staff', 'Take {{name}} off PMS? They keep their erxes account.', {
+            name: row.name,
+          }),
+          options: confirmLabels,
+        }).then(() => remove.mutate({ userId: row.id }))
+      }
+    >
+      <IconUserOff />
+      {t('Take off PMS')}
+    </Button>
+  );
+};
+
+const RoleSelect = ({ roleId }: { roleId: string | null }) => {
+  const { t } = useTranslation('pms');
+  const roles = useRoles();
+  const items = roles.data?.items ?? [];
+
+  return (
+    <RowSelect
+      label={t('PMS role')}
+      icon={IconShieldLock}
+      name="roleId"
+      options={[NO_ROLE, ...items.map((role) => role.id)]}
+      names={{
+        [NO_ROLE]: t('No role'),
+        ...Object.fromEntries(items.map((role) => [role.id, role.name])),
+      }}
+      loading={roles.isPending}
+      defaultValue={roleId ?? NO_ROLE}
+    />
+  );
+};
+
+/** A switch for each outlet the member may serve, named with its property when several show. */
+const OutletSwitches = ({
+  outlets,
+  held,
+  named,
+}: {
+  outlets: Outlet[];
+  held: string[];
+  named: boolean;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    outlets.length > 0 && (
+      <DetailSection title={t('Outlets')} icon={IconChefHat}>
+        <p className="px-2 pb-1 text-sm text-muted-foreground">
+          {t('staff-outlets-hint', 'None ticked: every outlet of the property.')}
+        </p>
+        {outlets.map((outlet) => (
+          <RowSwitch
+            key={outlet.id}
+            label={named ? `${outlet.name}, ${outlet.propertyName}` : outlet.name}
+            icon={IconChefHat}
+            name={`${OUTLET}${outlet.id}`}
+            defaultChecked={held.includes(outlet.id)}
+          />
+        ))}
+      </DetailSection>
+    )
+  );
+};
+
+/** A member's PMS role, the property they work in (or every one) and the outlets they serve. */
+const Edit = ({ row }: { row: StaffRow }) => {
+  const { t } = useTranslation('pms');
+  const properties = useQuery(orpc.property.list.queryOptions());
+  const all = properties.data?.items ?? [];
+  const outlets = useOutlets(all.map((property) => property.id));
+  const [propertyId, setPropertyId] = useState(row.assignment?.propertyId ?? EVERY_PROPERTY);
+
+  const shown = outlets.items.filter(
+    (outlet) => propertyId === EVERY_PROPERTY || outlet.propertyId === propertyId,
+  );
+
+  const assign = useMutation(orpc.staff.assign.mutationOptions(useAfterSave()));
+
+  return (
+    <div className="flex flex-col gap-2">
+      <PanelForm
+        save={(form) => {
+          const roleId = text(form, 'roleId');
+          const property = text(form, 'propertyId');
+
+          return assign.mutateAsync({
+            userId: row.id,
+            roleId: roleId === NO_ROLE ? null : roleId,
+            propertyId: property === EVERY_PROPERTY ? null : property,
+            outletIds: shown
+              .filter((outlet) => checked(form, `${OUTLET}${outlet.id}`))
+              .map((outlet) => outlet.id),
+          });
+        }}
+        pending={assign.isPending}
+        error={assign.error ?? properties.error ?? outlets.error}
+      >
+        <RoleSelect roleId={row.assignment?.roleId ?? null} />
+        <RowSelect
+          label={t('Property')}
+          icon={IconBuilding}
+          name="propertyId"
+          options={[EVERY_PROPERTY, ...all.map((property) => property.id)]}
+          names={{
+            [EVERY_PROPERTY]: t('Every property'),
+            ...Object.fromEntries(all.map((property) => [property.id, property.name])),
+          }}
+          loading={properties.isPending}
+          defaultValue={propertyId}
+          onChange={setPropertyId}
+        />
+        <OutletSwitches
+          outlets={shown}
+          held={row.assignment?.outletIds ?? []}
+          named={propertyId === EVERY_PROPERTY}
+        />
+      </PanelForm>
+      {row.assignment && (
+        <div className="px-3 pb-3">
+          <RemoveAccess row={row} />
+        </div>
+      )}
+    </div>
+  );
+};
+
+/** The Detail tab: a manager's note, or the member's role and place to change. */
+export const StaffDetail = ({ contentId }: TRecordSlotProps) => {
+  const { t } = useTranslation('pms');
+  const { row, loading } = useRow(contentId);
+
+  if (!row)
+    return loading ? null : (
+      <DetailRow label={t('Member')} icon={IconUserOff}>
+        —
+      </DetailRow>
+    );
+
+  if (row.manager) {
+    return (
+      <DetailRow label={t('PMS role')} icon={IconShieldLock}>
+        {t('staff-manager', 'Owners and admins have every right in every property.')}
+      </DetailRow>
+    );
+  }
+
+  return <Edit key={JSON.stringify(row.assignment)} row={row} />;
+};

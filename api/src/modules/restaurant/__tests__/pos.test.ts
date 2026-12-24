@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { auditOf, clientAs, hotel, newOrg } from '#/test/helpers.ts';
 
-const WAITER = ['pms.property.view', 'pms.check.view', 'pms.check.work', 'pms.payment.manage'];
+const WAITER = [
+  'pms.property.view',
+  'pms.check.view',
+  'pms.check.work',
+  'pms.check.pay',
+  'pms.payment.manage',
+];
+
 const COOK = ['pms.property.view', 'pms.check.view', 'pms.kitchen.work'];
 
 /** A restaurant at 10% tax on top, selling soup at 10 000 and tea at 2 000, with table 1. */
@@ -167,7 +174,7 @@ describe('paying at the table', () => {
 
   it('takes the rest of a billed check on its folio, without billing it again', async () => {
     const { org, client, soup, check } = await restaurant();
-    const cashier = clientAs(org, ['pms.property.view', 'pms.check.view', 'pms.payment.manage']);
+    const cashier = clientAs(org, ['pms.property.view', 'pms.check.view', 'pms.check.pay']);
 
     await client.check.addLine({ checkId: check.id, itemId: soup.id });
     await expect(

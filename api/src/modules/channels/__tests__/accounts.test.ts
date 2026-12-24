@@ -88,7 +88,7 @@ describe('the channel manager key', () => {
 
   it('is saved only by a member who manages channels', async () => {
     const org = newOrg();
-    const viewer = clientAs(org, ['pms.channel.view']);
+    const viewer = clientAs(org, ['pms.channel.view', 'pms.property.all']);
 
     await expect(viewer.channel.account({})).resolves.toBeNull();
     await expect(

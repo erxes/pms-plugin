@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
 import { Booked, booker, depositPlan, guest, Hold, holdFor } from '#/test/booking.ts';
 import { giveNoInstructions, payableInvoices, refuseInvoices } from '#/test/fake-payments.ts';
-import { clientAs, guest as deskGuest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import {
+  clientAs,
+  guest as deskGuest,
+  hotel,
+  newOrg,
+  NIGHT,
+  roleOf,
+  stayOf,
+} from '#/test/helpers.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
 const address = servedApp();
@@ -90,12 +97,11 @@ describe('what a website is told, and who may do what', () => {
     });
   });
 
-  it('lets a revenue manager book at a discount, as the price override is theirs', async () => {
+  it('lets a manager book at a discount, as the price override is theirs', async () => {
     const org = newOrg();
     const place = await hotel(clientAs(org), 2);
 
-    const permissions =
-      manifest.permissionSets.find((set) => set.key === 'revenue_manager')?.permissions ?? [];
+    const permissions = roleOf('manager');
 
     const reservation = await clientAs(org, permissions).reservation.create({
       ...stayOf(place, 3, 5),

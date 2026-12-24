@@ -15,7 +15,7 @@ import { anyGoods, checkDoc, lineSellsGoods } from '../services/stock.ts';
 import { split } from './split.ts';
 import { refreshCheckPrices } from '../services/checkPrices.ts';
 import { Id, Short } from '#/lib/validation.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import { fail, found } from '#/lib/errors.ts';
 import {
   Check,
@@ -43,6 +43,7 @@ const refreshedLine = async (
  */
 const addLine = callsCore(PERMISSIONS.checkWork)
   .use(ofRecord('check', 'checkId'))
+  .use(inOutlet('check', 'checkId'))
   .route({
     summary:
       'Add a dish from the menu to an open check; goods leave the outlet’s stock in erxes, NO_STOCK when it has too few',
@@ -148,6 +149,7 @@ const lockLine = async (tx: Tx, id: string) => {
 /** A line changes until it goes to the kitchen: the kitchen cooks what it was sent. */
 const updateLine = callsCore(PERMISSIONS.checkWork)
   .use(ofRecord('checkLine'))
+  .use(inOutlet('checkLine'))
   .route({
     summary:
       "Change a line's quantity or note before it goes to the kitchen; more goods than the outlet has is NO_STOCK",
@@ -186,6 +188,7 @@ const changeLine = async (tx: Tx, id: string, fields: { quantity?: number; note?
  */
 const removeLine = writes(PERMISSIONS.checkWork)
   .use(ofRecord('checkLine'))
+  .use(inOutlet('checkLine'))
   .route({ summary: 'Take a line off a check, with a reason once it was sent' })
   .input(Within.extend({ id: Id, reason: Short.default('') }))
   .output(z.object({ id: z.string() }))
@@ -235,6 +238,7 @@ const removeLine = writes(PERMISSIONS.checkWork)
 /** Sends what is new on the check to the kitchen, for its ticket. */
 const send = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: "Send a check's new lines to the kitchen" })
   .input(Within.extend({ id: Id }))
   .output(z.object({ check: Check, sent: z.array(CheckLine) }))

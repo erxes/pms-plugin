@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
-import { auditEntriesOf, clientAs, hotel, newOrg } from '#/test/helpers.ts';
+import { ALL, auditEntriesOf, clientAs, hotel, newOrg } from '#/test/helpers.ts';
 
 describe('settings usage', () => {
   it('shows the next folio, work order and check numbers', async () => {
@@ -69,13 +69,16 @@ describe('the signed-in member', () => {
   it('names the member and lists the PMS permissions they hold and whether they may change things', async () => {
     const org = newOrg();
     const granted = [PERMISSIONS.reservationView, PERMISSIONS.reservationManage];
+    const place = await hotel(clientAs(org, ALL, `owner-${org}`, 'owner'));
 
+    // Their PMS role grants `granted` in the organisation's only hotel.
     expect(await clientAs(org, granted, 'user-1').settings.me()).toEqual({
       orgId: org,
       userId: 'user-1',
       permissions: granted,
       readOnly: false,
-      properties: { all: false, propertyId: null },
+      properties: { all: false, propertyId: place.property.id },
+      outletIds: null,
       mtoConnected: false,
     });
   });

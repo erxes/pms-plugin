@@ -1,4 +1,6 @@
+import { orpc as core } from '@erxes/core-contract/client';
 import { IconUsers } from '@tabler/icons-react';
+import { useQuery } from '@tanstack/react-query';
 import {
   Button,
   Checkbox,
@@ -13,11 +15,27 @@ import { useId } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Section } from '@/settings/components/form/Section.tsx';
-import { useRoles } from '@/settings/hooks/useRoles.ts';
 import { GuestMessages } from './GuestMessages.tsx';
 import { GROUPS, META } from '@/settings/constants/noticeMeta.ts';
 import type { NoticeRule, SettingsValues } from '@/settings/types/settings.ts';
 import { pmsMembers } from '~/lib/members.ts';
+import { useRoles as usePmsRoles } from '@/settings/hooks/useStaff.ts';
+
+const MANAGERS = new Set(['owner', 'admin']);
+
+/**
+ * What a rule's `roles` can name: core's owner and admin, who hold every PMS right, then the
+ * PMS roles, each as `{ key, name }`; empty until they load.
+ */
+const useRoles = () => {
+  const managers = (useQuery(core.roles.list.queryOptions()).data?.data ?? []).filter((role) =>
+    MANAGERS.has(role.key),
+  );
+
+  const pms = usePmsRoles().data?.items ?? [];
+
+  return [...managers, ...pms.map((role) => ({ key: role.id, name: role.name }))];
+};
 
 const useSummary = (rule: NoticeRule) => {
   const { t } = useTranslation('pms');

@@ -3,7 +3,15 @@ import type * as Sdk from '@erxes/plugin-sdk';
 import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { PERMISSIONS, REMIND_JOB } from '#/core.ts';
 import { addMember, sentNotifications, sentToGuests } from '#/test/fake-team.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import {
+  clientAs,
+  daysFromNow,
+  givePmsRole,
+  guest,
+  hotel,
+  newOrg,
+  stayOf,
+} from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, serveApi } from '#/test/jobs.ts';
 import { logger } from '#/runtime/logger.ts';
 
@@ -34,10 +42,12 @@ const remind = async (org: string) => {
   expect(await runJob(org, REMIND_JOB)).toBe(204);
 };
 
-const managers = (org: string) => {
+const managers = async (org: string) => {
   addMember(org, `owner-${org}`, 'owner');
   addMember(org, `admin-${org}`, 'admin');
   addMember(org, `maid-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
+  // Given before the hotel is made, so to every property.
+  await givePmsRole(org, `maid-${org}`, [PERMISSIONS.housekeepingWork, PERMISSIONS.propertyAll]);
 
   return [`owner-${org}`, `admin-${org}`];
 };
@@ -48,7 +58,7 @@ const told = (org: string, kind: string) =>
 describe('reminders', () => {
   it('sends the day at the hotel once, from 7:00 hotel time', async () => {
     const org = newOrg();
-    const people = managers(org);
+    const people = await managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 2);
 
@@ -79,7 +89,7 @@ describe('reminders', () => {
 
   it('keeps each hotel on its own clock', async () => {
     const org = newOrg();
-    const people = managers(org);
+    const people = await managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 2);
 
@@ -103,7 +113,7 @@ describe('reminders', () => {
 
   it('tells the team who has not arrived by 20:00, and the guest arriving tomorrow', async () => {
     const org = newOrg();
-    const people = managers(org);
+    const people = await managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
     const { guestMessages } = await client.settings.get({ propertyId: place.property.id });
@@ -170,7 +180,7 @@ describe('reminders', () => {
 
   it('flags a guest still in after check-out, and overdue cleaning to the person given it', async () => {
     const org = newOrg();
-    const people = managers(org);
+    const people = await managers(org);
     const client = clientAs(org);
     const place = await hotel(client, 2);
     const roomId = place.rooms[0]?.id ?? '';

@@ -5,7 +5,7 @@ import { rooms } from '#/db/schema/property.ts';
 import { reservations } from '#/db/schema/reservations.ts';
 import { serviceOrders } from '#/db/schema/services.ts';
 import { Id } from '#/lib/validation.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import {
   acceptOrder,
   assertIn,
@@ -29,6 +29,7 @@ const RoomOrder = ServiceOrder.pick({
 
 const roomOrders = reads(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: 'List outstanding room service for an outlet, oldest first' })
   .input(Within.extend({ outletId: Id }))
   .output(z.array(RoomOrder))
@@ -55,6 +56,7 @@ const roomOrders = reads(PERMISSIONS.kitchenWork)
 
 const markRoomOrder = writes(PERMISSIONS.kitchenWork)
   .use(ofRecord('outlet', 'outletId'))
+  .use(inOutlet('outlet', 'outletId'))
   .route({ summary: 'Start cooking a room order or mark it ready for delivery' })
   .input(Within.extend({ outletId: Id, id: Id, status: z.enum(['accepted', 'ready']) }))
   .output(RoomOrder.pick({ id: true, status: true }))

@@ -137,7 +137,7 @@ describe('the kitchen screen', () => {
       }),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(
-      clientAs(newOrg(), COOK).kitchen.served({ outletId: outlet.id }),
+      clientAs(newOrg(), [...COOK, 'pms.property.all']).kitchen.served({ outletId: outlet.id }),
     ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   });
 

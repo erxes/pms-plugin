@@ -8,6 +8,7 @@ import { withOrg } from '#/db/client.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import {
+  ALL,
   type Client,
   daysFromNow,
   guest,
@@ -97,7 +98,9 @@ describe('per-property settings', () => {
 
     const get: AnyProcedure = router.settings.get;
 
-    await expect(call(get, {}, { context: { member: memberAs(org) } })).rejects.toMatchObject({
+    await expect(
+      call(get, {}, { context: { member: memberAs(org, ALL, `owner-${org}`, 'owner') } }),
+    ).rejects.toMatchObject({
       code: 'BAD_REQUEST',
     });
   });
@@ -105,7 +108,7 @@ describe('per-property settings', () => {
   it('property create and update refuse the settings they no longer carry', async () => {
     const org = newOrg();
     const { a } = await estate(org);
-    const context = { context: { member: memberAs(org) } };
+    const context = { context: { member: memberAs(org, ALL, `owner-${org}`, 'owner') } };
     const create: AnyProcedure = router.property.create;
     const update: AnyProcedure = router.property.update;
     const fresh = { code: 'NEW', name: 'New', timezone: 'UTC', currency: 'MNT' };

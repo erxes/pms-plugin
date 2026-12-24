@@ -2,7 +2,7 @@ import { sql } from 'drizzle-orm';
 import { z } from 'zod';
 import type { Tx } from '#/db/client.ts';
 import { DISCOUNT_KINDS } from '#/db/schema/checks.ts';
-import { endedChecks, type Window } from './restaurant.ts';
+import { endedChecks, type Window, outletOf } from './restaurant.ts';
 
 export const Item = z.object({
   productId: z.string(),
@@ -125,7 +125,7 @@ export const discountsIn = async (tx: Tx, window: Window) => {
 export const removedLinesIn = async (tx: Tx, window: Window) => {
   const start = sql`(${window.from}::timestamp at time zone ${window.timezone})`;
   const end = sql`(${window.end}::timestamp at time zone ${window.timezone})`;
-  const outlet = window.outletId ? sql`and c.outlet_id = ${window.outletId}` : sql``;
+  const outlet = outletOf(window, sql`c.outlet_id`);
 
   const { rows } = await tx.execute(sql`
     select r.check_id as "checkId", c.number, r.name, r.quantity,
@@ -156,7 +156,7 @@ export const TableRow = z.object({
  * closed checks did there, the busiest first.
  */
 export const tablesIn = async (tx: Tx, window: Window) => {
-  const outlet = window.outletId ? sql`and o.id = ${window.outletId}` : sql``;
+  const outlet = outletOf(window, sql`o.id`);
 
   const { rows } = await tx.execute(sql`
     with ${endedChecks(window)}

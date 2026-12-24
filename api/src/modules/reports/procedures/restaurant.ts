@@ -1,10 +1,11 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads, readsCore } from '#/orpc.ts';
-import { inProperty } from '#/modules/access/scope.ts';
+import { assertInOutlet, inProperty, outletsOf } from '#/modules/access/scope.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { loadOutlet } from '#/modules/restaurant/models/model.ts';
 import { periodEnd } from '../queries/daily.ts';
@@ -37,24 +38,29 @@ const Period = z.object({
   propertyId: Id,
   from: Day,
   to: Day,
-  /** One outlet's figures; all the property's outlets when left out. */
+  /** One outlet's figures; every outlet the member works at when left out. */
   outletId: Id.optional(),
 });
 
-/** The period as checks are counted, after the outlet is checked to be the property's. */
-const windowOf = async (tx: Tx, input: z.infer<typeof Period>) => {
+/**
+ * The period as checks are counted, at the outlets the member works at, after the outlet asked
+ * for is checked to be the property's and one of theirs.
+ */
+const windowOf = async (tx: Tx, member: PluginMember, input: z.infer<typeof Period>) => {
   const end = periodEnd(input.from, input.to);
   const property = await loadProperty(tx, input.propertyId);
 
   if (input.outletId && (await loadOutlet(tx, input.outletId)).propertyId !== property.id)
     throw fail('WRONG_PROPERTY', 'That outlet is in another property', { field: 'outletId' });
 
+  if (input.outletId) await assertInOutlet(tx, member, input.outletId);
+
   const window: Window = {
     propertyId: property.id,
     from: input.from,
     end,
     timezone: property.timezone,
-    outletId: input.outletId,
+    outletIds: input.outletId ? [input.outletId] : await outletsOf(tx, member),
   };
 
   return { window, currency: property.currency };
@@ -68,8 +74,8 @@ const restaurant = reads(PERMISSIONS.reportView)
   })
   .input(Period)
   .output(RestaurantReport)
-  .handler(async ({ input, context: { tx } }) => {
-    const { window, currency } = await windowOf(tx, input);
+  .handler(async ({ input, context: { tx, member } }) => {
+    const { window, currency } = await windowOf(tx, member, input);
 
     return {
       currency,
@@ -102,7 +108,7 @@ const restaurantItems = readsCore(PERMISSIONS.reportView)
   .output(z.object({ items: z.array(ItemWithCategory), categories: z.array(Category) }))
   .handler(async ({ input, context: { member } }) => {
     const sold = await withOrg(member.orgId, async (tx) =>
-      itemsIn(tx, (await windowOf(tx, input)).window),
+      itemsIn(tx, (await windowOf(tx, member, input)).window),
     );
 
     const categoryOf = await categoriesOf(
@@ -151,8 +157,8 @@ const restaurantVoids = reads(PERMISSIONS.reportView)
       removedLines: z.array(RemovedLine),
     }),
   )
-  .handler(async ({ input, context: { tx } }) => {
-    const { window } = await windowOf(tx, input);
+  .handler(async ({ input, context: { tx, member } }) => {
+    const { window } = await windowOf(tx, member, input);
 
     return {
       voidedChecks: await voidedChecksIn(tx, window),
@@ -169,8 +175,8 @@ const restaurantTables = reads(PERMISSIONS.reportView)
   })
   .input(Period)
   .output(z.object({ tables: z.array(TableRow) }))
-  .handler(async ({ input, context: { tx } }) => {
-    const { window } = await windowOf(tx, input);
+  .handler(async ({ input, context: { tx, member } }) => {
+    const { window } = await windowOf(tx, member, input);
 
     return { tables: await tablesIn(tx, window) };
   });

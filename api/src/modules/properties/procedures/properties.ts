@@ -1,3 +1,4 @@
+import { POS_READS } from '#/modules/restaurant/rules/access.ts';
 import { and, asc, desc, eq, getTableColumns, sql } from 'drizzle-orm';
 import { createSelectSchema } from 'drizzle-zod';
 import { z } from 'zod';
@@ -138,7 +139,7 @@ const FILTER: FilterFields = {
   'subject.createdAt': { expr: properties.createdAt, type: 'date' },
 };
 
-const list = reads(PERMISSIONS.view)
+const list = reads(POS_READS)
   .route({
     summary:
       'List properties with the number of rooms: all rooms (rooms) and those for sale (sellableRooms); paged newest first when a limit or cursor is set',

@@ -2,19 +2,27 @@ import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, roleOf } from '#/test/helpers.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { clientAs, givePmsRole, roleOf, staffIn } from '#/test/helpers.ts';
 
 const idsOf = ({ items }: { items: { id: string }[] }) => items.map(({ id }) => id).toSorted();
 
 describe('colleagues as staff see them', () => {
   it('a housekeeper reads the names of the members who work in property management', async () => {
-    const { org, a } = await estate();
+    const { org, owner, a } = await estate();
     const maid = `maid-${org}`;
 
     addMember(org, maid, 'member', true, roleOf('housekeeper'));
     addMember(org, `desk-${org}`, 'member', true, roleOf('front_desk'));
     addMember(org, `sales-${org}`, 'member', true, ['contacts.view']);
     addMember(org, `gone-${org}`, 'member', false, roleOf('front_desk'));
+
+    // PMS gives the rights: the housekeeper and both desk members work in property a.
+    await inOrder([maid, `desk-${org}`, `gone-${org}`], async (userId) => {
+      await owner.staff.assign({ userId, propertyId: a.property.id });
+    });
+    await givePmsRole(org, `desk-${org}`, roleOf('front_desk'));
+    await givePmsRole(org, `gone-${org}`, roleOf('front_desk'));
 
     const housekeeper = clientAs(org, roleOf('housekeeper'), maid);
     const team = await housekeeper.member.list({});
@@ -56,11 +64,21 @@ describe('colleagues as staff see them', () => {
 
     await owner.staff.assign({ userId: `technician-${org}`, propertyId: a.property.id });
 
+    // PMS gives the rights, each where the member works.
+    await givePmsRole(org, a.staffId, cleans);
+    await givePmsRole(org, b.staffId, cleans);
+    await givePmsRole(org, `roaming-${org}`, [...cleans, PERMISSIONS.propertyAll]);
+    await givePmsRole(org, `technician-${org}`, [PERMISSIONS.maintenanceWork]);
+    await givePmsRole(org, `gone-${org}`, [...cleans, PERMISSIONS.propertyAll]);
+
+    // Another member of property a asks, so the cleaner keeps their role.
+    const desk = await staffIn(org, a.property.id);
+
     await expect(
       owner.member.assignable({ propertyId: a.property.id, work: 'housekeeping' }).then(idsOf),
     ).resolves.toEqual([a.staffId, `owner-${org}`, `roaming-${org}`].toSorted());
     await expect(
-      a.staff.member.assignable({ propertyId: a.property.id, work: 'maintenance' }).then(idsOf),
+      desk.member.assignable({ propertyId: a.property.id, work: 'maintenance' }).then(idsOf),
     ).resolves.toEqual([`owner-${org}`, `technician-${org}`].toSorted());
   });
 

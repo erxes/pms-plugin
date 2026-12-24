@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, daysFromNow, hotel, newOrg, roleOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, givePmsRole, hotel, newOrg, roleOf } from '#/test/helpers.ts';
 
 /** An organisation with one hotel, and a member who has the preset role `key`. */
 const staffed = async (key: string) => {
@@ -10,6 +10,7 @@ const staffed = async (key: string) => {
   const userId = `${key}-${org}`;
 
   addMember(org, userId, 'member', true, roleOf(key));
+  await givePmsRole(org, userId, roleOf(key));
 
   return {
     owner,
@@ -21,7 +22,7 @@ const staffed = async (key: string) => {
 };
 
 describe('the preset roles', () => {
-  it.each(['housekeeper', 'service_staff'])('%s cleans the rooms given to them', async (key) => {
+  it.each(['housekeeper', 'manager'])('%s cleans the rooms given to them', async (key) => {
     const { owner, roomId, userId, member } = await staffed(key);
 
     await owner.room.setStatus({ id: roomId, status: 'vacant_dirty' });
@@ -45,7 +46,7 @@ describe('the preset roles', () => {
     ).resolves.toMatchObject({ status: 'vacant_dirty' });
   });
 
-  it.each(['front_desk', 'housekeeping_supervisor'])(
+  it.each(['front_desk', 'maintenance'])(
     '%s closes a repaired order, freeing its room',
     async (key) => {
       const { owner, place, roomId, member } = await staffed(key);

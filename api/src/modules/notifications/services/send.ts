@@ -1,13 +1,20 @@
+import { RoleKey } from '@erxes/core-contract';
 import { z } from 'zod';
 import { core } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { inProperty, linkOf, staffUserOf, timelineOf } from '#/db/outbox.ts';
+import { logger } from '#/runtime/logger.ts';
 import { hashed } from '../queries/facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { messageOf } from '../utils/messages.ts';
 import { type Message, NoticeEvent } from '../types/model.ts';
-import { MANAGERS } from '#/modules/access/rules/roles.ts';
-import { MAX_MEMBERS, MEMBER_PAGE, membersIn } from '#/modules/access/services/access.ts';
+import { isManager, MANAGERS } from '#/modules/access/rules/roles.ts';
+import {
+  holdersOf,
+  MAX_MEMBERS,
+  MEMBER_PAGE,
+  membersIn,
+} from '#/modules/access/services/access.ts';
 import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
@@ -67,19 +74,50 @@ const chunks = <Item>(ids: Item[]) =>
     ids.slice(index * MEMBER_PAGE, (index + 1) * MEMBER_PAGE),
   );
 
-const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) => {
-  const named = [...new Set([...rule.userIds, ...people])];
+/**
+ * The members a notice goes to. A rule may still name a core role (`member`, `r_<id>`) until the
+ * roles import moves it (`ruleRoles.ts`): core says who holds it meanwhile.
+ */
+const recipientsOf = async (orgId: string, { propertyId, notice, rule, people }: Due) => {
+  const others = rule.roles.filter((role) => !isManager(role));
+  const coreRoles = others.filter((role) => RoleKey.safeParse(role).success);
+
+  const holders = await holdersOf(
+    orgId,
+    others.filter((role) => !coreRoles.includes(role)),
+  );
+
+  if (coreRoles.length) {
+    logger.warn(
+      { orgId, propertyId, notice, coreRoles },
+      'A notification rule still names core roles: the roles import has not moved it yet',
+    );
+  }
+
+  const named = [...new Set([...rule.userIds, ...people, ...holders])];
 
   // A notice for the person responsible, when there is nobody (a task nobody was given), goes
   // to the owners and admins instead of to nobody.
-  const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
+  const managers =
+    rule.responsible && !named.length && !rule.roles.length
+      ? MANAGERS
+      : MANAGERS.filter((manager) => rule.roles.includes(manager));
 
   const groups = await Promise.all([
     ...chunks(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
-    ...roles.map((role) => membersIn(orgId, propertyId, { role })),
+    ...[...managers, ...coreRoles].map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 
-  return [...new Set(groups.flat().map((person) => person.id))].slice(0, MAX_MEMBERS);
+  const found = [...new Set(groups.flat().map((person) => person.id))];
+
+  if (found.length > MAX_MEMBERS) {
+    logger.warn(
+      { orgId, propertyId, notice, recipients: found.length, sentTo: MAX_MEMBERS },
+      'A notice has more recipients than core takes: the rest do not get it',
+    );
+  }
+
+  return found.slice(0, MAX_MEMBERS);
 };
 
 const send = async (orgId: string, due: Due, actorUserId: string | null) => {

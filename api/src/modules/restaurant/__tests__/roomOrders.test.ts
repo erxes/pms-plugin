@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { signedInGuest } from '#/modules/website/__tests__/serviceGuest.ts';
 import { clientAs, daysFromNow, hotel, newOrg } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
 import { sender, servedApp } from '#/test/website.ts';
 
@@ -33,7 +34,14 @@ const kitchen = async () => {
       (item) => item.sourceType === 'service_order',
     );
 
-  return { ...guest, outlet, soup, stay, charges, cook: clientAs(org, ['pms.kitchen.work']) };
+  // The cook works in this hotel only.
+  const cook = `cook-${org}`;
+
+  addMember(org, cook);
+
+  await client.staff.assign({ userId: cook, propertyId });
+
+  return { ...guest, outlet, soup, stay, charges, cook: clientAs(org, ['pms.kitchen.work'], cook) };
 };
 
 describe('room service at the kitchen', () => {
@@ -189,7 +197,7 @@ describe('room service at the kitchen', () => {
       data: { record: 'outlet' },
     });
     await expect(foreign.kitchen.markRoomOrder(input)).rejects.toMatchObject({ code: 'NOT_FOUND' });
-    // The cook, assigned nowhere, may not work in the second hotel; the owner finds no order there.
+    // The cook, assigned to the first hotel only, may not work in the second; the owner finds no order there.
     await expect(
       cook.kitchen.markRoomOrder({ ...input, outletId: wrong.id }),
     ).rejects.toMatchObject({ code: 'PROPERTY_ACCESS' });

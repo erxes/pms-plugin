@@ -7,22 +7,23 @@ import { discountSql, subtotalSql } from '#/modules/restaurant/models/model.ts';
 
 /**
  * A property's restaurant checks that ended in a period: `from` up to `end` (exclusive), days in
- * its time zone, at one outlet or all of them, and on a day still going only up to `until`.
+ * its time zone, at the outlets named or all of them (null), and on a day still going only up to `until`.
  */
 export interface Window {
   propertyId: string;
   from: string;
   end: string;
   timezone: string;
-  outletId?: string;
+  outletIds: string[] | null;
   until?: Date;
 }
 
 const startOf = (window: Window, day: string) =>
   sql`(${day}::timestamp at time zone ${window.timezone})`;
 
-const outletOf = (window: Window, column: SQL) =>
-  window.outletId ? sql`and ${column} = ${window.outletId}` : sql``;
+/** Keeps `column` to the window's outlets. */
+export const outletOf = (window: Window, column: SQL) =>
+  window.outletIds ? sql`and ${column} in ${window.outletIds}` : sql``;
 
 /**
  * The checks closed or voided in the window, in three parts:

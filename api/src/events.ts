@@ -16,6 +16,7 @@ import {
   NOTIFY_JOB,
   PAYMENT_RECEIPT_JOB,
   PRODUCTS_REFRESH_JOB,
+  ROLES_IMPORT_JOB,
   REMIND_JOB,
   STOCK_SYNC_JOB,
   VOID_INVOICES_JOB,
@@ -51,6 +52,8 @@ import { confirmPaidDeposit } from '#/modules/website/services/deposits.ts';
 import { fulfilPaidOrder } from '#/modules/restaurant/services/guestOrders.ts';
 import { sendDoc } from '#/modules/stock/documents.ts';
 import { refreshProducts } from '#/modules/sync/refresh.ts';
+import { importOrgRoles } from '#/modules/access/services/legacy.ts';
+import { moveRuleRoles } from '#/modules/notifications/services/ruleRoles.ts';
 
 const PaymentPayload = z.object({
   invoiceId: z.string(),
@@ -258,4 +261,5 @@ const JOBS: Record<
   [MTO_PUSH_JOB]: (orgId) => syncMto(orgId),
   [STOCK_SYNC_JOB]: sendDoc,
   [PRODUCTS_REFRESH_JOB]: refreshProducts,
+  [ROLES_IMPORT_JOB]: async (orgId) => (await importOrgRoles(orgId)) + (await moveRuleRoles(orgId)),
 };

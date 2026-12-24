@@ -519,6 +519,20 @@
       "when": 1798092542193,
       "tag": "0073_check_order_type",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798092543193,
+      "tag": "0074_staff_roles",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798092544193,
+      "tag": "0075_staff_one_row",
+      "breakpoints": true
     }
   ]
 }

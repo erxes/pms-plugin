@@ -1,4 +1,4 @@
-import { and, eq, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, type SQL, sql } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { checks } from '#/db/schema/checks.ts';
 import { discountSql, subtotalSql } from '../models/model.ts';
@@ -23,9 +23,9 @@ export const stillOpen = (propertyId: string, before?: SQL) =>
 
 /**
  * The checks open at the property now and what they add up to, and of them the ones left open
- * for half a day or more.
+ * for half a day or more. `outletIds` keeps to those outlets; null counts every one.
  */
-export const openNow = async (tx: Tx, propertyId: string) => {
+export const openNow = async (tx: Tx, propertyId: string, outletIds: string[] | null) => {
   const stale = sql`${checks.createdAt} < now() - make_interval(hours => ${STALE_HOURS})`;
 
   const [open] = await tx
@@ -36,7 +36,7 @@ export const openNow = async (tx: Tx, propertyId: string) => {
       staleAmount: int(sql`coalesce(sum(${total}) filter (where ${stale}), 0)`),
     })
     .from(checks)
-    .where(stillOpen(propertyId));
+    .where(and(stillOpen(propertyId), outletIds ? inArray(checks.outletId, outletIds) : undefined));
 
   return open ?? { count: 0, total: 0, staleCount: 0, staleAmount: 0 };
 };

@@ -109,7 +109,7 @@ describe('guests', () => {
       documentNumber: 'E1234567',
     });
 
-    const reader = clientAs(org, [PERMISSIONS.guestView]);
+    const reader = clientAs(org, [PERMISSIONS.guestView, PERMISSIONS.propertyAll]);
 
     await expect(client.guest.get({ customerId: created.customerId })).resolves.toMatchObject({
       documentNumber: 'E1234567',

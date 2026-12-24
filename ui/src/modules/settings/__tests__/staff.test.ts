@@ -12,52 +12,67 @@ const member = (id: string, role: string, fullName: string): TeamMember => ({
 
 const team = [
   member('owner-1', 'owner', 'Oyun'),
-  member('admin-1', 'admin', 'Anu'),
   member('desk-1', 'member', 'Bat'),
-  member('desk-2', 'member', 'Dulmaa'),
-  member('roamer', 'r_concierge', 'Gerel'),
+  member('roamer', 'member', 'Gerel'),
+  member('cashier', 'member', 'Saraa'),
+  member('new', 'member', 'Dulmaa'),
 ];
 
 const rows = staffRows(
   team,
-  [{ userId: 'desk-1', propertyId: 'saruul' }],
-  new Set(['roamer']),
-  new Map([
-    ['owner', 'Owner'],
-    ['r_concierge', 'Консьерж'],
-  ]),
+  [
+    { userId: 'desk-1', propertyId: 'saruul', roleId: 'desk', outletIds: [] },
+    { userId: 'roamer', propertyId: null, roleId: 'manager', outletIds: [] },
+    { userId: 'cashier', propertyId: 'saruul', roleId: 'gone', outletIds: ['bar', 'old'] },
+  ],
+  {
+    roles: new Map([
+      ['desk', 'Ресепшн'],
+      ['manager', 'Менежер'],
+    ]),
+    properties: new Map([['saruul', 'Saruul']]),
+    outlets: new Map([['bar', 'Bar']]),
+  },
 );
 
-const can = () => true;
+const rowOf = (id: string) => rows.find((row) => row.id === id);
 
-const rowOf = (userId: string) => rows.find((row) => row.userId === userId);
+const always = () => true;
 
-describe('staff assignments', () => {
-  it('owners and admins show as every property', () => {
-    expect(rowOf('owner-1')).toMatchObject({ access: 'all', propertyId: null, name: 'Oyun' });
-    expect(rowOf('admin-1')?.access).toBe('all');
+describe('staff rows', () => {
+  it('marks core’s owners and admins, who need no PMS role', () => {
+    expect(rowOf('owner-1')).toMatchObject({ name: 'Oyun', manager: true, assignment: null });
   });
 
-  it('a custom role that works in every property shows as every property', () => {
-    expect(rowOf('roamer')?.access).toBe('all');
+  it('names a member’s PMS role, property and outlets', () => {
+    expect(rowOf('desk-1')).toMatchObject({
+      manager: false,
+      role: 'Ресепшн',
+      property: 'Saruul',
+      outlets: [],
+    });
   });
 
-  it("shows a role by its name, not its key, and a role core doesn't list by its key", () => {
-    expect(rowOf('roamer')?.role).toBe('Консьерж');
-    expect(rowOf('owner-1')?.role).toBe('Owner');
-    expect(rowOf('desk-1')?.role).toBe('member');
+  it('leaves the property out for a member who works in every one', () => {
+    expect(rowOf('roamer')).toMatchObject({
+      role: 'Менежер',
+      property: null,
+      assignment: { propertyId: null },
+    });
   });
 
-  it('an assigned member shows their property', () => {
-    expect(rowOf('desk-1')).toMatchObject({ access: 'one', propertyId: 'saruul' });
+  it('shows an outlet it can’t name by its id, and a role it can’t name as none', () => {
+    expect(rowOf('cashier')).toMatchObject({ role: null, outlets: ['Bar', 'old'] });
   });
 
-  it('an unassigned member shows none', () => {
-    expect(rowOf('desk-2')).toMatchObject({ access: 'none', propertyId: null });
+  it('a member PMS gave no place has no assignment', () => {
+    expect(rowOf('new')).toMatchObject({ assignment: null, role: null, property: null });
   });
 
-  it('the permissions section is hidden from an assigned member', () => {
-    expect(sectionsFor(can, false).map((section) => section.id)).not.toContain('permissions');
-    expect(sectionsFor(can, true).map((section) => section.id)).toContain('permissions');
+  it('staff and roles are hidden from a member who works in one property', () => {
+    expect(sectionsFor(always, false).map((section) => section.id)).not.toContain('staff');
+    expect(sectionsFor(always, true).map((section) => section.id)).toEqual(
+      expect.arrayContaining(['staff', 'roles']),
+    );
   });
 });

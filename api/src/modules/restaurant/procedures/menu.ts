@@ -1,3 +1,4 @@
+import { POS_READS } from '#/modules/restaurant/rules/access.ts';
 import { and, asc, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -61,7 +62,7 @@ const setDish = async (tx: Tx, propertyId: string, productId: string, dish: Dish
   }
 };
 
-const items = reads(PERMISSIONS.view)
+const items = reads(POS_READS)
   .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "List an outlet's menu lines with their product's price and category" })
   .input(
@@ -117,7 +118,7 @@ const menuOf = (tx: Tx, input: z.infer<typeof MenuFilter>, userId: string, curso
   );
 
 /** A property's menu lines, newest first, a page at a time. */
-const menu = reads(PERMISSIONS.view)
+const menu = reads(POS_READS)
   .use(inProperty())
   .route({ summary: 'List menu lines a page at a time, filtered by outlet, name or category' })
   .input(MenuFilter.extend(Page.shape))
@@ -133,7 +134,7 @@ const menu = reads(PERMISSIONS.view)
     return { ...pageOf(rows, input.limit), ...total };
   });
 
-const getItem = reads(PERMISSIONS.view)
+const getItem = reads(POS_READS)
   .use(ofRecord('item'))
   .route({ summary: 'Get one menu line by id' })
   .input(Within.extend({ id: Id }))

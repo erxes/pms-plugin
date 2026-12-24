@@ -4,13 +4,16 @@ import { auditLog } from '#/db/schema/audit.ts';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { type Tx, withOrg } from '#/db/client.ts';
+import { checkLines, checks } from '#/db/schema/checks.ts';
 import { notes } from '#/db/schema/notes.ts';
+import { staffOutlets } from '#/db/schema/staff.ts';
 import { properties } from '#/db/schema/property.ts';
-import { found } from '#/lib/errors.ts';
+import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { NoteSubject } from '#/modules/notes/models/model.ts';
 import { recordOf } from '#/modules/notes/services/records.ts';
 import { subjectOf } from '#/modules/notes/services/subjects.ts';
+import { isManager } from './rules/roles.ts';
 import { IN_PROPERTY, MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
 import {
   accessOf,
@@ -181,6 +184,71 @@ export const ofRecord = (kind: OwnedKind, key = 'id') =>
     }),
     { scope: 'record', kind, key },
   );
+
+/** The records a POS action names, by the outlet they belong to. */
+const OUTLET_OF = {
+  outlet: async (_tx: Tx, id: string) => id,
+  check: async (tx: Tx, id: string) =>
+    (await tx.select({ outletId: checks.outletId }).from(checks).where(eq(checks.id, id)))[0]
+      ?.outletId,
+  checkLine: async (tx: Tx, id: string) =>
+    (
+      await tx
+        .select({ outletId: checks.outletId })
+        .from(checkLines)
+        .innerJoin(checks, eq(checks.id, checkLines.checkId))
+        .where(eq(checkLines.id, id))
+    )[0]?.outletId,
+};
+
+/**
+ * The outlets PMS limits a member's POS work to, or null when they work at every outlet of their
+ * properties: no outlet named, or core's owner or admin.
+ */
+export const outletsOf = async (tx: Tx, member: PluginMember) => {
+  if (isManager(member.role)) return null;
+
+  const named = await tx
+    .select({ outletId: staffOutlets.outletId })
+    .from(staffOutlets)
+    .where(eq(staffOutlets.userId, member.userId));
+
+  return named.length ? named.map((row) => row.outletId) : null;
+};
+
+/**
+ * Lets a member work a POS record (`input[key]`, of `kind`) only at an outlet they work in. A
+ * member PMS names outlets for works at those only (`NOT_IN_OUTLET`); one it names none for, and
+ * core's owners and admins, work at every outlet of their properties. Goes after `ofRecord`,
+ * which has found the record in a property the member may work in.
+ */
+export const inOutlet = (kind: keyof typeof OUTLET_OF, key = 'id') =>
+  guard.middleware(async ({ context, next }, input: unknown) => {
+    await checked(context, async (tx) => {
+      const named = await outletsOf(tx, context.member);
+
+      if (named)
+        refuseOutside(
+          named,
+          found(await OUTLET_OF[kind](tx, field(input, key, Id)), MISSING[kind]),
+        );
+    });
+
+    return next();
+  });
+
+/** Refuses a member POS work at `outletId` when PMS limits them to other outlets (`NOT_IN_OUTLET`). */
+export const assertInOutlet = async (tx: Tx, member: PluginMember, outletId: string) => {
+  const named = await outletsOf(tx, member);
+
+  if (named) refuseOutside(named, outletId);
+};
+
+const refuseOutside = (named: string[], outletId: string) => {
+  if (!named.includes(outletId)) {
+    throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId });
+  }
+};
 
 /**
  * For a note's `{ subject, propertyId }`: the member must work in `propertyId`, and the subject

@@ -6,7 +6,25 @@ import { staffRows } from '@/settings/utils/staff.ts';
 /** Core lists at most this many members a page. */
 const PAGE = 100;
 
-/** Settings › Staff's members, a page at a time, with where each works. */
+/** The PMS roles, presets and the organisation's own. */
+export const useRoles = () => useQuery(orpc.role.list.queryOptions());
+
+/** Every property's outlets, each with its property. */
+export const useOutlets = (propertyIds: string[]) => {
+  const outlets = useQueries({
+    queries: propertyIds.map((propertyId) =>
+      orpc.outlet.list.queryOptions({ input: { propertyId } }),
+    ),
+  });
+
+  return {
+    items: outlets.flatMap((query) => query.data ?? []),
+    pending: outlets.some((query) => query.isPending),
+    error: outlets.find((query) => query.error)?.error ?? null,
+  };
+};
+
+/** Settings › Staff's members, a page at a time, with where PMS lets each work. */
 export const useStaff = () => {
   const members = useInfiniteQuery(
     core.users.list.infiniteOptions({
@@ -17,38 +35,27 @@ export const useStaff = () => {
     }),
   );
 
-  const pages = members.data?.pages ?? [];
-
-  // Of each page, the members whose custom role works in every property.
-  const everyProperty = useQueries({
-    queries: pages.map((page) =>
-      core.users.list.queryOptions({
-        input: {
-          permission: 'pms.property.all',
-          ids: page.data.map((member) => member.id).join(','),
-          limit: PAGE,
-        },
-      }),
-    ),
-  });
-
-  const roles = useQuery(core.roles.list.queryOptions());
+  const roles = useRoles();
   const assignments = useQuery(orpc.staff.list.queryOptions());
   const properties = useQuery(orpc.property.list.queryOptions());
-  const queries = [members, ...everyProperty, roles, assignments, properties];
-  const error = queries.find((query) => query.error)?.error;
-  // A page's members show once it is known which of them work everywhere, so "Show more" keeps the rows.
-  const ready = pages.filter((_, index) => everyProperty[index]?.data);
-
-  const loading =
-    [members, roles, assignments, properties].some((query) => query.isPending) || !ready.length;
+  const all = properties.data?.items ?? [];
+  const outlets = useOutlets(all.map((property) => property.id));
+  const queries = [members, roles, assignments, properties];
 
   const rows = staffRows(
-    ready.flatMap((page) => page.data),
+    members.data?.pages.flatMap((page) => page.data) ?? [],
     assignments.data?.items ?? [],
-    new Set(everyProperty.flatMap((query) => query.data?.data.map((user) => user.id) ?? [])),
-    new Map(roles.data?.data.map((role) => [role.key, role.name])),
+    {
+      roles: new Map(roles.data?.items.map((role) => [role.id, role.name])),
+      properties: new Map(all.map((property) => [property.id, property.name])),
+      outlets: new Map(outlets.items.map((outlet) => [outlet.id, outlet.name])),
+    },
   );
 
-  return { members, rows, properties: properties.data?.items ?? [], error, loading };
+  return {
+    members,
+    rows,
+    error: queries.find((query) => query.error)?.error ?? outlets.error,
+    loading: queries.some((query) => query.isPending) || outlets.pending,
+  };
 };

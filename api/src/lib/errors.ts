@@ -14,6 +14,8 @@ export const ERRORS = {
   // Who may call.
   NOT_ALLOWED: { status: 403, data: z.object({ permission: z.string() }) },
   PROPERTY_ACCESS: { status: 403, data: z.object({ propertyId: z.string().nullable() }) },
+  /** `outletId` is null when what was asked spans every outlet. */
+  NOT_IN_OUTLET: { status: 403, data: z.object({ outletId: z.string().nullable() }) },
   READ_ONLY: { status: 402 },
   PLAN_REQUIRED: { status: 402, data: z.object({ tier: z.enum(['plus', 'pro']) }) },
   PLAN_LIMIT: {
@@ -88,6 +90,10 @@ export const ERRORS = {
   DISCOUNT_TOO_BIG: { status: 400 },
   CURRENCY_MISMATCH: { status: 400, data: z.object({ currency: z.string() }) },
   CURRENCY_IN_USE: { status: 409, data: z.object({ currency: z.string() }) },
+  ROLE_IN_USE: { status: 409, data: z.object({ staff: z.int() }) },
+  PRESET_ROLE: { status: 409 },
+  OWN_ACCESS: { status: 403 },
+  NO_SUCH_MEMBER: { status: 404 },
   PROPERTY_IN_USE: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_HAS_HISTORY: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_NOT_IMPORTED: {

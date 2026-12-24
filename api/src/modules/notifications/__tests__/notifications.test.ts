@@ -5,7 +5,15 @@ import { NOTIFY_JOB, PERMISSIONS } from '#/core.ts';
 import { addProduct } from '#/test/fake-core.ts';
 import { payInvoice } from '#/test/fake-payments.ts';
 import { addMember, sentNotifications, setNotificationsDown } from '#/test/fake-team.ts';
-import { clientAs, daysFromNow, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import {
+  clientAs,
+  daysFromNow,
+  givePmsRole,
+  guest,
+  hotel,
+  newOrg,
+  stayOf,
+} from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -19,7 +27,7 @@ vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
 
 serveApi();
 
-const team = (org: string) => {
+const team = async (org: string) => {
   const ids = {
     owner: `owner-${org}`,
     admin: `admin-${org}`,
@@ -32,7 +40,10 @@ const team = (org: string) => {
   addMember(org, ids.admin, 'admin');
   addMember(org, ids.desk);
   addMember(org, ids.maid, 'member', true, [PERMISSIONS.housekeepingWork]);
+  // Given before the hotel is made, so to every property.
+  await givePmsRole(org, ids.maid, [PERMISSIONS.housekeepingWork, PERMISSIONS.propertyAll]);
   addMember(org, ids.technician, 'member', true, [PERMISSIONS.maintenanceWork]);
+  await givePmsRole(org, ids.technician, [PERMISSIONS.maintenanceWork, PERMISSIONS.propertyAll]);
   addMember(org, `gone-${org}`, 'admin', false);
 
   return ids;
@@ -56,7 +67,7 @@ const notifyAnswers = async (org: string, again = false) =>
 describe('team notifications', () => {
   it('tells owners and admins about a new reservation, opening it, but not the member who made it', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const place = await hotel(clientAs(org), 3);
 
     const reservation = await clientAs(org, undefined, ids.desk).reservation.create(
@@ -77,7 +88,7 @@ describe('team notifications', () => {
 
   it('sends to the people picked for it, and nothing once it is turned off', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const client = clientAs(org);
     const place = await hotel(client, 3);
     const { notifications } = await client.settings.get({ propertyId: place.property.id });
@@ -105,10 +116,33 @@ describe('team notifications', () => {
     expect(sent(org, 'pms.reservation.created')).toHaveLength(1);
   });
 
+  it('sends to the members of the PMS roles picked, and to core’s owner when picked', async () => {
+    const org = newOrg();
+    const ids = await team(org);
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+    const { notifications } = await client.settings.get({ propertyId: place.property.id });
+
+    await client.settings.update({
+      propertyId: place.property.id,
+      notifications: notifications.map((rule) =>
+        rule.notice === 'pms.reservation.created'
+          ? { ...rule, roles: ['owner', `test-role-${org}-${ids.maid}`] }
+          : rule,
+      ),
+    });
+    await client.reservation.create(stayOf(place, 3, 4));
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.reservation.created').map(({ userIds }) => userIds.toSorted())).toEqual([
+      [ids.maid, ids.owner].toSorted(),
+    ]);
+  });
+
   it('sends once when core delivers the job again', async () => {
     const org = newOrg();
 
-    team(org);
+    await team(org);
 
     const client = clientAs(org);
     const place = await hotel(client, 3);
@@ -123,7 +157,7 @@ describe('team notifications', () => {
   it('books even while notifications fail, and sends them when core is back', async () => {
     const org = newOrg();
 
-    team(org);
+    await team(org);
 
     const client = clientAs(org);
     const place = await hotel(client, 3);
@@ -144,7 +178,7 @@ describe('team notifications', () => {
 
   it('tells the person given a cleaning task, and who took the money', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const desk = clientAs(org, undefined, ids.desk);
     const place = await hotel(clientAs(org), 3);
     const roomId = place.rooms[0]?.id ?? '';
@@ -176,7 +210,7 @@ describe('team notifications', () => {
 
   it('tells the team once about an online payment, however often it is refreshed', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const desk = clientAs(org, undefined, ids.desk);
     const place = await hotel(clientAs(org), 3);
 
@@ -206,7 +240,7 @@ describe('team notifications', () => {
 
   it('tells managers when the last room of a type is sold', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const client = clientAs(org);
     const place = await hotel(client, 1);
 
@@ -222,7 +256,7 @@ describe('team notifications', () => {
 
   it('tells managers what a guest in the house ordered, but not the one who took the order', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const client = clientAs(org);
     const place = await hotel(client);
     const product = await addProduct(org, { name: 'Massage', kind: 'service', price: 8_000_000 });
@@ -266,7 +300,7 @@ describe('team notifications', () => {
 
   it('tells the member a new maintenance order is given to', async () => {
     const org = newOrg();
-    const ids = team(org);
+    const ids = await team(org);
     const place = await hotel(clientAs(org), 1);
 
     const order = await clientAs(org).maintenance.create({

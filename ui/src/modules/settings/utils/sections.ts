@@ -22,6 +22,7 @@ import {
   IconCalendarDollar,
   IconUserCheck,
   IconShieldLock,
+  IconUsers,
   IconWorld,
   type Icon,
 } from '@tabler/icons-react';
@@ -236,11 +237,19 @@ export const SETTINGS_SECTIONS = [
     action: SETTINGS,
   },
   {
-    id: 'permissions',
+    id: 'staff',
     group: 'Staff',
-    name: 'Permissions',
+    name: 'Staff',
+    icon: IconUsers,
+    saves: 'page',
+    action: 'pms.property.manage',
+  },
+  {
+    id: 'roles',
+    group: 'Staff',
+    name: 'Roles',
     icon: IconShieldLock,
-    saves: 'instant',
+    saves: 'page',
     action: 'pms.property.manage',
   },
   {
@@ -260,8 +269,8 @@ export const sectionOf = (id: string | undefined): SettingsSection | undefined =
 
 type Can = (need: Need) => boolean;
 
-/** Pages only a member who works in every property may open: who works where. */
-const EVERY_PROPERTY_ONLY: readonly string[] = ['permissions', 'accounting'];
+/** Pages only a member who works in every property may open: who works where, with what role. */
+const EVERY_PROPERTY_ONLY: readonly string[] = ['staff', 'roles', 'accounting'];
 
 /** The settings pages a member may open, in the sidebar's order. */
 export const sectionsFor = (can: Can, seesAll: boolean): SettingsSection[] =>

@@ -4,7 +4,8 @@ import { core, PERMISSIONS } from '#/core.ts';
 import { Id } from '#/lib/validation.ts';
 import { readsCore } from '#/orpc.ts';
 import { inProperty } from '../scope.ts';
-import { membersIn, WORK, Work } from '../services/access.ts';
+import { MANAGERS } from '../rules/roles.ts';
+import { membersIn, staffMemberIds, WORK, Work } from '../services/access.ts';
 
 /** A colleague as staff see them: a name to show, not how to reach them. */
 const Member = User.pick({
@@ -40,15 +41,26 @@ const list = readsCore(PERMISSIONS.view)
   .input(z.object({ ids: z.array(Id).min(1).max(PAGE).optional() }))
   .output(Members)
   .handler(async ({ input: { ids }, context: { member } }) => {
-    const { data } = await core
-      .forOrg(member.orgId)
-      .users.list(
-        ids
-          ? { ids: ids.join(','), limit: ids.length }
-          : { permission: PERMISSIONS.view, status: 'active', limit: PAGE },
-      );
+    const { users } = core.forOrg(member.orgId);
 
-    return { items: data.map(shown) };
+    if (ids)
+      return {
+        items: (await users.list({ ids: ids.join(','), limit: ids.length })).data.map(shown),
+      };
+
+    // Who works in PMS: core's owners and admins, and every member PMS gives a role.
+    const staffIds = (await staffMemberIds(member.orgId)).slice(0, PAGE);
+
+    const pages = await Promise.all([
+      ...MANAGERS.map((role) => users.list({ role, status: 'active', limit: PAGE })),
+      ...(staffIds.length
+        ? [users.list({ ids: staffIds.join(','), status: 'active', limit: PAGE })]
+        : []),
+    ]);
+
+    const people = new Map(pages.flatMap((page) => page.data).map((person) => [person.id, person]));
+
+    return { items: [...people.values()].slice(0, PAGE).map(shown) };
   });
 
 const assignable = readsCore(PERMISSIONS.view)

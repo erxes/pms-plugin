@@ -19,7 +19,10 @@ export const MY_ROOMS_ACCESS: Need = {
 
 export const SHIFTS_ACCESS: Need = { anyOf: ['pms.shift.work', 'pms.shift.manage'] };
 
-/** Approvals: who asks for one (above a limit) and who decides it. A cook does neither. */
+/**
+ * Approvals: who asks for one (above a limit) and who decides it. A cashier who only works checks
+ * does neither: a discount is what asks.
+ */
 export const APPROVALS_ACCESS: Need = {
   anyOf: [
     'pms.approval.decide',
@@ -28,7 +31,6 @@ export const APPROVALS_ACCESS: Need = {
     'pms.reservation.cancel',
     'pms.payment.manage',
     'pms.folio.adjust',
-    'pms.check.work',
     'pms.check.discount',
     'pms.day.reopen',
   ],
@@ -57,6 +59,10 @@ export const useAccess = () => {
     workplace: me.data?.properties.propertyId ?? null,
     /** Whether the member works in every property: owners, admins and `pms.property.all`. */
     allProperties: me.data?.properties.all ?? false,
+    /** The outlets PMS limits the member's POS work to; null when they work at every outlet. */
+    outletIds: me.data?.outletIds ?? null,
+    /** Whether PMS gave the member no right at all: no staff row, or a role that grants nothing. */
+    noRights: me.data !== undefined && granted.size === 0,
     can: (need: Need) => {
       if (typeof need === 'string') return granted.has(need);
 
@@ -105,6 +111,23 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
           </Link>
         </div>
       }
+    />
+  );
+};
+
+/** What a member PMS gave no right sees, and whom to ask. */
+export const NoRights = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <AreaEmpty
+      icon={IconLock}
+      title={t('no-pms-rights', 'You have no rights in PMS yet')}
+      hint={t(
+        'no-pms-rights-hint',
+        'Ask your organisation’s owner or an administrator to give you a role in PMS Settings › Staff.',
+      )}
+      className="h-full"
     />
   );
 };
