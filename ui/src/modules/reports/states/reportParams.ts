@@ -6,6 +6,7 @@ export const REPORT_SECTIONS = [
   'daily',
   'forecast',
   'sales',
+  'restaurant',
   'channels',
   'staff',
   'outstanding',
@@ -39,4 +40,6 @@ export const reportParams = {
   section: parseAsStringLiteral(REPORT_SECTIONS).withDefault('overview'),
   days: parseAsNumberLiteral(FORECAST_DAYS).withDefault(30),
   booker: parseAsStringLiteral(BOOKERS).withDefault('all'),
+  /** The restaurant section's outlet; every outlet when left out. */
+  outlet: parseAsString,
 };

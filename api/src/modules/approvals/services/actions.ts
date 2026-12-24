@@ -231,7 +231,12 @@ export const perform = async (
     case 'check.void':
       return void (await voidOpenCheck(tx, member, { id: action.checkId, reason }, true));
     case 'check.discount':
-      return void (await discountCheck(tx, { ...action, id: action.checkId, reason }, true));
+      return void (await discountCheck(
+        tx,
+        { ...action, id: action.checkId, reason },
+        requestedBy,
+        true,
+      ));
     case 'reservation.discount':
       return void (await approvedDiscount(tx, member, {
         id: action.reservationId,

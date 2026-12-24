@@ -15,10 +15,38 @@ import { ForecastDays, ForecastReport } from '@/reports/components/ForecastRepor
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
+import { OutletFilter } from '@/reports/components/OutletFilter.tsx';
+import { RestaurantReport } from '@/reports/components/RestaurantReport.tsx';
 import { SalesReport } from '@/reports/components/SalesReport.tsx';
 import { StaffReport } from '@/reports/components/StaffReport.tsx';
 import { useReportSummary } from '@/reports/hooks/useReportSummary.ts';
 import { filtersBooker, readsSummary } from '@/reports/states/reportParams.ts';
+
+type ReportState = ReturnType<typeof useReportSummary>;
+
+/** The filters the open section takes: whose bookings, or which outlet. */
+const SectionFilters = ({
+  propertyId,
+  params,
+  setParams,
+}: {
+  propertyId: string | undefined;
+  params: ReportState['params'];
+  setParams: ReportState['setParams'];
+}) => (
+  <>
+    {filtersBooker(params.section) && (
+      <BookerFilter booker={params.booker} onBooker={(booker) => void setParams({ booker })} />
+    )}
+    {params.section === 'restaurant' && propertyId && (
+      <OutletFilter
+        propertyId={propertyId}
+        outletId={params.outlet}
+        onOutlet={(outlet) => void setParams({ outlet })}
+      />
+    )}
+  </>
+);
 
 export const ReportsPage = () => {
   const { t } = useTranslation('pms');
@@ -37,12 +65,7 @@ export const ReportsPage = () => {
           <RefreshButton
             queryKeys={[orpc.report.key(), orpc.day.list.key(), orpc.folio.list.key()]}
           />
-          {filtersBooker(params.section) && (
-            <BookerFilter
-              booker={params.booker}
-              onBooker={(booker) => void setParams({ booker })}
-            />
-          )}
+          <SectionFilters propertyId={scope.property?.id} params={params} setParams={setParams} />
           {params.section === 'forecast' ? (
             <ForecastDays days={params.days} onDays={(days) => void setParams({ days })} />
           ) : (
@@ -64,6 +87,9 @@ export const ReportsPage = () => {
                 <ForecastReport propertyId={property.id} days={params.days} />
               )}
               {params.section === 'sales' && <SalesReport input={input} />}
+              {params.section === 'restaurant' && (
+                <RestaurantReport {...input} outletId={params.outlet} />
+              )}
               {params.section === 'channels' && (
                 <ChannelReport input={{ ...input, booker: params.booker }} />
               )}

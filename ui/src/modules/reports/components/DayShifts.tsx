@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { memberName, Skeleton, useFormat, useMembersById } from 'erxes-ui';
+import { Skeleton, useFormat } from 'erxes-ui';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { DateTimeText, Money } from '~/components/Cells.tsx';
@@ -13,7 +13,7 @@ import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { Difference } from '@/shifts/components/CloseShiftPanel.tsx';
 import type { Shift } from '@/shifts/types.ts';
-import { pmsMembers } from '~/lib/members.ts';
+import { useMemberNames } from '~/lib/members.ts';
 
 const iso = (value: Date | null) => (value ? new Date(value).toISOString() : '');
 
@@ -194,16 +194,7 @@ export const DayShifts = ({ propertyId, day }: { propertyId: string; day: string
   const format = useFormat();
   const report = useQuery(orpc.day.shifts.queryOptions({ input: { propertyId, day } }));
 
-  const members = useMembersById(
-    report.data?.shifts.map((shift) => shift.holderId) ?? [],
-    pmsMembers,
-  );
-
-  const nameOf = (id: string) => {
-    const member = members.get(id);
-
-    return member ? memberName(member) : id;
-  };
+  const nameOf = useMemberNames(report.data?.shifts.map((shift) => shift.holderId) ?? []);
 
   return (
     <section className="flex flex-col gap-2 pt-4">

@@ -20,6 +20,7 @@ export const ReportSections = ({ active }: { active: Section }) => {
     daily: t('By day'),
     forecast: t('Forecast'),
     sales: t('Sales'),
+    restaurant: t('Restaurant'),
     channels: t('Channels'),
     staff: t('Staff'),
     outstanding: t('Outstanding balance'),

@@ -74,6 +74,29 @@ export const split = callsCore(PERMISSIONS.checkWork)
     return withOrg(member.orgId, (tx) => splitCheck(tx, member, input, placed));
   });
 
+type Discounted = Pick<
+  typeof checks.$inferSelect,
+  'discountKind' | 'discountValue' | 'discountReason' | 'discountedBy' | 'discountedAt'
+>;
+
+/** A percent off follows the lines onto the split check; an amount off stays where it was given. */
+const splitDiscount = (check: Discounted) =>
+  check.discountKind === 'percent'
+    ? {
+        discountKind: check.discountKind,
+        discountValue: check.discountValue,
+        discountReason: check.discountReason,
+        discountedBy: check.discountedBy,
+        discountedAt: check.discountedAt,
+      }
+    : {
+        discountKind: null,
+        discountValue: 0,
+        discountReason: '',
+        discountedBy: null,
+        discountedAt: null,
+      };
+
 const splitCheck = async (
   tx: Tx,
   member: PluginMember,
@@ -98,8 +121,6 @@ const splitCheck = async (
     return { line, quantity: moved.quantity };
   });
 
-  const percent = check.discountKind === 'percent';
-
   const [saved] = await tx
     .insert(checks)
     .values({
@@ -111,9 +132,7 @@ const splitCheck = async (
       tableName: check.tableName,
       // Its dishes were ordered on the original check, including for order-time promotions.
       createdAt: check.createdAt,
-      discountKind: percent ? 'percent' : null,
-      discountValue: percent ? check.discountValue : 0,
-      discountReason: percent ? check.discountReason : '',
+      ...splitDiscount(check),
       createdBy: member.userId,
     })
     .returning({ id: checks.id });

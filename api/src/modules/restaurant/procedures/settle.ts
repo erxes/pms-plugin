@@ -209,10 +209,16 @@ export const checkReduction = async (
 };
 
 /**
- * Sets or removes a check's discount. One above the property's approval limit is refused with
- * `APPROVAL_REQUIRED` unless another member `approved` it.
+ * Sets or removes a check's discount, kept with the member who gave it (`by`) and when. One above
+ * the property's approval limit is refused with `APPROVAL_REQUIRED` unless another member
+ * `approved` it.
  */
-export const discountCheck = async (tx: Tx, input: DiscountChange, approved = false) => {
+export const discountCheck = async (
+  tx: Tx,
+  input: DiscountChange,
+  by: string,
+  approved = false,
+) => {
   const check = await lockOpenCheck(tx, input.id);
 
   const reduction = await checkReduction(tx, await loadCheck(tx, check.id), input);
@@ -226,6 +232,8 @@ export const discountCheck = async (tx: Tx, input: DiscountChange, approved = fa
       discountKind: input.kind,
       discountValue: input.kind ? input.value : 0,
       discountReason: input.kind ? input.reason : '',
+      discountedBy: input.kind ? by : null,
+      discountedAt: input.kind ? new Date() : null,
     })
     .where(eq(checks.id, input.id));
 
@@ -241,6 +249,6 @@ const discount = writes(PERMISSIONS.checkDiscount)
   })
   .input(DiscountInput)
   .output(Check)
-  .handler(({ input, context: { tx } }) => discountCheck(tx, input));
+  .handler(({ input, context: { tx, member } }) => discountCheck(tx, input, member.userId));
 
 export const settleProcedures = { chargeToRoom, bill, pay, discount };

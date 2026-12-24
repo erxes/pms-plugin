@@ -4,7 +4,7 @@ import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { outletItems } from '#/db/schema/restaurant.ts';
-import { checkLines } from '#/db/schema/checks.ts';
+import { checkLineRemovals, checkLines } from '#/db/schema/checks.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { withOrg } from '#/db/client.ts';
 import { callsCore, writes } from '#/orpc.ts';
@@ -213,6 +213,18 @@ const removeLine = writes(PERMISSIONS.checkWork)
       });
     }
 
+    await tx.insert(checkLineRemovals).values({
+      orgId: member.orgId,
+      propertyId: check.propertyId,
+      checkId: check.id,
+      productId: line.productId,
+      name: line.name,
+      quantity: line.quantity,
+      unitPrice: line.unitPrice,
+      sentAt: line.sentAt,
+      removedBy: member.userId,
+      reason: input.reason,
+    });
     await tx.delete(checkLines).where(eq(checkLines.id, input.id));
     await refreshCheckPrices(tx, check);
     await touchDoc(tx, checkDoc(check.id));

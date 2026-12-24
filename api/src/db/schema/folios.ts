@@ -109,6 +109,10 @@ export const folioItems = table(
       .where(
         sql`${t.sourceType} is not null and ${t.sourceId} is not null and ${t.voidedAt} is null`,
       ),
+    // A split part's source is its original's with `:part:<id>` after it: reports find both.
+    index('pms_folio_items_org_source_root_idx')
+      .on(t.orgId, t.sourceType, sql`split_part(${t.sourceId}, ':part:', 1)`)
+      .where(sql`${t.voidedAt} is null`),
     foreignKey({
       name: 'pms_folio_items_folio_fk',
       columns: [t.orgId, t.folioId],
