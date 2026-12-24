@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { manifest, PERMISSIONS, ROLES_IMPORT_JOB } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roleCutovers, roleImports, roles, staff } from '#/db/schema/staff.ts';
+import { logger } from '#/runtime/logger.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
 import { ALL, type Client, clientAs, hotel, memberAs, newOrg, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, runQueuedJobs, serveApi } from '#/test/jobs.ts';
@@ -143,14 +144,26 @@ describe('importing the rights members had before roles moved', () => {
     });
   });
 
-  it('drops a role deleted since a rule named it, and still moves the rest', async () => {
+  it('drops and logs a role that is deleted or held by nobody, and still moves the rest', async () => {
     const { org, owner, propertyId } = await migratedOrg();
     const maid = `maid-${org}`;
 
     addMember(org, maid, 'member', true, CLEANS, beforeCutover);
-    await pickRoles(owner, propertyId, [crypto.randomUUID(), 'member']);
+
+    const deleted = crypto.randomUUID();
+    const logged = vi.spyOn(logger, 'info');
+
+    // `r_empty` is a core role nobody holds.
+    await pickRoles(owner, propertyId, [deleted, 'r_empty', 'member']);
 
     expect(await runJob(org, ROLES_IMPORT_JOB)).toBe(204);
+
+    [deleted, 'r_empty'].forEach((role) => {
+      expect(logged).toHaveBeenCalledWith(
+        expect.objectContaining({ orgId: org, notice: NOTICE, role }),
+        'Dropped a role that reaches nobody from a notification rule',
+      );
+    });
 
     const row = (await owner.staff.list({})).items.find((item) => item.userId === maid);
 

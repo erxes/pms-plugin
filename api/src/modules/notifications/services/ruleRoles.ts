@@ -18,14 +18,10 @@ interface Moved {
 /**
  * The members core gives `key`, as the PMS roles that hold only them, else by name: a role others
  * hold too would send them the notice. A key core has no form for (a PMS role deleted since)
- * reaches nobody, and is dropped.
+ * or with no members reaches nobody, and is dropped.
  */
 const movedOf = async (orgId: string, key: string): Promise<Moved> => {
-  if (!RoleKey.safeParse(key).success) {
-    logger.info({ orgId, role: key }, 'Dropped a deleted role from the notification rules');
-
-    return { roleIds: [], userIds: [] };
-  }
+  if (!RoleKey.safeParse(key).success) return { roleIds: [], userIds: [] };
 
   const members = new Set((await everyone(orgId, { role: key })).map((user) => user.id));
 
@@ -53,6 +49,17 @@ const ruleMoved = (
   at: { orgId: string; settingsId: string },
 ): NoticeRule => {
   const from = rule.roles.flatMap((role) => moved.get(role) ?? []);
+
+  rule.roles.forEach((role) => {
+    const to = moved.get(role);
+
+    if (to && !to.roleIds.length && !to.userIds.length) {
+      logger.info(
+        { ...at, notice: rule.notice, role },
+        'Dropped a role that reaches nobody from a notification rule',
+      );
+    }
+  });
 
   const named = {
     roles: [
