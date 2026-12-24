@@ -177,6 +177,17 @@ export const assigneeOf = async (
   return { ...colleague, qualified: active.data.length > 0 && does };
 };
 
+/** Whether a colleague's PMS role gives them `permission`; owners and admins hold them all. */
+export const colleagueHolds = async (
+  orgId: string,
+  { userId, role }: Colleague,
+  permission: Permission,
+) =>
+  isManager(role) ||
+  (await pmsStaffOf(orgId, [userId], permission)).some((right) =>
+    right.permissions.includes(permission),
+  );
+
 /** Whether a colleague works in every property: owners, admins and `pms.property.all`. */
 export const colleagueWorksEverywhere = (colleague: Colleague) =>
   isManager(colleague.role) || colleague.allProperties;

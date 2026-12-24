@@ -57,7 +57,9 @@ describe('every permission set', () => {
     expect(declared).toEqual(expect.arrayContaining(preset.permissions));
   });
 
-  it.each(manifest.timelines)('timeline $type is read with a declared permission', (timeline) => {
-    expect(declared).toContain(timeline.permission);
+  it.each(manifest.timelines)('timeline $type leaves who may read it to PMS', (timeline) => {
+    // Core would check a permission against the core role, which holds no PMS right.
+    expect(timeline).not.toHaveProperty('permission');
+    expect(timeline.recordAccess).toBe(true);
   });
 });

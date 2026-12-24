@@ -137,7 +137,8 @@ const permission = (action: Permission, label: string, description?: string) => 
   group: GROUP,
 });
 
-const TIMELINES = [
+/** Each record with a timeline, its label, and the permission to view the record. */
+export const TIMELINES = [
   ['reservation', 'Reservation', P.reservationView],
   ['folio', 'Folio', P.folioView],
   ['room', 'Room', P.view],
@@ -274,11 +275,11 @@ export const manifest = {
   notificationKinds: NOTIFICATION_KINDS,
   // Reservations and stays in core's customer filter (`manifest/relations.ts`).
   relations: RELATIONS,
-  timelines: TIMELINES.map(([type, label, view]) => ({
+  timelines: TIMELINES.map(([type, label]) => ({
     type: `${PLUGIN}.${type}`,
     label,
-    permission: view,
-    // Core asks `/timelines/access` whether a member may read the record: one of their property.
+    // Core asks `/timelines/access` whether a member may read the record. No `permission` here:
+    // core would check it against the member's core role, and PMS gives its rights itself.
     recordAccess: true,
   })),
   permissions: [
