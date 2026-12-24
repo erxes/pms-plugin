@@ -24,7 +24,7 @@ const ClosedAlert = ({ propertyId, audit }: Props) => {
 
   if (reopenAsked) {
     return (
-      <Alert variant="warning">
+      <Alert>
         <IconHourglass aria-hidden />
         <Alert.Title>{t('audit-reopen-asked', 'Reopen waits for approval:')}</Alert.Title>
         <Alert.Description>
@@ -103,7 +103,7 @@ const BehindAlert = ({ audit, onPick }: Props) => {
   const format = useFormat();
 
   return (
-    <Alert variant="warning">
+    <Alert>
       <IconCalendarExclamation aria-hidden />
       <Alert.Title>
         {audit.behind === 1
