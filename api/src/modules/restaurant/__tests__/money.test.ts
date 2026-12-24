@@ -319,4 +319,26 @@ describe('the day’s takings', () => {
     expect(today.lastWeek.byHour).toHaveLength(24);
     expect(today.lastWeek.byHour.reduce((sum, hour) => sum + hour.sales, 0)).toBe(2_000_00);
   });
+
+  it('leaves out of the week before what closed later in the day than now', async () => {
+    const { org, client, place, withLines, tea } = await restaurant();
+    const check = await withLines([tea.id]);
+    const { id: propertyId, timezone } = place.property;
+
+    await client.check.pay({
+      id: check.id,
+      payments: [{ method: 'cash', amount: 2_200_00 }],
+      idempotencyKey: 'last-week-late',
+    });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`update pms_checks set closed_at =
+        (date_trunc('day', now() at time zone ${timezone}) - interval '6 days 1 second')
+          at time zone ${timezone}`),
+    );
+
+    const today = await client.check.summary({ propertyId });
+
+    expect(today.lastWeek).toMatchObject({ sales: 0, checks: 0 });
+    expect(today.lastWeek.byHour[23]).toMatchObject({ sales: 2_000_00 });
+  });
 });

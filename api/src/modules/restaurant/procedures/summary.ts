@@ -61,9 +61,9 @@ const Summary = z.object({
   byMethod: z.array(z.object({ method: z.enum(FOLIO_PAYMENT_METHODS), amount: z.int() })),
 });
 
-/** One day of the property's checks, counted the way the restaurant report counts a period. */
 const WEEK = 7 * DAY_MS;
 
+/** One day of the property's checks, counted the way the restaurant report counts a period. */
 const dayOf = (place: { id: string; timezone: string }, day: string): Window => ({
   propertyId: place.id,
   from: day,
