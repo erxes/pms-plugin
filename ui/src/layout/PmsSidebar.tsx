@@ -175,6 +175,7 @@ export const PmsSidebar = () => {
   const waiting = useWaiting();
   const page = usePageLinks();
   const { propertyId } = useWorkplace();
+  const propertyType = useProperty(can('pms.property.view')).property?.type;
   const settings = useTillSettings(can(SHIFTS_ACCESS) ? propertyId : undefined).data;
 
   if (loading) {
@@ -190,6 +191,8 @@ export const PmsSidebar = () => {
   const allowed = (link: NavLink) =>
     (error !== null || can(link.action)) &&
     (!link.setting || settings?.[link.setting] === true) &&
+    (!link.propertyTypes ||
+      (propertyType !== undefined && link.propertyTypes.includes(propertyType))) &&
     // Until MTO is connected only its registration shows: the page says what MTO is and how to connect.
     (link.action !== MTO_ACCESS || mtoConnected || link.path === MTO_REGISTRATION);
 

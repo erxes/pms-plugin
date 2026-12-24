@@ -1,3 +1,4 @@
+import { turnOffDefaultEbarimt } from './ebarimt.ts';
 import { coreClient, OWNER_STATE, pluginClient, test as setup } from './fixtures.ts';
 import { HOTEL, NIGHT, OWNER, RATE_PLAN, ROOM_TYPE, ROOMS } from './owner.ts';
 
@@ -12,6 +13,7 @@ setup('the owner creates the organisation and the hotel', async ({ page, baseURL
   else await api.auth.signIn({ email: OWNER.email, password: OWNER.password });
 
   await api.auth.onboarded({ language: 'mn' });
+  await turnOffDefaultEbarimt(api);
 
   // The desk works in Mongolian, so every spec also finds the Mongolian text. Web reads
   // the language this browser picked from local storage.

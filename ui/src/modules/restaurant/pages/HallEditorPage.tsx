@@ -1,6 +1,6 @@
 import { IconLayoutBoard } from '@tabler/icons-react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Button, Spinner, toast } from 'erxes-ui';
+import { Spinner, toast } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { useParams } from 'react-router-dom';
 import { ErrorText, Page } from '~/components/Page.tsx';
@@ -11,8 +11,9 @@ import { orpc } from '~/orpc.ts';
 import { layoutOf } from '@/restaurant/components/floor/editor/draft.ts';
 import { EditorCanvas } from '@/restaurant/components/floor/editor/EditorCanvas.tsx';
 import { EditorPanel, useProblemText } from '@/restaurant/components/floor/editor/EditorPanel.tsx';
+import { SaveBar } from '@/restaurant/components/floor/editor/SaveBar.tsx';
 import { Toolbar } from '@/restaurant/components/floor/editor/Toolbar.tsx';
-import { type Editor, useEditor } from '@/restaurant/components/floor/editor/useEditor.ts';
+import { useEditor } from '@/restaurant/components/floor/editor/useEditor.ts';
 import { useOutlet } from '@/restaurant/hooks/useRestaurant.ts';
 import type { Floor, Outlet } from '@/restaurant/types.ts';
 
@@ -39,43 +40,10 @@ const useSaveHall = (id: string) => {
   );
 };
 
-/** Discard and Save at the plan's foot, with what stops the save beside them. */
-const SaveBar = ({
-  editor,
-  saving,
-  onSave,
-}: {
-  editor: Editor;
-  saving: boolean;
-  onSave: () => void;
-}) => {
+const DrawingBoard = ({ floor, outlet }: { floor: Floor; outlet: Outlet }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const problemText = useProblemText();
-  const problem = editor.dirty && editor.problem ? problemText(editor.problem) : null;
-
-  return (
-    <div className="flex items-center justify-end gap-2 border-t bg-background px-4 py-2">
-      {problem && (
-        <p role="alert" className="mr-auto truncate text-sm text-destructive-text">
-          {problem}
-        </p>
-      )}
-      <Button variant="ghost" disabled={!editor.dirty || saving} onClick={editor.discard}>
-        {t('Discard')}
-      </Button>
-      <Button
-        disabled={!can('pms.hall.manage') || !editor.dirty || saving || Boolean(problem)}
-        onClick={onSave}
-      >
-        {t('Save')}
-      </Button>
-    </div>
-  );
-};
-
-const DrawingBoard = ({ floor, outlet }: { floor: Floor; outlet: Outlet }) => {
-  const { t } = useTranslation('pms');
   const editor = useEditor(floor, outlet);
   const save = useSaveHall(floor.id);
 
@@ -97,8 +65,8 @@ const DrawingBoard = ({ floor, outlet }: { floor: Floor; outlet: Outlet }) => {
       ]}
     >
       <Toolbar editor={editor} />
-      <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 p-3">
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="min-h-0 min-w-0 flex-1 p-3">
           <div className="size-full overflow-hidden rounded-lg border bg-muted/30">
             <EditorCanvas editor={editor} />
           </div>
@@ -106,8 +74,11 @@ const DrawingBoard = ({ floor, outlet }: { floor: Floor; outlet: Outlet }) => {
         <EditorPanel editor={editor} />
       </div>
       <SaveBar
-        editor={editor}
+        dirty={editor.dirty}
         saving={save.isPending}
+        allowed={can('pms.hall.manage')}
+        problem={editor.dirty && editor.problem ? problemText(editor.problem) : null}
+        onDiscard={editor.discard}
         onSave={() => save.mutate(layoutOf(floor, editor.draft))}
       />
     </Page>

@@ -3,7 +3,8 @@ import { IconAlertTriangle, IconTrash } from '@tabler/icons-react';
 import { Button, Input, ScrollArea, Switch } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { usePresetNames } from '@/restaurant/components/floor/PresetToggle.tsx';
-import { type DraftProblem, MAX_UNITS, presetOf } from './draft.ts';
+import { MAX_UNITS } from './box.ts';
+import { type DraftProblem, presetOf } from './draft.ts';
 import { FixtureProperties } from './FixtureProperties.tsx';
 import { Field, NumberInput, Section, TableProperties } from './TableProperties.tsx';
 import { PresetPicker } from './Toolbar.tsx';
@@ -255,7 +256,7 @@ export const EditorPanel = ({ editor }: { editor: Editor }) => {
   return (
     <aside
       aria-label={t('editor-panel', 'Properties')}
-      className="flex w-80 shrink-0 flex-col border-l bg-background"
+      className="flex h-72 shrink-0 flex-col border-t bg-background md:h-auto md:w-80 md:border-t-0 md:border-l"
     >
       <ScrollArea className="min-h-0 flex-1">
         <div className="flex flex-col gap-6 p-4">

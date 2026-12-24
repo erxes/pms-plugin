@@ -3,7 +3,8 @@ import { cn } from 'erxes-ui';
 import type { ButtonHTMLAttributes, KeyboardEvent, PointerEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePixel } from '@/restaurant/components/floor/usePixel.ts';
-import { removes, type Start, stepOf } from './TableMarks.tsx';
+import { removes, stepOf } from './box.ts';
+import type { Start } from './BoxMark.tsx';
 import type { Editor } from './useEditor.ts';
 
 /** A round handle's click and keyboard target: a native button over it, as a table has. */
