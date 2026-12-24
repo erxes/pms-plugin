@@ -209,6 +209,44 @@ describe('Accounting and the stock PMS keeps in core', () => {
     expect(lines.find((line) => line.productId === null)).not.toHaveProperty('branchId');
   });
 
+  it('posts goods paid for at the till, with no stay, at the place they left', async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const cola = await addProduct(org, { name: 'Cola', kind: 'goods', price: 3_000_00 });
+
+    const bar = await client.outlet.create({
+      propertyId: place.property.id,
+      name: 'Bar',
+      branchId: 'b-bar',
+    });
+
+    const item = await client.outlet.addItem({ outletId: bar.id, productId: cola.id });
+    const check = await client.check.open({ outletId: bar.id });
+
+    receiveInCore(org, cola.id, 'b-bar', 3);
+    await client.check.addLine({ checkId: check.id, itemId: item.id, quantity: 2 });
+    await client.check.pay({
+      id: check.id,
+      payments: [{ method: 'cash', amount: 6_000_00 }],
+      idempotencyKey: 'cola-cash',
+    });
+    await deliver(org);
+
+    expect(sent().findLast((doc) => doc.operation === 'sales')?.lines).toEqual([
+      expect.objectContaining({
+        kind: 'restaurant',
+        productId: cola.id,
+        count: 2,
+        amount: 6_000,
+        branchId: 'b-bar',
+      }),
+    ]);
+    expect(sent().filter((doc) => doc.operation === 'advanceIn')).toEqual([
+      expect.objectContaining({ payments: [{ type: 'cash', amount: 6_000 }] }),
+    ]);
+  });
+
   it('posts an imported day’s charges and later ones on the same voucher', async () => {
     const org = newOrg();
     const client = clientAs(org);

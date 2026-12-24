@@ -2891,5 +2891,7 @@
   "landmark-water": "Ус",
   "landmark-road": "Зам",
   "landmark-area": "Талбай",
-  "landmark-text": "Бичвэр"
+  "landmark-text": "Бичвэр",
+  "Out of stock": "Дууссан",
+  "{{number}} left": "{{number}} үлдсэн"
 }

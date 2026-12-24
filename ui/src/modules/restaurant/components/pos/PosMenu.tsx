@@ -6,7 +6,7 @@ import { ErrorText } from '~/components/Page.tsx';
 import { Blank } from '~/components/Blank.tsx';
 import { MenuTile, useSections } from '@/restaurant/components/MenuGrid.tsx';
 import { NoMenu } from '@/restaurant/components/SetUp.tsx';
-import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
+import { isSoldOut, useMenu, useStockLeft } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, OutletItem } from '@/restaurant/types.ts';
 
 const ALL = 'all';
@@ -125,6 +125,7 @@ export const PosMenu = ({
 }) => {
   const { t } = useTranslation('pms');
   const menu = useMenu(outletId, true);
+  const leftOf = useStockLeft(outletId);
   const items = menu.data ?? [];
   const { sections, sectionOf } = useSections(items);
   const [chosen, setChosen] = useState(ALL);
@@ -150,7 +151,7 @@ export const PosMenu = ({
     const exact = shown.filter((item) => item.name.toLocaleLowerCase() === words);
     const [only, other] = exact.length ? exact : shown;
 
-    if (!only || other) return;
+    if (!only || other || isSoldOut(leftOf(only.id))) return;
 
     onPick(only);
     setSearch('');
@@ -180,6 +181,7 @@ export const PosMenu = ({
               key={item.id}
               item={item}
               ordered={ordered.get(item.id)}
+              left={leftOf(item.id)}
               onPick={() => onPick(item)}
             />
           ))}

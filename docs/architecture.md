@@ -174,7 +174,9 @@ from core's plan with `access`.
   a goods charge on a folio names the outlet it came from (`STOCK_OUTLET_REQUIRED`). Adding a
   line, a guest order or a service order asks core first and refuses what the place lacks free
   (`NO_STOCK`: core leaves out reserved, expired and held lots); a minibar charge counts even
-  below zero, since the guest already took it. A give-back (a void, a lapsed order) is saved
+  below zero, since the guest already took it. The till shows what core has left of each goods
+  line (`outlet.stock`) and can't pick a sold-out one; while core does not answer it shows no
+  count and sells on. A give-back (a void, a lapsed order) is saved
   first. Each change queues the whole document at a new version (`stock_sync`), so a retry
   counts once; core's final refusals (a place it does not take) are logged, not retried. A
   give-back sends the document again, so core returns the goods to the lots it took them from.

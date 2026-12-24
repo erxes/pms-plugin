@@ -48,6 +48,28 @@ export const useMenu = (outletId: string, selling?: boolean) =>
     }),
   );
 
+/**
+ * How many of a goods line the outlet can still sell; undefined for a dish, a service, or while
+ * erxes does not say. Then the till sells on, and the API refuses what it must.
+ */
+export type LeftOf = (itemId: string | null) => number | undefined;
+
+export const isSoldOut = (left: number | undefined) => left !== undefined && left < 1;
+
+/** Read again on a timer: another till, a guest's QR order or Accounting moves the same goods. */
+export const useStockLeft = (outletId: string): LeftOf => {
+  const stock = useQuery({
+    ...orpc.outlet.stock.queryOptions({ input: { outletId }, enabled: Boolean(outletId) }),
+    refetchInterval: FLOOR_REFRESH_MS,
+  });
+
+  const left = new Map(
+    stock.isError ? [] : stock.data?.map((line) => [line.itemId, line.left] as const),
+  );
+
+  return (itemId) => (itemId ? left.get(itemId) : undefined);
+};
+
 export const useMenuItem = (id: string) =>
   useQuery(orpc.outlet.getItem.queryOptions({ input: { id } }));
 

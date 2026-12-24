@@ -222,3 +222,41 @@ test('the till keys a 50 000 note for a 23 500 check, then splits it between a c
     ]),
   );
 });
+
+test('the till shows goods with none left as sold out and still sells a dish', async ({
+  api,
+  page,
+  pms,
+  hotel,
+}) => {
+  const branch = await api.units.create({ kind: 'branch', name: `Салбар ${hotel.property.code}` });
+
+  // Nothing was ever received at the branch, so none is left there.
+  const cola = await api.products.create({
+    name: `Кола ${hotel.property.code}`,
+    kind: 'goods',
+    currency: 'MNT',
+    price: 3000_00,
+  });
+
+  const outlet = await pms.outlet.create({
+    propertyId: hotel.property.id,
+    name: 'Ресторан',
+    branchId: branch.id,
+  });
+
+  await pms.outlet.addItem({ outletId: outlet.id, productId: cola.id, price: 3000_00 });
+  await pms.outlet.addItem({ outletId: outlet.id, name: 'Цуйван', price: 18_000_00 });
+  await page.goto(`/pms/pos?property=${hotel.property.id}&outlet=${outlet.id}`);
+
+  const menu = page.getByRole('region', { name: 'Цэс', exact: true });
+  const goods = menu.getByRole('button', { name: /Кола/ });
+
+  await expect(goods).toContainText('Дууссан');
+  await expect(goods).toBeDisabled();
+  await expectMongolian(page);
+  await expectAccessible(page);
+
+  await menu.getByRole('button', { name: /Цуйван/ }).click();
+  await expect(page.getByRole('region', { name: 'Чек' })).toContainText('18,000 ₮');
+});

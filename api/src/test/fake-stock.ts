@@ -264,6 +264,48 @@ const list =
 
 export const fakeStockMoves = (org: string) => ({ replace: replace(org), list: list(org) });
 
+const named = (id: string) => (id === '_' ? '' : id);
+
+/** Core's balances of the products at one place (`_` for no branch or department). */
+export const fakeProductInventories = (org: string) => ({
+  list: async (query: { productIds: string; branchId: string; departmentId: string }) => {
+    const stock = stockOf(org);
+
+    if (dataOf(org).down || stock.down) {
+      throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
+    }
+
+    const place = { branchId: named(query.branchId), departmentId: named(query.departmentId) };
+
+    const kept = new Set(
+      [...stock.docs.values()].flatMap(({ lines }) => lines).map((line) => spotOf(line)),
+    );
+
+    const data = query.productIds
+      .split(',')
+      .filter((productId) => kept.has(spotOf({ productId, ...place })))
+      .map((productId) => {
+        const { remainder, soonOut, unavailable } = balanceAt(
+          stock,
+          spotOf({ productId, ...place }),
+        );
+
+        return {
+          productId,
+          branchId: place.branchId || null,
+          departmentId: place.departmentId || null,
+          remainder,
+          soonIn: 0,
+          soonOut,
+          expired: unavailable,
+          held: 0,
+        };
+      });
+
+    return { data };
+  },
+});
+
 /** Core never got the document, as one from before PMS kept its stock in core. */
 export const dropStockDoc = (org: string, docType: string, docId: string) => {
   stockOf(org).docs.delete(`pms|${docType}|${docId}`);
