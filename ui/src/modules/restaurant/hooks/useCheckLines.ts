@@ -7,6 +7,7 @@ import {
   pendingId,
   withAddedLine,
   withLinePatch,
+  withoutChange,
   withoutLine,
   type TappedItem,
 } from '@/restaurant/utils/checkLines.ts';
@@ -19,14 +20,14 @@ type Restore = () => void;
 export type TillOrderType = NonNullable<Inputs['check']['update']['orderType']>;
 
 /**
- * Shows a change on the check the moment it is made. A refusal puts the check back and says why;
+ * Shows a change on the check the moment it is made. A refusal takes that change back and says why;
  * the check read again once the last change lands stays the truth for prices, kitchen and stock.
  */
 const useOptimisticCheck = () => {
   const queryClient = useQueryClient();
   const errorText = useErrorText();
 
-  const apply = async (checkId: string, change: Change): Promise<Restore> => {
+  const apply = async (checkId: string, change: Change, tapped = false): Promise<Restore> => {
     const review = orpc.check.review.queryKey({ input: { id: checkId } });
     const get = orpc.check.get.queryKey({ input: { id: checkId } });
 
@@ -35,13 +36,23 @@ const useOptimisticCheck = () => {
       queryClient.cancelQueries({ queryKey: get }),
     ]);
 
-    const before = { review: queryClient.getQueryData(review), get: queryClient.getQueryData(get) };
-    queryClient.setQueryData(review, (old) => old && change(old));
-    queryClient.setQueryData(get, (old) => old && change(old));
+    const undos = [review, get].map((queryKey) => {
+      const before = queryClient.getQueryData(queryKey);
+
+      if (!before) return () => undefined;
+
+      const after = change(before);
+      queryClient.setQueryData(queryKey, after);
+
+      return () =>
+        queryClient.setQueryData(
+          queryKey,
+          (now) => now && withoutChange(now, { before, after, tapped }),
+        );
+    });
 
     return () => {
-      queryClient.setQueryData(review, before.review);
-      queryClient.setQueryData(get, before.get);
+      for (const undo of undos) undo();
     };
   };
 
@@ -72,7 +83,7 @@ export const useAddDish = (checkId: string) => {
     mutationFn: ({ checkId: id, item }: Tap) =>
       orpc.check.addLine.call({ checkId: id, itemId: item.id }),
     onMutate: ({ checkId: id, item }: Tap) =>
-      apply(id, (check) => withAddedLine(check, item, pendingId(), new Date())),
+      apply(id, (check) => withAddedLine(check, item, pendingId(), new Date()), true),
     onError,
     onSettled,
   });

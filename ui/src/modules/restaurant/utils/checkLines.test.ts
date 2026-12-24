@@ -6,6 +6,7 @@ import {
   toggleNote,
   withAddedLine,
   withLinePatch,
+  withoutChange,
   withoutLine,
 } from './checkLines.ts';
 
@@ -117,5 +118,66 @@ describe('isPending', () => {
   it('knows a line the API has not stored yet', () => {
     expect(isPending(line({ id: pendingId() }))).toBe(true);
     expect(isPending(line())).toBe(false);
+  });
+});
+
+const till = (lines: CheckLine[], over: Partial<Pick<CheckRecord, 'covers' | 'orderType'>> = {}) =>
+  ({ ...check(lines), covers: 2, orderType: 'dine_in', ...over }) satisfies Pick<
+    CheckRecord,
+    'id' | 'lines' | 'covers' | 'orderType'
+  >;
+
+describe('withoutChange', () => {
+  const soup = line();
+  const milk = line({ id: 'l2', itemId: 'tea', name: 'Milk tea' });
+
+  it('takes a refused dish off and keeps the ones tapped after it', () => {
+    const before = till([soup]);
+    const after = withAddedLine(before, tea, 'pending:1', at);
+    const now = withAddedLine(after, { ...tsuivan, id: 'buuz' }, 'pending:2', at);
+
+    expect(withoutChange(now, { before, after, tapped: true }).lines.map(({ id }) => id)).toEqual([
+      'l1',
+      'pending:2',
+    ]);
+  });
+
+  it('takes off one of two taps of the same dish', () => {
+    const before = till([]);
+    const after = withAddedLine(before, tea, 'pending:1', at);
+    const now = withAddedLine(after, tea, 'pending:2', at);
+
+    expect(withoutChange(now, { before, after, tapped: true }).lines).toEqual([
+      expect.objectContaining({ id: 'pending:1', quantity: 1 }),
+    ]);
+  });
+
+  it('puts a refused quantity back, unless it was set again since', () => {
+    const before = till([soup, milk]);
+    const after = withLinePatch(before, 'l1', { quantity: 3 });
+    const elsewhere = withLinePatch(after, 'l2', { note: 'no sugar' });
+    const again = withLinePatch(after, 'l1', { quantity: 5 });
+
+    expect(withoutChange(elsewhere, { before, after }).lines).toEqual([
+      soup,
+      { ...milk, note: 'no sugar' },
+    ]);
+    expect(withoutChange(again, { before, after }).lines[0]?.quantity).toBe(5);
+  });
+
+  it('returns a line that could not be removed to its place', () => {
+    const before = till([soup, milk]);
+    const after = withoutLine(before, 'l1');
+    const now = withLinePatch(after, 'l2', { quantity: 4 });
+
+    expect(withoutChange(now, { before, after }).lines).toEqual([soup, { ...milk, quantity: 4 }]);
+  });
+
+  it('puts the covers back and keeps an order type changed since', () => {
+    const before = till([]);
+    const after = { ...before, covers: 6 };
+    const now = { ...after, orderType: 'takeaway' as const };
+
+    expect(withoutChange(now, { before, after })).toEqual({ ...before, orderType: 'takeaway' });
   });
 });

@@ -91,3 +91,58 @@ export const withoutLine = <T extends Lines>(check: T, id: string): T => ({
   ...check,
   lines: check.lines.filter((one) => one.id !== id),
 });
+
+type Undoable = Lines & Pick<CheckRecord, 'covers' | 'orderType'>;
+
+/** `before` where `now` still holds what the change made it; anything newer stays. */
+const takenBack = <V>(before: V, after: V, now: V) => (now === after ? before : now);
+
+/** What is left of a line once its part of the change is taken off, or none when that was all. */
+const lineUndone = (
+  now: CheckLine,
+  before: CheckLine | undefined,
+  after: CheckLine | undefined,
+  tapped: boolean,
+): CheckLine[] => {
+  if (!after) return [now];
+
+  const added = after.quantity - (before?.quantity ?? 0);
+
+  const quantity = tapped
+    ? now.quantity - added
+    : takenBack(before?.quantity ?? 0, after.quantity, now.quantity);
+
+  if (quantity <= 0) return [];
+
+  return [{ ...now, quantity, note: takenBack(before?.note ?? '', after.note, now.note) }];
+};
+
+/**
+ * The check as it is `now` without one refused change, which took it from `before` to `after`.
+ * Changes made since stay: a `tapped` dish comes off by what the tap added, a value that was set
+ * goes back unless it was set again, and a removed line returns to its place.
+ */
+export const withoutChange = <T extends Undoable>(
+  now: T,
+  { before, after, tapped = false }: { before: T; after: T; tapped?: boolean },
+): T => {
+  const inBefore = new Map(before.lines.map((one) => [one.id, one]));
+  const inAfter = new Map(after.lines.map((one) => [one.id, one]));
+
+  const lines = now.lines.flatMap((one) =>
+    lineUndone(one, inBefore.get(one.id), inAfter.get(one.id), tapped),
+  );
+
+  for (const [index, one] of before.lines.entries()) {
+    if (!inAfter.has(one.id) && !lines.some((line) => line.id === one.id)) {
+      lines.splice(index, 0, one);
+    }
+  }
+
+  return {
+    ...now,
+    lines,
+    covers: takenBack(before.covers, after.covers, now.covers),
+    orderType: takenBack(before.orderType, after.orderType, now.orderType),
+  };
+};
