@@ -10,15 +10,10 @@ import { workplaceOf } from './workplace.ts';
 const KNOWN: ReadonlySet<string> = new Set(Object.values(PERMISSIONS));
 
 /**
- * The `pms.*` actions core's role gave a member, as their token or core's `permission` filter
- * lists them. Paying a check took `pms.payment.manage` before it had `pms.check.pay`, so a POS
- * member who held both keeps it.
+ * Rights given before paying a check had `pms.check.pay`: it took `pms.payment.manage` with
+ * `pms.check.work`, so who held both keeps it.
  */
-const importedRights = (granted: readonly string[]) => {
-  const actions = granted.filter(
-    (action) => KNOWN.has(action) && action !== PERMISSIONS.propertyAll,
-  );
-
+export const withCheckPay = (actions: string[]) => {
   const paidChecks =
     actions.includes(PERMISSIONS.paymentManage) &&
     actions.includes(PERMISSIONS.checkWork) &&
@@ -26,6 +21,13 @@ const importedRights = (granted: readonly string[]) => {
 
   return paidChecks ? [...actions, PERMISSIONS.checkPay] : actions;
 };
+
+/**
+ * The `pms.*` actions core's role gave a member, as their token or core's `permission` filter
+ * lists them.
+ */
+const importedRights = (granted: readonly string[]) =>
+  withCheckPay(granted.filter((action) => KNOWN.has(action) && action !== PERMISSIONS.propertyAll));
 
 /**
  * Marks the member imported, so neither the job nor their next request reads core's rights for

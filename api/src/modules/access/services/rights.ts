@@ -6,7 +6,7 @@ import { roles, staff } from '#/db/schema/staff.ts';
 import { PRESETS } from '#/manifest/roles.ts';
 import { logger } from '#/runtime/logger.ts';
 import { isManager } from '../rules/roles.ts';
-import { awaitsImport, coreUserOf, importRights } from './legacy.ts';
+import { awaitsImport, coreUserOf, importRights, withCheckPay } from './legacy.ts';
 
 /** Core's role of a plugin calling another plugin: it acts by what its token grants. */
 const PLUGIN_ROLE = 'plugin';
@@ -26,6 +26,13 @@ const sourceOf = (member: PluginMember) => {
 
   return member.role === ORG_KEY_ROLE ? 'token' : 'role';
 };
+
+/** The member with these rights in place of their token's. */
+const holding = (member: PluginMember, permissions: string[]): PluginMember => ({
+  ...member,
+  permissions,
+  can: (action) => permissions.includes(action),
+});
 
 const seeded = new Set<string>();
 
@@ -134,7 +141,12 @@ export const withPmsRights = async (member: PluginMember): Promise<PluginMember>
 
   const source = sourceOf(member);
 
-  if (source === 'token') return member;
+  if (source === 'token') {
+    // A key keeps the rights stored when it was made, some before `pms.check.pay` was one.
+    return member.role === ORG_KEY_ROLE
+      ? holding(member, withCheckPay(member.permissions))
+      : member;
+  }
 
   // An agent acting for an owner or an admin: core's token names the key's role, not theirs.
   if (
@@ -151,5 +163,5 @@ export const withPmsRights = async (member: PluginMember): Promise<PluginMember>
   const permissions =
     source === 'agent' ? member.permissions.filter((action) => held.includes(action)) : held;
 
-  return { ...member, permissions, can: (action) => permissions.includes(action) };
+  return holding(member, permissions);
 };

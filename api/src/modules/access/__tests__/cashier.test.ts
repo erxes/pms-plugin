@@ -122,6 +122,32 @@ describe('PMS roles decide what a member may do', () => {
     });
   });
 
+  it('lets a key made before check.pay pay checks by the two rights that did, but no member', async () => {
+    const { org, restaurant, bar } = await restaurants();
+    const old = [PERMISSIONS.checkView, PERMISSIONS.checkWork, PERMISSIONS.paymentManage];
+
+    const orgKey = (permissions: string[]) =>
+      signedIn(memberAs(org, [...permissions, PERMISSIONS.propertyAll], 'key-maker', 'api_key'));
+
+    await expect(orgKey(old).check.pay(cash(restaurant.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+    await expect(
+      orgKey([PERMISSIONS.checkWork]).check.pay(cash(bar.check.id)),
+    ).rejects.toMatchObject(refusedFor(PERMISSIONS.checkPay));
+
+    await givePmsRole(org, 'waiter', old);
+
+    await expect(
+      signedIn(memberAs(org, old, 'waiter')).check.pay(cash(bar.check.id)),
+    ).rejects.toMatchObject(refusedFor(PERMISSIONS.checkPay));
+    await expect(
+      signedIn({ ...memberAs(org, old, 'waiter', 'api_key'), agentKeyId: 'key-1' }).check.pay(
+        cash(bar.check.id),
+      ),
+    ).rejects.toMatchObject(refusedFor(PERMISSIONS.checkPay));
+  });
+
   it('keeps an organisation’s API key, which acts for no member, to its token', async () => {
     const { org, restaurant } = await restaurants();
     const orgKey = signedIn(memberAs(org, [...POS, 'pms.property.all'], 'key-maker', 'api_key'));
