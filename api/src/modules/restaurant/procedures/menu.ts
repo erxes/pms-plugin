@@ -5,7 +5,9 @@ import { PERMISSIONS } from '#/core.ts';
 import { type Tx, uniqueViolation, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { DIETARY_TAGS, outletItems, outlets } from '#/db/schema/restaurant.ts';
-import { callsCore, reads } from '#/orpc.ts';
+import { callsCore, reads, readsCore } from '#/orpc.ts';
+import { leftAt } from '#/modules/stock/left.ts';
+import { waitsForPlace } from '#/modules/stock/places.ts';
 import {
   markUsed,
   productForMenu,
@@ -86,6 +88,53 @@ const items = reads(POS_READS)
     const propertyId = rows[0]?.propertyId;
 
     return input.selling && propertyId ? priceMenu(tx, propertyId, rows) : rows;
+  });
+
+/**
+ * Dishes and services have no stock, so they are left out, as are the goods of an outlet waiting
+ * for its place: nothing says which stock is theirs, and a sale is refused with the reason.
+ */
+const stock = readsCore(POS_READS)
+  .use(ofRecord('outlet', 'outletId'))
+  .route({ summary: 'List what an outlet can still sell of each goods line on its menu' })
+  .input(Within.extend({ outletId: Id }))
+  .output(z.array(z.object({ itemId: Id, left: z.number() })))
+  .handler(async ({ input, context: { member } }) => {
+    const { place, goods } = await withOrg(member.orgId, async (tx) => {
+      const [outlet] = await tx
+        .select({
+          branchId: outlets.branchId,
+          departmentId: outlets.departmentId,
+          waits: waitsForPlace,
+        })
+        .from(outlets)
+        .where(eq(outlets.id, input.outletId));
+
+      const { waits, ...at } = found(outlet, 'outlet');
+
+      if (waits) return { place: at, goods: [] };
+
+      const rows = await tx
+        .select({ itemId: outletItems.id, productId: outletItems.productId })
+        .from(outletItems)
+        .where(
+          and(
+            eq(outletItems.outletId, input.outletId),
+            eq(outletItems.goods, true),
+            eq(outletItems.active, true),
+          ),
+        );
+
+      return { place: at, goods: rows };
+    });
+
+    const left = await leftAt(
+      member.orgId,
+      place,
+      goods.map(({ productId }) => productId),
+    );
+
+    return goods.map(({ itemId, productId }) => ({ itemId, left: left.get(productId) ?? 0 }));
   });
 
 const FILTER: FilterFields = {
@@ -287,6 +336,7 @@ const updateItem = callsCore(PERMISSIONS.outletManage)
 
 export const menuProcedures = {
   items,
+  stock,
   menu,
   getItem,
   addItem,
