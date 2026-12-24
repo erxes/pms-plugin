@@ -11,7 +11,7 @@ import {
   Switch,
   Textarea,
 } from 'erxes-ui';
-import { type ComponentProps, type ReactNode, useId } from 'react';
+import { type ComponentProps, type ReactNode, useId, useState } from 'react';
 import { ErrorMessage } from '~/lib/errors.ts';
 import { useLabel } from '~/lib/format.ts';
 import { ErrorText } from './Page.tsx';
@@ -169,6 +169,13 @@ export const RowSwitch = ({
   );
 };
 
+/** Reads `defaultValue` once, as an input does, so a caller may pass the choice it now holds. */
+const FormSelect = ({ defaultValue, ...props }: ComponentProps<typeof Select<string>>) => {
+  const [initial] = useState(defaultValue);
+
+  return <Select defaultValue={initial} {...props} />;
+};
+
 export const RowSelect = ({
   label,
   icon,
@@ -203,7 +210,7 @@ export const RowSelect = ({
           <input type="hidden" name={name} value={defaultValue ?? ''} />
         </>
       ) : (
-        <Select
+        <FormSelect
           name={name}
           defaultValue={defaultValue ?? ''}
           required={required}
@@ -223,7 +230,7 @@ export const RowSelect = ({
               </Select.Item>
             ))}
           </Select.Content>
-        </Select>
+        </FormSelect>
       )}
     </PanelFormRow>
   );

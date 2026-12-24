@@ -34,8 +34,8 @@ export const Section = ({
 
 /**
  * A section's link to the page it summarises, such as a report or the whole queue: a plain text
- * link, as core's dashboards have it. `label` names where it goes, since the short text that shows,
- * such as "Details", repeats on every section.
+ * link, as core's dashboards have it. `label` says where it goes and is read out after the short text
+ * that shows, such as "Details", since that text repeats on every section.
  */
 export const SectionLink = ({
   to,
@@ -48,10 +48,10 @@ export const SectionLink = ({
 }) => (
   <Link
     to={to}
-    aria-label={label}
-    className="shrink-0 rounded-sm text-xs font-medium text-primary-text underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    className="relative shrink-0 rounded-sm text-xs font-medium text-primary-text underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
   >
     {children}
+    <span className="sr-only">: {label}</span>
   </Link>
 );
 
