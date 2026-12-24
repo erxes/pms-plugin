@@ -17,8 +17,6 @@ import { ReceiptPrinting } from '@/settings/components/ReceiptPrinting.tsx';
 import { BankTransferCard } from '@/settings/components/payments/BankTransferCard.tsx';
 import { PaymentsCard } from '@/settings/components/payments/PaymentsCard.tsx';
 import { WebsiteApi } from '@/settings/components/website/WebsiteApi.tsx';
-import { StaffAssignments } from '@/settings/components/staff/StaffAssignments.tsx';
-import { PermissionMatrix } from '@/settings/components/staff/PermissionMatrix.tsx';
 import { DrawersList } from '@/settings/components/shifts/DrawersList.tsx';
 import { ShiftPeriods } from '@/settings/components/shifts/ShiftPeriods.tsx';
 
@@ -100,16 +98,13 @@ export const SettingsPage = () => {
 
   return (
     <Page icon={IconSettings} crumbs={crumbs}>
-      {/* Permissions is a wide matrix of roles by rights, so it takes the whole width. */}
-      <PageBody width={section.id === 'permissions' ? 'full' : 'form'}>
+      <PageBody width="form">
         {section.saves === 'instant' && (
           <p className="text-sm text-muted-foreground">
             {t('saves-at-once', 'Changes on this page save at once, with no Save button.')}
           </p>
         )}
         {/* The pages that save at once, each drawn only while it is open. */}
-        {section.id === 'permissions' && <PermissionMatrix />}
-        {section.id === 'permissions' && <StaffAssignments />}
         {section.id === 'website' && <WebsiteApi />}
         {section.id === 'payments' && <PaymentsCard />}
         {section.id === 'payments' && <BankTransferCard />}

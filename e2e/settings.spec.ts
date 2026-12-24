@@ -280,7 +280,7 @@ test('a property’s bank transfer account is picked from the bank list and kept
   await expect(recipient).toHaveValue('Хаан Зочид Буудал ХХК');
 });
 
-for (const section of ['numbering', 'permissions']) {
+for (const section of ['numbering', 'staff', 'roles']) {
   test(`${section} settings pass axe: every field is named and the scrolling table takes the keyboard`, async ({
     page,
   }) => {

@@ -116,6 +116,11 @@ describe('PMS roles decide what a member may do', () => {
 
     const cashier = signedIn(memberAs(org, [], 'cashier'));
 
+    await expect(cashier.settings.me()).resolves.toMatchObject({
+      permissions: cashierRole?.permissions,
+      outletIds: [restaurant.outlet.id],
+    });
+    await expect(owner.settings.me()).resolves.toMatchObject({ outletIds: null });
     await expect(idsOf(cashier.check.list({ propertyId, limit: 20 }))).resolves.toEqual([
       restaurant.check.id,
     ]);

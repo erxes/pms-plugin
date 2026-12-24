@@ -96,9 +96,16 @@ describe('PMS roles of the hotel’s own', () => {
     await expect(clerk.room.list({ propertyId })).resolves.toBeDefined();
   });
 
-  it('refuses an update that changes nothing', async () => {
+  it('refuses an action no role grants and an update that changes nothing', async () => {
     const owner = ownerOf(newOrg());
     const role = await owner.role.create({ name: 'Desk', permissions: [] });
+
+    await expect(
+      owner.role.create({ name: 'Everywhere', permissions: ['pms.property.all'] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
+    await expect(
+      owner.role.update({ id: role.id, permissions: ['pms.made.up'] }),
+    ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
 
     await expect(owner.role.update({ id: role.id })).rejects.toMatchObject({
       code: 'BAD_REQUEST',

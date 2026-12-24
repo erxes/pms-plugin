@@ -26,8 +26,9 @@ const Role = z.object({
   permissions: z.array(z.string()).transform((actions) => actions.filter(isAction)),
 });
 
+// Each action is checked here, so callers may send any string; one PMS doesn't grant is refused.
 const Granted = z
-  .array(z.enum(ACTIONS))
+  .array(z.string().pipe(z.enum(ACTIONS)))
   .max(200)
   .transform((actions) => [...new Set(actions)].toSorted());
 

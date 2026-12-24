@@ -78,6 +78,7 @@ describe('the signed-in member', () => {
       permissions: granted,
       readOnly: false,
       properties: { all: false, propertyId: place.property.id },
+      outletIds: null,
       mtoConnected: false,
     });
   });

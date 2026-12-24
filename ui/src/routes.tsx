@@ -36,6 +36,8 @@ export const SETTINGS_PAGES: Record<string, ComponentType> = {
     () => import('@/restaurant/pages/MenuCategoriesPage.tsx'),
     'MenuCategoriesPage',
   ),
+  staff: page(() => import('@/settings/pages/StaffPage.tsx'), 'StaffPage'),
+  roles: page(() => import('@/settings/pages/RolesPage.tsx'), 'RolesPage'),
   'audit-log': page(() => import('@/audit/pages/AuditPage.tsx'), 'AuditPage'),
 };
 
@@ -208,6 +210,16 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     path: 'halls/:id',
     action: 'pms.property.view',
     Component: page(() => import('@/restaurant/pages/HallEditorPage.tsx'), 'HallEditorPage'),
+  },
+  {
+    path: 'staff/:id',
+    action: 'pms.property.manage',
+    Component: recordPage(RECORDS.staff.type),
+  },
+  {
+    path: 'roles/:id',
+    action: 'pms.property.manage',
+    Component: recordPage(RECORDS.role.type),
   },
   {
     path: 'outlets/:id',

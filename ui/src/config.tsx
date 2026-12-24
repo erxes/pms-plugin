@@ -29,6 +29,7 @@ import { RESTRICTION_RECORDS } from '@/rates/records/restrictionRecords.ts';
 import { SHIFT_RECORDS } from '@/shifts/records/shiftRecords.ts';
 import { APPROVAL_RECORDS } from '@/approvals/records/approvalRecords.ts';
 import { RESTAURANT_RECORDS } from '@/restaurant/records/restaurantRecords.ts';
+import { STAFF_RECORDS } from '@/settings/records/staffRecords.ts';
 import { SERVICE_RECORDS } from '@/services/records/serviceRecords.ts';
 import { PLUGIN } from './orpc.ts';
 import { reservationContacts } from '@/reservations/records/reservationRecord.ts';
@@ -192,6 +193,7 @@ export const CONFIG: IUIConfig = {
     },
     ...SERVICE_RECORDS,
     ...RESTAURANT_RECORDS,
+    ...STAFF_RECORDS,
     ...RESTRICTION_RECORDS,
     ...SHIFT_RECORDS,
     ...APPROVAL_RECORDS,

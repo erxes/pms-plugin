@@ -8,7 +8,7 @@ import { SettingsLayout } from './layout/SettingsLayout.tsx';
 import { page, ROUTES, SETTINGS_PAGES } from './routes.tsx';
 import { useTranslation } from 'react-i18next';
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
-import { AccessGuard, type WayOut, useAccess } from '~/lib/access.tsx';
+import { AccessGuard, NoRights, type WayOut, useAccess } from '~/lib/access.tsx';
 import { addPmsStyles } from '~/lib/pluginStyles.ts';
 import { registerTranslations } from '~/i18n/i18n.ts';
 import { useMtoFirstVisit } from '@/mto/hooks/useMtoFirstVisit.ts';
@@ -152,12 +152,22 @@ const Pages = ({ home, wayOut }: { home: string; wayOut: WayOut | null }) => {
   );
 };
 
+/** The point of sale: home for a member who works checks but not the front desk, such as a cashier. */
+const POS_PATH = 'pos';
+
 export const Pms = () => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
-  const first = NAV.find((item) => can(item.action));
+  const { can, noRights } = useAccess();
+  const posOnly = can('pms.check.work') && !can('pms.property.view');
+
+  const first =
+    (posOnly ? NAV.find((item) => item.path === POS_PATH) : undefined) ??
+    NAV.find((item) => can(item.action));
+
   const home = `/pms/${first?.path ?? 'overview'}`;
   const wayOut = first ? { to: home, name: t(first.name) } : null;
+
+  if (noRights) return <NoRights />;
 
   return (
     <Routes>
