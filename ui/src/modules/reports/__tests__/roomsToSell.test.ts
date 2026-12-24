@@ -28,7 +28,7 @@ describe('rooms to sell', () => {
     });
 
     expect(days).toEqual(['2027-01-01', '2027-01-02', '2027-01-03']);
-    expect(rows.map((row) => [row.name, row.lowest])).toEqual([
+    expect(rows.map((row) => [row.name, row.lowest?.available])).toEqual([
       ['Double', 1],
       ['Suite', -1],
     ]);
@@ -42,7 +42,18 @@ describe('rooms to sell', () => {
     ).toMatchObject([{ lowest: null }]);
   });
 
-  it('marks nights with none or no rooms left, and two or fewer', () => {
-    expect([-1, 0, 1, 2, 3].map(sellTone)).toEqual(['none', 'none', 'few', 'few', 'plenty']);
+  it('marks nights with none left, and with two or fewer', () => {
+    expect([-1, 0, 1, 2, 3].map((available) => sellTone({ available, total: 4 }))).toEqual([
+      'none',
+      'none',
+      'few',
+      'few',
+      'plenty',
+    ]);
+  });
+
+  it('does not warn about a small type whose rooms are all free', () => {
+    expect(sellTone({ available: 1, total: 1 })).toBe('plenty');
+    expect(sellTone({ available: 1, total: 2 })).toBe('few');
   });
 });

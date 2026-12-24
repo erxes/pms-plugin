@@ -8,6 +8,7 @@ import { orpc } from '~/orpc.ts';
 import {
   roomsToSellRows,
   SELL_TONES,
+  type SellNight,
   type SellRow,
   sellTone,
 } from '@/reports/utils/roomsToSell.ts';
@@ -20,8 +21,6 @@ const CELL_TONES: Record<ReturnType<typeof sellTone>, string> = {
   few: 'bg-warning/10 font-semibold text-warning-text',
   plenty: 'bg-muted text-muted-foreground',
 };
-
-type SellNight = SellRow['nights'][number];
 
 /**
  * One night of the strip: its weekday and day (with «Tonight» on the first) over the rooms left.
@@ -48,7 +47,7 @@ const NightCell = ({ night, tonight }: { night: SellNight; tonight: boolean }) =
         sold: night.sold,
         held: night.held,
       })}`}
-      className={`flex min-w-0 flex-col items-center rounded-sm px-0.5 py-1 text-center text-xs leading-tight ${CELL_TONES[sellTone(night.available)]}`}
+      className={`flex min-w-0 flex-col items-center rounded-sm px-0.5 py-1 text-center text-xs leading-tight ${CELL_TONES[sellTone(night)]}`}
     >
       <span className="sr-only">{left}</span>
       {tonight && (
@@ -72,27 +71,29 @@ const NightCell = ({ night, tonight }: { night: SellNight; tonight: boolean }) =
 /** One room type: tonight's rooms left, the fewest over the strip and each night. */
 const TypeRow = ({ row }: { row: SellRow }) => {
   const { t } = useTranslation('pms');
-  const tonight = row.nights[0]?.available ?? 0;
+  const tonight = row.nights[0];
 
   return (
     <li className="flex min-w-0 flex-col gap-2">
       <div className="flex items-baseline justify-between gap-2">
         <span className="min-w-0 text-sm wrap-anywhere">{row.name}</span>
         <span className="flex shrink-0 items-baseline gap-3 text-sm">
-          {row.lowest !== null && (
+          {row.lowest && (
             <span className="text-xs text-muted-foreground">
               {t('rooms-to-sell-lowest', 'Fewest')}{' '}
               <span className={`tabular-nums ${SELL_TONES[sellTone(row.lowest)]}`}>
-                {row.lowest}
+                {row.lowest.available}
               </span>
             </span>
           )}
-          <span
-            className={`text-xl tabular-nums ${SELL_TONES[sellTone(tonight)]}`}
-            title={t('Tonight')}
-          >
-            {tonight}
-          </span>
+          {tonight && (
+            <span
+              className={`text-xl tabular-nums ${SELL_TONES[sellTone(tonight)]}`}
+              title={t('Tonight')}
+            >
+              {tonight.available}
+            </span>
+          )}
         </span>
       </div>
       <ol className="grid grid-cols-7 gap-0.5 @xl:grid-cols-14">
@@ -107,7 +108,7 @@ const TypeRow = ({ row }: { row: SellRow }) => {
 /**
  * Each room type's rooms left to sell tonight, its next two weeks night by night and the
  * fewest it has on any of them, so the front desk sees what it can still sell without the
- * calendar. Red is none left or oversold, amber is two or fewer. `to`, when given, links to the
+ * calendar. Red is none left or oversold, amber is two or fewer of a type partly taken. `to`, when given, links to the
  * forecast, which only a member who can see reports may open.
  */
 export const RoomsToSell = ({
