@@ -1,8 +1,8 @@
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, isNotNull } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { recordAudit } from '#/db/outbox.ts';
-import { memberProperties } from '#/db/schema/access.ts';
+import { staff } from '#/db/schema/staff.ts';
 import { Id } from '#/lib/validation.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
@@ -16,12 +16,15 @@ const list = reads(PERMISSIONS.propertyManage)
   .route({ summary: 'List the members who work in one property, with that property' })
   .output(z.object({ items: z.array(Assignment) }))
   .handler(async ({ context: { tx } }) => {
-    const items = await tx
-      .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
-      .from(memberProperties)
-      .orderBy(asc(memberProperties.userId));
+    const rows = await tx
+      .select({ userId: staff.userId, propertyId: staff.propertyId })
+      .from(staff)
+      .where(isNotNull(staff.propertyId))
+      .orderBy(asc(staff.userId));
 
-    return { items };
+    return {
+      items: rows.flatMap(({ userId, propertyId }) => (propertyId ? [{ userId, propertyId }] : [])),
+    };
   });
 
 const assign = writes(PERMISSIONS.propertyManage)
@@ -32,18 +35,21 @@ const assign = writes(PERMISSIONS.propertyManage)
   .input(z.object({ userId: Id, propertyId: Id.nullable() }))
   .output(z.object({ userId: z.string(), propertyId: z.string().nullable() }))
   .handler(async ({ input: { userId, propertyId }, context: { member, tx } }) => {
-    if (propertyId === null) {
-      await tx.delete(memberProperties).where(eq(memberProperties.userId, userId));
-    } else {
-      // Shared until commit, so a property deleted meanwhile is NOT_FOUND, not a foreign key error.
-      await openProperty(tx, propertyId, 'share');
+    const [current] = await tx
+      .select({ roleId: staff.roleId })
+      .from(staff)
+      .where(eq(staff.userId, userId))
+      .limit(1);
+
+    // Shared until commit, so a property deleted meanwhile is NOT_FOUND, not a foreign key error.
+    if (propertyId !== null) await openProperty(tx, propertyId, 'share');
+
+    await tx.delete(staff).where(eq(staff.userId, userId));
+
+    if (propertyId !== null) {
       await tx
-        .insert(memberProperties)
-        .values({ orgId: member.orgId, userId, propertyId })
-        .onConflictDoUpdate({
-          target: [memberProperties.orgId, memberProperties.userId],
-          set: { propertyId, updatedAt: new Date() },
-        });
+        .insert(staff)
+        .values({ orgId: member.orgId, userId, roleId: current?.roleId ?? null, propertyId });
     }
 
     await recordAudit(tx, {

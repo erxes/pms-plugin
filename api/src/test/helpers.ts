@@ -2,7 +2,8 @@ import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
 import { sql } from 'drizzle-orm';
-import { manifest, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
+import { PRESETS } from '#/manifest/roles.ts';
 import { db, withOrg } from '#/db/client.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { router } from '#/router.ts';
@@ -38,9 +39,9 @@ export const clientAs = (
 
 export type Client = ReturnType<typeof clientAs>;
 
-/** The permissions of a preset role: what a role core makes from that set grants. */
-export const roleOf = (key: string) =>
-  manifest.permissionSets.find((set) => set.key === key)?.permissions ?? [];
+/** The permissions of a preset role (`manifest/roles.ts`). */
+export const roleOf = (key: string): string[] =>
+  PRESETS.find((preset) => preset.key === key)?.permissions ?? [];
 
 /** Every permission but `pms.property.all`: a member who works in one property. */
 export const STAFF = ALL.filter((action) => action !== PERMISSIONS.propertyAll);

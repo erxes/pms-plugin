@@ -1,10 +1,10 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { type Column, eq, type SQL, sql } from 'drizzle-orm';
+import { and, type Column, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { memberProperties } from '#/db/schema/access.ts';
 import { properties } from '#/db/schema/property.ts';
+import { staff } from '#/db/schema/staff.ts';
 import { fail } from '#/lib/errors.ts';
 import { MANAGERS } from '../rules/roles.ts';
 
@@ -19,9 +19,10 @@ export const seesAllProperties = (member: Pick<PluginMember, 'role' | 'can'>) =>
 
 const assignedProperty = async (tx: Tx, userId: string) => {
   const [row] = await tx
-    .select({ propertyId: memberProperties.propertyId })
-    .from(memberProperties)
-    .where(eq(memberProperties.userId, userId));
+    .select({ propertyId: staff.propertyId })
+    .from(staff)
+    .where(and(eq(staff.userId, userId), isNotNull(staff.propertyId)))
+    .limit(1);
 
   return row?.propertyId ?? null;
 };
@@ -180,8 +181,9 @@ const workplaces = (orgId: string) =>
     const assigned = new Map(
       (
         await tx
-          .select({ userId: memberProperties.userId, propertyId: memberProperties.propertyId })
-          .from(memberProperties)
+          .select({ userId: staff.userId, propertyId: staff.propertyId })
+          .from(staff)
+          .where(isNotNull(staff.propertyId))
       ).map((row) => [row.userId, row.propertyId]),
     );
 

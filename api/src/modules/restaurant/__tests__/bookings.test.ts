@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { manifest } from '#/core.ts';
-import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, hotel, newOrg, roleOf } from '#/test/helpers.ts';
 
 /** A moment on 15 January 2030 at the test hotel, which keeps UTC. */
 const at = (hour: number, minute = 0) => new Date(Date.UTC(2030, 0, 15, hour, minute));
@@ -191,8 +190,7 @@ describe('table bookings', () => {
       guestName: 'Dorj',
     });
 
-    const frontDesk =
-      manifest.permissionSets.find((set) => set.key === 'front_desk')?.permissions ?? [];
+    const frontDesk = roleOf('front_desk');
 
     const day = await clientAs(org, frontDesk).tableBooking.list({
       propertyId: place.property.id,

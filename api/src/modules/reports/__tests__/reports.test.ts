@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import {
   clientAs,
@@ -186,22 +187,24 @@ describe('overview', () => {
     expect(overview).not.toHaveProperty('outstandingBalance');
   });
 
-  it('shows restaurant staff what is owed and not the room rates', async () => {
+  it('shows a member who sees folios, not reports, what is owed and not the room rates', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
 
-    const overview = await clientAs(org, roleOf('restaurant_staff')).report.overview({
-      propertyId: place.property.id,
-    });
+    const overview = await clientAs(org, [PERMISSIONS.view, PERMISSIONS.folioView]).report.overview(
+      {
+        propertyId: place.property.id,
+      },
+    );
 
     expect(overview).toMatchObject({ rates: null, outstanding: { folios: 1, balance: 2 * NIGHT } });
   });
 
-  it('shows a revenue manager the rates and what is owed', async () => {
+  it('shows a manager the rates and what is owed', async () => {
     const org = newOrg();
     const place = await busyHotel(org);
 
-    const overview = await clientAs(org, roleOf('revenue_manager')).report.overview({
+    const overview = await clientAs(org, roleOf('manager')).report.overview({
       propertyId: place.property.id,
     });
 

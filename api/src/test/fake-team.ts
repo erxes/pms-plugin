@@ -10,6 +10,8 @@ interface Member {
   role: string;
   isActive: boolean;
   permissions: string[];
+  /** When core made the member. */
+  createdAt: Date;
 }
 
 interface Team {
@@ -55,8 +57,9 @@ export const addMember = (
   role = 'member',
   isActive = true,
   permissions: string[] = [],
+  createdAt = new Date(),
 ) => {
-  teamOf(orgId).members.push({ id, role, isActive, permissions });
+  teamOf(orgId).members.push({ id, role, isActive, permissions, createdAt });
 };
 
 export const sentNotifications = (orgId: string) => teamOf(orgId).sent;
@@ -116,7 +119,7 @@ export const teamFor = (orgId: string) => {
                 (query.isActive === undefined || member.isActive === query.isActive) &&
                 (!query.status || (query.status === 'active') === member.isActive),
             )
-            .map(({ id, role, isActive }) => ({
+            .map(({ id, role, isActive, createdAt }) => ({
               id,
               role,
               fullName: `Member ${id}`,
@@ -124,6 +127,7 @@ export const teamFor = (orgId: string) => {
               email: null,
               avatarUrl: null,
               status: isActive ? ('active' as const) : ('disabled' as const),
+              createdAt: createdAt.toISOString(),
             })),
           query,
         );

@@ -42,6 +42,7 @@ export const PERMISSION_TEXTS = {
   'View restaurant checks and their reports': 'Рестораны чек, тайлан харах',
   'Open checks, charge them to rooms and bill them': 'Чек нээх, өрөөнд бичих, тооцоо хаах',
   'Give discounts on restaurant checks': 'Рестораны чект хөнгөлөлт өгөх',
+  'Take payment for restaurant checks': 'Рестораны чекийн төлбөр авах',
   'Mark the kitchen’s orders ready and served': 'Гал тогооны захиалгыг бэлэн, өгсөн гэж тэмдэглэх',
   'View folios': 'Фолио харах',
   'Add charges to folios': 'Фолиод төлбөр нэмэх',
@@ -57,38 +58,9 @@ export const PERMISSION_TEXTS = {
   'Reopen the latest closed day, with a reason': 'Сүүлд хаасан өдрийг шалтгаан бичиж дахин нээх',
   'Change property management settings': 'Зочид буудлын удирдлагын тохиргоо өөрчлөх',
   'View the audit log of every change': 'Бүх өөрчлөлтийн аудитын бүртгэл харах',
-  'Front desk': 'Хүлээн авах',
-  'Reservations, check-in, check-out and guest folios': 'Захиалга, бүртгэл, гаралт ба зочны фолио',
-  Housekeeper: 'Өрөө цэвэрлэгч',
-  'Sees rooms, does cleaning tasks and marks rooms clean or dirty':
-    'Өрөө харж, цэвэрлэгээний даалгавар гүйцэтгэж, өрөөг цэвэр, бохир гэж тэмдэглэнэ',
-  'Housekeeping supervisor': 'Цэвэрлэгээний ахлах',
-  'Assigns cleaning, inspects rooms and reports faults':
-    'Цэвэрлэгээ оноож, өрөө шалгаж, эвдрэл мэдэгдэнэ',
-  'Maintenance technician': 'Засварын техникч',
-  'Sees and completes maintenance orders': 'Засварын захиалга харж, гүйцэтгэнэ',
-  'Service staff': 'Үйлчилгээний ажилтан',
-  'Does the services guests order and the cleaning tasks given to them':
-    'Зочдын захиалсан үйлчилгээ ба өөрт нь оноосон цэвэрлэгээг гүйцэтгэнэ',
-  'Restaurant staff': 'Рестораны ажилтан',
-  'Opens checks, charges them to rooms and takes payment for them':
-    'Чек нээж, өрөөнд бичиж, төлбөрийг нь авна',
-  'Restaurant host': 'Рестораны хүлээн авагч',
-  'Books tables and seats guests': 'Ширээ захиалж, зочдыг суулгана',
-  'Restaurant manager': 'Рестораны менежер',
-  'Menus, floor plans, table bookings, discounts and the restaurant’s reports':
-    'Цэс, танхимын зураг, ширээний захиалга, хөнгөлөлт, рестораны тайлан',
   'Draw halls and their tables': 'Танхим, ширээ зурах',
   'View table bookings': 'Ширээний захиалга харах',
   'Book tables, move bookings and seat guests': 'Ширээ захиалах, захиалга зөөх, зочдыг суулгах',
-  'Kitchen staff': 'Гал тогооны ажилтан',
-  'Sees the orders sent to the kitchen and marks them ready':
-    'Гал тогоонд ирсэн захиалгыг харж, бэлэн болсныг тэмдэглэнэ',
-  'Revenue manager': 'Орлогын менежер',
-  'Rates, channels, reports and price overrides': 'Үнэ, суваг, тайлан, үнийн өөрчлөлт',
-  Accountant: 'Нягтлан бодогч',
-  'Folios, payments, cash shifts, approvals, reports and the audit log':
-    'Фолио, төлбөр, кассын ээлж, зөвшөөрөл, тайлан ба аудитын бүртгэл',
   'View channel connections and the bookings OTAs send':
     'Сувгийн холболт, OTA-аас ирсэн захиалгыг харах',
   'Connect, map and run channel connections': 'Сувгийн холболт үүсгэх, тохируулах, ажиллуулах',

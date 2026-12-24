@@ -5,7 +5,6 @@ import { EVENT_MANIFEST } from '#/manifest/activity.ts';
 import { config, PLUGIN } from '#/config.ts';
 import { NOTIFICATION_KINDS } from '#/modules/notifications/rules/notices.ts';
 import { RELATIONS } from '#/manifest/relations.ts';
-import { permissionSetsOf } from '#/manifest/roles.ts';
 import { TRANSLATIONS } from '#/manifest/translations.ts';
 
 export const core = createCoreClient({
@@ -98,6 +97,7 @@ export const PERMISSIONS = {
   checkView: 'pms.check.view',
   checkWork: 'pms.check.work',
   checkDiscount: 'pms.check.discount',
+  checkPay: 'pms.check.pay',
   kitchenWork: 'pms.kitchen.work',
   tableBookingView: 'pms.table_booking.view',
   tableBookingManage: 'pms.table_booking.manage',
@@ -305,6 +305,7 @@ export const manifest = {
     permission(P.checkView, 'View restaurant checks and their reports'),
     permission(P.checkWork, 'Open checks, charge them to rooms and bill them'),
     permission(P.checkDiscount, 'Give discounts on restaurant checks'),
+    permission(P.checkPay, 'Take payment for restaurant checks'),
     permission(P.kitchenWork, 'Mark the kitchen’s orders ready and served'),
     permission(P.tableBookingView, 'View table bookings'),
     permission(P.tableBookingManage, 'Book tables, move bookings and seat guests'),
@@ -334,6 +335,5 @@ export const manifest = {
       group: 'MTO integration',
     },
   ],
-  permissionSets: permissionSetsOf(PERMISSIONS),
   assistant: { skills: ASSISTANT_SKILLS },
 } satisfies PluginManifest;
