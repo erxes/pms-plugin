@@ -6,6 +6,7 @@ import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { Section } from '~/components/Section.tsx';
 import { useHotelToday } from '~/lib/property.tsx';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { orpc } from '~/orpc.ts';
 import { CalendarHeader } from '@/calendar/components/CalendarHeader.tsx';
 import { DayCell } from '@/calendar/components/CalendarDayCell.tsx';
@@ -80,7 +81,11 @@ export const RoomsToSell = ({
 }) => {
   const { t } = useTranslation('pms');
   const today = useHotelToday(propertyId);
-  const saleable = useQuery(orpc.report.saleable.queryOptions({ input: { propertyId, from, to } }));
+
+  const saleable = useQuery({
+    ...orpc.report.saleable.queryOptions({ input: { propertyId, from, to } }),
+    refetchInterval: refetchAtHoldChange,
+  });
 
   const title = t('Rooms to sell');
 

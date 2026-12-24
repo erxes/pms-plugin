@@ -4,6 +4,7 @@ import { Skeleton, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { Section, SectionLink } from '~/components/Section.tsx';
+import { refetchAtHoldChange } from '~/lib/holdChange.ts';
 import { orpc } from '~/orpc.ts';
 import {
   roomsToSellRows,
@@ -52,7 +53,7 @@ const NightCell = ({ night, tonight }: { night: SellNight; tonight: boolean }) =
       <span className="sr-only">{left}</span>
       {tonight && (
         <span aria-hidden className="font-medium">
-          {t('Tonight')}
+          {t('tonight-short', 'Tonight')}
         </span>
       )}
       <span aria-hidden className="font-normal">
@@ -122,11 +123,12 @@ export const RoomsToSell = ({
 }) => {
   const { t } = useTranslation('pms');
 
-  const saleable = useQuery(
-    orpc.report.saleable.queryOptions({
+  const saleable = useQuery({
+    ...orpc.report.saleable.queryOptions({
       input: { propertyId, from: today, to: addDays(today, NIGHTS - 1) },
     }),
-  );
+    refetchInterval: refetchAtHoldChange,
+  });
 
   if (!saleable.data) {
     return (

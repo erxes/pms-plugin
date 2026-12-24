@@ -5,7 +5,7 @@ import { roomTypes } from '#/db/schema/property.ts';
 import { Day, Id } from '#/lib/validation.ts';
 import { reads } from '#/orpc.ts';
 import { inProperty } from '#/modules/access/scope.ts';
-import { nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
+import { nextHoldChange, nightsOfProperty } from '#/modules/inventory/queries/availability.ts';
 import { calendarFilters } from '#/modules/inventory/queries/calendar.ts';
 import { Night } from '#/modules/inventory/types/availability.ts';
 import { periodEnd } from '../queries/daily.ts';
@@ -28,6 +28,8 @@ export const saleable = reads([PERMISSIONS.reportView, PERMISSIONS.reservationVi
       roomTypes: z.array(
         z.object({ roomTypeId: Id, name: z.string(), nights: z.array(SaleableNight) }),
       ),
+      /** Milliseconds until a hold on these nights stops keeping rooms, or null. */
+      nextChangeIn: z.int().nullable(),
     }),
   )
   .handler(async ({ input: { propertyId, from, to }, context: { tx } }) => {
@@ -39,7 +41,7 @@ export const saleable = reads([PERMISSIONS.reportView, PERMISSIONS.reservationVi
       .where(calendarFilters(tx, range).roomType)
       .orderBy(asc(roomTypes.name));
 
-    if (types.length === 0) return { roomTypes: [] };
+    if (types.length === 0) return { roomTypes: [], nextChangeIn: null };
 
     const nights = await nightsOfProperty(tx, {
       ...range,
@@ -54,5 +56,6 @@ export const saleable = reads([PERMISSIONS.reportView, PERMISSIONS.reservationVi
           .filter((night) => night.roomTypeId === type.id)
           .map(({ roomTypeId: _type, ...night }) => night),
       })),
+      nextChangeIn: await nextHoldChange(tx, range),
     };
   });

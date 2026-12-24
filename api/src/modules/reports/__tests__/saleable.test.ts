@@ -30,6 +30,21 @@ const leftOf = async (client: Client, place: Hotel) => {
 const roomOf = (place: Hotel, index: number) => place.rooms[index]?.id ?? '';
 
 describe('rooms left to sell', () => {
+  it('says when a hold on these nights next stops keeping a room', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+
+    await expect(client.report.saleable(week(place))).resolves.toMatchObject({
+      nextChangeIn: null,
+    });
+
+    await client.reservation.create({ ...stayOf(place, 1, 3), roomId: roomOf(place, 0) });
+
+    const { nextChangeIn } = await client.report.saleable(week(place));
+
+    expect(nextChangeIn).toBeGreaterThan(0);
+  });
+
   it('counts every sellable room of a type on each night, a dirty one too', async () => {
     const client = clientAs(newOrg());
     const place = await hotel(client, 3);

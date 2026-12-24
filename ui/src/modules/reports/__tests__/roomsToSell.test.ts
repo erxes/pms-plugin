@@ -13,6 +13,7 @@ const night = (day: string, available: number) => ({
 describe('rooms to sell', () => {
   it('keeps each type with its nights and the fewest rooms left over the period', () => {
     const { days, rows } = roomsToSellRows({
+      nextChangeIn: null,
       roomTypes: [
         {
           roomTypeId: 'a',
@@ -36,9 +37,12 @@ describe('rooms to sell', () => {
   });
 
   it('has no lowest figure for a type without nights, and no days without types', () => {
-    expect(roomsToSellRows({ roomTypes: [] })).toEqual({ days: [], rows: [] });
+    expect(roomsToSellRows({ nextChangeIn: null, roomTypes: [] })).toEqual({ days: [], rows: [] });
     expect(
-      roomsToSellRows({ roomTypes: [{ roomTypeId: 'a', name: 'Double', nights: [] }] }).rows,
+      roomsToSellRows({
+        nextChangeIn: null,
+        roomTypes: [{ roomTypeId: 'a', name: 'Double', nights: [] }],
+      }).rows,
     ).toMatchObject([{ lowest: null }]);
   });
 
