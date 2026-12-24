@@ -116,6 +116,29 @@ describe('team notifications', () => {
     expect(sent(org, 'pms.reservation.created')).toHaveLength(1);
   });
 
+  it('sends to the members of the PMS roles picked, and to core’s owner when picked', async () => {
+    const org = newOrg();
+    const ids = await team(org);
+    const client = clientAs(org);
+    const place = await hotel(client, 3);
+    const { notifications } = await client.settings.get({ propertyId: place.property.id });
+
+    await client.settings.update({
+      propertyId: place.property.id,
+      notifications: notifications.map((rule) =>
+        rule.notice === 'pms.reservation.created'
+          ? { ...rule, roles: ['owner', `test-role-${org}-${ids.maid}`] }
+          : rule,
+      ),
+    });
+    await client.reservation.create(stayOf(place, 3, 4));
+    await runQueuedJobs(org);
+
+    expect(sent(org, 'pms.reservation.created').map(({ userIds }) => userIds.toSorted())).toEqual([
+      [ids.maid, ids.owner].toSorted(),
+    ]);
+  });
+
   it('sends once when core delivers the job again', async () => {
     const org = newOrg();
 

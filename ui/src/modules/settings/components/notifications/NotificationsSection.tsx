@@ -19,9 +19,23 @@ import { GuestMessages } from './GuestMessages.tsx';
 import { GROUPS, META } from '@/settings/constants/noticeMeta.ts';
 import type { NoticeRule, SettingsValues } from '@/settings/types/settings.ts';
 import { pmsMembers } from '~/lib/members.ts';
+import { useRoles as usePmsRoles } from '@/settings/hooks/useStaff.ts';
 
-/** Core's roles, which a rule's `roles` name by key; empty until they load. */
-const useRoles = () => useQuery(core.roles.list.queryOptions()).data?.data ?? [];
+const MANAGERS = new Set(['owner', 'admin']);
+
+/**
+ * What a rule's `roles` can name: core's owner and admin, who hold every PMS right, then the
+ * PMS roles, each as `{ key, name }`; empty until they load.
+ */
+const useRoles = () => {
+  const managers = (useQuery(core.roles.list.queryOptions()).data?.data ?? []).filter((role) =>
+    MANAGERS.has(role.key),
+  );
+
+  const pms = usePmsRoles().data?.items ?? [];
+
+  return [...managers, ...pms.map((role) => ({ key: role.id, name: role.name }))];
+};
 
 const useSummary = (rule: NoticeRule) => {
   const { t } = useTranslation('pms');

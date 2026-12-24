@@ -6,8 +6,13 @@ import { hashed } from '../queries/facts.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { messageOf } from '../utils/messages.ts';
 import { type Message, NoticeEvent } from '../types/model.ts';
-import { MANAGERS } from '#/modules/access/rules/roles.ts';
-import { MAX_MEMBERS, MEMBER_PAGE, membersIn } from '#/modules/access/services/access.ts';
+import { isManager, MANAGERS } from '#/modules/access/rules/roles.ts';
+import {
+  holdersOf,
+  MAX_MEMBERS,
+  MEMBER_PAGE,
+  membersIn,
+} from '#/modules/access/services/access.ts';
 import { type NoticeKey, type NoticeRule, noticesFor, responsibleOf } from '../rules/notices.ts';
 import { sendGuestMessages } from './guests.ts';
 import { savedRules } from './queue.ts';
@@ -68,15 +73,23 @@ const chunks = <Item>(ids: Item[]) =>
   );
 
 const recipientsOf = async (orgId: string, { propertyId, rule, people }: Due) => {
-  const named = [...new Set([...rule.userIds, ...people])];
+  const holders = await holdersOf(
+    orgId,
+    rule.roles.filter((role) => !isManager(role)),
+  );
+
+  const named = [...new Set([...rule.userIds, ...people, ...holders])];
 
   // A notice for the person responsible, when there is nobody (a task nobody was given), goes
   // to the owners and admins instead of to nobody.
-  const roles = rule.responsible && !named.length && !rule.roles.length ? MANAGERS : rule.roles;
+  const managers =
+    rule.responsible && !named.length && !rule.roles.length
+      ? MANAGERS
+      : MANAGERS.filter((manager) => rule.roles.includes(manager));
 
   const groups = await Promise.all([
     ...chunks(named).map((ids) => membersIn(orgId, propertyId, { ids: ids.join(',') })),
-    ...roles.map((role) => membersIn(orgId, propertyId, { role })),
+    ...managers.map((role) => membersIn(orgId, propertyId, { role })),
   ]);
 
   return [...new Set(groups.flat().map((person) => person.id))].slice(0, MAX_MEMBERS);

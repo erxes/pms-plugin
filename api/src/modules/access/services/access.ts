@@ -113,6 +113,20 @@ export const staffMemberIds = (orgId: string) =>
     ).map((row) => row.userId),
   );
 
+/** The members who hold one of `roleIds`, each once; `membersIn` then keeps those of a property. */
+export const holdersOf = (orgId: string, roleIds: string[]) =>
+  roleIds.length
+    ? withOrg(orgId, async (tx) =>
+        (
+          await tx
+            .selectDistinct({ userId: staff.userId })
+            .from(staff)
+            .where(inArray(staff.roleId, roleIds))
+            .orderBy(staff.userId)
+        ).map((row) => row.userId),
+      )
+    : Promise.resolve([]);
+
 type StaffRight = Awaited<ReturnType<typeof pmsStaffOf>>[number];
 
 /** Whether a PMS role lets its holder do `permission` (any, when none is asked) in the property. */

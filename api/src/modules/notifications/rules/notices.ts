@@ -1,4 +1,3 @@
-import { RoleKey } from '@erxes/core-contract';
 import { z } from 'zod';
 import type { EventType } from '#/manifest/activity.ts';
 import { Id } from '#/lib/validation.ts';
@@ -234,7 +233,8 @@ export const NoticeRule = z.object({
   notice: z.enum(KEYS),
   on: z.boolean(),
   userIds: z.array(Id).max(100),
-  roles: z.array(RoleKey).max(20),
+  /** Core's `owner` and `admin`, who hold every PMS right, and the ids of PMS roles. */
+  roles: z.array(Id).max(100),
   responsible: z.boolean(),
 });
 

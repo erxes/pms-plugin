@@ -95,4 +95,35 @@ describe('importing the rights members had before roles moved', () => {
       permissions: CLEANS,
     });
   });
+  it('moves a notice picked for a core role onto the PMS roles its members now hold', async () => {
+    const { org, owner, propertyId } = await migratedOrg();
+    const maid = `maid-${org}`;
+    const late = `late-${org}`;
+
+    addMember(org, maid, 'member', true, CLEANS, beforeCutover);
+    // Made after the cutover with no PMS role: named on the rule instead.
+    addMember(org, late);
+
+    const { notifications } = await owner.settings.get({ propertyId });
+
+    const picked = (rules: typeof notifications) =>
+      rules.find((rule) => rule.notice === 'pms.reservation.created');
+
+    await owner.settings.update({
+      propertyId,
+      notifications: notifications.map((rule) =>
+        rule.notice === 'pms.reservation.created' ? { ...rule, roles: ['admin', 'member'] } : rule,
+      ),
+    });
+
+    expect(await runJob(org, ROLES_IMPORT_JOB)).toBe(204);
+    expect(await runJob(org, ROLES_IMPORT_JOB)).toBe(204);
+
+    const [role] = (await owner.staff.list({})).items.filter((row) => row.userId === maid);
+
+    expect(picked((await owner.settings.get({ propertyId })).notifications)).toMatchObject({
+      roles: ['admin', role?.roleId],
+      userIds: [late],
+    });
+  });
 });

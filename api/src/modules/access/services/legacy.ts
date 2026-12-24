@@ -128,7 +128,10 @@ export const importRights = (
   });
 
 /** Every member core lists for `query`, page by page. */
-const everyone = async (orgId: string, query: { permission?: string; kind?: 'member' }) => {
+export const everyone = async (
+  orgId: string,
+  query: { permission?: string; role?: string; kind?: 'member' },
+) => {
   const from = async (cursor: string | undefined, found: Listed[]): Promise<Listed[]> => {
     const page = await core.forOrg(orgId).users.list({ ...query, limit: MEMBER_PAGE, cursor });
     const all = [...found, ...page.data];
