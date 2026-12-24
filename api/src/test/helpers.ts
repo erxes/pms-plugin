@@ -36,8 +36,8 @@ const KEEP_TOKEN = new Set(['owner', 'admin', 'plugin']);
 
 /**
  * Where a member given `permissions` works: everywhere, where they were assigned, or the only
- * property; nowhere, with no row, when they hold no permission, or when the organisation has
- * several and they were not assigned.
+ * property; nowhere, with no row, when they hold no permission, when the organisation has no
+ * property, or several and they were not assigned.
  */
 const workplaceOf = async (tx: Tx, userId: string, permissions: string[]) => {
   // A member given no permission has no PMS role.
@@ -59,10 +59,8 @@ const workplaceOf = async (tx: Tx, userId: string, permissions: string[]) => {
     .where(eq(properties.status, 'active'))
     .limit(2);
 
-  // An organisation with no property yet: the row names none, as an unassigned one would.
-  if (!only) return { propertyId: null };
-
-  return another ? null : { propertyId: only.id };
+  // No property yet, or several and none assigned: nowhere, as `services/legacy.ts` places them.
+  return only && !another ? { propertyId: only.id } : null;
 };
 
 /**
@@ -91,23 +89,9 @@ export const givePmsRole = (orgId: string, userId: string, permissions: string[]
 
     // Upserted, not replaced, so a test's calls made at once don't collide on the member's row.
     await tx
-      .delete(staff)
-      .where(
-        and(
-          eq(staff.userId, userId),
-          propertyId === null
-            ? isNotNull(staff.propertyId)
-            : sql`${staff.propertyId} is distinct from ${propertyId}`,
-        ),
-      );
-
-    await tx
       .insert(staff)
       .values({ orgId, userId, roleId: id, propertyId })
-      .onConflictDoUpdate({
-        target: [staff.orgId, staff.userId, staff.propertyId],
-        set: { roleId: id },
-      });
+      .onConflictDoUpdate({ target: [staff.orgId, staff.userId], set: { roleId: id, propertyId } });
   });
 
 /** A client for the member, whose PMS role `givePmsRole` sets to `permissions` before each call. */
@@ -138,8 +122,8 @@ export const roleOf = (key: string): string[] =>
 export const STAFF = ALL.filter((action) => action !== PERMISSIONS.propertyAll);
 
 /**
- * A member with every permission but `pms.property.all`, assigned by an owner to `propertyId`
- * (to no property when null).
+ * A member with every permission but `pms.property.all`, whose staff row names `propertyId`
+ * (the only property, or none, when null).
  */
 export const staffIn = async (
   orgId: string,
@@ -147,7 +131,12 @@ export const staffIn = async (
   userId = `staff-${randomUUID().slice(0, 8)}`,
 ) => {
   if (propertyId) {
-    await clientAs(orgId, ALL, `owner-${orgId}`, 'owner').staff.assign({ userId, propertyId });
+    await withOrg(orgId, (tx) =>
+      tx
+        .insert(staff)
+        .values({ orgId, userId, propertyId })
+        .onConflictDoUpdate({ target: [staff.orgId, staff.userId], set: { propertyId } }),
+    );
   }
 
   // Given now too, for a test that calls a procedure as this member without the client.

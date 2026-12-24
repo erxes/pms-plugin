@@ -4,59 +4,70 @@ import { PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { roles, staff } from '#/db/schema/staff.ts';
 import { PRESETS } from '#/manifest/roles.ts';
-import { MANAGERS } from '../rules/roles.ts';
+import { logger } from '#/runtime/logger.ts';
+import { isManager } from '../rules/roles.ts';
 import { awaitsImport, coreUserOf, importRights } from './legacy.ts';
 
 /** Core's role of a plugin calling another plugin: it acts by what its token grants. */
 const PLUGIN_ROLE = 'plugin';
 
+/** Core's role on the token of an organisation's API key, which acts for no member. */
+const ORG_KEY_ROLE = 'api_key';
+
 /**
- * Whose rights are their token's: core's owners and admins, a plugin, and an agent acting for a
- * member by an API key (its token holds what both the key and the member allow). Everyone else
- * gets their rights from their PMS role, never from core's role.
+ * Where the member's rights come from: their token, for core's owners and admins, a plugin and
+ * an organisation's key; their token within their PMS role, for an agent acting for a member by
+ * an API key (`agentKeyId`); else their PMS role alone, never core's role.
  */
-const keepsToken = (member: PluginMember) =>
-  MANAGERS.some((manager) => manager === member.role) ||
-  member.role === PLUGIN_ROLE ||
-  member.agentKeyId !== undefined;
+const sourceOf = (member: PluginMember) => {
+  if (isManager(member.role) || member.role === PLUGIN_ROLE) return 'token';
+
+  if (member.agentKeyId !== undefined) return 'agent';
+
+  return member.role === ORG_KEY_ROLE ? 'token' : 'role';
+};
 
 const seeded = new Set<string>();
 
-/** Seeds the organisation's preset roles, and keeps them as `manifest/roles.ts` has them. */
-export const ensurePresets = async (tx: Tx, orgId: string) => {
+/**
+ * Seeds the organisation's preset roles once a process, and keeps them as `manifest/roles.ts`
+ * has them. Counted seeded only once its transaction commits.
+ */
+const ensurePresets = async (orgId: string) => {
   if (seeded.has(orgId)) return;
 
-  await tx
-    .insert(roles)
-    .values(
-      PRESETS.map((preset) => ({
-        orgId,
-        presetKey: preset.key,
-        name: preset.name,
-        description: preset.description,
-        permissions: preset.permissions,
-      })),
-    )
-    .onConflictDoUpdate({
-      target: [roles.orgId, roles.presetKey],
-      set: {
-        name: sql`excluded.name`,
-        description: sql`excluded.description`,
-        permissions: sql`excluded.permissions`,
-      },
-    });
+  await withOrg(orgId, (tx) =>
+    tx
+      .insert(roles)
+      .values(
+        PRESETS.map((preset) => ({
+          orgId,
+          presetKey: preset.key,
+          name: preset.name,
+          description: preset.description,
+          permissions: preset.permissions,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [roles.orgId, roles.presetKey],
+        set: {
+          name: sql`excluded.name`,
+          description: sql`excluded.description`,
+          permissions: sql`excluded.permissions`,
+        },
+      }),
+  );
 
   seeded.add(orgId);
 };
 
-/** The member's staff row and their role's actions; none when they have no row. */
+/** The member's staff row (one at most) and their role's actions; none when they have no row. */
 const staffRights = async (tx: Tx, userId: string) => {
   const [row] = await tx
     .select({ roleId: staff.roleId, propertyId: staff.propertyId, permissions: roles.permissions })
     .from(staff)
     .leftJoin(roles, eq(roles.id, staff.roleId))
-    .where(eq(staff.userId, userId))
-    .limit(1);
+    .where(eq(staff.userId, userId));
 
   return row;
 };
@@ -74,16 +85,46 @@ const rightsOf = (row: Awaited<ReturnType<typeof staffRights>>) => {
 };
 
 /**
- * The member a procedure runs for, with the rights PMS gives them (`keepsToken` for who keeps
- * their token's). A member core made before roles moved has theirs imported on this, their first
- * request (`legacy.ts`).
+ * Imports the old rights of a member core made before roles moved, on their request, when the
+ * deploy's job has not yet (`legacy.ts`). False while they are not imported: core does not list
+ * them, cannot be reached, or their rights have no place yet.
+ */
+const importOnRequest = async (member: PluginMember) => {
+  try {
+    const user = await coreUserOf(member.orgId, member.userId);
+
+    return user ? await importRights(member.orgId, member.userId, member.permissions, user) : false;
+  } catch (error) {
+    logger.warn(
+      { err: error, orgId: member.orgId, userId: member.userId },
+      'PMS role import failed: the member keeps their old rights until it succeeds',
+    );
+
+    return false;
+  }
+};
+
+/**
+ * The member a procedure runs for, with the rights PMS gives them (`sourceOf`). A member core
+ * made before roles moved keeps their token's rights, as before, until they are imported.
+ * Presets are seeded first, so an owner listing roles sees them too.
  */
 export const withPmsRights = async (member: PluginMember): Promise<PluginMember> => {
-  if (keepsToken(member)) return member;
+  await ensurePresets(member.orgId);
+
+  const source = sourceOf(member);
+
+  if (source === 'token') return member;
+
+  // An agent acting for an owner or an admin: core's token names the key's role, not theirs.
+  if (
+    source === 'agent' &&
+    isManager((await coreUserOf(member.orgId, member.userId))?.role ?? '')
+  ) {
+    return member;
+  }
 
   const first = await withOrg(member.orgId, async (tx) => {
-    await ensurePresets(tx, member.orgId);
-
     const row = await staffRights(tx, member.userId);
 
     return { row, pending: !row?.roleId && (await awaitsImport(tx, member.userId)) };
@@ -92,11 +133,16 @@ export const withPmsRights = async (member: PluginMember): Promise<PluginMember>
   let { row } = first;
 
   if (first.pending) {
-    await importRights(member, await coreUserOf(member.orgId, member.userId));
+    // An agent's token holds only what its key allows, so it imports nothing.
+    if (source === 'agent' || !(await importOnRequest(member))) return member;
+
     row = await withOrg(member.orgId, (tx) => staffRights(tx, member.userId));
   }
 
-  const permissions = rightsOf(row);
+  const held = rightsOf(row);
+
+  const permissions =
+    source === 'agent' ? member.permissions.filter((action) => held.includes(action)) : held;
 
   return { ...member, permissions, can: (action) => permissions.includes(action) };
 };

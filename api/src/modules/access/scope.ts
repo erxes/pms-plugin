@@ -13,7 +13,7 @@ import { Id } from '#/lib/validation.ts';
 import { NoteSubject } from '#/modules/notes/models/model.ts';
 import { recordOf } from '#/modules/notes/services/records.ts';
 import { subjectOf } from '#/modules/notes/services/subjects.ts';
-import { MANAGERS } from './rules/roles.ts';
+import { isManager } from './rules/roles.ts';
 import { IN_PROPERTY, MISSING, type OwnedKind, propertyOfRecord } from './records.ts';
 import {
   accessOf,
@@ -206,7 +206,7 @@ const OUTLET_OF = {
  * properties: no outlet named, or core's owner or admin.
  */
 export const outletsOf = async (tx: Tx, member: PluginMember) => {
-  if (MANAGERS.some((role) => role === member.role)) return null;
+  if (isManager(member.role)) return null;
 
   const named = await tx
     .select({ outletId: staffOutlets.outletId })

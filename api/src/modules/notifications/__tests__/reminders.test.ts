@@ -46,7 +46,8 @@ const managers = async (org: string) => {
   addMember(org, `owner-${org}`, 'owner');
   addMember(org, `admin-${org}`, 'admin');
   addMember(org, `maid-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
-  await givePmsRole(org, `maid-${org}`, [PERMISSIONS.housekeepingWork]);
+  // Given before the hotel is made, so to every property.
+  await givePmsRole(org, `maid-${org}`, [PERMISSIONS.housekeepingWork, PERMISSIONS.propertyAll]);
 
   return [`owner-${org}`, `admin-${org}`];
 };

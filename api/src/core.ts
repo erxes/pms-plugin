@@ -25,6 +25,12 @@ export const PAYMENT_RECEIPT_JOB = 'payment_receipt';
 export const ACCOUNTING_POST_JOB = 'accounting_post';
 export const ACCOUNTING_BACKFILL_JOB = 'accounting_backfill';
 
+/**
+ * Builds, once on deploy, the PMS role of each member core made before roles moved, from what
+ * their core role gave them (`modules/access/services/legacy.ts`).
+ */
+export const ROLES_IMPORT_JOB = 'roles_import';
+
 /** Closes each property's day once its closing hour has passed (`modules/days`). */
 export const DAY_CLOSE_JOB = 'day_close';
 
@@ -210,6 +216,11 @@ export const manifest = {
     {
       name: ACCOUNTING_POST_JOB,
       cron: '* * * * *',
+      retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+    },
+    {
+      name: ROLES_IMPORT_JOB,
+      onInstall: true,
       retry: { attempts: 10, delay: 30, maxDelay: 3600 },
     },
     {

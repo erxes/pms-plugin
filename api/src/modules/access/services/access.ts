@@ -6,12 +6,10 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
 import { roles, staff } from '#/db/schema/staff.ts';
 import { fail } from '#/lib/errors.ts';
-import { MANAGERS } from '../rules/roles.ts';
+import { isManager } from '../rules/roles.ts';
 
 /** Where a member may work: every property, or one (`workplaceOf`; none when null). */
 export type PropertyAccess = { all: true } | { all: false; propertyId: string | null };
-
-const isManager = (role: string) => MANAGERS.some((manager) => manager === role);
 
 /** Owners, admins and members with `pms.property.all` work in every property. */
 export const seesAllProperties = (member: Pick<PluginMember, 'role' | 'can'>) =>
@@ -28,7 +26,7 @@ const assignedProperty = async (tx: Tx, userId: string) => {
 };
 
 /** The organisation's one active property, or null when it has none or several. */
-const onlyProperty = async (tx: Tx) => {
+export const onlyProperty = async (tx: Tx) => {
   const [only, another] = await tx
     .select({ id: properties.id })
     .from(properties)

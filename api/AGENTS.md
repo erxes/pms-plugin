@@ -14,9 +14,13 @@ Node 26 runs the TypeScript directly; imports carry `.ts` and `#/` is `src/`.
   `canChange()`).
 - A member's `can()` is their PMS role's (`access/services/rights.ts`
   `withPmsRights`): their `pms_staff` row names the role, the property (none for
-  every property) and the outlets. Core's owners, admins, plugins and API keys keep
-  their token's rights. A procedure on a check, line or outlet adds `inOutlet()`;
-  a list of checks filters by `outletsOf()`.
+  every property) and the outlets. Core's owners, admins, plugins and organisation
+  API keys keep their token's rights; an agent acting for a member gets what both
+  its key and their role allow. Nobody grants, by a role or `staff.assign`, an action
+  they lack, or changes their own role or row (`access/services/grants.ts`). The
+  `roles_import` job builds, on deploy, the roles of members core made before roles
+  moved (`access/services/legacy.ts`). A procedure on a check, line or outlet adds
+  `inOutlet()`; a list of checks filters by `outletsOf()`.
 - `src/orpc.ts`: build every procedure on `reads(action)` or `writes(action)`.
   Both check the permission and run the handler in `withOrg(member.orgId)`, so
   row-level security shows `context.tx` one organisation's rows. Queries carry

@@ -91,6 +91,8 @@ export const ERRORS = {
   CURRENCY_IN_USE: { status: 409, data: z.object({ currency: z.string() }) },
   ROLE_IN_USE: { status: 409, data: z.object({ staff: z.int() }) },
   PRESET_ROLE: { status: 409 },
+  OWN_ACCESS: { status: 403 },
+  NO_SUCH_MEMBER: { status: 404 },
   PROPERTY_IN_USE: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_HAS_HISTORY: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_NOT_IMPORTED: {

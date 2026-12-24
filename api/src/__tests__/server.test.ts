@@ -115,7 +115,11 @@ describe('server', () => {
 
   it('serves the procedures as REST to a member with a session token', async () => {
     const url = `${base}/api/v1/property/list`;
-    const token = await sessionToken(newOrg(), 'user-1', [PERMISSIONS.view]);
+
+    const token = await sessionToken(newOrg(), 'user-1', [
+      PERMISSIONS.view,
+      PERMISSIONS.propertyAll,
+    ]);
 
     expect((await fetch(url, { method: 'POST' })).status).toBe(401);
 
@@ -216,7 +220,10 @@ describe('server', () => {
   });
 
   it('returns a 404 for an unknown procedure after signing the member in', async () => {
-    const token = await sessionToken(newOrg(), 'user-1', [PERMISSIONS.view]);
+    const token = await sessionToken(newOrg(), 'user-1', [
+      PERMISSIONS.view,
+      PERMISSIONS.propertyAll,
+    ]);
 
     const response = await fetch(`${base}/api/v1/property/unknown`, {
       method: 'POST',

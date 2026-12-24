@@ -2,9 +2,15 @@ import { createRouterClient } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
 import { ALL, auditEntriesOf, clientAs, hotel, memberAs, newOrg, staffIn } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 
 // A core owner, who needs no staff row of their own, so `staff.list` shows only the members'.
-const ownerOf = (org: string) => clientAs(org, ALL, `owner-${org}`, 'owner');
+/** The organisation's owner; core lists `clerk`, whom the tests assign. */
+const ownerOf = (org: string) => {
+  addMember(org, 'clerk');
+
+  return clientAs(org, ALL, `owner-${org}`, 'owner');
+};
 
 // Assigned without a role or outlets: no PMS role, and every outlet of the property.
 const NO_ROLE = { roleId: null, outletIds: [] };
@@ -34,7 +40,7 @@ describe('staff assignment', () => {
   });
 
   it('staff.assign refuses an unknown property', async () => {
-    const owner = clientAs(newOrg());
+    const owner = ownerOf(newOrg());
 
     await expect(
       owner.staff.assign({ userId: 'clerk', propertyId: 'no-such-property' }),
@@ -49,7 +55,7 @@ describe('staff assignment', () => {
   });
 
   it('staff.assign refuses an archived property', async () => {
-    const owner = clientAs(newOrg());
+    const owner = ownerOf(newOrg());
     const place = await hotel(owner);
 
     await owner.property.setArchived({ id: place.property.id, archived: true });
@@ -140,6 +146,8 @@ describe('staff assignment', () => {
     const placeA = await hotel(ownerA);
     const placeB = await hotel(ownerB);
 
+    addMember(orgA, 'clerk-a');
+    addMember(orgB, 'clerk-b');
     await ownerA.staff.assign({ userId: 'clerk-a', propertyId: placeA.property.id });
     await ownerB.staff.assign({ userId: 'clerk-b', propertyId: placeB.property.id });
 

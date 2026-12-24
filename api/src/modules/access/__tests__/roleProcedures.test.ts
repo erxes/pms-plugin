@@ -2,6 +2,7 @@ import { createRouterClient } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
 import { ALL, clientAs, hotel, memberAs, newOrg, staffIn } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 
 const ownerOf = (org: string) => clientAs(org, ALL, `owner-${org}`, 'owner');
 
@@ -55,7 +56,8 @@ describe('PMS roles of the hotel’s own', () => {
   });
 
   it('refuses to delete a role a member holds, until they are taken off', async () => {
-    const owner = ownerOf(newOrg());
+    const org = newOrg();
+    const owner = ownerOf(org);
     const place = await hotel(owner);
 
     const role = await owner.role.create({
@@ -63,6 +65,7 @@ describe('PMS roles of the hotel’s own', () => {
       permissions: ['pms.property.view'],
     });
 
+    addMember(org, 'clerk');
     await owner.staff.assign({ userId: 'clerk', propertyId: place.property.id, roleId: role.id });
 
     await expect(owner.role.remove({ id: role.id })).rejects.toMatchObject({
@@ -82,6 +85,7 @@ describe('PMS roles of the hotel’s own', () => {
     const propertyId = place.property.id;
     const role = await owner.role.create({ name: 'Viewer', permissions: [] });
 
+    addMember(org, 'clerk');
     await owner.staff.assign({ userId: 'clerk', propertyId, roleId: role.id });
 
     const clerk = createRouterClient(router, { context: { member: memberAs(org, [], 'clerk') } });

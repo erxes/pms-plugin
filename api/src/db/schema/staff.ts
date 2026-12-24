@@ -26,8 +26,8 @@ export const roles = table(
 /**
  * A member's PMS role (`modules/access`): in one property, or in every property when
  * `propertyId` is null. Owners and admins need no row. A row copied from the old
- * per-member property has no role until the member's first signed-in request builds it
- * (`services/legacy.ts`).
+ * per-member property has no role until the deploy's import, or the member's first request,
+ * builds it (`services/legacy.ts`). A member has one row at most.
  */
 export const staff = table(
   'staff',
@@ -39,9 +39,7 @@ export const staff = table(
     propertyId: text(),
   },
   (t) => [
-    unique('pms_staff_org_user_property_key')
-      .on(t.orgId, t.userId, t.propertyId)
-      .nullsNotDistinct(),
+    unique('pms_staff_org_user_key').on(t.orgId, t.userId),
     foreignKey({
       name: 'pms_staff_role_fk',
       columns: [t.orgId, t.roleId],

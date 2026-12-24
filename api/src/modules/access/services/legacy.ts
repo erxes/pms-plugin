@@ -1,22 +1,22 @@
-import type { PluginMember } from '@erxes/plugin-sdk';
 import { eq } from 'drizzle-orm';
-import { core, type Permission, PERMISSIONS } from '#/core.ts';
+import { core, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
-import { properties } from '#/db/schema/property.ts';
 import { roleCutovers, roleImports, roles, staff } from '#/db/schema/staff.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { isManager } from '../rules/roles.ts';
+import { MEMBER_PAGE, onlyProperty } from './access.ts';
 
 const KNOWN: ReadonlySet<string> = new Set(Object.values(PERMISSIONS));
 
-const isPermission = (action: string): action is Permission => KNOWN.has(action);
-
 /**
- * The `pms.*` actions core's role gave the member, as their token carries them. Paying a check
- * took `pms.payment.manage` before it had `pms.check.pay`, so a POS member who held both keeps it.
+ * The `pms.*` actions core's role gave a member, as their token or core's `permission` filter
+ * lists them. Paying a check took `pms.payment.manage` before it had `pms.check.pay`, so a POS
+ * member who held both keeps it.
  */
-const tokenRights = (member: PluginMember) => {
-  const actions = member.permissions
-    .filter(isPermission)
-    .filter((action) => action !== PERMISSIONS.propertyAll);
+const importedRights = (granted: readonly string[]) => {
+  const actions = granted.filter(
+    (action) => KNOWN.has(action) && action !== PERMISSIONS.propertyAll,
+  );
 
   const paidChecks =
     actions.includes(PERMISSIONS.paymentManage) &&
@@ -40,78 +40,145 @@ export const awaitsImport = async (tx: Tx, userId: string) => {
   return cutover !== undefined;
 };
 
-/** Who core says the member is: their name and when they joined, outside a transaction. */
+/** A member as core lists them: their name, core's role and when core made them. */
+interface CoreUser {
+  name: string;
+  role: string;
+  joined: string;
+}
+
+type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']>>['data'][number];
+
+const userOf = (user: Listed): CoreUser => ({
+  name: user.fullName ?? user.username ?? user.id,
+  role: user.role,
+  joined: user.createdAt,
+});
+
+/** Who core says the member is, outside a transaction; null when core does not list them. */
 export const coreUserOf = async (orgId: string, userId: string) => {
   const [user] = (await core.forOrg(orgId).users.list({ ids: userId, limit: 1 })).data;
 
-  return user ? { name: user.fullName ?? user.username ?? userId, joined: user.createdAt } : null;
-};
-
-/** The organisation's one active property, or null when it has none or several. */
-const onlyProperty = async (tx: Tx) => {
-  const [only, another] = await tx
-    .select({ id: properties.id })
-    .from(properties)
-    .where(eq(properties.status, 'active'))
-    .limit(2);
-
-  return only && !another ? only.id : null;
+  return user ? userOf(user) : null;
 };
 
 /**
  * Where an imported member works: every property when their core role saw every property, else
- * the property they were assigned, else the only one, as before roles moved.
+ * the property they were assigned, else the only one, as before roles moved; null for none.
  */
-const importedProperty = async (tx: Tx, member: PluginMember, assigned: string | null) => {
-  if (member.can(PERMISSIONS.propertyAll)) return { propertyId: null };
+const importedPlace = async (tx: Tx, userId: string, granted: readonly string[]) => {
+  if (granted.includes(PERMISSIONS.propertyAll)) return { propertyId: null };
 
-  const propertyId = assigned ?? (await onlyProperty(tx));
+  const [assigned] = await tx
+    .select({ propertyId: staff.propertyId })
+    .from(staff)
+    .where(eq(staff.userId, userId));
+
+  const propertyId = assigned?.propertyId ?? (await onlyProperty(tx));
 
   return propertyId ? { propertyId } : null;
 };
 
 /**
  * Builds, once, the PMS role of a member core made before the organisation's cutover from the
- * `pms.*` permissions their core role gave them: «<name> — шилжүүлсэн эрх», in the property
- * they worked in. Marks them done first, so a second request at the same time imports nothing
- * and the token's `pms.*` is never read again for them.
+ * `pms.*` actions their core role gave them (`granted`): «<name> — шилжүүлсэн эрх», in the
+ * property they worked in. The member is marked imported in the same transaction, so a second
+ * import at the same time writes nothing. True when they are done: imported now or before, or
+ * with nothing to import; false, and not marked, when they have rights but no place to hold them,
+ * so they keep their old access and are tried again.
  */
-export const importRights = (member: PluginMember, user: { name: string; joined: string } | null) =>
-  withOrg(member.orgId, async (tx) => {
+export const importRights = (
+  orgId: string,
+  userId: string,
+  granted: readonly string[],
+  user: CoreUser,
+) =>
+  withOrg(orgId, async (tx) => {
+    const [cutover] = await tx.select({ at: roleCutovers.at }).from(roleCutovers);
+
+    if (!cutover) return true;
+
+    const permissions = new Date(user.joined) < cutover.at ? importedRights(granted) : [];
+    const place = permissions.length ? await importedPlace(tx, userId, granted) : undefined;
+
+    if (place === null) return false;
+
     const marked = await tx
       .insert(roleImports)
-      .values({ orgId: member.orgId, userId: member.userId })
+      .values({ orgId, userId })
       .onConflictDoNothing()
       .returning({ userId: roleImports.userId });
 
-    const [cutover] = await tx.select({ at: roleCutovers.at }).from(roleCutovers);
-
-    if (!marked[0] || !user || !cutover || new Date(user.joined) >= cutover.at) return;
-
-    const permissions = tokenRights(member);
-
-    const [pending] = await tx
-      .select({ id: staff.id, propertyId: staff.propertyId })
-      .from(staff)
-      .where(eq(staff.userId, member.userId))
-      .limit(1);
-
-    const place = await importedProperty(tx, member, pending?.propertyId ?? null);
-
-    if (permissions.length === 0 || !place) return;
+    if (!marked[0] || !place) return true;
 
     const [role] = await tx
       .insert(roles)
-      .values({ orgId: member.orgId, name: `${user.name} — шилжүүлсэн эрх`, permissions })
+      .values({ orgId, name: `${user.name} — шилжүүлсэн эрх`, permissions })
       .returning({ id: roles.id });
 
-    if (!role) return;
+    await tx
+      .insert(staff)
+      .values({ orgId, userId, roleId: role?.id ?? null, propertyId: place.propertyId })
+      .onConflictDoUpdate({
+        target: [staff.orgId, staff.userId],
+        set: { roleId: role?.id ?? null, propertyId: place.propertyId, updatedAt: new Date() },
+      });
 
-    await tx.delete(staff).where(eq(staff.userId, member.userId));
-    await tx.insert(staff).values({
-      orgId: member.orgId,
-      userId: member.userId,
-      roleId: role.id,
-      propertyId: place.propertyId,
-    });
+    return true;
   });
+
+/** Every member core lists for `query`, page by page. */
+const everyone = async (orgId: string, query: { permission?: string; kind?: 'member' }) => {
+  const from = async (cursor: string | undefined, found: Listed[]): Promise<Listed[]> => {
+    const page = await core.forOrg(orgId).users.list({ ...query, limit: MEMBER_PAGE, cursor });
+    const all = [...found, ...page.data];
+
+    return page.pageInfo.hasNextPage && page.pageInfo.endCursor
+      ? from(page.pageInfo.endCursor, all)
+      : all;
+  };
+
+  return from(undefined, []);
+};
+
+/**
+ * Imports the old rights of every member of the organisation core made before its cutover, so
+ * none waits for their first request to be given work or notices. Each member's `pms.*` actions
+ * are what core lists for each permission. Run as a job when this version is deployed; a member
+ * done before is skipped, so a retry imports only the rest. How many members it imported.
+ */
+export const importOrgRoles = async (orgId: string) => {
+  const state = await withOrg(orgId, async (tx) => {
+    const [cutover] = await tx.select({ at: roleCutovers.at }).from(roleCutovers);
+    const done = await tx.select({ userId: roleImports.userId }).from(roleImports);
+
+    return cutover ? { at: cutover.at, done: new Set(done.map((row) => row.userId)) } : null;
+  });
+
+  if (!state) return 0;
+
+  const members = (await everyone(orgId, { kind: 'member' })).filter(
+    (user) =>
+      !isManager(user.role) && !state.done.has(user.id) && new Date(user.createdAt) < state.at,
+  );
+
+  if (!members.length) return 0;
+
+  const granted = new Map<string, string[]>();
+
+  await inOrder(Object.values(PERMISSIONS), async (action) => {
+    for (const holder of await everyone(orgId, { permission: action })) {
+      granted.set(holder.id, [...(granted.get(holder.id) ?? []), action]);
+    }
+  });
+
+  let imported = 0;
+
+  await inOrder(members, async (user) => {
+    if (await importRights(orgId, user.id, granted.get(user.id) ?? [], userOf(user))) {
+      imported += 1;
+    }
+  });
+
+  return imported;
+};

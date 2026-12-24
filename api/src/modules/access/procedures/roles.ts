@@ -8,7 +8,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '../scope.ts';
-import { ensurePresets } from '../services/rights.ts';
+import { assertGrantable, assertNotOwnRole } from '../services/grants.ts';
 
 /** Every PMS action a role may grant: all but where a member works, which is their staff row's. */
 const ACTIONS = Object.values(PERMISSIONS).filter((action) => action !== PERMISSIONS.propertyAll);
@@ -40,12 +40,15 @@ const COLUMNS = {
   permissions: roles.permissions,
 };
 
-/** The hotel's own role `id`: `NOT_FOUND` when there is none, `PRESET_ROLE` for a preset. */
+/**
+ * The hotel's own role `id`, locked, and what it grants: `NOT_FOUND` when there is none,
+ * `PRESET_ROLE` for a preset.
+ */
 const ownRole = async (tx: Tx, id: string) => {
   const role = found(
     (
       await tx
-        .select({ presetKey: roles.presetKey })
+        .select({ presetKey: roles.presetKey, permissions: roles.permissions })
         .from(roles)
         .where(eq(roles.id, id))
         .for('update')
@@ -56,6 +59,8 @@ const ownRole = async (tx: Tx, id: string) => {
   if (role.presetKey !== null) {
     throw fail('PRESET_ROLE', 'A preset role is copied, not changed');
   }
+
+  return role;
 };
 
 // Roles are the organisation's, set by a member who works in every property.
@@ -63,11 +68,9 @@ const list = reads(PERMISSIONS.propertyManage)
   .use(acrossProperties)
   .route({ summary: 'List the PMS roles: the presets and the organisation’s own' })
   .output(z.object({ items: z.array(Role) }))
-  .handler(async ({ context: { member, tx } }) => {
-    await ensurePresets(tx, member.orgId);
-
-    return { items: await tx.select(COLUMNS).from(roles).orderBy(asc(roles.name)) };
-  });
+  .handler(async ({ context: { tx } }) => ({
+    items: await tx.select(COLUMNS).from(roles).orderBy(asc(roles.name)),
+  }));
 
 const create = writes(PERMISSIONS.propertyManage)
   .use(acrossProperties)
@@ -75,6 +78,8 @@ const create = writes(PERMISSIONS.propertyManage)
   .input(z.object({ name: Name, description: Text.default(''), permissions: Granted }))
   .output(Role)
   .handler(async ({ input, context: { member, tx } }) => {
+    assertGrantable(member, input.permissions);
+
     const [role] = await tx
       .insert(roles)
       .values({ orgId: member.orgId, ...input })
@@ -110,7 +115,15 @@ const update = writes(PERMISSIONS.propertyManage)
   )
   .output(Role)
   .handler(async ({ input: { id, ...changes }, context: { member, tx } }) => {
-    await ownRole(tx, id);
+    const before = await ownRole(tx, id);
+
+    await assertNotOwnRole(tx, member, id);
+
+    // What the role already grants may stay; only what is added must be the member's own.
+    assertGrantable(
+      member,
+      (changes.permissions ?? []).filter((action) => !before.permissions.includes(action)),
+    );
 
     const [role] = await tx
       .update(roles)

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vite-plus/test';
 import { z } from 'zod';
 import { signedInGuest } from '#/modules/website/__tests__/serviceGuest.ts';
 import { clientAs, daysFromNow, hotel, newOrg } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { fakeCustomerTokens } from '#/test/session.ts';
 import { sender, servedApp } from '#/test/website.ts';
 
@@ -35,6 +36,8 @@ const kitchen = async () => {
 
   // The cook works in this hotel only.
   const cook = `cook-${org}`;
+
+  addMember(org, cook);
 
   await client.staff.assign({ userId: cook, propertyId });
 

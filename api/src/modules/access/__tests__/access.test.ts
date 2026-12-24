@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { createRouterClient } from '@orpc/server';
 import { router } from '#/router.ts';
 import { ALL, clientAs, hotel, memberAs, newOrg, STAFF, staffIn } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 
 /** A member signed in as they are: PMS gives them no role on the way, as `clientAs` would. */
 const unassigned = (org: string, userId: string) =>
@@ -29,6 +30,7 @@ describe('property access', () => {
     const owner = clientAs(org);
     const place = await hotel(owner);
 
+    addMember(org, 'clerk');
     await owner.staff.assign({ userId: 'clerk', propertyId: place.property.id });
 
     const clerk = clientAs(

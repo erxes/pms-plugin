@@ -2,7 +2,8 @@ import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
-import { ALL, clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+import { ALL, clientAs, givePmsRole, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 
 const POS = ['pms.check.view', 'pms.check.work', 'pms.check.pay'];
 
@@ -15,6 +16,8 @@ const restaurants = async () => {
   const owner = clientAs(org, ALL, `owner-${org}`, 'owner');
   const place = await hotel(owner);
   const propertyId = place.property.id;
+
+  addMember(org, 'cashier');
 
   await owner.settings.update({ propertyId, taxPercent: 10, taxIncluded: false });
 
@@ -50,6 +53,7 @@ describe('PMS roles decide what a member may do', () => {
   it('refuses a member PMS gave no role, whatever core’s role grants', async () => {
     const { org, owner, propertyId, restaurant } = await restaurants();
 
+    addMember(org, 'nobody');
     await owner.staff.assign({ userId: 'nobody', propertyId });
 
     const nobody = signedIn(memberAs(org, ALL, 'nobody'));
@@ -144,17 +148,42 @@ describe('PMS roles decide what a member may do', () => {
     });
   });
 
-  it('keeps an API key to the rights its token carries', async () => {
+  it('limits an agent acting for a member to what both its key and their PMS role allow', async () => {
     const { org, bar, restaurant } = await restaurants();
 
-    const key = (permissions: string[]) =>
-      signedIn({ ...memberAs(org, permissions, 'script'), agentKeyId: 'key-1' });
+    const key = (permissions: string[], userId = 'script') =>
+      signedIn({ ...memberAs(org, permissions, userId), agentKeyId: 'key-1' });
 
-    await expect(key(POS).check.pay(cash(bar.check.id))).resolves.toMatchObject({
-      status: 'closed',
-    });
+    await givePmsRole(org, 'script', POS);
+
     await expect(
       key(['pms.check.view', 'pms.check.work']).check.pay(cash(restaurant.check.id)),
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED', data: { permission: 'pms.check.pay' } });
+    await expect(key(POS).check.pay(cash(bar.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+
+    await givePmsRole(org, 'script', ['pms.check.view', 'pms.check.work']);
+
+    await expect(key(POS).check.pay(cash(restaurant.check.id))).rejects.toMatchObject({
+      code: 'NOT_ALLOWED',
+      data: { permission: 'pms.check.pay' },
+    });
+
+    // Acting for core's owner, or as the organisation's key, the key's token is what counts.
+    addMember(org, 'boss', 'owner');
+
+    await expect(key(POS, 'boss').check.pay(cash(restaurant.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
+  });
+
+  it('keeps an organisation’s API key, which acts for no member, to its token', async () => {
+    const { org, restaurant } = await restaurants();
+    const orgKey = signedIn(memberAs(org, [...POS, 'pms.property.all'], 'key-maker', 'api_key'));
+
+    await expect(orgKey.check.pay(cash(restaurant.check.id))).resolves.toMatchObject({
+      status: 'closed',
+    });
   });
 });

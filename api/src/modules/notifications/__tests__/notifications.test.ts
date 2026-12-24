@@ -40,9 +40,10 @@ const team = async (org: string) => {
   addMember(org, ids.admin, 'admin');
   addMember(org, ids.desk);
   addMember(org, ids.maid, 'member', true, [PERMISSIONS.housekeepingWork]);
-  await givePmsRole(org, ids.maid, [PERMISSIONS.housekeepingWork]);
+  // Given before the hotel is made, so to every property.
+  await givePmsRole(org, ids.maid, [PERMISSIONS.housekeepingWork, PERMISSIONS.propertyAll]);
   addMember(org, ids.technician, 'member', true, [PERMISSIONS.maintenanceWork]);
-  await givePmsRole(org, ids.technician, [PERMISSIONS.maintenanceWork]);
+  await givePmsRole(org, ids.technician, [PERMISSIONS.maintenanceWork, PERMISSIONS.propertyAll]);
   addMember(org, `gone-${org}`, 'admin', false);
 
   return ids;

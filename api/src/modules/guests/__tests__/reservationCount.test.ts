@@ -40,7 +40,7 @@ describe('guests by reservations made', () => {
   });
 
   it('requires permission to see reservations', async () => {
-    const client = clientAs(newOrg(), [PERMISSIONS.guestView]);
+    const client = clientAs(newOrg(), [PERMISSIONS.guestView, PERMISSIONS.propertyAll]);
 
     await expect(client.guest.list({ filter: reservationCount('gte', 5) })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',
@@ -126,7 +126,7 @@ describe('guests by reservations made', () => {
   });
 
   it('refuses document filters for a member without personal data access', async () => {
-    const reader = clientAs(newOrg(), [PERMISSIONS.guestView]);
+    const reader = clientAs(newOrg(), [PERMISSIONS.guestView, PERMISSIONS.propertyAll]);
 
     const filter = JSON.stringify({
       match: 'all',
