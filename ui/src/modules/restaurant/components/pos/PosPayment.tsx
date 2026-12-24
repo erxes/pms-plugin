@@ -1,10 +1,11 @@
 import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
@@ -94,13 +95,18 @@ const QrStage = ({
  * takes the payment at once. The check closes on its own folio, which closes once paid.
  */
 const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) => {
-  const { recorded, online } = usePaymentMethods(check.propertyId);
+  const { can } = useAccess();
+  const methodsOn = usePaymentMethods(check.propertyId);
+  // A QR payment is asked of the gateway on the folio, which takes the right to payments.
+  const online = methodsOn.online && can('pms.payment.manage');
 
   const gateways = useQuery(
-    orpc.payment.gateways.queryOptions({ input: { propertyId: check.propertyId } }),
+    orpc.payment.gateways.queryOptions({
+      input: online && can('pms.property.view') ? { propertyId: check.propertyId } : skipToken,
+    }),
   );
 
-  const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
+  const methods: Method[] = [...methodsOn.recorded, ...(online ? ['invoice' as const] : [])];
   const payment = usePayCheck(check);
 
   if (payment.paid) {

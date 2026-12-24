@@ -15,9 +15,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { NavLabel } from './NavLabel.tsx';
 import { z } from 'zod';
 import type { Outputs } from '~/lib/api.ts';
-import { MTO_ACCESS, useAccess } from '~/lib/access.tsx';
+import { MTO_ACCESS, SHIFTS_ACCESS, useAccess } from '~/lib/access.tsx';
 import { PROPERTY_QUERY, propertySearch, useProperty, useWorkplace } from '~/lib/property.tsx';
-import { useSettings } from '~/lib/settings.ts';
+import { useTillSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import {
   MTO_REGISTRATION,
@@ -174,7 +174,8 @@ export const PmsSidebar = () => {
   const { can, error, loading, mtoConnected } = useAccess();
   const waiting = useWaiting();
   const page = usePageLinks();
-  const settings = useSettings(useWorkplace().propertyId).data;
+  const { propertyId } = useWorkplace();
+  const settings = useTillSettings(can(SHIFTS_ACCESS) ? propertyId : undefined).data;
 
   if (loading) {
     return (

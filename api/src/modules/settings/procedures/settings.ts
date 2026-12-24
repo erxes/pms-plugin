@@ -17,6 +17,7 @@ import { readLink } from '#/modules/mto/services/link.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { till } from './till.ts';
 import { refuseOpenShifts } from '#/modules/shifts/services/shifts.ts';
 import {
   CancellationPolicy,
@@ -261,4 +262,4 @@ const me = signedIn
     };
   });
 
-export const settingsProcedures = { get, update, usage, me };
+export const settingsProcedures = { get, till, update, usage, me };

@@ -151,7 +151,7 @@ export const PosTicket = ({
         <CheckoutActions
           check={check}
           busy={busy || send.isPending}
-          canPay={can('pms.payment.manage')}
+          canPay={can('pms.check.pay')}
           actions={actions}
           pay={pay}
           onSend={() => send.mutate({ id: check.id })}

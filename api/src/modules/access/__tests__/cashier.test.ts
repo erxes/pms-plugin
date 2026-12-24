@@ -169,6 +169,47 @@ describe('PMS roles decide what a member may do', () => {
     );
   });
 
+  it('serves a cashier what the till goes by, but not the hotel’s settings', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const cashierRole = (await owner.role.list()).items.find(
+      (role) => role.presetKey === 'cashier',
+    );
+
+    await owner.settings.update({ propertyId, paymentMethods: ['cash'], cashShifts: true });
+    await owner.staff.assign({
+      userId: 'cashier',
+      propertyId,
+      roleId: cashierRole?.id ?? '',
+      outletIds: [restaurant.outlet.id],
+    });
+
+    const cashier = signedIn(memberAs(org, [], 'cashier'));
+
+    await expect(cashier.settings.till({ propertyId })).resolves.toEqual({
+      paymentMethods: ['cash'],
+      cashShifts: true,
+      cashCurrencies: [],
+    });
+    await expect(cashier.settings.get({ propertyId })).rejects.toMatchObject(
+      refusedFor(PERMISSIONS.view),
+    );
+    await expect(cashier.member.list({ ids: ['cashier'] })).resolves.toMatchObject({
+      items: [{ id: 'cashier' }],
+    });
+
+    const ask = (checkId: string) =>
+      cashier.approval.request({
+        requestId: crypto.randomUUID(),
+        propertyId,
+        reason: 'Буруу захиалга',
+        action: { type: 'check.void', checkId },
+      });
+
+    await expect(ask(restaurant.check.id)).resolves.toMatchObject({ status: 'pending' });
+    await expect(ask(bar.check.id)).rejects.toMatchObject({ code: 'NOT_IN_OUTLET' });
+  });
+
   it('lets a member ask to void or discount a check only at the outlet they work at', async () => {
     const { org, owner, propertyId, restaurant, bar } = await restaurants();
 

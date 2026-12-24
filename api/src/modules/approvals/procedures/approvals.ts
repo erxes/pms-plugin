@@ -96,7 +96,8 @@ const get = readsCore(PERMISSIONS.view)
     };
   });
 
-const request = writes(PERMISSIONS.view)
+// Each action checks its own right (`targetRevision`); this only lets the till's staff ask too.
+const request = writes([PERMISSIONS.view, PERMISSIONS.checkWork])
   .use(inProperty())
   .route({
     summary:

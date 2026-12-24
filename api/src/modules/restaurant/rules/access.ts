@@ -9,3 +9,12 @@ export const POS_READS = [
   PERMISSIONS.checkWork,
   PERMISSIONS.kitchenWork,
 ] as const;
+
+/** POS_READS, or any other work of the till: its checks, table bookings and cash shifts. */
+export const TILL_READS = [
+  ...POS_READS,
+  PERMISSIONS.checkView,
+  PERMISSIONS.tableBookingView,
+  PERMISSIONS.shiftWork,
+  PERMISSIONS.shiftManage,
+] as const;
