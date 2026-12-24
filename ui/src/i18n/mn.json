@@ -2801,5 +2801,17 @@
   "restaurant-none-last-week-so-far": "Өнгөрсөн долоо хоногийн мөн өдөр энэ цаг хүртэл байхгүй",
   "restaurant-voids-discounts": "Цуцлалт ба хөнгөлөлт",
   "restaurant-report-link": "Рестораны тайлан",
-  "restaurant-nothing-off": "Чекээс юу ч хасагдаагүй"
+  "restaurant-nothing-off": "Чекээс юу ч хасагдаагүй",
+  "Accounting": "Нягтлан бодох",
+  "Refused postings": "Татгалзсан бичилт",
+  "Open in Accounting": "Нягтлан бодохоос нээх",
+  "Version": "Хувилбар",
+  "posting-sale": "Борлуулалт",
+  "posting-advance-in": "Орлого",
+  "posting-advance-out": "Зарлага",
+  "posting-folio-day": "Өдрийн борлуулалт",
+  "posting-folio-payment": "Төлбөр",
+  "posting-folio-refund": "Буцаан олголт",
+  "no-refused-postings": "Татгалзсан бичилт алга",
+  "no-refused-postings-hint": "Нягтлан бодох хүлээж авч чадаагүй төлбөр тооцоо, төлбөр, буцаан олголт шалтгааныхаа хамт энд харагдана."
 }

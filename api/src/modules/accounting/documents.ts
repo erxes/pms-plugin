@@ -45,16 +45,18 @@ export const postingHeader = (
 
 const saleLine = (item: Charge, currency: string) => {
   const amount = majorAmount(item.amount, currency);
+  const kind = item.sourceType === SYSTEM_SOURCES.checkLine ? 'restaurant' : item.kind;
 
   return {
-    kind: item.sourceType === SYSTEM_SOURCES.checkLine ? 'restaurant' : item.kind,
+    kind,
     productId: item.kind === 'service' ? item.productId : null,
     count: item.quantity,
     unitPrice: Math.max(0, amount) / item.quantity,
     discount: Math.max(0, -amount),
     amount,
     hasVat: item.taxAmount !== 0,
-    hasCtax: item.taxAmount !== 0,
+    // City tax is on lodging alone; VAT is on every taxed line.
+    hasCtax: kind === 'room' && item.taxAmount !== 0,
     // Goods sell at the place they left, both fields as one pair; the rest takes the rule's.
     ...(item.goods ? { branchId: item.branchId, departmentId: item.departmentId } : {}),
   };
@@ -166,7 +168,8 @@ export const paymentsOf = (
         document: {
           ...header,
           currency: paid.currency,
-          date: payment.updatedAt.toISOString(),
+          // A refund from before `refundedAt` was kept takes the payment's last change.
+          date: (payment.refundedAt ?? payment.updatedAt).toISOString(),
           payments: money(refunded, paid.currency),
         },
       });

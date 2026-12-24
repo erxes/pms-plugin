@@ -137,6 +137,8 @@ export const folioPayments = table(
     amount: money().notNull(),
     paidAmount: money().notNull().default(0),
     refundedAmount: money().notNull().default(0),
+    /** When money last went back, which dates its accounting voucher. */
+    refundedAt: timestamp({ withTimezone: true }),
     status: text({ enum: PAYMENT_STATUSES }).notNull().default('pending'),
     idempotencyKey: text(),
     createdBy: text().notNull(),

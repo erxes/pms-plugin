@@ -210,12 +210,12 @@ export const manifest = {
     {
       name: ACCOUNTING_POST_JOB,
       cron: '* * * * *',
-      retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+      retry: { attempts: 25, delay: 30, maxDelay: 21_600 },
     },
     {
       name: ACCOUNTING_BACKFILL_JOB,
       onInstall: true,
-      retry: { attempts: 10, delay: 30, maxDelay: 3600 },
+      retry: { attempts: 25, delay: 30, maxDelay: 21_600 },
     },
     // Retried for about a day while core can't be reached.
     { name: STOCK_SYNC_JOB, retry: { attempts: 25, delay: 30, maxDelay: 21_600 } },

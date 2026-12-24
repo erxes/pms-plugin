@@ -128,6 +128,7 @@ export const syncInvoice = async (
         status: invoice.status,
         paidAmount: SETTLED.includes(invoice.status) ? (invoice.paidAmount ?? 0) : 0,
         refundedAmount: invoice.refundedAmount,
+        refundedAt: invoice.refundedAmount > before.refundedAmount ? new Date() : undefined,
       })
       .where(eq(folioPayments.id, before.id))
       .returning(paymentColumns);

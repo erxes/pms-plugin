@@ -246,6 +246,7 @@ export const refundPayment = async (
     .update(folioPayments)
     .set({
       refundedAmount,
+      refundedAt: new Date(),
       foreignRefunded: share.foreignRefunded,
       status: refundedAmount === payment.paidAmount ? 'refunded' : 'paid',
     })
