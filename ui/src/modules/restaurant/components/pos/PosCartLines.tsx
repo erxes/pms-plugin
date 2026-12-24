@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import type { CheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
+import { isSoldOut, useStockLeft } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { isPending, LINE_QUANTITY_MAX } from '@/restaurant/utils/checkLines.ts';
 import { PosLineEditor } from './PosLineEditor.tsx';
@@ -41,10 +42,12 @@ const LineState = ({ status }: { status: LineShown }) => {
 const Quantity = ({
   line,
   disabled,
+  soldOut,
   change,
 }: {
   line: CheckLine;
   disabled: boolean;
+  soldOut: boolean;
   change: (id: string, quantity: number) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -69,7 +72,7 @@ const Quantity = ({
         size="icon"
         variant="outline"
         aria-label={t('One more')}
-        disabled={disabled || line.quantity >= LINE_QUANTITY_MAX}
+        disabled={disabled || soldOut || line.quantity >= LINE_QUANTITY_MAX}
         onClick={() => change(line.id, line.quantity + 1)}
       >
         <IconPlus />
@@ -94,6 +97,7 @@ export const PosCartLines = ({
 }) => {
   const { t } = useTranslation('pms');
   const [open, setOpen] = useState('');
+  const leftOf = useStockLeft(edits ? check.outletId : '');
 
   if (!check.lines.length) {
     return (
@@ -135,7 +139,12 @@ export const PosCartLines = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <LineState status={check.status === 'voided' ? 'voided' : line.status} />
               {line.status === 'new' && edits ? (
-                <Quantity line={line} disabled={pending} change={edits.setQuantity} />
+                <Quantity
+                  line={line}
+                  disabled={pending}
+                  soldOut={isSoldOut(leftOf(line.itemId))}
+                  change={edits.setQuantity}
+                />
               ) : (
                 <span className="text-sm text-muted-foreground tabular-nums">
                   × {line.quantity}

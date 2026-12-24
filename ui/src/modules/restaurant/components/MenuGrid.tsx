@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { imageUrl } from '@/services/utils/serviceImages.ts';
-import { useCategories } from '@/restaurant/hooks/useRestaurant.ts';
+import { isSoldOut, type LeftOf, useCategories } from '@/restaurant/hooks/useRestaurant.ts';
 import type { OutletItem } from '@/restaurant/types.ts';
 
 const ALL = 'all';
@@ -41,6 +41,25 @@ export const useSections = (items: OutletItem[]) => {
   };
 };
 
+/** From here down the tile warns that the goods run out. */
+const FEW = 5;
+
+const StockLeft = ({ left }: { left: number }) => {
+  const { t } = useTranslation('pms');
+
+  if (isSoldOut(left)) {
+    return <span className="font-medium text-destructive-text">{t('Out of stock')}</span>;
+  }
+
+  return (
+    <span
+      className={cn('tabular-nums', left <= FEW ? 'text-warning-text' : 'text-muted-foreground')}
+    >
+      {t('{{number}} left', { number: Math.floor(left) })}
+    </span>
+  );
+};
+
 /**
  * A dish or drink to tap: its picture, name and price. It stays small so a busy menu fits on one
  * screen, and the price is bold because it is what the waiter reads back.
@@ -50,11 +69,14 @@ export const MenuTile = ({
   disabled = false,
   onPick,
   ordered = 0,
+  left,
 }: {
   item: OutletItem;
   disabled?: boolean;
   onPick: () => void;
   ordered?: number;
+  /** What the outlet can still sell, for goods: sold out can't be picked. */
+  left?: number;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -65,7 +87,7 @@ export const MenuTile = ({
         'relative flex flex-col overflow-hidden rounded-lg border bg-background text-left text-sm transition-colors hover:border-primary/40 hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none active:bg-accent disabled:opacity-50',
         ordered > 0 && 'border-primary',
       )}
-      disabled={disabled}
+      disabled={disabled || isSoldOut(left)}
       onClick={onPick}
     >
       {ordered > 0 && (
@@ -99,6 +121,7 @@ export const MenuTile = ({
               <Minutes count={item.prepMinutes} />
             </span>
           ) : null}
+          {left !== undefined && <StockLeft left={left} />}
         </span>
       </span>
     </button>
@@ -108,10 +131,12 @@ export const MenuTile = ({
 /** The menu by category, a tile per dish or drink with its picture: a tap picks it. */
 export const MenuGrid = ({
   items,
+  leftOf,
   disabled,
   onPick,
 }: {
   items: OutletItem[];
+  leftOf: LeftOf;
   disabled: boolean;
   onPick: (item: OutletItem) => void;
 }) => {
@@ -141,7 +166,13 @@ export const MenuGrid = ({
       )}
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-4">
         {shown.map((item) => (
-          <MenuTile key={item.id} item={item} disabled={disabled} onPick={() => onPick(item)} />
+          <MenuTile
+            key={item.id}
+            item={item}
+            left={leftOf(item.id)}
+            disabled={disabled}
+            onPick={() => onPick(item)}
+          />
         ))}
       </div>
     </div>

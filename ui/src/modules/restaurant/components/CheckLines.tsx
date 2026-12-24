@@ -15,7 +15,7 @@ import { DetailSection } from '~/components/Panel.tsx';
 import { RecordRows } from '~/components/RecordRows.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
-import { useMenu } from '@/restaurant/hooks/useRestaurant.ts';
+import { isSoldOut, useMenu, useStockLeft } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { LINE_QUANTITY_MAX } from '@/restaurant/utils/checkLines.ts';
 import { MenuGrid } from './MenuGrid.tsx';
@@ -25,10 +25,12 @@ const LineRow = ({
   line,
   currency,
   editable,
+  soldOut,
 }: {
   line: CheckLine;
   currency: string;
   editable: boolean;
+  soldOut: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const after = useAfterChange();
@@ -61,7 +63,7 @@ const LineRow = ({
             variant="ghost"
             size="icon"
             aria-label={t('One more')}
-            disabled={busy || line.quantity >= LINE_QUANTITY_MAX}
+            disabled={busy || soldOut || line.quantity >= LINE_QUANTITY_MAX}
             onClick={() => setQuantity(line.quantity + 1)}
           >
             <IconPlus />
@@ -88,6 +90,7 @@ const LineRow = ({
 
 export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: boolean }) => {
   const { t } = useTranslation('pms');
+  const leftOf = useStockLeft(editable ? check.outletId : '');
 
   return (
     <DetailSection title={t('On the check')}>
@@ -105,6 +108,7 @@ export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: 
             key={line.id}
             line={line}
             currency={check.currency}
+            soldOut={isSoldOut(leftOf(line.itemId))}
             // A line the kitchen has comes off on the POS, with a reason.
             editable={editable && line.status === 'new'}
           />
@@ -125,6 +129,7 @@ export const CheckLines = ({ check, editable }: { check: CheckRecord; editable: 
 export const CheckMenu = ({ check }: { check: CheckRecord }) => {
   const { t } = useTranslation('pms');
   const menu = useMenu(check.outletId, true);
+  const leftOf = useStockLeft(check.outletId);
   const add = useMutation(orpc.check.addLine.mutationOptions(useAfterChange()));
   const items = menu.data ?? [];
 
@@ -137,6 +142,7 @@ export const CheckMenu = ({ check }: { check: CheckRecord }) => {
           <li className="p-1">
             <MenuGrid
               items={items}
+              leftOf={leftOf}
               disabled={add.isPending}
               onPick={(item) => add.mutate({ checkId: check.id, itemId: item.id })}
             />

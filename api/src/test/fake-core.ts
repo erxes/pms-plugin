@@ -9,7 +9,7 @@ import { fakeRecordPayment } from './fake-recorded.ts';
 import { fakeRefund } from './fake-refunds.ts';
 import { teamFor } from './fake-team.ts';
 import { fakePortals } from './fake-portals.ts';
-import { fakeStockMoves } from './fake-stock.ts';
+import { fakeProductInventories, fakeStockMoves } from './fake-stock.ts';
 import { fakeVault, reportIntegration } from './fake-vault.ts';
 import { assertUp, changed, dataOf, missing, now, type OrgData, whileUp } from './fake-org-data.ts';
 
@@ -285,6 +285,7 @@ export const fakeCore = {
       customers: customers(data),
       products: products(data),
       stockMoves: fakeStockMoves(org),
+      productInventories: fakeProductInventories(org),
       productCategories: {
         list: async () => ({ data: [...data.categoryNames].map(([id, name]) => ({ id, name })) }),
       },
