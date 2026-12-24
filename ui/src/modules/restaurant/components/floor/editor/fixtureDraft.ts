@@ -1,5 +1,6 @@
 import type { Fixture, FixtureKind } from '@/restaurant/types.ts';
-import { clamp, type Draft } from './draft.ts';
+import { onPlan } from './box.ts';
+import type { Draft } from './draft.ts';
 
 /** Width and depth a new fixture starts with, and its colour. */
 const FIXTURE_SIZES = {
@@ -19,29 +20,11 @@ const FIXTURE_SIZES = {
   text: [8, 2, 'neutral'],
 } as const satisfies Record<FixtureKind, readonly [number, number, Fixture['tone']]>;
 
-/** A fixture where it can stand: whole units on the plan, turned 0–359°. */
-export const placedFixture = (
-  fixture: Fixture,
-  plan: { width: number; depth: number },
-): Fixture => {
-  const width = clamp(fixture.width, 1, plan.width);
-  const height = clamp(fixture.height, 1, plan.depth);
-
-  return {
-    ...fixture,
-    width,
-    height,
-    x: clamp(fixture.x, 0, plan.width - width),
-    y: clamp(fixture.y, 0, plan.depth - height),
-    rotation: ((fixture.rotation % 360) + 360) % 360,
-  };
-};
-
 /** A new fixture in the plan's middle, at its kind's usual size and colour. */
 export const newFixture = (kind: FixtureKind, draft: Draft): Fixture => {
   const [width, height, tone] = FIXTURE_SIZES[kind];
 
-  return placedFixture(
+  return onPlan(
     {
       id: crypto.randomUUID().slice(0, 12),
       kind,

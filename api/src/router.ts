@@ -36,6 +36,7 @@ import {
   remove as removeProperty,
 } from '#/modules/properties/procedures/remove.ts';
 import { roomTypeProcedures } from '#/modules/properties/procedures/roomTypes.ts';
+import { sitePlanProcedures } from '#/modules/sitePlan/procedures/sitePlan.ts';
 import { ratePlanProcedures } from '#/modules/rates/procedures/plans.ts';
 import { restrictionProcedures } from '#/modules/rates/procedures/restrictions.ts';
 import { rateProcedures } from '#/modules/rates/procedures/rules.ts';
@@ -101,6 +102,7 @@ export const router = {
     remove: removeRoom,
     removeMany: removeRooms,
   },
+  sitePlan: sitePlanProcedures,
   ratePlan: ratePlanProcedures,
   rate: rateProcedures,
   restriction: restrictionProcedures,

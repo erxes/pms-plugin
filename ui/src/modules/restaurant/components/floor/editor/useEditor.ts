@@ -18,14 +18,15 @@ import {
   newTable,
   outsideOf,
   placed,
-  planSize,
   problemOf,
   scaledOutline,
   snapped,
   type TableKind,
   withCorner,
 } from './draft.ts';
-import { newFixture, placedFixture } from './fixtureDraft.ts';
+import { onPlan, planSize } from './box.ts';
+import { newFixture } from './fixtureDraft.ts';
+import { useView } from './useView.ts';
 
 export type Selection =
   | { kind: 'table'; key: string }
@@ -42,38 +43,6 @@ const fitOf = (draft: Draft): View =>
     ],
     2,
   );
-
-/** Zooming stops at a seventh and at twice the fitted view. */
-const ZOOM = { min: 0.15, max: 2 };
-
-/** The part of the plan the canvas shows: the whole plan, until the member zooms or pans. */
-const useView = (fit: View) => {
-  const [zoomed, setZoomed] = useState<View | null>(null);
-  const view = zoomed ?? fit;
-
-  const zoomAt = (factor: number, at: Point) => {
-    const now = view.width / fit.width;
-    const next = Math.min(ZOOM.max, Math.max(ZOOM.min, now * factor));
-    const scale = next / now;
-
-    setZoomed({
-      x: at.x - (at.x - view.x) * scale,
-      y: at.y - (at.y - view.y) * scale,
-      width: view.width * scale,
-      height: view.height * scale,
-    });
-  };
-
-  return {
-    view,
-    zoomAt,
-    zoomBy: (factor: number) =>
-      zoomAt(factor, { x: view.x + view.width / 2, y: view.y + view.height / 2 }),
-    panTo: setZoomed,
-    fit: () => setZoomed(null),
-    fitted: zoomed === null,
-  };
-};
 
 type Update = (change: (current: Draft) => Draft) => void;
 
@@ -111,7 +80,7 @@ const fixtureChanges = (draft: Draft, update: Update, select: Select) => ({
     update((current) => ({
       ...current,
       fixtures: current.fixtures.map((each) =>
-        each.id === fixture.id ? placedFixture(fixture, current) : each,
+        each.id === fixture.id ? onPlan(fixture, current) : each,
       ),
     })),
 
@@ -123,7 +92,7 @@ const fixtureChanges = (draft: Draft, update: Update, select: Select) => ({
   },
 
   copyFixture: (fixture: Fixture) => {
-    const copy = placedFixture(
+    const copy = onPlan(
       { ...fixture, id: crypto.randomUUID().slice(0, 12), x: fixture.x + 2, y: fixture.y + 2 },
       draft,
     );

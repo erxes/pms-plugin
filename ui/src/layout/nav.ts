@@ -14,6 +14,7 @@ import {
   IconDoor,
   IconFileCertificate,
   IconLayoutDashboard,
+  IconMap2,
   IconMoonStars,
   IconPlugConnected,
   IconReceipt,
@@ -31,7 +32,7 @@ import {
   SHIFTS_ACCESS,
   type Need,
 } from '~/lib/access.tsx';
-import type { Outputs } from '~/lib/api.ts';
+import type { Outputs, Property } from '~/lib/api.ts';
 
 type Count = keyof Outputs['waiting']['counts'];
 
@@ -45,6 +46,8 @@ export interface NavLink {
   count?: Count;
   /** The property setting that turns the page on; hidden while it is off. */
   setting?: 'cashShifts';
+  /** The kinds of property the page is for; every kind when left out. */
+  propertyTypes?: Property['type'][];
 }
 
 /** A row that folds open to related pages, as core's Contacts › Leads does. */
@@ -75,6 +78,13 @@ export const NAV_ENTRIES: (NavLink | NavFold)[] = [
   { name: 'Approvals', path: 'approvals', icon: IconShieldCheck, action: APPROVALS_ACCESS },
   { name: 'Night audit', path: 'night-audit', icon: IconMoonStars, action: 'pms.day.close' },
   { name: 'Calendar', path: 'calendar', icon: IconCalendar, action: DESK },
+  {
+    name: 'Site plan',
+    path: 'site-plan',
+    icon: IconMap2,
+    action: DESK,
+    propertyTypes: ['resort', 'camp'],
+  },
   { name: 'Reservations', path: 'reservations', icon: IconCalendarEvent, action: DESK },
   { name: 'Guests', path: 'guests', icon: IconUsers, action: 'pms.guest.view' },
   {

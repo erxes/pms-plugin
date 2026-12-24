@@ -211,6 +211,16 @@ export const ROUTES: { path: string; action: Need; Component: ComponentType }[] 
     Component: recordPage(RECORDS.hall.type),
   },
   {
+    path: 'site-plan',
+    action: ['pms.reservation.view', 'pms.property.view'],
+    Component: page(() => import('@/sitePlan/pages/SitePlanPage.tsx'), 'SitePlanPage'),
+  },
+  {
+    path: 'site-plans/:id',
+    action: 'pms.room.manage',
+    Component: page(() => import('@/sitePlan/pages/SiteEditorPage.tsx'), 'SiteEditorPage'),
+  },
+  {
     path: 'halls/:id',
     action: 'pms.property.view',
     Component: page(() => import('@/restaurant/pages/HallEditorPage.tsx'), 'HallEditorPage'),

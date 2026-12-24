@@ -9,6 +9,7 @@ import {
   tableInRoom,
 } from '@pms/api/outline';
 import type { Fixture, Floor } from '@/restaurant/types.ts';
+import { clamp, onPlan, type PlanSize, whole } from './box.ts';
 
 export type TableKind = Floor['tables'][number]['kind'];
 
@@ -49,9 +50,6 @@ export interface Draft {
 export const cornersOf = (points: Point[]): DraftCorner[] =>
   points.map(({ x, y }) => ({ key: crypto.randomUUID(), x, y }));
 
-/** The API's limit on the plan's sides and a table's place, in grid units. */
-export const MAX_UNITS = 200;
-
 export const draftOf = (floor: Floor): Draft => ({
   name: floor.name,
   bookable: floor.bookable,
@@ -74,40 +72,14 @@ export const draftOf = (floor: Floor): Draft => ({
   })),
 });
 
-export const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, Number.isFinite(value) ? value : min));
-
-/** A table as the API takes it: whole units, on the plan, turned 0–359°. */
-export const placed = (table: DraftTable, plan: { width: number; depth: number }) => {
-  const width = clamp(table.width, 1, plan.width);
-  const height = clamp(table.height, 1, plan.depth);
-
-  // Free while drawn, so a drag follows the pointer; whole units once saved (`layoutOf`).
-  return {
-    ...table,
-    width,
-    height,
-    x: clamp(table.x, 0, plan.width - width),
-    y: clamp(table.y, 0, plan.depth - height),
-    rotation: ((table.rotation % 360) + 360) % 360,
-    seats: clamp(Math.round(table.seats), 1, 100),
-  };
-};
-
-/** A box in whole grid units and degrees, as the API keeps it. */
-const whole = <T extends { x: number; y: number; width: number; height: number; rotation: number }>(
-  box: T,
-): T => ({
-  ...box,
-  x: Math.round(box.x),
-  y: Math.round(box.y),
-  width: Math.max(1, Math.round(box.width)),
-  height: Math.max(1, Math.round(box.height)),
-  rotation: Math.round(box.rotation) % 360,
+/** A table where it can stand, with the seats the API takes. */
+export const placed = (table: DraftTable, plan: PlanSize): DraftTable => ({
+  ...onPlan(table, plan),
+  seats: clamp(Math.round(table.seats), 1, 100),
 });
 
 /** A corner where it can stand: on a whole grid point of the plan. */
-export const snapped = (point: Point, plan: { width: number; depth: number }): Point => ({
+export const snapped = (point: Point, plan: PlanSize): Point => ({
   x: clamp(Math.round(point.x), 0, plan.width),
   y: clamp(Math.round(point.y), 0, plan.depth),
 });
@@ -140,9 +112,6 @@ export const scaledOutline = (
     ? merged.slice(0, -1)
     : merged;
 };
-
-/** The plan's size as typed, a whole number of units the API takes. */
-export const planSize = (value: number) => clamp(Math.round(value), 1, MAX_UNITS);
 
 /** The walls' corners as the API takes them. */
 const pointsOf = (outline: DraftCorner[]): Point[] => outline.map(({ x, y }) => ({ x, y }));
@@ -250,11 +219,13 @@ export const layoutOf = ({ id, version }: { id: string; version: number }, draft
   version,
   name: draft.name.trim(),
   bookable: draft.bookable,
-  fixtures: draft.fixtures.map((fixture) => whole({ ...fixture, label: fixture.label.trim() })),
+  fixtures: draft.fixtures.map((fixture) =>
+    whole({ ...fixture, label: fixture.label.trim() }, draft),
+  ),
   width: draft.width,
   depth: draft.depth,
   outline: pointsOf(draft.outline),
   tables: draft.tables.map(({ key: _key, ...table }) =>
-    whole({ ...table, name: table.name.trim() }),
+    whole({ ...table, name: table.name.trim() }, draft),
   ),
 });

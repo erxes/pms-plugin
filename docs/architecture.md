@@ -261,6 +261,10 @@ from core's plan with `access`.
   `outlet.addTables` puts a batch on a hall's free floor (`NO_ROOM`). A table's QR code opens `https://<website domain>/t/<table id>`. A check sits at one
   table or none and keeps its name. A table or hall is turned off once no open check sits there
   (`TABLE_IN_USE`) and no booking still to come holds it (`TABLE_TAKEN`). An outlet keeps the notes a waiter adds with a tap (`quickNotes`).
+- **Houses stand on a site plan.** A resort or camp has one plan of its land (`pms_site_plans`):
+  landmarks, and a place for each room (`pms_room_places`), a house or a ger. `sitePlan.save` saves
+  it whole and refuses one made from an older plan (`PLAN_CHANGED`). Drawing it is
+  `pms.room.manage`. A room with no place is listed below the plan; an archived room leaves it.
 - **A table booking holds tables at a time.** `pms_table_bookings` names tables of one hall, or the
   whole of a hall guests book whole (`bookable`), within the outlet's hours at the property's time
   zone (`SERVICE_CLOSED`). Two bookings that hold a table or the hall at once are refused
