@@ -8,7 +8,8 @@ import {
   Reconciliation as ReconciliationSchema,
 } from '#/db/schema/dayCloses.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
-import { SYSTEM_SOURCES } from '#/modules/folios/models/model.ts';
+import { addDays } from '#/lib/dates.ts';
+import { settledIn } from '#/modules/reports/queries/restaurant.ts';
 import { nightRate, stayedOn } from '../queries/nights.ts';
 import { endOf } from './checks.ts';
 
@@ -21,8 +22,6 @@ interface Scope {
 const Count = z.coerce.number().int();
 
 const Rooms = z.object({ nights: Count, expected: Count, posted: Count });
-
-const Restaurant = z.object({ checks: Count, toRooms: Count, billed: Count, paid: Count });
 
 const Payment = z.object({
   method: z.enum(FOLIO_PAYMENT_METHODS),
@@ -56,44 +55,9 @@ const roomsOf = (tx: Tx, { propertyId, day }: Scope) =>
       where r.property_id = ${propertyId} and ${stayedOn(day)}`,
   );
 
-/**
- * The restaurant checks closed in the day: their charges on guests' folios, their charges on a
- * bill of their own, and what those bills were paid.
- */
+/** The restaurant checks closed in the day, and whether they are paid, as the report counts them. */
 const restaurantOf = (tx: Tx, { propertyId, timezone, day }: Scope) =>
-  one(
-    tx,
-    Restaurant,
-    sql`
-      with closed as (
-        select c.id, c.folio_id, c.reservation_id from pms_checks c
-        where c.property_id = ${propertyId} and c.status = 'closed'
-          and c.closed_at >= (${day}::timestamp at time zone ${timezone})
-          and c.closed_at < ${endOf(timezone, day)}
-      ),
-      posted as (
-        select c.id, c.reservation_id, i.amount
-        from closed c
-        join pms_check_lines l on l.check_id = c.id
-        join pms_folio_items i on i.source_type = ${SYSTEM_SOURCES.checkLine}
-          and split_part(i.source_id, ':part:', 1) = l.id
-        where i.voided_at is null
-        union all
-        select c.id, c.reservation_id, i.amount
-        from closed c
-        join pms_folio_items i on i.source_type = ${SYSTEM_SOURCES.discount}
-          and split_part(i.source_id, ':part:', 1) = c.id
-        where i.voided_at is null
-      )
-      select
-        (select count(*) from closed) as checks,
-        (select coalesce(sum(amount), 0) from posted where reservation_id is not null) as "toRooms",
-        (select coalesce(sum(amount), 0) from posted where reservation_id is null) as billed,
-        (select coalesce(sum(p.paid_amount - p.refunded_amount), 0) from pms_folio_payments p
-          where p.status in ('paid', 'refunded') and p.folio_id in (
-            select folio_id from closed where reservation_id is null
-          )) as paid`,
-  );
+  settledIn(tx, { propertyId, timezone, from: day, end: addDays(day, 1), outletIds: null });
 
 /** The day's payments per method, and the part taken on a member's cash shift. */
 const paymentsOf = async (tx: Tx, { propertyId, timezone, day }: Scope) => {

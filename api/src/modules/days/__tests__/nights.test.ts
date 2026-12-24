@@ -1,6 +1,8 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vite-plus/test';
 import { withOrg } from '#/db/client.ts';
+import { inOrder } from '#/lib/sequence.ts';
+import { restaurant } from '#/modules/reports/__tests__/restaurantSetup.ts';
 import { clientAs, daysFromNow, NIGHT, newOrg } from '#/test/helpers.ts';
 import { nightHotel, unpostedNight } from './fixtures.ts';
 
@@ -170,5 +172,66 @@ describe("the day's restaurant sales", () => {
 
     expect(audit.reconciliation.restaurant).toMatchObject({ checks: 1, billed: 3_000_00 });
     expect(audit.figures.restaurant).toBe(3_000_00);
+  });
+});
+
+describe('a restaurant check split onto other folios', () => {
+  it('is paid once each folio is, as the restaurant report counts it', async () => {
+    const { org, client, propertyId, kitchen, soup, tea, bar, reservation } = await restaurant();
+
+    await client.settings.update({ propertyId, dayClosesAt: '00:00' });
+
+    const dinner = await client.check.open({ outletId: kitchen.id });
+    const drink = await client.check.open({ outletId: bar.id });
+
+    await client.check.addLine({ checkId: dinner.id, itemId: soup.id });
+    await client.check.addLine({ checkId: drink.id, itemId: tea.id });
+
+    const own = (await client.check.bill({ id: dinner.id })).folioId ?? '';
+    const other = (await client.check.bill({ id: drink.id })).folioId ?? '';
+    const room = (await client.reservation.get({ id: reservation.id })).folio.id;
+
+    await inOrder([other, room], async (toFolioId) => {
+      const [soupCharge] = (await client.folio.get({ id: own })).items;
+
+      await client.folio.transfer({
+        itemId: soupCharge?.id ?? '',
+        toFolioId,
+        amount: 3_000_00,
+        expectedAmount: soupCharge?.amount,
+      });
+    });
+    await client.payment.record({ folioId: own, method: 'cash', amount: 4_000_00 });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`
+        update pms_checks set created_at = created_at - interval '1 day',
+          closed_at = closed_at - interval '1 day'
+        where property_id = ${propertyId}`),
+    );
+
+    const unpaid = async () => {
+      const audit = await client.day.audit({ propertyId, day: yesterday });
+
+      return {
+        ...audit.reconciliation.restaurant,
+        gap: audit.exceptions.find(({ kind }) => kind === 'restaurant_unpaid')?.amount,
+      };
+    };
+
+    await expect(unpaid()).resolves.toEqual({
+      checks: 2,
+      toRooms: 3_000_00,
+      billed: 9_000_00,
+      paid: 4_000_00,
+      gap: -5_000_00,
+    });
+
+    await client.payment.record({ folioId: other, method: 'card', amount: 5_000_00 });
+
+    const paid = await unpaid();
+    const report = await client.report.restaurant({ propertyId, from: yesterday, to: yesterday });
+
+    expect(paid).toMatchObject({ billed: 9_000_00, paid: 9_000_00, gap: undefined });
+    expect(report.payments.reduce((sum, { amount }) => sum + amount, 0)).toBe(paid.paid);
   });
 });

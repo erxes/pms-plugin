@@ -197,40 +197,80 @@ const Payment = z.object({
 });
 
 /**
- * How the window's walk-in checks were paid: what their own folios took, and the walk-in folios a
- * part of their charges was split onto. A folio that also holds other charges gives the share its
- * checks' charges make of it, so no payment counts twice. A refund comes off the amount and is
+ * How the window's walk-in checks were paid, added after `endedChecks`: `walk_in_payments` has
+ * the payments of their own folios and of the walk-in folios a part of their charges was split
+ * onto, with `taken` (less what went back) and `returned`. A folio that also holds other charges
+ * gives the share its checks' charges make of it, so no payment counts twice. The restaurant
+ * report and the day close both read a check as paid by this.
+ */
+const walkInPayments = sql`
+  walk_in as (
+    select e.folio_id as id from ended e where e.status = 'closed' and e.reservation_id is null
+    union
+    select p.folio_id from posted p
+    join ended e on e.id = p.check_id and e.reservation_id is null
+    join pms_folios f on f.id = p.folio_id and f.reservation_id is null
+  ),
+  shares as (
+    select w.id, coalesce(
+      (select sum(p.amount) from posted p join ended e on e.id = p.check_id
+        where p.folio_id = w.id and e.reservation_id is null)::numeric / nullif(
+        (select sum(i.amount) from pms_folio_items i where i.folio_id = w.id and i.voided_at is null),
+        0),
+      1) as share
+    from walk_in w
+  ),
+  walk_in_payments as (
+    select p.method, (p.paid_amount - p.refunded_amount) * s.share as taken,
+      p.refunded_amount * s.share as returned
+    from pms_folio_payments p
+    join shares s on s.id = p.folio_id
+    where p.status in ('paid', 'refunded')
+  )`;
+
+/**
+ * What the window's walk-in checks were paid, by method. A refund comes off the amount and is
  * shown on its own. It counts on the day the check closed like every other figure here, so a
  * check billed at night and paid next morning stays with its sales.
  */
 export const paymentsIn = async (tx: Tx, window: Window) => {
   const { rows } = await tx.execute(sql`
-    with ${endedChecks(window)},
-    walk_in as (
-      select e.folio_id as id from ended e where e.status = 'closed' and e.reservation_id is null
-      union
-      select p.folio_id from posted p
-      join ended e on e.id = p.check_id and e.reservation_id is null
-      join pms_folios f on f.id = p.folio_id and f.reservation_id is null
-    ),
-    shares as (
-      select w.id, coalesce(
-        (select sum(p.amount) from posted p join ended e on e.id = p.check_id
-          where p.folio_id = w.id and e.reservation_id is null)::numeric / nullif(
-          (select sum(i.amount) from pms_folio_items i where i.folio_id = w.id and i.voided_at is null),
-          0),
-        1) as share
-      from walk_in w
-    )
-    select p.method, round(sum((p.paid_amount - p.refunded_amount) * s.share))::float8 as amount,
-      round(sum(p.refunded_amount * s.share))::float8 as refunded
-    from pms_folio_payments p
-    join shares s on s.id = p.folio_id
-    where p.status in ('paid', 'refunded')
-    group by p.method order by amount desc
+    with ${endedChecks(window)}, ${walkInPayments}
+    select method, round(sum(taken))::float8 as amount, round(sum(returned))::float8 as refunded
+    from walk_in_payments group by method order by amount desc
   `);
 
   return z.array(Payment).parse(rows);
+};
+
+const Settled = z.object({
+  checks: z.int(),
+  /** With tax, on guests' folios: checks charged to a room, and parts of others moved to one. */
+  toRooms: z.int(),
+  /** With tax, on walk-in folios. */
+  billed: z.int(),
+  /** What those walk-in folios took for it. */
+  paid: z.int(),
+});
+
+/** Whether the window's closed checks are paid: what they came to, with tax, and what was taken. */
+export const settledIn = async (tx: Tx, window: Window) => {
+  const { rows } = await tx.execute(sql`
+    with ${endedChecks(window)}, ${walkInPayments},
+    charges as (
+      select p.amount, e.reservation_id is not null or f.reservation_id is not null as to_room
+      from posted p
+      join ended e on e.id = p.check_id
+      join pms_folios f on f.id = p.folio_id
+    )
+    select
+      (select count(*) from ended where status = 'closed')::int as checks,
+      (select coalesce(sum(amount) filter (where to_room), 0) from charges)::float8 as "toRooms",
+      (select coalesce(sum(amount) filter (where not to_room), 0) from charges)::float8 as billed,
+      (select coalesce(round(sum(taken)), 0) from walk_in_payments)::float8 as paid
+  `);
+
+  return Settled.parse(rows[0]);
 };
 
 const RoomCharge = z.object({
