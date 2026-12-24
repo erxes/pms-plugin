@@ -1,4 +1,4 @@
-import { and, asc, eq, inArray, isNotNull } from 'drizzle-orm';
+import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import { recordAudit } from '#/db/outbox.ts';
@@ -11,9 +11,10 @@ import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '../scope.ts';
 
+/** Where a member works: one property, or every property when `propertyId` is null. */
 const Assignment = z.object({
   userId: z.string(),
-  propertyId: z.string(),
+  propertyId: z.string().nullable(),
   roleId: z.string().nullable(),
   outletIds: z.array(z.string()),
 });
@@ -28,18 +29,24 @@ const outletsOf = async (tx: Tx, userIds: string[]) => {
   return (userId: string) => rows.filter((row) => row.userId === userId).map((row) => row.outletId);
 };
 
-/** The outlets a member is to work at: each must be in `propertyId` (`NOT_FOUND` otherwise). */
+/**
+ * The outlets a member is to work at: each must be in `propertyId`, or in any property when it is
+ * null (`NOT_FOUND` otherwise).
+ */
 const outletsIn = async (tx: Tx, propertyId: string | null, outletIds: string[]) => {
   const wanted = [...new Set(outletIds)];
 
   if (!wanted.length) return wanted;
 
-  const there = propertyId
-    ? await tx
-        .select({ id: outlets.id })
-        .from(outlets)
-        .where(and(eq(outlets.propertyId, propertyId), inArray(outlets.id, wanted)))
-    : [];
+  const there = await tx
+    .select({ id: outlets.id })
+    .from(outlets)
+    .where(
+      and(
+        propertyId === null ? undefined : eq(outlets.propertyId, propertyId),
+        inArray(outlets.id, wanted),
+      ),
+    );
 
   for (const id of wanted)
     found(
@@ -53,13 +60,12 @@ const outletsIn = async (tx: Tx, propertyId: string | null, outletIds: string[])
 // Who works where is decided across every property, by a member who works in every one.
 const list = reads(PERMISSIONS.propertyManage)
   .use(acrossProperties)
-  .route({ summary: 'List the members who work in one property, with that property' })
+  .route({ summary: 'List the members PMS gives a place to work: a property or every one' })
   .output(z.object({ items: z.array(Assignment) }))
   .handler(async ({ context: { tx } }) => {
     const rows = await tx
       .select({ userId: staff.userId, propertyId: staff.propertyId, roleId: staff.roleId })
       .from(staff)
-      .where(isNotNull(staff.propertyId))
       .orderBy(asc(staff.userId));
 
     const outletIdsOf = await outletsOf(
@@ -68,9 +74,7 @@ const list = reads(PERMISSIONS.propertyManage)
     );
 
     return {
-      items: rows.flatMap(({ userId, propertyId, roleId }) =>
-        propertyId ? [{ userId, propertyId, roleId, outletIds: outletIdsOf(userId) }] : [],
-      ),
+      items: rows.map((row) => ({ ...row, outletIds: outletIdsOf(row.userId) })),
     };
   });
 
@@ -78,7 +82,7 @@ const assign = writes(PERMISSIONS.propertyManage)
   .use(acrossProperties)
   .route({
     summary:
-      'Set the one property a member works in, their PMS role and the outlets they work at (none: every outlet there), or take them off every property with null',
+      'Set where a member works (one property, or every property with null), their PMS role and the outlets they work at (none: every outlet there)',
   })
   .input(
     z.object({
@@ -88,14 +92,7 @@ const assign = writes(PERMISSIONS.propertyManage)
       outletIds: z.array(Id).max(100).optional(),
     }),
   )
-  .output(
-    z.object({
-      userId: z.string(),
-      propertyId: z.string().nullable(),
-      roleId: z.string().nullable(),
-      outletIds: z.array(z.string()),
-    }),
-  )
+  .output(Assignment)
   .handler(async ({ input, context: { member, tx } }) => {
     const { userId, propertyId } = input;
 
@@ -116,7 +113,7 @@ const assign = writes(PERMISSIONS.propertyManage)
 
     // Left out, the outlets stay while the member stays in the same property.
     const kept =
-      input.outletIds === undefined && propertyId !== null && current?.propertyId === propertyId
+      input.outletIds === undefined && current !== undefined && current.propertyId === propertyId
         ? (await outletsOf(tx, [userId]))(userId)
         : [];
 
@@ -125,17 +122,15 @@ const assign = writes(PERMISSIONS.propertyManage)
     await tx.delete(staffOutlets).where(eq(staffOutlets.userId, userId));
     await tx.delete(staff).where(eq(staff.userId, userId));
 
-    if (propertyId !== null) {
-      await tx.insert(staff).values({ orgId: member.orgId, userId, roleId, propertyId });
-    }
+    await tx.insert(staff).values({ orgId: member.orgId, userId, roleId, propertyId });
 
-    if (propertyId !== null && outletIds.length) {
+    if (outletIds.length) {
       await tx
         .insert(staffOutlets)
         .values(outletIds.map((outletId) => ({ orgId: member.orgId, userId, outletId })));
     }
 
-    const assigned = { userId, propertyId, roleId: propertyId === null ? null : roleId, outletIds };
+    const assigned = { userId, propertyId, roleId, outletIds };
 
     await recordAudit(tx, {
       orgId: member.orgId,
@@ -149,4 +144,24 @@ const assign = writes(PERMISSIONS.propertyManage)
     return assigned;
   });
 
-export const staffProcedures = { list, assign };
+const unassign = writes(PERMISSIONS.propertyManage)
+  .use(acrossProperties)
+  .route({ summary: 'Take a member off PMS: their place, PMS role and outlets' })
+  .input(z.object({ userId: Id }))
+  .output(z.object({ userId: z.string() }))
+  .handler(async ({ input: { userId }, context: { member, tx } }) => {
+    await tx.delete(staffOutlets).where(eq(staffOutlets.userId, userId));
+    await tx.delete(staff).where(eq(staff.userId, userId));
+
+    await recordAudit(tx, {
+      orgId: member.orgId,
+      userId: member.userId,
+      action: 'pms.staff.unassigned',
+      targetType: 'settings',
+      targetId: userId,
+    });
+
+    return { userId };
+  });
+
+export const staffProcedures = { list, assign, unassign };

@@ -42,11 +42,13 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 An organisation can run several properties. Every record a property owns carries its
 `property_id`, and a member works in one property or in all of them.
 
-- **Who works where.** Owners, admins and members with `pms.property.all` work in every property.
-  Anyone else works in the one property an every-property member assigned them to
-  (`pms_member_properties`, Settings › Staff, `staff.assign`). In an organisation with one active
-  property an unassigned member works there; once it has several, an unassigned member works
-  nowhere until assigned. `accessOf` in `api/src/modules/access/services/access.ts` decides it.
+- **Who works where.** Owners and admins work in every property. Anyone else works where their
+  `pms_staff` row says: one property, or every property when it names none (Settings › Staff,
+  `staff.assign`, `staff.unassign`). The row's PMS role (`pms_roles`, `role.*`) is their only
+  source of `pms.*` rights, and `pms_staff_outlets` limits their POS work to those outlets
+  (`inOutlet`, and `check.list` lists only theirs). A preset role is copied, not changed; a role
+  a member holds is not deleted (`ROLE_IN_USE`). `accessOf` in
+  `api/src/modules/access/services/access.ts` decides it.
 - **Every procedure names its property.** A guard from `api/src/modules/access/scope.ts` runs
   before input validation: `inProperty()` for the input's `propertyId`, `ofRecord(kind, key)` for
   the property of the record the input names (`ofNote` for notes, `ofSubject` for a note's

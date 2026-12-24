@@ -202,6 +202,21 @@ const OUTLET_OF = {
 };
 
 /**
+ * The outlets PMS limits a member's POS work to, or null when they work at every outlet of their
+ * properties: no outlet named, or core's owner or admin.
+ */
+export const outletsOf = async (tx: Tx, member: PluginMember) => {
+  if (MANAGERS.some((role) => role === member.role)) return null;
+
+  const named = await tx
+    .select({ outletId: staffOutlets.outletId })
+    .from(staffOutlets)
+    .where(eq(staffOutlets.userId, member.userId));
+
+  return named.length ? named.map((row) => row.outletId) : null;
+};
+
+/**
  * Lets a member work a POS record (`input[key]`, of `kind`) only at an outlet they work in. A
  * member PMS names outlets for works at those only (`NOT_IN_OUTLET`); one it names none for, and
  * core's owners and admins, work at every outlet of their properties. Goes after `ofRecord`,
@@ -209,22 +224,17 @@ const OUTLET_OF = {
  */
 export const inOutlet = (kind: keyof typeof OUTLET_OF, key = 'id') =>
   guard.middleware(async ({ context, next }, input: unknown) => {
-    const { member } = context;
+    await checked(context, async (tx) => {
+      const named = await outletsOf(tx, context.member);
 
-    if (!MANAGERS.some((role) => role === member.role)) {
-      await checked(context, async (tx) => {
-        const outletId = found(await OUTLET_OF[kind](tx, field(input, key, Id)), MISSING[kind]);
+      if (!named) return;
 
-        const named = await tx
-          .select({ outletId: staffOutlets.outletId })
-          .from(staffOutlets)
-          .where(eq(staffOutlets.userId, member.userId));
+      const outletId = found(await OUTLET_OF[kind](tx, field(input, key, Id)), MISSING[kind]);
 
-        if (named.length && !named.some((row) => row.outletId === outletId)) {
-          throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId });
-        }
-      });
-    }
+      if (!named.includes(outletId)) {
+        throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId });
+      }
+    });
 
     return next();
   });

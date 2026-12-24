@@ -85,6 +85,7 @@ export const StaffAssignments = () => {
 
   const { members, rows, properties, error, loading } = useStaff();
   const assign = useMutation(orpc.staff.assign.mutationOptions(useAfterChange()));
+  const unassign = useMutation(orpc.staff.unassign.mutationOptions(useAfterChange()));
 
   return (
     <Section
@@ -117,8 +118,12 @@ export const StaffAssignments = () => {
               key={row.userId}
               row={row}
               properties={properties}
-              disabled={readOnly || assign.isPending}
-              onAssign={(propertyId) => assign.mutate({ userId: row.userId, propertyId })}
+              disabled={readOnly || assign.isPending || unassign.isPending}
+              onAssign={(propertyId) =>
+                propertyId === null
+                  ? unassign.mutate({ userId: row.userId })
+                  : assign.mutate({ userId: row.userId, propertyId })
+              }
             />
           ))}
         </ul>

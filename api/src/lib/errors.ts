@@ -89,6 +89,8 @@ export const ERRORS = {
   DISCOUNT_TOO_BIG: { status: 400 },
   CURRENCY_MISMATCH: { status: 400, data: z.object({ currency: z.string() }) },
   CURRENCY_IN_USE: { status: 409, data: z.object({ currency: z.string() }) },
+  ROLE_IN_USE: { status: 409, data: z.object({ staff: z.int() }) },
+  PRESET_ROLE: { status: 409 },
   PROPERTY_IN_USE: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_HAS_HISTORY: { status: 409, data: z.object({ reservations: z.int() }) },
   PROPERTY_NOT_IMPORTED: {

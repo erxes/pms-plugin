@@ -37,6 +37,9 @@ const restaurants = async () => {
   };
 };
 
+const idsOf = async (list: Promise<{ items: { id: string }[] }>) =>
+  (await list).items.map(({ id }) => id);
+
 const cash = (id: string) => ({
   id,
   payments: [{ method: 'cash' as const, amount: 11_000_00 }],
@@ -95,6 +98,34 @@ describe('PMS roles decide what a member may do', () => {
       data: { outletId: bar.outlet.id },
     });
     await expect(owner.check.get({ id: bar.check.id })).resolves.toMatchObject({ status: 'open' });
+  });
+
+  it('lists a cashier only the checks of the outlets they work at', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const cashierRole = (await owner.role.list()).items.find(
+      (role) => role.presetKey === 'cashier',
+    );
+
+    await owner.staff.assign({
+      userId: 'cashier',
+      propertyId,
+      roleId: cashierRole?.id ?? '',
+      outletIds: [restaurant.outlet.id],
+    });
+
+    const cashier = signedIn(memberAs(org, [], 'cashier'));
+
+    await expect(idsOf(cashier.check.list({ propertyId, limit: 20 }))).resolves.toEqual([
+      restaurant.check.id,
+    ]);
+    await expect(
+      cashier.check.list({ propertyId, outletId: bar.outlet.id, limit: 20 }),
+    ).rejects.toMatchObject({ code: 'NOT_IN_OUTLET', data: { outletId: bar.outlet.id } });
+    await expect(idsOf(owner.check.list({ propertyId, limit: 20 }))).resolves.toEqual([
+      bar.check.id,
+      restaurant.check.id,
+    ]);
   });
 
   it('lets an owner pay at every outlet', async () => {

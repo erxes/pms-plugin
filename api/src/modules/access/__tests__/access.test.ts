@@ -107,7 +107,7 @@ describe('property access', () => {
 
   it('a property removal drops its assignments', async () => {
     const org = newOrg();
-    const owner = clientAs(org);
+    const owner = clientAs(org, ALL, `owner-${org}`, 'owner');
     const place = await hotel(owner);
     await staffIn(org, place.property.id, 'clerk');
 
