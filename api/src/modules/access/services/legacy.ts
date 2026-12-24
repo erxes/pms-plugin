@@ -4,7 +4,8 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { roleCutovers, roleImports, roles, staff } from '#/db/schema/staff.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { isManager } from '../rules/roles.ts';
-import { MEMBER_PAGE, onlyProperty } from './access.ts';
+import { MEMBER_PAGE } from './access.ts';
+import { workplaceOf } from './workplace.ts';
 
 const KNOWN: ReadonlySet<string> = new Set(Object.values(PERMISSIONS));
 
@@ -24,6 +25,20 @@ const importedRights = (granted: readonly string[]) => {
     !actions.includes(PERMISSIONS.checkPay);
 
   return paidChecks ? [...actions, PERMISSIONS.checkPay] : actions;
+};
+
+/**
+ * Marks the member imported, so neither the job nor their next request reads core's rights for
+ * them again. False when they were marked before.
+ */
+export const markImported = async (tx: Tx, orgId: string, userId: string) => {
+  const marked = await tx
+    .insert(roleImports)
+    .values({ orgId, userId })
+    .onConflictDoNothing()
+    .returning({ userId: roleImports.userId });
+
+  return marked.length > 0;
 };
 
 /** Whether the member's old rights are still to be imported, read before core is asked. */
@@ -69,28 +84,33 @@ export const coreUserOf = async (orgId: string, userId: string) => {
 const importedPlace = async (tx: Tx, userId: string, granted: readonly string[]) => {
   if (granted.includes(PERMISSIONS.propertyAll)) return { propertyId: null };
 
-  const [assigned] = await tx
-    .select({ propertyId: staff.propertyId })
-    .from(staff)
-    .where(eq(staff.userId, userId));
-
-  const propertyId = assigned?.propertyId ?? (await onlyProperty(tx));
+  const propertyId = await workplaceOf(tx, userId);
 
   return propertyId ? { propertyId } : null;
 };
 
+/** Makes the PMS role that holds a member's old rights: «<name> — шилжүүлсэн эрх». Its id. */
+export const importedRole = async (tx: Tx, orgId: string, name: string, permissions: string[]) => {
+  const [role] = await tx
+    .insert(roles)
+    .values({ orgId, name: `${name} — шилжүүлсэн эрх`, permissions })
+    .returning({ id: roles.id });
+
+  return role?.id ?? null;
+};
+
 /**
  * Builds, once, the PMS role of a member core made before the organisation's cutover from the
- * `pms.*` actions their core role gave them (`granted`): «<name> — шилжүүлсэн эрх», in the
- * property they worked in. The member is marked imported in the same transaction, so a second
- * import at the same time writes nothing. True when they are done: imported now or before, or
- * with nothing to import; false, and not marked, when they have rights but no place to hold them,
- * so they keep their old access and are tried again.
+ * `pms.*` actions their core role gave them (`granted`), in the property they worked in. A role
+ * PMS gave them already is left. The member is marked imported in the same transaction, so a
+ * second import at the same time writes nothing. True when they are done: imported now or before,
+ * or with nothing to import; false, and not marked, when their rights have no place to be held or
+ * are not known (`granted` null, an agent's token), so they keep their old access.
  */
 export const importRights = (
   orgId: string,
   userId: string,
-  granted: readonly string[],
+  granted: readonly string[] | null,
   user: CoreUser,
 ) =>
   withOrg(orgId, async (tx) => {
@@ -98,30 +118,34 @@ export const importRights = (
 
     if (!cutover) return true;
 
-    const permissions = new Date(user.joined) < cutover.at ? importedRights(granted) : [];
-    const place = permissions.length ? await importedPlace(tx, userId, granted) : undefined;
+    const migrated = new Date(user.joined) < cutover.at;
+
+    if (migrated && !granted) return false;
+
+    const permissions = migrated && granted ? importedRights(granted) : [];
+    const place = permissions.length ? await importedPlace(tx, userId, granted ?? []) : undefined;
 
     if (place === null) return false;
 
-    const marked = await tx
-      .insert(roleImports)
-      .values({ orgId, userId })
-      .onConflictDoNothing()
-      .returning({ userId: roleImports.userId });
+    // Marked before the row is read: an owner's assignment at the same time marks first too.
+    if (!(await markImported(tx, orgId, userId)) || !place) return true;
 
-    if (!marked[0] || !place) return true;
+    const [current] = await tx
+      .select({ roleId: staff.roleId })
+      .from(staff)
+      .where(eq(staff.userId, userId))
+      .for('update');
 
-    const [role] = await tx
-      .insert(roles)
-      .values({ orgId, name: `${user.name} — шилжүүлсэн эрх`, permissions })
-      .returning({ id: roles.id });
+    if (current?.roleId) return true;
+
+    const roleId = await importedRole(tx, orgId, user.name, permissions);
 
     await tx
       .insert(staff)
-      .values({ orgId, userId, roleId: role?.id ?? null, propertyId: place.propertyId })
+      .values({ orgId, userId, roleId, propertyId: place.propertyId })
       .onConflictDoUpdate({
         target: [staff.orgId, staff.userId],
-        set: { roleId: role?.id ?? null, propertyId: place.propertyId, updatedAt: new Date() },
+        set: { roleId, propertyId: place.propertyId, updatedAt: new Date() },
       });
 
     return true;
@@ -130,7 +154,7 @@ export const importRights = (
 /** Every member core lists for `query`, page by page. */
 export const everyone = async (
   orgId: string,
-  query: { permission?: string; role?: string; kind?: 'member' },
+  query: { ids?: string; permission?: string; role?: string; kind?: 'member' },
 ) => {
   const from = async (cursor: string | undefined, found: Listed[]): Promise<Listed[]> => {
     const page = await core.forOrg(orgId).users.list({ ...query, limit: MEMBER_PAGE, cursor });
@@ -144,11 +168,36 @@ export const everyone = async (
   return from(undefined, []);
 };
 
+/** The `pms.*` actions core's roles grant the members of the organisation (`ids`, or all). */
+const grantedIn = async (orgId: string, ids?: string) => {
+  const granted = new Map<string, string[]>();
+
+  await inOrder(Object.values(PERMISSIONS), async (action) => {
+    for (const holder of await everyone(orgId, { ids, permission: action })) {
+      granted.set(holder.id, [...(granted.get(holder.id) ?? []), action]);
+    }
+  });
+
+  return granted;
+};
+
+/** The old rights of a member still waiting for their import, asked of core; none for others. */
+export const oldRightsOf = async (orgId: string, userId: string, user: CoreUser) => {
+  const cutover = await withOrg(orgId, async (tx) =>
+    (await awaitsImport(tx, userId))
+      ? (await tx.select({ at: roleCutovers.at }).from(roleCutovers))[0]
+      : undefined,
+  );
+
+  if (!cutover || isManager(user.role) || new Date(user.joined) >= cutover.at) return [];
+
+  return importedRights((await grantedIn(orgId, userId)).get(userId) ?? []);
+};
+
 /**
  * Imports the old rights of every member of the organisation core made before its cutover, so
- * none waits for their first request to be given work or notices. Each member's `pms.*` actions
- * are what core lists for each permission. Run as a job when this version is deployed; a member
- * done before is skipped, so a retry imports only the rest. How many members it imported.
+ * none waits for their first request. Each member's `pms.*` actions are what core lists for each
+ * permission. Run as a job when this version is deployed, and daily; a member done before is skipped, so a retry imports only the rest. How many members it imported.
  */
 export const importOrgRoles = async (orgId: string) => {
   const state = await withOrg(orgId, async (tx) => {
@@ -167,14 +216,7 @@ export const importOrgRoles = async (orgId: string) => {
 
   if (!members.length) return 0;
 
-  const granted = new Map<string, string[]>();
-
-  await inOrder(Object.values(PERMISSIONS), async (action) => {
-    for (const holder of await everyone(orgId, { permission: action })) {
-      granted.set(holder.id, [...(granted.get(holder.id) ?? []), action]);
-    }
-  });
-
+  const granted = await grantedIn(orgId);
   let imported = 0;
 
   await inOrder(members, async (user) => {

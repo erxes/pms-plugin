@@ -1,7 +1,7 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import { z } from 'zod';
-import { core, PERMISSIONS } from '#/core.ts';
+import { PERMISSIONS } from '#/core.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { outlets } from '#/db/schema/restaurant.ts';
 import { roles, staff, staffOutlets } from '#/db/schema/staff.ts';
@@ -11,7 +11,8 @@ import { Id } from '#/lib/validation.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
 import { callsCore, reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '../scope.ts';
-import { assertGrantable, assertNotOwn } from '../services/grants.ts';
+import { assertMayPlace, assertNotOwn } from '../services/grants.ts';
+import { coreUserOf, importedRole, markImported, oldRightsOf } from '../services/legacy.ts';
 
 /** Where a member works: one property, or every property when `propertyId` is null. */
 const Assignment = z.object({
@@ -100,12 +101,25 @@ const roleToGive = async (tx: Tx, roleId: string) =>
     'role',
   );
 
+/** The old rights a member moved before their import keeps, as a role of this name. */
+interface OldRights {
+  name: string;
+  permissions: string[];
+}
+
 /**
  * Sets the member's one staff row and outlets, after locking it, so two assignments at once
- * leave one row; the role given must grant nothing the member setting it lacks.
+ * leave one row. What it leaves must grant nothing the member setting it lacks
+ * (`assertMayPlace`). The member is marked imported: core's old rights never replace this.
  */
-const place = async (tx: Tx, member: PluginMember, input: z.infer<typeof Assign>) => {
+const place = async (
+  tx: Tx,
+  member: PluginMember,
+  input: z.infer<typeof Assign>,
+  old: OldRights,
+) => {
   const { userId, propertyId } = input;
+  const fresh = await markImported(tx, member.orgId, userId);
 
   const [current] = await tx
     .select({ roleId: staff.roleId, propertyId: staff.propertyId })
@@ -116,21 +130,28 @@ const place = async (tx: Tx, member: PluginMember, input: z.infer<typeof Assign>
   // Shared until commit, so a property deleted meanwhile is NOT_FOUND, not a foreign key error.
   if (propertyId !== null) await openProperty(tx, propertyId, 'share');
 
-  const roleId = input.roleId === undefined ? (current?.roleId ?? null) : input.roleId;
+  const importing = fresh && !current?.roleId && old.permissions.length > 0;
 
-  if (roleId !== null) {
-    const role = await roleToGive(tx, roleId);
+  const kept = importing
+    ? await importedRole(tx, member.orgId, old.name, old.permissions)
+    : (current?.roleId ?? null);
 
-    if (input.roleId !== undefined) assertGrantable(member, role.permissions);
-  }
+  const roleId = input.roleId === undefined ? kept : input.roleId;
+  const role = roleId === null ? null : await roleToGive(tx, roleId);
+  const before = current && { ...current, outletIds: (await outletsOf(tx, [userId]))(userId) };
 
   // Left out, the outlets stay while the member stays in the same property.
-  const kept =
-    input.outletIds === undefined && current !== undefined && current.propertyId === propertyId
-      ? (await outletsOf(tx, [userId]))(userId)
-      : [];
+  const outletIds = await outletsIn(
+    tx,
+    propertyId,
+    input.outletIds ?? (before?.propertyId === propertyId ? before.outletIds : []),
+  );
 
-  const outletIds = await outletsIn(tx, propertyId, input.outletIds ?? kept);
+  await assertMayPlace(tx, member, {
+    before,
+    after: { roleId, propertyId, outletIds },
+    actions: role?.permissions ?? [],
+  });
 
   await tx.delete(staffOutlets).where(eq(staffOutlets.userId, userId));
 
@@ -173,12 +194,16 @@ const assign = callsCore(PERMISSIONS.propertyManage)
   .handler(async ({ input, context: { member } }) => {
     assertNotOwn(member, input.userId);
 
-    const [user] = (await core.forOrg(member.orgId).users.list({ ids: input.userId, limit: 1 }))
-      .data;
+    const user = await coreUserOf(member.orgId, input.userId);
 
     if (!user) throw fail('NO_SUCH_MEMBER', 'Core has no such member in this organisation');
 
-    return withOrg(member.orgId, (tx) => place(tx, member, input));
+    const permissions =
+      input.roleId === undefined ? await oldRightsOf(member.orgId, input.userId, user) : [];
+
+    return withOrg(member.orgId, (tx) =>
+      place(tx, member, input, { name: user.name, permissions }),
+    );
   });
 
 const unassign = writes(PERMISSIONS.propertyManage)
@@ -189,6 +214,7 @@ const unassign = writes(PERMISSIONS.propertyManage)
   .handler(async ({ input: { userId }, context: { member, tx } }) => {
     assertNotOwn(member, userId);
 
+    await markImported(tx, member.orgId, userId);
     await tx.delete(staffOutlets).where(eq(staffOutlets.userId, userId));
     await tx.delete(staff).where(eq(staff.userId, userId));
 

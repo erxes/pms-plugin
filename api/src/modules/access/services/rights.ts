@@ -85,18 +85,20 @@ const rightsOf = (row: Awaited<ReturnType<typeof staffRights>>) => {
 };
 
 /**
- * Imports the old rights of a member core made before roles moved, on their request, when the
+ * Imports the old rights of a member core made before roles moved, on a request, when the
  * deploy's job has not yet (`legacy.ts`). False while they are not imported: core does not list
  * them, cannot be reached, or their rights have no place yet.
  */
-const importOnRequest = async (member: PluginMember) => {
+const importOnRequest = async ({ orgId, userId, agentKeyId, permissions }: PluginMember) => {
   try {
-    const user = await coreUserOf(member.orgId, member.userId);
+    const user = await coreUserOf(orgId, userId);
+    // An agent's token holds only what its key allows, not all the member's old rights.
+    const granted = agentKeyId === undefined ? permissions : null;
 
-    return user ? await importRights(member.orgId, member.userId, member.permissions, user) : false;
+    return user ? await importRights(orgId, userId, granted, user) : false;
   } catch (error) {
     logger.warn(
-      { err: error, orgId: member.orgId, userId: member.userId },
+      { err: error, orgId, userId },
       'PMS role import failed: the member keeps their old rights until it succeeds',
     );
 
@@ -105,9 +107,27 @@ const importOnRequest = async (member: PluginMember) => {
 };
 
 /**
- * The member a procedure runs for, with the rights PMS gives them (`sourceOf`). A member core
- * made before roles moved keeps their token's rights, as before, until they are imported.
- * Presets are seeded first, so an owner listing roles sees them too.
+ * What the member may do in PMS, whether they or an agent with their key ask: their PMS role's
+ * actions, or null while their old rights wait to be imported, when core's role still counts.
+ */
+const heldBy = async (member: PluginMember) => {
+  const { row, pending } = await withOrg(member.orgId, async (tx) => {
+    const first = await staffRights(tx, member.userId);
+
+    return { row: first, pending: !first?.roleId && (await awaitsImport(tx, member.userId)) };
+  });
+
+  if (!pending) return rightsOf(row);
+
+  if (!(await importOnRequest(member))) return null;
+
+  return rightsOf(await withOrg(member.orgId, (tx) => staffRights(tx, member.userId)));
+};
+
+/**
+ * The member a procedure runs for, with the rights PMS gives them (`sourceOf`). Their token's
+ * rights stay, as before roles moved, while `heldBy` waits for the import. Presets are seeded
+ * first, so an owner listing roles sees them too.
  */
 export const withPmsRights = async (member: PluginMember): Promise<PluginMember> => {
   await ensurePresets(member.orgId);
@@ -124,22 +144,9 @@ export const withPmsRights = async (member: PluginMember): Promise<PluginMember>
     return member;
   }
 
-  const first = await withOrg(member.orgId, async (tx) => {
-    const row = await staffRights(tx, member.userId);
+  const held = await heldBy(member);
 
-    return { row, pending: !row?.roleId && (await awaitsImport(tx, member.userId)) };
-  });
-
-  let { row } = first;
-
-  if (first.pending) {
-    // An agent's token holds only what its key allows, so it imports nothing.
-    if (source === 'agent' || !(await importOnRequest(member))) return member;
-
-    row = await withOrg(member.orgId, (tx) => staffRights(tx, member.userId));
-  }
-
-  const held = rightsOf(row);
+  if (!held) return member;
 
   const permissions =
     source === 'agent' ? member.permissions.filter((action) => held.includes(action)) : held;

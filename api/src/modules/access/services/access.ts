@@ -1,5 +1,5 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, type Column, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
+import { type Column, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
@@ -7,6 +7,8 @@ import { properties } from '#/db/schema/property.ts';
 import { roles, staff } from '#/db/schema/staff.ts';
 import { fail } from '#/lib/errors.ts';
 import { isManager } from '../rules/roles.ts';
+import { pendingStaffOf } from './pending.ts';
+import { workplaceOf } from './workplace.ts';
 
 /** Where a member may work: every property, or one (`workplaceOf`; none when null). */
 export type PropertyAccess = { all: true } | { all: false; propertyId: string | null };
@@ -14,34 +16,6 @@ export type PropertyAccess = { all: true } | { all: false; propertyId: string | 
 /** Owners, admins and members with `pms.property.all` work in every property. */
 export const seesAllProperties = (member: Pick<PluginMember, 'role' | 'can'>) =>
   isManager(member.role) || member.can(PERMISSIONS.propertyAll);
-
-const assignedProperty = async (tx: Tx, userId: string) => {
-  const [row] = await tx
-    .select({ propertyId: staff.propertyId })
-    .from(staff)
-    .where(and(eq(staff.userId, userId), isNotNull(staff.propertyId)))
-    .limit(1);
-
-  return row?.propertyId ?? null;
-};
-
-/** The organisation's one active property, or null when it has none or several. */
-export const onlyProperty = async (tx: Tx) => {
-  const [only, another] = await tx
-    .select({ id: properties.id })
-    .from(properties)
-    .where(eq(properties.status, 'active'))
-    .limit(2);
-
-  return only && !another ? only.id : null;
-};
-
-/**
- * The property a member works in: the one they were assigned, else the organisation's only
- * active property, so a one-property hotel needs no assignments.
- */
-const workplaceOf = async (tx: Tx, userId: string) =>
-  (await assignedProperty(tx, userId)) ?? (await onlyProperty(tx));
 
 const accessFor = async (tx: Tx, userId: string, all: boolean): Promise<PropertyAccess> =>
   all ? { all: true } : { all: false, propertyId: await workplaceOf(tx, userId) };
@@ -85,21 +59,30 @@ export const accessibleProperties = (
   return access.propertyId === null ? sql`false` : eq(column, access.propertyId);
 };
 
-/** The PMS roles of `userIds` and where each holds them (`propertyId` null: every property). */
-const pmsStaffOf = (orgId: string, userIds: string[]) =>
-  userIds.length
-    ? withOrg(orgId, (tx) =>
-        tx
-          .select({
-            userId: staff.userId,
-            propertyId: staff.propertyId,
-            permissions: roles.permissions,
-          })
-          .from(staff)
-          .innerJoin(roles, eq(roles.id, staff.roleId))
-          .where(inArray(staff.userId, userIds)),
-      )
-    : Promise.resolve([]);
+/**
+ * The PMS roles of `userIds` and where each holds them (`propertyId` null: every property). A
+ * member whose old rights are not imported yet counts by those, `permission` being the one asked.
+ */
+const pmsStaffOf = async (orgId: string, userIds: string[], permission?: Permission) => {
+  if (!userIds.length) return [];
+
+  const given = await withOrg(orgId, (tx) =>
+    tx
+      .select({
+        userId: staff.userId,
+        propertyId: staff.propertyId,
+        permissions: roles.permissions,
+      })
+      .from(staff)
+      .innerJoin(roles, eq(roles.id, staff.roleId))
+      .where(inArray(staff.userId, userIds)),
+  );
+
+  const held = new Set(given.map((right) => right.userId));
+  const others = userIds.filter((userId) => !held.has(userId));
+
+  return others.length ? [...given, ...(await pendingStaffOf(orgId, others, permission))] : given;
+};
 
 /** The members PMS gives a role, each once. */
 export const staffMemberIds = (orgId: string) =>
@@ -185,7 +168,7 @@ export const assigneeOf = async (
   const [colleague, active, rights] = await Promise.all([
     colleagueOf(orgId, assigneeId),
     core.forOrg(orgId).users.list({ ids: assigneeId, isActive: true, limit: 1 }),
-    pmsStaffOf(orgId, [assigneeId]),
+    pmsStaffOf(orgId, [assigneeId], WORK[work]),
   ]);
 
   const does =
@@ -231,10 +214,10 @@ const colleaguesIn = async <Person extends { id: string; role: string }>(
   orgId: string,
   people: Person[],
   propertyId: string,
-  permission?: string,
+  permission?: Permission,
 ) => {
   const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
-  const rights = await pmsStaffOf(orgId, others);
+  const rights = await pmsStaffOf(orgId, others, permission);
 
   return people.filter(
     ({ id, role }) =>
@@ -259,7 +242,10 @@ type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']
 export const membersIn = async (
   orgId: string,
   propertyId: string,
-  { permission, ...query }: { ids?: string; role?: string; permission?: string; kind?: 'member' },
+  {
+    permission,
+    ...query
+  }: { ids?: string; role?: string; permission?: Permission; kind?: 'member' },
 ): Promise<Listed> => {
   const from = async (cursor: string | undefined, found: Listed): Promise<Listed> => {
     const page = await core
