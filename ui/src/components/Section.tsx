@@ -1,9 +1,10 @@
 import { Card } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { type ReactNode, useId } from 'react';
 import { Link } from 'react-router-dom';
 
 /**
  * A titled part of a page: a card with its title, one line on what it holds and its buttons.
+ * The title names it as a region, so a screen reader can jump to it.
  * The body runs edge to edge, so a list's rules meet the card; give figures or text their own padding.
  */
 export const Section = ({
@@ -16,18 +17,26 @@ export const Section = ({
   description?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
-}) => (
-  <Card className="min-w-0 overflow-hidden">
-    <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
-      <div className="flex min-w-0 flex-col gap-0.5">
-        <h2 className="text-base font-semibold wrap-break-word">{title}</h2>
-        {description && <p className="text-sm text-muted-foreground">{description}</p>}
-      </div>
-      {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
-    </header>
-    {children}
-  </Card>
-);
+}) => {
+  const titleId = useId();
+
+  return (
+    <section aria-labelledby={titleId} className="flex min-w-0 flex-col">
+      <Card className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+          <div className="flex min-w-0 flex-col gap-0.5">
+            <h2 id={titleId} className="text-base font-semibold wrap-break-word">
+              {title}
+            </h2>
+            {description && <p className="text-sm text-muted-foreground">{description}</p>}
+          </div>
+          {actions && <div className="flex shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+        </header>
+        {children}
+      </Card>
+    </section>
+  );
+};
 
 /**
  * A section's link to the page it summarises, such as a report or the whole queue: a plain text
