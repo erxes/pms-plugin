@@ -50,7 +50,8 @@ test('the overview counts the hotel’s day and opens an arrival', async ({ page
     `/pms/rates/${hotel.plan.id}?property=${hotel.property.id}`,
   );
 
-  const types = main.getByRole('list').filter({ hasText: 'Люкс' }).filter({ hasText: 'Стандарт' });
+  // The rooms left to sell name the types too, so the list is found by its own figures.
+  const types = main.getByRole('list').filter({ hasText: /Люкс\s*0 \/ 1/u });
   await expect(types.getByRole('listitem').filter({ hasText: 'Стандарт' })).toContainText('2 / 3');
   await expect(types.getByRole('listitem').filter({ hasText: 'Люкс' })).toContainText('0 / 1');
   await expect(main.getByRole('heading', { name: 'Өнөөдрийн гүйцэтгэл' })).toBeVisible();
