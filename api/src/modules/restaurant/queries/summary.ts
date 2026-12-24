@@ -17,12 +17,19 @@ const closed = sql`${checks.status} = 'closed'`;
 export interface Place {
   id: string;
   timezone: string;
+  /** The outlets the reader works at, or null for every outlet of the property. */
+  outletIds: string[] | null;
 }
+
+/** The checks of the outlets the reader works at. */
+const atOutlets = (place: Place) =>
+  place.outletIds ? inArray(checks.outletId, place.outletIds) : undefined;
 
 /** The property's checks closed or voided on the day, in its time zone. */
 const endedOn = (place: Place, day: string) =>
   and(
     eq(checks.propertyId, place.id),
+    atOutlets(place),
     isNotNull(checks.closedAt),
     onDay(sql`${checks.closedAt}`, place, day),
   );
@@ -61,7 +68,7 @@ export const openNow = async (tx: Tx, place: Place) => {
   const [open] = await tx
     .select({ count: int(sql`count(*)`), total: int(sql`coalesce(sum(${total}), 0)`) })
     .from(checks)
-    .where(stillOpen(place.id));
+    .where(and(stillOpen(place.id), atOutlets(place)));
 
   return open ?? { count: 0, total: 0 };
 };
@@ -138,7 +145,12 @@ export const byMethodOn = (tx: Tx, place: Place, day: string) => {
     .select({ folioId: checks.folioId })
     .from(checks)
     .where(
-      and(eq(checks.propertyId, place.id), isNull(checks.reservationId), isNotNull(checks.folioId)),
+      and(
+        eq(checks.propertyId, place.id),
+        atOutlets(place),
+        isNull(checks.reservationId),
+        isNotNull(checks.folioId),
+      ),
     );
 
   return tx

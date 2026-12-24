@@ -1,11 +1,18 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { router } from '#/router.ts';
 import { ALL, clientAs, givePmsRole, hotel, memberAs, newOrg } from '#/test/helpers.ts';
 import { addMember } from '#/test/fake-team.ts';
 
 const POS = ['pms.check.view', 'pms.check.work', 'pms.check.pay'];
+
+/** An hour on 15 January 2030 at the test hotel, which keeps UTC. */
+const at = (hour: number) => new Date(Date.UTC(2030, 0, 15, hour));
+
+const refusedFor = (permission: string) => ({ code: 'NOT_ALLOWED', data: { permission } });
 
 /** A member signed in as they are: their rights come from what PMS gave them. */
 const signedIn = (member: PluginMember) => createRouterClient(router, { context: { member } });
@@ -135,6 +142,119 @@ describe('PMS roles decide what a member may do', () => {
       bar.check.id,
       restaurant.check.id,
     ]);
+  });
+
+  it('refuses a cashier the hotel’s folios, rooms, rates and reservations', async () => {
+    const { org, owner, propertyId } = await restaurants();
+
+    const cashierRole = (await owner.role.list()).items.find(
+      (role) => role.presetKey === 'cashier',
+    );
+
+    await owner.staff.assign({ userId: 'cashier', propertyId, roleId: cashierRole?.id ?? '' });
+
+    const cashier = signedIn(memberAs(org, ALL, 'cashier'));
+
+    await expect(cashier.folio.list({ propertyId })).rejects.toMatchObject(
+      refusedFor(PERMISSIONS.folioView),
+    );
+    await expect(cashier.room.list({ propertyId })).rejects.toMatchObject(
+      refusedFor(PERMISSIONS.view),
+    );
+    await expect(cashier.ratePlan.list({ propertyId })).rejects.toMatchObject(
+      refusedFor(PERMISSIONS.view),
+    );
+    await expect(cashier.reservation.list({ propertyId })).rejects.toMatchObject(
+      refusedFor(PERMISSIONS.reservationView),
+    );
+  });
+
+  it('lets a member ask to void or discount a check only at the outlet they work at', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const role = await owner.role.create({
+      name: 'Ахлах касс',
+      permissions: [PERMISSIONS.view, ...POS, PERMISSIONS.checkDiscount],
+    });
+
+    await owner.staff.assign({
+      userId: 'cashier',
+      propertyId,
+      roleId: role.id,
+      outletIds: [restaurant.outlet.id],
+    });
+
+    const cashier = signedIn(memberAs(org, [], 'cashier'));
+
+    const ask = (action: { type: 'check.void'; checkId: string }) =>
+      cashier.approval.request({
+        requestId: crypto.randomUUID(),
+        propertyId,
+        reason: 'Буруу захиалга',
+        action,
+      });
+
+    await expect(ask({ type: 'check.void', checkId: bar.check.id })).rejects.toMatchObject({
+      code: 'NOT_IN_OUTLET',
+      data: { outletId: bar.outlet.id },
+    });
+    await expect(
+      cashier.approval.request({
+        requestId: crypto.randomUUID(),
+        propertyId,
+        reason: 'Байнгын зочин',
+        action: { type: 'check.discount', checkId: bar.check.id, kind: 'percent', value: 10 },
+      }),
+    ).rejects.toMatchObject({ code: 'NOT_IN_OUTLET', data: { outletId: bar.outlet.id } });
+    await expect(ask({ type: 'check.void', checkId: restaurant.check.id })).resolves.toMatchObject({
+      status: 'pending',
+    });
+  });
+
+  it('sums up and lists table bookings for a cashier only at the outlets they work at', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const cashierRole = (await owner.role.list()).items.find(
+      (role) => role.presetKey === 'cashier',
+    );
+
+    await inOrder([restaurant.outlet.id, bar.outlet.id], async (outletId) => {
+      const [table] = await owner.outlet.addTables({ outletId, names: ['1'] });
+
+      await owner.tableBooking.create({
+        hallId: table?.hallId ?? '',
+        tableIds: [table?.id ?? ''],
+        startsAt: at(18),
+        endsAt: at(20),
+        guestName: 'Bat',
+        guestPhone: '99112233',
+        partySize: 2,
+      });
+    });
+    await owner.staff.assign({
+      userId: 'cashier',
+      propertyId,
+      roleId: cashierRole?.id ?? '',
+      outletIds: [restaurant.outlet.id],
+    });
+
+    const cashier = signedIn(memberAs(org, [], 'cashier'));
+
+    const bookings = (client: typeof cashier) =>
+      client.tableBooking
+        .list({ propertyId, from: at(12), to: at(23) })
+        .then((items) => items.map((booking) => booking.outletId));
+
+    await expect(bookings(cashier)).resolves.toEqual([restaurant.outlet.id]);
+    await expect(bookings(owner)).resolves.toHaveLength(2);
+    await expect(cashier.check.summary({ propertyId })).resolves.toMatchObject({
+      openChecks: 1,
+      openTotal: 10_000_00,
+    });
+    await expect(owner.check.summary({ propertyId })).resolves.toMatchObject({
+      openChecks: 2,
+      openTotal: 20_000_00,
+    });
   });
 
   it('lets an owner pay at every outlet', async () => {

@@ -7,7 +7,7 @@ import { reads, writes } from '#/orpc.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { propertyOfRecord } from '#/modules/access/records.ts';
-import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
+import { inProperty, ofRecord, outletsOf, Within } from '#/modules/access/scope.ts';
 import {
   checkPlace,
   checkStay,
@@ -44,20 +44,23 @@ const list = reads(PERMISSIONS.tableBookingView)
       }),
   )
   .output(z.array(TableBooking))
-  .handler(({ input, context: { tx } }) =>
-    selectBookings(tx)
+  .handler(async ({ input, context: { tx, member } }) => {
+    const outletIds = await outletsOf(tx, member);
+
+    return selectBookings(tx)
       .where(
         and(
           eq(tableBookings.propertyId, input.propertyId),
           input.outletId ? eq(tableBookings.outletId, input.outletId) : undefined,
+          outletIds ? inArray(tableBookings.outletId, outletIds) : undefined,
           input.statuses ? inArray(tableBookings.status, input.statuses) : undefined,
           lt(tableBookings.startsAt, input.to),
           gt(tableBookings.endsAt, input.from),
         ),
       )
       .orderBy(asc(tableBookings.startsAt), asc(tableBookings.id))
-      .limit(1000),
-  );
+      .limit(1000);
+  });
 
 const get = reads(PERMISSIONS.tableBookingView)
   .use(ofRecord('tableBooking'))

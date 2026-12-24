@@ -5,7 +5,7 @@ import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { todayIn } from '#/lib/dates.ts';
 import { FOLIO_PAYMENT_METHODS } from '#/db/schema/folios.ts';
 import { Day, Id } from '#/lib/validation.ts';
-import { inProperty } from '#/modules/access/scope.ts';
+import { inProperty, outletsOf } from '#/modules/access/scope.ts';
 import {
   byHourOn,
   byMethodOn,
@@ -46,8 +46,12 @@ export const summary = reads(PERMISSIONS.checkView)
   })
   .input(z.object({ propertyId: Id, day: Day.optional() }))
   .output(Summary)
-  .handler(async ({ input, context: { tx } }) => {
-    const place = await loadProperty(tx, input.propertyId);
+  .handler(async ({ input, context: { tx, member } }) => {
+    const place = {
+      ...(await loadProperty(tx, input.propertyId)),
+      outletIds: await outletsOf(tx, member),
+    };
+
     const day = input.day ?? todayIn(place.timezone);
     const open = await openNow(tx, place);
 

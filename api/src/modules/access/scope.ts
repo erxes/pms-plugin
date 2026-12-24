@@ -227,17 +227,28 @@ export const inOutlet = (kind: keyof typeof OUTLET_OF, key = 'id') =>
     await checked(context, async (tx) => {
       const named = await outletsOf(tx, context.member);
 
-      if (!named) return;
-
-      const outletId = found(await OUTLET_OF[kind](tx, field(input, key, Id)), MISSING[kind]);
-
-      if (!named.includes(outletId)) {
-        throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId });
-      }
+      if (named)
+        refuseOutside(
+          named,
+          found(await OUTLET_OF[kind](tx, field(input, key, Id)), MISSING[kind]),
+        );
     });
 
     return next();
   });
+
+/** Refuses a member POS work at `outletId` when PMS limits them to other outlets (`NOT_IN_OUTLET`). */
+export const assertInOutlet = async (tx: Tx, member: PluginMember, outletId: string) => {
+  const named = await outletsOf(tx, member);
+
+  if (named) refuseOutside(named, outletId);
+};
+
+const refuseOutside = (named: string[], outletId: string) => {
+  if (!named.includes(outletId)) {
+    throw fail('NOT_IN_OUTLET', 'You do not work at this outlet', { outletId });
+  }
+};
 
 /**
  * For a note's `{ subject, propertyId }`: the member must work in `propertyId`, and the subject
