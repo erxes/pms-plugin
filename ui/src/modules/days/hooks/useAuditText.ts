@@ -1,11 +1,7 @@
 import { useTranslation } from 'react-i18next';
-import type { Audit } from '@/days/types.ts';
+import type { CheckKind, ExceptionKind } from '@/days/utils/auditGroups.ts';
 
-type CheckKind = Audit['checks'][number]['kind'];
-
-type ExceptionKind = Audit['exceptions'][number]['kind'];
-
-/** Each night audit check's name, the fix it asks for, and the button that opens the record. */
+/** Each day close check's name and what clears it; the fix sits on each row. */
 export const useCheckText = () => {
   const { t } = useTranslation('pms');
 
@@ -14,17 +10,14 @@ export const useCheckText = () => {
       open_shifts: {
         title: t('audit-open_shifts', 'Cash shifts still open'),
         hint: t('audit-open_shifts-hint', 'Count and close them: the day cannot close before.'),
-        fix: t('Close shift'),
       },
       pending_departures: {
-        title: t('audit-pending_departures', 'Departures not checked out'),
+        title: t('audit-pending_departures', 'Guests not checked out'),
         hint: t('audit-pending_departures-hint', 'Check them out, or extend the stay.'),
-        fix: t('audit-fix-departure', 'Check out or extend'),
       },
       pending_arrivals: {
         title: t('audit-pending_arrivals', 'Arrivals not checked in'),
         hint: t('audit-pending_arrivals-hint', 'Check them in, or mark them as no-show.'),
-        fix: t('audit-fix-arrival', 'Check in or no-show'),
       },
       missing_postings: {
         title: t('audit-missing_postings', 'Nights with no room charge'),
@@ -32,22 +25,18 @@ export const useCheckText = () => {
           'audit-missing_postings-hint',
           'A guest stayed the night but their folio has no room charge for it. Post it.',
         ),
-        fix: t('audit-fix-posting', 'Post the room charge'),
       },
       pending_payments: {
         title: t('audit-pending_payments', 'Payments not completed'),
         hint: t('audit-pending_payments-hint', 'Payments still waiting from the day.'),
-        fix: t('Open folio'),
       },
       unsettled_folios: {
         title: t('audit-unsettled_folios', 'Folios left with a balance'),
         hint: t('audit-unsettled_folios-hint', 'Guests who left without settling the bill.'),
-        fix: t('Open folio'),
       },
       receipt_errors: {
         title: t('audit-receipt_errors', 'Receipts not sent'),
         hint: t('audit-receipt_errors-hint', 'eBarimt receipts that failed; send them again.'),
-        fix: t('Open folio'),
       },
       open_checks: {
         title: t('audit-open_checks', 'Restaurant checks left open'),
@@ -55,7 +44,6 @@ export const useCheckText = () => {
           'audit-open_checks-hint',
           'Checks opened before the day ended and still open. Settle or void them.',
         ),
-        fix: t('Open check'),
       },
     })[kind];
 };

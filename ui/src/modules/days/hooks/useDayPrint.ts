@@ -1,13 +1,11 @@
-import { IconPrinter } from '@tabler/icons-react';
-import { Button, toast, useFormat } from 'erxes-ui';
+import { toast, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { escapeHtml } from '~/lib/html.ts';
 import { currencySign } from '~/lib/money.ts';
 import { printPage } from '~/lib/printPage.ts';
-import { useScopedProperty } from '~/lib/scopedProperty.ts';
+import type { ActiveProperty } from '~/lib/scopedProperty.ts';
 import { useDaySummary } from '@/days/hooks/useDaySummary.ts';
 import type { Audit } from '@/days/types.ts';
-import { ReportDownload } from '@/reports/components/ReportDownload.tsx';
 import type { CsvCell } from '@/reports/utils/csv.ts';
 
 const PAGE_STYLE = `
@@ -59,15 +57,14 @@ const useSummaryPage = () => {
   };
 };
 
-/** A closed day's summary: figures, reconciliation and exceptions, as a CSV or printed. */
-export const DaySummary = ({ audit }: { audit: Audit }) => {
+/** Prints a closed day's summary, figures, reconciliation and exceptions, on an A4 page. */
+export const useDayPrint = (property: ActiveProperty) => {
   const { t } = useTranslation('pms');
   const format = useFormat();
-  const property = useScopedProperty();
   const summary = useDaySummary();
   const page = useSummaryPage();
 
-  const print = () =>
+  return (audit: Audit) =>
     void printPage(
       page(
         t('Night audit'),
@@ -77,18 +74,4 @@ export const DaySummary = ({ audit }: { audit: Audit }) => {
     ).catch(() => {
       toast({ variant: 'destructive', title: t('It didn’t print. Try again.') });
     });
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      <ReportDownload
-        name="night-audit"
-        period={{ from: audit.day, to: audit.day }}
-        rows={() => summary(audit)}
-      />
-      <Button type="button" size="sm" variant="outline" onClick={print}>
-        <IconPrinter aria-hidden />
-        {t('Print')}
-      </Button>
-    </div>
-  );
 };

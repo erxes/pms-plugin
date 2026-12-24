@@ -1,4 +1,4 @@
-import { and, eq, gt, inArray, isNotNull, isNull, lte, max, min, sql } from 'drizzle-orm';
+import { and, eq, gt, inArray, isNotNull, isNull, max, min, sql } from 'drizzle-orm';
 import { type Tx, withOrg } from '#/db/client.ts';
 import {
   type AuditCheck,
@@ -17,6 +17,7 @@ import { dailyOf } from '#/modules/reports/queries/daily.ts';
 import { lockReservation } from '#/modules/reservations/models/model.ts';
 import { markNoShow, noShowFee } from '#/modules/reservations/procedures/lifecycle.ts';
 import { type PropertySettingsRow, settingsFor } from '#/modules/settings/services/settings.ts';
+import { dueArrivals, stillDue } from '../queries/arrivals.ts';
 import { checksOf, failing } from './checks.ts';
 import { exceptionsOf, reconcile } from './reconcile.ts';
 
@@ -77,23 +78,12 @@ const markNoShows = async (
   day: string,
   rules: Rules,
 ) => {
-  const missed = await tx
-    .select({ id: reservations.id })
-    .from(reservations)
-    .where(
-      and(
-        eq(reservations.propertyId, property.id),
-        eq(reservations.status, 'confirmed'),
-        lte(reservations.checkIn, day),
-        isNull(reservations.archivedAt),
-      ),
-    )
-    .limit(MOST_NO_SHOWS);
+  const missed = await dueArrivals(tx, { propertyId: property.id, day }, MOST_NO_SHOWS);
 
   await inOrder(missed, async ({ id }) => {
     const reservation = await lockReservation(tx, id);
 
-    if (reservation.status !== 'confirmed') return;
+    if (!stillDue(reservation, day)) return;
 
     // Closing a day is erxes's own doing, with no member behind it.
     await markNoShow(tx, { orgId, userId: CORE_ACTOR }, reservation, {

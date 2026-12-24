@@ -1,148 +1,94 @@
-import { IconAlertCircle, IconCalendarExclamation, IconMoonStars } from '@tabler/icons-react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Alert, Button, Skeleton, useFormat } from 'erxes-ui';
-import { useState } from 'react';
+import { IconLockOpen, IconMoonStars } from '@tabler/icons-react';
+import { Button, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { DateTimeText, Money, Percent } from '~/components/Cells.tsx';
 import { DayBar } from '~/components/DayBar.tsx';
-import { Figure, FigureGrid } from '~/components/Figures.tsx';
-import { Section } from '~/components/Section.tsx';
-import { MemberName } from '~/components/MemberField.tsx';
 import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
+import { Section } from '~/components/Section.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { useProperty } from '~/lib/property.tsx';
-import { orpc } from '~/orpc.ts';
-import { AuditChecks } from '@/days/components/AuditChecks.tsx';
-import { AuditClose } from '@/days/components/AuditClose.tsx';
-import { AuditExceptions, AuditReconciliation } from '@/days/components/AuditExceptions.tsx';
-import { AuditNights } from '@/days/components/AuditNights.tsx';
-import { DaySummary } from '@/days/components/DaySummary.tsx';
-import { useCheckText } from '@/days/hooks/useAuditText.ts';
+import { ScopedPropertyContext } from '~/lib/scopedProperty.ts';
+import { AuditChecklist } from '@/days/components/AuditChecklist.tsx';
+import { CloseDay, useCloseReason } from '@/days/components/CloseDay.tsx';
+import { DayAlert } from '@/days/components/DayAlert.tsx';
+import { DayExport, DayNumbers, DayReport } from '@/days/components/DayReport.tsx';
+import { ReopenForm } from '@/days/components/ReopenForm.tsx';
+import { type DayClose, useDayClose } from '@/days/hooks/useDayClose.ts';
 import type { Audit } from '@/days/types.ts';
-import { DayShifts } from '@/reports/components/DayShifts.tsx';
-import { useShiftsOn } from '@/shifts/hooks/useShift.ts';
+import type { AuditGroups } from '@/days/utils/auditGroups.ts';
 
-const DayFigures = ({ audit }: { audit: Audit }) => {
+interface DayProps {
+  property: ActiveProperty;
+  audit: Audit;
+  state: DayClose;
+}
+
+/** An open day's checklist: what stops the close, what to look at, and how far along it is. */
+const OpenDay = ({ property, audit, groups, state }: DayProps & { groups: AuditGroups }) => {
   const { t } = useTranslation('pms');
-  const { figures, currency } = audit;
-  const money = (amount: number | null) => <Money amount={amount} currency={currency} />;
+  const reason = useCloseReason(audit, groups.reason);
+
+  const progress = t('audit-progress', '{{clear}} / {{total}} ready', {
+    clear: groups.clearCount,
+    total: groups.total,
+  });
 
   return (
-    <Section title={t('audit-figures', 'The day in numbers')}>
-      <FigureGrid className="grid-cols-2 @3xl:grid-cols-4 @5xl:grid-cols-6">
-        <Figure label={t('Sold')} value={`${figures.sold} / ${figures.rooms}`} />
-        <Figure label={t('Overstays')} value={figures.overstays} />
-        <Figure label={t('Occupancy')} value={<Percent value={figures.occupancy} />} />
-        <Figure label={t('ADR')} value={money(figures.adr)} />
-        <Figure label={t('RevPAR')} value={money(figures.revPar)} />
-        <Figure label={t('Room revenue')} value={money(figures.roomRevenue)} />
-        <Figure label={t('Restaurant')} value={money(figures.restaurant)} />
-        <Figure label={t('Charged')} value={money(figures.revenue)} />
-        <Figure label={t('Paid')} value={money(figures.paid)} />
-        <Figure label={t('Arrivals')} value={figures.arrivals} />
-        <Figure label={t('Departures')} value={figures.departures} />
-        <Figure label={t('No-show')} value={figures.noShows} />
-      </FigureGrid>
+    <Section title={t('Audit checks')} description={reason ? `${progress} · ${reason}` : progress}>
+      <AuditChecklist
+        scope={{ propertyId: property.id, day: audit.day, currency: audit.currency }}
+        groups={groups.groups}
+        onTick={state.tick}
+      />
+      <p className="border-t px-4 py-3 text-sm text-muted-foreground">
+        {t(
+          'audit-open-hint',
+          'A day nobody closes closes on its own at {{time}} once nothing stops it, unless it was reopened.',
+          { time: audit.dayClosesAt },
+        )}
+      </p>
     </Section>
   );
 };
 
-/**
- * The audited day and the way to any earlier one or back to the business day, the first still
- * open, which is the last to pick; a closed day's summary to download or print.
- */
-const AuditDay = ({ audit, onPick }: { audit: Audit; onPick: (day: string) => void }) => {
+/** The header's actions: close an open day; export, print or reopen a closed one. */
+const DayActions = ({ property, audit, state }: DayProps) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
+  const groups = state.groups;
+  const reason = useCloseReason(audit, groups ? groups.reason : null);
+
+  if (!audit.locked) {
+    return (
+      <CloseDay propertyId={property.id} audit={audit} ticked={state.ticked} reason={reason} />
+    );
+  }
+
+  const reopenable =
+    audit.close !== null &&
+    audit.close.day === audit.closedThrough &&
+    audit.reopenAsked === null &&
+    can('pms.day.reopen');
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-      <DayBar
-        day={audit.day}
-        today={audit.nextDay}
-        last={audit.nextDay}
-        todayLabel={t('Business day')}
-        setDay={onPick}
-      />
-      {audit.close && (
-        <div className="ml-auto">
-          <DaySummary audit={audit} />
-        </div>
+    <ScopedPropertyContext value={property}>
+      {audit.close && <DayExport property={property} audit={audit} />}
+      {reopenable && (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={state.reopening}
+          onClick={() => state.setReopening(true)}
+        >
+          <IconLockOpen aria-hidden />
+          {t('Reopen')}
+        </Button>
       )}
-    </div>
+    </ScopedPropertyContext>
   );
 };
 
-/** How many ended days are still open, with the way to the first of them. */
-const BehindNotice = ({ audit, onPick }: { audit: Audit; onPick: (day: string) => void }) => {
-  const { t } = useTranslation('pms');
-  const format = useFormat();
-
-  if (audit.behind === 0) return null;
-
-  return (
-    <Alert>
-      <IconCalendarExclamation aria-hidden />
-      <Alert.Title>
-        {audit.behind === 1
-          ? t('audit-behind-one', 'The business date is 1 day behind')
-          : t('audit-behind', 'The business date is {{count}} days behind', {
-              count: audit.behind,
-            })}
-      </Alert.Title>
-      <Alert.Description>
-        <div className="flex flex-wrap items-center gap-2">
-          {t('audit-behind-hint', 'Close each day in order, from the first still open.')}
-          {audit.day !== audit.nextDay && (
-            <Button variant="outline" size="sm" onClick={() => onPick(audit.nextDay)}>
-              {t('audit-go-next', 'Go to {{day}}', {
-                day: format.date(`${audit.nextDay}T00:00:00`),
-              })}
-            </Button>
-          )}
-        </div>
-      </Alert.Description>
-    </Alert>
-  );
-};
-
-/** The last attempt at closing the day, when it failed: who tried, when, and the checks that stood. */
-const FailedClose = ({ propertyId, audit }: { propertyId: string; audit: Audit }) => {
-  const { t } = useTranslation('pms');
-  const checkText = useCheckText();
-  const [last] = audit.attempts;
-
-  if (audit.locked || !last || last.closed) return null;
-
-  const reasons = last.reasons.map((check) => checkText(check.kind).title).join(', ');
-
-  return (
-    <Alert variant="destructive">
-      <IconAlertCircle aria-hidden />
-      <Alert.Title>
-        {last.attemptedBy
-          ? t('audit-failed', 'Close failed: {{reasons}}', { reasons })
-          : t('audit-failed-automatically', 'Automatic close failed: {{reasons}}', { reasons })}
-      </Alert.Title>
-      <Alert.Description>
-        {last.attemptedBy && (
-          <>
-            <MemberName id={last.attemptedBy} />
-            {' · '}
-          </>
-        )}
-        <DateTimeText value={last.createdAt} propertyId={propertyId} />
-      </Alert.Description>
-    </Alert>
-  );
-};
-
-const NightAudit = ({ property }: { property: ActiveProperty }) => {
-  const [day, setDay] = useState<string>();
-  const shiftsOn = useShiftsOn(property.id);
-
-  const audit = useQuery({
-    ...orpc.day.audit.queryOptions({ input: { propertyId: property.id, day } }),
-    placeholderData: keepPreviousData,
-  });
+const DayBody = ({ property, state }: { property: ActiveProperty; state: DayClose }) => {
+  const { audit, groups } = state;
 
   return (
     <PageBody width="wide" className="@container">
@@ -150,36 +96,59 @@ const NightAudit = ({ property }: { property: ActiveProperty }) => {
       {audit.isPending && <Skeleton className="h-56" />}
       {audit.data && (
         <>
-          <AuditDay audit={audit.data} onPick={setDay} />
-          <BehindNotice audit={audit.data} onPick={setDay} />
-          <FailedClose propertyId={property.id} audit={audit.data} />
-          <div className="grid gap-4 items-start @4xl:grid-cols-3">
-            <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
-              {!audit.data.locked && <AuditChecks checks={audit.data.checks} />}
-              <AuditExceptions audit={audit.data} />
-            </div>
-            <div className="@4xl:sticky @4xl:top-4">
-              <AuditClose propertyId={property.id} audit={audit.data} />
-            </div>
-          </div>
-          <DayFigures audit={audit.data} />
-          <AuditNights propertyId={property.id} audit={audit.data} />
-          <AuditReconciliation audit={audit.data} />
-          {shiftsOn && <DayShifts propertyId={property.id} day={audit.data.day} />}
+          <DayAlert propertyId={property.id} audit={audit.data} onPick={state.pick} />
+          {state.reopening && audit.data.close && (
+            <ReopenForm
+              propertyId={property.id}
+              closeId={audit.data.close.id}
+              onDone={() => state.setReopening(false)}
+            />
+          )}
+          {audit.data.locked && <DayReport propertyId={property.id} audit={audit.data} />}
+          {!audit.data.locked && groups && (
+            <>
+              <OpenDay property={property} audit={audit.data} groups={groups} state={state} />
+              <DayNumbers propertyId={property.id} audit={audit.data} />
+            </>
+          )}
         </>
       )}
     </PageBody>
   );
 };
 
-/** The night audit: what still stands open at the end of a day, then closing it by hand. */
+/**
+ * The day close: an open day's checklist with a fix on each row and the one action that closes
+ * it; a closed day's report, to export, print or reopen.
+ */
 export const NightAuditPage = () => {
   const { t } = useTranslation('pms');
   const scope = useProperty();
+  const state = useDayClose(scope.property?.id);
+  const audit = state.audit.data;
 
   return (
-    <ScopedPage scope={scope} icon={IconMoonStars} crumbs={[{ label: t('Night audit') }]}>
-      {(property) => <NightAudit key={property.id} property={property} />}
+    <ScopedPage
+      scope={scope}
+      icon={IconMoonStars}
+      crumbs={[{ label: t('Night audit') }]}
+      nav={
+        audit && (
+          <DayBar
+            day={audit.day}
+            today={audit.nextDay}
+            last={audit.nextDay}
+            todayLabel={t('Business day')}
+            setDay={state.pick}
+          />
+        )
+      }
+      actions={
+        scope.property &&
+        audit && <DayActions property={scope.property} audit={audit} state={state} />
+      }
+    >
+      {(property) => <DayBody property={property} state={state} />}
     </ScopedPage>
   );
 };

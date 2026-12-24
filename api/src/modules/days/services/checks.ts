@@ -1,18 +1,18 @@
 import { sql, type SQL } from 'drizzle-orm';
 import type { Tx } from '#/db/client.ts';
 import { checks as restaurantChecks } from '#/db/schema/checks.ts';
-import { type AuditCheck, CHECK_KINDS } from '#/db/schema/dayCloses.ts';
+import { type AuditCheck, CHECK_KINDS, type CheckItem } from '#/db/schema/dayCloses.ts';
 import { addDays } from '#/lib/dates.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { stillOpen } from '#/modules/restaurant/queries/summary.ts';
 import { nightCharges, stayedOn } from '../queries/nights.ts';
 
-/** Records a check names, at most this many per check; its count says how many there are. */
+/** Records a check names, at most this many per check or page; its count says how many there are. */
 const MOST_ITEMS = 50;
 
-type CheckKind = (typeof CHECK_KINDS)[number];
+export type CheckKind = (typeof CHECK_KINDS)[number];
 
-type Row = AuditCheck['items'][number] & { total: number };
+type Row = CheckItem & { total: number };
 
 export interface Scope {
   propertyId: string;
@@ -47,6 +47,7 @@ const blocks = (kind: CheckKind, scope: Scope) => {
 const reservationRow = sql`
   select 'reservation' as record, r.id, r.number as label,
     nullif(cu.name, '') as guest, rm.number as room, null as since,
+    r.check_in::text as "checkIn", r.check_out::text as "checkOut",
     count(*) over ()::int as total
   from pms_reservations r
   left join pms_customers cu on cu.customer_id = r.customer_id
@@ -56,6 +57,7 @@ const reservationRow = sql`
 const folioRow = sql`
   select 'folio' as record, f.id, f.number as label,
     nullif(f.name, '') as guest, rm.number as room, null as since,
+    fr.check_in::text as "checkIn", fr.check_out::text as "checkOut",
     count(*) over ()::int as total`;
 
 const folioRoom = sql`
@@ -66,7 +68,7 @@ const folioRoom = sql`
 const QUERIES: Record<CheckKind, (scope: Scope, end: SQL) => SQL> = {
   open_shifts: ({ propertyId }, end) => sql`
     select 'shift' as record, s.id, d.name as label, null as guest, null as room,
-      null as since, count(*) over ()::int as total
+      null as since, null as "checkIn", null as "checkOut", count(*) over ()::int as total
     from pms_drawer_shifts s
     join pms_cash_drawers d on d.id = s.drawer_id
     where s.property_id = ${propertyId} and s.closed_at is null and s.opened_at < ${end}
@@ -125,6 +127,7 @@ const QUERIES: Record<CheckKind, (scope: Scope, end: SQL) => SQL> = {
       nullif(cu.name, '') as guest, rm.number as room,
       to_char(${restaurantChecks.createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')
         as since,
+      r.check_in::text as "checkIn", r.check_out::text as "checkOut",
       count(*) over ()::int as total
     from ${restaurantChecks}
     left join pms_reservations r on r.id = ${restaurantChecks.reservationId}
@@ -138,35 +141,62 @@ const QUERIES: Record<CheckKind, (scope: Scope, end: SQL) => SQL> = {
 export const endOf = (timezone: string, day: string) =>
   sql`(${addDays(day, 1)}::timestamp at time zone ${timezone})`;
 
+/** One page of a check's records, from `offset`, with the count of them all. */
+const pageOf = async (tx: Tx, scope: Scope, kind: CheckKind, offset: number) => {
+  const end = endOf(scope.timezone, scope.day);
+
+  const { rows } = await tx.execute<Row>(
+    sql`${QUERIES[kind](scope, end)} limit ${MOST_ITEMS} offset ${offset}`,
+  );
+
+  return {
+    count: rows[0]?.total ?? 0,
+    items: rows.map(({ total: _total, ...item }): CheckItem => item),
+  };
+};
+
 /**
  * What stands open at the end of a property's day, for the night audit: cash shifts still open,
  * guests due out or in who were not, nights stayed with no room charge, payments not settled,
  * folios left with a balance after the guest went, payments whose eBarimt receipt failed and
- * restaurant checks still open.
+ * restaurant checks still open. Each names its first records; `checkItemsOf` pages the rest.
  */
 export const checksOf = async (tx: Tx, scope: Scope): Promise<AuditCheck[]> => {
-  const end = endOf(scope.timezone, scope.day);
   const checks: AuditCheck[] = [];
 
   await inOrder(CHECK_KINDS, async (kind) => {
-    const { rows } = await tx.execute<Row>(sql`${QUERIES[kind](scope, end)} limit ${MOST_ITEMS}`);
+    const { count, items } = await pageOf(tx, scope, kind, 0);
 
-    checks.push({
-      kind,
-      blocks: blocks(kind, scope),
-      count: rows[0]?.total ?? 0,
-      items: rows.map(({ record, id, label, guest, room, since }) => ({
-        record,
-        id,
-        label,
-        guest,
-        room,
-        since,
-      })),
-    });
+    checks.push({ kind, blocks: blocks(kind, scope), count, items });
   });
 
   return checks;
+};
+
+/**
+ * A page of one check's records, from where the last page ended. The cursor is the offset as
+ * text: the records of a check are ordered on different columns, and a list refetched after a fix
+ * starts again from its first page.
+ */
+export const checkItemsOf = async (
+  tx: Tx,
+  scope: Scope,
+  kind: CheckKind,
+  cursor: string | undefined,
+) => {
+  const offset = cursor ? Number(cursor) : 0;
+  const { count, items } = await pageOf(tx, scope, kind, offset);
+  const next = offset + items.length;
+
+  return { items, nextCursor: next < count ? String(next) : null };
+};
+
+/** Every reservation that stayed the night with no room charge posted for it. */
+export const missingNights = async (tx: Tx, scope: Scope) => {
+  const end = endOf(scope.timezone, scope.day);
+  const { rows } = await tx.execute<Row>(QUERIES.missing_postings(scope, end));
+
+  return rows.map(({ id }) => id);
 };
 
 /** The checks that stop the close: blocking, with something to clear. */
