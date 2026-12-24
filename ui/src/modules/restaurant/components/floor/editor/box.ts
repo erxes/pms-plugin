@@ -61,18 +61,21 @@ const STEPS = new Map<string, [number, number]>([
   ['ArrowDown', [0, 1]],
 ]);
 
-export const stepOf = (event: KeyboardEvent) => {
+/** The part of a key press that decides what it does. */
+type Press = Pick<KeyboardEvent, 'key' | 'shiftKey'>;
+
+export const stepOf = (event: Press) => {
   const step = STEPS.get(event.key);
   const size = event.shiftKey ? 5 : 1;
 
   return step ? { x: step[0] * size, y: step[1] * size } : null;
 };
 
-export const removes = (event: KeyboardEvent) =>
+export const removes = (event: Pick<Press, 'key'>) =>
   event.key === 'Delete' || event.key === 'Backspace';
 
 /** What a key does to the focused box: move, turn (R, Shift+R back) or remove it. */
-export const keyed = <T extends Box>(box: T, event: KeyboardEvent): T | 'remove' | null => {
+export const keyed = <T extends Box>(box: T, event: Press): T | 'remove' | null => {
   const step = stepOf(event);
 
   if (step) return { ...box, x: box.x + step.x, y: box.y + step.y };

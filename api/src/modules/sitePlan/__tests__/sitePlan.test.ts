@@ -86,20 +86,36 @@ describe('a site plan', () => {
   it('refuses what is off the land or drawn twice', async () => {
     const { client, place, propertyId } = await camp();
     const at = ger(roomId(place));
-    const plan = { propertyId, version: 0, ...land, places: [at] };
+    const other = ger(roomId(place, 1), 10);
+    const plan = { propertyId, version: 0, ...land, places: [at, other] };
+    const tree = { ...river, id: 'tree', kind: 'trees' as const, y: 10 };
 
-    const refused = [
-      { ...plan, places: [{ ...at, x: 37 }] },
-      { ...plan, places: [at, at] },
-      { ...plan, landmarks: [{ ...river, y: 21 }] },
-      { ...plan, landmarks: [river, river] },
+    type Change = Partial<Parameters<typeof client.sitePlan.save>[0]>;
+
+    const refused: [Change, string, string][] = [
+      [{ places: [at, { ...other, x: 37 }] }, 'places', 'A room is off the site plan'],
+      [{ places: [at, { ...other, y: 21 }] }, 'places', 'A room is off the site plan'],
+      [{ places: [at, other, at] }, 'places', 'A room is on the site plan twice'],
+      [{ landmarks: [tree, { ...river, x: 1 }] }, 'landmarks', 'A landmark is off the site plan'],
+      [{ landmarks: [tree, { ...river, y: 21 }] }, 'landmarks', 'A landmark is off the site plan'],
+      [{ landmarks: [tree, river, river] }, 'landmarks', 'Two landmarks share an id'],
     ];
 
     await Promise.all(
-      refused.map((input) =>
-        expect(client.sitePlan.save(input)).rejects.toMatchObject({ code: 'BAD_REQUEST' }),
+      refused.map(([change, path, message]) =>
+        expect(client.sitePlan.save({ ...plan, ...change })).rejects.toMatchObject({
+          code: 'BAD_REQUEST',
+          data: { issues: [{ path: [path], message }] },
+        }),
       ),
     );
+
+    // Boxes that only touch the land's edges are on it.
+    const edge = { ...at, x: 36, y: 20 };
+
+    await expect(
+      client.sitePlan.save({ ...plan, landmarks: [tree, river], places: [edge, other] }),
+    ).resolves.toMatchObject({ version: 1, places: [other, edge] });
   });
 
   it('leaves out an archived room and a deleted one', async () => {

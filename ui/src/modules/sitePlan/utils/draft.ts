@@ -88,7 +88,11 @@ const spotsOn = (width: number, depth: number, size: PlanSize, standing: Box[]) 
  * The land with these rooms on it, in rows on free ground. The land grows deeper when it is full,
  * up to the largest plan; rooms past that stay without a place.
  */
-export const withRooms = (draft: SiteDraft, rooms: SiteRoom[], kind: HouseKind): SiteDraft => {
+export const withRooms = (
+  draft: SiteDraft,
+  rooms: Pick<SiteRoom, 'id'>[],
+  kind: HouseKind,
+): SiteDraft => {
   const [width, height] = HOUSE_SIZES[kind];
   const size = { width, depth: height };
   const places = [...draft.places];
@@ -135,14 +139,14 @@ export const layoutOf = (draft: SiteDraft): SiteDraft => ({
 });
 
 /** The rooms with no place on the plan. */
-export const unplacedOf = (rooms: SiteRoom[], places: House[]) => {
+export const unplacedOf = <T extends Pick<SiteRoom, 'id'>>(rooms: T[], places: House[]) => {
   const placed = new Set(places.map(({ roomId }) => roomId));
 
   return rooms.filter((room) => !placed.has(room.id));
 };
 
 /** Rooms by building, rooms of no building last. */
-export const byBuilding = (rooms: SiteRoom[]) =>
+export const byBuilding = <T extends Pick<SiteRoom, 'building'>>(rooms: T[]) =>
   [...Map.groupBy(rooms, (room) => room.building)]
     .map(([building, inside]) => ({ building, rooms: inside }))
     .toSorted((a, b) => Number(!a.building) - Number(!b.building));
