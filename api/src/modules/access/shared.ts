@@ -10,6 +10,8 @@ export const SHARED: ReadonlySet<string> = new Set([
   'device.unregister',
   // The properties themselves, each member's limited to the ones they work in.
   'property.list',
+  // Postings Accounting refused, each member's limited to the properties they work in.
+  'accounting.refused',
   // Tags are the organisation's, one list for every property's reservations.
   'reservation.listTags',
   // Guests are core customers, shared by every property; their stays are limited per member.

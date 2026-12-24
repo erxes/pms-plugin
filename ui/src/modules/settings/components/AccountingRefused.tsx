@@ -5,12 +5,12 @@ import {
   IconFileText,
   IconHash,
 } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { buttonVariants, type RecordTableColumnDef } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DateTimeText } from '~/components/Cells.tsx';
-import { ListPage } from '~/components/ListPage.tsx';
+import { ListPage, totalOf } from '~/components/ListPage.tsx';
 import { column, CursorTable, TextCell } from '~/components/RecordList.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
@@ -58,7 +58,14 @@ const useColumns = (): RecordTableColumnDef<Posting>[] => {
 
 export const AccountingRefused = () => {
   const { t } = useTranslation('pms');
-  const list = useQuery(orpc.accounting.refused.queryOptions({}));
+
+  const list = useInfiniteQuery(
+    orpc.accounting.refused.infiniteOptions({
+      input: (cursor: string | undefined) => ({ cursor }),
+      initialPageParam: undefined,
+      getNextPageParam: (page) => page.nextCursor ?? undefined,
+    }),
+  );
 
   return (
     <ListPage
@@ -68,7 +75,7 @@ export const AccountingRefused = () => {
       recordType="pms:accounting_posting"
       id="pms-accounting-refused"
       fields={[]}
-      count={list.data?.items.length}
+      count={totalOf(list.data)}
       action={
         <Link
           to="/accounting/settings/postings/documents"
@@ -82,9 +89,12 @@ export const AccountingRefused = () => {
       <CursorTable
         tableId="pms_accounting_refused"
         columns={useColumns()}
-        rows={list.data?.items ?? []}
+        rows={list.data?.pages.flatMap((page) => page.items) ?? []}
         loading={list.isPending}
         error={list.error}
+        hasNextPage={list.hasNextPage}
+        fetchNextPage={() => void list.fetchNextPage()}
+        records={t('records-refused', 'refused postings')}
         empty={{
           title: t('no-refused-postings', 'Nothing was refused'),
           hint: t(

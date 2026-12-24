@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { ACCOUNTING_POST_JOB } from '#/core.ts';
 import type * as CoreFixtures from '#/test/fake-core.ts';
 import { setup } from '#/test/folio.ts';
-import { clientAs, newOrg, staffIn } from '#/test/helpers.ts';
+import { clientAs, hotel, newOrg, staffIn } from '#/test/helpers.ts';
 import { setRate } from '#/test/fake-rates.ts';
 import { JOB_TOKEN, runJob, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
@@ -66,7 +66,11 @@ describe('accounting.refused', () => {
     expect(items[0]?.docId).toContain(folio.id);
     expect(items[0]?.reason).toContain('bad date');
     expect(items[0]?.updatedAt).toBeInstanceOf(Date);
-    expect(await clientAs(newOrg()).accounting.refused()).toEqual({ items: [] });
+    expect(await clientAs(newOrg()).accounting.refused()).toEqual({
+      items: [],
+      nextCursor: null,
+      totalCount: 0,
+    });
   });
 
   it('lists both postings of one cash payment with change', async () => {
@@ -95,12 +99,30 @@ describe('accounting.refused', () => {
     expect(rows.map((row) => row.cancel)).toEqual([false, false]);
   });
 
-  it('is refused to a member who works in one property only', async () => {
-    const { org, folio } = await refused();
+  it('shows a member only the postings of the property they work in', async () => {
+    const { org, client, folio } = await refused();
+    const other = await hotel(client);
 
-    const clerk = await staffIn(org, folio.propertyId);
+    const clerkOf = async (propertyId: string) =>
+      (await (await staffIn(org, propertyId)).accounting.refused()).items.map(({ docId }) => docId);
 
-    await expect(clerk.accounting.refused()).rejects.toMatchObject({ code: 'PROPERTY_ACCESS' });
+    await expect(clerkOf(folio.propertyId)).resolves.toEqual([expect.stringContaining(folio.id)]);
+    await expect(clerkOf(other.property.id)).resolves.toEqual([]);
+  });
+
+  it('lists them a page at a time and says how many there are', async () => {
+    const { org, client, folio } = await setup();
+    await client.payment.record({ folioId: folio.id, method: 'cash', amount: 100 });
+    send.mockReset().mockImplementation(refuse);
+    await runJob(org, ACCOUNTING_POST_JOB);
+    await runQueuedJobs(org);
+
+    const first = await client.accounting.refused({ limit: 1 });
+    const second = await client.accounting.refused({ limit: 1, cursor: first.nextCursor ?? '' });
+
+    expect(first).toMatchObject({ totalCount: 2, items: [{}] });
+    expect(second).toMatchObject({ nextCursor: null, items: [{}] });
+    expect(second.items[0]?.id).not.toBe(first.items[0]?.id);
   });
 
   it('is refused without the report permission', async () => {

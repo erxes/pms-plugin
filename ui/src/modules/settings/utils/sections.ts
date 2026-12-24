@@ -270,7 +270,7 @@ export const sectionOf = (id: string | undefined): SettingsSection | undefined =
 type Can = (need: Need) => boolean;
 
 /** Pages only a member who works in every property may open: who works where, with what role. */
-const EVERY_PROPERTY_ONLY: readonly string[] = ['staff', 'roles', 'accounting'];
+const EVERY_PROPERTY_ONLY: readonly string[] = ['staff', 'roles'];
 
 /** The settings pages a member may open, in the sidebar's order. */
 export const sectionsFor = (can: Can, seesAll: boolean): SettingsSection[] =>
