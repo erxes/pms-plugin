@@ -1,0 +1,144 @@
+import { IconQrcodeOff } from '@tabler/icons-react';
+import { useMutation } from '@tanstack/react-query';
+import { Button, Spinner } from 'erxes-ui';
+import { useTranslation } from 'react-i18next';
+import { Blank } from '~/components/Blank.tsx';
+import { ErrorText } from '~/components/Page.tsx';
+import { useLabel } from '~/lib/format.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
+import { orpc } from '~/orpc.ts';
+import { TestPayment } from '@/folios/components/PaymentDone.tsx';
+import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
+import { imageOf, isWaiting } from '@/folios/utils/paymentValues.ts';
+import type { Requested } from '@/restaurant/hooks/usePayCheck.ts';
+import { Due } from './PayDue.tsx';
+
+/**
+ * A QR payment the guest can still pay: the wait for it, and the ways out. A failed check leaves
+ * the code payable, so it is asked about again or cancelled; Back shows only once cancelling fails.
+ */
+const OpenPayment = ({
+  paymentId,
+  waiting,
+  error,
+  onRetry,
+  onPaid,
+  onBack,
+}: {
+  paymentId: string;
+  waiting: boolean;
+  error: Error | null;
+  onRetry: () => void;
+  onPaid: () => void;
+  onBack: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  const cancel = useMutation(
+    orpc.payment.cancel.mutationOptions(
+      useAfterSave(({ status: left }: { status: string }) =>
+        left === 'paid' ? onPaid() : onBack(),
+      ),
+    ),
+  );
+
+  return (
+    <>
+      {waiting && (
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+          <Spinner className="size-4" />
+          {t('Waiting for the payment…')}
+        </div>
+      )}
+      <ErrorText error={cancel.error ?? error} />
+      <div className="flex flex-wrap justify-center gap-2">
+        {!waiting && <Button onClick={onRetry}>{t('Retry')}</Button>}
+        <Button
+          variant="outline"
+          disabled={cancel.isPending}
+          onClick={() => cancel.mutate({ paymentId })}
+        >
+          {t('Cancel')}
+        </Button>
+        {cancel.error && (
+          <Button variant="ghost" onClick={onBack}>
+            {t('Back')}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+};
+
+/**
+ * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
+ * final: an expired or failed one goes back to choosing how to pay. It also stops when it can't be
+ * asked about: the cashier retries or cancels it. Core's
+ * test gateway sends no QR code: the cashier pays its invoice here instead. A guest who changes
+ * their mind has the payment cancelled; one the bank took meanwhile still counts as paid.
+ */
+export const QrStage = ({
+  asked,
+  test,
+  currency,
+  onPaid,
+  onBack,
+}: {
+  asked: Requested;
+  /** Made at core's test gateway. */
+  test: boolean;
+  currency: string;
+  onPaid: () => void;
+  onBack: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+  const label = useLabel();
+  const { status, waiting, error, ask } = useAwaitPayment(asked.id, onPaid);
+
+  return (
+    <div className="flex flex-col items-center gap-3 text-center">
+      <Due label={t('Scan to pay')} amount={asked.amount} currency={currency} />
+      {asked.qrImage && (
+        <img src={imageOf(asked.qrImage)} alt={t('Payment QR code')} className="size-48" />
+      )}
+      {!asked.qrImage && !test && (
+        <Blank
+          icon={IconQrcodeOff}
+          title={t('pay-no-qr', 'No QR code to scan')}
+          hint={t(
+            'pay-no-qr-hint',
+            'The payment gateway sent no QR code. Go back and pay another way.',
+          )}
+        />
+      )}
+      {waiting && test && asked.invoiceId && (
+        <TestPayment invoiceId={asked.invoiceId} onPaid={ask} />
+      )}
+      {isWaiting(status) ? (
+        <OpenPayment
+          paymentId={asked.id}
+          waiting={waiting}
+          error={error}
+          onRetry={ask}
+          onPaid={onPaid}
+          onBack={onBack}
+        />
+      ) : (
+        <>
+          {status && status !== 'paid' && (
+            <p className="text-sm text-destructive">
+              {t('qr-not-paid', 'The QR payment is {{status}}: ask again or pay another way', {
+                status: label(status).toLowerCase(),
+              })}
+            </p>
+          )}
+          {status !== 'paid' && (
+            <Button variant="outline" onClick={onBack}>
+              {t('Back')}
+            </Button>
+          )}
+        </>
+      )}
+    </div>
+  );
+};

@@ -184,6 +184,10 @@ describe('a cashier finishes a check’s sale alone', () => {
     });
     expect(coreInvoice(org, dropped.invoiceId ?? '')).toMatchObject({ cancelled: true });
 
+    await expect(cashier.payment.cancel({ paymentId: dropped.id })).resolves.toMatchObject({
+      status: 'cancelled',
+    });
+
     const paid = await cashier.payment.request({ folioId });
 
     payInvoice(org, paid.invoiceId ?? '');
@@ -193,6 +197,27 @@ describe('a cashier finishes a check’s sale alone', () => {
       status: 'paid',
     });
   });
+});
+
+it('takes the whole bill in cash after a QR payment was cancelled', async () => {
+  const { restaurant, cashier } = await till();
+  const { checkId, folioId, due } = restaurant;
+  const dropped = await cashier.payment.request({ folioId });
+
+  await cashier.payment.cancel({ paymentId: dropped.id });
+  await cashier.check.pay({
+    id: checkId,
+    payments: [{ method: 'cash', amount: due }],
+    idempotencyKey: `pay-${checkId}`,
+    expectedDue: due,
+  });
+
+  const folio = await cashier.folio.get({ id: folioId });
+
+  expect(folio.status).toBe('closed');
+  expect(folio.payments.filter(({ status }) => status === 'paid')).toMatchObject([
+    { method: 'cash', amount: due },
+  ]);
 });
 
 describe('what a cashier’s right to take payment does not open', () => {
