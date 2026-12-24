@@ -1,31 +1,8 @@
 import { daysFromNow } from './desk.ts';
-import { type coreClient, expect, pluginClient, test } from './fixtures.ts';
+import { expect, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { NIGHT } from './owner.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
-
-const asMember = async (
-  api: ReturnType<typeof coreClient>,
-  pms: Awaited<ReturnType<typeof pluginClient>>,
-  property: { id: string; code: string },
-  permissions: string[],
-) => {
-  const { code } = property;
-  const role = await api.roles.create({ name: `Pricing ${code}`, permissions });
-  const email = `pricing-${code.toLowerCase()}@e2e.test`;
-  const password = 'Room-price-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: role.key,
-    password,
-    fullName: 'Үнийн ажилтан',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
-};
 
 test('a saved room pricing rule previews in draft and prices a booking after publication', async ({
   page,
@@ -102,7 +79,14 @@ test('a rate editor can inspect a draft but cannot publish it', async ({
     settings: { method: 'percent', value: 15 },
   });
 
-  await asMember(api, pms, hotel.property, ['pms.property.view', 'pms.rate.manage']);
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Үнийн ажилтан',
+      permissions: ['pms.property.view', 'pms.rate.manage'],
+    },
+  );
   await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByRole('table').getByText(rule.name, { exact: true })).toBeVisible();
   const sidebar = page.getByRole('complementary');
@@ -132,7 +116,14 @@ test('a property viewer cannot administer pricing rules', async ({
   pluginURL,
   pms,
 }) => {
-  await asMember(api, pms, hotel.property, ['pms.property.view']);
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Үнийн ажилтан',
+      permissions: ['pms.property.view'],
+    },
+  );
 
   await page.goto(`/pms/settings/pricing?property=${hotel.property.id}`);
   await expect(page.getByText(/Та .* нээх эрхгүй/u)).toBeVisible();

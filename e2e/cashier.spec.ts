@@ -1,5 +1,6 @@
 import { saves } from './desk.ts';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 import { key, openTill } from './till.ts';
 
@@ -18,27 +19,15 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
 
   expect(cashier).toBeDefined();
 
-  // Core's role grants nothing in PMS: the PMS role at the bar does.
-  const coreRole = await api.roles.create({ name: `Касс ${hotel.property.code}`, permissions: [] });
-  const email = `cashier-${hotel.property.code}@e2e.test`.toLowerCase();
-  const password = 'Cashier-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: coreRole.key,
-    password,
-    fullName: 'Кассчин',
-  });
-
-  await pms.staff.assign({
-    userId: member.id,
-    propertyId: hotel.property.id,
-    roleId: cashier?.id ?? null,
-    outletIds: [outlet.id],
-  });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Кассчин',
+      roleId: cashier?.id ?? '',
+      outletIds: [outlet.id],
+    },
+  );
 
   await page.goto('/pms');
   await expect(page).toHaveURL(/\/pms\/pos/);
@@ -46,8 +35,8 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
   const sidebar = page.getByRole('complementary');
 
   await expect(sidebar.getByRole('link', { name: 'Касс', exact: true })).toBeVisible();
-  await expect(sidebar.getByRole('link', { name: 'Фолио' })).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: 'Захиалга' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Фолио', exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Захиалга', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Ширээ', exact: true }).click();
   await page.getByRole('button', { name: /^1: / }).click();

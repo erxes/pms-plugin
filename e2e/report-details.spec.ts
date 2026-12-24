@@ -1,6 +1,7 @@
 import type { Client } from '@pms/api';
 import { book, daysFromNow, detailOf } from './desk.ts';
 import { expect, type Hotel, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { NIGHT } from './owner.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
@@ -164,25 +165,14 @@ test('a report reader needs folio access to see outstanding balances', async ({
   pluginURL,
   pms,
 }) => {
-  const role = await api.roles.create({
-    name: `Тайлан уншигч ${hotel.property.code}`,
-    permissions: ['pms.property.view', 'pms.report.view'],
-  });
-
-  const email = `report-${hotel.property.code}@e2e.test`;
-  const password = 'Report-reader-123';
-
-  const member = await api.users.invite({
-    email,
-    password,
-    role: role.key,
-    fullName: 'Тайлан уншигч',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Тайлан уншигч',
+      permissions: ['pms.property.view', 'pms.report.view'],
+    },
+  );
 
   await page.goto(`/pms/reports?property=${hotel.property.id}&section=outstanding`);
   const main = page.getByRole('main');

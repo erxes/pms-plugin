@@ -1,5 +1,6 @@
 import { book, saves } from './desk.ts';
 import { expect, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('room service goes to the selected kitchen and charges the room on delivery', async ({
@@ -87,19 +88,14 @@ test('a cook prepares room service and cannot charge its folio', async ({
     serviceId: soup.id,
   });
 
-  const role = await api.roles.create({
-    name: `Тогооч ${hotel.property.code}`,
-    permissions: ['pms.property.view', 'pms.kitchen.work'],
-  });
-
-  const email = `cook-${hotel.property.code}@e2e.test`;
-  const password = 'Kitchen-test-123';
-  const member = await api.users.invite({ email, role: role.key, password, fullName: 'Тогооч' });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Тогооч',
+      permissions: ['pms.property.view', 'pms.kitchen.work'],
+    },
+  );
 
   await page.goto(`/pms/kitchen?property=${propertyId}&outlet=${outlet.id}`);
   const ticket = page.getByRole('article', { name: '201 өрөө' });

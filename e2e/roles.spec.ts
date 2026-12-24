@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** The pages a sidebar links to, each once. */
@@ -18,22 +19,19 @@ const linksIn = async (page: Page) => {
 
 test.describe('a role shows only its own work', () => {
   test.beforeEach(async ({ api, hotel, pms }, info) => {
-    const permissions =
+    const work =
       info.title === 'a cook sees the kitchen and nothing else'
-        ? ['pms.property.view', 'pms.kitchen.work']
-        : ['pms.property.view', 'pms.outlet.manage'];
+        ? 'pms.kitchen.work'
+        : 'pms.outlet.manage';
 
-    const code = `${hotel.property.code}-${info.title.length}`.toLowerCase();
-    const role = await api.roles.create({ name: `Role ${code}`, permissions });
-    const email = `role-${code}@e2e.test`;
-    const password = 'Role-scoped-test-1';
-
-    const member = await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
-
-    await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-    await api.auth.signOut();
-    await api.auth.signIn({ email, password });
-    await api.auth.onboarded({ language: 'mn' });
+    await signInAsMember(
+      { api, pms },
+      {
+        propertyId: hotel.property.id,
+        fullName: 'Ажилтан',
+        permissions: ['pms.property.view', work],
+      },
+    );
   });
 
   test('a cook sees the kitchen and nothing else', async ({ page, hotel }) => {
