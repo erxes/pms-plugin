@@ -29,6 +29,7 @@ import { assertNoOpenOrders } from '#/modules/services/models/model.ts';
 import { voidPendingInvoices } from '../services/invoices.ts';
 import { receiptable } from '../services/receiptGroups.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { ofCheckOr, rightOrCheckPay } from '#/modules/access/checkFolio.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 
 const Listed = Folio.extend({
@@ -144,8 +145,9 @@ const list = reads(PERMISSIONS.folioView)
     };
   });
 
-const get = reads(PERMISSIONS.folioView)
+const get = reads(rightOrCheckPay(PERMISSIONS.folioView))
   .use(ofRecord('folio'))
+  .use(ofCheckOr(PERMISSIONS.folioView, 'folio', 'id'))
   .route({
     summary: 'Get one folio by id with its charge lines, payments and totals in minor units',
   })

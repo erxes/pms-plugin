@@ -3,6 +3,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { Id } from '#/lib/validation.ts';
 import { readsCore } from '#/orpc.ts';
+import { rightOrCheckPay } from '#/modules/access/checkFolio.ts';
 import { inProperty } from '#/modules/access/scope.ts';
 import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services/gateways.ts';
 
@@ -10,7 +11,7 @@ import { activeGateways, Gateway, offeredOf, paymentChoiceOf } from '../services
  * Core's active gateways for a property's invoices. `offered`: the property picked it; the
  * offered ones come first in the property's order. None offered: any of them, or core's default.
  */
-const gateways = readsCore(PERMISSIONS.view)
+const gateways = readsCore(rightOrCheckPay(PERMISSIONS.view))
   .use(inProperty())
   .route({
     summary:

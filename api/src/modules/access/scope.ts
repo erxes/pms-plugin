@@ -37,7 +37,7 @@ export type Scope =
 /** Built on `reads`/`writes`, a procedure has its transaction; on `readsCore`/`callsCore`, none. */
 type Context = { member: PluginMember; tx?: Tx };
 
-const guard = os.$context<Context>();
+export const guard = os.$context<Context>();
 
 const SCOPES = new WeakMap<object, Scope>();
 
@@ -59,7 +59,7 @@ export const scopeOf = (procedure: unknown): Scope | undefined =>
  * Runs `check` in the procedure's transaction, or in one of its own for a procedure that calls
  * core outside a transaction, so row-level security shows it the organisation's rows only.
  */
-const checked = <T>(context: Context, check: (tx: Tx) => Promise<T>) =>
+export const checked = <T>(context: Context, check: (tx: Tx) => Promise<T>) =>
   context.tx ? check(context.tx) : withOrg(context.member.orgId, check);
 
 const invalid = (input: unknown, issues: ValidationError['issues']) =>
@@ -84,7 +84,7 @@ const Fields = z.looseObject({});
  * `input[key]` parsed with `schema`, refused as the procedure's own input validation refuses it:
  * a guard runs before `.input()`, so it sees the raw input.
  */
-const field = <T>(input: unknown, key: string, schema: z.ZodType<T>): T => {
+export const field = <T>(input: unknown, key: string, schema: z.ZodType<T>): T => {
   const fields = Fields.safeParse(input);
 
   if (!fields.success) throw invalid(input, fields.error.issues);
