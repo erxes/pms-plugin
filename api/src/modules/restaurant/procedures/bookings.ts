@@ -1,13 +1,21 @@
+import type { PluginMember } from '@erxes/plugin-sdk';
 import { and, asc, eq, gt, inArray, lt } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
+import { outletHalls, outlets } from '#/db/schema/restaurant.ts';
 import { TABLE_BOOKING_STATUSES, tableBookings } from '#/db/schema/tableBookings.ts';
 import { reads, writes } from '#/orpc.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
-import { propertyOfRecord } from '#/modules/access/records.ts';
-import { inProperty, ofRecord, outletsOf, Within } from '#/modules/access/scope.ts';
+import {
+  assertInOutlet,
+  inOutlet,
+  inProperty,
+  ofRecord,
+  outletsOf,
+  Within,
+} from '#/modules/access/scope.ts';
 import {
   checkPlace,
   checkStay,
@@ -64,6 +72,7 @@ const list = reads(PERMISSIONS.tableBookingView)
 
 const get = reads(PERMISSIONS.tableBookingView)
   .use(ofRecord('tableBooking'))
+  .use(inOutlet('tableBooking'))
   .route({ summary: 'Get one table booking by id' })
   .input(Within.extend({ id: Id }))
   .output(TableBooking)
@@ -72,6 +81,7 @@ const get = reads(PERMISSIONS.tableBookingView)
 /** Staff book tables, or a whole hall guests book whole, for a party: it is booked at once. */
 const create = writes(PERMISSIONS.tableBookingManage)
   .use(ofRecord('hall', 'hallId'))
+  .use(inOutlet('hall', 'hallId'))
   .route({ summary: 'Book tables of a hall, or a whole hall, for a party at a time' })
   .input(Place.extend(Guest.shape).extend(Within.shape))
   .output(TableBooking)
@@ -116,27 +126,37 @@ const movesFrom = (current: Place, place: Place) =>
 
 /**
  * A place and time checked as a new booking's are, with the outlet it is at. A booking stays in
- * its property: a hall of another one is `WRONG_PROPERTY`.
+ * its property: a hall of another one is `WRONG_PROPERTY`. The member must work at that outlet.
  */
 const movedTo = async (
   tx: Tx,
+  member: PluginMember,
   place: Parameters<typeof checkPlace>[1],
   current: { id: string; propertyId: string },
 ) => {
-  const propertyId = found(await propertyOfRecord(tx, 'hall', place.hallId), 'outlet_hall');
+  const [hall] = await tx
+    .select({ propertyId: outlets.propertyId, outletId: outlets.id })
+    .from(outletHalls)
+    .innerJoin(outlets, eq(outlets.id, outletHalls.outletId))
+    .where(eq(outletHalls.id, place.hallId));
+
+  const { propertyId, outletId } = found(hall, 'outlet_hall');
 
   if (propertyId !== current.propertyId) {
     throw fail('WRONG_PROPERTY', 'That hall is in another property', { field: 'hallId' });
   }
 
-  const { outlet } = await checkPlace(tx, place, current.id);
+  // Before the tables are checked, so a refusal never says when another outlet's are taken.
+  await assertInOutlet(tx, member, outletId);
+  await checkPlace(tx, place, current.id);
 
-  return { ...place, propertyId: outlet.propertyId, outletId: outlet.id };
+  return { ...place, propertyId, outletId };
 };
 
 /** Moves a booking to other tables or another time, or changes its guest's details. */
 const update = writes(PERMISSIONS.tableBookingManage)
   .use(ofRecord('tableBooking'))
+  .use(inOutlet('tableBooking'))
   .route({ summary: 'Move a table booking or change its party, guest or tables' })
   .input(
     Within.extend({
@@ -150,34 +170,37 @@ const update = writes(PERMISSIONS.tableBookingManage)
     }),
   )
   .output(TableBooking)
-  .handler(async ({ input: { id, propertyId: _property, ...changes }, context: { tx } }) => {
-    const current = await holding(tx, id);
+  .handler(
+    async ({ input: { id, propertyId: _property, ...changes }, context: { tx, member } }) => {
+      const current = await holding(tx, id);
 
-    const place = {
-      hallId: changes.hallId ?? current.hallId,
-      tableIds: changes.tableIds ?? (changes.wholeHall ? [] : current.tableIds),
-      wholeHall: changes.wholeHall ?? (changes.tableIds?.length ? false : current.wholeHall),
-      startsAt: changes.startsAt ?? current.startsAt,
-      endsAt: changes.endsAt ?? current.endsAt,
-    };
+      const place = {
+        hallId: changes.hallId ?? current.hallId,
+        tableIds: changes.tableIds ?? (changes.wholeHall ? [] : current.tableIds),
+        wholeHall: changes.wholeHall ?? (changes.tableIds?.length ? false : current.wholeHall),
+        startsAt: changes.startsAt ?? current.startsAt,
+        endsAt: changes.endsAt ?? current.endsAt,
+      };
 
-    // The place and time are checked again only once they change: the guest's name or note
-    // still change after the outlet's hours do.
-    const moved = movesFrom(current, place)
-      ? await movedTo(
-          tx,
-          { ...place, reservationId: changes.reservationId ?? current.reservationId },
-          current,
-        )
-      : await checkStay(tx, current.propertyId, changes.reservationId).then(() => ({}));
+      // The place and time are checked again only once they change: the guest's name or note
+      // still change after the outlet's hours do.
+      const moved = movesFrom(current, place)
+        ? await movedTo(
+            tx,
+            member,
+            { ...place, reservationId: changes.reservationId ?? current.reservationId },
+            current,
+          )
+        : await checkStay(tx, current.propertyId, changes.reservationId).then(() => ({}));
 
-    await tx
-      .update(tableBookings)
-      .set({ ...changes, ...moved })
-      .where(eq(tableBookings.id, id));
+      await tx
+        .update(tableBookings)
+        .set({ ...changes, ...moved })
+        .where(eq(tableBookings.id, id));
 
-    return loadBooking(tx, id);
-  });
+      return loadBooking(tx, id);
+    },
+  );
 
 /** Which status each step leads from. */
 const STEPS = {
@@ -203,6 +226,7 @@ const stampOf = (status: keyof typeof STEPS, now: Date) =>
  */
 const setStatus = writes(PERMISSIONS.tableBookingManage)
   .use(ofRecord('tableBooking'))
+  .use(inOutlet('tableBooking'))
   .route({ summary: 'Seat, cancel or mark a table booking a no-show' })
   .input(
     Within.extend({

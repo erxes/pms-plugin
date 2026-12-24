@@ -171,6 +171,75 @@ describe('PMS limits a member to the outlets they work at', () => {
     });
   });
 
+  it('lets a member work table bookings only at the outlets they work at', async () => {
+    const { org, owner, propertyId, restaurant, bar } = await restaurants();
+
+    const placeAt = async (outletId: string) => {
+      const [table] = await owner.outlet.addTables({ outletId, names: ['1'] });
+
+      return { hallId: table?.hallId ?? '', tableIds: [table?.id ?? ''] };
+    };
+
+    const booking = {
+      startsAt: at(18),
+      endsAt: at(20),
+      guestName: 'Bat',
+      guestPhone: '99112233',
+      partySize: 2,
+    };
+
+    const inside = await placeAt(restaurant.outlet.id);
+    const outside = await placeAt(bar.outlet.id);
+    const theirs = await owner.tableBooking.create({ ...outside, ...booking });
+
+    const role = await owner.role.create({
+      name: 'Hall manager',
+      permissions: [PERMISSIONS.view, PERMISSIONS.tableBookingView, PERMISSIONS.tableBookingManage],
+    });
+
+    await owner.staff.assign({
+      userId: 'cashier',
+      propertyId,
+      roleId: role.id,
+      outletIds: [restaurant.outlet.id],
+    });
+
+    const manager = signedIn(memberAs(org, [], 'cashier'));
+    const refused = { code: 'NOT_IN_OUTLET', data: { outletId: bar.outlet.id } };
+
+    await expect(manager.tableBooking.get({ id: theirs.id })).rejects.toMatchObject(refused);
+    await expect(
+      manager.tableBooking.create({ ...outside, ...booking, startsAt: at(10), endsAt: at(11) }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      manager.tableBooking.update({ id: theirs.id, partySize: 3 }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      manager.tableBooking.setStatus({ id: theirs.id, status: 'seated' }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      manager.tableBooking.free({
+        outletId: bar.outlet.id,
+        startsAt: at(18),
+        partySize: 2,
+      }),
+    ).rejects.toMatchObject(refused);
+
+    const own = await manager.tableBooking.create({ ...inside, ...booking });
+
+    await expect(manager.tableBooking.update({ id: own.id, ...outside })).rejects.toMatchObject(
+      refused,
+    );
+    await expect(manager.tableBooking.update({ id: own.id, partySize: 4 })).resolves.toMatchObject({
+      partySize: 4,
+      outletId: restaurant.outlet.id,
+    });
+    await expect(owner.tableBooking.get({ id: theirs.id })).resolves.toMatchObject({
+      status: 'booked',
+      checkId: null,
+    });
+  });
+
   it('reports only the outlets a member works at', async () => {
     const { org, owner, propertyId, restaurant, bar } = await restaurants();
 

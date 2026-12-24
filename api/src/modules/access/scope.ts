@@ -1,3 +1,5 @@
+import { outletHalls } from '#/db/schema/restaurant.ts';
+import { tableBookings } from '#/db/schema/tableBookings.ts';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { isProcedure, ORPCError, os, ValidationError } from '@orpc/server';
 import { auditLog } from '#/db/schema/audit.ts';
@@ -185,7 +187,7 @@ export const ofRecord = (kind: OwnedKind, key = 'id') =>
     { scope: 'record', kind, key },
   );
 
-/** The records a POS action names, by the outlet they belong to. */
+/** The records a restaurant action names, by the outlet they belong to. */
 const OUTLET_OF = {
   outlet: async (_tx: Tx, id: string) => id,
   check: async (tx: Tx, id: string) =>
@@ -198,6 +200,20 @@ const OUTLET_OF = {
         .from(checkLines)
         .innerJoin(checks, eq(checks.id, checkLines.checkId))
         .where(eq(checkLines.id, id))
+    )[0]?.outletId,
+  hall: async (tx: Tx, id: string) =>
+    (
+      await tx
+        .select({ outletId: outletHalls.outletId })
+        .from(outletHalls)
+        .where(eq(outletHalls.id, id))
+    )[0]?.outletId,
+  tableBooking: async (tx: Tx, id: string) =>
+    (
+      await tx
+        .select({ outletId: tableBookings.outletId })
+        .from(tableBookings)
+        .where(eq(tableBookings.id, id))
     )[0]?.outletId,
 };
 
