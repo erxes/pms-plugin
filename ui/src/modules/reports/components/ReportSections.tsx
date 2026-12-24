@@ -37,9 +37,13 @@ export const ReportSections = ({ active }: { active: Section }) => {
   };
 
   return (
-    <nav aria-label={t('Reports')} className="flex flex-wrap items-center gap-1">
+    <nav
+      aria-label={t('Reports')}
+      className="flex min-w-0 items-center gap-1 overflow-x-auto sm:flex-wrap"
+    >
       {REPORT_SECTIONS.filter(allowed).map((section) => (
         <TabButton
+          className="shrink-0"
           key={section}
           active={section === active}
           aria-current={section === active ? 'page' : undefined}

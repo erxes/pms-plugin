@@ -1,6 +1,6 @@
 import { addDays } from '@pms/api/dates';
 import { IconCalendar, IconChevronLeft, IconChevronRight } from '@tabler/icons-react';
-import { Button, DatePicker, Popover, toIsoDay, useFormat } from 'erxes-ui';
+import { Button, cn, DatePicker, Popover, toIsoDay, useFormat } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePickerText } from '~/components/DateRows.tsx';
@@ -62,7 +62,14 @@ export const DayBar = (props: DayBarProps) => {
       >
         <IconChevronLeft />
       </Button>
-      <Button variant="outline" size="sm" disabled={day === today} onClick={() => setDay(today)}>
+      <Button
+        variant="outline"
+        size="sm"
+        // Nothing to press on the day itself: a phone keeps the room for the day's date.
+        className={cn(day === today && 'hidden sm:inline-flex')}
+        disabled={day === today}
+        onClick={() => setDay(today)}
+      >
         {todayLabel ?? t('Today')}
       </Button>
       <Button
