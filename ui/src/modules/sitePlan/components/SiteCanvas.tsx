@@ -5,7 +5,8 @@ import { BoxControl, PickedFrame } from '@/restaurant/components/floor/editor/Bo
 import type { SiteEditor } from '@/sitePlan/hooks/useSiteEditor.ts';
 import { layered } from '@/sitePlan/utils/draft.ts';
 import { HouseFigure } from './HouseFigure.tsx';
-import { LandmarkFigure, useLandmarkNames } from './Landmarks.tsx';
+import { Landmarks, useLandmarkNames } from './Landmarks.tsx';
+import { Ground } from './Ground.tsx';
 
 /** The land on the drawing board: each landmark and room to drag, size and turn. */
 export const SiteCanvas = ({
@@ -26,16 +27,17 @@ export const SiteCanvas = ({
       plan={draft}
       outline={rectangle(draft.width, draft.depth)}
       label={t('site-board', 'Site plan drawing board')}
+      ground={<Ground width={draft.width} depth={draft.depth} />}
       onUnpick={() => editor.select(null)}
     >
       {(start) => (
         <>
+          <Landmarks landmarks={draft.landmarks} land={draft} />
           {layered(draft.landmarks).map((landmark) => {
             const picked = selection?.kind === 'landmark' && selection.id === landmark.id;
 
             return (
               <g key={landmark.id}>
-                <LandmarkFigure landmark={landmark} />
                 {picked && <PickedFrame box={landmark} />}
                 <BoxControl
                   box={landmark}
@@ -58,9 +60,7 @@ export const SiteCanvas = ({
                 <HouseFigure
                   house={house}
                   number={number}
-                  className={
-                    picked ? 'fill-primary/20 stroke-primary' : 'fill-muted stroke-foreground/60'
-                  }
+                  roof={picked ? 'fill-primary' : 'fill-stone'}
                 />
                 {picked && <PickedFrame box={house} />}
                 <BoxControl

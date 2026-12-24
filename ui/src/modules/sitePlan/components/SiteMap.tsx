@@ -11,17 +11,18 @@ import { ROOM_STATES } from '@/rooms/constants/roomOptions.ts';
 import { roomStateFill } from '@/rooms/utils/roomStates.ts';
 import type { SitePlan, SiteRoom } from '@/sitePlan/types.ts';
 import { byBuilding, unplacedOf } from '@/sitePlan/utils/draft.ts';
+import { Ground } from './Ground.tsx';
 import { HouseFigure } from './HouseFigure.tsx';
 import { Landmarks } from './Landmarks.tsx';
 
-/** How a room in each state is drawn, in the colours its state has everywhere. */
-const STATE_LOOKS = {
-  vacant_clean: 'fill-success/40 stroke-success',
-  inspected: 'fill-success/15 stroke-success',
-  vacant_dirty: 'fill-warning/40 stroke-warning',
-  occupied: 'fill-info/40 stroke-info',
-  out_of_order: 'fill-destructive/30 stroke-destructive',
-  out_of_service: 'fill-warning/15 stroke-warning',
+/** Each state's roof, in the colour the state has everywhere. */
+const ROOFS = {
+  vacant_clean: 'fill-success/75',
+  inspected: 'fill-success/40',
+  vacant_dirty: 'fill-warning/85',
+  occupied: 'fill-info/80',
+  out_of_order: 'fill-destructive/80',
+  out_of_service: 'fill-warning/40',
 } as const satisfies Record<SiteRoom['state'], string>;
 
 const useOpenRoom = () => {
@@ -60,9 +61,14 @@ export const SiteMap = ({ plan, rooms }: { plan: SitePlan; rooms: SiteRoom[] }) 
   const view = boundsOf([...outline, ...plan.places.flatMap((each) => footprintCorners(each))], 1);
 
   return (
-    <div className="h-96 overflow-hidden rounded-lg border bg-muted/30 sm:h-120 2xl:h-160">
-      <Room outline={outline} view={view} label={t('Site plan')}>
-        <Landmarks landmarks={plan.landmarks} />
+    <div className="h-72 overflow-hidden rounded-lg border sm:h-144 2xl:h-180">
+      <Room
+        outline={outline}
+        view={view}
+        label={t('Site plan')}
+        ground={<Ground width={plan.width} depth={plan.depth} />}
+      >
+        <Landmarks landmarks={plan.landmarks} land={plan} />
         {plan.places.map((house) => {
           const room = byId.get(house.roomId);
 
@@ -70,14 +76,7 @@ export const SiteMap = ({ plan, rooms }: { plan: SitePlan; rooms: SiteRoom[] }) 
 
           return (
             <g key={house.roomId} className="group">
-              <HouseFigure
-                house={house}
-                number={room.number}
-                className={cn(
-                  STATE_LOOKS[room.state],
-                  'group-focus-within:stroke-foreground group-hover:stroke-foreground',
-                )}
-              />
+              <HouseFigure house={house} number={room.number} roof={ROOFS[room.state]} />
               <TableButton
                 table={house}
                 label={`${t('site-room', 'Room {{number}}', { number: room.number })}, ${valueName(room.state)}`}

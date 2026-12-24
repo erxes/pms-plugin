@@ -9,10 +9,12 @@ const Floor = ({
   outline,
   plan,
   invalid,
+  ground,
 }: {
   outline: Point[];
   plan?: { width: number; depth: number } | undefined;
   invalid: boolean;
+  ground?: ReactNode;
 }) => {
   const grid = useId();
 
@@ -23,7 +25,7 @@ const Floor = ({
           <path d="M 1 0 L 0 0 0 1" strokeWidth={0.03} className="fill-none stroke-border" />
         </pattern>
       </defs>
-      <path d={wallPath(outline)} className="fill-background" />
+      {ground ?? <path d={wallPath(outline)} className="fill-background" />}
       {plan && (
         <rect
           width={plan.width}
@@ -35,17 +37,19 @@ const Floor = ({
           className="pointer-events-none stroke-border"
         />
       )}
-      <path
-        d={wallPath(outline)}
-        fill="none"
-        strokeWidth={3}
-        strokeLinejoin="round"
-        vectorEffect="non-scaling-stroke"
-        className={cn(
-          'pointer-events-none',
-          invalid ? 'stroke-destructive' : 'stroke-muted-foreground',
-        )}
-      />
+      {!ground && (
+        <path
+          d={wallPath(outline)}
+          fill="none"
+          strokeWidth={3}
+          strokeLinejoin="round"
+          vectorEffect="non-scaling-stroke"
+          className={cn(
+            'pointer-events-none',
+            invalid ? 'stroke-destructive' : 'stroke-muted-foreground',
+          )}
+        />
+      )}
     </>
   );
 };
@@ -61,6 +65,7 @@ export const Room = ({
   plan,
   label,
   invalid = false,
+  ground,
   children,
   ...events
 }: {
@@ -72,6 +77,8 @@ export const Room = ({
   label: string;
   /** The walls cross: drawn as a fault. */
   invalid?: boolean;
+  /** Drawn in place of the floor and walls: a site plan's open land. */
+  ground?: ReactNode;
   children: ReactNode;
 } & Pick<
   ComponentProps<'svg'>,
@@ -87,7 +94,7 @@ export const Room = ({
       className="size-full touch-none select-none"
       {...events}
     >
-      <Floor outline={outline} plan={plan} invalid={invalid} />
+      <Floor outline={outline} plan={plan} invalid={invalid} ground={ground} />
       <PixelContext value={pixel}>{children}</PixelContext>
     </svg>
   );

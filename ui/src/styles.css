@@ -7,6 +7,41 @@
 @import 'tailwindcss/utilities.css' layer(utilities) source(none);
 @source '.';
 
+/* The site plan's own colours, as land and roofs look from above. `-night` is the dark theme's. */
+@theme inline {
+  --color-steppe: oklch(0.925 0.035 118);
+  --color-steppe-night: oklch(0.235 0.018 135);
+  --color-meadow: oklch(0.955 0.04 120);
+  --color-meadow-night: oklch(0.285 0.026 135);
+  --color-tuft: oklch(0.83 0.075 125);
+  --color-tuft-night: oklch(0.37 0.04 135);
+  --color-leaf: oklch(0.6 0.105 145);
+  --color-leaf-night: oklch(0.43 0.07 147);
+  --color-leaf-light: oklch(0.7 0.115 138);
+  --color-leaf-light-night: oklch(0.51 0.08 142);
+  --color-pine: oklch(0.48 0.075 160);
+  --color-pine-night: oklch(0.36 0.05 162);
+  --color-river: oklch(0.8 0.075 225);
+  --color-river-night: oklch(0.42 0.07 235);
+  --color-river-deep: oklch(0.43 0.09 240);
+  --color-river-deep-night: oklch(0.86 0.05 225);
+  --color-track: oklch(0.885 0.04 85);
+  --color-track-night: oklch(0.4 0.028 80);
+  --color-rut: oklch(0.79 0.05 80);
+  --color-rut-night: oklch(0.48 0.03 80);
+  --color-asphalt: oklch(0.72 0.01 260);
+  --color-asphalt-night: oklch(0.4 0.012 260);
+  --color-slate-roof: oklch(0.56 0.035 262);
+  --color-slate-roof-night: oklch(0.5 0.035 262);
+  --color-felt: oklch(0.99 0.005 95);
+  --color-felt-night: oklch(0.9 0.008 95);
+  --color-ink: oklch(0.27 0.02 265);
+  --color-wood: oklch(0.55 0.1 50);
+  --color-stone: oklch(0.62 0.012 80);
+  --color-ember: oklch(0.7 0.18 48);
+  --color-flame: oklch(0.87 0.15 90);
+}
+
 /* A list's table is as tall as its rows. erxes-ui's min-h-table is the window less 8rem, and
    the bars above a list take more than that, so every list scrolled by the difference. */
 @utility pms-list-table {

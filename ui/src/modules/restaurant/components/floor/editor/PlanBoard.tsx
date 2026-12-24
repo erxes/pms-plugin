@@ -17,6 +17,7 @@ export const PlanBoard = ({
   outline,
   label,
   invalid = false,
+  ground,
   onUnpick,
   children,
 }: {
@@ -25,6 +26,8 @@ export const PlanBoard = ({
   outline: Point[];
   label: string;
   invalid?: boolean;
+  /** Drawn in place of the floor and walls. */
+  ground?: ReactNode;
   onUnpick: () => void;
   children: (start: Start) => ReactNode;
 }) => {
@@ -74,6 +77,7 @@ export const PlanBoard = ({
         plan={plan}
         label={label}
         invalid={invalid}
+        ground={ground}
         onPointerDown={pan}
         onKeyDown={(event) => {
           if (event.key === 'Escape') onUnpick();

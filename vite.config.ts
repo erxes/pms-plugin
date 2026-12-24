@@ -39,6 +39,8 @@ export default defineConfig({
   lint: {
     ...preset,
     ignorePatterns: ['**/node_modules/**', '**/dist/**', 'coverage/**', 'e2e/test-results/**'],
+    // ui/src/styles.css adds its own colours to erxes-ui's, so both files declare the theme.
+    settings: { ...preset.settings, shadcn: { themeImports: ['^erxes-ui/'] } },
     overrides: [
       ...preset.overrides,
       {
