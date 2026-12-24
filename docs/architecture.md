@@ -619,6 +619,14 @@ which uses the email or phone core has for them.
   property's counters above the numbers it already held.
 - Each property's settings choose the payment methods its desk takes (at least one).
 
+## Deploying migrations 0069 to 0075
+
+Deploy them outside service hours, with every old instance stopped first:
+
+- All pending migrations run in one transaction (`api/src/db/migrate.ts`). It holds its locks on
+  checks, folio items and payments until the last one is done, so no till can sell meanwhile.
+- 0074 drops a table that instances of the version before it still read.
+
 ## Not built yet
 
 - Channel managers other than Channex, and direct OTA connections. Sending the listing: PMS
