@@ -8,7 +8,7 @@ import { accountingPostings } from '#/db/schema/accounting.ts';
 import { folioPayments } from '#/db/schema/folios.ts';
 import type * as CoreFixtures from '#/test/fake-core.ts';
 import { inHouse, setup } from '#/test/folio.ts';
-import { clientAs, daysFromNow, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, guest, hotel, newOrg, NIGHT, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runJob, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
 const { callToken, send } = vi.hoisted(() => ({
@@ -100,6 +100,46 @@ describe('taxes and dates of PMS postings', () => {
         { kind: 'adjustment', hasVat: true, hasCtax: false },
       ]),
     );
+  });
+
+  it("takes a reservation's discount off city tax as it does off VAT, but not a check's", async () => {
+    const org = newOrg();
+    const client = clientAs(org);
+    const place = await hotel(client);
+    const propertyId = place.property.id;
+    await client.settings.update({ propertyId, taxPercent: 10, taxIncluded: false });
+
+    const reservation = await client.reservation.create({
+      ...stayOf(place, 0, 1),
+      roomId: place.rooms[0]?.id,
+      guests: [guest],
+      confirm: true,
+      discount: 1000,
+    });
+
+    await client.stay.checkIn({ reservationId: reservation.id });
+
+    const outlet = await client.outlet.create({ propertyId, name: 'Bar' });
+    const tea = await client.outlet.addItem({ outletId: outlet.id, name: 'Tea', price: 50_000 });
+    const check = await client.check.open({ outletId: outlet.id });
+    await client.check.addLine({ checkId: check.id, itemId: tea.id });
+    await client.check.discount({ id: check.id, kind: 'amount', value: 1000 });
+    await client.check.bill({ id: check.id });
+    await deliver(org);
+
+    const documents = sent().map((doc) => doc.lines ?? []);
+
+    const discountBeside = (kind: string) =>
+      documents
+        .find((lines) => lines.some((line) => line.kind === kind))
+        ?.find((line) => line.kind === 'discount');
+
+    expect(discountBeside('room')).toEqual({ kind: 'discount', hasVat: true, hasCtax: true });
+    expect(discountBeside('restaurant')).toEqual({
+      kind: 'discount',
+      hasVat: true,
+      hasCtax: false,
+    });
   });
 
   it('dates a refund by the refund, not by a later change to the payment', async () => {

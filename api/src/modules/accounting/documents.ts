@@ -19,7 +19,11 @@ type Charge = Pick<
   typeof folioItems.$inferSelect,
   'amount' | 'quantity' | 'productId' | 'kind' | 'sourceType' | 'serviceDate' | 'taxAmount'
 > &
-  Place & { goods: boolean };
+  Place & {
+    goods: boolean;
+    /** Off a reservation's room price: a check's discount has the same kind and source. */
+    roomDiscount: boolean;
+  };
 
 export const postingHeader = (
   folio: FolioRow,
@@ -56,8 +60,8 @@ const saleLine = (item: Charge, currency: string) => {
     discount: Math.max(0, -amount),
     amount,
     hasVat: item.taxAmount !== 0,
-    // City tax is on lodging alone; VAT is on every taxed line.
-    hasCtax: kind === 'room' && item.taxAmount !== 0,
+    // City tax is on lodging alone, less its discount; VAT is on every taxed line.
+    hasCtax: (kind === 'room' || item.roomDiscount) && item.taxAmount !== 0,
     // Goods sell at the place they left, both fields as one pair; the rest takes the rule's.
     ...(item.goods ? { branchId: item.branchId, departmentId: item.departmentId } : {}),
   };

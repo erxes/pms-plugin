@@ -36,6 +36,7 @@ const withGoodsPlaces = (tx: Tx) =>
     .select({
       ...itemColumns,
       goods: sql<boolean>`(${folioItems.stockOutletId} is not null or coalesce(${outletItems.goods}, false) or coalesce(${services.goods}, false))`,
+      roomDiscount: sql<boolean>`${reservations.id} is not null`,
       branchId: placed(
         sql`${folioItems.stockBranchId}`,
         sql`${checkLines.branchId}`,
@@ -51,7 +52,8 @@ const withGoodsPlaces = (tx: Tx) =>
     .leftJoin(checkLines, sql`${sourceOf(SYSTEM_SOURCES.checkLine)} = ${checkLines.id}`)
     .leftJoin(outletItems, eq(outletItems.id, checkLines.itemId))
     .leftJoin(serviceOrders, sql`${sourceOf(SYSTEM_SOURCES.serviceOrder)} = ${serviceOrders.id}`)
-    .leftJoin(services, eq(services.id, serviceOrders.serviceId));
+    .leftJoin(services, eq(services.id, serviceOrders.serviceId))
+    .leftJoin(reservations, sql`${sourceOf(SYSTEM_SOURCES.discount)} = ${reservations.id}`);
 
 /** Called with the folio locked. Voids, removed payments and moved lines cancel their old vouchers. */
 export const queueFolio = async (tx: Tx, orgId: string, folio: FolioRow) => {
