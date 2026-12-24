@@ -110,11 +110,9 @@ export const Area = ({
   count: number;
   children: ReactNode;
 }) => (
-  <section aria-label={name}>
-    <Section title={withCount(name, count)}>
-      <div className={GRID}>{children}</div>
-    </Section>
-  </section>
+  <Section title={withCount(name, count)}>
+    <div className={GRID}>{children}</div>
+  </Section>
 );
 
 export const WithoutATable = ({
