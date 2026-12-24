@@ -176,7 +176,7 @@ export const TicketCard = ({
   const place = useTicketPlace();
 
   return (
-    <article aria-label={ticket.tableName || ticket.number} className="min-w-0">
+    <article aria-label={place(ticket)} className="min-w-0">
       <Section
         title={place(ticket)}
         description={<Sent ticket={ticket} timezone={timezone} />}

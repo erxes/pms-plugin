@@ -4,6 +4,7 @@ import { Badge, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money, NOT_AVAILABLE } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { Section } from '~/components/Section.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { orpc } from '~/orpc.ts';
 import { DataList } from '@/reports/components/DataList.tsx';
@@ -86,10 +87,9 @@ export const AuditNights = ({
   const columns = useColumns(currency);
 
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">{t('audit-nights', 'Room charges')}</h3>
+    <Section title={t('audit-nights', 'Room charges')}>
       <ErrorText error={nights.error} />
-      {nights.isPending && <Skeleton className="h-24 shrink-0" />}
+      {nights.isPending && <Skeleton className="m-4 h-24 shrink-0" />}
       {nights.data && (
         <DataList
           rows={nights.data}
@@ -104,6 +104,6 @@ export const AuditNights = ({
           rowKey={(night) => night.reservationId}
         />
       )}
-    </section>
+    </Section>
   );
 };
