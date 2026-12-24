@@ -51,7 +51,8 @@ const NoteEditor = ({
 }) => {
   const { t } = useTranslation('pms');
   const [note, setNote] = useState(line.note);
-  // What was last sent: Enter then the blur that follows save once, before the line shows it.
+  // What was last sent: Enter then the blur that follows save once. A refusal forgets it, so the
+  // same note can be sent again.
   const saved = useRef(line.note);
 
   const save = (next: string) => {
@@ -59,10 +60,14 @@ const NoteEditor = ({
 
     const trimmed = next.trim();
 
-    if (trimmed === saved.current || trimmed === line.note) return;
+    if (trimmed === saved.current) return;
+
+    const before = saved.current;
 
     saved.current = trimmed;
-    edits.setNote(line.id, trimmed);
+    edits.setNote(line.id, trimmed, () => {
+      saved.current = before;
+    });
   };
 
   return (

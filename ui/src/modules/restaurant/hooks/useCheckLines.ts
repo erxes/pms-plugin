@@ -120,7 +120,8 @@ export const useCheckEdits = (checkId: string) => {
   return {
     setQuantity: (id: string, quantity: number) =>
       quantity > 0 ? line.mutate({ id, quantity }) : remove.mutate({ id }),
-    setNote: (id: string, note: string) => line.mutate({ id, note }),
+    setNote: (id: string, note: string, onRefused: () => void) =>
+      line.mutate({ id, note }, { onError: onRefused }),
     remove: (id: string, reason?: string) => remove.mutate({ id, reason }),
     setCovers: (covers: number | null) => update.mutate({ id: checkId, covers }),
     setOrderType: (orderType: TillOrderType) => update.mutate({ id: checkId, orderType }),

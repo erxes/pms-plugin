@@ -9,8 +9,6 @@ import type { CheckLine, CheckRecord } from '@/restaurant/types.ts';
 import { isPending, LINE_QUANTITY_MAX } from '@/restaurant/utils/checkLines.ts';
 import { PosLineEditor } from './PosLineEditor.tsx';
 
-/** The most of one dish a line holds, as the API allows. */
-
 type LineShown = CheckLine['status'] | 'voided';
 
 const LINE_TONES: Record<LineShown, string> = {
