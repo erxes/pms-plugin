@@ -147,11 +147,13 @@ describe('a check billed but not paid', () => {
         currency: 'MNT',
         onPaid: nothing,
         onBack: nothing,
+        onLeave: nothing,
       }),
     );
 
     expect(page).toContain('A QR code is still open');
     expect(page).toContain('Cancel');
     expect(page).not.toContain('Back');
+    expect(page).not.toContain('another way</');
   });
 });

@@ -1,9 +1,10 @@
 import { IconQrcodeOff } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
+import { Button, Spinner, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useLabel } from '~/lib/format.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
@@ -11,6 +12,38 @@ import { TestPayment } from '@/folios/components/PaymentDone.tsx';
 import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
 import { imageOf, isWaiting } from '@/folios/utils/paymentValues.ts';
 import { Due } from './PayDue.tsx';
+
+/**
+ * The way out when the gateway can't be reached to cancel the code: the cashier takes the money
+ * another way after reading that the guest must not pay the code too.
+ */
+const LeaveOpen = ({ onLeave }: { onLeave: () => void }) => {
+  const { t } = useTranslation('pms');
+  const { confirm } = useConfirm();
+  const confirmLabels = useConfirmLabels();
+
+  const leave = async () => {
+    try {
+      await confirm({
+        message: t(
+          'pay-leave-qr',
+          'The QR code could not be cancelled, so the guest can still pay it. Take the payment another way only if they have not paid it and will not. Money paid twice shows as credit on the folio.',
+        ),
+        options: confirmLabels,
+      });
+    } catch {
+      return;
+    }
+
+    onLeave();
+  };
+
+  return (
+    <Button variant="outline" onClick={() => void leave()}>
+      {t('pay-another-way', 'Take the payment another way')}
+    </Button>
+  );
+};
 
 /**
  * A QR payment the guest can still pay: the wait for it, and the ways out. A failed check leaves
@@ -23,6 +56,7 @@ const OpenPayment = ({
   onRetry,
   onPaid,
   onBack,
+  onLeave,
 }: {
   paymentId: string;
   waiting: boolean;
@@ -30,6 +64,7 @@ const OpenPayment = ({
   onRetry: () => void;
   onPaid: () => void;
   onBack: () => void;
+  onLeave: () => void;
 }) => {
   const { t } = useTranslation('pms');
 
@@ -59,6 +94,7 @@ const OpenPayment = ({
         >
           {t('Cancel')}
         </Button>
+        {cancel.isError && <LeaveOpen onLeave={onLeave} />}
       </div>
     </>
   );
@@ -110,6 +146,7 @@ export const QrStage = ({
   currency,
   onPaid,
   onBack,
+  onLeave,
 }: {
   asked: Asked;
   /** Made at core's test gateway. */
@@ -119,6 +156,8 @@ export const QrStage = ({
   currency: string;
   onPaid: () => void;
   onBack: () => void;
+  /** Leaves the code as it is, once it could not be cancelled. */
+  onLeave: () => void;
 }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
@@ -146,6 +185,7 @@ export const QrStage = ({
           onRetry={ask}
           onPaid={onPaid}
           onBack={onBack}
+          onLeave={onLeave}
         />
       ) : (
         <>

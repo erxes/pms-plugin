@@ -35,6 +35,8 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const payment = usePayCheck(check);
   const open = useOpenQr(check);
+  // A code the gateway could not cancel, left so the money can be taken another way.
+  const [leftOpen, setLeftOpen] = useState<string>();
 
   if (payment.paid) {
     return (
@@ -56,14 +58,26 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
         currency={check.currency}
         onPaid={payment.qrPaid}
         onBack={() => void payment.qrBack()}
+        onLeave={() => {
+          setLeftOpen(payment.asked?.id);
+          void payment.qrBack();
+        }}
       />
     );
   }
 
   if (open.loading) return <Skeleton className="h-48" />;
 
-  if (open.qr) {
-    return <EarlierQr key={open.qr.id} qr={open.qr} payment={payment} currency={check.currency} />;
+  if (open.qr && open.qr.id !== leftOpen) {
+    return (
+      <EarlierQr
+        key={open.qr.id}
+        qr={open.qr}
+        payment={payment}
+        currency={check.currency}
+        onLeave={setLeftOpen}
+      />
+    );
   }
 
   if (open.error) return <ErrorText error={open.error} />;
@@ -76,10 +90,12 @@ const EarlierQr = ({
   qr,
   payment,
   currency,
+  onLeave,
 }: {
   qr: OpenQr;
   payment: ReturnType<typeof usePayCheck>;
   currency: string;
+  onLeave: (paymentId: string) => void;
 }) => {
   // Compared while the code is unpaid: once it is, what is owed has gone down by it.
   const [whole] = useState(qr.amount >= payment.owed);
@@ -91,6 +107,7 @@ const EarlierQr = ({
       currency={currency}
       onPaid={() => payment.openPaid(qr.id, whole)}
       onBack={() => void payment.qrBack()}
+      onLeave={() => onLeave(qr.id)}
     />
   );
 };
