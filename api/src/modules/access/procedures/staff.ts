@@ -9,10 +9,16 @@ import { type Tx, withOrg } from '#/db/client.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { openProperty } from '#/modules/properties/procedures/properties.ts';
-import { callsCore, reads, writes } from '#/orpc.ts';
+import { callsCore, readsCore, writes } from '#/orpc.ts';
 import { acrossProperties } from '../scope.ts';
 import { assertMayPlace, assertNotOwn } from '../services/grants.ts';
-import { coreUserOf, importedRole, markImported, oldRightsOf } from '../services/legacy.ts';
+import {
+  coreUserOf,
+  importedRole,
+  markImported,
+  oldRightsOf,
+  waitingMembers,
+} from '../services/legacy.ts';
 
 /** Where a member works: one property, or every property when `propertyId` is null. */
 const Assignment = z.object({
@@ -61,24 +67,34 @@ const outletsIn = async (tx: Tx, propertyId: string | null, outletIds: string[])
 };
 
 // Who works where is decided across every property, by a member who works in every one.
-const list = reads(PERMISSIONS.propertyManage)
+const list = readsCore(PERMISSIONS.propertyManage)
   .use(acrossProperties)
-  .route({ summary: 'List the members PMS gives a place to work: a property or every one' })
-  .output(z.object({ items: z.array(Assignment) }))
-  .handler(async ({ context: { tx } }) => {
-    const rows = await tx
-      .select({ userId: staff.userId, propertyId: staff.propertyId, roleId: staff.roleId })
-      .from(staff)
-      .orderBy(asc(staff.userId));
+  .route({
+    summary:
+      'List the members PMS gives a place to work (a property or every one), and those still working on old rights from core, until they are assigned or taken off',
+  })
+  .output(z.object({ items: z.array(Assignment), waiting: z.array(z.string()) }))
+  .handler(async ({ context: { member } }) => {
+    const waiting = await waitingMembers(member.orgId);
 
-    const outletIdsOf = await outletsOf(
-      tx,
-      rows.map((row) => row.userId),
-    );
+    return withOrg(member.orgId, async (tx) => {
+      const rows = await tx
+        .select({ userId: staff.userId, propertyId: staff.propertyId, roleId: staff.roleId })
+        .from(staff)
+        .orderBy(asc(staff.userId));
 
-    return {
-      items: rows.map((row) => ({ ...row, outletIds: outletIdsOf(row.userId) })),
-    };
+      const outletIdsOf = await outletsOf(
+        tx,
+        rows.map((row) => row.userId),
+      );
+
+      const withRole = new Set(rows.filter((row) => row.roleId).map((row) => row.userId));
+
+      return {
+        items: rows.map((row) => ({ ...row, outletIds: outletIdsOf(row.userId) })),
+        waiting: waiting.map((user) => user.id).filter((userId) => !withRole.has(userId)),
+      };
+    });
   });
 
 const Assign = z.object({

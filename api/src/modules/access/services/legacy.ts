@@ -195,11 +195,10 @@ export const oldRightsOf = async (orgId: string, userId: string, user: CoreUser)
 };
 
 /**
- * Imports the old rights of every member of the organisation core made before its cutover, so
- * none waits for their first request. Each member's `pms.*` actions are what core lists for each
- * permission. Run as a job when this version is deployed, and daily; a member done before is skipped, so a retry imports only the rest. How many members it imported.
+ * The members core made before the organisation's cutover who are not imported yet: they work on
+ * their old core rights. Once the job has run, those are the members whose rights have no place.
  */
-export const importOrgRoles = async (orgId: string) => {
+export const waitingMembers = async (orgId: string) => {
   const state = await withOrg(orgId, async (tx) => {
     const [cutover] = await tx.select({ at: roleCutovers.at }).from(roleCutovers);
     const done = await tx.select({ userId: roleImports.userId }).from(roleImports);
@@ -207,12 +206,21 @@ export const importOrgRoles = async (orgId: string) => {
     return cutover ? { at: cutover.at, done: new Set(done.map((row) => row.userId)) } : null;
   });
 
-  if (!state) return 0;
+  if (!state) return [];
 
-  const members = (await everyone(orgId, { kind: 'member' })).filter(
+  return (await everyone(orgId, { kind: 'member' })).filter(
     (user) =>
       !isManager(user.role) && !state.done.has(user.id) && new Date(user.createdAt) < state.at,
   );
+};
+
+/**
+ * Imports the old rights of every member of the organisation core made before its cutover, so
+ * none waits for their first request. Each member's `pms.*` actions are what core lists for each
+ * permission. Run as a job when this version is deployed, and daily; a member done before is skipped, so a retry imports only the rest. How many members it imported.
+ */
+export const importOrgRoles = async (orgId: string) => {
+  const members = await waitingMembers(orgId);
 
   if (!members.length) return 0;
 

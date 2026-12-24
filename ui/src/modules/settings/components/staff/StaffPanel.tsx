@@ -17,10 +17,15 @@ import { checked, text } from '~/lib/form.ts';
 import { useAfterChange, useAfterSave } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useOutlets, useRoles, useStaff } from '@/settings/hooks/useStaff.ts';
-import type { StaffRow } from '@/settings/utils/staff.ts';
+import {
+  NO_ROLE,
+  OLD_RIGHTS,
+  roleChange,
+  roleShown,
+  type StaffRow,
+} from '@/settings/utils/staff.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 
-const NO_ROLE = 'none';
 const EVERY_PROPERTY = 'all';
 const OUTLET = 'outlet:';
 
@@ -67,23 +72,34 @@ const RemoveAccess = ({ row }: { row: StaffRow }) => {
   );
 };
 
-const RoleSelect = ({ roleId }: { roleId: string | null }) => {
+const RoleSelect = ({ row }: { row: StaffRow }) => {
   const { t } = useTranslation('pms');
   const roles = useRoles();
   const items = roles.data?.items ?? [];
+  const shown = roleShown(row);
+  const old = shown === OLD_RIGHTS;
 
   return (
     <RowSelect
       label={t('PMS role')}
       icon={IconShieldLock}
       name="roleId"
-      options={[NO_ROLE, ...items.map((role) => role.id)]}
+      hint={
+        old
+          ? t(
+              'staff-old-rights-hint',
+              'They still work with the rights erxes gave them before PMS had roles. Save without changing this and they keep those rights in the property you pick.',
+            )
+          : undefined
+      }
+      options={[...(old ? [OLD_RIGHTS] : []), NO_ROLE, ...items.map((role) => role.id)]}
       names={{
+        [OLD_RIGHTS]: t('Old rights from erxes'),
         [NO_ROLE]: t('No role'),
         ...Object.fromEntries(items.map((role) => [role.id, role.name])),
       }}
       loading={roles.isPending}
-      defaultValue={roleId ?? NO_ROLE}
+      defaultValue={shown}
     />
   );
 };
@@ -138,12 +154,11 @@ const Edit = ({ row }: { row: StaffRow }) => {
     <div className="flex flex-col gap-2">
       <PanelForm
         save={(form) => {
-          const roleId = text(form, 'roleId');
           const property = text(form, 'propertyId');
 
           return assign.mutateAsync({
             userId: row.id,
-            roleId: roleId === NO_ROLE ? null : roleId,
+            roleId: roleChange(row, text(form, 'roleId')),
             propertyId: property === EVERY_PROPERTY ? null : property,
             outletIds: shown
               .filter((outlet) => checked(form, `${OUTLET}${outlet.id}`))
@@ -153,7 +168,7 @@ const Edit = ({ row }: { row: StaffRow }) => {
         pending={assign.isPending}
         error={assign.error ?? properties.error ?? outlets.error}
       >
-        <RoleSelect roleId={row.assignment?.roleId ?? null} />
+        <RoleSelect row={row} />
         <RowSelect
           label={t('Property')}
           icon={IconBuilding}
@@ -173,7 +188,7 @@ const Edit = ({ row }: { row: StaffRow }) => {
           named={propertyId === EVERY_PROPERTY}
         />
       </PanelForm>
-      {row.assignment && (
+      {(row.assignment ?? row.waiting) && (
         <div className="px-3 pb-3">
           <RemoveAccess row={row} />
         </div>
@@ -202,5 +217,5 @@ export const StaffDetail = ({ contentId }: TRecordSlotProps) => {
     );
   }
 
-  return <Edit key={JSON.stringify(row.assignment)} row={row} />;
+  return <Edit key={JSON.stringify([row.assignment, row.waiting])} row={row} />;
 };

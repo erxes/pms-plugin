@@ -228,6 +228,34 @@ describe('what an owner decides before the import', () => {
     });
   });
 
+  it('lists who still works on old rights until an owner moves them or takes them off', async () => {
+    const { org, owner, propertyId } = await migratedOrg(2);
+
+    for (const id of ['clerk', 'maid', 'porter']) {
+      addMember(org, id, 'member', true, CLEANS, beforeCutover);
+    }
+
+    addMember(org, 'boss', 'admin', true, [], beforeCutover);
+    addMember(org, 'newcomer');
+    addMember(org, 'stranger', 'member', true, [], beforeCutover);
+
+    // The job settles all but the members whose rights have no property to hold them.
+    await runJob(org, ROLES_IMPORT_JOB);
+
+    const waiting = async () => (await owner.staff.list()).waiting.toSorted();
+
+    await expect(waiting()).resolves.toEqual(['clerk', 'maid', 'porter']);
+
+    await owner.staff.assign({ userId: 'clerk', propertyId });
+    await owner.staff.unassign({ userId: 'maid' });
+    await owner.staff.assign({ userId: 'porter', propertyId, roleId: null });
+
+    await expect(waiting()).resolves.toEqual([]);
+    await expect(withPmsRights(memberAs(org, CLEANS, 'porter'))).resolves.toMatchObject({
+      permissions: [],
+    });
+  });
+
   it('gives a member an owner only moves their old rights in the new place', async () => {
     const { org, owner, propertyId } = await migratedOrg(2);
 
