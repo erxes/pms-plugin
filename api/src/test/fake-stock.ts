@@ -275,14 +275,17 @@ export const fakeProductInventories = (org: string) => ({
       throw new ORPCError('SERVICE_UNAVAILABLE', { status: 503 });
     }
 
+    const productIds = query.productIds.split(',');
+
+    if (productIds.length > 100) throw new ORPCError('BAD_REQUEST', { status: 400 });
+
     const place = { branchId: named(query.branchId), departmentId: named(query.departmentId) };
 
     const kept = new Set(
       [...stock.docs.values()].flatMap(({ lines }) => lines).map((line) => spotOf(line)),
     );
 
-    const data = query.productIds
-      .split(',')
+    const data = productIds
       .filter((productId) => kept.has(spotOf({ productId, ...place })))
       .map((productId) => {
         const { remainder, soonOut, unavailable } = balanceAt(
@@ -297,8 +300,8 @@ export const fakeProductInventories = (org: string) => ({
           remainder,
           soonIn: 0,
           soonOut,
-          expired: unavailable,
-          held: 0,
+          expired: Math.ceil(unavailable / 2),
+          held: Math.floor(unavailable / 2),
         };
       });
 
@@ -333,6 +336,14 @@ export const receiveInCore = (
         count,
       },
     ],
+  });
+};
+
+/** An open order in another plugin reserved `count` of what a branch has on hand. */
+export const reserveInCore = (org: string, productId: string, branchId: string, count: number) => {
+  stockOf(org).docs.set(`other|order|${randomUUID()}`, {
+    version: 1,
+    lines: [{ productId, branchId, soonOut: count }],
   });
 };
 

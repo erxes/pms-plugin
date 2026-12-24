@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
+import { inOrder } from '#/lib/sequence.ts';
 import { addProduct } from '#/test/fake-core.ts';
-import { expiredOrHeldInCore, receiveInCore, setStockDown } from '#/test/fake-stock.ts';
+import {
+  expiredOrHeldInCore,
+  receiveInCore,
+  reserveInCore,
+  setStockDown,
+} from '#/test/fake-stock.ts';
 import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
 
 const BRANCH = 'branch-bar';
@@ -60,6 +66,48 @@ describe('what an outlet has left to sell', () => {
 
     expiredOrHeldInCore(org, product.id, BRANCH, 2);
     expect((await left())[beer.id]).toBe(1);
+  });
+
+  it('leaves out what an open order elsewhere reserved', async () => {
+    const { org, product, beer, left } = await bar();
+
+    reserveInCore(org, product.id, BRANCH, 2);
+    expect((await left())[beer.id]).toBe(1);
+  });
+
+  it('counts only the outlet’s department when it has one', async () => {
+    const { org, client, property, product } = await bar();
+
+    const lounge = await client.outlet.create({
+      propertyId: property.id,
+      name: 'Lounge',
+      branchId: BRANCH,
+      departmentId: 'department-lounge',
+    });
+
+    const beer = await client.outlet.addItem({ outletId: lounge.id, productId: product.id });
+
+    receiveInCore(org, product.id, BRANCH, 7, 'department-lounge');
+
+    expect(await client.outlet.stock({ outletId: lounge.id })).toEqual([
+      { itemId: beer.id, left: 7 },
+    ]);
+  });
+
+  it('counts every line of a menu with more than 100 goods', async () => {
+    const { org, client, outlet, left } = await bar();
+    const numbers = Array.from({ length: 101 }, (_, index) => index + 1);
+    const wanted = new Map<string, number>();
+
+    await inOrder(numbers, async (number) => {
+      const goods = await addProduct(org, { name: `Snack ${number}`, kind: 'goods', price: 1_000 });
+      const item = await client.outlet.addItem({ outletId: outlet.id, productId: goods.id });
+
+      receiveInCore(org, goods.id, BRANCH, number);
+      wanted.set(item.id, number);
+    });
+
+    expect(await left()).toMatchObject(Object.fromEntries(wanted));
   });
 
   it('says nothing for an outlet waiting for its place', async () => {
