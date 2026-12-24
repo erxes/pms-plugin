@@ -180,6 +180,7 @@ const printedBy = (state: ReceiptState, receipts: Receipt[] | undefined) =>
   state.kind === 'print' ? receipts?.find(({ id }) => id === state.receiptId) : undefined;
 
 const Payments = ({ folio }: { folio: FolioDetail }) => {
+  const { can } = useAccess();
   const { t } = useTranslation('pms');
   const valueName = useLabel();
   const [active, setActive] = useState<Active | null>(null);
@@ -216,6 +217,7 @@ const Payments = ({ folio }: { folio: FolioDetail }) => {
                 payments={folio.payments}
                 stateOf={stateOf}
                 onResent={resend}
+                mayIssue={can('pms.payment.manage')}
               />
             }
             actions={

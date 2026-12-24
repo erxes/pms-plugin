@@ -8,7 +8,15 @@ import { receiptLeadsOf } from '@/folios/utils/receiptStates.ts';
 import { PaymentReceiptAction } from './PaymentReceipt.tsx';
 
 /** The receipts of payments the folio already lists: one action each, as on the payment rows. */
-const Receipts = ({ folio, paymentIds }: { folio: FolioDetail; paymentIds: string[] }) => {
+const Receipts = ({
+  folio,
+  paymentIds,
+  mayIssue,
+}: {
+  folio: FolioDetail;
+  paymentIds: string[];
+  mayIssue: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const { states, stateOf, resend } = usePaymentReceipts(folio, paymentIds);
 
@@ -32,6 +40,7 @@ const Receipts = ({ folio, paymentIds }: { folio: FolioDetail; paymentIds: strin
             payments={folio.payments}
             stateOf={stateOf}
             onResent={resend}
+            mayIssue={mayIssue}
           />
         </div>
       ))}
@@ -46,9 +55,12 @@ const Receipts = ({ folio, paymentIds }: { folio: FolioDetail; paymentIds: strin
 export const ConfirmedReceipts = ({
   folioId,
   paymentIds,
+  mayIssue,
 }: {
   folioId: string;
   paymentIds: string[];
+  /** The member may issue these and send them again: at the till, whoever takes its payments. */
+  mayIssue: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const folio = useFolio(folioId);
@@ -59,7 +71,8 @@ export const ConfirmedReceipts = ({
     listed.some((payment) => payment.id === id && payment.status !== 'pending'),
   );
 
-  if (folio.data && known) return <Receipts folio={folio.data} paymentIds={paymentIds} />;
+  if (folio.data && known)
+    return <Receipts folio={folio.data} paymentIds={paymentIds} mayIssue={mayIssue} />;
 
   // The payment above stays as taken: only its receipt could not be shown.
   if (folio.error) {

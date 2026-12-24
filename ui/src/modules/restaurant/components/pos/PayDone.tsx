@@ -37,8 +37,12 @@ export const DoneStage = ({
       {change > 0 && (
         <Due label={t('Change to give back')} amount={change} currency={check.currency} />
       )}
-      {can('pms.folio.view') && folioId && paymentIds.length > 0 && (
-        <ConfirmedReceipts folioId={folioId} paymentIds={paymentIds} />
+      {folioId && paymentIds.length > 0 && (
+        <ConfirmedReceipts
+          folioId={folioId}
+          paymentIds={paymentIds}
+          mayIssue={can('pms.check.pay')}
+        />
       )}
       <div className="flex w-full flex-wrap justify-center gap-2">
         <Button variant="outline" onClick={() => printCheck.bill(check)}>

@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
 import type { Payment } from '@/folios/types/folio.ts';
@@ -30,6 +31,7 @@ export const PaymentRecorded = ({
 }) => {
   const { t } = useTranslation('pms');
   const label = useLabel();
+  const { can } = useAccess();
   const title = useRef<HTMLOutputElement>(null);
 
   // The form's button is gone: focus moves to what took its place, which is also announced.
@@ -61,7 +63,11 @@ export const PaymentRecorded = ({
           <Money amount={payment.changeGiven} currency={currency} />
         </p>
       )}
-      <ConfirmedReceipts folioId={payment.folioId} paymentIds={[payment.id]} />
+      <ConfirmedReceipts
+        folioId={payment.folioId}
+        paymentIds={[payment.id]}
+        mayIssue={can('pms.payment.manage')}
+      />
       <Button size="sm" onClick={done}>
         {t('Done')}
       </Button>
@@ -109,6 +115,7 @@ export const RequestedReceipt = ({
   test?: boolean;
 }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const { status, waiting, error, ask } = useAwaitPayment(requested.id);
 
   if (status === 'paid') {
@@ -118,7 +125,11 @@ export const RequestedReceipt = ({
           <IconCircleCheck className="size-5 text-success-text" aria-hidden />
           {t('Paid')}
         </output>
-        <ConfirmedReceipts folioId={requested.folioId} paymentIds={[requested.id]} />
+        <ConfirmedReceipts
+          folioId={requested.folioId}
+          paymentIds={[requested.id]}
+          mayIssue={can('pms.payment.manage')}
+        />
       </>
     );
   }

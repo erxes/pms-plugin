@@ -1,12 +1,12 @@
 import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { skipToken, useMutation, useQuery } from '@tanstack/react-query';
 import { Button, Spinner } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
+import { useAfterSave } from '~/lib/mutate.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { TestPayment } from '@/folios/components/PaymentDone.tsx';
@@ -24,7 +24,8 @@ import { keyedTender } from '@/restaurant/utils/pay.ts';
 /**
  * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
  * final or can't be asked about: an expired or failed one goes back to choosing how to pay. Core's
- * test gateway sends no QR code: the cashier pays its invoice here instead.
+ * test gateway sends no QR code: the cashier pays its invoice here instead. A guest who changes
+ * their mind has the payment cancelled; one the bank took meanwhile still counts as paid.
  */
 const QrStage = ({
   asked,
@@ -43,6 +44,14 @@ const QrStage = ({
   const { t } = useTranslation('pms');
   const label = useLabel();
   const { status, waiting, error, ask } = useAwaitPayment(asked.id, onPaid);
+
+  const cancel = useMutation(
+    orpc.payment.cancel.mutationOptions(
+      useAfterSave(({ status: left }: { status: string }) =>
+        left === 'paid' ? onPaid() : onBack(),
+      ),
+    ),
+  );
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
@@ -64,10 +73,20 @@ const QrStage = ({
         <TestPayment invoiceId={asked.invoiceId} onPaid={ask} />
       )}
       {waiting ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner className="size-4" />
-          {t('Waiting for the payment…')}
-        </div>
+        <>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner className="size-4" />
+            {t('Waiting for the payment…')}
+          </div>
+          <ErrorText error={cancel.error} />
+          <Button
+            variant="outline"
+            disabled={cancel.isPending}
+            onClick={() => cancel.mutate({ paymentId: asked.id })}
+          >
+            {t('Cancel')}
+          </Button>
+        </>
       ) : (
         <>
           {status && status !== 'paid' && (
@@ -95,18 +114,15 @@ const QrStage = ({
  * takes the payment at once. The check closes on its own folio, which closes once paid.
  */
 const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) => {
-  const { can } = useAccess();
-  const methodsOn = usePaymentMethods(check.propertyId);
-  // A QR payment is asked of the gateway on the folio, which takes the right to payments.
-  const online = methodsOn.online && can('pms.payment.manage');
+  const { recorded, online } = usePaymentMethods(check.propertyId);
 
   const gateways = useQuery(
     orpc.payment.gateways.queryOptions({
-      input: online && can('pms.property.view') ? { propertyId: check.propertyId } : skipToken,
+      input: online ? { propertyId: check.propertyId } : skipToken,
     }),
   );
 
-  const methods: Method[] = [...methodsOn.recorded, ...(online ? ['invoice' as const] : [])];
+  const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const payment = usePayCheck(check);
 
   if (payment.paid) {
