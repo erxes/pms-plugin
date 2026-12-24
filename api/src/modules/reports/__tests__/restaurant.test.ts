@@ -70,6 +70,9 @@ describe('the restaurant report', () => {
     const barOnly = await client.report.restaurant({ ...period, outletId: bar.id });
 
     expect(barOnly.totals).toMatchObject({ sales: 2_000_00, checks: 1, covers: 0, voided: 1 });
+    // No check there had a table, so there is no time at one to average.
+    expect(barOnly.totals.turnMinutes).toBeNull();
+    expect(report.totals.turnMinutes).not.toBeNull();
     expect(barOnly.payments).toEqual([]);
   });
 

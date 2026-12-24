@@ -75,7 +75,6 @@ const Totals = ({ report, input }: { report: Report; input: RestaurantInput }) =
   const average = per(totals.sales, totals.checks);
   // Room service and quick checks count no guests, so only checks that did divide the spend.
   const perGuest = per(totals.coveredSales, totals.covers);
-  const minutes = t('{{count}} min', { count: totals.turnMinutes });
 
   return (
     <Section
@@ -115,7 +114,11 @@ const Totals = ({ report, input }: { report: Report; input: RestaurantInput }) =
         />
         <Figure
           label={t('Average time at the table')}
-          value={totals.checks ? minutes : NOT_AVAILABLE}
+          value={
+            totals.turnMinutes === null
+              ? NOT_AVAILABLE
+              : t('{{count}} min', { count: totals.turnMinutes })
+          }
         />
         <Figure label={t('Discounts')} value={money(totals.discounts)} />
         <Figure label={t('Charged to rooms')} value={money(totals.toRooms)} />

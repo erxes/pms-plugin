@@ -86,8 +86,8 @@ const Totals = z.object({
   voided: z.int(),
   voidedAmount: z.int(),
   toRooms: z.int(),
-  /** The average minutes a closed check stayed open, rounded. */
-  turnMinutes: z.int(),
+  /** The average minutes a closed check stayed open at its table, or null when none had a table. */
+  turnMinutes: z.int().nullable(),
 });
 
 /** What closed checks sold before tax, their tax and discounts, guests, voids and room charges. */
@@ -107,7 +107,7 @@ export const totalsIn = async (tx: Tx, window: Window) => {
         as "voidedAmount",
       coalesce(sum(sales) filter (where status = 'closed' and reservation_id is not null), 0)::float8
         as "toRooms",
-      coalesce(round(avg(${TURN}) filter (where status = 'closed')), 0)::int as "turnMinutes"
+      round(avg(${TURN}) filter (where status = 'closed' and table_id is not null))::int as "turnMinutes"
     from ended
   `);
 
