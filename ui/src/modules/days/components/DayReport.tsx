@@ -29,7 +29,7 @@ const DayFigures = ({ audit }: { audit: Audit }) => {
       <Figure label={t('ADR')} value={money(figures.adr)} />
       <Figure label={t('RevPAR')} value={money(figures.revPar)} />
       <Figure label={t('Room revenue')} value={money(figures.roomRevenue)} />
-      <Figure label={t('Restaurant')} value={money(figures.restaurant)} />
+      <Figure label={t('Restaurant, with tax')} value={money(figures.restaurant)} />
       <Figure label={t('Charged')} value={money(figures.revenue)} />
       <Figure label={t('Paid')} value={money(figures.paid)} />
       <Figure label={t('Arrivals')} value={figures.arrivals} />
@@ -64,14 +64,14 @@ const Reconciliation = ({ audit }: { audit: Audit }) => {
           hint={against(t('By the rates'), rooms.expected)}
         />
         <Figure
-          label={t('Restaurant to rooms')}
+          label={t('Restaurant to rooms, with tax')}
           value={<Money amount={restaurant.toRooms} currency={currency} />}
           hint={t('reconcile-checks', '{{count}} checks closed', { count: restaurant.checks })}
         />
         <Figure
           label={t('Restaurant bills paid')}
           value={<Money amount={restaurant.paid} currency={currency} />}
-          hint={against(t('Billed'), restaurant.billed)}
+          hint={against(t('Billed, with tax'), restaurant.billed)}
         />
         <Figure
           label={t('Cash counted')}
