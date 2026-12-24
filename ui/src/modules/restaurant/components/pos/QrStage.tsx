@@ -1,6 +1,7 @@
 import { IconQrcodeOff } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
-import { Button, Spinner, useConfirm } from 'erxes-ui';
+import { Button, Dialog, Spinner, useConfirm } from 'erxes-ui';
+import type { ComponentProps } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
@@ -171,7 +172,11 @@ export const QrStage = ({
         currency={currency}
       />
       {asked.qrImage && (
-        <img src={imageOf(asked.qrImage)} alt={t('Payment QR code')} className="size-48" />
+        <img
+          src={imageOf(asked.qrImage)}
+          alt={t('Payment QR code')}
+          className="aspect-square w-full max-w-80 rounded-md bg-white p-2"
+        />
       )}
       {!asked.qrImage && !test && <NoCode earlier={earlier} />}
       {waiting && test && asked.invoiceId && (
@@ -206,3 +211,21 @@ export const QrStage = ({
     </div>
   );
 };
+
+/**
+ * A code just asked for, large and in the middle of the screen for the guest to scan. A press
+ * outside or Escape leaves it open: only the payment or its buttons end it.
+ */
+export const QrDialog = ({
+  title,
+  ...stage
+}: Omit<ComponentProps<typeof QrStage>, 'earlier'> & { title: string }) => (
+  <Dialog open>
+    <Dialog.Content className="max-h-dvh overflow-y-auto sm:max-w-md">
+      <Dialog.Header>
+        <Dialog.Title>{title}</Dialog.Title>
+      </Dialog.Header>
+      <QrStage {...stage} />
+    </Dialog.Content>
+  </Dialog>
+);

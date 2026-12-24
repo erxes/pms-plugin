@@ -1,14 +1,14 @@
 import { IconCashRegister, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
-import { useIsMutating, useMutation } from '@tanstack/react-query';
+import { useIsMutating } from '@tanstack/react-query';
 import { Skeleton, cn } from 'erxes-ui';
 import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import { useAddDish } from '@/restaurant/hooks/useCheckLines.ts';
+import { useOpenCheck } from '@/restaurant/hooks/useOpenCheck.ts';
 import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckRecord, Outlet, OutletItem } from '@/restaurant/types.ts';
 import { PosTicket } from './PosTicket.tsx';
@@ -73,7 +73,7 @@ export const useRegisterCheck = (
 ) => {
   const check = useCheck(checkId);
   const waiting = useRef<Waiting>(undefined);
-  const starting = useMutation(orpc.check.open.mutationOptions(useAfterChange()));
+  const starting = useOpenCheck();
   const { mutate: addDish } = useAddDish(checkId);
 
   const flush = useCallback(

@@ -104,13 +104,18 @@ test('a cashier takes a QR payment and prints its eBarimt without the right to f
 
     await pay.getByRole('button', { name: 'QR код', exact: true }).click();
     await pay.getByRole('button', { name: 'QR код гаргах' }).click();
-    await expect(pay).toContainText('Төлбөрийг хүлээж байна…');
+    const code = page.getByRole('dialog');
+
+    await expect(code).toContainText('Төлбөрийг хүлээж байна…');
+    // Only the payment or a cancel ends the code.
+    await page.keyboard.press('Escape');
+    await expect(code).toBeVisible();
 
     // The guest changes their mind, then pays by QR after all.
-    await saves(page, 'payment/cancel', pay.getByRole('button', { name: 'Цуцлах' }));
+    await saves(page, 'payment/cancel', code.getByRole('button', { name: 'Цуцлах' }));
     await pay.getByRole('button', { name: 'QR код', exact: true }).click();
     await pay.getByRole('button', { name: 'QR код гаргах' }).click();
-    await pay.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
+    await code.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
     await expect(pay).toContainText('Төлсөн', { timeout: 30_000 });
     await printsInOneClick(pay, prints, posApi.issued);
   } finally {

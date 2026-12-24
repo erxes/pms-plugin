@@ -122,12 +122,15 @@ test('a check paid by QR at the test gateway is paid from the POS and shows the 
 
     await pay.getByRole('button', { name: 'QR код', exact: true }).click();
     await pay.getByRole('button', { name: 'QR код гаргах' }).click();
-    await expect(pay).toContainText('Төлбөрийг хүлээж байна…');
+    const code = page.getByRole('dialog');
+
+    await expect(code).toContainText('Төлбөрийг хүлээж байна…');
+    await expectAccessible(page);
     await expect(pay.getByRole('button', { name: PRINT })).toHaveCount(0);
 
     // Core's test gateway sends no QR code: the cashier pays its invoice from the POS.
-    await expect(pay).not.toContainText('Уншуулах QR код алга');
-    await pay.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
+    await expect(code).not.toContainText('Уншуулах QR код алга');
+    await code.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
     await expect(pay).toContainText('Төлсөн', { timeout: 30_000 });
     await printsInOneClick(pay, prints, posApi.issued);
     await expectMongolian(pay);
