@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, daysFromNow, hotel, newOrg, roleOf } from '#/test/helpers.ts';
+import { clientAs, daysFromNow, givePmsRole, hotel, newOrg, roleOf } from '#/test/helpers.ts';
 
 /** An organisation with one hotel, and a member who has the preset role `key`. */
 const staffed = async (key: string) => {
@@ -10,6 +10,7 @@ const staffed = async (key: string) => {
   const userId = `${key}-${org}`;
 
   addMember(org, userId, 'member', true, roleOf(key));
+  await givePmsRole(org, userId, roleOf(key));
 
   return {
     owner,

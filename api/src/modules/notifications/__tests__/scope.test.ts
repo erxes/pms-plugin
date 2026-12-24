@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
-import { type Client, stayOf } from '#/test/helpers.ts';
+import { type Client, givePmsRole, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -72,6 +72,7 @@ describe('notifications of a property', () => {
     const { org, owner, a } = await estate();
 
     addMember(org, 'roaming', 'member', true, [PERMISSIONS.propertyAll]);
+    await givePmsRole(org, 'roaming', [PERMISSIONS.propertyAll]);
     await ruleFor(owner, a.property.id);
     await owner.reservation.create(stayOf(a, 3, 5));
     await runQueuedJobs(org);

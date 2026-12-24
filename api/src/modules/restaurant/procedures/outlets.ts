@@ -1,3 +1,4 @@
+import { POS_READS } from '#/modules/restaurant/rules/access.ts';
 import { and, asc, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -45,7 +46,7 @@ const FILTER: FilterFields = {
   'subject.active': { expr: outlets.active, type: 'boolean' },
 };
 
-const list = reads(PERMISSIONS.view)
+const list = reads(POS_READS)
   .use(inProperty())
   .route({ summary: "List a property's restaurants and bars, active or all" })
   .input(Narrow.extend({ propertyId: Id, active: z.boolean().optional() }))
@@ -62,7 +63,7 @@ const list = reads(PERMISSIONS.view)
       .orderBy(asc(outlets.name), asc(outlets.id)),
   );
 
-const get = reads(PERMISSIONS.view)
+const get = reads(POS_READS)
   .use(ofRecord('outlet'))
   .route({ summary: 'Get one restaurant or bar by id' })
   .input(Within.extend({ id: Id }))

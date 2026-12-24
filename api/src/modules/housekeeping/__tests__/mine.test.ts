@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
+import { clientAs, givePmsRole, guest, hotel, newOrg, stayOf } from '#/test/helpers.ts';
 
 const roomsOf = (items: { roomNumber: string }[]) => items.map((item) => item.roomNumber);
 
@@ -15,7 +15,9 @@ describe('my rooms', () => {
     const me = clientAs(org, [PERMISSIONS.housekeepingWork], cleaner);
 
     addMember(org, cleaner, 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, cleaner, [PERMISSIONS.housekeepingWork]);
     addMember(org, `other-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, `other-${org}`, [PERMISSIONS.housekeepingWork]);
 
     await manager.room.block({ roomId: urgent ?? '', reason: 'Broken sink' });
     await manager.housekeeping.create({ roomId: quiet ?? '', type: 'stayover' });

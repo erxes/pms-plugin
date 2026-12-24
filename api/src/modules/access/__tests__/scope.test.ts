@@ -127,6 +127,7 @@ describe('inProperty', () => {
     );
   });
 
+  // A member PMS assigns nowhere has no PMS role, so no right to open any property.
   it('refuses an unassigned member', async () => {
     const { org, a } = await estate();
 
@@ -134,7 +135,7 @@ describe('inProperty', () => {
 
     await expect(
       asStaff(org, 'nobody').property({ propertyId: a.property.id }),
-    ).rejects.toMatchObject(refused(a.property.id));
+    ).rejects.toMatchObject({ defined: true, code: 'NOT_ALLOWED' });
   });
 
   it('checks a procedure that calls core outside the transaction too', async () => {

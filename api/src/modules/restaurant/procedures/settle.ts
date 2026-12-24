@@ -86,7 +86,7 @@ const Paid = Check.extend({ paymentIds: z.array(z.string()) });
  * Bills a check and takes what the table hands over, in one go: cash, a card or both. What is
  * left, if anything, is paid on the check's folio, by QR code for one.
  */
-const pay = writes(PERMISSIONS.paymentManage)
+const pay = writes(PERMISSIONS.checkPay)
   .use(ofRecord('check'))
   .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
   .input(

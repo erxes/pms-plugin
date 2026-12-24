@@ -4,7 +4,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { roleCutovers, roles, staff } from '#/db/schema/staff.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, hotel, memberAs, newOrg, roleOf } from '#/test/helpers.ts';
+import { ALL, clientAs, hotel, memberAs, newOrg, roleOf } from '#/test/helpers.ts';
 import { withPmsRights } from '../services/rights.ts';
 
 const PRESET_NAMES = [
@@ -28,7 +28,7 @@ const rolesOf = (orgId: string) =>
 /** An organisation that used PMS before its roles moved from core. */
 const migratedOrg = async () => {
   const org = newOrg();
-  const place = await hotel(clientAs(org), 1);
+  const place = await hotel(clientAs(org, ALL, `owner-${org}`, 'owner'), 1);
 
   await withOrg(org, (tx) => tx.insert(roleCutovers).values({ orgId: org }));
 

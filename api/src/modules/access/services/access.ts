@@ -1,10 +1,10 @@
 import type { PluginMember } from '@erxes/plugin-sdk';
-import { and, type Column, eq, isNotNull, type SQL, sql } from 'drizzle-orm';
+import { and, type Column, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { core, type Permission, PERMISSIONS } from '#/core.ts';
 import { type Tx, withOrg } from '#/db/client.ts';
 import { properties } from '#/db/schema/property.ts';
-import { staff } from '#/db/schema/staff.ts';
+import { roles, staff } from '#/db/schema/staff.ts';
 import { fail } from '#/lib/errors.ts';
 import { MANAGERS } from '../rules/roles.ts';
 
@@ -87,9 +87,44 @@ export const accessibleProperties = (
   return access.propertyId === null ? sql`false` : eq(column, access.propertyId);
 };
 
+/** The PMS roles of `userIds` and where each holds them (`propertyId` null: every property). */
+const pmsStaffOf = (orgId: string, userIds: string[]) =>
+  userIds.length
+    ? withOrg(orgId, (tx) =>
+        tx
+          .select({
+            userId: staff.userId,
+            propertyId: staff.propertyId,
+            permissions: roles.permissions,
+          })
+          .from(staff)
+          .innerJoin(roles, eq(roles.id, staff.roleId))
+          .where(inArray(staff.userId, userIds)),
+      )
+    : Promise.resolve([]);
+
+/** The members PMS gives a role, each once. */
+export const staffMemberIds = (orgId: string) =>
+  withOrg(orgId, async (tx) =>
+    (
+      await tx
+        .selectDistinct({ userId: staff.userId })
+        .from(staff)
+        .where(isNotNull(staff.roleId))
+        .orderBy(staff.userId)
+    ).map((row) => row.userId),
+  );
+
+type StaffRight = Awaited<ReturnType<typeof pmsStaffOf>>[number];
+
+/** Whether a PMS role lets its holder do `permission` (any, when none is asked) in the property. */
+const grants = (right: StaffRight, propertyId: string, permission?: string) =>
+  (right.propertyId === null || right.propertyId === propertyId) &&
+  (!permission || right.permissions.includes(permission));
+
 /**
- * Another member, as core lists them: their role, and whether it grants `pms.property.all`
- * (a custom role may). Someone core does not list has no role and no permissions.
+ * Another member: their role in core, and whether their PMS role works in every property.
+ * Someone core does not list has no role, and someone without a PMS role no rights.
  */
 export interface Colleague {
   userId: string;
@@ -97,19 +132,17 @@ export interface Colleague {
   allProperties: boolean;
 }
 
-/** Asks core who `userId` is; outside a transaction, as every core call. */
+/** Asks core and PMS who `userId` is; outside a transaction, as every core call. */
 export const colleagueOf = async (orgId: string, userId: string): Promise<Colleague> => {
-  const { users } = core.forOrg(orgId);
-
-  const [listed, granted] = await Promise.all([
-    users.list({ ids: userId, limit: 1 }),
-    users.list({ ids: userId, permission: PERMISSIONS.propertyAll, limit: 1 }),
+  const [listed, rights] = await Promise.all([
+    core.forOrg(orgId).users.list({ ids: userId, limit: 1 }),
+    pmsStaffOf(orgId, [userId]),
   ]);
 
   return {
     userId,
     role: listed.data[0]?.role ?? '',
-    allProperties: granted.data.length > 0,
+    allProperties: rights.some((right) => right.propertyId === null),
   };
 };
 
@@ -124,12 +157,12 @@ export const WORK: Record<Work, Permission> = {
   maintenance: PERMISSIONS.maintenanceWork,
 };
 
-/** A colleague given work, and whether core says their role lets them do it. */
+/** A colleague given work, and whether they are active and their PMS role does it. */
 export interface Assignee extends Colleague {
   qualified: boolean;
 }
 
-/** The colleague a procedure gives work to, asked of core before its transaction; none, null. */
+/** The colleague a procedure gives work to, asked before its transaction; none, null. */
 export const assigneeOf = async (
   orgId: string,
   assigneeId: string | null | undefined,
@@ -137,14 +170,16 @@ export const assigneeOf = async (
 ): Promise<Assignee | null> => {
   if (!assigneeId) return null;
 
-  const [colleague, qualified] = await Promise.all([
+  const [colleague, active, rights] = await Promise.all([
     colleagueOf(orgId, assigneeId),
-    core
-      .forOrg(orgId)
-      .users.list({ ids: assigneeId, permission: WORK[work], isActive: true, limit: 1 }),
+    core.forOrg(orgId).users.list({ ids: assigneeId, isActive: true, limit: 1 }),
+    pmsStaffOf(orgId, [assigneeId]),
   ]);
 
-  return { ...colleague, qualified: qualified.data.length > 0 };
+  const does =
+    isManager(colleague.role) || rights.some((right) => right.permissions.includes(WORK[work]));
+
+  return { ...colleague, qualified: active.data.length > 0 && does };
 };
 
 /** Whether a colleague works in every property: owners, admins and `pms.property.all`. */
@@ -175,47 +210,24 @@ export const assertAssignable = async (tx: Tx, assignee: Assignee | null, proper
   }
 };
 
-/** Where each member works, read once: the property they were assigned, else the only one. */
-const workplaces = (orgId: string) =>
-  withOrg(orgId, async (tx) => {
-    const assigned = new Map(
-      (
-        await tx
-          .select({ userId: staff.userId, propertyId: staff.propertyId })
-          .from(staff)
-          .where(isNotNull(staff.propertyId))
-      ).map((row) => [row.userId, row.propertyId]),
-    );
-
-    const only = await onlyProperty(tx);
-
-    return (userId: string) => assigned.get(userId) ?? only;
-  });
-
 /**
  * Of members as core lists them (at most a page), the ones who may work in the property, by the
- * rule the guard applies: managers and `pms.property.all` holders anywhere, others where they work.
+ * rule the guard applies: managers anywhere, others where their PMS role is, and only when it
+ * grants `permission` if one is asked.
  */
 const colleaguesIn = async <Person extends { id: string; role: string }>(
   orgId: string,
   people: Person[],
   propertyId: string,
-  workplace: (userId: string) => string | null,
+  permission?: string,
 ) => {
   const others = people.filter((person) => !isManager(person.role)).map((person) => person.id);
-
-  if (!others.length) return people;
-
-  const granted = await core.forOrg(orgId).users.list({
-    ids: others.join(','),
-    permission: PERMISSIONS.propertyAll,
-    limit: others.length,
-  });
-
-  const everywhere = new Set(granted.data.map((user) => user.id));
+  const rights = await pmsStaffOf(orgId, others);
 
   return people.filter(
-    ({ id, role }) => isManager(role) || everywhere.has(id) || workplace(id) === propertyId,
+    ({ id, role }) =>
+      isManager(role) ||
+      rights.some((right) => right.userId === id && grants(right, propertyId, permission)),
   );
 };
 
@@ -228,23 +240,21 @@ export const MEMBER_PAGE = 100;
 type Listed = Awaited<ReturnType<ReturnType<typeof core.forOrg>['users']['list']>>['data'];
 
 /**
- * The active members core lists for the query who may work in the property, page by page, until
- * `MAX_MEMBERS` of them are found. Filtering each page first keeps members of this property
+ * The active members core lists for the query who may work in the property (and whose PMS role
+ * grants `permission`, when asked), page by page, until `MAX_MEMBERS` of them are found. Filtering each page first keeps members of this property
  * that core lists late.
  */
 export const membersIn = async (
   orgId: string,
   propertyId: string,
-  query: { ids?: string; role?: string; permission?: string; kind?: 'member' },
+  { permission, ...query }: { ids?: string; role?: string; permission?: string; kind?: 'member' },
 ): Promise<Listed> => {
-  const workplace = await workplaces(orgId);
-
   const from = async (cursor: string | undefined, found: Listed): Promise<Listed> => {
     const page = await core
       .forOrg(orgId)
       .users.list({ ...query, isActive: true, limit: MEMBER_PAGE, cursor });
 
-    const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId, workplace))];
+    const all = [...found, ...(await colleaguesIn(orgId, page.data, propertyId, permission))];
     const next = page.pageInfo.hasNextPage ? page.pageInfo.endCursor : null;
 
     return next && all.length < MAX_MEMBERS ? from(next, all) : all;

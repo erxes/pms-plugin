@@ -4,6 +4,7 @@ import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose';
 import { vi } from 'vite-plus/test';
 import { config, PLUGIN } from '#/config.ts';
 import { corePortal } from './fake-portals.ts';
+import { givePmsRole } from './helpers.ts';
 
 type Signer = (token: {
   typ: string;
@@ -44,17 +45,24 @@ const newCoreKey = async (): Promise<Signer> => {
       .sign(privateKey);
 };
 
-/** Session tokens core would issue for a member of this plugin. */
+/** Session tokens core would issue for a member of this plugin, whose PMS role grants `permissions`. */
 export const fakeCoreSessions = async () => {
   const sign = await fakeCoreKey();
 
-  return (
+  return async (
     orgId: string,
     userId: string,
     permissions: string[],
     plan: { saas?: boolean; tier?: 'free' | 'plus' | 'pro' | null } = {},
-  ) =>
-    sign({ typ: 'erxes-plugin-session+jwt', audience: PLUGIN, subject: userId, expires: '5m' })({
+  ) => {
+    await givePmsRole(orgId, userId, permissions);
+
+    return sign({
+      typ: 'erxes-plugin-session+jwt',
+      audience: PLUGIN,
+      subject: userId,
+      expires: '5m',
+    })({
       org: orgId,
       role: 'member',
       permissions,
@@ -64,22 +72,32 @@ export const fakeCoreSessions = async () => {
       bundles: [],
       ...plan,
     });
+  };
 };
 
 /**
  * "Sign in with erxes" access tokens core would issue for a member signed in to a plugin's own
- * app: for this plugin unless `audience` says another, and carrying no plan.
+ * app: for this plugin unless `audience` says another, and carrying no plan. Their PMS role
+ * grants `permissions`.
  */
 export const fakeErxesAccessTokens = async () => {
   const sign = await fakeCoreKey();
 
-  return (orgId: string, userId: string, permissions: string[], audience: string = PLUGIN) =>
-    sign({ typ: 'at+jwt', audience, subject: userId, expires: '1h' })({
+  return async (
+    orgId: string,
+    userId: string,
+    permissions: string[],
+    audience: string = PLUGIN,
+  ) => {
+    await givePmsRole(orgId, userId, permissions);
+
+    return sign({ typ: 'at+jwt', audience, subject: userId, expires: '1h' })({
       org: orgId,
       role: 'member',
       permissions,
       scope: 'openid profile offline_access',
     });
+  };
 };
 
 /**

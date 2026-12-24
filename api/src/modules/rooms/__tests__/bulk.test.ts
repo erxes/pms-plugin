@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addDays } from '#/lib/dates.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, guest, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, givePmsRole, guest, hotel, newOrg } from '#/test/helpers.ts';
 
 const today = new Date().toISOString().slice(0, 10);
 
@@ -118,6 +118,7 @@ describe('acting on many rooms at once', () => {
     const place = await hotel(client);
 
     addMember(org, `maid-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, `maid-${org}`, [PERMISSIONS.housekeepingWork]);
 
     const tasks = await Promise.all(
       ids(place).map((roomId) => client.housekeeping.create({ roomId, type: 'deep_clean' })),

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { ALL, clientAs, hotel, newOrg, staffIn } from '#/test/helpers.ts';
+import { createRouterClient } from '@orpc/server';
+import { router } from '#/router.ts';
+import { ALL, clientAs, hotel, memberAs, newOrg, STAFF, staffIn } from '#/test/helpers.ts';
+
+/** A member signed in as they are: PMS gives them no role on the way, as `clientAs` would. */
+const unassigned = (org: string, userId: string) =>
+  createRouterClient(router, { context: { member: memberAs(org, STAFF, userId) } });
 
 describe('property access', () => {
   it('owner and admin see every property', async () => {
@@ -39,9 +45,11 @@ describe('property access', () => {
 
   it('an unassigned member has no property', async () => {
     const org = newOrg();
-    const clerk = await staffIn(org, null, 'clerk');
-
-    expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
+    // PMS gave them no role: they work nowhere.
+    expect((await unassigned(org, 'clerk').settings.me()).properties).toEqual({
+      all: false,
+      propertyId: null,
+    });
   });
 
   it('an unassigned member works in the only property of a one-property organisation', async () => {
@@ -101,11 +109,14 @@ describe('property access', () => {
     const org = newOrg();
     const owner = clientAs(org);
     const place = await hotel(owner);
-    const clerk = await staffIn(org, place.property.id, 'clerk');
+    await staffIn(org, place.property.id, 'clerk');
 
     await owner.property.remove({ id: place.property.id });
 
-    expect((await clerk.settings.me()).properties).toEqual({ all: false, propertyId: null });
+    expect((await unassigned(org, 'clerk').settings.me()).properties).toEqual({
+      all: false,
+      propertyId: null,
+    });
     expect((await owner.staff.list()).items).toEqual([]);
   });
 });

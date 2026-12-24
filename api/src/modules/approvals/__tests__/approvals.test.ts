@@ -4,14 +4,15 @@ import { auditsOf } from '#/test/folio.ts';
 import { addMember } from '#/test/fake-team.ts';
 import {
   ALL,
-  type Client,
+  NIGHT,
   clientAs,
+  givePmsRole,
   guest,
   hotel,
   newOrg,
-  NIGHT,
   staffIn,
   stayOf,
+  type Client,
 } from '#/test/helpers.ts';
 
 const LIMIT = NIGHT / 2;
@@ -174,6 +175,7 @@ describe('approvals', () => {
     const { propertyId, folioId, payment } = await paidStay(desk);
 
     addMember(org, 'manager', 'manager', true, [PERMISSIONS.approvalDecide]);
+    await givePmsRole(org, 'manager', [PERMISSIONS.approvalDecide]);
 
     const asked = await desk.approval.request({
       requestId: crypto.randomUUID(),

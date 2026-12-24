@@ -5,16 +5,18 @@ import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
 import { startsMto } from '#/test/fake-mto.ts';
-import { ALL, clientAs, memberAs, newOrg } from '#/test/helpers.ts';
+import { ALL, clientAs, givePmsRole, memberAs, newOrg } from '#/test/helpers.ts';
 
 const startMto = startsMto();
 
-/** A member with every permission, in an organisation on `tier` of PMS on erxes.io. */
-const onTier = (tier: PluginMember['tier'], saas = true): PluginMember => ({
-  ...memberAs(newOrg()),
-  saas,
-  tier,
-});
+/** A member whose PMS role has every permission, in an organisation on `tier` of PMS on erxes.io. */
+const onTier = async (tier: PluginMember['tier'], saas = true): Promise<PluginMember> => {
+  const member = { ...memberAs(newOrg()), saas, tier };
+
+  await givePmsRole(member.orgId, member.userId, member.permissions);
+
+  return member;
+};
 
 const meOf = (member: PluginMember) =>
   createRouterClient(router, { context: { member } }).settings.me();
@@ -27,7 +29,7 @@ const planRequired = (tier: 'plus' | 'pro') => ({
 
 describe('the erxes.io tier', () => {
   it('gives Starter with an active MTO membership the front office and nothing from Plus or Pro', async () => {
-    const member = onTier('free');
+    const member = await onTier('free');
     const mto = await startMto();
 
     mto.state.membership = { active: true, status: 'active', validUntil: null };
@@ -53,7 +55,7 @@ describe('the erxes.io tier', () => {
   });
 
   it('adds room service and reports on Plus, not Pro', async () => {
-    const member = onTier('plus');
+    const member = await onTier('plus');
     const { permissions } = await meOf(member);
 
     expect(permissions).toContain(PERMISSIONS.serviceWork);
@@ -68,15 +70,17 @@ describe('the erxes.io tier', () => {
   });
 
   it('gives Pro everything', async () => {
-    expect((await meOf(onTier('pro'))).permissions.toSorted()).toEqual(ALL.toSorted());
+    expect((await meOf(await onTier('pro'))).permissions.toSorted()).toEqual(ALL.toSorted());
   });
 
   it('treats a SaaS organisation without a tier as Starter', async () => {
-    expect((await meOf(onTier(null))).permissions).not.toContain(PERMISSIONS.housekeepingView);
+    expect((await meOf(await onTier(null))).permissions).not.toContain(
+      PERMISSIONS.housekeepingView,
+    );
   });
 
   it('never limits a self-hosted installation', async () => {
-    expect((await meOf(onTier(null, false))).permissions.toSorted()).toEqual(ALL.toSorted());
+    expect((await meOf(await onTier(null, false))).permissions.toSorted()).toEqual(ALL.toSorted());
   });
 
   it('still asks for the permission a role leaves out', async () => {

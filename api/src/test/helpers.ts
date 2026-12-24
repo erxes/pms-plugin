@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { PluginMember } from '@erxes/plugin-sdk';
 import { createRouterClient } from '@orpc/server';
-import { sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { PERMISSIONS } from '#/core.ts';
 import { PRESETS } from '#/manifest/roles.ts';
-import { db, withOrg } from '#/db/client.ts';
+import { db, type Tx, withOrg } from '#/db/client.ts';
+import { properties } from '#/db/schema/property.ts';
+import { roles, staff } from '#/db/schema/staff.ts';
 import { inOrder } from '#/lib/sequence.ts';
 import { router } from '#/router.ts';
 
@@ -29,13 +31,102 @@ export const memberAs = (
   bundles: [],
 });
 
+/** Core's roles whose rights are their token's (`services/rights.ts`). */
+const KEEP_TOKEN = new Set(['owner', 'admin', 'plugin']);
+
+/**
+ * Where a member given `permissions` works: everywhere, where they were assigned, or the only
+ * property; nowhere, with no row, when they hold no permission, or when the organisation has
+ * several and they were not assigned.
+ */
+const workplaceOf = async (tx: Tx, userId: string, permissions: string[]) => {
+  // A member given no permission has no PMS role.
+  if (permissions.length === 0) return null;
+
+  if (permissions.includes(PERMISSIONS.propertyAll)) return { propertyId: null };
+
+  const [assigned] = await tx
+    .select({ propertyId: staff.propertyId })
+    .from(staff)
+    .where(and(eq(staff.userId, userId), isNotNull(staff.propertyId)))
+    .limit(1);
+
+  if (assigned?.propertyId) return { propertyId: assigned.propertyId };
+
+  const [only, another] = await tx
+    .select({ id: properties.id })
+    .from(properties)
+    .where(eq(properties.status, 'active'))
+    .limit(2);
+
+  // An organisation with no property yet: the row names none, as an unassigned one would.
+  if (!only) return { propertyId: null };
+
+  return another ? null : { propertyId: only.id };
+};
+
+/**
+ * Gives a member a PMS role of exactly `permissions` and their staff row, written straight to
+ * the tables (no audit entry or core event), so a test's member has the rights it names. A
+ * member who works nowhere gets no row and so no rights.
+ */
+export const givePmsRole = (orgId: string, userId: string, permissions: string[]) =>
+  withOrg(orgId, async (tx) => {
+    const place = await workplaceOf(tx, userId, permissions);
+
+    if (!place) {
+      await tx.delete(staff).where(eq(staff.userId, userId));
+
+      return;
+    }
+
+    const id = `test-role-${orgId}-${userId}`;
+    const granted = permissions.filter((action) => action !== PERMISSIONS.propertyAll);
+    const { propertyId } = place;
+
+    await tx
+      .insert(roles)
+      .values({ id, orgId, name: `Test ${userId}`, permissions: granted })
+      .onConflictDoUpdate({ target: roles.id, set: { permissions: granted } });
+
+    // Upserted, not replaced, so a test's calls made at once don't collide on the member's row.
+    await tx
+      .delete(staff)
+      .where(
+        and(
+          eq(staff.userId, userId),
+          propertyId === null
+            ? isNotNull(staff.propertyId)
+            : sql`${staff.propertyId} is distinct from ${propertyId}`,
+        ),
+      );
+
+    await tx
+      .insert(staff)
+      .values({ orgId, userId, roleId: id, propertyId })
+      .onConflictDoUpdate({
+        target: [staff.orgId, staff.userId, staff.propertyId],
+        set: { roleId: id },
+      });
+  });
+
+/** A client for the member, whose PMS role `givePmsRole` sets to `permissions` before each call. */
 export const clientAs = (
   orgId: string,
   permissions: string[] = ALL,
   userId = `user-${orgId}`,
   role = 'member',
-) =>
-  createRouterClient(router, { context: { member: memberAs(orgId, permissions, userId, role) } });
+) => {
+  const member = memberAs(orgId, permissions, userId, role);
+
+  return createRouterClient(router, {
+    context: async () => {
+      if (!KEEP_TOKEN.has(role)) await givePmsRole(orgId, userId, permissions);
+
+      return { member };
+    },
+  });
+};
 
 export type Client = ReturnType<typeof clientAs>;
 
@@ -58,6 +149,9 @@ export const staffIn = async (
   if (propertyId) {
     await clientAs(orgId, ALL, `owner-${orgId}`, 'owner').staff.assign({ userId, propertyId });
   }
+
+  // Given now too, for a test that calls a procedure as this member without the client.
+  await givePmsRole(orgId, userId, STAFF);
 
   return clientAs(orgId, STAFF, userId);
 };

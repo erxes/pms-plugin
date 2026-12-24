@@ -9,9 +9,22 @@ const KNOWN: ReadonlySet<string> = new Set(Object.values(PERMISSIONS));
 
 const isPermission = (action: string): action is Permission => KNOWN.has(action);
 
-/** The `pms.*` actions core's role gave the member, as their token carries them. */
-const tokenRights = (member: PluginMember) =>
-  member.permissions.filter(isPermission).filter((action) => action !== PERMISSIONS.propertyAll);
+/**
+ * The `pms.*` actions core's role gave the member, as their token carries them. Paying a check
+ * took `pms.payment.manage` before it had `pms.check.pay`, so a POS member who held both keeps it.
+ */
+const tokenRights = (member: PluginMember) => {
+  const actions = member.permissions
+    .filter(isPermission)
+    .filter((action) => action !== PERMISSIONS.propertyAll);
+
+  const paidChecks =
+    actions.includes(PERMISSIONS.paymentManage) &&
+    actions.includes(PERMISSIONS.checkWork) &&
+    !actions.includes(PERMISSIONS.checkPay);
+
+  return paidChecks ? [...actions, PERMISSIONS.checkPay] : actions;
+};
 
 /** Whether the member's old rights are still to be imported, read before core is asked. */
 export const awaitsImport = async (tx: Tx, userId: string) => {
