@@ -98,7 +98,7 @@ export const MenuTile = ({
           </span>
         </span>
       )}
-      <span className="flex aspect-2/1 w-full items-center justify-center bg-muted">
+      <span className="flex aspect-2/1 w-full items-center justify-center overflow-hidden bg-muted">
         {item.imageId ? (
           <img
             src={imageUrl(item.imageId)}

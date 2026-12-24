@@ -223,6 +223,50 @@ test('the till keys a 50 000 note for a 23 500 check, then splits it between a c
   );
 });
 
+test('the first tap keeps the menu where it was and shows the dish at once', async ({
+  api,
+  page,
+  pms,
+  hotel,
+}) => {
+  const drinks = await api.productCategories.create({
+    name: `Ундаа ${hotel.property.code.slice(1)}`,
+  });
+
+  const outlet = await pms.outlet.create({ propertyId: hotel.property.id, name: 'Ресторан' });
+
+  await pms.outlet.addItem({ outletId: outlet.id, name: 'Цуйван', price: 18_000_00 });
+  await pms.outlet.addItem({
+    outletId: outlet.id,
+    name: 'Сүүтэй цай',
+    price: 3_000_00,
+    categoryId: drinks.id,
+  });
+
+  // The new check's own read is held back, as on a slow line.
+  const held = Promise.withResolvers<void>();
+
+  await page.route(/check\/review/, async (route) => {
+    await held.promise;
+    await route.continue();
+  });
+
+  await page.goto(`/pms/pos?property=${hotel.property.id}`);
+
+  const menu = page.getByRole('region', { name: 'Цэс', exact: true });
+  const ticket = page.getByRole('region', { name: 'Чек' });
+
+  await menu.getByRole('button', { name: drinks.name }).click();
+  await menu.getByRole('button', { name: /Сүүтэй цай/ }).click();
+  await expect(ticket).toContainText('Сүүтэй цай');
+  await expect(menu.getByRole('button', { name: /Сүүтэй цай/ })).toBeVisible();
+
+  held.resolve();
+  await expect(ticket).toContainText('3,000 ₮');
+  // Still on the drinks: a menu drawn again would be back on every dish.
+  await expect(menu.getByRole('button', { name: /Цуйван/ })).toHaveCount(0);
+});
+
 test('the till shows goods with none left as sold out and still sells a dish', async ({
   api,
   page,

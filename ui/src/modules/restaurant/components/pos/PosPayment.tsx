@@ -14,9 +14,17 @@ import { DoneStage } from './PayDone.tsx';
 import { Due } from './PayDue.tsx';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
 import { KeyedEntry, type Method, MethodPicker, type Tender, TenderList } from './PayTender.tsx';
-import { QrStage } from './QrStage.tsx';
+import { QrDialog, QrStage } from './QrStage.tsx';
 import { PosReceipt } from './PosReceipt.tsx';
 import { keyedTender } from '@/restaurant/utils/pay.ts';
+
+const usePayTitle = (check: CheckRecord) => {
+  const { t } = useTranslation('pms');
+
+  return t('Pay {{check}}', {
+    check: check.tableName ? t('Table {{table}}', { table: check.tableName }) : check.number,
+  });
+};
 
 /**
  * Takes the table's payment: cash, a card or more than one way, then what is left by QR code if
@@ -24,6 +32,7 @@ import { keyedTender } from '@/restaurant/utils/pay.ts';
  * takes the payment at once. The check closes on its own folio, which closes once paid.
  */
 const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) => {
+  const title = usePayTitle(check);
   const { recorded, online } = usePaymentMethods(check.propertyId);
 
   const gateways = useQuery(
@@ -52,7 +61,8 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
 
   if (payment.asked) {
     return (
-      <QrStage
+      <QrDialog
+        title={title}
         asked={payment.asked}
         test={atTestGateway(gateways.data ?? [], payment.asked.gatewayId)}
         currency={check.currency}
@@ -230,6 +240,7 @@ export const PosPayment = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
+  const title = usePayTitle(check);
   const back = useRef<HTMLButtonElement>(null);
 
   // Pay, which had focus, is gone: focus moves to the payment's first control, not the page.
@@ -245,13 +256,7 @@ export const PosPayment = ({
           <Button ref={back} variant="ghost" size="icon" aria-label={t('Back')} onClick={onClose}>
             <IconArrowLeft />
           </Button>
-          <h2 className="text-base font-semibold">
-            {t('Pay {{check}}', {
-              check: check.tableName
-                ? t('Table {{table}}', { table: check.tableName })
-                : check.number,
-            })}
-          </h2>
+          <h2 className="text-base font-semibold">{title}</h2>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           <div className="mx-auto w-full max-w-md">

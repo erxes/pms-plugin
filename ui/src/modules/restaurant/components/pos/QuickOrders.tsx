@@ -8,6 +8,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useUnsaved } from '~/lib/unsaved.ts';
 import { orpc } from '~/orpc.ts';
+import { useOpenCheck } from '@/restaurant/hooks/useOpenCheck.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { parseTables } from '@/restaurant/utils/tables.ts';
 import { StayList } from '@/services/components/orders/StayList.tsx';
@@ -74,14 +75,10 @@ const RoomOrderButton = ({
   const { can, readOnly } = useAccess();
   const [open, setOpen] = useState(false);
 
-  const start = useMutation(
-    orpc.check.open.mutationOptions(
-      useAfterChange(({ id }) => {
-        setOpen(false);
-        onPick(id);
-      }),
-    ),
-  );
+  const start = useOpenCheck((id) => {
+    setOpen(false);
+    onPick(id);
+  });
 
   if (!outlet.active || readOnly || !can('pms.check.work')) return null;
 

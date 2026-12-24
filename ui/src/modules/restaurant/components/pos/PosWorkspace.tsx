@@ -1,11 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
 import { cn } from 'erxes-ui';
 import { useState } from 'react';
 import { PageBody } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
-import { useAfterChange } from '~/lib/mutate.ts';
-import { orpc } from '~/orpc.ts';
 import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
+import { useOpenCheck } from '@/restaurant/hooks/useOpenCheck.ts';
 import type { PosPane } from '@/restaurant/hooks/usePosPane.ts';
 import type { Outlet } from '@/restaurant/types.ts';
 import { PosFloor } from './PosFloor.tsx';
@@ -20,9 +18,7 @@ import { CheckSide, useRegisterCheck } from './PosRegister.tsx';
 const FloorPane = ({ outlet, onPick }: { outlet: Outlet; onPick: (id: string) => void }) => {
   const { can, readOnly } = useAccess();
 
-  const start = useMutation(
-    orpc.check.open.mutationOptions(useAfterChange(({ id }) => onPick(id))),
-  );
+  const start = useOpenCheck(onPick);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -62,7 +58,10 @@ export const PosWorkspace = ({ outlet, pane, checkId, onPick, onNew }: Workspace
   const [payingFor, setPayingFor] = useState('');
   const paying = Boolean(checkId) && payingFor === checkId;
   const active = check.data?.outletId === outlet.id ? check.data : undefined;
-  const canOrder = !readOnly && can('pms.check.work') && (!checkId || active?.status === 'open');
+  // The menu stays while a picked check loads: taking it away and back would flicker, and lose
+  // the category, the search and the place the waiter had scrolled to.
+  const orderable = !checkId || check.isPending || active?.status === 'open';
+  const canOrder = !readOnly && can('pms.check.work') && orderable;
 
   const done = () => {
     setPayingFor('');
