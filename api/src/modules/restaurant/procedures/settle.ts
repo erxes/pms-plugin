@@ -12,7 +12,7 @@ import { queuePaymentReceipt } from '#/modules/folios/services/paymentReceipts.t
 import { recordPayment } from '#/modules/folios/services/record.ts';
 import { Id, IdempotencyKey, Money, Short } from '#/lib/validation.ts';
 import { fail } from '#/lib/errors.ts';
-import { ofRecord, Within } from '#/modules/access/scope.ts';
+import { inOutlet, ofRecord, Within } from '#/modules/access/scope.ts';
 import { Check, loadCheck, lockOpenCheck } from '../models/model.ts';
 import { confirmDue } from '#/modules/pricing/confirm.ts';
 import { requireShift } from '#/modules/shifts/services/shifts.ts';
@@ -26,6 +26,7 @@ const Checkout = Within.extend({ id: Id, expectedDue: z.int().nonnegative().opti
 
 const chargeToRoom = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: "Close a check on an in-house guest's folio" })
   .input(Checkout.extend({ reservationId: Id }))
   .output(Check)
@@ -37,6 +38,7 @@ const chargeToRoom = writes(PERMISSIONS.checkWork)
 
 const bill = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Close a check on a walk-in folio of its own, to pay' })
   .input(Checkout)
   .output(Check)
@@ -86,8 +88,9 @@ const Paid = Check.extend({ paymentIds: z.array(z.string()) });
  * Bills a check and takes what the table hands over, in one go: cash, a card or both. What is
  * left, if anything, is paid on the check's folio, by QR code for one.
  */
-const pay = writes(PERMISSIONS.paymentManage)
+const pay = writes(PERMISSIONS.checkPay)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({ summary: 'Bill a check and record the cash or card handed over in one go' })
   .input(
     Checkout.extend({
@@ -209,10 +212,16 @@ export const checkReduction = async (
 };
 
 /**
- * Sets or removes a check's discount. One above the property's approval limit is refused with
- * `APPROVAL_REQUIRED` unless another member `approved` it.
+ * Sets or removes a check's discount, kept with the member who gave it (`by`) and when. One above
+ * the property's approval limit is refused with `APPROVAL_REQUIRED` unless another member
+ * `approved` it.
  */
-export const discountCheck = async (tx: Tx, input: DiscountChange, approved = false) => {
+export const discountCheck = async (
+  tx: Tx,
+  input: DiscountChange,
+  by: string,
+  approved = false,
+) => {
   const check = await lockOpenCheck(tx, input.id);
 
   const reduction = await checkReduction(tx, await loadCheck(tx, check.id), input);
@@ -226,6 +235,8 @@ export const discountCheck = async (tx: Tx, input: DiscountChange, approved = fa
       discountKind: input.kind,
       discountValue: input.kind ? input.value : 0,
       discountReason: input.kind ? input.reason : '',
+      discountedBy: input.kind ? by : null,
+      discountedAt: input.kind ? new Date() : null,
     })
     .where(eq(checks.id, input.id));
 
@@ -235,12 +246,13 @@ export const discountCheck = async (tx: Tx, input: DiscountChange, approved = fa
 /** A percent off the check's lines, or an amount off them, before tax; null takes it off. */
 const discount = writes(PERMISSIONS.checkDiscount)
   .use(ofRecord('check'))
+  .use(inOutlet('check'))
   .route({
     summary:
       "Set or remove a percent or amount off a check's lines before tax; above the property's approval limit, APPROVAL_REQUIRED",
   })
   .input(DiscountInput)
   .output(Check)
-  .handler(({ input, context: { tx } }) => discountCheck(tx, input));
+  .handler(({ input, context: { tx, member } }) => discountCheck(tx, input, member.userId));
 
 export const settleProcedures = { chargeToRoom, bill, pay, discount };

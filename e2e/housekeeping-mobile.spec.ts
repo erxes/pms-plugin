@@ -1,5 +1,6 @@
 import { saves } from './desk.ts';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible } from './screenChecks.ts';
 
 test('a cleaner completes a room checklist from a phone and cannot open reports', async ({
@@ -11,21 +12,15 @@ test('a cleaner completes a room checklist from a phone and cannot open reports'
   await page.setViewportSize({ width: 390, height: 844 });
   await pms.roomType.update({ id: hotel.roomType.id, cleaningChecklist: ['Алчуур солих'] });
   const task = await pms.housekeeping.create({ roomId: hotel.rooms[0]?.id ?? '' });
-  const code = hotel.property.code.toLowerCase();
 
-  const role = await api.roles.create({
-    name: `Cleaner ${code}`,
-    permissions: ['pms.property.view', 'pms.housekeeping.work'],
-  });
-
-  const email = `cleaner-${code}@e2e.test`;
-  const password = 'Role-scoped-test-1';
-  const member = await api.users.invite({ email, password, role: role.key, fullName: 'Үйлчлэгч' });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Үйлчлэгч',
+      permissions: ['pms.property.view', 'pms.housekeeping.work'],
+    },
+  );
   await page.goto(`/pms/my-rooms?property=${hotel.property.id}`);
 
   const row = page

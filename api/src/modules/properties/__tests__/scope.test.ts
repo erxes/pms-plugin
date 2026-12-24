@@ -20,7 +20,8 @@ describe('properties scoped to the member’s property', () => {
     await expect(ids(a.staff)).resolves.toEqual([a.property.id]);
     await expect(ids(b.staff)).resolves.toEqual([b.property.id]);
     await expect(ids(owner)).resolves.toEqual([a.property.id, b.property.id].toSorted());
-    await expect(ids(await staffIn(org, null))).resolves.toEqual([]);
+    // A member PMS assigns nowhere has no PMS role, so no right to list properties.
+    await expect(ids(await staffIn(org, null))).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     await expect(a.staff.property.list({ limit: 10 })).resolves.toMatchObject({
       items: [{ id: a.property.id }],
       totalCount: 1,

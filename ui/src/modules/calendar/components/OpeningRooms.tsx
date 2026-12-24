@@ -3,6 +3,7 @@ import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { type ActiveProperty, ErrorText } from '~/components/Page.tsx';
 import { useOpeningRooms } from '@/calendar/hooks/useOpeningRooms.ts';
+import { Section } from '~/components/Section.tsx';
 import { OpeningCalendarPreview } from './OpeningCalendarPreview.tsx';
 import { OpeningTypeRow } from './OpeningTypeRow.tsx';
 
@@ -21,29 +22,22 @@ export const OpeningRooms = ({
   const draft = useOpeningRooms(property, canPrice);
 
   return (
-    <section className="@container min-h-0 overflow-y-auto">
-      <form
-        className="mx-auto flex w-full max-w-6xl flex-col gap-5 py-4 sm:px-4"
-        onSubmit={(event) => {
-          event.preventDefault();
-          draft.save();
-        }}
+    // The calendar lays this out in its page body.
+    <form
+      className="flex flex-col gap-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        draft.save();
+      }}
+    >
+      <Section
+        title={t('opening-rooms-title', 'Set up your rooms')}
+        description={t(
+          'opening-rooms-hint',
+          'Add one row per room type. Enter a range such as 101–180 or paste a list of room numbers.',
+        )}
       >
-        <header>
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {t('opening-rooms-title', 'Set up your rooms')}
-          </h2>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {t(
-              'opening-rooms-hint',
-              'Add one row per room type. Enter a range such as 101–180 or paste a list of room numbers.',
-            )}
-          </p>
-        </header>
-        <fieldset
-          disabled={draft.saving}
-          className="min-w-0 overflow-hidden rounded-xl border bg-background"
-        >
+        <fieldset disabled={draft.saving} className="min-w-0">
           <legend className="sr-only">{t('Room types')}</legend>
           {draft.groups.map((group) => (
             <OpeningTypeRow
@@ -73,14 +67,14 @@ export const OpeningRooms = ({
             </div>
           </div>
         </fieldset>
-        <ErrorText error={draft.error} />
-        <OpeningCalendarPreview
-          groups={draft.groups}
-          days={days}
-          today={today}
-          currency={canPrice ? property.currency : undefined}
-        />
-      </form>
-    </section>
+      </Section>
+      <ErrorText error={draft.error} />
+      <OpeningCalendarPreview
+        groups={draft.groups}
+        days={days}
+        today={today}
+        currency={canPrice ? property.currency : undefined}
+      />
+    </form>
   );
 };

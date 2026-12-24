@@ -1,7 +1,7 @@
 import { type AnyProcedure, call } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { router } from '#/router.ts';
-import { estate } from '#/test/estate.ts';
+import { estate, wrongProperty } from '#/test/estate.ts';
 import { type Client, daysFromNow, guest, type Hotel, memberAs, stayOf } from '#/test/helpers.ts';
 
 const refused = (propertyId: string | null) => ({
@@ -80,5 +80,37 @@ describe('reports scoped to a property', () => {
     await expect(report.sales(period)).rejects.toMatchObject(B);
     await expect(report.categorySales(period)).rejects.toMatchObject(B);
     await expect(report.staff(period)).rejects.toMatchObject(B);
+    await expect(report.restaurant(period)).rejects.toMatchObject(B);
+    await expect(report.restaurantItems(period)).rejects.toMatchObject(B);
+    await expect(report.restaurantVoids(period)).rejects.toMatchObject(B);
+    await expect(report.restaurantTables(period)).rejects.toMatchObject(B);
+  });
+
+  it("a restaurant report counts only its own property's checks and outlets", async () => {
+    const { owner, a, b } = await estate();
+    const outletA = await owner.outlet.create({ propertyId: a.property.id, name: 'A' });
+    const outletB = await owner.outlet.create({ propertyId: b.property.id, name: 'B' });
+    const tea = await owner.outlet.addItem({ outletId: outletB.id, name: 'Tea', price: 2_000_00 });
+    const check = await owner.check.open({ outletId: outletB.id });
+    await owner.check.addLine({ checkId: check.id, itemId: tea.id });
+    await owner.check.void({ id: check.id, reason: 'Test' });
+    const periodA = periodOf(a);
+
+    await expect(owner.report.restaurant(periodA)).resolves.toMatchObject({
+      totals: { checks: 0, voided: 0 },
+      byOutlet: [],
+    });
+    await expect(owner.report.restaurantVoids(periodA)).resolves.toEqual({
+      voidedChecks: [],
+      discounts: [],
+      removedLines: [],
+    });
+    await expect(owner.report.restaurantTables(periodA)).resolves.toEqual({ tables: [] });
+    await expect(
+      owner.report.restaurant({ ...periodA, outletId: outletB.id }),
+    ).rejects.toMatchObject(wrongProperty('outletId'));
+    await expect(
+      owner.report.restaurant({ ...periodA, outletId: outletA.id }),
+    ).resolves.toMatchObject({ totals: { checks: 0 } });
   });
 });

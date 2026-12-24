@@ -216,7 +216,7 @@ describe('paying twice at once', () => {
 });
 
 describe('the day’s takings', () => {
-  it('counts a payment on the day it was paid, and what sold after the discount', async () => {
+  it('counts a payment on the day its check closed, and what sold after the discount', async () => {
     const { org, client, place, soup, tea, withLines } = await restaurant();
     const halved = await withLines([soup.id, tea.id]);
 
@@ -243,12 +243,102 @@ describe('the day’s takings', () => {
       tx.execute(sql`update pms_folio_payments set created_at = created_at - interval '1 day'`),
     );
 
+    // A payment counts on the day its check closed, like the sales, so the day's payments add up
+    // to what it sold.
     await expect(client.check.summary({ propertyId: place.property.id })).resolves.toMatchObject({
       sales: 6_000_00,
-      byMethod: [],
+      byMethod: [{ method: 'cash', amount: 6_600_00 }],
     });
     await expect(
       client.check.summary({ propertyId: place.property.id, day: daysFromNow(-1) }),
-    ).resolves.toMatchObject({ sales: 0, byMethod: [{ method: 'cash', amount: 6_600_00 }] });
+    ).resolves.toMatchObject({ sales: 0, byMethod: [] });
+  });
+
+  it('spends per guest only on the checks that counted guests, and keeps stale checks apart', async () => {
+    const { org, client, place, outlet, tableId, soup, tea } = await restaurant();
+
+    const paid = async (covers: number | null, itemId: string, key: string) => {
+      const check = await client.check.open({ outletId: outlet.id, tableId, covers });
+
+      await client.check.addLine({ checkId: check.id, itemId });
+
+      const total = itemId === soup.id ? 11_000_00 : 2_200_00;
+
+      await client.check.pay({
+        id: check.id,
+        payments: [{ method: 'cash', amount: total }],
+        idempotencyKey: key,
+      });
+
+      return check;
+    };
+
+    await paid(2, soup.id, 'two-guests');
+    await paid(null, tea.id, 'no-guests');
+
+    const forgotten = await client.check.open({ outletId: outlet.id, tableId, covers: 1 });
+
+    await client.check.addLine({ checkId: forgotten.id, itemId: tea.id });
+    await client.check.open({ outletId: outlet.id, tableId, covers: 1 });
+
+    await withOrg(org, (tx) =>
+      tx.execute(
+        sql`update pms_checks set created_at = now() - interval '13 hours' where id = ${forgotten.id}`,
+      ),
+    );
+
+    await expect(client.check.summary({ propertyId: place.property.id })).resolves.toMatchObject({
+      sales: 12_000_00,
+      covers: 2,
+      coveredSales: 10_000_00,
+      openChecks: 2,
+      staleOpen: { count: 1, amount: 2_000_00 },
+      lastWeek: { sales: 0, checks: 0, covers: 0, coveredSales: 0 },
+    });
+  });
+
+  it('sets the day beside the same weekday a week before', async () => {
+    const { org, client, place, withLines, tea } = await restaurant();
+    const check = await withLines([tea.id]);
+
+    await client.check.pay({
+      id: check.id,
+      payments: [{ method: 'cash', amount: 2_200_00 }],
+      idempotencyKey: 'last-week',
+    });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`update pms_checks set closed_at = closed_at - interval '7 days'`),
+    );
+
+    const today = await client.check.summary({ propertyId: place.property.id });
+
+    expect(today).toMatchObject({
+      sales: 0,
+      lastWeek: { sales: 2_000_00, checks: 1, covers: 0, coveredSales: 0 },
+    });
+    expect(today.lastWeek.byHour).toHaveLength(24);
+    expect(today.lastWeek.byHour.reduce((sum, hour) => sum + hour.sales, 0)).toBe(2_000_00);
+  });
+
+  it('leaves out of the week before what closed later in the day than now', async () => {
+    const { org, client, place, withLines, tea } = await restaurant();
+    const check = await withLines([tea.id]);
+    const { id: propertyId, timezone } = place.property;
+
+    await client.check.pay({
+      id: check.id,
+      payments: [{ method: 'cash', amount: 2_200_00 }],
+      idempotencyKey: 'last-week-late',
+    });
+    await withOrg(org, (tx) =>
+      tx.execute(sql`update pms_checks set closed_at =
+        (date_trunc('day', now() at time zone ${timezone}) - interval '6 days 1 second')
+          at time zone ${timezone}`),
+    );
+
+    const today = await client.check.summary({ propertyId });
+
+    expect(today.lastWeek).toMatchObject({ sales: 0, checks: 0 });
+    expect(today.lastWeek.byHour[23]).toMatchObject({ sales: 2_000_00 });
   });
 });

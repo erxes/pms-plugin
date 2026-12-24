@@ -105,6 +105,12 @@ describe('reservation tags', () => {
     await expect(client.reservation.listTags({})).resolves.toMatchObject({
       data: [{ ...late, color: '#10b981', reservations: 0 }],
     });
+    await expect(client.reservation.listTags({ search: 'arriv' })).resolves.toMatchObject({
+      data: [{ id: late.id }],
+    });
+    await expect(client.reservation.listTags({ search: 'nothing' })).resolves.toEqual({
+      data: [],
+    });
     await expect(client.reservation.deleteTags({ ids: [vip.id] })).rejects.toMatchObject({
       code: 'NOT_FOUND',
     });

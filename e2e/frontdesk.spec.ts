@@ -57,7 +57,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(switcher).toBeVisible({ timeout: 8_000 });
   await switcher.press('Enter');
   await firstOption.press('Enter');
-  // The desk names its property in the switcher; the overview below heads with it too.
+  // The desk names its property in the switcher, and so does the overview later on.
   await expect(page).toHaveURL(`/pms/front-desk?property=${first.id}`);
   await expect(switcher).toContainText(first.name);
 
@@ -80,7 +80,7 @@ test('the sidebar changes the active property and keeps it after reload', async 
   await expect(page).toHaveURL(`/pms/overview?property=${second.id}`);
   await expect(overview).toHaveAttribute('aria-current', 'page');
   await expect(page.getByText('Өнөөдрийн өрөө', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: second.name })).toBeVisible();
+  await expect(switcher).toContainText(second.name);
 
   // Rooms are set up in Settings, whose sidebar keeps the same property.
   await page.goto(`/pms/settings/rooms?property=${second.id}`);

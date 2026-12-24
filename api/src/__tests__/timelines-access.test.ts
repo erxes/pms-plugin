@@ -1,8 +1,9 @@
 import { RecordAccessCheck } from '@erxes/core-contract';
 import type * as Sdk from '@erxes/plugin-sdk';
 import { describe, expect, it, vi } from 'vite-plus/test';
+import { PERMISSIONS } from '#/core.ts';
 import { estate } from '#/test/estate.ts';
-import { stayOf } from '#/test/helpers.ts';
+import { givePmsRole, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -52,6 +53,24 @@ describe('timeline access', () => {
     expect(await mayRead({ ...check, userId: `owner-${org}`, id: 'missing' })).toEqual({
       status: 200,
       body: { allowed: true },
+    });
+  });
+
+  it.each([
+    { type: 'pms.reservation', right: PERMISSIONS.reservationView, allowed: true },
+    { type: 'pms.reservation', right: PERMISSIONS.checkWork, allowed: false },
+    { type: 'pms.property', right: PERMISSIONS.view, allowed: true },
+    { type: 'pms.property', right: PERMISSIONS.checkWork, allowed: false },
+  ])('answers $allowed for $type to a member whose PMS role holds $right', async (each) => {
+    const { org, owner, a } = await estate();
+    const reservation = await owner.reservation.create(stayOf(a, 3, 5));
+    const id = each.type === 'pms.property' ? a.property.id : reservation.id;
+
+    await givePmsRole(org, a.staffId, [each.right]);
+
+    expect(await mayRead({ orgId: org, userId: a.staffId, type: each.type, id })).toEqual({
+      status: 200,
+      body: { allowed: each.allowed },
     });
   });
 

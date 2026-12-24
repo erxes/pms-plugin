@@ -4,6 +4,7 @@ import { os } from '@orpc/server';
 import type { Permission } from '#/core.ts';
 import { asActor } from '#/db/actor.ts';
 import { withOrg } from '#/db/client.ts';
+import { withPmsRights } from '#/modules/access/services/rights.ts';
 import { HIGHER_TIERS, tierMissing, withinPlan } from '#/modules/access/services/tiers.ts';
 import { ERRORS, fail } from '#/lib/errors.ts';
 
@@ -39,6 +40,9 @@ const allowed = (member: PluginMember, action: Action, change: boolean) => {
   }
 };
 
+/** The member's rights: PMS's (`withPmsRights`), then only those their plan includes. */
+const rightsOf = async (member: PluginMember) => withinPlan(await withPmsRights(member));
+
 /** The member a procedure runs for, recorded beside each change it makes (`db/actor.ts`). */
 const actorOf = (member: PluginMember, path: readonly string[]) => ({
   userId: member.userId,
@@ -48,7 +52,7 @@ const actorOf = (member: PluginMember, path: readonly string[]) => ({
 const inOrg = (action: Action, change: boolean) =>
   checksPermission(
     base.middleware(async ({ context, path, next }) => {
-      const member = withinPlan(context.member);
+      const member = await rightsOf(context.member);
 
       allowed(member, action, change);
 
@@ -62,8 +66,8 @@ const inOrg = (action: Action, change: boolean) =>
 
 const outsideOrg = (action: Action, change: boolean) =>
   checksPermission(
-    base.middleware(({ context, path, next }) => {
-      const member = withinPlan(context.member);
+    base.middleware(async ({ context, path, next }) => {
+      const member = await rightsOf(context.member);
 
       allowed(member, action, change);
 
@@ -79,8 +83,8 @@ export const writes = (action: Action) => base.use(inOrg(action, true));
 
 export const signedIn = base.use(
   checksPermission(
-    base.middleware(({ context, next }) =>
-      next({ context: { member: withinPlan(context.member) } }),
+    base.middleware(async ({ context, next }) =>
+      next({ context: { member: await rightsOf(context.member) } }),
     ),
     [],
     { reads: true },

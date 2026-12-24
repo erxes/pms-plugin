@@ -23,12 +23,14 @@ import {
   totalOf,
 } from '../queries/daily.ts';
 import { forecast } from './forecast.ts';
+import { saleable } from './saleable.ts';
 import { RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
 import { sales, staff } from './sales.ts';
 import { Source, sourcesOf } from '../queries/sales.ts';
 import { channels } from './channels.ts';
 import { categorySales } from './categorySales.ts';
 import { readiness } from './readiness.ts';
+import { restaurantReports } from './restaurant.ts';
 import { openWork, reservationsWhere } from '../queries/overview.ts';
 
 const Counted = z.object({ key: z.string(), count: z.int() });
@@ -282,8 +284,10 @@ export const reportProcedures = {
   summary,
   channels,
   forecast,
+  saleable,
   sales,
   categorySales,
   staff,
   readiness,
+  ...restaurantReports,
 };

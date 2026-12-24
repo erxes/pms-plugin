@@ -1,6 +1,9 @@
 import type { Icon } from '@tabler/icons-react';
-import { Empty } from 'erxes-ui';
-import type { ReactNode } from 'react';
+import { cn, Empty } from 'erxes-ui';
+import type { ComponentType, ReactNode } from 'react';
+
+/** Every empty state's hint wraps at one width, so the empty states read alike. */
+const HINT = 'max-w-80';
 
 /**
  * The empty state of a card, a tab or a panel section: an icon, what is missing, one line on
@@ -25,31 +28,36 @@ export const Blank = ({
         </Empty.Media>
       )}
       <Empty.Title>{title}</Empty.Title>
-      {hint && <Empty.Description className="max-w-72">{hint}</Empty.Description>}
+      {hint && <Empty.Description className={HINT}>{hint}</Empty.Description>}
     </Empty.Header>
     {action && <Empty.Content>{action}</Empty.Content>}
   </Empty>
 );
 
-/** A whole page or work area with nothing to show: what is missing, why, and one action. */
+/**
+ * A whole page or work area with nothing to show: what is missing, why, and one action.
+ * `className` sizes or places it, such as a minimum height or over an empty table.
+ */
 export const AreaEmpty = ({
   icon: ShownIcon,
   title,
   hint,
   action,
+  className,
 }: {
-  icon: Icon;
+  icon: ComponentType<{ className?: string }>;
   title: string;
-  hint: string;
+  hint: ReactNode;
   action?: ReactNode;
+  className?: string;
 }) => (
-  <Empty className="flex-1">
+  <Empty className={cn('flex-1', className)}>
     <Empty.Header>
       <Empty.Media variant="icon">
         <ShownIcon />
       </Empty.Media>
       <Empty.Title>{title}</Empty.Title>
-      <Empty.Description>{hint}</Empty.Description>
+      <Empty.Description className={HINT}>{hint}</Empty.Description>
     </Empty.Header>
     {action && <Empty.Content>{action}</Empty.Content>}
   </Empty>

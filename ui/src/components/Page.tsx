@@ -1,3 +1,4 @@
+import { AreaEmpty } from './Blank.tsx';
 import { IconBuilding, IconRefresh } from '@tabler/icons-react';
 import {
   AppBreadcrumb,
@@ -5,7 +6,6 @@ import {
   buttonVariants,
   cn,
   type Crumb,
-  Empty,
   PageContainer,
   PageHeader,
   ScrollArea,
@@ -85,8 +85,34 @@ export const Page = ({
   </PageContainer>
 );
 
-export const PageContent = ({ children }: { children: ReactNode }) => (
-  <div className="mx-auto flex w-full min-w-0 max-w-7xl flex-col gap-4 p-4 sm:p-6">{children}</div>
+const BODY_WIDTHS = {
+  /** Work screens that use the whole width: POS, kitchen, front desk, calendar, floor plans. */
+  full: '',
+  /** Dashboards, the day close and reports, as core's home page. */
+  wide: 'max-w-6xl',
+  /** Settings, registration and onboarding forms, as core's settings pages. */
+  form: 'max-w-4xl',
+};
+
+/** A page's content under its header: one gutter and one gap, at one of three widths. */
+export const PageBody = ({
+  width,
+  className,
+  children,
+}: {
+  width: keyof typeof BODY_WIDTHS;
+  className?: string;
+  children: ReactNode;
+}) => (
+  <div
+    className={cn(
+      'mx-auto flex w-full min-w-0 flex-col gap-4 p-4 lg:p-6',
+      BODY_WIDTHS[width],
+      className,
+    )}
+  >
+    {children}
+  </div>
 );
 
 export type { ActiveProperty };
@@ -125,22 +151,18 @@ export const ScopedPage = ({
         <ScopedPropertyContext value={property}>{children(property)}</ScopedPropertyContext>
       )}
       {!property && !loading && !error && (
-        <Empty className="flex-1">
-          <Empty.Header>
-            <Empty.Media variant="icon">
-              <IconBuilding />
-            </Empty.Media>
-            <Empty.Title>{problem.title}</Empty.Title>
-            <Empty.Description>{problem.hint}</Empty.Description>
-          </Empty.Header>
-          {problem.toList && (
-            <Empty.Content>
+        <AreaEmpty
+          icon={IconBuilding}
+          title={problem.title}
+          hint={problem.hint}
+          action={
+            problem.toList && (
               <Link to="/pms" className={buttonVariants({ variant: 'default' })}>
                 {t('Properties')}
               </Link>
-            </Empty.Content>
-          )}
-        </Empty>
+            )
+          }
+        />
       )}
     </Page>
   );

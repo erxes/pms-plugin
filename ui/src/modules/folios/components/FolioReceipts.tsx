@@ -76,6 +76,8 @@ export const ReceiptBuyerForm = ({ payment, done }: { payment: Payment; done: ()
 };
 
 const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
+  const { can } = useAccess();
+
   return (
     <span className="flex min-w-0 items-center gap-1.5">
       <StatusBadge status={receipt.inactiveAt ? 'cancelled' : receipt.status} />
@@ -88,7 +90,11 @@ const ReceiptDetail = ({ receipt }: { receipt: Receipt }) => {
             receipt.status === 'unconfirmed' ? 'text-warning-text' : 'text-destructive-text',
           )}
         >
-          <ReceiptErrorText error={receipt.error} unconfirmed={receipt.status === 'unconfirmed'} />
+          <ReceiptErrorText
+            error={receipt.error}
+            mayIssue={can('pms.payment.manage')}
+            unconfirmed={receipt.status === 'unconfirmed'}
+          />
         </span>
       )}
     </span>

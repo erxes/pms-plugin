@@ -1,6 +1,7 @@
 import { type AnyProcedure, call, isProcedure, resolveContractProcedures } from '@orpc/server';
 import { describe, expect, it } from 'vite-plus/test';
 import { manifest } from '#/core.ts';
+import { PRESETS } from '#/manifest/roles.ts';
 import { router } from '#/router.ts';
 import { clientAs } from '#/test/helpers.ts';
 
@@ -52,11 +53,13 @@ describe('every procedure', () => {
 describe('every permission set', () => {
   const declared = manifest.permissions.map(({ action }) => action);
 
-  it.each(manifest.permissionSets)('$key names only declared permissions', (set) => {
-    expect(declared).toEqual(expect.arrayContaining(set.permissions));
+  it.each(PRESETS)('preset $key names only declared permissions', (preset) => {
+    expect(declared).toEqual(expect.arrayContaining(preset.permissions));
   });
 
-  it.each(manifest.timelines)('timeline $type is read with a declared permission', (timeline) => {
-    expect(declared).toContain(timeline.permission);
+  it.each(manifest.timelines)('timeline $type leaves who may read it to PMS', (timeline) => {
+    // Core would check a permission against the core role, which holds no PMS right.
+    expect(timeline).not.toHaveProperty('permission');
+    expect(timeline.recordAccess).toBe(true);
   });
 });

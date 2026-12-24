@@ -12,6 +12,7 @@ import {
   NIGHT,
   stayOf,
 } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
 const portal = websiteCaller(servedApp());
@@ -301,6 +302,8 @@ describe('editing restrictions', () => {
     ).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
     // A viewer works in the property they are assigned to: the organisation has two.
     const viewer = 'viewer-1';
+
+    addMember(org, viewer);
 
     await clientAs(org, undefined, `owner-${org}`, 'owner').staff.assign({
       userId: viewer,

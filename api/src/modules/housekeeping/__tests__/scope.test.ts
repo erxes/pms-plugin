@@ -4,7 +4,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+import { clientAs, givePmsRole, hotel, memberAs, newOrg } from '#/test/helpers.ts';
 
 const CLEANS = [PERMISSIONS.housekeepingWork];
 
@@ -93,7 +93,9 @@ describe('housekeeping scoped to a property', () => {
     const roomB = b.rooms[0]?.id ?? '';
 
     addMember(org, a.staffId, 'member', true, CLEANS);
+    await givePmsRole(org, a.staffId, CLEANS);
     addMember(org, b.staffId, 'member', true, CLEANS);
+    await givePmsRole(org, b.staffId, CLEANS);
 
     await expect(a.staff.housekeeping.create({ roomId: roomB })).rejects.toMatchObject(
       refused(b.property.id),
@@ -123,14 +125,18 @@ describe('housekeeping scoped to a property', () => {
   });
 
   it('a task goes only to someone who may open its property', async () => {
-    const { org, owner, a } = await estate();
+    const { org, owner, a, b } = await estate();
     const roomId = a.rooms[0]?.id ?? '';
     const loose = `loose-${org}`;
     const roaming = `roaming-${org}`;
     const admin = `admin-${org}`;
 
     addMember(org, loose, 'housekeeper', true, CLEANS);
+    // The loose member works in the other hotel only.
+    await owner.staff.assign({ userId: loose, propertyId: b.property.id });
+    await givePmsRole(org, loose, CLEANS);
     addMember(org, roaming, 'concierge', true, [PERMISSIONS.propertyAll, ...CLEANS]);
+    await givePmsRole(org, roaming, [PERMISSIONS.propertyAll, ...CLEANS]);
     addMember(org, admin, 'admin');
 
     await expect(owner.housekeeping.create({ roomId, assigneeId: loose })).rejects.toMatchObject({
@@ -155,6 +161,7 @@ describe('housekeeping scoped to a property', () => {
     const loose = `loose-${org}`;
 
     addMember(org, loose, 'housekeeper', true, CLEANS);
+    await givePmsRole(org, loose, CLEANS);
 
     await expect(
       manager.housekeeping.create({ roomId: place.rooms[0]?.id ?? '', assigneeId: loose }),
@@ -169,8 +176,11 @@ describe('housekeeping scoped to a property', () => {
     const notQualified = { code: 'NOT_QUALIFIED', data: { field: 'assigneeId' } };
 
     addMember(org, 'cashier', 'member', true, [PERMISSIONS.folioView]);
+    await givePmsRole(org, 'cashier', [PERMISSIONS.folioView]);
     addMember(org, 'gone', 'member', false, CLEANS);
+    await givePmsRole(org, 'gone', CLEANS);
     addMember(org, 'cleaner', 'member', true, CLEANS);
+    await givePmsRole(org, 'cleaner', CLEANS);
 
     for (const assigneeId of ['cashier', 'gone', 'nobody']) {
       await expect(manager.housekeeping.create({ roomId, assigneeId })).rejects.toMatchObject(

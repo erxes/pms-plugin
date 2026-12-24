@@ -4,7 +4,7 @@ import { PERMISSIONS } from '#/core.ts';
 import { router } from '#/router.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { clientAs, hotel, memberAs, newOrg } from '#/test/helpers.ts';
+import { clientAs, givePmsRole, hotel, memberAs, newOrg } from '#/test/helpers.ts';
 
 const REPAIRS = [PERMISSIONS.maintenanceWork];
 
@@ -39,7 +39,9 @@ describe('maintenance scoped to a property', () => {
     const order = { propertyId: a.property.id, description: 'Broken lamp' };
 
     addMember(org, a.staffId, 'member', true, REPAIRS);
+    await givePmsRole(org, a.staffId, REPAIRS);
     addMember(org, b.staffId, 'member', true, REPAIRS);
+    await givePmsRole(org, b.staffId, REPAIRS);
 
     await expect(
       owner.maintenance.create({ ...order, assigneeId: b.staffId }),
@@ -56,13 +58,17 @@ describe('maintenance scoped to a property', () => {
   });
 
   it('an order goes only to someone who may open its property', async () => {
-    const { org, owner, a } = await estate();
+    const { org, owner, a, b } = await estate();
     const order = { propertyId: a.property.id, description: 'Broken lamp' };
     const loose = `loose-${org}`;
     const roaming = `roaming-${org}`;
 
     addMember(org, loose, 'engineer', true, REPAIRS);
+    // The loose member works in the other hotel only.
+    await owner.staff.assign({ userId: loose, propertyId: b.property.id });
+    await givePmsRole(org, loose, REPAIRS);
     addMember(org, roaming, 'engineer', true, [PERMISSIONS.propertyAll, ...REPAIRS]);
+    await givePmsRole(org, roaming, [PERMISSIONS.propertyAll, ...REPAIRS]);
 
     await expect(owner.maintenance.create({ ...order, assigneeId: loose })).rejects.toMatchObject({
       code: 'WRONG_PROPERTY',
@@ -84,8 +90,11 @@ describe('maintenance scoped to a property', () => {
     const notQualified = { code: 'NOT_QUALIFIED', data: { field: 'assigneeId' } };
 
     addMember(org, 'cleaner', 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, 'cleaner', [PERMISSIONS.housekeepingWork]);
     addMember(org, 'gone', 'member', false, REPAIRS);
+    await givePmsRole(org, 'gone', REPAIRS);
     addMember(org, 'technician', 'member', true, REPAIRS);
+    await givePmsRole(org, 'technician', REPAIRS);
 
     for (const assigneeId of ['cleaner', 'gone', 'nobody']) {
       await expect(manager.maintenance.create({ ...order, assigneeId })).rejects.toMatchObject(

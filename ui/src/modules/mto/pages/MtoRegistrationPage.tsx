@@ -2,7 +2,7 @@ import { IconFileCertificate } from '@tabler/icons-react';
 import { Spinner } from 'erxes-ui';
 import { useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Page, PageContent } from '~/components/Page.tsx';
+import { Page, PageBody } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { MtoFailure, MtoNotConnected } from '@/mto/components/MtoNotice.tsx';
 import { RegistrationForm } from '@/mto/components/form/RegistrationForm.tsx';
@@ -24,7 +24,6 @@ const Waiting = () => (
 );
 
 const Registration = () => {
-  const { t } = useTranslation('pms');
   const registration = useMtoRegistration();
   const formRef = useRef<HTMLDivElement>(null);
   const page = registration.data;
@@ -41,18 +40,7 @@ const Registration = () => {
         />
       )}
       {page && (
-        <PageContent>
-          <header className="grid gap-1 border-b pb-4">
-            <h2 className="text-xl font-bold wrap-break-word">
-              {page.registration.companyName ?? t('Membership registration')}
-            </h2>
-            <p className="text-sm text-muted-foreground">
-              {t(
-                'mto-registration-subtitle',
-                'MTO membership: status, payment and registration form',
-              )}
-            </p>
-          </header>
+        <PageBody width="form">
           <RegistrationStatus
             page={page}
             refreshing={registration.isFetching}
@@ -69,7 +57,7 @@ const Registration = () => {
               />
             </div>
           )}
-        </PageContent>
+        </PageBody>
       )}
     </>
   );

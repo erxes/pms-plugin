@@ -1,5 +1,5 @@
 import { IconLayoutBoard, IconLayoutGrid } from '@tabler/icons-react';
-import { Card, Skeleton, TabButton, ToggleGroup } from 'erxes-ui';
+import { Card, DisplayMenu, Skeleton, TabButton, useListDisplay } from 'erxes-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useSearchParams } from 'react-router-dom';
@@ -57,25 +57,35 @@ const FloorFigures = ({
 };
 
 const HALL_QUERY = 'hall';
-const VIEW_QUERY = 'floor';
 
-type View = 'plan' | 'list';
+/** The floor's own Display menu: the tables as tiles, or the hall drawn as its plan. */
+const FLOOR_LIST = 'pms-pos-floor';
 
-/** The halls as tabs, what the colours mean, and the plan or the tiles. */
+type View = 'tiles' | 'plan';
+
+const useFloorDisplays = () => {
+  const { t } = useTranslation('pms');
+
+  return [
+    { key: 'tiles', label: t('Tiles'), icon: IconLayoutGrid },
+    { key: 'plan', label: t('Floor plan'), icon: IconLayoutBoard },
+  ] as const;
+};
+
+/** The halls as tabs, what the colours mean, and the Display menu. */
 const FloorBar = ({
   halls,
   hall,
   view,
   onHall,
-  onView,
 }: {
   halls: Hall[];
   hall: Hall | undefined;
   view: View;
   onHall: (id: string) => void;
-  onView: (view: View) => void;
 }) => {
   const { t } = useTranslation('pms');
+  const displays = useFloorDisplays();
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -94,25 +104,9 @@ const FloorBar = ({
         </nav>
       )}
       {view === 'plan' && <Legend />}
-      <ToggleGroup
-        aria-label={t('floor-view', 'Show the floor as')}
-        variant="outline"
-        size="sm"
-        className="ml-auto"
-        value={[view]}
-        onValueChange={([next]) => {
-          if (next === 'plan' || next === 'list') onView(next);
-        }}
-      >
-        <ToggleGroup.Item value="plan">
-          <IconLayoutBoard />
-          {t('Floor plan')}
-        </ToggleGroup.Item>
-        <ToggleGroup.Item value="list">
-          <IconLayoutGrid />
-          {t('Tiles')}
-        </ToggleGroup.Item>
-      </ToggleGroup>
+      <div className="ml-auto">
+        <DisplayMenu list={FLOOR_LIST} displays={displays} />
+      </div>
     </div>
   );
 };
@@ -263,7 +257,8 @@ export const PosFloor = ({
   const laid = tables.data ?? [];
   const all = halls.data ?? [];
   const hall = all.find((one) => one.id === params.get(HALL_QUERY)) ?? all[0];
-  const view = params.get(VIEW_QUERY) === 'plan' ? 'plan' : 'list';
+  const [display] = useListDisplay(FLOOR_LIST, useFloorDisplays());
+  const view: View = display === 'plan' ? 'plan' : 'tiles';
 
   if (tables.isPending || open.isPending || halls.isPending) return <Skeleton className="h-64" />;
 
@@ -298,13 +293,7 @@ export const PosFloor = ({
       ) : (
         <>
           {all.length > 0 && (
-            <FloorBar
-              halls={all}
-              hall={hall}
-              view={view}
-              onHall={(id) => set(HALL_QUERY, id)}
-              onView={(next) => set(VIEW_QUERY, next)}
-            />
+            <FloorBar halls={all} hall={hall} view={view} onHall={(id) => set(HALL_QUERY, id)} />
           )}
           <HallArea
             outlet={outlet}

@@ -79,6 +79,7 @@ export const openCheck = async (
         : await tableAt(tx, outletId, input.tableId)),
       covers: input.covers,
       roomReservationId: room?.id ?? null,
+      orderType: room ? 'room_service' : 'dine_in',
       createdBy: member.userId,
     })
     .returning({ id: checks.id });

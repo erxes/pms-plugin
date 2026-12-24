@@ -1,10 +1,11 @@
 import { IconX } from '@tabler/icons-react';
-import { amountStep, Button, fromAmountInput, Input } from 'erxes-ui';
+import { Button, cn, fromAmountInput } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLabel } from '~/lib/format.ts';
-import { cashSuggestions, typedAmount } from '@/restaurant/utils/cash.ts';
+import { quickAmounts, typedAmount } from '@/restaurant/utils/cash.ts';
+import { keyedTender } from '@/restaurant/utils/pay.ts';
+import { Keypad } from './Keypad.tsx';
 
 export type Method = 'cash' | 'card' | 'bank_transfer' | 'other' | 'invoice';
 
@@ -46,74 +47,66 @@ export const MethodPicker = ({
   );
 };
 
-/** The amount handed over by one method: the rest by default, a note's worth at a tap for cash. */
-export const TenderEntry = ({
+/**
+ * The amount handed over by one method, typed on the keypad: what is left until a key is pressed,
+ * a note's worth at a tap for cash. Only cash may be more than what is left.
+ */
+export const KeyedEntry = ({
   method,
+  typed,
+  onTyped,
   left,
   currency,
-  onAdd,
 }: {
   method: Exclude<Method, 'invoice'>;
+  typed: string;
+  onTyped: (typed: string) => void;
   left: number;
   currency: string;
-  onAdd: (tender: Tender) => void;
 }) => {
   const { t } = useTranslation('pms');
   const money = useMoneyText();
-  const [typed, setTyped] = useState(() => typedAmount(left, currency));
-  const given = typed ? fromAmountInput(typed, currency) : 0;
-  const tooMuch = method !== 'cash' && given > left;
-  // A typed amount that isn't a positive number (empty, negative or not a number) adds nothing.
-  const addable = given > 0 && !tooMuch;
-
-  const add = (handed: number) => {
-    onAdd({ id: crypto.randomUUID(), method, amount: Math.min(handed, left), given: handed });
-    setTyped('');
-  };
-
-  const exact = Number(typedAmount(left, currency));
-  const notes = method === 'cash' ? cashSuggestions(exact) : [];
+  const keyed = keyedTender(typed, method, left, currency);
+  // Exact is what is left to the möngö, so paying it settles to zero; cash adds the round
+  // notes above it, in whole tugrik, as the keypad types them.
+  const [, ...notes] = method === 'cash' ? quickAmounts(Number(typedAmount(left, currency))) : [];
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex gap-2">
-        <label className="flex-1">
-          <span className="sr-only">{t('Amount')}</span>
-          <Input
-            type="number"
-            inputMode="decimal"
-            min={0}
-            step={amountStep(currency)}
-            value={typed}
-            onChange={(event) => setTyped(event.target.value)}
-            aria-invalid={tooMuch}
-          />
-        </label>
-        <Button disabled={!addable} onClick={() => add(given)}>
-          {t('Add')}
-        </Button>
-      </div>
-      {tooMuch && (
+    <div className="flex flex-col gap-3">
+      <output
+        aria-label={t('Amount')}
+        className={cn(
+          'rounded-md border bg-background px-3 py-2 text-right text-2xl font-semibold tabular-nums',
+          !typed && 'text-muted-foreground',
+          keyed.tooMuch && 'border-destructive',
+        )}
+      >
+        {money(keyed.given, currency)}
+      </output>
+      {keyed.tooMuch && (
         <p className="text-sm text-destructive">
           {t('tender-too-much', 'Only cash can be more than what is left: {{left}}', {
             left: money(left, currency),
           })}
         </p>
       )}
-      {notes.length > 0 && (
-        <div className="flex flex-wrap gap-2">
-          {[exact, ...notes].map((value) => (
-            <Button
-              key={value}
-              variant="outline"
-              size="sm"
-              onClick={() => add(fromAmountInput(String(value), currency))}
-            >
-              {money(fromAmountInput(String(value), currency), currency)}
-            </Button>
-          ))}
-        </div>
-      )}
+      <div className="flex flex-wrap gap-2">
+        <Button variant="outline" size="sm" aria-pressed={!typed} onClick={() => onTyped('')}>
+          {money(left, currency)}
+        </Button>
+        {notes.map((value) => (
+          <Button
+            key={value}
+            variant="outline"
+            size="sm"
+            aria-pressed={typed === String(value)}
+            onClick={() => onTyped(String(value))}
+          >
+            {money(fromAmountInput(String(value), currency), currency)}
+          </Button>
+        ))}
+      </div>
+      <Keypad value={typed} onChange={onTyped} />
     </div>
   );
 };
@@ -121,10 +114,13 @@ export const TenderEntry = ({
 export const TenderList = ({
   tendered,
   currency,
+  busy,
   onRemove,
 }: {
   tendered: Tender[];
   currency: string;
+  /** The tenders are on their way to the folio, so none may leave the list. */
+  busy: boolean;
   onRemove: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -142,6 +138,7 @@ export const TenderList = ({
           <Button
             variant="ghost"
             size="icon"
+            disabled={busy}
             aria-label={t('Remove {{name}}', { name: label(tender.method) })}
             onClick={() => onRemove(tender.id)}
           >

@@ -62,7 +62,7 @@ export const MenuCategoriesPage = () => {
   const { can } = useAccess();
   const { open } = useOpenRecord();
   const { search } = useListFilterParams();
-  const { filters, ready } = usePropertyListParams();
+  const { filters, ready, scopeError } = usePropertyListParams();
   const categories = useCategories();
   const all = categories.data?.data ?? [];
   const onOpen = (id: string) => open({ contentType: TYPE, contentId: id });
@@ -107,7 +107,7 @@ export const MenuCategoriesPage = () => {
         columns={useColumns(onOpen)}
         rows={rows}
         loading={categories.isPending}
-        error={categories.error ?? counts.error}
+        error={scopeError ?? categories.error ?? counts.error}
         records={t('records-categories', 'categories')}
         empty={{
           title: t('No categories yet'),

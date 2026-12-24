@@ -10,16 +10,19 @@ import { receiptErrorCopy, receiptErrorOf } from '@/folios/utils/receiptErrors.t
  */
 export const ReceiptErrorText = ({
   error,
+  mayIssue,
   unconfirmed = false,
 }: {
   error: string | null;
+  /** The member may send the receipt again, so the advice says how. */
+  mayIssue: boolean;
   /** Core holds the receipt as unconfirmed rather than refused. */
   unconfirmed?: boolean;
 }) => {
   const { t } = useTranslation('pms');
   const { can } = useAccess();
   const said = receiptErrorOf(error, unconfirmed);
-  const { key, defaultValue } = receiptErrorCopy(said, can('pms.payment.manage'));
+  const { key, defaultValue } = receiptErrorCopy(said, mayIssue);
   const reason = 'reason' in said ? said.reason : undefined;
 
   return (

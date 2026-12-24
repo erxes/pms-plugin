@@ -10,6 +10,7 @@ import { fakeChannex } from '#/test/fake-channex.ts';
 import { startsMto } from '#/test/fake-mto.ts';
 import { addPortal } from '#/test/fake-portals.ts';
 import { ALL, clientAs, memberAs, STAFF, staffIn } from '#/test/helpers.ts';
+import { addMember } from '#/test/fake-team.ts';
 import { recordsIn } from '#/test/records.ts';
 
 fakeChannex();
@@ -168,6 +169,8 @@ describe('what every property shares', () => {
 
     const applicant = await staffIn(org, a.property.id);
     const registrant = clientAs(org, [PERMISSIONS.mtoRegistration], `staff-${org}`);
+
+    addMember(org, `staff-${org}`);
 
     await clientAs(org, ALL, `owner-${org}`, 'owner').staff.assign({
       userId: `staff-${org}`,

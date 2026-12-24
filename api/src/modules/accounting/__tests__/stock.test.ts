@@ -128,6 +128,32 @@ describe('Accounting and the stock PMS keeps in core', () => {
     );
   });
 
+  it('sends the product of goods charged as a fee, so their cost is booked', async () => {
+    const { org, client, folio, place } = await setup();
+    const goods = await addProduct(org, { name: 'Water', kind: 'goods' });
+
+    const minibar = await client.outlet.create({
+      propertyId: place.property.id,
+      name: 'Minibar',
+      branchId: 'branch-rooms',
+    });
+
+    await client.folio.addCharge({
+      folioId: folio.id,
+      productId: goods.id,
+      outletId: minibar.id,
+      kind: 'fee',
+      unitPrice: 500,
+    });
+    await deliver(org);
+
+    expect(sent()[0]?.lines).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'fee', productId: goods.id, branchId: 'branch-rooms' }),
+      ]),
+    );
+  });
+
   it('posts goods at the place they left, as one pair, though their outlet moved since', async () => {
     const { org, client, folio, place } = await setup();
     const water = await addProduct(org, { name: 'Water', kind: 'goods' });

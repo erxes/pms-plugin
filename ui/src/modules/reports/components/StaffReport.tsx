@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { memberName, Skeleton, useMembersById } from 'erxes-ui';
+import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Money } from '~/components/Cells.tsx';
 import { MemberName } from '~/components/MemberField.tsx';
@@ -11,7 +11,7 @@ import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { DataList } from './DataList.tsx';
 import { Count } from './ReportTables.tsx';
-import { pmsMembers } from '~/lib/members.ts';
+import { useMemberNames } from '~/lib/members.ts';
 
 type Row = Outputs['report']['staff']['members'][number];
 
@@ -74,13 +74,7 @@ export const StaffReport = ({
   const { t } = useTranslation('pms');
   const report = useQuery(orpc.report.staff.queryOptions({ input }));
 
-  const members = useMembersById(report.data?.members.map((row) => row.memberId) ?? [], pmsMembers);
-
-  const nameOf = (id: string) => {
-    const member = members.get(id);
-
-    return member ? memberName(member) : id;
-  };
+  const nameOf = useMemberNames(report.data?.members.map((row) => row.memberId) ?? []);
 
   if (!report.data) {
     return report.error ? (

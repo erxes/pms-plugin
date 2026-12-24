@@ -1,3 +1,4 @@
+import { POS_READS } from '#/modules/restaurant/rules/access.ts';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -21,7 +22,7 @@ import { freeSpots, type Footprint } from '../rules/outline.ts';
 import { nameTaken } from '../services/hallTables.ts';
 import { insertHall } from './halls.ts';
 
-const tables = reads(PERMISSIONS.view)
+const tables = reads(POS_READS)
   .use(ofRecord('outlet', 'outletId'))
   .route({ summary: "List an outlet's tables with their hall and place on its floor" })
   .input(Within.extend({ outletId: Id }))

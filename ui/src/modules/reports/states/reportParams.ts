@@ -6,6 +6,7 @@ export const REPORT_SECTIONS = [
   'daily',
   'forecast',
   'sales',
+  'restaurant',
   'channels',
   'staff',
   'outstanding',
@@ -22,7 +23,7 @@ export const readsSummary = (section: Section): section is (typeof SUMMARY_SECTI
   SUMMARY_SECTIONS.some((each) => each === section);
 
 /** How many nights ahead the forecast looks. */
-export const FORECAST_DAYS = [7, 14, 30, 90] as const;
+export const FORECAST_DAYS = [7, 14, 30, 90, 180, 365] as const;
 
 /** Whose bookings the period counts: everyone's, those for a company, or people booking for themselves. */
 export const BOOKERS = ['all', 'company', 'individual'] as const satisfies readonly NonNullable<
@@ -39,4 +40,6 @@ export const reportParams = {
   section: parseAsStringLiteral(REPORT_SECTIONS).withDefault('overview'),
   days: parseAsNumberLiteral(FORECAST_DAYS).withDefault(30),
   booker: parseAsStringLiteral(BOOKERS).withDefault('all'),
+  /** The restaurant section's outlet; every outlet when left out. */
+  outlet: parseAsString,
 };

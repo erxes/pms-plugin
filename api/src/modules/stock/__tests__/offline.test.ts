@@ -12,7 +12,7 @@ import {
   stockSends,
 } from '#/test/fake-stock.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
-import { clientAs, hotel, newOrg } from '#/test/helpers.ts';
+import { clientAs, givePmsRole, hotel, newOrg } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 import { servedApp, websiteCaller, websiteKey } from '#/test/website.ts';
 
@@ -50,6 +50,8 @@ const bar = async () => {
   receiveInCore(org, product.id, BRANCH, 1);
   addMember(org, `barman-${org}`, 'member', true, [PERMISSIONS.outletManage]);
   addMember(org, `waiter-${org}`, 'member', true, [PERMISSIONS.checkWork]);
+  await givePmsRole(org, `barman-${org}`, [PERMISSIONS.outletManage]);
+  await givePmsRole(org, `waiter-${org}`, [PERMISSIONS.checkWork]);
 
   return { org, client, place, outlet, product, beer, table: table?.id ?? '' };
 };

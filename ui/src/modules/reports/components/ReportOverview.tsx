@@ -3,7 +3,7 @@ import { Button, Skeleton } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import type { Summary } from '@/reports/types/summary.ts';
 import { RoomFigures, WorkFigures } from './ReportFigures.tsx';
 import { OverviewDownload } from './OverviewDownload.tsx';
@@ -20,7 +20,7 @@ const NothingSold = ({ onChangePeriod }: { onChangePeriod: () => void }) => {
   const { t } = useTranslation('pms');
 
   return (
-    <Group title={t('Occupancy by day')}>
+    <Section title={t('Occupancy by day')}>
       <Blank
         icon={IconChartBar}
         title={t('report-no-nights-sold', 'No room nights sold in this period')}
@@ -35,7 +35,7 @@ const NothingSold = ({ onChangePeriod }: { onChangePeriod: () => void }) => {
           </Button>
         }
       />
-    </Group>
+    </Section>
   );
 };
 

@@ -58,7 +58,7 @@ describe('guests by who booked', () => {
 
   it('keeps reservation history behind the reservation permission', async () => {
     const org = newOrg();
-    const reader = clientAs(org, [PERMISSIONS.guestView]);
+    const reader = clientAs(org, [PERMISSIONS.guestView, PERMISSIONS.propertyAll]);
     await expect(reader.guest.list({})).resolves.toMatchObject({ items: [] });
     await expect(reader.guest.list({ filter: bookedBy('company') })).rejects.toMatchObject({
       code: 'NOT_ALLOWED',

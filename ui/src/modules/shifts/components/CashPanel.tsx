@@ -7,7 +7,7 @@ import { PanelForm, RowSelect, RowTextarea } from '~/components/Panel.tsx';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { pick, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useSettings } from '~/lib/settings.ts';
+import { useTillSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import type { Shift } from '@/shifts/types.ts';
 import { currenciesToCount } from '@/shifts/utils/foreignCounts.ts';
@@ -29,7 +29,7 @@ export const CashForm = ({
   const [moved, setMoved] = useState(currency);
 
   const foreign = currenciesToCount(
-    useSettings(shift.propertyId).data?.cashCurrencies ?? [],
+    useTillSettings(shift.propertyId).data?.cashCurrencies ?? [],
     shift.expectedForeign,
   );
 

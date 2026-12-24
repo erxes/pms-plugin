@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { estate } from '#/test/estate.ts';
 import { addMember, sentNotifications } from '#/test/fake-team.ts';
-import { type Client, stayOf } from '#/test/helpers.ts';
+import { type Client, givePmsRole, stayOf } from '#/test/helpers.ts';
 import { JOB_TOKEN, runQueuedJobs, serveApi } from '#/test/jobs.ts';
 
 vi.mock('@erxes/plugin-sdk', async (importOriginal) => ({
@@ -20,14 +20,17 @@ serveApi();
 
 const CREATED = 'pms.reservation.created';
 
-/** Sends a property's "new reservation" notice to every plain member, or turns it off. */
-const ruleFor = async (client: Client, propertyId: string, on = true) => {
+/** The PMS role `givePmsRole` gives `userId`. */
+const roleOf = (org: string, userId: string) => `test-role-${org}-${userId}`;
+
+/** Sends a property's "new reservation" notice to the members of `roles`, or turns it off. */
+const ruleFor = async (client: Client, propertyId: string, roles: string[], on = true) => {
   const { notifications } = await client.settings.get({ propertyId });
 
   await client.settings.update({
     propertyId,
     notifications: notifications.map((rule) =>
-      rule.notice === CREATED ? { ...rule, on, roles: ['member'], userIds: [] } : rule,
+      rule.notice === CREATED ? { ...rule, on, roles, userIds: [] } : rule,
     ),
   });
 };
@@ -42,7 +45,7 @@ describe('notifications of a property', () => {
     addMember(org, a.staffId);
     addMember(org, b.staffId);
     addMember(org, 'nowhere');
-    await ruleFor(owner, a.property.id);
+    await ruleFor(owner, a.property.id, [roleOf(org, a.staffId), roleOf(org, b.staffId)]);
 
     const reservation = await owner.reservation.create(stayOf(a, 3, 5));
 
@@ -56,12 +59,12 @@ describe('notifications of a property', () => {
     ]);
   });
 
-  it('reaches A staff that core lists after 500 members of other properties', async () => {
+  it('reaches A staff picked among 600 other members core lists', async () => {
     const { org, owner, a } = await estate();
 
     for (let index = 0; index < 600; index += 1) addMember(org, `elsewhere-${index}`);
     addMember(org, a.staffId);
-    await ruleFor(owner, a.property.id);
+    await ruleFor(owner, a.property.id, [roleOf(org, a.staffId)]);
     await owner.reservation.create(stayOf(a, 3, 5));
     await runQueuedJobs(org);
 
@@ -72,7 +75,8 @@ describe('notifications of a property', () => {
     const { org, owner, a } = await estate();
 
     addMember(org, 'roaming', 'member', true, [PERMISSIONS.propertyAll]);
-    await ruleFor(owner, a.property.id);
+    await givePmsRole(org, 'roaming', [PERMISSIONS.propertyAll]);
+    await ruleFor(owner, a.property.id, [roleOf(org, 'roaming')]);
     await owner.reservation.create(stayOf(a, 3, 5));
     await runQueuedJobs(org);
 
@@ -84,8 +88,10 @@ describe('notifications of a property', () => {
 
     addMember(org, a.staffId);
     addMember(org, b.staffId);
-    await ruleFor(owner, a.property.id, false);
-    await ruleFor(owner, b.property.id);
+    const both = [roleOf(org, a.staffId), roleOf(org, b.staffId)];
+
+    await ruleFor(owner, a.property.id, both, false);
+    await ruleFor(owner, b.property.id, both);
 
     await owner.reservation.create(stayOf(a, 3, 5));
     await owner.reservation.create(stayOf(b, 3, 5));

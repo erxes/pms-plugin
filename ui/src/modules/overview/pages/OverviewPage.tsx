@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { propertySearch, useProperty } from '~/lib/property.tsx';
@@ -13,6 +13,7 @@ import { Performance } from '@/overview/components/Performance.tsx';
 import { Readiness } from '@/overview/components/Readiness.tsx';
 import { RoomStates } from '@/overview/components/RoomStates.tsx';
 import { RoomTypeSales } from '@/overview/components/RoomTypeSales.tsx';
+import { RoomsToSell } from '@/overview/components/RoomsToSell.tsx';
 import { TableBookingsToday } from '@/overview/components/TableBookingsToday.tsx';
 import { TodayBoard } from '@/overview/components/TodayBoard.tsx';
 
@@ -37,14 +38,14 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
   const hasRooms = overview.data?.roomStates.some((state) => state.count > 0);
 
   return (
-    <div className="@container flex min-w-0 flex-col gap-4 p-4">
+    <PageBody width="wide" className="@container">
       <ErrorText error={overview.error} />
       {overview.isPending && <Loading />}
       {overview.data &&
         (hasRooms ? (
           <>
             <Readiness propertyId={property.id} currency={property.currency} />
-            <Headline overview={overview.data} propertyName={property.name} />
+            <Headline overview={overview.data} />
             <RoomTypeSales
               roomTypes={overview.data.roomTypes}
               to={
@@ -53,6 +54,17 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
                   : undefined
               }
             />
+            {(can('pms.report.view') || can('pms.reservation.view')) && (
+              <RoomsToSell
+                propertyId={property.id}
+                today={overview.data.today}
+                to={
+                  can('pms.report.view')
+                    ? `/pms/reports?${new URLSearchParams({ property: property.id, section: 'forecast' })}`
+                    : undefined
+                }
+              />
+            )}
             <div className="grid gap-4 @3xl:grid-cols-2 @5xl:grid-cols-3">
               <div className="grid min-w-0 @3xl:col-span-2 @5xl:col-span-1">
                 <RoomStates states={overview.data.roomStates} />
@@ -71,7 +83,7 @@ const Overview = ({ property }: { property: ActiveProperty }) => {
         ) : (
           <Readiness propertyId={property.id} currency={property.currency} always />
         ))}
-    </div>
+    </PageBody>
   );
 };
 

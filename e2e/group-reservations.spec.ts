@@ -2,6 +2,7 @@ import type { Client } from '@pms/api';
 import type { Locator, Page } from '@playwright/test';
 import { assignOccupant, daysFromNow, openReservation, saves } from './desk.ts';
 import { type Hotel, expect, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 const addFamilyRoom = async (pms: Client, hotel: Hotel) => {
@@ -228,7 +229,7 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
   pluginURL,
   pms,
 }) => {
-  const { id: propertyId, code } = hotel.property;
+  const { id: propertyId } = hotel.property;
   const room = { roomTypeId: hotel.roomType.id, ratePlanId: hotel.plan.id };
 
   const result = await pms.reservation.createGroup({
@@ -243,25 +244,15 @@ test('a reservation reader sees the rooming list and cannot see the master or ch
 
   const reservation = await pms.reservation.get({ id: result.reservationId });
 
-  const role = await api.roles.create({
-    name: `Reservation reader ${code}`,
-    permissions: ['team.view', 'pms.property.view', 'pms.reservation.view'],
-  });
-
-  const email = `group-reader-${code.toLowerCase()}@e2e.test`;
-  const password = 'Role-scoped-test-1';
-
-  const member = await api.users.invite({
-    email,
-    password,
-    role: role.key,
-    fullName: 'Захиалга хянагч',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await page.context().clearCookies();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Захиалга хянагч',
+      core: ['team.view'],
+      permissions: ['pms.property.view', 'pms.reservation.view'],
+    },
+  );
   const detail = await openReservation(page, reservation);
   await expect(detail.getByRole('button', { name: /Стандарт · /u })).toHaveCount(2);
   await expect(detail.getByRole('button', { name: /Бүлгийн нэгдсэн данс/u })).toHaveCount(0);

@@ -8,7 +8,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
 import { ratesOf } from '#/modules/reports/queries/daily.ts';
 import { settingsFor } from '#/modules/settings/services/settings.ts';
-import { checksOf } from './checks.ts';
+import { checkItemsOf, type CheckKind, checksOf, missingNights } from './checks.ts';
 import { closeDay, closedThrough, figuresOf, lastClosable, reopenedAfter } from './close.ts';
 import { exceptionsOf, reconcile } from './reconcile.ts';
 
@@ -84,6 +84,34 @@ const reopenAsked = async (tx: Tx, closeId: string) => {
 
   return asked ?? null;
 };
+
+/** What a property's checks look at on one of its days. */
+const scopeOf = async (tx: Tx, propertyId: string, day: string) => {
+  const property = await loadProperty(tx, propertyId);
+  const rules = await settingsFor(tx, property.id);
+
+  return {
+    propertyId: property.id,
+    timezone: property.timezone,
+    day,
+    autoNoShow: rules.autoNoShow,
+  };
+};
+
+/** A page of one check's records on a property's day, from `cursor`. */
+export const checkPage = async (
+  tx: Tx,
+  {
+    propertyId,
+    day,
+    kind,
+    cursor,
+  }: { propertyId: string; day: string; kind: CheckKind; cursor?: string },
+) => checkItemsOf(tx, await scopeOf(tx, propertyId, day), kind, cursor);
+
+/** The reservations that stayed a property's night with no room charge posted. */
+export const unpostedNights = async (tx: Tx, propertyId: string, day: string) =>
+  missingNights(tx, await scopeOf(tx, propertyId, day));
 
 /**
  * A day as the night audit sees it: whether it is closed or locked by a later close, its figures and reconciliation (as kept

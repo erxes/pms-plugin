@@ -73,7 +73,7 @@ describe('the MTO membership', () => {
     expect(mto.calls()).toHaveLength(calls);
 
     await expect(
-      clientAs(org, [PERMISSIONS.mtoRegistration]).mto.membership(),
+      clientAs(org, [PERMISSIONS.mtoRegistration, PERMISSIONS.propertyAll]).mto.membership(),
     ).resolves.toMatchObject({ active: false });
   });
 });

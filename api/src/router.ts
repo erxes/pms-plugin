@@ -1,5 +1,6 @@
 import type { RouterClient } from '@orpc/server';
 import { memberProcedures } from '#/modules/access/procedures/members.ts';
+import { roleProcedures } from '#/modules/access/procedures/roles.ts';
 import { staffProcedures } from '#/modules/access/procedures/staff.ts';
 import { approvalProcedures } from '#/modules/approvals/procedures/approvals.ts';
 import { auditProcedures } from '#/modules/audit/procedures/audit.ts';
@@ -77,10 +78,12 @@ import { checkOutQuote } from '#/modules/stays/services/checkOutQuote.ts';
 import { stayProcedures } from '#/modules/stays/procedures/stays.ts';
 import { waitingProcedures } from '#/modules/waiting/procedures/waiting.ts';
 import { websiteAccessProcedures } from '#/modules/website/procedures/access.ts';
+import { accountingProcedures } from '#/modules/accounting/procedures/refused.ts';
 
 export const router = {
   settings: settingsProcedures,
   staff: staffProcedures,
+  role: roleProcedures,
   member: memberProcedures,
   website: websiteAccessProcedures,
   property: {
@@ -150,6 +153,7 @@ export const router = {
   channelListing: listingProcedures,
   mto: mtoProcedures,
   audit: auditProcedures,
+  accounting: accountingProcedures,
 };
 
 export type Client = RouterClient<typeof router>;

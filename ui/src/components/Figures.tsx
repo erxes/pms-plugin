@@ -1,5 +1,5 @@
-import { IconArrowRight, IconChevronRight, type Icon } from '@tabler/icons-react';
-import { buttonVariants, Card, cn } from 'erxes-ui';
+import { IconChevronRight } from '@tabler/icons-react';
+import { cn, InfoCard } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -69,16 +69,27 @@ export const Figure = ({
   );
 };
 
-/** A headline figure in its own card, after an icon. */
-export const Metric = ({ icon: Icon, children }: { icon: Icon; children: ReactNode }) => (
-  <Card className="min-w-0">
-    <div className="flex items-start gap-3 p-4">
-      <div className="rounded-md bg-primary/10 p-2 text-primary-text">
-        <Icon className="size-5" aria-hidden />
-      </div>
-      <div className="min-w-0 flex-1">{children}</div>
-    </div>
-  </Card>
+/** A headline figure, such as occupancy, in erxes-ui's dashboard tile: its name, value and context. */
+export const Metric = ({
+  label,
+  value,
+  hint,
+  tone = 'default',
+  children,
+}: {
+  label: string;
+  value: ReactNode;
+  hint?: ReactNode;
+  tone?: keyof typeof VALUE_TONES;
+  children?: ReactNode;
+}) => (
+  <InfoCard title={label} className="min-w-0">
+    <InfoCard.Content>
+      <span className={VALUE_TONES[tone]}>{value}</span>
+      {hint && <span className="text-xs text-muted-foreground">{hint}</span>}
+      {children}
+    </InfoCard.Content>
+  </InfoCard>
 );
 
 /** A thin bar filled to `percent`, such as occupancy. */
@@ -97,78 +108,7 @@ export const Meter = ({ percent, className }: { percent: number; className?: str
   );
 };
 
-/**
- * A titled card that groups figures or a list. `count` follows the title: "Arrivals (2)".
- * `icon` marks the card. `to` links it to the page it summarises: a button named `linkLabel`,
- * or without one the title itself, so cards that all open a report don't repeat one button.
- */
-export const Group = ({
-  title,
-  count,
-  actions,
-  icon: TitleIcon,
-  to,
-  linkLabel,
-  children,
-}: {
-  title: string;
-  count?: number;
-  actions?: ReactNode;
-  icon?: Icon;
-  to?: string;
-  linkLabel?: string;
-  children: ReactNode;
-}) => (
-  <Card className="min-w-0 overflow-hidden">
-    <header
-      className={cn(
-        'flex items-center justify-between gap-2 border-b px-4 py-2',
-        TitleIcon && 'bg-muted/40',
-      )}
-    >
-      <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold wrap-break-word">
-        {TitleIcon && (
-          <span className="rounded-md bg-primary/10 p-1 text-primary-text">
-            <TitleIcon className="size-4" aria-hidden />
-          </span>
-        )}
-        {to && !linkLabel ? (
-          <Link
-            to={to}
-            className="group/title flex min-w-0 items-center gap-0.5 rounded-sm hover:text-primary-text focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-          >
-            {title}
-            <IconChevronRight
-              aria-hidden
-              className="size-4 shrink-0 text-muted-foreground transition-transform group-hover/title:translate-x-0.5"
-            />
-          </Link>
-        ) : (
-          title
-        )}
-        {count !== undefined && (
-          <>
-            {' '}
-            <span className="font-normal text-muted-foreground">({count})</span>
-          </>
-        )}
-      </h2>
-      {(actions || linkLabel) && (
-        <div className="flex shrink-0 items-center gap-2">
-          {actions}
-          {to && linkLabel && (
-            <Link to={to} className={buttonVariants({ variant: 'outline', size: 'sm' })}>
-              {linkLabel} <IconArrowRight />
-            </Link>
-          )}
-        </div>
-      )}
-    </header>
-    {children}
-  </Card>
-);
-
-/** Figures inside a `Group`, with air between them and no lines. `className` sets the columns. */
+/** Figures inside a `Section`, with air between them and no lines. `className` sets the columns. */
 export const FigureGrid = ({ className, children }: { className: string; children: ReactNode }) => (
   <div className={cn('grid gap-x-6 gap-y-4 p-4', className)}>{children}</div>
 );

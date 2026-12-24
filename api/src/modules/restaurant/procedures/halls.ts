@@ -1,3 +1,4 @@
+import { POS_READS } from '#/modules/restaurant/rules/access.ts';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
 import { PERMISSIONS } from '#/core.ts';
@@ -45,7 +46,7 @@ const FILTER: FilterFields = {
  * A property's or an outlet's halls, in their outlet's order, with how many tables, seats and
  * open checks each has.
  */
-const halls = reads(PERMISSIONS.view)
+const halls = reads(POS_READS)
   .use(inProperty())
   .route({ summary: "List a property's or an outlet's halls with their tables and seat counts" })
   .input(Narrow.extend({ propertyId: Id, outletId: Id.optional() }))
@@ -88,7 +89,7 @@ const halls = reads(PERMISSIONS.view)
       .orderBy(asc(outlets.name), asc(outletHalls.sort), asc(outletHalls.createdAt)),
   );
 
-const hall = reads(PERMISSIONS.view)
+const hall = reads(POS_READS)
   .use(ofRecord('hall'))
   .route({ summary: "Get one hall's floor plan: walls, fixtures and tables" })
   .input(Within.extend({ id: Id }))

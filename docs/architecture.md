@@ -42,11 +42,13 @@ Create the folders a feature uses. The database tables stay in `api/src/db/schem
 An organisation can run several properties. Every record a property owns carries its
 `property_id`, and a member works in one property or in all of them.
 
-- **Who works where.** Owners, admins and members with `pms.property.all` work in every property.
-  Anyone else works in the one property an every-property member assigned them to
-  (`pms_member_properties`, Settings › Staff, `staff.assign`). In an organisation with one active
-  property an unassigned member works there; once it has several, an unassigned member works
-  nowhere until assigned. `accessOf` in `api/src/modules/access/services/access.ts` decides it.
+- **Who works where.** Owners and admins work in every property. Anyone else works where their
+  `pms_staff` row says: one property, or every property when it names none (Settings › Staff,
+  `staff.assign`, `staff.unassign`). The row's PMS role (`pms_roles`, `role.*`) is their only
+  source of `pms.*` rights, and `pms_staff_outlets` limits their POS work to those outlets
+  (`inOutlet`, and `check.list` lists only theirs). A preset role is copied, not changed; a role
+  a member holds is not deleted (`ROLE_IN_USE`). `accessOf` in
+  `api/src/modules/access/services/access.ts` decides it.
 - **Every procedure names its property.** A guard from `api/src/modules/access/scope.ts` runs
   before input validation: `inProperty()` for the input's `propertyId`, `ofRecord(kind, key)` for
   the property of the record the input names (`ofNote` for notes, `ofSubject` for a note's
@@ -237,7 +239,9 @@ from core's plan with `access`.
   (`check.chargeToRoom`, `NOT_IN_HOUSE`), or a walk-in folio of its own with no reservation
   (`check.bill`), which takes payment as any folio does and closes itself once paid. `check.pay`
   bills it and records the cash or card handed over in one go; what is left is paid on that folio,
-  by QR code for one. Each line posts once (`check_line`), at the property's tax, then the check's
+  by QR code for one. `pms.check.pay` alone asks for, polls and cancels that QR payment and
+  issues, reads and prints its eBarimt, on a check's own folio at the member's outlets only
+  (`access/checkFolio.ts`); any other folio takes `pms.payment.manage` or `pms.folio.view`. Each line posts once (`check_line`), at the property's tax, then the check's
   discount (a percent or an amount off the lines before tax, `pms.check.discount`) as one
   `discount` line. `check.get` quotes the same lines, so the bill shows what the folio will owe. An
   empty check is voided, not closed (`EMPTY_CHECK`). `check.split` moves lines, or part of one, to
@@ -248,6 +252,8 @@ from core's plan with `access`.
   (`pms.kitchen.work`); billing serves what never went to the kitchen. A line stays on the screen
   until it is served, even once its check is paid; a voided check leaves it. What was handed over
   in the last hour is listed (`kitchen.served`), and a line served by mistake goes back to `ready`.
+  A ticket's wait turns amber at 10 minutes and red, with a warning icon, at 20 or at its slowest
+  dish's prep time when that is longer, so a slow dish is not called late before it can be ready.
 - **Tables stand on a hall's floor plan.** An outlet's halls (`pms_outlet_halls`) are rooms drawn
   from above in grid units: walls corner by corner, doors, furniture and zones. `outlet.saveHall`
   saves a plan whole, tables with it, and refuses one made from an older plan (`PLAN_CHANGED`); a
@@ -408,8 +414,10 @@ property's. A cash shift counts each currency on its own, at the open and the cl
 
 ### Reports
 
-Forecast counts booked room nights over 7, 14, 30 or 90 nights. Pending reservations (drafts and
-those whose hold has not run out) show apart as tentative nights and stay out of occupancy.
+Forecast counts booked room nights over 7, 14, 30, 90, 180 or 365 nights. Pending reservations
+(drafts and those whose hold has not run out) show apart as tentative nights and stay out of
+occupancy. Rooms to sell is the calendar's free count per room type and night, negative when the
+night is oversold.
 Pickup and cancellations show changes in the past seven days. Booking pace compares the bookings held now with those held
 at the same point a year earlier.
 
@@ -466,17 +474,25 @@ Each attempt is kept in `pms_day_close_attempts`: who (empty for the job), when,
 closed or which checks failed. The job stops a property's catch-up at the first day that fails,
 so the business date never skips a day, and the night audit shows the job's failure reason.
 
-The night audit (`/pms/night-audit`, `pms.day.close`) closes the day after the last close, once
-it has ended, and keeps who closed it. A date picker opens any earlier day and the business day,
-the first still open, and no later one. It shows how many days the business date is
-behind, each open item with its guest and room and a link to fix it (a check left open opens or
-voids with `pms.check.work`), the day's occupancy, ADR, RevPAR and restaurant sales (checks closed
-that day), and the reconciliation. Room charges lists each occupied room with its guest, the
-charge posted for the night and its nightly rate, marking a missing or different charge and a
-night stayed past check-out as an overstay, the same nights the reports count. Check-in
-posts every night; a member with `pms.folio.charge` posts a missing one here (`day.postNight`)
-under the same `room_night` source, so it never posts twice. A closed day's summary downloads as
-CSV or prints. Reopening the
+The day close (`/pms/night-audit`, `pms.day.close`) closes the day after the last close, once
+it has ended, and keeps who closed it. The day picker in the header opens any earlier day and the
+business day, the first still open, and no later one. An open day is a checklist: what stops the
+close comes first, then the warnings, then the exceptions to review, then what is clear, with
+the count ready out of all. Each row carries its fix: an arrival is marked no-show or checked in,
+a departure checked out or extended, a missing night posted, a shift closed, a check voided (with
+`pms.check.work`), a folio, payment or receipt opened. Every arrival of the day is marked
+no-show at once on the server (`reservation.noShowArrivals`), however many there are, skipping one
+that changed meanwhile, and a member with `pms.folio.charge` posts every missing night of the day
+at once (`day.postNights`), skipping and naming a stay whose price lacks the night; one night posts
+with `day.postNight`, under the same `room_night` source as check-in, so none posts twice. A long
+group pages its rows (`day.checkItems`, 50 at a time). The member ticks each exception once
+reviewed, and only the ticked ones are sent as acknowledged; the one close button stays disabled
+and says why until nothing stops the close and every exception is ticked, and a refused close
+reloads the checklist. Below the checklist the open day shows its figures, reconciliation and
+nights as they stand, the same parts as the report. A closed day shows its report: the day's
+occupancy, ADR, RevPAR and restaurant sales, the reconciliation, the exceptions it kept, each
+night's room charge against its rate (a missing or different charge, an overstay marked) and the
+cash shifts, and downloads as CSV or prints. Reopening the
 latest closed day is an approval (`approval.request` with `day.reopen`): a member with
 `pms.day.reopen` asks with a reason and another member with `pms.approval.decide` approves. The
 close row stays as history with both names, and the hourly job leaves a reopened day for a member
@@ -603,6 +619,14 @@ which uses the email or phone core has for them.
   property's counters above the numbers it already held.
 - Each property's settings choose the payment methods its desk takes (at least one).
 
+## Deploying migrations 0069 to 0075
+
+Deploy them outside service hours, with every old instance stopped first:
+
+- All pending migrations run in one transaction (`api/src/db/migrate.ts`). It holds its locks on
+  checks, folio items and payments until the last one is done, so no till can sell meanwhile.
+- 0074 drops a table that instances of the version before it still read.
+
 ## Not built yet
 
 - Channel managers other than Channex, and direct OTA connections. Sending the listing: PMS
@@ -616,6 +640,7 @@ which uses the email or phone core has for them.
 - Booked time slots and staff capacity for services, and paying for a service when ordering: an
   order is a request, charged to the folio when done.
 - Tips on a check.
+- Sending a posting Accounting refused again by hand: it is resent only when its document changes.
 - Deleting a room type or a rate plan (they are made inactive).
 
 ### Audit storage and access

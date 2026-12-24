@@ -16,6 +16,7 @@ import { ARRIVALS, OVERDUE, type Queue, QUEUES } from '@/frontdesk/constants/que
 import type { Board } from '@/frontdesk/types/board.ts';
 import { useReservationFields } from '@/reservations/hooks/useReservationFields.ts';
 import { Blank } from '~/components/Blank.tsx';
+import { PageBody } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
 import { DeskNoShowBar } from './DeskNoShowBar.tsx';
@@ -173,15 +174,17 @@ export const DeskBoard = ({ board, propertyId }: { board: Board; propertyId: str
         />
       </ViewBar>
       <ScrollArea className="@container min-h-0 flex-1">
-        <section aria-label={t(shown.name)} className="p-3">
-          <QueueRows
-            key={shown.key}
-            queue={shown}
-            rows={board[shown.key]}
-            today={board.today}
-            access={access}
-            propertyId={propertyId}
-          />
+        <section aria-label={t(shown.name)}>
+          <PageBody width="full">
+            <QueueRows
+              key={shown.key}
+              queue={shown}
+              rows={board[shown.key]}
+              today={board.today}
+              access={access}
+              propertyId={propertyId}
+            />
+          </PageBody>
         </section>
       </ScrollArea>
     </>

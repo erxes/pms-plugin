@@ -1,4 +1,5 @@
 import { expect, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 test('room types and their capacities can be pasted from a spreadsheet', async ({
@@ -77,25 +78,10 @@ test('a member who can view rooms cannot add inventory in bulk', async ({
 }) => {
   const { property, roomType } = hotel;
 
-  const role = await api.roles.create({
-    name: `Inventory viewer ${property.code}`,
-    permissions: ['pms.property.view'],
-  });
-
-  const email = `inventory-${property.code.toLowerCase()}@e2e.test`;
-  const password = 'Inventory-view-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: role.key,
-    password,
-    fullName: 'Өрөөний бүртгэл',
-  });
-
-  await owner.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms: owner },
+    { propertyId: property.id, fullName: 'Өрөөний бүртгэл', permissions: ['pms.property.view'] },
+  );
 
   const pms = await pluginClient(page.request, baseURL, pluginURL);
 

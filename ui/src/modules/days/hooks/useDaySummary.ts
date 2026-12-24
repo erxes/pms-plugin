@@ -32,7 +32,7 @@ export const useDaySummary = () => {
       [rooms, t('ADR'), amount(figures.adr), currency],
       [rooms, t('RevPAR'), amount(figures.revPar), currency],
       [revenue, t('Room revenue'), amount(figures.roomRevenue), currency],
-      [revenue, t('Restaurant'), amount(figures.restaurant), currency],
+      [revenue, t('Restaurant, with tax'), amount(figures.restaurant), currency],
       [revenue, t('Charged'), amount(figures.revenue), currency],
       [revenue, t('Paid'), amount(figures.paid), currency],
       [movement, t('Arrivals'), figures.arrivals, null],
@@ -44,11 +44,11 @@ export const useDaySummary = () => {
             [reconcile, t('By the rates'), amount(reconciliation.rooms.expected), currency],
             [
               reconcile,
-              t('Restaurant to rooms'),
+              t('Restaurant to rooms, with tax'),
               amount(reconciliation.restaurant.toRooms),
               currency,
             ],
-            [reconcile, t('Billed'), amount(reconciliation.restaurant.billed), currency],
+            [reconcile, t('Billed, with tax'), amount(reconciliation.restaurant.billed), currency],
             [
               reconcile,
               t('Restaurant bills paid'),

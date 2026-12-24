@@ -1,8 +1,7 @@
-import { IconHourglassEmpty } from '@tabler/icons-react';
 import { useMutation } from '@tanstack/react-query';
 import { Button, useConfirm } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { useConfirmLabels } from '~/lib/confirm.ts';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
@@ -76,10 +75,8 @@ export const StaleTickets = ({
   );
 
   return (
-    <Group
-      title={t('kitchen-stale', 'Left from earlier')}
-      count={tickets.length}
-      icon={IconHourglassEmpty}
+    <Section
+      title={withCount(t('kitchen-stale', 'Left from earlier'), tickets.length)}
       actions={clearAll}
     >
       <ul className="divide-y">
@@ -110,6 +107,6 @@ export const StaleTickets = ({
           </li>
         ))}
       </ul>
-    </Group>
+    </Section>
   );
 };

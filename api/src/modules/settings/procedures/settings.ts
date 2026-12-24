@@ -11,12 +11,13 @@ import {
   propertySettings,
 } from '#/db/schema/property.ts';
 import { reads, signedIn, writes } from '#/orpc.ts';
-import { inProperty } from '#/modules/access/scope.ts';
+import { inProperty, outletsOf } from '#/modules/access/scope.ts';
 import { accessOf } from '#/modules/access/services/access.ts';
 import { readLink } from '#/modules/mto/services/link.ts';
 import { GuestRules, guestRulesOf } from '#/modules/notifications/rules/guestRules.ts';
 import { NoticeRules, rulesOf } from '#/modules/notifications/rules/notices.ts';
 import { loadProperty } from '#/modules/properties/procedures/properties.ts';
+import { till } from './till.ts';
 import { refuseOpenShifts } from '#/modules/shifts/services/shifts.ts';
 import {
   CancellationPolicy,
@@ -228,7 +229,7 @@ const usage = reads(PERMISSIONS.view)
 const me = signedIn
   .route({
     summary:
-      "Get the signed-in member's organisation and user ids, PMS permissions, the properties they work in, whether they are read-only and whether PMS is connected to MTO",
+      "Get the signed-in member's organisation and user ids, PMS permissions, the properties and outlets they work in (null: every outlet), whether they are read-only and whether PMS is connected to MTO",
   })
   .output(
     z.object({
@@ -237,13 +238,15 @@ const me = signedIn
       permissions: z.array(z.string()),
       readOnly: z.boolean(),
       properties: z.object({ all: z.boolean(), propertyId: z.string().nullable() }),
+      outletIds: z.array(z.string()).nullable(),
       mtoConnected: z.boolean(),
     }),
   )
   .handler(async ({ context: { member } }) => {
-    const { access, link } = await withOrg(member.orgId, async (tx) => ({
+    const { access, link, outletIds } = await withOrg(member.orgId, async (tx) => ({
       access: await accessOf(tx, member),
       link: await readLink(tx),
+      outletIds: await outletsOf(tx, member),
     }));
 
     return {
@@ -254,8 +257,9 @@ const me = signedIn
       properties: access.all
         ? { all: true, propertyId: null }
         : { all: false, propertyId: access.propertyId },
+      outletIds,
       mtoConnected: link !== null,
     };
   });
 
-export const settingsProcedures = { get, update, usage, me };
+export const settingsProcedures = { get, till, update, usage, me };

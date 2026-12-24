@@ -1,24 +1,13 @@
-import { addDays } from '@pms/api/dates';
-import {
-  IconCash,
-  IconCashRegister,
-  IconChartPie,
-  IconClock,
-  IconReceipt2,
-  IconUsers,
-} from '@tabler/icons-react';
+import { IconCashRegister, IconChartPie } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
 import { buttonVariants, Skeleton } from 'erxes-ui';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DayBar } from '~/components/DayBar.tsx';
-import { Money } from '~/components/Cells.tsx';
-import { Figure, Metric } from '~/components/Figures.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
-import { propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
+import { PROPERTY_QUERY, propertySearch, useHotelToday, useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
 import {
   ByMethod,
@@ -27,133 +16,19 @@ import {
   OpenChecks,
   TopItems,
 } from '@/restaurant/components/overview/OverviewGroups.tsx';
+import {
+  DayFigures,
+  figureColumns,
+  VoidsAndDiscounts,
+} from '@/restaurant/components/overview/DayFigures.tsx';
 import { SalesByHour } from '@/restaurant/components/overview/SalesByHour.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
 import { useDay } from '@/restaurant/hooks/useDay.ts';
-import type { DaySummary } from '@/restaurant/types.ts';
-
-/** The change from the day before, as a percent: "+12% on the day before". */
-const Change = ({ now, before }: { now: number; before: number | undefined }) => {
-  const { t } = useTranslation('pms');
-
-  if (before === undefined) return null;
-
-  if (!before) return now ? t('None the day before') : null;
-
-  const percent = Math.round(((now - before) / before) * 100);
-
-  return (
-    <span
-      className={
-        percent < 0
-          ? 'text-destructive-text'
-          : percent > 0
-            ? 'text-success-text'
-            : 'text-muted-foreground'
-      }
-    >
-      {t('{{change}} on the day before', { change: `${percent > 0 ? '+' : ''}${percent}%` })}
-    </span>
-  );
-};
-
-/** A muted second line under a figure's hint. */
-const Aside = ({ children }: { children: ReactNode }) => (
-  <span className="text-xs text-muted-foreground">{children}</span>
-);
-
-/** Checks open right now, which belong to today only: a past day's checks all closed. */
-const OpenNow = ({ summary }: { summary: DaySummary }) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <Metric icon={IconClock}>
-      <Figure
-        label={t('Open now')}
-        value={summary.openChecks}
-        hint={
-          <>
-            {`${t('restaurant-open-total', 'Still to pay')} `}
-            <Money amount={summary.openTotal} currency={summary.currency} />
-          </>
-        }
-      />
-    </Metric>
-  );
-};
-
-/** Four figures across a wide page for today, three for a past day, which has nothing open. */
-const FIGURES = 'grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-4';
-const PAST_FIGURES = 'grid gap-4 @lg:grid-cols-2 @4xl:grid-cols-3';
-
-const Headline = ({
-  summary,
-  before,
-  today,
-}: {
-  summary: DaySummary;
-  before?: DaySummary;
-  today: boolean;
-}) => {
-  const { t } = useTranslation('pms');
-  const { currency } = summary;
-  const average = summary.checks ? Math.round(summary.sales / summary.checks) : 0;
-  const perCover = summary.covers ? Math.round(summary.sales / summary.covers) : 0;
-
-  return (
-    <div className={today ? FIGURES : PAST_FIGURES}>
-      <Metric icon={IconCash}>
-        <Figure
-          label={t('Sales before tax')}
-          value={<Money amount={summary.sales} currency={currency} />}
-          hint={<Change now={summary.sales} before={before?.sales} />}
-        >
-          {summary.discounts > 0 && (
-            <Aside>
-              {`${t('Discounts')} `}
-              <Money amount={summary.discounts} currency={currency} />
-            </Aside>
-          )}
-        </Figure>
-      </Metric>
-      <Metric icon={IconReceipt2}>
-        <Figure
-          label={t('Closed checks')}
-          value={summary.checks}
-          hint={<Change now={summary.checks} before={before?.checks} />}
-        >
-          <Aside>
-            {`${t('Average check')} `}
-            <Money amount={average} currency={currency} />
-            {summary.voided > 0 && (
-              <span className="whitespace-nowrap">
-                {` · ${t('restaurant-voided-count', '{{count}} voided', { count: summary.voided })}`}
-              </span>
-            )}
-          </Aside>
-        </Figure>
-      </Metric>
-      <Metric icon={IconUsers}>
-        <Figure
-          label={t('Covers')}
-          value={summary.covers}
-          hint={<Change now={summary.covers} before={before?.covers} />}
-        >
-          <Aside>
-            {`${t('Per guest')} `}
-            <Money amount={perCover} currency={currency} />
-          </Aside>
-        </Figure>
-      </Metric>
-      {today && <OpenNow summary={summary} />}
-    </div>
-  );
-};
 
 /** Holds the page's shape while the day loads: four figures, then the chart beside payments. */
 const Loading = ({ today }: { today: boolean }) => (
   <>
-    <div className={today ? FIGURES : PAST_FIGURES}>
+    <div className={figureColumns(today ? 4 : 3)}>
       {(today ? ['sales', 'checks', 'covers', 'open'] : ['sales', 'checks', 'covers']).map(
         (key) => (
           <Skeleton key={key} className="h-24" />
@@ -176,12 +51,10 @@ const Overview = ({
   day: string;
   today: string;
 }) => {
+  const { can } = useAccess();
+
   const summary = useQuery(
     orpc.check.summary.queryOptions({ input: { propertyId: property.id, day } }),
-  );
-
-  const before = useQuery(
-    orpc.check.summary.queryOptions({ input: { propertyId: property.id, day: addDays(day, -1) } }),
   );
 
   const isToday = day === today;
@@ -210,7 +83,12 @@ const Overview = ({
   );
 
   const { data } = summary;
-  const quiet = !data.checks && !data.byMethod.length && !data.toRooms;
+  // A day with only voids still shows them: what came off the checks is worth a look.
+  const quiet = !data.checks && !data.byMethod.length && !data.toRooms && !data.voided;
+
+  const reportPath = can('pms.report.view')
+    ? `/pms/reports?${new URLSearchParams({ [PROPERTY_QUERY]: property.id, section: 'restaurant', from: day, to: day })}`
+    : undefined;
 
   // Nothing sells without a restaurant or bar: say so, not "no sales". A day that took
   // money or left checks open still shows them, even after its outlets closed.
@@ -230,10 +108,10 @@ const Overview = ({
 
   return (
     <>
-      <Headline summary={data} before={before.data} today={isToday} />
+      <DayFigures summary={data} today={isToday} />
       <div className="grid items-start gap-4 @4xl:grid-cols-3">
         <div className="flex min-w-0 flex-col gap-4 @4xl:col-span-2">
-          <SalesByHour summary={data} before={before.data} />
+          <SalesByHour summary={data} />
           {data.byOutlet.length > 1 ? (
             <div className="grid items-start gap-4 @2xl:grid-cols-2">
               <TopItems summary={data} />
@@ -245,6 +123,7 @@ const Overview = ({
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <ByMethod summary={data} />
+          <VoidsAndDiscounts summary={data} reportPath={reportPath} />
           {isToday && <OpenChecks propertyId={property.id} checks={checks} />}
         </div>
       </div>
@@ -282,9 +161,9 @@ export const RestaurantOverviewPage = () => {
       }
     >
       {(property) => (
-        <div className="@container flex min-w-0 flex-col gap-4 p-4">
+        <PageBody width="wide" className="@container">
           <Overview key={property.id} property={property} day={day} today={today} />
-        </div>
+        </PageBody>
       )}
     </ScopedPage>
   );

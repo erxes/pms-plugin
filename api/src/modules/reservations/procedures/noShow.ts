@@ -4,7 +4,8 @@ import { PERMISSIONS } from '#/core.ts';
 import type { Tx } from '#/db/client.ts';
 import { fail } from '#/lib/errors.ts';
 import { inOrder } from '#/lib/sequence.ts';
-import { Id } from '#/lib/validation.ts';
+import { Day, Id } from '#/lib/validation.ts';
+import { dueArrivals, stillDue } from '#/modules/days/queries/arrivals.ts';
 import { inProperty, ofRecord, Within } from '#/modules/access/scope.ts';
 import { assertWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { loadProperty, type Rules, rulesFor } from '#/modules/properties/procedures/properties.ts';
@@ -94,4 +95,37 @@ const noShowMany = writes(PERMISSIONS.reservationCancel)
     return ended;
   });
 
-export const noShowProcedures = { noShow, noShowMany };
+/**
+ * Marks every guest of a property due in by a day who never came a no-show, as one change, each with
+ * the no-show fee. A reservation that changed since the list was read is left as it is.
+ */
+const noShowArrivals = writes(PERMISSIONS.reservationCancel)
+  .use(inProperty())
+  .route({
+    summary:
+      'Mark every confirmed reservation of a property due in by YYYY-MM-DD (and by today) that was not checked in a no-show, each with its no-show fee, as one change; one that changed meanwhile is skipped. Returns how many it marked',
+  })
+  .input(z.object({ propertyId: Id, day: Day }))
+  .output(z.object({ marked: z.int() }))
+  .handler(async ({ input, context: { tx, member } }) => {
+    const rules = await rulesFor(tx, await loadProperty(tx, input.propertyId));
+    // A guest due after today has not missed the arrival yet.
+    const through = input.day < rules.today ? input.day : rules.today;
+    let marked = 0;
+
+    await inOrder(
+      await dueArrivals(tx, { propertyId: input.propertyId, day: through }),
+      async ({ id }) => {
+        const reservation = await lockReservation(tx, id, input.propertyId);
+
+        if (!stillDue(reservation, through)) return;
+
+        await markArrived(tx, member, reservation, { rules, waiveFee: false });
+        marked += 1;
+      },
+    );
+
+    return { marked };
+  });
+
+export const noShowProcedures = { noShow, noShowMany, noShowArrivals };

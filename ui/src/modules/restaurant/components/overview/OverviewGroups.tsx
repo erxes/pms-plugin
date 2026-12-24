@@ -1,24 +1,22 @@
 import { useNow } from '~/lib/useNow.ts';
-import {
-  IconCreditCard,
-  IconHourglassEmpty,
-  IconReceipt2,
-  IconToolsKitchen2,
-  IconUsers,
-} from '@tabler/icons-react';
-import { cn, Empty, useFormat, useOpenRecord } from 'erxes-ui';
+import { IconCreditCard, IconReceipt2, IconToolsKitchen2, IconUsers } from '@tabler/icons-react';
+import { cn, useFormat, useOpenRecord } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { Blank } from '~/components/Blank.tsx';
+import { AreaEmpty, Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
-import { Group, Meter } from '~/components/Figures.tsx';
+import { Meter } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { useLabel } from '~/lib/format.ts';
-import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
+import { propertySearch } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
+import { DataList } from '@/reports/components/DataList.tsx';
 import { Donut } from '@/reports/components/Donut.tsx';
+import { columnsFor } from '@/reports/components/ReportColumns.tsx';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
+import { posPath } from '@/restaurant/utils/posPath.ts';
 import { STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const OPEN_SHOWN = 8;
@@ -60,47 +58,33 @@ export const ByMethod = ({ summary }: { summary: DaySummary }) => {
   );
 };
 
-/** What sold most by the plate: each bar against the top seller, with its share of sales below. */
+/** What sold most, by the plate: how many, for how much, and each one's share of the day's sales. */
 export const TopItems = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
-  const format = useFormat();
-  const most = Math.max(0, ...summary.topItems.map((item) => item.quantity));
+  const col = columnsFor<DaySummary['topItems'][number]>();
 
   return (
-    <Group title={t('Sold most')} count={summary.topItems.length}>
-      {summary.topItems.length ? (
-        <ol className="divide-y">
-          {summary.topItems.map((item, index) => (
-            <li key={item.name} className="flex items-start gap-3 px-4 py-2.5 text-sm">
-              <span className="w-4 flex-none text-muted-foreground tabular-nums">{index + 1}</span>
-              <span className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 font-medium wrap-anywhere">{item.name}</span>
-                  <span className="flex-none tabular-nums">
-                    {t('{{count}} sold', { count: item.quantity })}
-                  </span>
-                </span>
-                <Meter percent={share(item.quantity, most)} />
-                <span className="flex justify-between gap-3 text-xs text-muted-foreground tabular-nums">
-                  <Money amount={item.amount} currency={summary.currency} />
-                  <span>
-                    {t('restaurant-share-of-sales', '{{share}}% of sales', {
-                      share: format.number(Math.round(share(item.amount, summary.sales))),
-                    })}
-                  </span>
-                </span>
-              </span>
-            </li>
-          ))}
-        </ol>
-      ) : (
-        <Blank
-          icon={IconToolsKitchen2}
-          title={t('Nothing sold yet')}
-          hint={t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.')}
-        />
-      )}
-    </Group>
+    <Section title={withCount(t('Sold most'), summary.topItems.length)}>
+      <DataList
+        rows={summary.topItems}
+        columns={[
+          col.text('Name', (item) => item.name, 200),
+          col.count('Quantity', (item) => item.quantity),
+          col.money('Amount', (item) => item.amount, summary.currency),
+          col.share((item) => item.amount, summary.sales),
+        ]}
+        exportName="restaurant-top-items"
+        exportPeriod={{ from: summary.day, to: summary.day }}
+        exportLabel={t('Sold most')}
+        currency={summary.currency}
+        empty={{
+          icon: IconToolsKitchen2,
+          title: t('Nothing sold yet'),
+          hint: t('restaurant-top-items-hint', 'The dishes and drinks on closed checks rank here.'),
+        }}
+        rowKey={(item) => item.productId}
+      />
+    </Section>
   );
 };
 
@@ -110,7 +94,7 @@ export const ByOutlet = ({ summary }: { summary: DaySummary }) => {
   const total = summary.byOutlet.reduce((sum, outlet) => sum + outlet.sales, 0);
 
   return (
-    <Group title={t('By outlet')} count={summary.byOutlet.length}>
+    <Section title={withCount(t('By outlet'), summary.byOutlet.length)}>
       <ul className="divide-y">
         {summary.byOutlet.map((outlet) => (
           <li key={outlet.outletId} className="flex flex-col gap-1 px-4 py-2.5 text-sm">
@@ -127,7 +111,7 @@ export const ByOutlet = ({ summary }: { summary: DaySummary }) => {
           </li>
         ))}
       </ul>
-    </Group>
+    </Section>
   );
 };
 
@@ -203,11 +187,7 @@ const LeftOpen = ({ checks, now }: { checks: CheckListed[]; now: Date }) => {
   const { open } = useOpenRecord();
 
   return (
-    <Group
-      title={t('restaurant-left-open', 'Left open from earlier')}
-      count={checks.length}
-      icon={IconHourglassEmpty}
-    >
+    <Section title={withCount(t('restaurant-left-open', 'Left open from earlier'), checks.length)}>
       <p className="border-b px-4 py-2 text-xs text-muted-foreground">
         {t(
           'restaurant-left-open-hint',
@@ -224,7 +204,7 @@ const LeftOpen = ({ checks, now }: { checks: CheckListed[]; now: Date }) => {
           />
         ))}
       </ul>
-    </Group>
+    </Section>
   );
 };
 
@@ -248,7 +228,7 @@ export const OpenChecks = ({
 
   return (
     <>
-      <Group title={t('Open now')} count={current.length}>
+      <Section title={withCount(t('Open now'), current.length)}>
         {current.length ? (
           <ul className="divide-y">
             {current.slice(0, OPEN_SHOWN).map((check) => (
@@ -256,7 +236,7 @@ export const OpenChecks = ({
                 key={check.id}
                 check={check}
                 minutes={minutesOf(check)}
-                to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
+                to={posPath(check)}
               />
             ))}
             {more > 0 && (
@@ -280,7 +260,7 @@ export const OpenChecks = ({
             )}
           />
         )}
-      </Group>
+      </Section>
       {stale.length > 0 && <LeftOpen checks={stale} now={now} />}
     </>
   );
@@ -299,30 +279,27 @@ export const NoSales = ({
   const format = useFormat();
 
   return (
-    <Empty variant="outline" className={compact ? undefined : 'min-h-64 @4xl:min-h-80'}>
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconReceipt2 />
-        </Empty.Media>
-        <Empty.Title>
-          {today
-            ? t('restaurant-no-sales-today', 'No sales yet today')
-            : t('restaurant-no-sales-on', 'No sales on {{day}}', {
-                day: format.date(`${day}T00:00:00`),
-              })}
-        </Empty.Title>
-        <Empty.Description>
-          {today
-            ? t(
-                'restaurant-no-sales-today-hint',
-                'Checks closed at the point of sale add up here as the day goes.',
-              )
-            : t(
-                'restaurant-no-sales-on-hint',
-                'No check was closed or paid at the restaurants that day.',
-              )}
-        </Empty.Description>
-      </Empty.Header>
-    </Empty>
+    <AreaEmpty
+      icon={IconReceipt2}
+      title={
+        today
+          ? t('restaurant-no-sales-today', 'No sales yet today')
+          : t('restaurant-no-sales-on', 'No sales on {{day}}', {
+              day: format.date(`${day}T00:00:00`),
+            })
+      }
+      hint={
+        today
+          ? t(
+              'restaurant-no-sales-today-hint',
+              'Checks closed at the point of sale add up here as the day goes.',
+            )
+          : t(
+              'restaurant-no-sales-on-hint',
+              'No check was closed or paid at the restaurants that day.',
+            )
+      }
+      className={compact ? undefined : 'min-h-64 @4xl:min-h-80'}
+    />
   );
 };

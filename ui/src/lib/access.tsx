@@ -1,6 +1,7 @@
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { IconAlertTriangle, IconArrowLeft, IconLock } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Button, buttonVariants, Empty } from 'erxes-ui';
+import { Button, buttonVariants } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
@@ -18,7 +19,10 @@ export const MY_ROOMS_ACCESS: Need = {
 
 export const SHIFTS_ACCESS: Need = { anyOf: ['pms.shift.work', 'pms.shift.manage'] };
 
-/** Approvals: who asks for one (above a limit) and who decides it. A cook does neither. */
+/**
+ * Approvals: who asks for one (above a limit) and who decides it. A cashier who only works checks
+ * does neither: a discount is what asks.
+ */
 export const APPROVALS_ACCESS: Need = {
   anyOf: [
     'pms.approval.decide',
@@ -27,7 +31,6 @@ export const APPROVALS_ACCESS: Need = {
     'pms.reservation.cancel',
     'pms.payment.manage',
     'pms.folio.adjust',
-    'pms.check.work',
     'pms.check.discount',
     'pms.day.reopen',
   ],
@@ -56,6 +59,10 @@ export const useAccess = () => {
     workplace: me.data?.properties.propertyId ?? null,
     /** Whether the member works in every property: owners, admins and `pms.property.all`. */
     allProperties: me.data?.properties.all ?? false,
+    /** The outlets PMS limits the member's POS work to; null when they work at every outlet. */
+    outletIds: me.data?.outletIds ?? null,
+    /** Whether PMS gave the member no right at all: no staff row, or a role that grants nothing. */
+    noRights: me.data !== undefined && granted.size === 0,
     can: (need: Need) => {
       if (typeof need === 'string') return granted.has(need);
 
@@ -82,21 +89,16 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
   const navigate = useNavigate();
 
   return (
-    <Empty className="h-full">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconLock />
-        </Empty.Media>
-        <Empty.Title>{t('no-access-title', 'You can’t open {{page}}', { page })}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'no-access-description',
-            'Your role doesn’t include {{page}}. Ask an administrator to add it to your role.',
-            { page },
-          )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
+    <AreaEmpty
+      icon={IconLock}
+      title={t('no-access-title', 'You can’t open {{page}}', { page })}
+      hint={t(
+        'no-access-description',
+        'Your role doesn’t include {{page}}. Ask an administrator to add it to your role.',
+        { page },
+      )}
+      className="h-full"
+      action={
         <div className="flex gap-2">
           {hasHistory() && (
             <Button variant="outline" onClick={() => void navigate(-1)}>
@@ -108,8 +110,25 @@ const NoAccess = ({ page, wayOut }: { page: string; wayOut: WayOut | null }) => 
             {wayOut ? t('open-page', 'Open {{page}}', { page: wayOut.name }) : t('Go to home')}
           </Link>
         </div>
-      </Empty.Content>
-    </Empty>
+      }
+    />
+  );
+};
+
+/** What a member PMS gave no right sees, and whom to ask. */
+export const NoRights = () => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <AreaEmpty
+      icon={IconLock}
+      title={t('no-pms-rights', 'You have no rights in PMS yet')}
+      hint={t(
+        'no-pms-rights-hint',
+        'Ask your organisation’s owner or an administrator to give you a role in PMS Settings › Staff.',
+      )}
+      className="h-full"
+    />
   );
 };
 
@@ -136,30 +155,27 @@ const AccessFailed = () => {
   const { error, retry, retrying } = useAccess();
 
   return (
-    <Empty className="h-full">
-      <Empty.Header>
-        <Empty.Media variant="icon">
-          <IconAlertTriangle />
-        </Empty.Media>
-        <Empty.Title>{t('access-failed', 'Couldn’t check what you can open')}</Empty.Title>
-        <Empty.Description>
-          {t(
-            'access-failed-description',
-            'Property management didn’t answer. Try again in a moment.',
+    <AreaEmpty
+      icon={IconAlertTriangle}
+      title={t('access-failed', 'Couldn’t check what you can open')}
+      hint={t(
+        'access-failed-description',
+        'Property management didn’t answer. Try again in a moment.',
+      )}
+      className="h-full"
+      action={
+        <>
+          <Button onClick={retry} disabled={retrying}>
+            {t('Retry')}
+          </Button>
+          {error && (
+            <p className="text-xs text-muted-foreground">
+              <ErrorMessage error={error} />
+            </p>
           )}
-        </Empty.Description>
-      </Empty.Header>
-      <Empty.Content>
-        <Button onClick={retry} disabled={retrying}>
-          {t('Retry')}
-        </Button>
-        {error && (
-          <p className="text-xs text-muted-foreground">
-            <ErrorMessage error={error} />
-          </p>
-        )}
-      </Empty.Content>
-    </Empty>
+        </>
+      }
+    />
   );
 };
 

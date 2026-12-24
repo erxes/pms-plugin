@@ -21,7 +21,9 @@ and renders `./pms` (the `Pms` export) under `/pms/*`.
   Types come from `api/src/router.ts`; `useAfterChange` (`src/lib/mutate.ts`)
   refetches the plugin's queries and shows the API's refusal.
 - `src/Pms.tsx` has the routes and the sidebar. A page is `Page` or, for the
-  chosen property, `ScopedPage` (`src/components/Page.tsx`).
+  chosen property, `ScopedPage` (`src/components/Page.tsx`). Its content is one
+  `PageBody`: `full` for work screens (POS, kitchen, front desk, calendar),
+  `wide` for dashboards and reports, `form` for settings and forms. No other max width.
 - A list is `ListPage` (`src/components/ListPage.tsx`: core's `ViewBar` and
   `ListFilter`) around `CursorTable` (`src/components/RecordList.tsx`). It sends
   `useListFilterParams()` to the API, which does the filtering. No search box,

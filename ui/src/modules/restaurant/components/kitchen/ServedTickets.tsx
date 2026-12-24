@@ -1,9 +1,9 @@
 import { TZDate } from '@date-fns/tz';
-import { IconArrowBackUp, IconHistory } from '@tabler/icons-react';
+import { IconArrowBackUp } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { Button, useFormat } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section, withCount } from '~/components/Section.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
 import type { KitchenTicket } from '@/restaurant/types.ts';
@@ -43,11 +43,7 @@ export const ServedTickets = ({
   if (!tickets.length) return null;
 
   return (
-    <Group
-      title={t('kitchen-served', 'Handed over in the last hour')}
-      count={tickets.length}
-      icon={IconHistory}
-    >
+    <Section title={withCount(t('kitchen-served', 'Handed over in the last hour'), tickets.length)}>
       <ul className="divide-y">
         {tickets.map((ticket) => (
           <li
@@ -83,6 +79,6 @@ export const ServedTickets = ({
           </li>
         ))}
       </ul>
-    </Group>
+    </Section>
   );
 };

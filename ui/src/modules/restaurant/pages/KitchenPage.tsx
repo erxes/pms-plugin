@@ -1,104 +1,27 @@
 import { useNow } from '~/lib/useNow.ts';
 import { IconCashRegister, IconChefHat } from '@tabler/icons-react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { buttonVariants, Card, Skeleton } from 'erxes-ui';
+import { buttonVariants, Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AreaEmpty } from '~/components/Blank.tsx';
-import { Figure, FigureGrid } from '~/components/Figures.tsx';
-import { type ActiveProperty, ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { type ActiveProperty, ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { useProperty } from '~/lib/property.tsx';
 import { orpc } from '~/orpc.ts';
-import { TicketCard, toneOf, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
+import { TicketCard, waitedOf } from '@/restaurant/components/kitchen/TicketCard.tsx';
 import { RoomOrderCard } from '@/restaurant/components/kitchen/RoomOrderCard.tsx';
 import { ServedTickets } from '@/restaurant/components/kitchen/ServedTickets.tsx';
 import { StaleTickets } from '@/restaurant/components/kitchen/StaleTickets.tsx';
 import { NoOutlets } from '@/restaurant/components/SetUp.tsx';
-import {
-  FullScreenToggle,
-  minutesSince,
-  OutletTabs,
-  useWaitText,
-} from '@/restaurant/components/screen/Screen.tsx';
+import { FullScreenToggle, OutletTabs } from '@/restaurant/components/screen/Screen.tsx';
 import { useOutletChoice } from '@/restaurant/hooks/useOutletChoice.ts';
-import type { KitchenRoomOrder, KitchenTicket, Outlet } from '@/restaurant/types.ts';
-import { DEFAULT_PREP_MINUTES, STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
+import type { KitchenTicket, Outlet } from '@/restaurant/types.ts';
+import { STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const KITCHEN_REFRESH_MS = 8000;
 const CLOCK_MS = 15_000;
-
-const count = (tickets: KitchenTicket[], status: 'sent' | 'ready') =>
-  tickets.reduce(
-    (sum, ticket) =>
-      sum +
-      ticket.lines
-        .filter((line) => line.status === status)
-        .reduce((dishes, line) => dishes + line.quantity, 0),
-    0,
-  );
-
-/** The pass in four numbers: tickets up, dishes cooking and ready, and the longest wait. */
-const PassFigures = ({
-  tickets,
-  roomOrders,
-  now,
-}: {
-  tickets: KitchenTicket[];
-  roomOrders: KitchenRoomOrder[];
-  now: Date;
-}) => {
-  const { t } = useTranslation('pms');
-
-  const late =
-    tickets.filter((ticket) => toneOf(ticket, now) === 'late').length +
-    roomOrders.filter((order) =>
-      order.wantedAt
-        ? now > order.wantedAt
-        : minutesSince(order.createdAt, now) >= DEFAULT_PREP_MINUTES,
-    ).length;
-
-  const longest = Math.max(
-    0,
-    ...tickets.map((ticket) => waitedOf(ticket, now)),
-    ...roomOrders.map((order) => minutesSince(order.wantedAt ?? order.createdAt, now)),
-  );
-
-  const roomsReady = roomOrders.reduce(
-    (total, order) => total + (order.status === 'ready' ? order.quantity : 0),
-    0,
-  );
-
-  const roomsCooking = roomOrders.reduce(
-    (total, order) => total + (order.status === 'accepted' ? order.quantity : 0),
-    0,
-  );
-
-  const wait = useWaitText();
-
-  return (
-    <Card>
-      <FigureGrid className="grid-cols-2 sm:grid-cols-4">
-        <Figure
-          label={t('Tickets')}
-          value={tickets.length + roomOrders.length}
-          hint={late > 0 ? t('{{count}} late', { count: late }) : undefined}
-          tone={late > 0 ? 'warning' : 'default'}
-        />
-        <Figure
-          label={t('Cooking')}
-          value={t('{{count}} dishes', { count: count(tickets, 'sent') + roomsCooking })}
-        />
-        <Figure
-          label={t('Ready to hand over')}
-          value={t('{{count}} dishes', { count: count(tickets, 'ready') + roomsReady })}
-        />
-        <Figure label={t('Longest wait')} value={wait(longest)} />
-      </FigureGrid>
-    </Card>
-  );
-};
 
 const NothingToCook = ({ outlet }: { outlet: Outlet }) => {
   const { t } = useTranslation('pms');
@@ -160,9 +83,8 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
   ].toSorted((left, right) => left.at.getTime() - right.at.getTime());
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+    <PageBody width="full" className="min-h-0 flex-1 overflow-y-auto">
       <ErrorText error={tickets.error ?? rooms.error} />
-      <PassFigures tickets={all} roomOrders={orders} now={now} />
       {queue.length ? (
         <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {queue.map((entry) => entry.card)}
@@ -184,7 +106,7 @@ const Tickets = ({ outlet, timezone }: { outlet: Outlet; timezone: string }) => 
         refetchInterval={KITCHEN_REFRESH_MS}
         canWork={can('pms.kitchen.work')}
       />
-    </div>
+    </PageBody>
   );
 };
 

@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { PERMISSIONS } from '#/core.ts';
 import { addMember } from '#/test/fake-team.ts';
-import { ALL, type Client, clientAs, daysFromNow, NIGHT, newOrg } from '#/test/helpers.ts';
+import {
+  ALL,
+  NIGHT,
+  clientAs,
+  daysFromNow,
+  givePmsRole,
+  newOrg,
+  type Client,
+} from '#/test/helpers.ts';
 import { askToReopen, latestClose, missedArrival } from './fixtures.ts';
 
 const yesterday = daysFromNow(-1);
@@ -28,6 +36,7 @@ describe('reopening a closed day', () => {
     const folioId = (await desk.reservation.get({ id: reservation.id })).folio.id;
 
     addMember(org, 'manager', 'manager', true, [PERMISSIONS.approvalDecide]);
+    await givePmsRole(org, 'manager', [PERMISSIONS.approvalDecide]);
 
     await desk.day.close({ propertyId, day: yesterday });
 

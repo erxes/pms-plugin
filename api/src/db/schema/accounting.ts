@@ -40,6 +40,9 @@ export const accountingPostings = table(
     document: jsonb().$type<FolioPosting>(),
     version: integer().notNull().default(1),
     deliveredVersion: integer().notNull().default(0),
+    /** The version Accounting answered 400 to. It is not sent again; a change makes a new one. */
+    refusedVersion: integer(),
+    refusedReason: text(),
   },
   (t) => [
     uniqueIndex('pms_accounting_postings_org_doc_key').on(t.orgId, t.docType, t.docId, t.operation),

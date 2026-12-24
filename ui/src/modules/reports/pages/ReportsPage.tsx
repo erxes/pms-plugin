@@ -3,7 +3,7 @@ import { Skeleton } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
 import { AccessGuard } from '~/lib/access.tsx';
 import { OutstandingReport } from '@/reports/components/OutstandingReport.tsx';
-import { ErrorText, ScopedPage } from '~/components/Page.tsx';
+import { ErrorText, PageBody, ScopedPage } from '~/components/Page.tsx';
 import { orpc } from '~/orpc.ts';
 import { RefreshButton } from '~/components/RefreshButton.tsx';
 import { usePeriodSelection } from '~/lib/usePeriodSelection.ts';
@@ -15,10 +15,38 @@ import { ForecastDays, ForecastReport } from '@/reports/components/ForecastRepor
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
+import { OutletFilter } from '@/reports/components/OutletFilter.tsx';
+import { RestaurantReport } from '@/reports/components/RestaurantReport.tsx';
 import { SalesReport } from '@/reports/components/SalesReport.tsx';
 import { StaffReport } from '@/reports/components/StaffReport.tsx';
 import { useReportSummary } from '@/reports/hooks/useReportSummary.ts';
 import { filtersBooker, readsSummary } from '@/reports/states/reportParams.ts';
+
+type ReportState = ReturnType<typeof useReportSummary>;
+
+/** The filters the open section takes: whose bookings, or which outlet. */
+const SectionFilters = ({
+  propertyId,
+  params,
+  setParams,
+}: {
+  propertyId: string | undefined;
+  params: ReportState['params'];
+  setParams: ReportState['setParams'];
+}) => (
+  <>
+    {filtersBooker(params.section) && (
+      <BookerFilter booker={params.booker} onBooker={(booker) => void setParams({ booker })} />
+    )}
+    {params.section === 'restaurant' && propertyId && (
+      <OutletFilter
+        propertyId={propertyId}
+        outletId={params.outlet}
+        onOutlet={(outlet) => void setParams({ outlet })}
+      />
+    )}
+  </>
+);
 
 export const ReportsPage = () => {
   const { t } = useTranslation('pms');
@@ -37,12 +65,7 @@ export const ReportsPage = () => {
           <RefreshButton
             queryKeys={[orpc.report.key(), orpc.day.list.key(), orpc.folio.list.key()]}
           />
-          {filtersBooker(params.section) && (
-            <BookerFilter
-              booker={params.booker}
-              onBooker={(booker) => void setParams({ booker })}
-            />
-          )}
+          <SectionFilters propertyId={scope.property?.id} params={params} setParams={setParams} />
           {params.section === 'forecast' ? (
             <ForecastDays days={params.days} onDays={(days) => void setParams({ days })} />
           ) : (
@@ -57,40 +80,46 @@ export const ReportsPage = () => {
         const input = { propertyId: property.id, from: range.from, to: range.to };
 
         return (
-          <div className="@container flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-auto p-3 sm:p-4">
-            {params.section === 'forecast' && (
-              <ForecastReport propertyId={property.id} days={params.days} />
-            )}
-            {params.section === 'sales' && <SalesReport input={input} />}
-            {params.section === 'channels' && (
-              <ChannelReport input={{ ...input, booker: params.booker }} />
-            )}
-            {params.section === 'outstanding' && (
-              <AccessGuard
-                action="pms.folio.view"
-                page={t('Outstanding balance')}
-                wayOut={{ to: '/pms/reports', name: t('Reports') }}
-              >
-                <OutstandingReport propertyId={property.id} />
-              </AccessGuard>
-            )}
-            {params.section === 'staff' && <StaffReport input={input} />}
-            {params.section === 'closed' && <ClosedDays input={input} />}
-            {params.section === 'bank' && <BankReport property={property} range={range} />}
-            {readsSummary(params.section) && (
-              <>
-                <ErrorText error={summary.error} />
-                {summary.isLoading && <Skeleton className="h-24 shrink-0" />}
-                {summary.data && (
-                  <ReportContent
-                    section={params.section}
-                    summary={summary.data}
-                    previous={previous.data?.total}
-                    onChangePeriod={() => selection.changeOpen(true)}
-                  />
-                )}
-              </>
-            )}
+          // The page is fixed and scrolls here: its charts size to a plain box, not a scroll area's table.
+          <div className="min-h-0 flex-1 overflow-auto">
+            <PageBody width="wide" className="@container">
+              {params.section === 'forecast' && (
+                <ForecastReport propertyId={property.id} days={params.days} />
+              )}
+              {params.section === 'sales' && <SalesReport input={input} />}
+              {params.section === 'restaurant' && (
+                <RestaurantReport {...input} outletId={params.outlet} />
+              )}
+              {params.section === 'channels' && (
+                <ChannelReport input={{ ...input, booker: params.booker }} />
+              )}
+              {params.section === 'outstanding' && (
+                <AccessGuard
+                  action="pms.folio.view"
+                  page={t('Outstanding balance')}
+                  wayOut={{ to: '/pms/reports', name: t('Reports') }}
+                >
+                  <OutstandingReport propertyId={property.id} />
+                </AccessGuard>
+              )}
+              {params.section === 'staff' && <StaffReport input={input} />}
+              {params.section === 'closed' && <ClosedDays input={input} />}
+              {params.section === 'bank' && <BankReport property={property} range={range} />}
+              {readsSummary(params.section) && (
+                <>
+                  <ErrorText error={summary.error} />
+                  {summary.isLoading && <Skeleton className="h-24 shrink-0" />}
+                  {summary.data && (
+                    <ReportContent
+                      section={params.section}
+                      summary={summary.data}
+                      previous={previous.data?.total}
+                      onChangePeriod={() => selection.changeOpen(true)}
+                    />
+                  )}
+                </>
+              )}
+            </PageBody>
           </div>
         );
       }}

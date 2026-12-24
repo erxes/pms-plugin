@@ -7,6 +7,7 @@ import { dayCloses } from '#/db/schema/dayCloses.ts';
 import { folioItems, folioPayments } from '#/db/schema/folios.ts';
 import { found, fail } from '#/lib/errors.ts';
 import { MISSING, propertyOfRecord, type OwnedKind } from '#/modules/access/records.ts';
+import { assertInOutlet } from '#/modules/access/scope.ts';
 import { latestClose } from '#/modules/days/services/audit.ts';
 import {
   type FolioPaymentRow,
@@ -74,6 +75,8 @@ export const targetRevision = async (
         action.type === 'check.void' ? PERMISSIONS.checkWork : PERMISSIONS.checkDiscount,
       );
       const check = await lockOpenCheck(tx, action.checkId);
+
+      if (requester) await assertInOutlet(tx, requester, check.outletId);
 
       return revision([check, await linesOf(tx, check.id)]);
     }

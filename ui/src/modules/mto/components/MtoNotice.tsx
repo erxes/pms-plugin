@@ -1,3 +1,4 @@
+import { AreaEmpty } from '~/components/Blank.tsx';
 import { ORPCError } from '@orpc/client';
 import {
   IconAlertTriangle,
@@ -6,7 +7,7 @@ import {
   IconPlugConnectedX,
   type Icon,
 } from '@tabler/icons-react';
-import { Button, buttonVariants, Empty } from 'erxes-ui';
+import { Button, buttonVariants } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -24,18 +25,7 @@ const Notice = ({
   title: string;
   description: ReactNode;
   children?: ReactNode;
-}) => (
-  <Empty className="flex-1">
-    <Empty.Header>
-      <Empty.Media variant="icon">
-        <NoticeIcon />
-      </Empty.Media>
-      <Empty.Title>{title}</Empty.Title>
-      <Empty.Description>{description}</Empty.Description>
-    </Empty.Header>
-    {children && <Empty.Content>{children}</Empty.Content>}
-  </Empty>
-);
+}) => <AreaEmpty icon={NoticeIcon} title={title} hint={description} action={children} />;
 
 export const MtoLocked = ({ reason }: { reason: string }) => {
   const { t } = useTranslation('pms');

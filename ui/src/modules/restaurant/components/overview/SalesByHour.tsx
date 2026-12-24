@@ -1,7 +1,7 @@
 import { ChartContainer, ChartLegendContent, ChartTooltipContent, cn } from 'erxes-ui';
 import { useMoneyText } from '~/lib/money.ts';
 import { useTranslation } from 'react-i18next';
-import { Group } from '~/components/Figures.tsx';
+import { Section } from '~/components/Section.tsx';
 import { Bar, BarChart, CartesianGrid, Legend, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DaySummary } from '@/restaurant/types.ts';
 
@@ -45,7 +45,7 @@ const TipRow = ({ before, value }: { before: boolean; value: string }) => {
             before ? 'bg-(--color-before)/30' : 'bg-(--color-sales)',
           )}
         />
-        {before ? t('Day before') : t('This day')}
+        {before ? t('Same day last week') : t('This day')}
       </span>
       <span className="font-medium tabular-nums">{value}</span>
     </span>
@@ -61,21 +61,16 @@ const tipRow = (amount: (value: number) => string) => (value: unknown, name: unk
 
 const HourBars = ({
   title,
-  summary,
+  hours,
   before,
   amount,
 }: {
   title: string;
-  summary: DaySummary;
-  before?: DaySummary;
+  hours: Hours;
+  before?: Hours;
   amount: (value: number) => string;
 }) => (
-  <BarChart
-    title={title}
-    responsive
-    data={openHours(summary.byHour, before?.byHour ?? [])}
-    barGap={2}
-  >
+  <BarChart title={title} responsive data={openHours(hours, before ?? [])} barGap={2}>
     <CartesianGrid vertical={false} />
     <XAxis
       dataKey="hour"
@@ -123,18 +118,19 @@ const HourBars = ({
   </BarChart>
 );
 
-/** The day's sales by the hour checks closed, beside the same hour the day before. */
-export const SalesByHour = ({ summary, before }: { summary: DaySummary; before?: DaySummary }) => {
+/** The day's sales by the hour checks closed, beside the same hour a week before. */
+export const SalesByHour = ({ summary }: { summary: DaySummary }) => {
   const { t } = useTranslation('pms');
   const money = useMoneyText();
   const title = t('Sales by hour');
   const amount = (value: number) => money(value, summary.currency);
   const peak = busiest(summary.byHour);
-  // A day before with no sales adds an empty series and a legend for nothing.
-  const compare = before?.byHour.some((hour) => hour.sales > 0) ? before : undefined;
+  // A week before with no sales adds an empty series and a legend for nothing.
+  const { byHour } = summary.lastWeek;
+  const compare = byHour.some((hour) => hour.sales > 0) ? byHour : undefined;
 
   return (
-    <Group
+    <Section
       title={title}
       actions={
         peak && (
@@ -149,13 +145,13 @@ export const SalesByHour = ({ summary, before }: { summary: DaySummary; before?:
         <ChartContainer
           config={{
             sales: { label: t('This day'), color: 'var(--primary)' },
-            before: { label: t('Day before'), color: 'var(--muted-foreground)' },
+            before: { label: t('Same day last week'), color: 'var(--muted-foreground)' },
           }}
           className="aspect-auto h-56 min-w-0"
         >
-          <HourBars title={title} summary={summary} before={compare} amount={amount} />
+          <HourBars title={title} hours={summary.byHour} before={compare} amount={amount} />
         </ChartContainer>
       </div>
-    </Group>
+    </Section>
   );
 };

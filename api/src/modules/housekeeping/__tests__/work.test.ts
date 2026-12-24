@@ -9,6 +9,7 @@ import {
   clientAs,
   daysFromNow,
   eventsOf,
+  givePmsRole,
   guest,
   hotel,
   newOrg,
@@ -32,6 +33,7 @@ describe('cleaning work', () => {
     const assigneeId = `cleaner-${org}`;
 
     addMember(org, assigneeId, 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, assigneeId, [PERMISSIONS.housekeepingWork]);
 
     await client.housekeeping.assign({ id: task.id, assigneeId });
     await expect(
@@ -127,6 +129,7 @@ describe('cleaning work', () => {
     const place = await hotel(manager, 1);
     const roomId = place.rooms[0]?.id ?? '';
     addMember(org, `other-${org}`, 'member', true, [PERMISSIONS.housekeepingWork]);
+    await givePmsRole(org, `other-${org}`, [PERMISSIONS.housekeepingWork]);
 
     const task = await manager.housekeeping.create({ roomId, assigneeId: `other-${org}` });
 

@@ -59,7 +59,7 @@ const AddTables = ({ outlet }: { outlet: Outlet }) => {
  * Room service from the till: picks a guest in the house and opens a check for their room, with
  * no table, so the outlet's menu, kitchen and room charge work as at a table.
  */
-export const RoomOrderButton = ({
+const RoomOrderButton = ({
   outlet,
   primary = false,
   disabled = false,

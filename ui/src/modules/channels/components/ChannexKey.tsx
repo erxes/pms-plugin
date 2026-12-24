@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DateTimeText } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
+import { Section } from '~/components/Section.tsx';
 import { SaveButton } from '~/components/SaveButton.tsx';
 import { useAccess } from '~/lib/access.tsx';
 import { ENVIRONMENTS } from '@/channels/constants/channelOptions.ts';
@@ -102,8 +103,16 @@ const KeyState = ({ account }: { account: ChannelAccount }) => {
   const name = useEnvironmentName();
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-md border px-3 py-2 text-sm">
-      <span className="min-w-0 flex-1">
+    <Section
+      title={t('channex-key-saved-title', 'Saved key')}
+      actions={
+        <Link to={CHANNELS_PAGE} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
+          <IconPlugConnected />
+          {t('Connect properties')}
+        </Link>
+      }
+    >
+      <p className="p-4 text-sm">
         {t('channex-key-state', '{{environment}}, key ending in {{hint}}', {
           environment: name(account.environment),
           hint: account.hint,
@@ -114,12 +123,8 @@ const KeyState = ({ account }: { account: ChannelAccount }) => {
             <DateTimeText value={account.verifiedAt} />
           </span>
         )}
-      </span>
-      <Link to={CHANNELS_PAGE} className={buttonVariants({ variant: 'secondary', size: 'sm' })}>
-        <IconPlugConnected />
-        {t('Connect properties')}
-      </Link>
-    </div>
+      </p>
+    </Section>
   );
 };
 
@@ -153,10 +158,10 @@ export const ChannexKey = () => {
 
   if (account.error) return <ErrorText error={account.error} />;
 
-  if (account.data === undefined) return <Skeleton className="h-48 w-full max-w-2xl" />;
+  if (account.data === undefined) return <Skeleton className="h-48 w-full" />;
 
   return (
-    <div className="flex max-w-2xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       {account.data && <KeyState account={account.data} />}
       <KeyForm key={account.data?.id ?? 'none'} account={account.data} />
     </div>

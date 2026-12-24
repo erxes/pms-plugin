@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import {
   BookingList,
   BookingListSkeleton,
@@ -8,7 +7,7 @@ import {
 import { ARRIVALS, DEPARTURES, OVERDUE } from '@/frontdesk/constants/queues.ts';
 import type { Board } from '@/frontdesk/types/board.ts';
 import { GuestName } from '~/components/Cells.tsx';
-import { Group } from '~/components/Figures.tsx';
+import { Section, SectionLink, withCount } from '~/components/Section.tsx';
 import { NoteMark } from '~/components/NoteMark.tsx';
 import { ErrorText } from '~/components/Page.tsx';
 import { propertySearch } from '~/lib/property.tsx';
@@ -30,18 +29,16 @@ const QueuePreview = ({
   const { t } = useTranslation('pms');
 
   return (
-    <Group
-      title={t(queue.name)}
-      count={rows?.length}
+    <Section
+      title={withCount(t(queue.name), rows?.length)}
       actions={
         rows && rows.length > PREVIEW_ROWS ? (
-          <Link
+          <SectionLink
             to={`/pms/front-desk${propertySearch(propertyId)}&queue=${queue.key}`}
-            aria-label={t('overview-view-queue', 'View queue: {{queue}}', { queue: t(queue.name) })}
-            className="shrink-0 text-xs font-medium text-primary-text underline-offset-2 hover:underline"
+            label={t('overview-view-queue', 'View queue: {{queue}}', { queue: t(queue.name) })}
           >
             {t('overview-view-all', 'View all')}
-          </Link>
+          </SectionLink>
         ) : null
       }
     >
@@ -63,7 +60,7 @@ const QueuePreview = ({
       ) : (
         <BookingListSkeleton />
       )}
-    </Group>
+    </Section>
   );
 };
 
