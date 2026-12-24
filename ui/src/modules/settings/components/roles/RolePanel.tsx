@@ -28,11 +28,10 @@ import type { Role } from '@/settings/utils/staff.ts';
 const RIGHT = 'right:';
 
 /** The rights a PMS role may grant, by area, with their names from core's catalog. */
-const useAreas = () => {
-  const catalog = useQuery(core.roles.permissions.queryOptions());
+const useAreas = () =>
+  useQuery(core.roles.permissions.queryOptions({ select: ({ data }) => permissionAreas(data) }));
 
-  return { ...catalog, areas: permissionAreas(catalog.data?.data ?? []) };
-};
+type Areas = ReturnType<typeof permissionAreas>;
 
 const useRole = (id: string) => {
   const roles = useRoles();
@@ -51,58 +50,62 @@ export const RoleTitle = ({ contentId }: TRecordSlotProps) => {
 };
 
 /** A switch for each right, grouped by area; read only, it lists just the ones granted. */
-const Rights = ({ granted, readOnly }: { granted: string[]; readOnly?: boolean }) => {
+const Rights = ({
+  areas,
+  granted,
+  readOnly,
+}: {
+  areas: Areas;
+  granted: string[];
+  readOnly?: boolean;
+}) => {
   const { t } = useTranslation('pms');
   const held = new Set(granted);
 
-  return (
-    <Loaded query={useAreas()}>
-      {(catalog) =>
-        permissionAreas(catalog.data).map((area) => {
-          const shown = readOnly
-            ? area.permissions.filter(({ action }) => held.has(action))
-            : area.permissions;
+  return areas.map((area) => {
+    const shown = readOnly
+      ? area.permissions.filter(({ action }) => held.has(action))
+      : area.permissions;
 
-          return (
-            shown.length > 0 && (
-              <DetailSection key={area.name} title={t(area.name)}>
-                {shown.map((permission) =>
-                  readOnly ? (
-                    <DetailRow key={permission.action} label={t(permission.label)} icon={IconCheck}>
-                      {t('Allowed')}
-                    </DetailRow>
-                  ) : (
-                    <RowSwitch
-                      key={permission.action}
-                      label={t(permission.label)}
-                      icon={IconCheck}
-                      name={`${RIGHT}${permission.action}`}
-                      defaultChecked={held.has(permission.action)}
-                    />
-                  ),
-                )}
-              </DetailSection>
-            )
-          );
-        })
-      }
-    </Loaded>
-  );
-};
-
-/** The rights ticked on a role's form. */
-const useTicked = () => {
-  const { areas } = useAreas();
-
-  return (form: FormData) =>
-    areas.flatMap((area) =>
-      area.permissions
-        .filter(({ action }) => checked(form, `${RIGHT}${action}`))
-        .map(({ action }) => action),
+    return (
+      shown.length > 0 && (
+        <DetailSection key={area.name} title={t(area.name)}>
+          {shown.map((permission) =>
+            readOnly ? (
+              <DetailRow key={permission.action} label={t(permission.label)} icon={IconCheck}>
+                {t('Allowed')}
+              </DetailRow>
+            ) : (
+              <RowSwitch
+                key={permission.action}
+                label={t(permission.label)}
+                icon={IconCheck}
+                name={`${RIGHT}${permission.action}`}
+                defaultChecked={held.has(permission.action)}
+              />
+            ),
+          )}
+        </DetailSection>
+      )
     );
+  });
 };
 
-const Fields = ({ role }: { role?: Pick<Role, 'name' | 'description' | 'permissions'> }) => {
+/** The rights ticked on a role's form, which shows a switch for each right of `areas`. */
+const ticked = (areas: Areas, form: FormData) =>
+  areas.flatMap((area) =>
+    area.permissions
+      .filter(({ action }) => checked(form, `${RIGHT}${action}`))
+      .map(({ action }) => action),
+  );
+
+const Fields = ({
+  areas,
+  role,
+}: {
+  areas: Areas;
+  role?: Pick<Role, 'name' | 'description' | 'permissions'>;
+}) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -122,7 +125,7 @@ const Fields = ({ role }: { role?: Pick<Role, 'name' | 'description' | 'permissi
         name="description"
         defaultValue={role?.description}
       />
-      <Rights granted={role?.permissions ?? []} />
+      <Rights areas={areas} granted={role?.permissions ?? []} />
     </>
   );
 };
@@ -172,13 +175,14 @@ const Preset = ({ role }: { role: Role }) => {
           {t('Copy to change')}
         </Button>
       </div>
-      <Rights granted={role.permissions} readOnly />
+      <Loaded query={useAreas()}>
+        {(areas) => <Rights areas={areas} granted={role.permissions} readOnly />}
+      </Loaded>
     </div>
   );
 };
 
-const Edit = ({ role }: { role: Role }) => {
-  const ticked = useTicked();
+const Edit = ({ areas, role }: { areas: Areas; role: Role }) => {
   const update = useMutation(orpc.role.update.mutationOptions(useAfterSave()));
 
   return (
@@ -189,13 +193,13 @@ const Edit = ({ role }: { role: Role }) => {
             id: role.id,
             name: text(form, 'name'),
             description: text(form, 'description'),
-            permissions: ticked(form),
+            permissions: ticked(areas, form),
           })
         }
         pending={update.isPending}
         error={update.error}
       >
-        <Fields role={role} />
+        <Fields areas={areas} role={role} />
       </PanelForm>
       <div className="px-3 pb-3">
         <RemoveRole role={role} />
@@ -203,6 +207,11 @@ const Edit = ({ role }: { role: Role }) => {
     </div>
   );
 };
+
+/** A role's form, once the rights it may grant are known: a save before that would send none. */
+const EditLoaded = ({ role }: { role: Role }) => (
+  <Loaded query={useAreas()}>{(areas) => <Edit areas={areas} role={role} />}</Loaded>
+);
 
 /** The Detail tab: a preset to read and copy, or the organisation's own role to change. */
 export const RoleDetail = ({ contentId }: TRecordSlotProps) => (
@@ -215,7 +224,7 @@ export const RoleDetail = ({ contentId }: TRecordSlotProps) => (
       return role.presetKey ? (
         <Preset role={role} />
       ) : (
-        <Edit key={JSON.stringify(role)} role={role} />
+        <EditLoaded key={JSON.stringify(role)} role={role} />
       );
     }}
   </Loaded>
@@ -223,11 +232,13 @@ export const RoleDetail = ({ contentId }: TRecordSlotProps) => (
 
 const Defaults = z.object({ copyOf: z.string().optional() });
 
-/** A new role of the organisation's own: blank, or a copy of another to change. */
-export const RoleNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+const NewForm = ({
+  areas,
+  source,
+  onCreated,
+  onCancel,
+}: Pick<TRecordDraftProps, 'onCreated' | 'onCancel'> & { areas: Areas; source?: Role }) => {
   const { t } = useTranslation('pms');
-  const ticked = useTicked();
-  const { role: source } = useRole(Defaults.safeParse(defaults).data?.copyOf ?? '');
 
   const create = useMutation(
     orpc.role.create.mutationOptions(useAfterSave((made) => onCreated(made.id))),
@@ -239,7 +250,7 @@ export const RoleNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         create.mutate({
           name: text(form, 'name'),
           description: text(form, 'description'),
-          permissions: ticked(form),
+          permissions: ticked(areas, form),
         });
       }}
       onCancel={onCancel}
@@ -249,6 +260,7 @@ export const RoleNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
     >
       <Fields
         key={source?.id}
+        areas={areas}
         role={
           source && {
             ...source,
@@ -257,5 +269,18 @@ export const RoleNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =>
         }
       />
     </PanelForm>
+  );
+};
+
+/** A new role of the organisation's own: blank, or a copy of another to change. */
+export const RoleNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) => {
+  const { role: source } = useRole(Defaults.safeParse(defaults).data?.copyOf ?? '');
+
+  return (
+    <Loaded query={useAreas()}>
+      {(areas) => (
+        <NewForm areas={areas} source={source} onCreated={onCreated} onCancel={onCancel} />
+      )}
+    </Loaded>
   );
 };

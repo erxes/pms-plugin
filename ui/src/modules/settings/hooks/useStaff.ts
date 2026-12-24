@@ -19,6 +19,8 @@ export const useOutlets = (propertyIds: string[]) => {
 
   return {
     items: outlets.flatMap((query) => query.data ?? []),
+    /** Every property's outlets are here, so none is missing from `items`. */
+    known: outlets.every((query) => query.data !== undefined),
     pending: outlets.some((query) => query.isPending),
     error: outlets.find((query) => query.error)?.error ?? null,
   };

@@ -173,7 +173,8 @@ const Edit = ({ row }: { row: StaffRow }) => {
               .map((outlet) => outlet.id),
           });
         }}
-        pending={assign.isPending}
+        // No outlet ticked means every outlet, so nothing is saved before the switches are here.
+        pending={assign.isPending || !properties.data || !outlets.known}
         error={missing ?? assign.error ?? properties.error ?? outlets.error}
       >
         <RoleSelect row={row} />
