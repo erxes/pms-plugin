@@ -160,20 +160,17 @@ export const useScopeProblem = (
 
 /**
  * A list page's input: its filters in the chosen property. `ready` stays false until a property
- * is chosen, since a list never asks for every property's records; `propertyId` is empty until
- * then. With no property to choose, `scopeError` says why.
+ * is known, since a list never asks for every property's records; `propertyId` is empty until
+ * then. With no property to list, `scopeError` says why.
  */
 export const usePropertyListParams = () => {
-  const { can } = useAccess();
   const filters = useListFilterParams();
-  const scope = useProperty(can('pms.property.view'));
-  const problem = useScopeProblem(scope);
-  const { property, loading, error } = scope;
+  const { propertyId, error } = useWorkplace();
 
   return {
-    filters: { ...filters, propertyId: property?.id ?? '' },
-    ready: Boolean(property),
-    scopeError: property || loading ? null : (error ?? { message: problem.title }),
+    filters: { ...filters, propertyId: propertyId ?? '' },
+    ready: Boolean(propertyId),
+    scopeError: error,
   };
 };
 
