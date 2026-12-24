@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { changeOf, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
+import { changeOf, keyedTender, leftToPay, owedOf } from '@/restaurant/utils/pay.ts';
 
 const open = { folioId: null, reservationId: null, due: 50_000, balance: null };
 
@@ -62,5 +62,28 @@ describe('the change to give back', () => {
         { amount: 1_000, given: 1_500 },
       ]),
     ).toBe(10_500);
+  });
+});
+
+describe('the amount on the keypad', () => {
+  it('pays what is left when nothing is typed', () => {
+    expect(keyedTender('', 'card', 2_350_000, 'MNT')).toEqual({
+      amount: 2_350_000,
+      given: 2_350_000,
+      tooMuch: false,
+    });
+  });
+
+  it('pays 23 500 of 50 000 cash, the rest is change', () => {
+    expect(keyedTender('50000', 'cash', 2_350_000, 'MNT')).toEqual({
+      amount: 2_350_000,
+      given: 5_000_000,
+      tooMuch: false,
+    });
+  });
+
+  it('pays part by card, and refuses a card for more than is left', () => {
+    expect(keyedTender('10000', 'card', 2_350_000, 'MNT').amount).toBe(1_000_000);
+    expect(keyedTender('30000', 'card', 2_350_000, 'MNT').tooMuch).toBe(true);
   });
 });

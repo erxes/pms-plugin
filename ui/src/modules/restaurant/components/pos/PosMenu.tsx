@@ -116,12 +116,10 @@ const orderCounts = (lines: CheckLine[]) => {
 
 export const PosMenu = ({
   outletId,
-  disabled,
   lines,
   onPick,
 }: {
   outletId: string;
-  disabled: boolean;
   lines: CheckLine[];
   onPick: (item: OutletItem) => void;
 }) => {
@@ -147,7 +145,7 @@ export const PosMenu = ({
   for (const item of items) counts.set(sectionOf(item), (counts.get(sectionOf(item)) ?? 0) + 1);
 
   const enter = () => {
-    if (disabled || !words) return;
+    if (!words) return;
 
     const exact = shown.filter((item) => item.name.toLocaleLowerCase() === words);
     const [only, other] = exact.length ? exact : shown;
@@ -176,13 +174,12 @@ export const PosMenu = ({
         />
       )}
       {shown.length ? (
-        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-3 overflow-y-auto sm:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5">
+        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-2 overflow-y-auto sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6">
           {shown.map((item) => (
             <MenuTile
               key={item.id}
               item={item}
               ordered={ordered.get(item.id)}
-              disabled={disabled}
               onPick={() => onPick(item)}
             />
           ))}

@@ -18,12 +18,16 @@ export const CHECK_STATUSES = ['open', 'closed', 'voided'] as const;
 
 export const DISCOUNT_KINDS = ['percent', 'amount'] as const;
 
+/** Where the food goes: eaten at the outlet, taken away, or sent to a guest's room. */
+export const ORDER_TYPES = ['dine_in', 'takeaway', 'room_service'] as const;
+
 /**
  * A table's bill at an outlet. It closes on a folio: the in-house guest's (`reservationId`) or a
  * walk-in folio of its own, which takes the payment. `tableName` is the table's name when the
  * check sat there, kept when the table is renamed or removed. A room-service check sits at no
  * table: `roomReservationId` is the in-house guest it goes to, whose room it charges unless they
- * pay. A discount is a percent of the lines or an amount off them, before tax.
+ * pay. `orderType` says whether it is eaten in, taken away or sent to a room. A discount is a
+ * percent of the lines or an amount off them, before tax.
  */
 export const checks = table(
   'checks',
@@ -36,6 +40,7 @@ export const checks = table(
     tableName: text().notNull().default(''),
     covers: integer(),
     roomReservationId: text(),
+    orderType: text({ enum: ORDER_TYPES }).notNull().default('dine_in'),
     discountKind: text({ enum: DISCOUNT_KINDS }),
     discountValue: integer().notNull().default(0),
     approvedReduction: money().notNull().default(0),

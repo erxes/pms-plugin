@@ -100,6 +100,16 @@ export const pickDays = async (page: Page, trigger: Locator, ...days: string[]) 
 export const detailOf = (page: Page) =>
   page.getByRole('tabpanel').filter({ has: page.getByRole('heading', { level: 2 }) });
 
+/** Shows the POS floor as its drawn plan, through the floor's Display menu. */
+export const showFloorPlan = async (page: Page) => {
+  await page.getByRole('button', { name: 'Харагдац', exact: true }).click();
+  const plan = page.getByRole('button', { name: 'Танхимын зураг', exact: true });
+
+  if ((await plan.getAttribute('aria-pressed')) !== 'true') await plan.click();
+
+  await page.keyboard.press('Escape');
+};
+
 /** Clicks `button` and waits until the plugin has saved what the form sent to `procedure`. */
 export const saves = async (page: Page, procedure: string, button: Locator) => {
   const [response] = await Promise.all([

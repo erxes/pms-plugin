@@ -1,5 +1,5 @@
 import { dayIn } from '@pms/api/dates';
-import { saves } from './desk.ts';
+import { saves, showFloorPlan } from './desk.ts';
 import { expect, test } from './fixtures.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
@@ -34,7 +34,8 @@ test('a host books a table, the floor shows it, and the guests are seated from t
   });
 
   // The floor marks the table booked within the hour, for whom.
-  await page.goto(`/pms/pos?property=${hotel.property.id}&posView=tables&floor=plan`);
+  await page.goto(`/pms/pos?property=${hotel.property.id}&pane=tables`);
+  await showFloorPlan(page);
   await expect(page.getByRole('button', { name: /^7: .*Болд/ })).toBeVisible();
 
   // The booking's own day: twenty minutes from now may already be tomorrow at the hotel.

@@ -1,26 +1,17 @@
-import {
-  IconCashRegister,
-  IconChevronDown,
-  IconChevronUp,
-  IconListDetails,
-  IconPlus,
-} from '@tabler/icons-react';
+import { IconCashRegister, IconChevronDown, IconChevronUp } from '@tabler/icons-react';
 import { useIsMutating, useMutation } from '@tanstack/react-query';
-import { Button, Skeleton, cn } from 'erxes-ui';
-import { useState } from 'react';
+import { Skeleton, cn } from 'erxes-ui';
+import { useCallback, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
 import { Money } from '~/components/Cells.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import { useAccess } from '~/lib/access.tsx';
 import { useAfterChange } from '~/lib/mutate.ts';
 import { orpc } from '~/orpc.ts';
+import { useAddDish } from '@/restaurant/hooks/useCheckLines.ts';
 import { useCheck } from '@/restaurant/hooks/useRestaurant.ts';
-import type { CheckRecord, Outlet } from '@/restaurant/types.ts';
-import { NoOrdering } from '@/restaurant/components/CheckLines.tsx';
-import { PosMenu } from './PosMenu.tsx';
+import type { CheckRecord, Outlet, OutletItem } from '@/restaurant/types.ts';
 import { PosTicket } from './PosTicket.tsx';
-import { RoomOrderButton } from './QuickOrders.tsx';
 
 const MobileCheck = ({
   check,
@@ -67,155 +58,142 @@ const StartCheck = () => {
   );
 };
 
-const useRegisterCheck = (outletId: string, checkId: string, onPick: (id: string) => void) => {
-  const check = useCheck(checkId);
+/** Taps made while a check opens, and the check once it exists. */
+type Waiting = { items: OutletItem[]; openedId?: string };
 
-  const starting = useMutation(
-    orpc.check.open.mutationOptions(useAfterChange(({ id }) => onPick(id))),
+/**
+ * The check on the till and a tap on the menu. A tap shows on the check at once; a tap with no
+ * check open opens one first, and the taps made while it opens follow it there. They wait until
+ * the till shows the new check, so they run in its queue with every later tap, in order.
+ */
+export const useRegisterCheck = (
+  outletId: string,
+  checkId: string,
+  onPick: (id: string) => void,
+) => {
+  const check = useCheck(checkId);
+  const waiting = useRef<Waiting>(undefined);
+  const starting = useMutation(orpc.check.open.mutationOptions(useAfterChange()));
+  const { mutate: addDish } = useAddDish(checkId);
+
+  const flush = useCallback(
+    (id: string) => {
+      const queued = waiting.current;
+
+      if (!id || queued?.openedId !== id) return;
+
+      waiting.current = undefined;
+
+      for (const item of queued.items) addDish({ checkId: id, item });
+    },
+    [addDish],
   );
 
-  const add = useMutation(orpc.check.addLine.mutationOptions(useAfterChange()));
-  const busy = useIsMutating({ mutationKey: orpc.check.key() }) > 0;
+  useEffect(() => flush(checkId), [checkId, flush]);
 
   return {
     check,
-    busy,
-    addItem: (itemId: string) => {
-      if (busy) return;
-
+    /** A change still on its way holds back sending and paying, whose totals would be stale. */
+    busy: useIsMutating({ mutationKey: orpc.check.key() }) > 0,
+    addItem: (item: OutletItem) => {
       if (checkId) {
-        add.mutate({ checkId, itemId });
+        flush(checkId);
+        addDish({ checkId, item });
 
         return;
       }
 
+      if (waiting.current && !waiting.current.openedId) {
+        waiting.current.items.push(item);
+
+        return;
+      }
+
+      const queued: Waiting = { items: [item] };
+
+      waiting.current = queued;
       starting.mutate(
         { outletId, tableId: null, covers: null },
         {
-          onSuccess: ({ id }) => add.mutate({ checkId: id, itemId }),
+          onSuccess: ({ id }) => {
+            // Marked before the till shows the check, so its first render finds the taps.
+            queued.openedId = id;
+            onPick(id);
+          },
+          onError: () => {
+            if (waiting.current === queued) waiting.current = undefined;
+          },
         },
       );
     },
   };
 };
 
-const RegisterBar = ({
-  outlet,
-  checkId,
-  busy,
-  paying,
-  onTables,
-  onNew,
-  onPick,
-}: {
+interface CheckSideProps {
   outlet: Outlet;
   checkId: string;
+  check: ReturnType<typeof useCheck>;
+  active: CheckRecord | undefined;
+  expanded: boolean;
   busy: boolean;
-  paying: boolean;
-  onTables: () => void;
-  onNew: () => void;
-  onPick: (id: string) => void;
-}) => {
-  const { t } = useTranslation('pms');
-
-  return (
-    <div className="flex flex-wrap items-center gap-2 border-b px-3 py-2 sm:px-4">
-      <Button variant="outline" onClick={onTables} disabled={paying || busy}>
-        <IconListDetails />
-        {t('pos-tables-checks', 'Tables and open checks')}
-      </Button>
-      <RoomOrderButton outlet={outlet} disabled={paying || busy} onPick={onPick} />
-      {checkId && !paying && (
-        <Button variant="ghost" className="ms-auto" onClick={onNew} disabled={busy}>
-          <IconPlus />
-          {t('pos-new-check', 'New check')}
-        </Button>
-      )}
-    </div>
-  );
-};
-
-interface RegisterProps {
-  outlet: Outlet;
-  checkId: string;
+  onPay: () => void;
+  onExpand: (expanded: boolean) => void;
   onPick: (id: string) => void;
   onNew: () => void;
-  onTables: () => void;
 }
 
-export const PosRegister = ({ outlet, checkId, onPick, onNew, onTables }: RegisterProps) => {
+/** The check beside the floor or the menu: its lines, totals, kitchen and payment. */
+export const CheckSide = ({
+  outlet,
+  checkId,
+  check,
+  active,
+  expanded,
+  busy,
+  onPay,
+  onExpand,
+  onPick,
+  onNew,
+}: CheckSideProps) => {
   const { t } = useTranslation('pms');
-  const { can, readOnly } = useAccess();
-  const { check, busy, addItem } = useRegisterCheck(outlet.id, checkId, onPick);
-  const [open, setOpen] = useState(false);
-  const [paying, setPaying] = useState(false);
-  const active = check.data?.outletId === outlet.id ? check.data : undefined;
-  const canOrder = !readOnly && can('pms.check.work') && (!checkId || active?.status === 'open');
 
   const reset = () => {
-    setPaying(false);
-    setOpen(false);
+    onExpand(false);
     onNew();
   };
 
   return (
-    <>
-      <RegisterBar
-        outlet={outlet}
-        checkId={checkId}
-        busy={busy}
-        paying={paying}
-        onTables={onTables}
-        onNew={reset}
-        onPick={onPick}
+    <aside
+      aria-label={t('Check')}
+      className={cn(
+        'flex min-h-0 flex-col border-t bg-background lg:w-96 lg:flex-none lg:border-s lg:border-t-0 xl:w-112',
+        expanded ? 'flex-1' : 'shrink-0',
+      )}
+    >
+      <MobileCheck
+        check={active}
+        currency={outlet.currency}
+        expanded={expanded}
+        onToggle={() => onExpand(!expanded)}
       />
-      <ErrorText error={check.error} />
-      <div className="flex min-h-0 flex-1 flex-col overflow-hidden lg:flex-row">
-        <div className={cn('min-h-0 min-w-0 flex-1 flex-col', open ? 'hidden lg:flex' : 'flex')}>
-          {canOrder ? (
-            <PosMenu
-              outletId={outlet.id}
-              disabled={paying || busy}
-              lines={active?.lines ?? []}
-              onPick={({ id }) => addItem(id)}
-            />
-          ) : (
-            active && <NoOrdering open={active.status === 'open'} />
-          )}
-        </div>
-        <aside
-          aria-label={t('Check')}
-          className={cn(
-            'flex min-h-0 flex-col border-t bg-background lg:w-96 lg:flex-none lg:border-s lg:border-t-0 xl:w-112',
-            open ? 'flex-1' : 'shrink-0',
-          )}
-        >
-          <MobileCheck
+      <div className={cn('min-h-0 flex-1 flex-col', expanded ? 'flex' : 'hidden lg:flex')}>
+        <ErrorText error={check.error} />
+        {active ? (
+          <PosTicket
+            key={active.id}
             check={active}
-            currency={outlet.currency}
-            expanded={open}
-            onToggle={() => setOpen((current) => !current)}
+            quickNotes={outlet.quickNotes}
+            busy={busy}
+            onPay={onPay}
+            onSplit={onPick}
+            onDone={reset}
           />
-          <div className={cn('min-h-0 flex-1 flex-col', open ? 'flex' : 'hidden lg:flex')}>
-            {active ? (
-              <PosTicket
-                key={active.id}
-                check={active}
-                quickNotes={outlet.quickNotes}
-                busy={busy}
-                paying={paying}
-                onPaying={setPaying}
-                onSplit={onPick}
-                onDone={reset}
-              />
-            ) : checkId && check.isPending ? (
-              <Skeleton className="m-3 h-32" />
-            ) : (
-              <StartCheck />
-            )}
-          </div>
-        </aside>
+        ) : checkId && check.isPending ? (
+          <Skeleton className="m-3 h-32" />
+        ) : (
+          <StartCheck />
+        )}
       </div>
-    </>
+    </aside>
   );
 };

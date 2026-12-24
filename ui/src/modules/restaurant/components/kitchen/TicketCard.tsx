@@ -1,10 +1,11 @@
 import { TZDate } from '@date-fns/tz';
-import { IconUsers } from '@tabler/icons-react';
-import { Button, Checkbox, useFormat } from 'erxes-ui';
+import { IconAlertTriangle, IconClock, IconUsers } from '@tabler/icons-react';
+import { Button, Checkbox, cn, useFormat } from 'erxes-ui';
+import { Section } from '~/components/Section.tsx';
 import { useTranslation } from 'react-i18next';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { KitchenTicket } from '@/restaurant/types.ts';
-import { lateAfter } from '@/restaurant/utils/tickets.ts';
+import { lateAfter, type WaitTone, waitTone } from '@/restaurant/utils/tickets.ts';
 
 type Line = KitchenTicket['lines'][number];
 
@@ -22,25 +23,11 @@ export const useTicketPlace = () => {
 /** The minutes since the ticket went to the kitchen. */
 export const waitedOf = (ticket: KitchenTicket, now: Date) => minutesSince(ticket.sentAt, now);
 
-type Tone = 'fresh' | 'close' | 'late';
+/** Plain, amber from ten minutes, red from twenty (or the slowest dish's time when longer). */
+const toneOf = (ticket: KitchenTicket, now: Date): WaitTone =>
+  waitTone(waitedOf(ticket, now), lateAfter(ticket.lines));
 
-/** Fresh, close to its time (three quarters of it) or late. */
-export const toneOf = (ticket: KitchenTicket, now: Date): Tone => {
-  const waited = waitedOf(ticket, now);
-  const limit = lateAfter(ticket.lines);
-
-  if (waited >= limit) return 'late';
-
-  return waited >= limit * 0.75 ? 'close' : 'fresh';
-};
-
-const STRIPES: Record<Tone, string> = {
-  fresh: 'border-t-border',
-  close: 'border-t-warning',
-  late: 'border-t-destructive',
-};
-
-const BADGES: Record<Tone, string> = {
+const BADGES: Record<WaitTone, string> = {
   fresh: 'bg-muted text-muted-foreground',
   close: 'bg-warning/15 text-warning-text',
   late: 'bg-destructive/10 text-destructive',
@@ -87,41 +74,43 @@ const LineRow = ({
 
 type Mark = (lineIds: string[], status: 'sent' | 'ready' | 'served') => void;
 
-const Heading = ({
-  ticket,
-  now,
-  timezone,
-}: {
-  ticket: KitchenTicket;
-  now: Date;
-  timezone: string;
-}) => {
-  const format = useFormat();
+/** The ticket's minutes: a late one also says so and shows a warning, not only its colour. */
+const WaitBadge = ({ ticket, now }: { ticket: KitchenTicket; now: Date }) => {
+  const { t } = useTranslation('pms');
   const wait = useWaitText();
-  const place = useTicketPlace();
+  const tone = toneOf(ticket, now);
+  const Icon = tone === 'late' ? IconAlertTriangle : IconClock;
+
+  return (
+    <span
+      className={cn(
+        'flex flex-none items-center gap-1 rounded-md px-2 py-0.5 text-sm font-semibold tabular-nums',
+        BADGES[tone],
+      )}
+    >
+      <Icon className="size-3.5" aria-hidden />
+      {tone === 'late' && <span className="sr-only">{t('Overdue')}</span>}
+      {wait(waitedOf(ticket, now))}
+    </span>
+  );
+};
+
+/** When the ticket went to the kitchen, its check's number when it has a place, and covers. */
+const Sent = ({ ticket, timezone }: { ticket: KitchenTicket; timezone: string }) => {
+  const format = useFormat();
   const sentAt = new TZDate(new Date(ticket.sentAt).getTime(), timezone);
 
   return (
-    <header className="flex items-start justify-between gap-2 border-b px-3 py-2">
-      <div className="min-w-0">
-        <h2 className="text-sm font-semibold wrap-anywhere">{place(ticket)}</h2>
-        <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
-          {(ticket.tableName || ticket.roomNumber) && <span>{ticket.number}</span>}
-          <time dateTime={sentAt.toISOString()}>{format.time(sentAt)}</time>
-          {ticket.covers && (
-            <span className="flex items-center gap-0.5">
-              <IconUsers className="size-3" aria-hidden />
-              {ticket.covers}
-            </span>
-          )}
-        </p>
-      </div>
-      <span
-        className={`flex-none rounded-sm px-1.5 text-xs font-semibold tabular-nums ${BADGES[toneOf(ticket, now)]}`}
-      >
-        {wait(waitedOf(ticket, now))}
-      </span>
-    </header>
+    <span className="flex flex-wrap items-center gap-x-2 text-xs">
+      {(ticket.tableName || ticket.roomNumber) && <span>{ticket.number}</span>}
+      <time dateTime={sentAt.toISOString()}>{format.time(sentAt)}</time>
+      {ticket.covers && (
+        <span className="flex items-center gap-0.5">
+          <IconUsers className="size-3" aria-hidden />
+          {ticket.covers}
+        </span>
+      )}
+    </span>
   );
 };
 
@@ -167,7 +156,7 @@ const Bump = ({ ticket, busy, onMark }: { ticket: KitchenTicket; busy: boolean; 
 
 /**
  * One send of a table to the kitchen: tick a dish when it is cooked, then hand the ticket over.
- * Its top edge and its minutes warm as the wait nears its slowest dish's time.
+ * Its minutes turn amber at ten and red once the wait passes twenty or its slowest dish's time.
  */
 export const TicketCard = ({
   ticket,
@@ -183,24 +172,31 @@ export const TicketCard = ({
   canWork: boolean;
   busy: boolean;
   onMark: Mark;
-}) => (
-  <article
-    aria-label={ticket.tableName || ticket.number}
-    className={`flex flex-col overflow-hidden rounded-lg border border-t-4 bg-background shadow-xs ${STRIPES[toneOf(ticket, now)]}`}
-  >
-    <Heading ticket={ticket} now={now} timezone={timezone} />
-    <ul className="flex flex-1 flex-col py-1">
-      {ticket.lines.map((line) => (
-        <LineRow
-          key={line.id}
-          line={line}
-          busy={busy}
-          onToggle={
-            canWork ? () => onMark([line.id], line.status === 'ready' ? 'sent' : 'ready') : null
-          }
-        />
-      ))}
-    </ul>
-    {canWork && <Bump ticket={ticket} busy={busy} onMark={onMark} />}
-  </article>
-);
+}) => {
+  const place = useTicketPlace();
+
+  return (
+    <article aria-label={ticket.tableName || ticket.number} className="min-w-0">
+      <Section
+        title={place(ticket)}
+        description={<Sent ticket={ticket} timezone={timezone} />}
+        actions={<WaitBadge ticket={ticket} now={now} />}
+        className="flex h-full flex-col"
+      >
+        <ul className="flex flex-1 flex-col py-1">
+          {ticket.lines.map((line) => (
+            <LineRow
+              key={line.id}
+              line={line}
+              busy={busy}
+              onToggle={
+                canWork ? () => onMark([line.id], line.status === 'ready' ? 'sent' : 'ready') : null
+              }
+            />
+          ))}
+        </ul>
+        {canWork && <Bump ticket={ticket} busy={busy} onMark={onMark} />}
+      </Section>
+    </article>
+  );
+};

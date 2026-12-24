@@ -512,6 +512,13 @@
       "when": 1798089829406,
       "tag": "0072_payment_refunded_at",
       "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1798092542193,
+      "tag": "0073_check_order_type",
+      "breakpoints": true
     }
   ]
 }

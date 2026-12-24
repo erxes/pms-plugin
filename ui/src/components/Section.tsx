@@ -1,23 +1,26 @@
-import { Card } from 'erxes-ui';
+import { Card, cn } from 'erxes-ui';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
 /**
  * A titled part of a page: a card with its title, one line on what it holds and its buttons.
  * The body runs edge to edge, so a list's rules meet the card; give figures or text their own padding.
+ * `className` lays the card out in its place, such as a column that fills a grid cell.
  */
 export const Section = ({
   title,
   description,
   actions,
+  className,
   children,
 }: {
   title: string;
   description?: ReactNode;
   actions?: ReactNode;
+  className?: string;
   children: ReactNode;
 }) => (
-  <Card className="min-w-0 overflow-hidden">
+  <Card className={cn('min-w-0 overflow-hidden', className)}>
     <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
       <div className="flex min-w-0 flex-col gap-0.5">
         <h2 className="text-base font-semibold wrap-break-word">{title}</h2>

@@ -213,4 +213,38 @@ describe('checks', () => {
       code: 'WRONG_STATUS',
     });
   });
+  it('records whether a check is eaten in, taken away or sent to a room', async () => {
+    const { client, place, outlet, reservation } = await restaurant();
+    const [table] = await client.outlet.addTables({ outletId: outlet.id, names: ['7'] });
+    const atTable = await client.check.open({ outletId: outlet.id, tableId: table?.id ?? '' });
+
+    const toRoom = await client.check.open({
+      outletId: outlet.id,
+      roomReservationId: reservation.id,
+    });
+
+    expect(atTable.orderType).toBe('dine_in');
+    expect(toRoom.orderType).toBe('room_service');
+
+    await client.check.update({ id: atTable.id, orderType: 'takeaway' });
+
+    await expect(client.check.get({ id: atTable.id })).resolves.toMatchObject({
+      orderType: 'takeaway',
+    });
+    await expect(
+      client.check.update({ id: toRoom.id, orderType: 'dine_in' }),
+    ).rejects.toMatchObject({ code: 'ROOM_SERVICE_ORDER' });
+
+    const { items } = await client.check.list({
+      propertyId: place.property.id,
+      outletId: outlet.id,
+    });
+
+    expect(items.map(({ id, orderType }) => ({ id, orderType }))).toEqual(
+      expect.arrayContaining([
+        { id: atTable.id, orderType: 'takeaway' },
+        { id: toRoom.id, orderType: 'room_service' },
+      ]),
+    );
+  });
 });

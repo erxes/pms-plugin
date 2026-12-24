@@ -135,6 +135,7 @@ export const ERRORS = {
   GROUP_CHECKED_IN: { status: 409 },
   GROUP_SIZE: { status: 400 },
   QUANTITY_WITH_ROOM: { status: 400 },
+  ROOM_SERVICE_ORDER: { status: 409 },
   HOLD_DEADLINE: { status: 400 },
   GROUP_SHORT: {
     status: 409,

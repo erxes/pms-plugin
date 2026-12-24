@@ -248,6 +248,8 @@ from core's plan with `access`.
   (`pms.kitchen.work`); billing serves what never went to the kitchen. A line stays on the screen
   until it is served, even once its check is paid; a voided check leaves it. What was handed over
   in the last hour is listed (`kitchen.served`), and a line served by mistake goes back to `ready`.
+  A ticket's wait turns amber at 10 minutes and red, with a warning icon, at 20 or at its slowest
+  dish's prep time when that is longer, so a slow dish is not called late before it can be ready.
 - **Tables stand on a hall's floor plan.** An outlet's halls (`pms_outlet_halls`) are rooms drawn
   from above in grid units: walls corner by corner, doors, furniture and zones. `outlet.saveHall`
   saves a plan whole, tables with it, and refuses one made from an older plan (`PLAN_CHANGED`); a

@@ -7,12 +7,13 @@ import type { Tx } from '#/db/client.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { customers } from '#/db/schema/customers.ts';
 import { properties, rooms } from '#/db/schema/property.ts';
-import { CHECK_STATUSES, checks } from '#/db/schema/checks.ts';
+import { CHECK_STATUSES, checks, ORDER_TYPES } from '#/db/schema/checks.ts';
 import { needs, reads, writes } from '#/orpc.ts';
 import { type FilterFields, Narrow, narrowed } from '#/modules/listFilter.ts';
 import { inHouseFor } from '#/modules/services/queries/stays.ts';
 import { totalOf } from '#/modules/folios/services/balances.ts';
 import { loadProperty, rulesFor } from '#/modules/properties/procedures/properties.ts';
+import { fail } from '#/lib/errors.ts';
 import { Id } from '#/lib/validation.ts';
 import { firstPageTotal, Page, pageOf, pageOutput } from '#/lib/pagination.ts';
 import {
@@ -195,23 +196,34 @@ const open = writes(PERMISSIONS.checkWork)
 /** Moves a check to another table of its outlet, or none, or changes how many sit at it. */
 const update = writes(PERMISSIONS.checkWork)
   .use(ofRecord('check'))
-  .route({ summary: 'Move a check to another table or change how many sit at it' })
+  .route({
+    summary: 'Move a check to another table, change how many sit at it or whether it is taken away',
+  })
   .input(
-    Within.extend({ id: Id, tableId: Id.nullable().optional(), covers: Covers.optional() }).refine(
-      (input) => input.tableId !== undefined || input.covers !== undefined,
-      {
-        message: 'Change at least one field',
-      },
+    Within.extend({
+      id: Id,
+      tableId: Id.nullable().optional(),
+      covers: Covers.optional(),
+      orderType: z.enum(ORDER_TYPES).exclude(['room_service']).optional(),
+    }).refine(
+      (input) =>
+        input.tableId !== undefined || input.covers !== undefined || input.orderType !== undefined,
+      { message: 'Change at least one field' },
     ),
   )
   .output(Check)
-  .handler(async ({ input: { id, tableId, covers }, context: { tx } }) => {
+  .handler(async ({ input: { id, tableId, covers, orderType }, context: { tx } }) => {
     const check = await lockOpenCheck(tx, id);
+
+    // A room-service check goes to its guest's room; it is not eaten in or taken away.
+    if (orderType && check.roomReservationId)
+      throw fail('ROOM_SERVICE_ORDER', 'A room-service check goes to its room');
 
     await tx
       .update(checks)
       .set({
         covers,
+        orderType,
         ...(tableId === undefined ? {} : await tableAt(tx, check.outletId, tableId)),
       })
       .where(eq(checks.id, id));
