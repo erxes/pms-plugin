@@ -52,7 +52,7 @@ const NightCell = ({ night, tonight }: { night: SellNight; tonight: boolean }) =
     >
       <span className="sr-only">{left}</span>
       {tonight && (
-        <span aria-hidden className="font-medium wrap-anywhere">
+        <span aria-hidden className="font-medium">
           {t('Tonight')}
         </span>
       )}
@@ -95,7 +95,7 @@ const TypeRow = ({ row }: { row: SellRow }) => {
           </span>
         </span>
       </div>
-      <ol className="grid grid-cols-14 gap-0.5">
+      <ol className="grid grid-cols-7 gap-0.5 @xl:grid-cols-14">
         {row.nights.map((night, index) => (
           <NightCell key={night.night} night={night} tonight={index === 0} />
         ))}
