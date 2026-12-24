@@ -1,4 +1,5 @@
 import { expect, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 
 test('a menu manager reads hall translations but cannot change them', async ({
   api,
@@ -18,25 +19,14 @@ test('a menu manager reads hall translations but cannot change them', async ({
 
   await pms.outlet.updateHall({ id, translations });
 
-  const role = await api.roles.create({
-    name: `Menu manager ${hotel.property.code}`,
-    permissions: ['pms.property.view', 'pms.outlet.manage'],
-  });
-
-  const email = `hall-${hotel.property.code}@e2e.test`;
-  const password = 'Hall-view-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: role.key,
-    password,
-    fullName: 'Рестораны менежер',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Рестораны менежер',
+      permissions: ['pms.property.view', 'pms.outlet.manage'],
+    },
+  );
   await page.goto(`/pms/floor-plans/${id}`);
   await page.getByRole('tab', { name: 'Орчуулга', exact: true }).click();
 

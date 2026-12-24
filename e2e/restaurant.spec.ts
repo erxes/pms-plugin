@@ -2,6 +2,7 @@ import type { Client } from '@pms/api';
 import type { Locator } from '@playwright/test';
 import { book, detailOf, saves, statusIs } from './desk.ts';
 import { expect, type Hotel, pluginClient, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 
 /** The hotel's restaurant with two dishes on its menu, priced in tögrög. */
@@ -178,25 +179,14 @@ test('a member who only views checks cannot open one', async ({
 
   await pms.check.open({ outletId: outlet.id, tableId: table?.id ?? null });
 
-  const role = await api.roles.create({
-    name: `Check viewer ${hotel.property.code}`,
-    permissions: ['pms.property.view', 'pms.check.view'],
-  });
-
-  const email = `checks-${hotel.property.code.toLowerCase()}@e2e.test`;
-  const password = 'Check-view-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: role.key,
-    password,
-    fullName: 'Ресторан харагч',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Ресторан харагч',
+      permissions: ['pms.property.view', 'pms.check.view'],
+    },
+  );
 
   const viewer = await pluginClient(page.request, baseURL, pluginURL);
 

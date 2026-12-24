@@ -14,6 +14,7 @@ import {
   useEbarimt,
 } from './ebarimt.ts';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectCutOff, expectMongolian } from './screenChecks.ts';
 
@@ -201,21 +202,15 @@ test('a member who may not take payments prints an issued eBarimt and gets no Is
     posApi.refuse(CORE_SAYS);
     await pms.payment.record({ folioId: folio.id, method: 'card', amount: 10_000_00 });
 
-    const code = `${hotel.property.code}-ebarimt`.toLowerCase();
-    const email = `viewer-${code}@e2e.test`;
-    const password = 'Role-scoped-test-1';
-
-    const role = await api.roles.create({
-      name: `Folio viewer ${code}`,
-      permissions: ['team.view', 'pms.property.view', 'pms.reservation.view', 'pms.folio.view'],
-    });
-
-    const member = await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
-
-    await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-    await api.auth.signOut();
-    await api.auth.signIn({ email, password });
-    await api.auth.onboarded({ language: 'mn' });
+    await signInAsMember(
+      { api, pms },
+      {
+        propertyId: hotel.property.id,
+        fullName: 'Ажилтан',
+        core: ['team.view'],
+        permissions: ['pms.property.view', 'pms.reservation.view', 'pms.folio.view'],
+      },
+    );
 
     const prints = await catchPrints(page);
     const payments = await openPayments(page, reservation.id);

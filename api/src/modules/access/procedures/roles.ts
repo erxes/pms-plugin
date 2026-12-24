@@ -8,7 +8,7 @@ import { fail, found } from '#/lib/errors.ts';
 import { changesSomething, Id, Name, NOTHING_TO_CHANGE, Text } from '#/lib/validation.ts';
 import { reads, writes } from '#/orpc.ts';
 import { acrossProperties } from '../scope.ts';
-import { assertGrantable, assertNotOwnRole } from '../services/grants.ts';
+import { assertGrantable, assertMayAdd, assertNotOwnRole } from '../services/grants.ts';
 
 /** Every PMS action a role may grant: all but where a member works, which is their staff row's. */
 const ACTIONS = Object.values(PERMISSIONS).filter((action) => action !== PERMISSIONS.propertyAll);
@@ -119,9 +119,11 @@ const update = writes(PERMISSIONS.propertyManage)
 
     await assertNotOwnRole(tx, member, id);
 
-    // What the role already grants may stay; only what is added must be the member's own.
-    assertGrantable(
+    // What the role already grants may stay; only what is added must be the member's to give.
+    await assertMayAdd(
+      tx,
       member,
+      id,
       (changes.permissions ?? []).filter((action) => !before.permissions.includes(action)),
     );
 

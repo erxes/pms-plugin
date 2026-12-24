@@ -8,6 +8,7 @@ import { folioPayments, folios } from '#/db/schema/folios.ts';
 import { recordAudit } from '#/db/outbox.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { fromCore } from '#/lib/coreErrors.ts';
+import { ofCheckOr, rightOrCheckPay } from '#/modules/access/checkFolio.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { callsCore, reads, readsCore } from '#/orpc.ts';
 import { Id } from '#/lib/validation.ts';
@@ -44,8 +45,9 @@ const Receipt = z.object({
 });
 
 /** The folio's receipts, newest first: the active one has no `inactiveAt`. */
-const list = readsCore(PERMISSIONS.folioView)
+const list = readsCore(rightOrCheckPay(PERMISSIONS.folioView))
   .use(ofRecord('folio', 'folioId'))
+  .use(ofCheckOr(PERMISSIONS.folioView, 'folio', 'folioId'))
   .route({
     summary:
       "List a folio's eBarimt tax receipts from core, newest first; the active one has no inactiveAt",
@@ -102,8 +104,9 @@ const setBuyer = callsCore(PERMISSIONS.paymentManage)
  * desk. Core sends it from a job; `requestedAt` is when it was asked, so a failed try made
  * before then is one this replaces. Payments taken at the desk also wait from then.
  */
-const resend = callsCore(PERMISSIONS.paymentManage)
+const resend = callsCore(rightOrCheckPay(PERMISSIONS.paymentManage))
   .use(ofRecord('payment', 'paymentId'))
+  .use(ofCheckOr(PERMISSIONS.paymentManage, 'payment', 'paymentId'))
   .route({
     summary: "Send a payment's failed eBarimt receipt to the tax service again through core",
   })
@@ -133,8 +136,9 @@ const resend = callsCore(PERMISSIONS.paymentManage)
  * Where each of a folio's payments is with its eBarimt receipt, from PMS alone, and the server's
  * time: read again while a receipt is on its way, as `folio.get` is too much to read that often.
  */
-const states = reads(PERMISSIONS.folioView)
+const states = reads(rightOrCheckPay(PERMISSIONS.folioView))
   .use(ofRecord('folio', 'folioId'))
+  .use(ofCheckOr(PERMISSIONS.folioView, 'folio', 'folioId'))
   .route({
     summary:
       "Get where each of a folio's payments is with its eBarimt receipt, from PMS, and the server time",
@@ -181,8 +185,9 @@ const states = reads(PERMISSIONS.folioView)
  * Whether core issues the eBarimt of the folio's gateway payments once paid: a tögrög folio
  * whose property's config, else the organisation's default, is on. Otherwise none comes.
  */
-const issuer = readsCore(PERMISSIONS.folioView)
+const issuer = readsCore(rightOrCheckPay(PERMISSIONS.folioView))
   .use(ofRecord('folio', 'folioId'))
+  .use(ofCheckOr(PERMISSIONS.folioView, 'folio', 'folioId'))
   .route({
     summary:
       "Get whether core issues eBarimt receipts for a folio's payments: an active eBarimt config and tögrög",
@@ -231,8 +236,9 @@ const assertOnFolio = async (
 };
 
 /** An issued receipt as a whole HTML page, in the organisation's print template. */
-const print = readsCore(PERMISSIONS.folioView)
+const print = readsCore(rightOrCheckPay(PERMISSIONS.folioView))
   .use(ofRecord('folio', 'folioId'))
+  .use(ofCheckOr(PERMISSIONS.folioView, 'folio', 'folioId'))
   .route({
     summary:
       "Get one of a folio's issued eBarimt receipts as a full HTML page in the organisation's print template",
@@ -281,8 +287,9 @@ const email = callsCore(PERMISSIONS.paymentManage)
  * brought in step with what its payments still hold, as after a refund core missed, even when the
  * payment itself was refunded or removed. A receipt in step is kept, so asking twice is safe.
  */
-const issue = callsCore(PERMISSIONS.paymentManage)
+const issue = callsCore(rightOrCheckPay(PERMISSIONS.paymentManage))
   .use(ofRecord('payment', 'paymentId'))
+  .use(ofCheckOr(PERMISSIONS.paymentManage, 'payment', 'paymentId'))
   .route({
     summary:
       'Issue the eBarimt receipt of a cash, card or bank transfer payment through core, once',

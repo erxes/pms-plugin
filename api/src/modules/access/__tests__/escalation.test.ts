@@ -136,6 +136,55 @@ describe('granting no more than one holds', () => {
     await expect(give([])).rejects.toMatchObject({ code: 'NOT_IN_OUTLET' });
   });
 
+  it('lets a manager narrow where a member works, whatever their role grants', async () => {
+    const { owner, manager, propertyId } = await hotelWithManager();
+    const cashier = (await owner.role.list()).items.find((role) => role.presetKey === 'cashier');
+    const bar = await owner.outlet.create({ propertyId, name: 'Бар' });
+    const grill = await owner.outlet.create({ propertyId, name: 'Грилл' });
+
+    await owner.staff.assign({ userId: 'clerk', propertyId: null, roleId: cashier?.id });
+
+    const work = (outletIds: string[], at: string | null = propertyId) =>
+      manager.staff.assign({ userId: 'clerk', propertyId: at, outletIds });
+
+    await expect(work([])).resolves.toMatchObject({ propertyId, outletIds: [] });
+    await expect(work([bar.id, grill.id])).resolves.toMatchObject({ roleId: cashier?.id });
+    await expect(work([bar.id])).resolves.toMatchObject({ outletIds: [bar.id] });
+
+    // Back to more outlets, another outlet or every property is a grant.
+    await expect(work([bar.id, grill.id])).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(work([grill.id])).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(work([])).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+    await expect(work([bar.id], null)).rejects.toMatchObject({ code: 'NOT_ALLOWED' });
+  });
+
+  it('refuses a manager limited to one outlet adding POS work to a role held at others', async () => {
+    const { org, owner, manager, propertyId } = await hotelWithManager();
+    const bar = await owner.outlet.create({ propertyId, name: 'Бар' });
+    const role = await owner.role.create({ name: 'Туслах', permissions: [PERMISSIONS.view] });
+
+    await owner.staff.assign({ userId: 'clerk', propertyId, roleId: role.id });
+
+    await manager.role.list();
+    await withOrg(org, (tx) =>
+      tx.insert(staffOutlets).values({ orgId: org, userId: 'manager', outletId: bar.id }),
+    );
+
+    const add = () =>
+      manager.role.update({
+        id: role.id,
+        permissions: [PERMISSIONS.view, PERMISSIONS.checkView],
+      });
+
+    await expect(add()).rejects.toMatchObject({ code: 'NOT_IN_OUTLET' });
+    await expect(manager.role.update({ id: role.id, name: 'Зөөгч' })).resolves.toMatchObject({
+      name: 'Зөөгч',
+    });
+
+    await owner.staff.assign({ userId: 'clerk', propertyId, outletIds: [bar.id] });
+    await expect(add()).resolves.toMatchObject({ id: role.id });
+  });
+
   it('lets core’s owner give any role, and refuses a member core does not list', async () => {
     const { owner, propertyId } = await hotelWithManager();
     const cashier = (await owner.role.list()).items.find((role) => role.presetKey === 'cashier');

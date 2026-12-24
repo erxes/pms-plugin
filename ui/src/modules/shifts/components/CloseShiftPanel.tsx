@@ -9,7 +9,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { useLabel } from '~/lib/format.ts';
 import { text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
-import { useSettings } from '~/lib/settings.ts';
+import { useTillSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import {
   closingForeign,
@@ -23,7 +23,7 @@ import { anyDiffers, currenciesToCount } from '@/shifts/utils/foreignCounts.ts';
 /** The foreign currencies a shift's close counts: those the property takes and those it holds. */
 const useForeignToCount = (shift: Shift) =>
   currenciesToCount(
-    useSettings(shift.propertyId).data?.cashCurrencies ?? [],
+    useTillSettings(shift.propertyId).data?.cashCurrencies ?? [],
     shift.expectedForeign,
   );
 

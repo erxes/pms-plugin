@@ -22,6 +22,7 @@ import { balanceChanged, totalOf } from '../services/balances.ts';
 import { assertMethodOn, recordPayment, refundPayment } from '../services/record.ts';
 import { createFolioInvoice, invoiceKey, payable, saveInvoice } from '../services/invoices.ts';
 import { fail, found } from '#/lib/errors.ts';
+import { ofCheckOr, rightOrCheckPay } from '#/modules/access/checkFolio.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { refundShare } from '#/modules/folios/services/refundShare.ts';
 import { takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
@@ -42,8 +43,9 @@ const PaymentRequest = FolioPayment.extend({
   links: z.array(z.object({ name: z.string(), logo: z.string().nullable(), link: z.string() })),
 });
 
-const request = callsCore(PERMISSIONS.paymentManage)
+const request = callsCore(rightOrCheckPay(PERMISSIONS.paymentManage))
   .use(ofRecord('folio', 'folioId'))
+  .use(ofCheckOr(PERMISSIONS.paymentManage, 'folio', 'folioId'))
   .route({
     summary:
       'Create a core payment invoice for a folio balance (minor units) and return its QR code and links',

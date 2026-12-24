@@ -4,12 +4,14 @@ import { core, PERMISSIONS } from '#/core.ts';
 import { withOrg } from '#/db/client.ts';
 import { fail, found } from '#/lib/errors.ts';
 import { refusedByCore } from '#/lib/coreErrors.ts';
+import { ofCheckOr, rightOrCheckPay } from '#/modules/access/checkFolio.ts';
 import { ofRecord, Within } from '#/modules/access/scope.ts';
 import { giveBack, takeOffWithinLimit } from '#/modules/approvals/services/gate.ts';
 import { Id, Money } from '#/lib/validation.ts';
 import { callsCore } from '#/orpc.ts';
 import { FolioPayment, lockFolio, loadPayment } from '../models/model.ts';
 import { syncInvoice } from '../services/invoices.ts';
+import { cancelInCore } from '../services/pending.ts';
 
 export const invoiceOf = async (orgOf: string, paymentId: string) => {
   const payment = await withOrg(orgOf, (tx) => loadPayment(tx, paymentId));
@@ -88,8 +90,9 @@ const refund = callsCore(PERMISSIONS.paymentManage)
   .output(FolioPayment)
   .handler(({ input, context: { member } }) => refundThroughCore(member, input));
 
-const refresh = callsCore(PERMISSIONS.paymentManage)
+const refresh = callsCore(rightOrCheckPay(PERMISSIONS.paymentManage))
   .use(ofRecord('payment', 'paymentId'))
+  .use(ofCheckOr(PERMISSIONS.paymentManage, 'payment', 'paymentId'))
   .route({
     summary: "Re-read a gateway payment's invoice from core and update its status on the folio",
   })
@@ -102,4 +105,21 @@ const refresh = callsCore(PERMISSIONS.paymentManage)
     return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
   });
 
-export const invoicePaymentProcedures = { refund, refresh };
+/** Paid a moment before, it comes back as paid: core never cancels money it has taken. */
+const cancel = callsCore(rightOrCheckPay(PERMISSIONS.paymentManage))
+  .use(ofRecord('payment', 'paymentId'))
+  .use(ofCheckOr(PERMISSIONS.paymentManage, 'payment', 'paymentId'))
+  .route({
+    summary:
+      'Cancel a gateway payment nobody has paid yet, so its QR code stops working; one already paid comes back as paid',
+  })
+  .input(Within.extend({ paymentId: Id }))
+  .output(FolioPayment)
+  .handler(async ({ input, context: { member } }) => {
+    const { invoiceId } = await invoiceOf(member.orgId, input.paymentId);
+    const invoice = await cancelInCore(member.orgId, invoiceId);
+
+    return found(await syncInvoice(member.orgId, invoice, member.userId), 'payment');
+  });
+
+export const invoicePaymentProcedures = { refund, refresh, cancel };

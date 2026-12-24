@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { core, PERMISSIONS } from '#/core.ts';
 import { Id } from '#/lib/validation.ts';
 import { readsCore } from '#/orpc.ts';
+import { TILL_READS } from '#/modules/restaurant/rules/access.ts';
 import { inProperty } from '../scope.ts';
 import { MANAGERS } from '../rules/roles.ts';
 import { membersIn, staffMemberIds, WORK, Work } from '../services/access.ts';
@@ -33,7 +34,7 @@ const shown = ({ id, fullName, username, avatarUrl, status }: Member): Member =>
 
 // Core lists the team only to members who may manage it; staff still need their colleagues'
 // names on tasks, folios and the audit log, so PMS reads them with its own `users:read` scope.
-const list = readsCore(PERMISSIONS.view)
+const list = readsCore(TILL_READS)
   .route({
     summary:
       'Names of the active members who work in property management, or of the members named, active or not',

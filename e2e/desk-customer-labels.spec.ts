@@ -1,5 +1,6 @@
 import { book } from './desk.ts';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 import { expectAccessible } from './screenChecks.ts';
 
 test('the desk sees the booking guest without access to the core contact record', async ({
@@ -10,34 +11,22 @@ test('the desk sees the booking guest without access to the core contact record'
 }) => {
   const reservation = await book(pms, hotel);
   const { folio } = await pms.reservation.get({ id: reservation.id });
-  const code = hotel.property.code.toLowerCase();
 
-  const role = await api.roles.create({
-    name: `Front desk ${code}`,
-    permissions: [
-      'team.view',
-      'pms.property.view',
-      'pms.reservation.view',
-      'pms.guest.view',
-      'pms.stay.manage',
-      'pms.folio.view',
-    ],
-  });
-
-  const email = `desk-${code}@e2e.test`;
-  const password = 'Desk-contact-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: role.key,
-    password,
-    fullName: 'Хүлээн авагч',
-  });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Хүлээн авагч',
+      core: ['team.view'],
+      permissions: [
+        'pms.property.view',
+        'pms.reservation.view',
+        'pms.guest.view',
+        'pms.stay.manage',
+        'pms.folio.view',
+      ],
+    },
+  );
 
   const session = await api.auth.me();
   const name = page.getByText('Сараа Дорж', { exact: true });

@@ -45,6 +45,7 @@ export const useStaff = () => {
   const rows = staffRows(
     members.data?.pages.flatMap((page) => page.data) ?? [],
     assignments.data?.items ?? [],
+    assignments.data?.waiting ?? [],
     {
       roles: new Map(roles.data?.items.map((role) => [role.id, role.name])),
       properties: new Map(all.map((property) => [property.id, property.name])),

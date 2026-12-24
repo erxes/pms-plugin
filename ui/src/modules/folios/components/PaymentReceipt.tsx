@@ -1,7 +1,6 @@
 import { IconPrinter, IconReceipt, IconRefresh } from '@tabler/icons-react';
 import { Button, cn, Spinner } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
-import { useAccess } from '~/lib/access.tsx';
 import { useLabel } from '~/lib/format.ts';
 import { ReceiptErrorText } from '@/folios/components/ReceiptError.tsx';
 import { usePaymentReceipt } from '@/folios/hooks/usePaymentReceipt.ts';
@@ -44,7 +43,7 @@ const SharedReceipt = ({ lead }: { lead: Payment | undefined }) => {
 };
 
 /** What the row says of its receipt, in a region that stays mounted so a change is announced. */
-const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
+const ReceiptStatus = ({ state, mayIssue }: { state: ReceiptState; mayIssue: boolean }) => {
   const { t } = useTranslation('pms');
 
   return (
@@ -68,8 +67,10 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
           'The eBarimt status could not be read. The payment is recorded: read it again.',
         )}
       {state.kind === 'print' && <span className="sr-only">{t('eBarimt issued')}</span>}
-      {state.kind === 'retry' && <ReceiptErrorText error={state.error} />}
-      {state.kind === 'unconfirmed' && <ReceiptErrorText error={state.error} unconfirmed />}
+      {state.kind === 'retry' && <ReceiptErrorText error={state.error} mayIssue={mayIssue} />}
+      {state.kind === 'unconfirmed' && (
+        <ReceiptErrorText error={state.error} mayIssue={mayIssue} unconfirmed />
+      )}
     </output>
   );
 };
@@ -78,16 +79,17 @@ const ReceiptStatus = ({ state }: { state: ReceiptState }) => {
 const ReceiptAction = ({
   payment,
   state,
+  mayIssue,
   onResent,
 }: {
   payment: Payment;
   state: ReceiptState;
+  mayIssue: boolean;
   onResent: (invoiceId: string, sent: Resent) => void;
 }) => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
   const action = usePaymentReceipt(payment, state, onResent);
-  const button = receiptButtonOf(state, can('pms.payment.manage'));
+  const button = receiptButtonOf(state, mayIssue);
 
   if (button === 'print') {
     return (
@@ -138,7 +140,7 @@ const ReceiptAction = ({
 /**
  * A payment row's one eBarimt action: the receipt on its way, Print, Retry with why, or Issue;
  * none, with what to check, for a receipt the tax service did not confirm.
- * Printing, and the receipt's state, need only the folio; the rest needs `pms.payment.manage`.
+ * Printing, and the receipt's state, need only the folio; the rest needs `mayIssue`.
  */
 export const PaymentReceiptAction = ({
   payment,
@@ -146,6 +148,7 @@ export const PaymentReceiptAction = ({
   payments,
   stateOf,
   onResent,
+  mayIssue,
 }: {
   payment: Payment;
   state: ReceiptState;
@@ -153,22 +156,22 @@ export const PaymentReceiptAction = ({
   payments: Payment[];
   stateOf: (paymentId: string) => ReceiptState;
   onResent: (invoiceId: string, sent: Resent) => void;
+  /** The member may issue the receipt and send it again. */
+  mayIssue: boolean;
 }) => {
-  const { can } = useAccess();
-
   if (state.kind === 'none') return null;
 
   if (state.kind === 'grouped') {
     // Said only where the lead row shows something the member can act on.
-    if (stateOf(state.leadId).kind !== 'print' && !can('pms.payment.manage')) return null;
+    if (stateOf(state.leadId).kind !== 'print' && !mayIssue) return null;
 
     return <SharedReceipt lead={payments.find(({ id }) => id === state.leadId)} />;
   }
 
   return (
     <>
-      <ReceiptStatus state={state} />
-      <ReceiptAction payment={payment} state={state} onResent={onResent} />
+      <ReceiptStatus state={state} mayIssue={mayIssue} />
+      <ReceiptAction payment={payment} state={state} mayIssue={mayIssue} onResent={onResent} />
     </>
   );
 };

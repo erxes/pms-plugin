@@ -142,7 +142,8 @@ export const useCheckActions = (
     orpc.check.bill.mutationOptions({
       ...useRefreshChangedPrice(),
       ...useAfterChange((billed) => {
-        if (billed.folioId) open({ contentType: RECORDS.folio.type, contentId: billed.folioId });
+        if (billed.folioId && can('pms.folio.view'))
+          open({ contentType: RECORDS.folio.type, contentId: billed.folioId });
       }),
     }),
   );
@@ -185,8 +186,10 @@ export const useCheckActions = (
 
 const Facts = ({ check }: { check: CheckRecord }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const { open } = useOpenRecord();
   const { reservationId, folioId } = check;
+  const room = [check.roomNumber, check.reservationNumber].filter(Boolean).join(' · ');
 
   return (
     <DetailSection title={t('Check')}>
@@ -211,21 +214,31 @@ const Facts = ({ check }: { check: CheckRecord }) => {
       </DetailRow>
       {reservationId && (
         <DetailRow label={t('Room')} icon={FIELD_ICONS.room}>
-          <RowButton
-            onClick={() =>
-              open({ contentType: RECORDS.reservation.type, contentId: reservationId })
-            }
-          >
-            {[check.roomNumber, check.reservationNumber].filter(Boolean).join(' · ')}
-          </RowButton>
+          {can('pms.reservation.view') ? (
+            <RowButton
+              onClick={() =>
+                open({ contentType: RECORDS.reservation.type, contentId: reservationId })
+              }
+            >
+              {room}
+            </RowButton>
+          ) : (
+            room
+          )}
           <GuestName name={check.guestName} />
         </DetailRow>
       )}
       {folioId && (
         <DetailRow label={t('Folio')} icon={FIELD_ICONS.folio}>
-          <RowButton onClick={() => open({ contentType: RECORDS.folio.type, contentId: folioId })}>
-            {check.folioNumber ?? ''}
-          </RowButton>
+          {can('pms.folio.view') ? (
+            <RowButton
+              onClick={() => open({ contentType: RECORDS.folio.type, contentId: folioId })}
+            >
+              {check.folioNumber ?? ''}
+            </RowButton>
+          ) : (
+            check.folioNumber
+          )}
         </DetailRow>
       )}
       {check.closedAt && (

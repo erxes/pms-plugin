@@ -1,5 +1,8 @@
 import { saves } from './desk.ts';
+import { openCheck, printsInOneClick, useEbarimt } from './ebarimt.ts';
 import { expect, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
+import { catchPrints, startPosApi } from './posApi.ts';
 import { expectAccessible, expectMongolian } from './screenChecks.ts';
 import { key, openTill } from './till.ts';
 
@@ -18,27 +21,15 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
 
   expect(cashier).toBeDefined();
 
-  // Core's role grants nothing in PMS: the PMS role at the bar does.
-  const coreRole = await api.roles.create({ name: `Касс ${hotel.property.code}`, permissions: [] });
-  const email = `cashier-${hotel.property.code}@e2e.test`.toLowerCase();
-  const password = 'Cashier-test-1';
-
-  const member = await api.users.invite({
-    email,
-    role: coreRole.key,
-    password,
-    fullName: 'Кассчин',
-  });
-
-  await pms.staff.assign({
-    userId: member.id,
-    propertyId: hotel.property.id,
-    roleId: cashier?.id ?? null,
-    outletIds: [outlet.id],
-  });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Кассчин',
+      roleId: cashier?.id ?? '',
+      outletIds: [outlet.id],
+    },
+  );
 
   await page.goto('/pms');
   await expect(page).toHaveURL(/\/pms\/pos/);
@@ -46,8 +37,8 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
   const sidebar = page.getByRole('complementary');
 
   await expect(sidebar.getByRole('link', { name: 'Касс', exact: true })).toBeVisible();
-  await expect(sidebar.getByRole('link', { name: 'Фолио' })).toHaveCount(0);
-  await expect(sidebar.getByRole('link', { name: 'Захиалга' })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Фолио', exact: true })).toHaveCount(0);
+  await expect(sidebar.getByRole('link', { name: 'Захиалга', exact: true })).toHaveCount(0);
 
   await page.getByRole('button', { name: 'Ширээ', exact: true }).click();
   await page.getByRole('button', { name: /^1: / }).click();
@@ -71,4 +62,58 @@ test('a cashier opens PMS straight into their outlet’s POS and nothing else', 
 
   await page.goto(`/pms/folios?property=${hotel.property.id}`);
   await expect(page.getByText('Та Фолио-г нээх эрхгүй')).toBeVisible();
+});
+
+test('a cashier takes a QR payment and prints its eBarimt without the right to folios', async ({
+  api,
+  page,
+  pms,
+  hotel,
+}) => {
+  const posApi = await startPosApi();
+
+  try {
+    await useEbarimt(api, pms, hotel, posApi.url, { gateway: true });
+
+    const { outlet, check } = await openCheck(pms, hotel);
+    const cashier = (await pms.role.list()).items.find((role) => role.presetKey === 'cashier');
+
+    // Paying as a test is core's own call, so it takes core's right; a real QR code needs none.
+    await signInAsMember(
+      { api, pms },
+      {
+        propertyId: hotel.property.id,
+        fullName: 'Кассчин',
+        core: ['payments.manage'],
+        roleId: cashier?.id ?? '',
+        outletIds: [outlet.id],
+      },
+    );
+
+    const prints = await catchPrints(page);
+
+    const query = new URLSearchParams({
+      property: hotel.property.id,
+      outlet: outlet.id,
+      check: check.id,
+    });
+
+    await page.goto(`/pms/pos?${query}`);
+
+    const pay = await openTill(page);
+
+    await pay.getByRole('button', { name: 'QR код', exact: true }).click();
+    await pay.getByRole('button', { name: 'QR код гаргах' }).click();
+    await expect(pay).toContainText('Төлбөрийг хүлээж байна…');
+
+    // The guest changes their mind, then pays by QR after all.
+    await saves(page, 'payment/cancel', pay.getByRole('button', { name: 'Цуцлах' }));
+    await pay.getByRole('button', { name: 'QR код', exact: true }).click();
+    await pay.getByRole('button', { name: 'QR код гаргах' }).click();
+    await pay.getByRole('button', { name: 'Туршилтаар төлөх' }).click();
+    await expect(pay).toContainText('Төлсөн', { timeout: 30_000 });
+    await printsInOneClick(pay, prints, posApi.issued);
+  } finally {
+    await posApi.close();
+  }
 });

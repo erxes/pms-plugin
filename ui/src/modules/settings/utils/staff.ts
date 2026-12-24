@@ -22,6 +22,8 @@ export interface StaffRow {
   /** Core's owners and admins, who have every PMS right in every property. */
   manager: boolean;
   assignment: Assignment | null;
+  /** Still on the rights core's role gave them before PMS had roles, until PMS gives a role. */
+  waiting: boolean;
   /** The PMS role's name; null for no role. */
   role: string | null;
   /** The property's name; null for every property, or for no place at all. */
@@ -46,9 +48,11 @@ const nameOf = (map: ReadonlyMap<string, string>, id: string | null | undefined)
 export const staffRows = (
   members: TeamMember[],
   assignments: Assignment[],
+  waiting: readonly string[],
   names: StaffNames,
 ): StaffRow[] => {
   const assigned = new Map(assignments.map((one) => [one.userId, one]));
+  const onOldRights = new Set(waiting);
 
   return members.map((member) => {
     const assignment = assigned.get(member.id) ?? null;
@@ -58,9 +62,39 @@ export const staffRows = (
       name: memberName(member),
       manager: MANAGERS.has(member.role),
       assignment,
+      waiting: onOldRights.has(member.id),
       role: nameOf(names.roles, assignment?.roleId),
       property: nameOf(names.properties, assignment?.propertyId),
       outlets: (assignment?.outletIds ?? []).map((id) => names.outlets.get(id) ?? id),
     };
   });
+};
+
+/** The property select's choice for a member who works in all of them. */
+export const EVERY_PROPERTY = 'all';
+
+/** What the property select shows: where the member works, or '' while PMS gave them no place. */
+export const placeShown = ({ assignment }: StaffRow) =>
+  assignment ? (assignment.propertyId ?? EVERY_PROPERTY) : '';
+
+/** The place to save: null for every property, undefined while none was picked. */
+export const placePicked = (picked: string) => {
+  if (picked === '') return undefined;
+
+  return picked === EVERY_PROPERTY ? null : picked;
+};
+
+/** The role select's choices that are no PMS role. */
+export const NO_ROLE = 'none';
+export const OLD_RIGHTS = 'old-rights';
+
+/** What the role select shows for a member: their role, their old rights or no role. */
+export const roleShown = (row: StaffRow) =>
+  row.assignment?.roleId ?? (row.waiting ? OLD_RIGHTS : NO_ROLE);
+
+/** The role to save: undefined, which keeps what the member has, unless another was picked. */
+export const roleChange = (row: StaffRow, picked: string) => {
+  if (picked === roleShown(row)) return undefined;
+
+  return picked === NO_ROLE ? null : picked;
 };

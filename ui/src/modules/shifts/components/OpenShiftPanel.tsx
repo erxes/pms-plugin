@@ -9,7 +9,7 @@ import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { stringOf, text } from '~/lib/form.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
 import { usePropertyAtOpen, usePropertyCurrency } from '~/lib/property.tsx';
-import { useSettings } from '~/lib/settings.ts';
+import { useTillSettings } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { Difference } from '@/shifts/components/CloseShiftPanel.tsx';
 import {
@@ -126,7 +126,7 @@ export const ShiftNew = ({ defaults, onCreated, onCancel }: TRecordDraftProps) =
   const [drawerId, setDrawerId] = useState<string>();
   const [counted, setCounted] = useState('');
   const [typed, setTyped] = useState<Typed>({});
-  const taken = useSettings(propertyId || undefined).data?.cashCurrencies ?? [];
+  const taken = useTillSettings(propertyId || undefined).data?.cashCurrencies ?? [];
 
   const drawers = useQuery(
     orpc.drawer.list.queryOptions({ input: { propertyId }, enabled: propertyId !== '' }),

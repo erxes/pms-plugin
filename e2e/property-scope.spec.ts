@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { book, openReservation } from './desk.ts';
 import { expect, newHotel, test } from './fixtures.ts';
+import { signInAsMember } from './member.ts';
 
 // Each property works on its own: its settings, its records, and a member who works in one
 // property sees only that one.
@@ -74,21 +75,14 @@ test('switching closes the open reservation panel', async ({ page, pms, hotel })
 test('an assigned member has no switcher', async ({ page, api, pms, hotel }) => {
   await newHotel(pms);
 
-  const code = `${hotel.property.code}-scope`.toLowerCase();
-
-  const role = await api.roles.create({
-    name: `Role ${code}`,
-    permissions: ['pms.property.view', 'pms.reservation.view'],
-  });
-
-  const email = `scope-${code}@e2e.test`;
-  const password = 'Scope-assigned-test-1';
-  const member = await api.users.invite({ email, role: role.key, password, fullName: 'Ажилтан' });
-
-  await pms.staff.assign({ userId: member.id, propertyId: hotel.property.id });
-  await api.auth.signOut();
-  await api.auth.signIn({ email, password });
-  await api.auth.onboarded({ language: 'mn' });
+  await signInAsMember(
+    { api, pms },
+    {
+      propertyId: hotel.property.id,
+      fullName: 'Ажилтан',
+      permissions: ['pms.property.view', 'pms.reservation.view'],
+    },
+  );
 
   await page.goto('/pms/reservations');
 

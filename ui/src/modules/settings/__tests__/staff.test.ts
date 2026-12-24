@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { sectionsFor } from '@/settings/utils/sections.ts';
-import { staffRows, type TeamMember } from '@/settings/utils/staff.ts';
+import {
+  EVERY_PROPERTY,
+  NO_ROLE,
+  OLD_RIGHTS,
+  placePicked,
+  placeShown,
+  roleChange,
+  roleShown,
+  staffRows,
+  type TeamMember,
+} from '@/settings/utils/staff.ts';
 
 const member = (id: string, role: string, fullName: string): TeamMember => ({
   id,
@@ -16,6 +26,7 @@ const team = [
   member('roamer', 'member', 'Gerel'),
   member('cashier', 'member', 'Saraa'),
   member('new', 'member', 'Dulmaa'),
+  member('waiting', 'member', 'Tuya'),
 ];
 
 const rows = staffRows(
@@ -25,6 +36,7 @@ const rows = staffRows(
     { userId: 'roamer', propertyId: null, roleId: 'manager', outletIds: [] },
     { userId: 'cashier', propertyId: 'saruul', roleId: 'gone', outletIds: ['bar', 'old'] },
   ],
+  ['waiting'],
   {
     roles: new Map([
       ['desk', 'Ресепшн'],
@@ -36,6 +48,12 @@ const rows = staffRows(
 );
 
 const rowOf = (id: string) => rows.find((row) => row.id === id);
+
+const shownFor = (id: string) => {
+  const row = rowOf(id);
+
+  return row && { shown: roleShown(row), kept: roleChange(row, roleShown(row)) };
+};
 
 const always = () => true;
 
@@ -67,6 +85,38 @@ describe('staff rows', () => {
 
   it('a member PMS gave no place has no assignment', () => {
     expect(rowOf('new')).toMatchObject({ assignment: null, role: null, property: null });
+  });
+
+  it('tells a member still on old core rights from one with no role', () => {
+    expect(rowOf('waiting')).toMatchObject({ waiting: true, assignment: null, role: null });
+    expect(shownFor('waiting')).toEqual({ shown: OLD_RIGHTS, kept: undefined });
+    expect(shownFor('new')).toEqual({ shown: NO_ROLE, kept: undefined });
+    expect(shownFor('desk-1')).toEqual({ shown: 'desk', kept: undefined });
+  });
+
+  it('saves a role only when it was changed, and no role when that was picked', () => {
+    const waiting = rowOf('waiting');
+    const desk = rowOf('desk-1');
+
+    expect(waiting && roleChange(waiting, NO_ROLE)).toBeNull();
+    expect(waiting && roleChange(waiting, 'desk')).toBe('desk');
+    expect(desk && roleChange(desk, NO_ROLE)).toBeNull();
+  });
+
+  it('preselects no property for a member without a place, waiting or not', () => {
+    const shown = ['waiting', 'new', 'roamer', 'desk-1'].map((id) => {
+      const row = rowOf(id);
+
+      return row && placeShown(row);
+    });
+
+    expect(shown).toEqual(['', '', EVERY_PROPERTY, 'saruul']);
+  });
+
+  it('saves every property only when it was picked', () => {
+    expect(placePicked('')).toBeUndefined();
+    expect(placePicked(EVERY_PROPERTY)).toBeNull();
+    expect(placePicked('saruul')).toBe('saruul');
   });
 
   it('staff and roles are hidden from a member who works in one property', () => {

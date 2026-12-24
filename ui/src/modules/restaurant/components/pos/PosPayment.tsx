@@ -1,92 +1,21 @@
-import { IconArrowLeft, IconQrcodeOff } from '@tabler/icons-react';
-import { useQuery } from '@tanstack/react-query';
-import { Button, Spinner } from 'erxes-ui';
+import { IconArrowLeft } from '@tabler/icons-react';
+import { skipToken, useQuery } from '@tanstack/react-query';
+import { Button } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Blank } from '~/components/Blank.tsx';
 import { ErrorText } from '~/components/Page.tsx';
-import { useLabel } from '~/lib/format.ts';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
-import { TestPayment } from '@/folios/components/PaymentDone.tsx';
-import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
-import { atTestGateway, imageOf } from '@/folios/utils/paymentValues.ts';
-import { usePayCheck, type Requested } from '@/restaurant/hooks/usePayCheck.ts';
+import { atTestGateway } from '@/folios/utils/paymentValues.ts';
+import { usePayCheck } from '@/restaurant/hooks/usePayCheck.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { DoneStage } from './PayDone.tsx';
 import { Due } from './PayDue.tsx';
 import { ShiftNeeded } from '@/shifts/components/ShiftNeeded.tsx';
 import { KeyedEntry, type Method, MethodPicker, type Tender, TenderList } from './PayTender.tsx';
+import { QrStage } from './QrStage.tsx';
 import { PosReceipt } from './PosReceipt.tsx';
 import { keyedTender } from '@/restaurant/utils/pay.ts';
-
-/**
- * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
- * final or can't be asked about: an expired or failed one goes back to choosing how to pay. Core's
- * test gateway sends no QR code: the cashier pays its invoice here instead.
- */
-const QrStage = ({
-  asked,
-  test,
-  currency,
-  onPaid,
-  onBack,
-}: {
-  asked: Requested;
-  /** Made at core's test gateway. */
-  test: boolean;
-  currency: string;
-  onPaid: () => void;
-  onBack: () => void;
-}) => {
-  const { t } = useTranslation('pms');
-  const label = useLabel();
-  const { status, waiting, error, ask } = useAwaitPayment(asked.id, onPaid);
-
-  return (
-    <div className="flex flex-col items-center gap-3 text-center">
-      <Due label={t('Scan to pay')} amount={asked.amount} currency={currency} />
-      {asked.qrImage && (
-        <img src={imageOf(asked.qrImage)} alt={t('Payment QR code')} className="size-48" />
-      )}
-      {!asked.qrImage && !test && (
-        <Blank
-          icon={IconQrcodeOff}
-          title={t('pay-no-qr', 'No QR code to scan')}
-          hint={t(
-            'pay-no-qr-hint',
-            'The payment gateway sent no QR code. Go back and pay another way.',
-          )}
-        />
-      )}
-      {waiting && test && asked.invoiceId && (
-        <TestPayment invoiceId={asked.invoiceId} onPaid={ask} />
-      )}
-      {waiting ? (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
-          <Spinner className="size-4" />
-          {t('Waiting for the payment…')}
-        </div>
-      ) : (
-        <>
-          {status && status !== 'paid' && (
-            <p className="text-sm text-destructive">
-              {t('qr-not-paid', 'The QR payment is {{status}}: ask again or pay another way', {
-                status: label(status).toLowerCase(),
-              })}
-            </p>
-          )}
-          <ErrorText error={error} />
-          {status !== 'paid' && (
-            <Button variant="outline" onClick={onBack}>
-              {t('Back')}
-            </Button>
-          )}
-        </>
-      )}
-    </div>
-  );
-};
 
 /**
  * Takes the table's payment: cash, a card or more than one way, then what is left by QR code if
@@ -97,7 +26,9 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
   const { recorded, online } = usePaymentMethods(check.propertyId);
 
   const gateways = useQuery(
-    orpc.payment.gateways.queryOptions({ input: { propertyId: check.propertyId } }),
+    orpc.payment.gateways.queryOptions({
+      input: online ? { propertyId: check.propertyId } : skipToken,
+    }),
   );
 
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];

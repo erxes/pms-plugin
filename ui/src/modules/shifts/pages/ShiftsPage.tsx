@@ -31,7 +31,7 @@ import {
   usePropertyCurrency,
   usePropertyListParams,
 } from '~/lib/property.tsx';
-import { useSettings } from '~/lib/settings.ts';
+import { useTillSettings } from '~/lib/settings.ts';
 import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { Difference } from '@/shifts/components/CloseShiftPanel.tsx';
@@ -160,7 +160,7 @@ const ShiftsOff = () => {
 /** The property's cash shifts, open and recent, by drawer, member and opening day. */
 export const ShiftsPage = () => {
   const { filters } = usePropertyListParams();
-  const settings = useSettings(filters.propertyId).data;
+  const settings = useTillSettings(filters.propertyId).data;
 
   return settings?.cashShifts === false ? <ShiftsOff /> : <ShiftList />;
 };

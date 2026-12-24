@@ -16,7 +16,11 @@ const useCells = () => {
   const { t } = useTranslation('pms');
 
   return {
-    role: (row: StaffRow) => (row.manager ? t('Every right') : (row.role ?? '—')),
+    role: (row: StaffRow) => {
+      if (row.manager) return t('Every right');
+
+      return row.role ?? (row.waiting ? t('Old rights from erxes') : '—');
+    },
     property: (row: StaffRow) => {
       if (row.manager || (row.assignment && !row.assignment.propertyId)) {
         return t('Every property');

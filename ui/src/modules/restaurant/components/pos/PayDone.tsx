@@ -1,6 +1,7 @@
 import { IconCircleCheck, IconPrinter } from '@tabler/icons-react';
 import { Button } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useAccess } from '~/lib/access.tsx';
 import { ConfirmedReceipts } from '@/folios/components/ConfirmedReceipts.tsx';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
@@ -25,6 +26,7 @@ export const DoneStage = ({
   onDone: () => void;
 }) => {
   const { t } = useTranslation('pms');
+  const { can } = useAccess();
   const printCheck = usePrintCheck();
   const folioId = billedFolio ?? check.folioId;
 
@@ -36,7 +38,11 @@ export const DoneStage = ({
         <Due label={t('Change to give back')} amount={change} currency={check.currency} />
       )}
       {folioId && paymentIds.length > 0 && (
-        <ConfirmedReceipts folioId={folioId} paymentIds={paymentIds} />
+        <ConfirmedReceipts
+          folioId={folioId}
+          paymentIds={paymentIds}
+          mayIssue={can('pms.check.pay')}
+        />
       )}
       <div className="flex w-full flex-wrap justify-center gap-2">
         <Button variant="outline" onClick={() => printCheck.bill(check)}>

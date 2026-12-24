@@ -239,7 +239,9 @@ from core's plan with `access`.
   (`check.chargeToRoom`, `NOT_IN_HOUSE`), or a walk-in folio of its own with no reservation
   (`check.bill`), which takes payment as any folio does and closes itself once paid. `check.pay`
   bills it and records the cash or card handed over in one go; what is left is paid on that folio,
-  by QR code for one. Each line posts once (`check_line`), at the property's tax, then the check's
+  by QR code for one. `pms.check.pay` alone asks for, polls and cancels that QR payment and
+  issues, reads and prints its eBarimt, on a check's own folio at the member's outlets only
+  (`access/checkFolio.ts`); any other folio takes `pms.payment.manage` or `pms.folio.view`. Each line posts once (`check_line`), at the property's tax, then the check's
   discount (a percent or an amount off the lines before tax, `pms.check.discount`) as one
   `discount` line. `check.get` quotes the same lines, so the bill shows what the folio will owe. An
   empty check is voided, not closed (`EMPTY_CHECK`). `check.split` moves lines, or part of one, to
