@@ -14,13 +14,14 @@ import { columnsOf } from '@/calendar/utils/lanes.ts';
 import {
   roomsToSellRows,
   SELL_TONES,
+  type SellNight,
   type SellRow,
   sellTone,
 } from '@/reports/utils/roomsToSell.ts';
 
 /** The rooms of a number left, coloured red at none or oversold and amber at a few. */
-const SellCount = ({ available }: { available: number }) => (
-  <span className={`tabular-nums ${SELL_TONES[sellTone(available)]}`}>{available}</span>
+const SellCount = ({ night }: { night: SellNight }) => (
+  <span className={`tabular-nums ${SELL_TONES[sellTone(night)]}`}>{night.available}</span>
 );
 
 const TypeRow = ({ row, columns }: { row: SellRow; columns: DayColumn[] }) => {
@@ -31,9 +32,9 @@ const TypeRow = ({ row, columns }: { row: SellRow; columns: DayColumn[] }) => {
     <div className="pms-calendar pms-lanes border-t" style={cssVariables}>
       <div className="pms-label sticky left-0 z-20 flex min-w-0 flex-col justify-center border-r bg-sidebar px-3 py-1.5">
         <span className="text-sm font-semibold wrap-anywhere">{row.name}</span>
-        {row.lowest !== null && (
+        {row.lowest && (
           <span className="text-xs text-muted-foreground">
-            {t('rooms-to-sell-lowest', 'Fewest')} <SellCount available={row.lowest} />
+            {t('rooms-to-sell-lowest', 'Fewest')} <SellCount night={row.lowest} />
           </span>
         )}
       </div>
@@ -54,7 +55,7 @@ const TypeRow = ({ row, columns }: { row: SellRow; columns: DayColumn[] }) => {
                   held: night.held,
                 })}
               >
-                <SellCount available={night.available} />
+                <SellCount night={night} />
               </span>
             </DayCell>
           )
@@ -85,7 +86,7 @@ export const RoomsToSell = ({
 
   const description = t(
     'rooms-to-sell-hint',
-    'Rooms you can still sell each night: red is none left or oversold, amber is two or fewer.',
+    'Rooms you can still sell each night: red is none left or oversold, amber is two or fewer once some are taken.',
   );
 
   if (!saleable.data) {
