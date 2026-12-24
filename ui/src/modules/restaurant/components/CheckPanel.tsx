@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import type { TRecordSlotProps } from 'erxes-ui';
 import { toast, useConfirm, useOpenRecord } from 'erxes-ui';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
 import { type DetailAction, WithActions } from '~/components/Actions.tsx';
 import { RecordNotes } from '~/components/RecordNotes.tsx';
 import { DateTimeText, GuestName, RowButton } from '~/components/Cells.tsx';
@@ -27,6 +28,8 @@ import { RECORDS } from '~/lib/records.ts';
 import { orpc } from '~/orpc.ts';
 import { useCheck, useRefreshChangedPrice } from '@/restaurant/hooks/useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
+import { isUnpaid } from '@/restaurant/utils/pay.ts';
+import { posPath } from '@/restaurant/utils/posPath.ts';
 import { usePrintCheck } from '@/restaurant/hooks/usePrintCheck.ts';
 import { ChargeToRoomForm, CheckEditForm, VoidCheckForm } from './CheckForms.tsx';
 import { DiscountForm, SplitForm } from './CheckSettleForms.tsx';
@@ -132,7 +135,8 @@ export const useCheckActions = (
   { bill: billing = true, onSplit }: { bill?: boolean; onSplit?: (checkId: string) => void } = {},
 ): DetailAction[] => {
   const { t } = useTranslation('pms');
-  const { can } = useAccess();
+  const { can, readOnly } = useAccess();
+  const navigate = useNavigate();
   const { open } = useOpenRecord();
   const { confirm } = useConfirm();
   const confirmLabels = useConfirmLabels();
@@ -179,6 +183,13 @@ export const useCheckActions = (
           ),
           options: confirmLabels,
         }).then(() => bill.mutate({ id: check.id, expectedDue: check.due })),
+    },
+    {
+      key: 'pay',
+      label: t('Take the payment'),
+      icon: IconCash,
+      hidden: !isUnpaid(check) || !billing || readOnly || !can('pms.check.pay'),
+      run: () => void navigate(posPath(check)),
     },
     ...useCheckForms(check, onSplit),
   ];

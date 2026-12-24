@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import type { Outputs } from '~/lib/api.ts';
 import { useAfterSave } from '~/lib/mutate.ts';
@@ -8,7 +8,7 @@ import { useRefreshChangedPrice } from './useRestaurant.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { changeOf, leftToPay, owedOf, paymentsOf } from '@/restaurant/utils/pay.ts';
 
-export type Requested = Outputs['payment']['request'];
+type Requested = Outputs['payment']['request'];
 
 /**
  * What is on the folio already: the payments taken here, whose eBarimt receipts the confirmation
@@ -31,6 +31,26 @@ const useTaken = () => {
   };
 };
 
+/** The QR code asked for on this screen, and the way back from it. */
+const useAskedQr = (after: ReturnType<typeof useAfterSave>) => {
+  const [asked, setAsked] = useState<Requested>();
+  const queryClient = useQueryClient();
+  const request = useMutation(orpc.payment.request.mutationOptions(after));
+
+  return {
+    asked,
+    request,
+    ask: (folioId: string | null, amount: number) => {
+      if (folioId) request.mutate({ folioId, amount }, { onSuccess: setAsked });
+    },
+    /** Reads the folio before leaving the code, so one still payable never stands beside cash. */
+    qrBack: async () => {
+      await queryClient.invalidateQueries({ queryKey: orpc.folio.get.key() });
+      setAsked(undefined);
+    },
+  };
+};
+
 /**
  * A check's payment as the till takes it. Tenders leave the list once they are on the folio,
  * whose balance then says what is left, and the next payment goes with a new key: a retry after
@@ -38,13 +58,12 @@ const useTaken = () => {
  */
 export const usePayCheck = (check: CheckRecord) => {
   const [tendered, setTendered] = useState<Tender[]>([]);
-  const [asked, setAsked] = useState<Requested>();
   const [paidFolio, finish] = useState<string | null>();
   const { handedBack, idempotencyKey, paymentIds, onFolio } = useTaken();
   const after = { ...useAfterSave(), ...useRefreshChangedPrice() };
   const pay = useMutation(orpc.check.pay.mutationOptions(after));
   const bill = useMutation(orpc.check.bill.mutationOptions(after));
-  const request = useMutation(orpc.payment.request.mutationOptions(after));
+  const { asked, request, ask, qrBack } = useAskedQr(after);
   const owed = owedOf(check);
   const left = leftToPay(owed, tendered);
   const change = handedBack + changeOf(tendered);
@@ -63,10 +82,6 @@ export const usePayCheck = (check: CheckRecord) => {
           { id: check.id, expectedDue: 0 },
           { onSuccess: (closed) => finish(closed.folioId) },
         );
-
-  const ask = (folioId: string | null, amount: number) => {
-    if (folioId) request.mutate({ folioId, amount }, { onSuccess: setAsked });
-  };
 
   return {
     tendered,
@@ -127,6 +142,12 @@ export const usePayCheck = (check: CheckRecord) => {
         );
     },
     qrPaid: () => finish(asked?.folioId ?? null),
-    qrBack: () => setAsked(undefined),
+    /** An earlier code of the folio's is paid: the check is done if that covered `whole` of it. */
+    openPaid: (id: string, whole: boolean) => {
+      onFolio([id], []);
+
+      if (whole) finish(check.folioId);
+    },
+    qrBack,
   };
 };

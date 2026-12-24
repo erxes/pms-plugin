@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useAccess } from '~/lib/access.tsx';
 import { orpc } from '~/orpc.ts';
 
-const OUTLET_QUERY = 'outlet';
+export const OUTLET_QUERY = 'outlet';
 
 /** The check the point of sale shows. */
 export const CHECK_QUERY = 'check';

@@ -8,6 +8,7 @@ import { useAccess } from '~/lib/access.tsx';
 import { useCheckActions, useSendToKitchen } from '@/restaurant/components/CheckPanel.tsx';
 import { useCheckEdits } from '@/restaurant/hooks/useCheckLines.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
+import { isUnpaid, owedOf } from '@/restaurant/utils/pay.ts';
 import { PosCheckHeader } from './PosCheckHeader.tsx';
 import { PosCartLines } from './PosCartLines.tsx';
 import { CheckTotals } from './PosReceipt.tsx';
@@ -54,6 +55,39 @@ const More = ({ actions }: { actions: DetailAction[] }) => {
   );
 };
 
+/** Opens the payment for what the check still asks for. */
+const PayButton = ({
+  check,
+  pay,
+  disabled,
+  onPay,
+}: {
+  check: CheckRecord;
+  pay: RefObject<HTMLButtonElement | null>;
+  disabled: boolean;
+  onPay: () => void;
+}) => {
+  const { t } = useTranslation('pms');
+
+  return (
+    <Button
+      ref={pay}
+      size="lg"
+      variant={check.roomReservationId ? 'outline' : 'default'}
+      className="h-12 w-full justify-between"
+      disabled={disabled}
+      onClick={onPay}
+    >
+      <span>
+        {t('Pay')} <Money amount={owedOf(check)} currency={check.currency} />
+      </span>
+      <Kbd className="hidden lg:block" aria-hidden>
+        F9
+      </Kbd>
+    </Button>
+  );
+};
+
 const CheckoutActions = ({
   check,
   busy,
@@ -91,21 +125,12 @@ const CheckoutActions = ({
         <More actions={actions} />
       </div>
       <RoomCharge check={check} disabled={busy} onDone={onDone} />
-      <Button
-        ref={pay}
-        size="lg"
-        variant={check.roomReservationId ? 'outline' : 'default'}
-        className="h-12 w-full justify-between"
+      <PayButton
+        check={check}
+        pay={pay}
         disabled={busy || !check.lines.length || !canPay}
-        onClick={onPay}
-      >
-        <span>
-          {t('Pay')} <Money amount={check.due} currency={check.currency} />
-        </span>
-        <Kbd className="hidden lg:block" aria-hidden>
-          F9
-        </Kbd>
-      </Button>
+        onPay={onPay}
+      />
     </div>
   );
 };
@@ -136,6 +161,7 @@ export const PosTicket = ({
   const send = useSendToKitchen();
   const actions = useCheckActions(check, { bill: false, onSplit });
   const work = check.status === 'open' && can('pms.check.work') && !readOnly;
+  const unpaid = isUnpaid(check) && can('pms.check.pay') && !readOnly;
   const edits = useCheckEdits(check.id);
 
   usePageHotkey('f9', () => pay.current?.click(), {
@@ -160,11 +186,14 @@ export const PosTicket = ({
         />
       )}
       {!work && (
-        <div className="flex gap-2 border-t p-2.5">
-          <Button className="flex-1" onClick={onDone}>
-            {t('pos-new-check', 'New check')}
-          </Button>
-          <More actions={actions} />
+        <div className="flex flex-col gap-2 border-t p-2.5">
+          {unpaid && <PayButton check={check} pay={pay} disabled={busy} onPay={onPay} />}
+          <div className="flex gap-2">
+            <Button variant={unpaid ? 'outline' : 'default'} className="flex-1" onClick={onDone}>
+              {t('pos-new-check', 'New check')}
+            </Button>
+            <More actions={actions} />
+          </div>
         </div>
       )}
     </section>

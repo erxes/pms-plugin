@@ -10,12 +10,11 @@ import { orpc } from '~/orpc.ts';
 import { TestPayment } from '@/folios/components/PaymentDone.tsx';
 import { useAwaitPayment } from '@/folios/hooks/useAwaitPayment.ts';
 import { imageOf, isWaiting } from '@/folios/utils/paymentValues.ts';
-import type { Requested } from '@/restaurant/hooks/usePayCheck.ts';
 import { Due } from './PayDue.tsx';
 
 /**
  * A QR payment the guest can still pay: the wait for it, and the ways out. A failed check leaves
- * the code payable, so it is asked about again or cancelled; Back shows only once cancelling fails.
+ * the code payable, so it is asked about again or cancelled before money is taken another way.
  */
 const OpenPayment = ({
   paymentId,
@@ -60,15 +59,42 @@ const OpenPayment = ({
         >
           {t('Cancel')}
         </Button>
-        {cancel.error && (
-          <Button variant="ghost" onClick={onBack}>
-            {t('Back')}
-          </Button>
-        )}
       </div>
     </>
   );
 };
+
+/** Why there is no code to scan: core sent none, or it was on a screen since closed. */
+const NoCode = ({ earlier }: { earlier: boolean }) => {
+  const { t } = useTranslation('pms');
+
+  return earlier ? (
+    <Blank
+      icon={IconQrcodeOff}
+      title={t('pay-open-qr', 'A QR code is still open')}
+      hint={t(
+        'pay-open-qr-hint',
+        'The guest can still pay the code shown earlier. Wait for it, or cancel it to take the payment another way.',
+      )}
+    />
+  ) : (
+    <Blank
+      icon={IconQrcodeOff}
+      title={t('pay-no-qr', 'No QR code to scan')}
+      hint={t(
+        'pay-no-qr-hint',
+        'The payment gateway sent no QR code. Go back and pay another way.',
+      )}
+    />
+  );
+};
+
+interface Asked {
+  id: string;
+  amount: number;
+  invoiceId: string | null;
+  qrImage?: string | null;
+}
 
 /**
  * The QR code for what is left, until the guest's bank pays it. Asking stops once the payment is
@@ -79,14 +105,17 @@ const OpenPayment = ({
  */
 export const QrStage = ({
   asked,
-  test,
+  test = false,
+  earlier = false,
   currency,
   onPaid,
   onBack,
 }: {
-  asked: Requested;
+  asked: Asked;
   /** Made at core's test gateway. */
-  test: boolean;
+  test?: boolean;
+  /** Asked for on a screen since closed, whose code can't be shown again. */
+  earlier?: boolean;
   currency: string;
   onPaid: () => void;
   onBack: () => void;
@@ -97,20 +126,15 @@ export const QrStage = ({
 
   return (
     <div className="flex flex-col items-center gap-3 text-center">
-      <Due label={t('Scan to pay')} amount={asked.amount} currency={currency} />
+      <Due
+        label={earlier ? t('To pay') : t('Scan to pay')}
+        amount={asked.amount}
+        currency={currency}
+      />
       {asked.qrImage && (
         <img src={imageOf(asked.qrImage)} alt={t('Payment QR code')} className="size-48" />
       )}
-      {!asked.qrImage && !test && (
-        <Blank
-          icon={IconQrcodeOff}
-          title={t('pay-no-qr', 'No QR code to scan')}
-          hint={t(
-            'pay-no-qr-hint',
-            'The payment gateway sent no QR code. Go back and pay another way.',
-          )}
-        />
-      )}
+      {!asked.qrImage && !test && <NoCode earlier={earlier} />}
       {waiting && test && asked.invoiceId && (
         <TestPayment invoiceId={asked.invoiceId} onPaid={ask} />
       )}

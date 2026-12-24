@@ -9,13 +9,14 @@ import { Money } from '~/components/Cells.tsx';
 import { Meter } from '~/components/Figures.tsx';
 import { Section, withCount } from '~/components/Section.tsx';
 import { useLabel } from '~/lib/format.ts';
-import { PROPERTY_QUERY, propertySearch } from '~/lib/property.tsx';
+import { propertySearch } from '~/lib/property.tsx';
 import { RECORDS } from '~/lib/records.ts';
 import { DataList } from '@/reports/components/DataList.tsx';
 import { Donut } from '@/reports/components/Donut.tsx';
 import { columnsFor } from '@/reports/components/ReportColumns.tsx';
 import { minutesSince, useWaitText } from '@/restaurant/components/screen/Screen.tsx';
 import type { CheckListed, DaySummary } from '@/restaurant/types.ts';
+import { posPath } from '@/restaurant/utils/posPath.ts';
 import { STALE_MINUTES } from '@/restaurant/utils/tickets.ts';
 
 const OPEN_SHOWN = 8;
@@ -235,7 +236,7 @@ export const OpenChecks = ({
                 key={check.id}
                 check={check}
                 minutes={minutesOf(check)}
-                to={`/pms/pos?${new URLSearchParams({ [PROPERTY_QUERY]: propertyId, outlet: check.outletId, check: check.id })}`}
+                to={posPath(check)}
               />
             ))}
             {more > 0 && (

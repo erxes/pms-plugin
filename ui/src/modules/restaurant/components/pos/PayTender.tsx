@@ -114,10 +114,13 @@ export const KeyedEntry = ({
 export const TenderList = ({
   tendered,
   currency,
+  busy,
   onRemove,
 }: {
   tendered: Tender[];
   currency: string;
+  /** The tenders are on their way to the folio, so none may leave the list. */
+  busy: boolean;
   onRemove: (id: string) => void;
 }) => {
   const { t } = useTranslation('pms');
@@ -135,6 +138,7 @@ export const TenderList = ({
           <Button
             variant="ghost"
             size="icon"
+            disabled={busy}
             aria-label={t('Remove {{name}}', { name: label(tender.method) })}
             onClick={() => onRemove(tender.id)}
           >

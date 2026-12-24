@@ -8,6 +8,15 @@ export const owedOf = (check: {
   balance: number | null;
 }) => (check.folioId && !check.reservationId ? (check.balance ?? check.due) : check.due);
 
+/** Whether a check billed on its own folio still has money to take: a QR code left unpaid, say. */
+export const isUnpaid = (
+  check: Parameters<typeof owedOf>[0] & { status: 'open' | 'closed' | 'voided' },
+) =>
+  check.status === 'closed' &&
+  check.folioId !== null &&
+  !check.reservationId &&
+  (check.balance ?? 0) > 0;
+
 interface Handed {
   amount: number;
   given: number;

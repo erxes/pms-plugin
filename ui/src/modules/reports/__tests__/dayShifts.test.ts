@@ -6,18 +6,7 @@ import { useDayShiftColumns } from '@/reports/components/DayShifts.tsx';
 import type * as Ui from 'erxes-ui';
 import type { Shift } from '@/shifts/types.ts';
 
-// Core supplies i18n in the browser; the page's English text in English money is enough here.
-vi.mock('react-i18next', () => ({
-  useTranslation: () => ({
-    t: (key: string, text?: string | Record<string, unknown>, values?: Record<string, unknown>) => {
-      const said = typeof text === 'string' ? text : key;
-      const facts = typeof text === 'object' ? text : (values ?? {});
-
-      return said.replaceAll(/\{\{(\w+)\}\}/g, (_, name: string) => String(facts[name]));
-    },
-    i18n: { language: 'en' },
-  }),
-}));
+vi.mock('react-i18next', () => import('~/test/i18n.ts'));
 
 vi.mock('erxes-ui', async (load) => {
   const ui = await load<typeof Ui>();

@@ -1,12 +1,13 @@
 import { IconArrowLeft } from '@tabler/icons-react';
 import { skipToken, useQuery } from '@tanstack/react-query';
-import { Button } from 'erxes-ui';
+import { Button, Skeleton } from 'erxes-ui';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ErrorText } from '~/components/Page.tsx';
 import { usePaymentMethods } from '~/lib/settings.ts';
 import { orpc } from '~/orpc.ts';
 import { atTestGateway } from '@/folios/utils/paymentValues.ts';
+import { type OpenQr, useOpenQr } from '@/restaurant/hooks/useOpenQr.ts';
 import { usePayCheck } from '@/restaurant/hooks/usePayCheck.ts';
 import type { CheckRecord } from '@/restaurant/types.ts';
 import { DoneStage } from './PayDone.tsx';
@@ -33,6 +34,7 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
 
   const methods: Method[] = [...recorded, ...(online ? ['invoice' as const] : [])];
   const payment = usePayCheck(check);
+  const open = useOpenQr(check);
 
   if (payment.paid) {
     return (
@@ -53,12 +55,44 @@ const Payer = ({ check, onDone }: { check: CheckRecord; onDone: () => void }) =>
         test={atTestGateway(gateways.data ?? [], payment.asked.gatewayId)}
         currency={check.currency}
         onPaid={payment.qrPaid}
-        onBack={payment.qrBack}
+        onBack={() => void payment.qrBack()}
       />
     );
   }
 
+  if (open.loading) return <Skeleton className="h-48" />;
+
+  if (open.qr) {
+    return <EarlierQr key={open.qr.id} qr={open.qr} payment={payment} currency={check.currency} />;
+  }
+
+  if (open.error) return <ErrorText error={open.error} />;
+
   return <TenderStage check={check} methods={methods} payment={payment} />;
+};
+
+/** The code an earlier screen asked for. Its folio may be read again before `onPaid` is called. */
+const EarlierQr = ({
+  qr,
+  payment,
+  currency,
+}: {
+  qr: OpenQr;
+  payment: ReturnType<typeof usePayCheck>;
+  currency: string;
+}) => {
+  // Compared while the code is unpaid: once it is, what is owed has gone down by it.
+  const [whole] = useState(qr.amount >= payment.owed);
+
+  return (
+    <QrStage
+      asked={qr}
+      earlier
+      currency={currency}
+      onPaid={() => payment.openPaid(qr.id, whole)}
+      onBack={() => void payment.qrBack()}
+    />
+  );
 };
 
 /** The keypad's amount as the next tender, once it is more than nothing and allowed. */
@@ -94,7 +128,9 @@ const TenderStage = ({
   payment: ReturnType<typeof usePayCheck>;
 }) => {
   const { t } = useTranslation('pms');
-  const [method, setMethod] = useState<Method>(methods[0] ?? 'cash');
+  const [chosen, setMethod] = useState<Method>();
+  // The ways to pay may come after the screen does, so the first is read, not kept.
+  const method = chosen ?? methods[0] ?? 'cash';
   const [typed, setTyped] = useState('');
   const { tendered, setTendered, owed, left, change, busy, error } = payment;
   const { keyed, usable, tender } = useKeyed(method, typed, left, check.currency);
@@ -112,6 +148,7 @@ const TenderStage = ({
       <TenderList
         tendered={tendered}
         currency={check.currency}
+        busy={busy}
         onRemove={(id) => setTendered((now) => now.filter((one) => one.id !== id))}
       />
       {left > 0 && (
@@ -148,13 +185,8 @@ const TenderStage = ({
           {t('pos-pay-split', 'Add and pay the rest another way')}
         </Button>
       )}
-      {covers && method !== 'invoice' && (
+      {covers && (
         <Button size="lg" disabled={busy} onClick={() => payment.settle(tender())}>
-          {t('Take the payment')}
-        </Button>
-      )}
-      {left === 0 && method === 'invoice' && (
-        <Button size="lg" disabled={busy} onClick={() => payment.settle([])}>
           {t('Take the payment')}
         </Button>
       )}
