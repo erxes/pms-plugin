@@ -33,17 +33,49 @@ export const stayingFolio = async (pms: Client, hotel: Hotel) => {
 };
 
 /**
- * An eBarimt config of this property's own, sending to `posApiUrl`; with `gateway`, a core test
- * gateway too, which nothing is charged through. The organisation's first config becomes its
- * default, which a property with none issues on: a spec that needs the property to issue nothing
- * gives it one with `status: 'disabled'`.
- */
-/**
  * Core asks for the tax flags with a config (erxes/erxes#11245): the hotel charges VAT, not city
  * tax. Spread, as the published core contract does not name them yet.
  */
 const TAX_FLAGS = { hasVat: true, hasCityTax: false };
 
+interface ConfigValues {
+  name: string;
+  posApiUrl: string;
+  status: 'active' | 'disabled';
+}
+
+const createConfig = (api: CoreClient, values: ConfigValues) =>
+  api.ebarimt.createConfig({
+    ...values,
+    isDefault: false,
+    companyName: 'Туршилтын ХХК',
+    merchantTin: '53178780001',
+    districtCode: '3401',
+    ...TAX_FLAGS,
+  });
+
+/**
+ * The organisation's default config, turned off. Core makes the first config the default, and a
+ * property with none of its own issues on it: were that a spec's, the receipts of the specs
+ * running beside it would reach its PosAPI.
+ */
+export const turnOffDefaultEbarimt = async (api: CoreClient) => {
+  const { data } = await api.ebarimt.configs();
+
+  if (data.length) return;
+
+  await createConfig(api, {
+    name: 'PMS default',
+    posApiUrl: 'https://posapi.example.test',
+    status: 'disabled',
+  });
+};
+
+/**
+ * An eBarimt config of this property's own, sending to `posApiUrl`; with `gateway`, a core test
+ * gateway too, which nothing is charged through. A property with no config of its own issues
+ * nothing, as the default is off (`turnOffDefaultEbarimt`).
+ */
 export const useEbarimt = async (
   api: CoreClient,
   pms: Client,
@@ -54,15 +86,10 @@ export const useEbarimt = async (
     status = 'active',
   }: { gateway?: boolean; status?: 'active' | 'disabled' } = {},
 ) => {
-  const config = await api.ebarimt.createConfig({
+  const config = await createConfig(api, {
     name: `PMS ${hotel.property.code}`,
-    isDefault: false,
-    status,
     posApiUrl,
-    companyName: 'Туршилтын ХХК',
-    merchantTin: '53178780001',
-    districtCode: '3401',
-    ...TAX_FLAGS,
+    status,
   });
 
   // Core's gateways are its connections: the test one is picked by the id connecting gave.
