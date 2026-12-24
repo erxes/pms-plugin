@@ -23,6 +23,7 @@ import {
   totalOf,
 } from '../queries/daily.ts';
 import { forecast } from './forecast.ts';
+import { saleable } from './saleable.ts';
 import { RoomTypeFigures, roomTypesOf } from '../queries/forecast.ts';
 import { sales, staff } from './sales.ts';
 import { Source, sourcesOf } from '../queries/sales.ts';
@@ -282,6 +283,7 @@ export const reportProcedures = {
   summary,
   channels,
   forecast,
+  saleable,
   sales,
   categorySales,
   staff,

@@ -86,6 +86,7 @@ export const columnsOf = <T extends Row>(currency: string, totalLabel: string): 
       ),
     },
     {
+      key: 'available',
       header: 'Rooms available',
       csv: (row) => row.available,
       align: 'end',
