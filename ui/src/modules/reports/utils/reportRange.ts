@@ -2,7 +2,7 @@ import { addDays, daysBetween } from '@pms/api/dates';
 import { z } from 'zod';
 import type { DayRange } from '~/components/DateRows.tsx';
 
-const Period = z
+export const Period = z
   .object({ from: z.iso.date(), to: z.iso.date() })
   .refine(({ from, to }) => from <= to);
 

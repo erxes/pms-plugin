@@ -11,7 +11,8 @@ import { BookerFilter } from '@/reports/components/BookerFilter.tsx';
 import { BankReport } from '@/reports/components/BankReconciliation.tsx';
 import { ChannelReport } from '@/reports/components/ChannelReport.tsx';
 import { ClosedDays } from '@/reports/components/ClosedDays.tsx';
-import { ForecastDays, ForecastReport } from '@/reports/components/ForecastReport.tsx';
+import { ForecastPeriod } from '@/reports/components/ForecastPeriod.tsx';
+import { ForecastReport } from '@/reports/components/ForecastReport.tsx';
 import { ReportContent } from '@/reports/components/ReportContent.tsx';
 import { ReportPeriod } from '@/reports/components/ReportPeriod.tsx';
 import { ReportSections } from '@/reports/components/ReportSections.tsx';
@@ -21,6 +22,7 @@ import { SalesReport } from '@/reports/components/SalesReport.tsx';
 import { StaffReport } from '@/reports/components/StaffReport.tsx';
 import { useReportSummary } from '@/reports/hooks/useReportSummary.ts';
 import { filtersBooker, readsSummary } from '@/reports/states/reportParams.ts';
+import { forecastNights, forecastParams } from '@/reports/utils/forecastNights.ts';
 
 type ReportState = ReturnType<typeof useReportSummary>;
 
@@ -52,6 +54,7 @@ export const ReportsPage = () => {
   const { t } = useTranslation('pms');
   const { scope, today, params, setParams, range, summary, previous } = useReportSummary();
   const selection = usePeriodSelection((next) => void setParams(next));
+  const nights = forecastNights(params, today);
 
   return (
     <ScopedPage
@@ -67,7 +70,11 @@ export const ReportsPage = () => {
           />
           <SectionFilters propertyId={scope.property?.id} params={params} setParams={setParams} />
           {params.section === 'forecast' ? (
-            <ForecastDays days={params.days} onDays={(days) => void setParams({ days })} />
+            <ForecastPeriod
+              nights={nights}
+              today={today}
+              onNights={(next) => void setParams(forecastParams(next, today))}
+            />
           ) : (
             params.section !== 'outstanding' && (
               <ReportPeriod range={range} today={today} selection={selection} />
@@ -84,7 +91,7 @@ export const ReportsPage = () => {
           <div className="min-h-0 flex-1 overflow-auto">
             <PageBody width="wide" className="@container">
               {params.section === 'forecast' && (
-                <ForecastReport propertyId={property.id} days={params.days} />
+                <ForecastReport propertyId={property.id} nights={nights} />
               )}
               {params.section === 'sales' && <SalesReport input={input} />}
               {params.section === 'restaurant' && (

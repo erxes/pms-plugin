@@ -1,6 +1,6 @@
 import { IconCalendarOff } from '@tabler/icons-react';
 import { useQuery } from '@tanstack/react-query';
-import { Badge, Select, Skeleton } from 'erxes-ui';
+import { Badge, Skeleton } from 'erxes-ui';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Blank } from '~/components/Blank.tsx';
@@ -10,7 +10,7 @@ import { ErrorText } from '~/components/Page.tsx';
 import type { Outputs } from '~/lib/api.ts';
 import { FIELD_ICONS } from '~/lib/fieldIcons.ts';
 import { orpc } from '~/orpc.ts';
-import { FORECAST_DAYS } from '@/reports/states/reportParams.ts';
+import type { ForecastNights } from '@/reports/utils/forecastNights.ts';
 import { reportAmount } from '@/reports/utils/reportAmount.ts';
 import type { Column } from '@/reports/types/table.ts';
 import { sumOf, shareOf } from '@/reports/utils/totals.ts';
@@ -25,8 +25,6 @@ const Trend = lazy(() =>
 
 type Forecast = Outputs['report']['forecast'];
 
-type Days = (typeof FORECAST_DAYS)[number];
-
 type ForecastRow = Row & Forecast['total'];
 
 type RoomTypeRow = Forecast['roomTypes'][number];
@@ -34,38 +32,6 @@ type RoomTypeRow = Forecast['roomTypes'][number];
 /** Below this occupancy a night needs selling; at or above the other it is nearly full. */
 const LOW = 50;
 const NEAR_FULL = 90;
-
-/** How many nights ahead the forecast looks. */
-export const ForecastDays = ({ days, onDays }: { days: Days; onDays: (days: Days) => void }) => {
-  const { t } = useTranslation('pms');
-
-  const label = (count: number) =>
-    t('forecast-next-nights', { defaultValue: 'Next {{count}} nights', count });
-
-  return (
-    <Select
-      value={String(days)}
-      onValueChange={(value) => {
-        const next = FORECAST_DAYS.find((option) => String(option) === value);
-
-        if (next) {
-          onDays(next);
-        }
-      }}
-    >
-      <Select.Trigger aria-label={t('Forecast period')} className="w-fit">
-        <Select.Value>{label(days)}</Select.Value>
-      </Select.Trigger>
-      <Select.Content>
-        {FORECAST_DAYS.map((option) => (
-          <Select.Item key={option} value={String(option)}>
-            {label(option)}
-          </Select.Item>
-        ))}
-      </Select.Content>
-    </Select>
-  );
-};
 
 const demandOf = (row: ForecastRow) => {
   if (row.isTotal || row.occupancy === null) return null;
@@ -219,7 +185,7 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
           empty={{
             icon: FIELD_ICONS.date,
             title: t('report-no-days', 'No days in this period'),
-            hint: t('forecast-no-days-hint', 'Pick how many nights ahead to look.'),
+            hint: t('forecast-no-days-hint', 'Pick the nights ahead to look at.'),
           }}
           rowKey={(row) => row.day}
         />
@@ -245,7 +211,7 @@ const ForecastTables = ({ forecast }: { forecast: Forecast }) => {
   );
 };
 
-const NothingAhead = ({ days }: { days: Days }) => {
+const NothingAhead = () => {
   const { t } = useTranslation('pms');
 
   return (
@@ -253,23 +219,30 @@ const NothingAhead = ({ days }: { days: Days }) => {
       <Blank
         icon={IconCalendarOff}
         title={t('forecast-nothing-booked', 'Nothing booked for these nights')}
-        hint={t('forecast-nothing-booked-hint', {
-          defaultValue:
-            'Reservations for the next {{count}} nights, this week’s bookings and cancellations, and last year’s nights show here.',
-          count: days,
-        })}
+        hint={t(
+          'forecast-nothing-booked-hint',
+          'Reservations for these nights, this week’s bookings and cancellations, and last year’s nights show here.',
+        )}
       />
     </Section>
   );
 };
 
 /**
- * The nights ahead from tomorrow as the books stand: the headline figures, the rooms left to
+ * The nights ahead as the books stand, so many from tomorrow or between two dates: the headline figures, the rooms left to
  * sell of each room type on each night, each night with
  * what was booked and cancelled this week and the same night a year ago, and each room type.
  */
-export const ForecastReport = ({ propertyId, days }: { propertyId: string; days: Days }) => {
-  const forecast = useQuery(orpc.report.forecast.queryOptions({ input: { propertyId, days } }));
+export const ForecastReport = ({
+  propertyId,
+  nights,
+}: {
+  propertyId: string;
+  nights: ForecastNights;
+}) => {
+  const forecast = useQuery(
+    orpc.report.forecast.queryOptions({ input: { propertyId, ...nights } }),
+  );
 
   if (!forecast.data) {
     return (
@@ -293,7 +266,7 @@ export const ForecastReport = ({ propertyId, days }: { propertyId: string; days:
           <Trend forecast days={forecast.data.days} currency={forecast.data.currency} />
         </Suspense>
       ) : (
-        <NothingAhead days={days} />
+        <NothingAhead />
       )}
       <RoomsToSell propertyId={propertyId} from={forecast.data.from} to={forecast.data.to} />
       <ForecastTables forecast={forecast.data} />

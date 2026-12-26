@@ -1,5 +1,5 @@
 import type { Client } from '@pms/api';
-import { book, daysFromNow, detailOf } from './desk.ts';
+import { book, daysFromNow, detailOf, pickDays } from './desk.ts';
 import { expect, type Hotel, pluginClient, test } from './fixtures.ts';
 import { signInAsMember } from './member.ts';
 import { NIGHT } from './owner.ts';
@@ -129,7 +129,7 @@ test('outstanding folios open oldest first with their remaining balance and omit
   await expect(detailOf(page)).toContainText(/Үлдэгдэл\s*100,000\s*₮/u);
 });
 
-test('a 90-night forecast includes the bookings beyond the first seven nights', async ({
+test('a forecast looks further ahead than seven nights, or at the dates picked', async ({
   page,
   pms,
   hotel,
@@ -138,12 +138,17 @@ test('a 90-night forecast includes the bookings beyond the first seven nights', 
   await book(pms, hotel, { from: 59, nights: 2 });
   await page.goto(`/pms/reports?property=${hotel.property.id}&section=forecast&days=7`);
   const main = page.getByRole('main');
-  const period = main.getByRole('combobox', { name: 'Урьдчилсан төлөвийн хугацаа' });
-  await expect(period).toHaveText('Дараагийн 7 шөнө');
+  const period = main.getByRole('button', { name: /^Урьдчилсан төлөвийн хугацаа/u });
+
+  const preset = page.getByRole('dialog').getByRole('group', {
+    name: 'Урьдчилсан төлөвийн хугацаа',
+  });
+
+  await expect(period).toContainText('Дараагийн 7 шөнө');
   await expect(main).toContainText('Зарсан 1 / боломжит 21 өрөө-шөнө');
   await expect(main).toContainText(/Өрөөний орлого\s*150,000\s*₮/u);
   await period.click();
-  await page.getByRole('option', { name: 'Дараагийн 90 шөнө' }).click();
+  await preset.getByRole('button', { name: 'Дараагийн 90 шөнө', exact: true }).click();
   await expect(main).toContainText('Зарсан 3 / боломжит 270 өрөө-шөнө');
   await expect(main).toContainText(/Өрөөний орлого\s*450,000\s*₮/u);
   await main.getByRole('button', { name: 'Захиалгын явц' }).click();
@@ -151,7 +156,26 @@ test('a 90-night forecast includes the bookings beyond the first seven nights', 
     main.getByRole('heading', { name: 'Захиалсан өрөөний тоо, өмнөх жилтэй харьцуулснаар' }),
   ).toBeVisible();
   await page.reload();
-  await expect(period).toHaveText('Дараагийн 90 шөнө');
+  await expect(period).toContainText('Дараагийн 90 шөнө');
+  await expect(main).toContainText('Зарсан 3 / боломжит 270 өрөө-шөнө');
+  // Four nights far ahead, picked on the calendar: only the booking that falls in them counts.
+  await pickDays(page, period, daysFromNow(58), daysFromNow(61));
+  await expect(main).toContainText('Зарсан 2 / боломжит 12 өрөө-шөнө');
+  await expect(main).toContainText(/Өрөөний орлого\s*300,000\s*₮/u);
+  await expect(period).not.toContainText('Дараагийн');
+  await expect(page).toHaveURL(
+    (url) =>
+      url.searchParams.get('forecastFrom') === daysFromNow(58) &&
+      url.searchParams.get('forecastTo') === daysFromNow(61),
+  );
+  await page.reload();
+  await expect(main).toContainText('Зарсан 2 / боломжит 12 өрөө-шөнө');
+  // Nights that have passed cannot be forecast, so a link to them shows the nights ahead.
+  const passed = new URL(page.url());
+  passed.searchParams.set('forecastFrom', daysFromNow(-3));
+  passed.searchParams.set('forecastTo', daysFromNow(-1));
+  await page.goto(passed.href);
+  await expect(period).toContainText('Дараагийн 90 шөнө');
   await expect(main).toContainText('Зарсан 3 / боломжит 270 өрөө-шөнө');
   await expectMongolian(main);
   await expectAccessible(page);

@@ -139,6 +139,54 @@ describe('forecast', () => {
     ).rejects.toMatchObject({ code: 'BAD_REQUEST' });
   });
 
+  it('forecasts the nights between two dates, however far ahead they start', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 2);
+
+    await client.reservation.create({ ...stayOf(place, 1, 2), confirm: true });
+    await client.reservation.create({ ...stayOf(place, 200, 202), confirm: true });
+
+    const result = await client.report.forecast({
+      propertyId: place.property.id,
+      from: daysFromNow(199),
+      to: daysFromNow(203),
+    });
+
+    expect(result).toMatchObject({ from: daysFromNow(199), to: daysFromNow(203) });
+    expect(result.days.map((day) => [day.day, day.sold])).toEqual([
+      [daysFromNow(199), 0],
+      [daysFromNow(200), 1],
+      [daysFromNow(201), 1],
+      [daysFromNow(202), 0],
+      [daysFromNow(203), 0],
+    ]);
+    expect(result.total).toMatchObject({ rooms: 10, sold: 2, roomRevenue: 2 * NIGHT });
+    expect(result.roomTypes).toMatchObject([{ roomTypeId: place.roomType.id, sold: 2 }]);
+  });
+
+  it('refuses dates that start before tomorrow, end first or run past a year', async () => {
+    const client = clientAs(newOrg());
+    const place = await hotel(client, 1);
+
+    const ask = (from: number, to: number) =>
+      client.report.forecast({
+        propertyId: place.property.id,
+        from: daysFromNow(from),
+        to: daysFromNow(to),
+      });
+
+    await expect(ask(0, 5)).rejects.toMatchObject({
+      code: 'FORECAST_PAST',
+      data: { from: daysFromNow(1) },
+    });
+    await expect(ask(5, 4)).rejects.toMatchObject({ code: 'TOO_MANY_DAYS', data: { max: 366 } });
+    await expect(ask(1, 367)).rejects.toMatchObject({ code: 'TOO_MANY_DAYS', data: { max: 366 } });
+    await expect(ask(1, 366)).resolves.toMatchObject({
+      from: daysFromNow(1),
+      to: daysFromNow(366),
+    });
+  });
+
   it('refuses a member without report access and another organisation', async () => {
     const org = newOrg();
     const place = await hotel(clientAs(org), 1);
