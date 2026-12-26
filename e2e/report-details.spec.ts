@@ -170,15 +170,13 @@ test('a forecast looks further ahead than seven nights, or at the dates picked',
   );
   await page.reload();
   await expect(main).toContainText('Зарсан 2 / боломжит 12 өрөө-шөнө');
-  // A day before tomorrow cannot start a forecast, so the calendar does not offer it.
-  await period.click();
-  await expect(
-    page
-      .getByRole('dialog')
-      .locator(`[data-day="${daysFromNow(0)}"]`)
-      .getByRole('button'),
-  ).toBeDisabled();
-  await page.keyboard.press('Escape');
+  // Nights that have passed cannot be forecast, so a link to them shows the nights ahead.
+  const passed = new URL(page.url());
+  passed.searchParams.set('forecastFrom', daysFromNow(-3));
+  passed.searchParams.set('forecastTo', daysFromNow(-1));
+  await page.goto(passed.href);
+  await expect(period).toContainText('Дараагийн 90 шөнө');
+  await expect(main).toContainText('Зарсан 3 / боломжит 270 өрөө-шөнө');
   await expectMongolian(main);
   await expectAccessible(page);
 });
