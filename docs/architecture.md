@@ -420,7 +420,8 @@ property's. A cash shift counts each currency on its own, at the open and the cl
 
 ### Reports
 
-Forecast counts booked room nights over 7, 14, 30, 90, 180 or 365 nights. Pending reservations
+Forecast counts booked room nights over 7, 14, 30, 90, 180 or 365 nights from tomorrow, or between
+two dates ahead of today, up to 366 nights. Pending reservations
 (drafts and those whose hold has not run out) show apart as tentative nights and stay out of
 occupancy. Rooms to sell is the calendar's free count per room type and night, negative when the
 night is oversold.

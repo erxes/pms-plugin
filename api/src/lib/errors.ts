@@ -73,6 +73,7 @@ export const ERRORS = {
   // Dates, lengths and amounts.
   CHECK_OUT_BEFORE_CHECK_IN: { status: 400 },
   CHECK_IN_PAST: { status: 400, data: z.object({ today: z.iso.date() }) },
+  FORECAST_PAST: { status: 400, data: z.object({ from: z.iso.date() }) },
   ENDS_BEFORE_START: { status: 400 },
   TOO_MANY_DAYS: { status: 400, data: z.object({ max: z.int() }) },
   TOO_MANY_ORDERS: { status: 409, data: z.object({ max: z.int() }) },

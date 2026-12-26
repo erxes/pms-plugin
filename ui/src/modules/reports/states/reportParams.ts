@@ -39,6 +39,8 @@ export const reportParams = {
   to: parseAsString,
   section: parseAsStringLiteral(REPORT_SECTIONS).withDefault('overview'),
   days: parseAsNumberLiteral(FORECAST_DAYS).withDefault(30),
+  forecastFrom: parseAsString,
+  forecastTo: parseAsString,
   booker: parseAsStringLiteral(BOOKERS).withDefault('all'),
   /** The restaurant section's outlet; every outlet when left out. */
   outlet: parseAsString,

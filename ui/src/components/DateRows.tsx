@@ -26,7 +26,7 @@ export const rangeOf = (value: unknown): DayRange => {
   return { from: '', to: '' };
 };
 
-const dateOf = (day?: string) => (day ? new Date(`${day}T00:00:00`) : undefined);
+export const dateOf = (day?: string) => (day ? new Date(`${day}T00:00:00`) : undefined);
 
 /** erxes-ui's picker writes its empty text and clear button in English unless told. */
 export const usePickerText = () => {
